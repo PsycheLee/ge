@@ -84,7 +84,7 @@ Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, const std::vecto
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
 
   // 下一步将UserGraphExecution也改为gert::Tensor
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, session_id);
   user_graph_control->RunGraphAsync(exe_task);
   return SUCCESS;
 }
@@ -138,7 +138,7 @@ Status UserGraphsManager::ExecuteGraphWithStreamAsync(uint32_t user_graph_id, vo
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
   std::vector<Tensor> jit_input;
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(jit_input), nullptr);
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(jit_input), nullptr, session_id);
   GE_ASSERT_NOTNULL(exe_task);
   exe_task->stream = stream;
   exe_task->session_id = session_id;

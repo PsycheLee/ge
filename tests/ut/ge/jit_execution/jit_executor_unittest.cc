@@ -161,7 +161,7 @@ TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   dlog_setlevel(GE_MODULE_NAME, 0, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
@@ -329,7 +329,7 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   dlog_setlevel(GE_MODULE_NAME, 0, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
@@ -394,7 +394,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
@@ -490,7 +490,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -547,7 +547,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
@@ -601,7 +601,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
@@ -654,7 +654,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
+  UserGraphExecution task(user_graph_id, inputs, callback, 0);
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
@@ -758,8 +758,7 @@ TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contai
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  UserGraphExecution task(user_graph_id, inputs, callback, 10086);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
   EXPECT_TRUE(!jit_executor->IsUserGraphNeedRebuild());
 
@@ -768,7 +767,7 @@ TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contai
   td2.SetOriginShape(Shape(shape_dim2));
   Tensor tensor2(td2);
   std::vector<Tensor> inputs_boardcast{tensor, tensor2};
-  UserGraphExecution task_boardcast(user_graph_id, inputs_boardcast, callback);
+  UserGraphExecution task_boardcast(user_graph_id, inputs_boardcast, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task_boardcast)), SUCCESS);
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);

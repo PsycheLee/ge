@@ -139,7 +139,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Success) {
     EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
     return SUCCESS;
   };
-  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, 0);
 
   ctrl->RunGraphAsync(task);
 
@@ -172,7 +172,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Failed) {
     EXPECT_NE(status, SUCCESS);
     return SUCCESS;
   };
-  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, 0);
   ctrl->RunGraphAsync(task);
 
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
@@ -240,7 +240,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
       Tensor tensor(td);
       std::vector<Tensor> inputs{tensor};
       std::vector<Tensor> outputs;
-      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, 0);
       ctrl->RunGraphAsync(task);
       EXPECT_EQ(future.get(), SUCCESS);
       return SUCCESS;
@@ -312,7 +312,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_OneJitInstance_Success) {
       Tensor tensor(td);
       std::vector<Tensor> inputs{tensor};
       std::vector<Tensor> outputs;
-      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, 0);
       ctrl->RunGraphAsync(task);
       return SUCCESS;
     });
@@ -357,7 +357,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_Success) {
     EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
     return SUCCESS;
   };
-  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, 0);
 
   ctrl->RunGraphAsync(task);
 
@@ -413,7 +413,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_MultiThread_Success) {
       Tensor tensor(td);
       std::vector<Tensor> inputs{tensor};
       std::vector<Tensor> outputs;
-      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, 0);
       ctrl->RunGraphAsync(task);
       return SUCCESS;
     });

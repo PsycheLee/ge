@@ -17,11 +17,12 @@ Status CompileContext::Compile(uint32_t graph_id, const ComputeGraphPtr &graph, 
                                const std::map<std::string, std::string> &options, uint64_t session_id) {
   Graph graph_to_add = GraphUtilsEx::CreateGraphFromComputeGraph(graph);  // todo check if need more info in graph
   GE_ASSERT_SUCCESS(graph_manager_.AddGraph(graph_id, graph_to_add, options, domi::GetContext()));
-  GELOGI("[Session: ][AddGraph] success to add slice graph id: %ld", graph_id);
+  GELOGI("[Session: ][AddGraph] success to add slice graph id: %ld, session_id: %llu", graph_id, session_id);
   std::vector<Tensor> inputs_to_ge;
   GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(inputs, inputs_to_ge, false));
   GE_ASSERT_TRUE(inputs_to_ge.size() == inputs.size());
-  GE_ASSERT_SUCCESS(graph_manager_.CompileGraph(graph_id, session_id, inputs_to_ge));
+  GE_ASSERT_SUCCESS(graph_manager_.CompileGraph(graph_id, session_id, inputs_to_ge), "graph id: %ld, session_id: %llu",
+    graph_id, session_id);
   return SUCCESS;
 }
 
@@ -29,8 +30,9 @@ Status CompileContext::Compile(uint32_t graph_id, const ComputeGraphPtr &graph, 
     uint64_t session_id) {
   Graph graph_to_add = GraphUtilsEx::CreateGraphFromComputeGraph(graph);
   GE_ASSERT_SUCCESS(graph_manager_.AddGraph(graph_id, graph_to_add, {}, domi::GetContext()));
-  GELOGI("[Session: ][AddGraph] success to add slice graph id: %ld", graph_id);
-  GE_ASSERT_SUCCESS(graph_manager_.CompileGraph(graph_id, session_id, inputs));
+  GELOGI("[Session: ][AddGraph] success to add slice graph id: %ld, session_id: %llu", graph_id, session_id);
+  GE_ASSERT_SUCCESS(graph_manager_.CompileGraph(graph_id, session_id, inputs), "graph id: %ld, session_id: %llu",
+    graph_id, session_id);
   return SUCCESS;
 }
 
