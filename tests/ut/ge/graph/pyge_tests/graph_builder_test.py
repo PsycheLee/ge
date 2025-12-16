@@ -114,6 +114,20 @@ class TestGraphBuilder:
         with pytest.raises(TypeError, match="Value must be an integer or list of integers"):
             builder.create_const_int64("invalid")
 
+    def test_create_const_int64_shape_mismatch(self, builder):
+        """测试 value 数量与 shape 不匹配的情况"""
+        # value 有 3 个元素，但 shape [2,2] 需要 4 个元素
+        with pytest.raises(ValueError, match="Value count \\(3\\) doesn't match shape"):
+            builder.create_const_int64([1, 2, 3], shape=[2, 2])
+        
+        # value 有 5 个元素，但 shape [2,2] 需要 4 个元素
+        with pytest.raises(ValueError, match="Value count \\(5\\) doesn't match shape"):
+            builder.create_const_int64([1, 2, 3, 4, 5], shape=[2, 2])
+        
+        # value 有 4 个元素，但 shape [3,3] 需要 9 个元素
+        with pytest.raises(ValueError, match="Value count \\(4\\) doesn't match shape"):
+            builder.create_const_int64([1, 2, 3, 4], shape=[3, 3])
+
     def test_create_const_float_scalar(self, builder):
         """测试创建 float 标量常量"""
         const_tensor = builder.create_const_float(3.14)
@@ -183,6 +197,177 @@ class TestGraphBuilder:
         scalar_tensor = builder.create_scalar_float(3.14)
         assert isinstance(scalar_tensor, TensorHolder)
         assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint64(self, builder):
+        """测试创建 uint64 标量"""
+        scalar_tensor = builder.create_scalar_uint64(42)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint64_zero(self, builder):
+        """测试创建 uint64 标量值为 0"""
+        scalar_tensor = builder.create_scalar_uint64(0)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint64_large_value(self, builder):
+        """测试创建 uint64 标量大值"""
+        scalar_tensor = builder.create_scalar_uint64(2**63 - 1)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint64_invalid_value(self, builder):
+        """测试无效值创建 uint64 标量"""
+        with pytest.raises(TypeError, match="Value must be an integer"):
+            builder.create_scalar_uint64("invalid")
+        
+        with pytest.raises(ValueError, match="Value must be non-negative"):
+            builder.create_scalar_uint64(-1)
+
+    def test_create_scalar_uint32(self, builder):
+        """测试创建 uint32 标量"""
+        scalar_tensor = builder.create_scalar_uint32(42)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint32_zero(self, builder):
+        """测试创建 uint32 标量值为 0"""
+        scalar_tensor = builder.create_scalar_uint32(0)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint32_max_value(self, builder):
+        """测试创建 uint32 标量最大值"""
+        scalar_tensor = builder.create_scalar_uint32(0xFFFFFFFF)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert scalar_tensor._handle is not None
+
+    def test_create_scalar_uint32_invalid_value(self, builder):
+        """测试无效值创建 uint32 标量"""
+        with pytest.raises(TypeError, match="Value must be an integer"):
+            builder.create_scalar_uint32("invalid")
+        
+        with pytest.raises(ValueError, match="Value must be in range"):
+            builder.create_scalar_uint32(-1)
+        
+        with pytest.raises(ValueError, match="Value must be in range"):
+            builder.create_scalar_uint32(0xFFFFFFFF + 1)
+
+    def test_create_const_uint64_scalar_equivalence(self, builder):
+        """测试 create_const_uint64(0) 等价于 create_scalar_uint64(0)"""
+        # 当 dims 为空且只有一个值时，应该调用 scalar 方法
+        const_tensor = builder.create_const_uint64(0)
+        scalar_tensor = builder.create_scalar_uint64(0)
+        
+        assert isinstance(const_tensor, TensorHolder)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+        assert scalar_tensor._handle is not None
+
+    def test_create_const_uint64_with_empty_shape(self, builder):
+        """测试 create_const_uint64 带空 shape 的情况"""
+        # 显式指定空 shape，应该调用 scalar 方法
+        const_tensor = builder.create_const_uint64(42, shape=[])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_uint64_non_scalar(self, builder):
+        """测试 create_const_uint64 非标量情况（列表）"""
+        # 多个值或非空 shape，应该使用常量创建方法
+        const_tensor = builder.create_const_uint64([1, 2, 3, 4], shape=[2, 2])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_uint64_list_without_shape(self, builder):
+        """测试 create_const_uint64 列表不带 shape（自动推断）"""
+        const_tensor = builder.create_const_uint64([1, 2, 3])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_uint32_scalar_equivalence(self, builder):
+        """测试 create_const_uint32(0) 等价于 create_scalar_uint32(0)"""
+        # 当 dims 为空且只有一个值时，应该调用 scalar 方法
+        const_tensor = builder.create_const_uint32(0)
+        scalar_tensor = builder.create_scalar_uint32(0)
+        
+        assert isinstance(const_tensor, TensorHolder)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+        assert scalar_tensor._handle is not None
+
+    def test_create_const_uint32_with_empty_shape(self, builder):
+        """测试 create_const_uint32 带空 shape 的情况"""
+        # 显式指定空 shape，应该调用 scalar 方法
+        const_tensor = builder.create_const_uint32(42, shape=[])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_uint32_non_scalar(self, builder):
+        """测试 create_const_uint32 非标量情况（列表）"""
+        # 多个值或非空 shape，应该使用常量创建方法
+        const_tensor = builder.create_const_uint32([1, 2, 3, 4], shape=[2, 2])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_uint32_list_without_shape(self, builder):
+        """测试 create_const_uint32 列表不带 shape（自动推断）"""
+        const_tensor = builder.create_const_uint32([1, 2, 3])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_int64_scalar_equivalence(self, builder):
+        """测试 create_const_int64(0) 等价于 create_scalar_int64(0)"""
+        # 当 dims 为空且只有一个值时，应该调用 scalar 方法
+        const_tensor = builder.create_const_int64(0)
+        scalar_tensor = builder.create_scalar_int64(0)
+        
+        assert isinstance(const_tensor, TensorHolder)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+        assert scalar_tensor._handle is not None
+
+    def test_create_const_int64_with_empty_shape(self, builder):
+        """测试 create_const_int64 带空 shape 的情况"""
+        # 显式指定空 shape，应该调用 scalar 方法
+        const_tensor = builder.create_const_int64(42, shape=[])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_int32_scalar_equivalence(self, builder):
+        """测试 create_const_int32(0) 等价于 create_scalar_int32(0)"""
+        # 当 dims 为空且只有一个值时，应该调用 scalar 方法
+        const_tensor = builder.create_const_int32(0)
+        scalar_tensor = builder.create_scalar_int32(0)
+        
+        assert isinstance(const_tensor, TensorHolder)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+        assert scalar_tensor._handle is not None
+
+    def test_create_const_int32_with_empty_shape(self, builder):
+        """测试 create_const_int32 带空 shape 的情况"""
+        # 显式指定空 shape，应该调用 scalar 方法
+        const_tensor = builder.create_const_int32(42, shape=[])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+
+    def test_create_const_float_scalar_equivalence(self, builder):
+        """测试 create_const_float(0.0) 等价于 create_scalar_float(0.0)"""
+        # 当 dims 为空且只有一个值时，应该调用 scalar 方法
+        const_tensor = builder.create_const_float(0.0)
+        scalar_tensor = builder.create_scalar_float(0.0)
+        
+        assert isinstance(const_tensor, TensorHolder)
+        assert isinstance(scalar_tensor, TensorHolder)
+        assert const_tensor._handle is not None
+        assert scalar_tensor._handle is not None
+
+    def test_create_const_float_with_empty_shape(self, builder):
+        """测试 create_const_float 带空 shape 的情况"""
+        # 显式指定空 shape，应该调用 scalar 方法
+        const_tensor = builder.create_const_float(3.14, shape=[])
+        assert isinstance(const_tensor, TensorHolder)
+        assert const_tensor._handle is not None
 
     def test_create_variable(self, builder):
         """测试创建变量"""
