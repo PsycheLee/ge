@@ -16,7 +16,6 @@ import shutil
 import os
 import struct
 
-
 def get_args():
     parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
                                      description=textwrap.dedent(''' A tool to recover raw img'''))
@@ -29,7 +28,6 @@ def get_args():
 
     return parser.parse_args()
 
-
 def __write_raw_img(raw, img, code_len):
     raw.seek(0)
     img.seek(0x2100)
@@ -40,7 +38,6 @@ def __write_raw_img(raw, img, code_len):
         else:
             raw.write(img.read(rsv_len))
         rsv_len -= 4096
-
 
 def main():
     args = get_args()
@@ -57,3 +54,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+

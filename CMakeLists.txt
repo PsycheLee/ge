@@ -731,6 +731,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                         -DHI_PYTHON=${HI_PYTHON}
                         -DENABLE_SIGN=${ENABLE_SIGN}
                         -DCUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT}
+                        -DVERSION_INFO=${VERSION_INFO}
                         BUILD_ALWAYS TRUE)
                 add_dependencies(dflow-executor udf_device)
             else ()
