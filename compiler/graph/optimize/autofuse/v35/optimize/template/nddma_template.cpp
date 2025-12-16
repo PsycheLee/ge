@@ -414,11 +414,11 @@ std::string GetStaticScoreFunc(const ge::AscNodePtr &nddma_node, std::stringstre
   return ss.str();
 }
 
-std::string GetDynamicScoreFunc(const ge::AscGraph &nddma_graph, const ge::AscNodePtr &nddma_node,
+std::string GetDynamicScoreFunc(const ge::AscGraph &origin_graph, const ge::AscNodePtr &nddma_node,
                                 std::stringstream &ss) {
   GELOGD("Start to get score func for dynamic Nddma Graph");
   std::vector<std::pair<ge::Expression, ge::Expression>> replacements;
-  for (const auto &size_var : nddma_graph.GetAllSizeVar()) {
+  for (const auto &size_var : origin_graph.GetAllSizeVar()) {
     if (!size_var->expr.IsConstExpr()) {
       replacements.emplace_back(size_var->expr,
                                 ge::Symbol((std::string("tiling_data.") + size_var->expr.Str().get()).c_str()));
@@ -469,7 +469,7 @@ std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const 
   if (IsStaticGraph(origin_graph)) {
     return GetStaticScoreFunc(nddma_node, ss);
   }
-  return GetDynamicScoreFunc(nddma_graph, nddma_node, ss);
+  return GetDynamicScoreFunc(origin_graph, nddma_node, ss);
 }
 
 }  // namespace optimize
