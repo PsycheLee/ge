@@ -758,9 +758,7 @@ HcclResult HcomGraphOptimizer::SetSuperKernelScopeAttr(ge::ComputeGraph &graph) 
     HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
 
     bool isSupportOP = AivSuperKernelMap.find(opType) != AivSuperKernelMap.end();
-    u8 deterministic = DETERMINISTIC_DISABLE;
-    CHK_RET(GetDeterministic(deterministic));
-    if (!isSupportOP || optionFeatureBaseRefreshable_ == 1 || deterministic != DETERMINISTIC_DISABLE) {
+    if (!isSupportOP || optionFeatureBaseRefreshable_ == 1) {
       HCCL_WARNING("super kernel not support opType[%d] optionFeatureBaseRefreshable_[%d]", opType,
                    optionFeatureBaseRefreshable_);
       opDescPtr->DelAttr("_super_kernel_scope");
