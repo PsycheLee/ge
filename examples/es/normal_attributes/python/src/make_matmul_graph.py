@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Copyright Huawei Technologies Co., Ltd 2025. All rights reserved.
+
+import numpy as np
+
+from ge.es.graph_builder import GraphBuilder, TensorHolder
+from ge.graph import Tensor
+from ge.graph.types import DataType, Format
+from ge.graph import Graph, DumpFormat
+from ge.ge_global import GeApi
+from ge.session import Session
+from ge.es.all import MatMul
+
+
+def build_matmul_graph():
+    # 1、创建图构建器
+    builder = GraphBuilder("MakeMatMulGraph")
+    # 2、创建图输入节点
+    input_tensor_holder1 = builder.create_input(
+        index=0,
+        name="input",
+        data_type=DataType.DT_INT64,
+        shape=[2, 3]
+    )
+    input_tensor_holder2 = builder.create_input(
+        index=1,
+        name="input",
+        data_type=DataType.DT_INT64,
+        shape=[2, 3]
+    )
+    matmul_tensor_holder = MatMul(input_tensor_holder1, input_tensor_holder2, None, transpose_x1=True,
+                                            transpose_x2=False)
+    # 3、设置图输出节点
+    builder.set_graph_output(matmul_tensor_holder, 0)
+    # 4、构建图
+    return builder.build_and_reset()
+
+
+def dump_matmul_graph(graph):
+    graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_matmul_graph")
+
+
+graph = build_matmul_graph()
+dump_matmul_graph(graph)

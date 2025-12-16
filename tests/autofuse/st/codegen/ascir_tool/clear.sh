@@ -1,0 +1,1 @@
+rm -rf ascgen_dump_pid_* kernel_code tmp_ascir

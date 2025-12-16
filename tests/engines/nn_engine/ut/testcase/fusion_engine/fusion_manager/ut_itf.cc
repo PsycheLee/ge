@@ -1,0 +1,61 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include "fe_llt_utils.h"
+#include "fusion_manager/fusion_manager.h"
+#include "itf_handler/itf_handler.h"
+
+using namespace std;
+using namespace fe;
+using namespace ge;
+
+class itfhandler_unittest : public testing::Test
+{
+protected:
+  static void TearDownTestCase() {}
+// AUTO GEN PLEASE DO NOT MODIFY IT
+};
+
+TEST_F(itfhandler_unittest, initialize_and_finalize) {
+  Status ret = Finalize();
+  EXPECT_EQ(ret, fe::SUCCESS);
+  map<string, string> options;
+  ret = Initialize(options);
+  EXPECT_NE(ret, fe::SUCCESS);
+  options.emplace("ge.socVersion", "Ascend910A");
+  EXPECT_EQ(fe::InitPlatformInfo("Ascend910A", true), 0);
+  options["ge.bufferOptimize"] = "lx_optimize";
+  ret = Initialize(options);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  options["ge.bufferOptimize"] = "l2_optimize";
+  ret = Initialize(options);
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(itfhandler_unittest, GetOpsKernelInfoStores_suc) {
+  map<string, string> options;
+  Status ret = Initialize(options);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  map<string, OpsKernelInfoStorePtr> op_kern_infos;
+  GetOpsKernelInfoStores(op_kern_infos);
+  EXPECT_EQ(op_kern_infos.size(), 1);
+}
+
+TEST_F(itfhandler_unittest, get_graph_optimizer_objs_success)
+{
+  map<string, string> options;
+  Status ret = Initialize(options);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  map<string, GraphOptimizerPtr> graph_optimizers;
+  GetGraphOptimizerObjs(graph_optimizers);
+  EXPECT_EQ(graph_optimizers.size(), 1);
+}
