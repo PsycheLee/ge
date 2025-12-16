@@ -9,7 +9,6 @@
 
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
@@ -34,6 +33,6 @@ graphStatus InferShape4SelectV2(gert::InferSymbolShapeContext *context) {
      in_shape2->GetDims(), condition_shape->GetDims()}, out_shape->MutableDims()));
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(SelectV2).InferSymbolShape(InferShape4SelectV2);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(SelectV2).InferSymbolShape(InferShape4SelectV2);
 }  // namespace
 }  // namespace ge

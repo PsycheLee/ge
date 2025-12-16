@@ -38,7 +38,7 @@ graphStatus InferShapeForConv2DBackpropD(gert::InferSymbolShapeContext *context)
   }
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Conv2DBackpropInputD).InferSymbolShape(InferShapeForConv2DBackpropD);
-IMPL_OP_INFER_SYMBOL_SHAPE(Conv2DBackpropFilterD).InferSymbolShape(InferShapeForConv2DBackpropD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Conv2DBackpropInputD).InferSymbolShape(InferShapeForConv2DBackpropD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Conv2DBackpropFilterD).InferSymbolShape(InferShapeForConv2DBackpropD);
 }  // namespace
 }  // namespace ge

@@ -77,6 +77,6 @@ graphStatus InferShape4ExpandDims(gert::InferSymbolShapeContext *context) {
   return ExpandDimsInferShapeImpl<int64_t>(context, in_shape, axes_tensor, out_shape);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(ExpandDims).InferSymbolShape(InferShape4ExpandDims);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ExpandDims).InferSymbolShape(InferShape4ExpandDims);
 }  // namespace
 }  // namespace ge

@@ -59,6 +59,6 @@ graphStatus InferShape4UnSqueeze(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Unsqueeze).InferSymbolShape(InferShape4UnSqueeze);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Unsqueeze).InferSymbolShape(InferShape4UnSqueeze);
 }  // namespace
 }  // namespace ge

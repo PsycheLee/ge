@@ -26,6 +26,6 @@ graphStatus InferShape4Assign(gert::InferSymbolShapeContext *context) {
 }
 
 
-IMPL_OP_INFER_SYMBOL_SHAPE(Assign).InferSymbolShape(InferShape4Assign);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Assign).InferSymbolShape(InferShape4Assign);
 }
 } // namespace ge

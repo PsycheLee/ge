@@ -9,7 +9,6 @@
 
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 namespace ge {
 namespace {
@@ -39,6 +38,6 @@ graphStatus InferShape4DiagPartD(gert::InferSymbolShapeContext* context) {
   }
   return GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(DiagPartD).InferSymbolShape(InferShape4DiagPartD);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(DiagPartD).InferSymbolShape(InferShape4DiagPartD);
 }  // namespace
 }  // namespace ge

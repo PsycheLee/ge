@@ -25,7 +25,6 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/operator_reg.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include <common_error_codes.h>
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
@@ -1789,7 +1788,7 @@ graphStatus TestRepeatInferSymbolShapeFunc(gert::InferSymbolShapeContext *contex
   output->MutableDim(0) = expr;
   return ge::SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Repeat).InferSymbolShape(TestRepeatInferSymbolShapeFunc);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Repeat).InferSymbolShape(TestRepeatInferSymbolShapeFunc);
 }
 TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_and_repeat_infer) {
   dlog_setlevel(0, 0, 0);

@@ -11,7 +11,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "base/registry/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
@@ -81,6 +80,6 @@ graphStatus InferShape4BNTrainingReduce(gert::InferSymbolShapeContext *context) 
   return GetOutputShapeFromOriginFormat(dim_num, origin_format, x_shape, sum_shape, squaresum_shape);
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingReduce).InferSymbolShape(InferShape4BNTrainingReduce);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(BNTrainingReduce).InferSymbolShape(InferShape4BNTrainingReduce);
 }
 } // namespace ge

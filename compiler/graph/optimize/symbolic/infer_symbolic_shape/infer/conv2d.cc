@@ -448,6 +448,6 @@ graphStatus InferShape4Conv2D(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_GRAPH_SUCCESS(SetConv2DYShape(context, y_shape.on, y_shape.oc, y_shape.oh, y_shape.ow));
   return ge::GRAPH_SUCCESS;
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(Conv2D).InferSymbolShape(InferShape4Conv2D);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Conv2D).InferSymbolShape(InferShape4Conv2D);
 }  // namespace
 }  // namespace ge

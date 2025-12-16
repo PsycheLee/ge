@@ -55,7 +55,7 @@ graphStatus InferShape4UnsortedSegment(gert::InferSymbolShapeContext* context) {
   GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::GetConstInt(num_segments_tensor, dt, num_segments));
   return UnsortedSegmentInferShapeImpl(num_segments, x_shape, segment_ids_shape, output_shape);
 }
-IMPL_OP_INFER_SYMBOL_SHAPE(UnsortedSegmentMax).InferSymbolShape(InferShape4UnsortedSegment);
-IMPL_OP_INFER_SYMBOL_SHAPE(UnsortedSegmentMin).InferSymbolShape(InferShape4UnsortedSegment);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(UnsortedSegmentMax).InferSymbolShape(InferShape4UnsortedSegment);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(UnsortedSegmentMin).InferSymbolShape(InferShape4UnsortedSegment);
 }  // namespace
 }  // namespace ge

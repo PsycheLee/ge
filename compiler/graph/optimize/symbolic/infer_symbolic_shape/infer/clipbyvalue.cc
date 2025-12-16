@@ -32,6 +32,6 @@ graphStatus InferShape4BroadcastInputThree(gert::InferSymbolShapeContext *contex
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP_INFER_SYMBOL_SHAPE(ClipByValue).InferSymbolShape(InferShape4BroadcastInputThree);
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(ClipByValue).InferSymbolShape(InferShape4BroadcastInputThree);
 } // namespace
 } // namespace ge
