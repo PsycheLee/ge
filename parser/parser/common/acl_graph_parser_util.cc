@@ -35,7 +35,7 @@
 #include "tbe_plugin_loader.h"
 #include "base/err_msg.h"
 #include "mmpa/mmpa_api.h"
-#include "register/opp_so_manager.h"
+#include "base/registry/opp_package_utils.h"
 #include "register/op_lib_register_impl.h"
 
 using google::protobuf::io::CodedInputStream;
@@ -194,7 +194,7 @@ domi::Status AclGraphParserUtil::LoadOpsProtoLib() {
   }
   GELOGI("Load Ops proto v1 success.");
 
-  OppSoManager::GetInstance().LoadOpsProtoPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
   GELOGI("Load Ops proto v2 success.");
   return SUCCESS;
 }

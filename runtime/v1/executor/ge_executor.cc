@@ -27,7 +27,7 @@
 #include "single_op/single_op_manager.h"
 #include "common/plugin/plugin_manager.h"
 #include "graph/opsproto_manager.h"
-#include "register/opp_so_manager.h"
+#include "base/registry/opp_package_utils.h"
 #include "register/op_lib_register_impl.h"
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "runtime/base.h"
@@ -290,7 +290,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
 
   GE_CHK_STATUS_RET_NOLOG(OpsKernelExecutorManager::GetInstance().Initialize(options));
   InitOpsProtoManager();
-  OppSoManager::GetInstance().LoadOppPackage();
+  gert::OppPackageUtils::LoadAllOppPackage();
 
   GE_CHK_STATUS_RET(HostMemManager::Instance().Initialize());
 
