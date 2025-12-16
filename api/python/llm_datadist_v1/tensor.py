@@ -117,13 +117,13 @@ class Tensor(object):
             list(self._tensor_desc.shape))
 
     def _is_origin_dtype_str(self, dtype):
-        return np.issubdtype(dtype, np.str_) or np.issubdtype(dtype, np.string_)
+        return np.issubdtype(dtype, np.str_) or np.issubdtype(dtype, np.bytes_)
 
     def _is_inner_dtype_str(self):
         return self._tensor_desc is not None and self._tensor_desc.dtype == data_type.DataType.DT_STRING
 
     def _convert_raw_str_data(self, data):
-        format_data = data.astype(np.string_)
+        format_data = data.astype(np.bytes_)
         end_point = '\0'.encode('ascii', errors='ignore')
         new_data = np.char.add(format_data, end_point)
         return new_data
@@ -150,5 +150,8 @@ class Tensor(object):
         elif self._tensor_desc.dtype == data_type.DataType.DT_FLOAT16:
             np_array = np.frombuffer(tensor, dtype=np.uint16)
             return np_array.view(np.float16)
-        ret = np.array(tensor, copy=copy)
+        if copy:
+            ret = np.array(tensor, copy=True)
+        else:
+            ret = np.asarray(tensor)
         return ret
