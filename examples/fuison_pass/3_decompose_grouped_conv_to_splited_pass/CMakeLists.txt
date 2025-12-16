@@ -3,8 +3,8 @@ project(decompose_grouped_conv_to_splited_pass)
 
 set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
 
-if (DEFINED ENV{ASCEND_INSTALL_PATH})
-    set(ASCEND_PATH $ENV{ASCEND_INSTALL_PATH})
+if (DEFINED ENV{ASCEND_HOME_PATH})
+    set(ASCEND_PATH $ENV{ASCEND_HOME_PATH})
 else ()
     set(ASCEND_PATH /usr/local/Ascend/ascend-toolkit/latest)
 endif ()
