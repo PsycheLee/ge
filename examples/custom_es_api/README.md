@@ -1,21 +1,17 @@
 ## 简介
-### 因为ES构图API是基于IR原型生成, 部分算子IR无法支撑所有信息表达(Conv)或者IR表达有冗余信息(IdentityN), 所以推荐用户自行封装ES API, 同时支持用户自定义行为。
-### 该Sample旨在指导用户如何自定义ES API
+因为ES构图API是基于IR原型生成, 部分算子IR无法支撑所有信息表达(Conv)或者IR表达有冗余信息(IdentityN), 所以推荐用户自行封装ES API, 同时支持用户自定义行为。<br>该Sample旨在指导用户如何自定义ES API
 
 ## 快速开始
-1. 通过安装指导正确安装CANN RUN包
-2. 设置环境变量 (假设包安装在/usr/local/Ascend/)
-```
-source /usr/local/Ascend/latest/bin/setenv.bash
-```
+1. 通过安装指导[环境准备](../../README.md)正确安装`toolkit`包, 并正确配置环境变量
+2. 安装算子`ops`包 (ES依赖算子原型进行API生成)
 3. 通过命令`bash run_sample.sh` 运行脚本 [run_sample.sh](run_sample.sh)
 
 ## 预期结果
 项目build目录下生成pbtxt格式dump图
 
 ## 自定义封装ES API步骤
-### 步骤一. 通过gen_esb可执行程序生成ES_API代码 (参照 doc/es/gen_esb_readme.md)
-### 步骤二. 基于当前ES_API代码编写自定义API代码
+### 步骤一. [可选] 通过gen_esb可执行程序生成ES_API代码 (参考 [gen_esb_readme.md](../../docs/es/gen_esb_readme.md))
+### 步骤二. 参考步骤一生成的代码编写自定义API代码
 #### Sample 1. 合法性补全 Conv2D
 Conv2D类型算子的Format需要自行设置, 可以增加逻辑保证算子有效
 - [my_Conv2D_c.h](./custom/my_Conv2D_c.h)
@@ -26,7 +22,7 @@ Conv2D类型算子的Format需要自行设置, 可以增加逻辑保证算子有
 由于历史原因，部分 IR 中定义的属性存在冗余 <br>
 例如在 ConcatD 算子中，属性 N 表示输入 x 的数量
 优化方式是将属性 N 注册为可推导属性，使其由 x_num 自动推导。通过如下语句注册推导逻辑：`int64_t N = x_num;`
-- [my_ConcatD_c.h](./custom/my_ConcatD.h)
+- [my_ConcatD_c.h](./custom/my_ConcatD_c.h)
 - [my_ConcatD.h](./custom/my_ConcatD.h)
 - [my_ConcatD.cpp](./custom/my_ConcatD.cpp)
 
@@ -38,9 +34,9 @@ Conv2D类型算子的Format需要自行设置, 可以增加逻辑保证算子有
 - [my_IdentityN.cpp](./custom/my_IdentityN.cpp)
 
 #### Sample 4. 传递自定义属性
-- [my_Conv2D_c.h](./my_Conv2D_c.h)
-- [my_Conv2D.h](./my_Conv2D.h)
-- [my_Conv2D.cpp](./my_Conv2D.cpp)
+- [my_Conv2D_c.h](./custom/my_Conv2D_c.h)
+- [my_Conv2D.h](./custom/my_Conv2D.h)
+- [my_Conv2D.cpp](./custom/my_Conv2D.cpp)
 
 
 ### 步骤三. 自定义构图代码 (参照 [main.cc](./src/main.cc))
@@ -72,8 +68,7 @@ add_es_library(
 4. 引入构建自定义ES API包
 ```cmake
 file(GLOB CPP_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/custom/*.cpp")
-file(GLOB CC_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/custom/*.cc")
-add_library(self_defined_es_lib SHARED ${CPP_FILES} ${CC_FILES})
+add_library(self_defined_es_lib SHARED ${CPP_FILES})
 
 find_library(GRAPH_LIB NAMES graph)
 
@@ -91,6 +86,6 @@ add_dependencies(self_defined_es_lib es_all)
 ``` 
 
 ## 注意事项
-1. 确保ASCEND_INSTALL_PATH环境变量已正确设置
+1. 确保环境变量已正确设置
 2. 确保有足够的磁盘空间存储生成的代码文件
 3. 生成的代码文件数量取决于系统中注册的算子数量
