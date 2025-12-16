@@ -50,17 +50,17 @@ EsCTensorHolder *MyEsConcatD(EsCTensorHolder **x, int64_t x_num, int64_t concat_
               "concat_dim",
               ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(concat_dim))
+              ge::es::CreateFrom(static_cast<int64_t>(concat_dim))
           },
           {
               "N",
               ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(N))
+              ge::es::CreateFrom(static_cast<int64_t>(N))
           },
       })
       .InstanceDynamicInputNum("x", static_cast<int32_t>(x_num))
-      .BuildAndReset();
+      .Build();
       
   // 3. 完成图上入参和Node实例的连边
   if ((x != nullptr) && (x_num > 0)) {

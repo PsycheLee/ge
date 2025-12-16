@@ -49,40 +49,40 @@ EsCTensorHolder *MyEsConv2D(EsCTensorHolder *x, ge::Format x_format,
               "strides",
               ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListInt",
-              ge::CreateFrom(std::vector<int64_t>(strides, strides + strides_num))
+              ge::es::CreateFrom(std::vector<int64_t>(strides, strides + strides_num))
           },
           {
               "pads",
               ge::es::CompliantNodeBuilder::kEsAttrRequired,
               "ListInt",
-              ge::CreateFrom(std::vector<int64_t>(pads, pads + pads_num))
+              ge::es::CreateFrom(std::vector<int64_t>(pads, pads + pads_num))
           },
           {
               "dilations",
               ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "ListInt",
-              ge::CreateFrom(std::vector<int64_t>(dilations, dilations + dilations_num))
+              ge::es::CreateFrom(std::vector<int64_t>(dilations, dilations + dilations_num))
           },
           {
               "groups",
               ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(groups))
+              ge::es::CreateFrom(static_cast<int64_t>(groups))
           },
           {
               "data_format",
               ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "String",
-              ge::CreateFrom(ge::AscendString(data_format))
+              ge::es::CreateFrom(ge::AscendString(data_format))
           },
           {
               "offset_x",
               ge::es::CompliantNodeBuilder::kEsAttrOptional,
               "Int",
-              ge::CreateFrom(static_cast<int64_t>(offset_x))
+              ge::es::CreateFrom(static_cast<int64_t>(offset_x))
           },
       })
-      .BuildAndReset();
+      .Build();
       
   // 3. 完成图上入参和Node实例的连边
   ES_ASSERT_GRAPH_SUCCESS(ge::es::AddEdgeAndUpdatePeerDesc(*ge_graph, x->GetProducer(), x->GetOutIndex(), node, 0));
@@ -98,17 +98,18 @@ EsCTensorHolder *MyEsConv2D(EsCTensorHolder *x, ge::Format x_format,
   ge::TensorDesc td;
 
   // 设置输出x的format
-  GE_ASSERT_GRAPH_SUCCESS(node.GetInputDesc(0, td));
+  ES_ASSERT_GRAPH_SUCCESS(node.GetInputDesc(0, td));
   td.SetFormat(x_format);
-  GE_ASSERT_GRAPH_SUCCESS(node.UpdateInputDesc(0, td));
+  ES_ASSERT_GRAPH_SUCCESS(node.UpdateInputDesc(0, td));
 
   // 设置输出filter的format
-  GE_ASSERT_GRAPH_SUCCESS(node.GetInputDesc(1, td));
+  ES_ASSERT_GRAPH_SUCCESS(node.GetInputDesc(1, td));
   td.SetFormat(filter_format);
-  GE_ASSERT_GRAPH_SUCCESS(node.UpdateInputDesc(1, td));
+  ES_ASSERT_GRAPH_SUCCESS(node.UpdateInputDesc(1, td));
 
+  ge::AscendString ascend_string_attr(my_attr);
   // 新增自定义属性
-  node.SetAttr("my_attr", ge::AscendString(my_attr));
+  node.SetAttr("my_attr", ascend_string_attr);
 
   // 4. 通过Node实例构建TensorHolder对象返回
   return builder.GetTensorHolderFromNode(std::move(node), 0);
