@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import es_MatMul
+from ge.es.all import MatMul
 
 
 def build_matmul_graph():
@@ -29,7 +29,7 @@ def build_matmul_graph():
         data_type=DataType.DT_INT64,
         shape=[2, 3]
     )
-    matmul_tensor_holder = es_MatMul.MatMul(input_tensor_holder1, input_tensor_holder2, None, transpose_x1=True,
+    matmul_tensor_holder = MatMul(input_tensor_holder1, input_tensor_holder2, None, transpose_x1=True,
                                             transpose_x2=False)
     # 3、设置图输出节点
     builder.set_graph_output(matmul_tensor_holder, 0)
