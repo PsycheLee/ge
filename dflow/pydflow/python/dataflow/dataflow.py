@@ -286,7 +286,7 @@ class Tensor(BaseData):
                         f"{data.dtype} to type {tensor_desc._dtype}."
                     )
                     try:
-                        data = np.array(data, tensor_desc_dtype, copy=False)
+                        data = np.asarray(data, tensor_desc_dtype)
                     except BaseException as e:
                         raise ValueError(
                             f"Failed to convert type {data.dtype} to type {tensor_desc._dtype}."
@@ -347,7 +347,10 @@ class Tensor(BaseData):
             # The buffinfo function is a zero copy function
             return self._str_numpy()
         try:
-            ret = np.array(self._impl, copy=copy)
+            if copy:
+                ret = np.array(self._impl, copy=True)
+            else:
+                ret = np.asarray(self._impl)
         except BaseException as e:
             raise utils.DfException(e.__str__())
         return ret
@@ -395,7 +398,8 @@ class Tensor(BaseData):
 
     def _convert_str_dtype_to_wrapper_tensor(self, data):
         # change to ascii encode
-        format_data = data.astype(np.bytes_)
+        format_data = np.asarray([data], dtype=np.bytes_)
+        format_data = format_data.astype(np.bytes_)
         end_point = "\0".encode("ascii", errors="ignore")
         new_data = np.char.add(format_data, end_point)
         return dwrapper.Tensor(new_data)
