@@ -174,17 +174,40 @@ TEST_F(DumpConfigValidatorTest, CheckDumpStep_StepsWithNonDigit_ReturnsFalse) {
     EXPECT_FALSE(DumpConfigValidator::CheckDumpStep(dumpConfig));
 }
 
-// 测试NeedDump功能 - 需要dump的情况
 TEST_F(DumpConfigValidatorTest, NeedDump_ConfigNeedsDump_ReturnsTrue) {
     DumpConfig config;
+
+    // 测试场景1: dump_op_switch = "on"
     config.dump_op_switch = "on";
+    config.dump_debug = "off";
+    config.dump_exception = "";
+    config.dump_list.clear();
     EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 
+    // 测试场景2: dump_debug = "on"
     config.dump_op_switch = "off";
     config.dump_debug = "on";
     EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 
+    // 测试场景3: dump_list非空
     config.dump_debug = "off";
+    config.dump_list.push_back(ModelDumpConfig());
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
+
+    // 测试场景4: dump_exception非空
+    config.dump_list.clear();
+    config.dump_exception = "exception_dump";
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
+
+    // 测试场景5: 大小写混合的"on" (如果比较是大小写敏感的)
+    config.dump_exception = "";
+    config.dump_op_switch = "on";
+    EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
+
+    // 测试场景6: 多个条件同时满足
+    config.dump_op_switch = "on";
+    config.dump_debug = "on";
+    config.dump_exception = "exception_dump";
     config.dump_list.push_back(ModelDumpConfig());
     EXPECT_TRUE(DumpConfigValidator::NeedDump(config));
 }

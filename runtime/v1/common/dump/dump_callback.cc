@@ -192,7 +192,8 @@ std::string DumpConfigValidator::GetDumpLevel(const nlohmann::json &jsDumpConfig
 bool DumpConfigValidator::NeedDump(const DumpConfig &cfg) {
     if ((!cfg.dump_list.empty()) ||
         (cfg.dump_op_switch == GE_DUMP_STATUS_ON) ||
-        (cfg.dump_debug == GE_DUMP_STATUS_ON)) {
+        (cfg.dump_debug == GE_DUMP_STATUS_ON) ||
+        (!cfg.dump_exception.empty())) {
         return true;
     }
     GELOGI("no need to dump anything after check dump config");
