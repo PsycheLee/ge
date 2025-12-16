@@ -187,6 +187,70 @@ void ConstructNormStruct1Elewise(AscGraph &graph) {
   output_op.ir_attr.SetIndex(0);
 }
 
+void ConstructNormStructMultiplyCitations(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s0);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.x = data.y;
+  *load1.y.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.strides = {s1 ,ge::ops::One};
+  *load1.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.attr.api.compute_type = ge::ComputeType::kComputeReduce;
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  Add add("add");
+  add.x1 = sum.y;
+  add.x2 = load1.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {s1, One};
+  *add.y.repeats =  {s0, s1};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store_op1.x = add.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {s1, One};
+  *store_op1.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
 void ConstructNormStruct4Elewise(AscGraph &graph) {
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
@@ -300,5 +364,17 @@ TEST_F(ReduceScheduleCaseGeneratorTest, TestReduce_Four_Elewise_Store) {
   ASSERT_EQ(tasks.size(), 2UL);
   ASSERT_EQ(tasks[0].grouped_graphs.size(), 2UL);
   ASSERT_EQ(tasks[1].grouped_graphs.size(), 3UL);
+}
+
+TEST_F(ReduceScheduleCaseGeneratorTest, TestReduce_Multi_Cita_Store) {
+  ge::AscGraph graph("reduce_multi_citation_store");
+  ConstructNormStructMultiplyCitations(graph);
+  std::vector<ScheduleTask> tasks;
+  optimize::ReducePartitionCaseGenerator generator;
+  OptimizerOptions options;
+  generator.GeneratorTask(graph, tasks, options);
+  ASSERT_EQ(tasks.size(), 2UL);
+  ASSERT_EQ(tasks[0].grouped_graphs.size(), 3UL);
+  ASSERT_EQ(tasks[1].grouped_graphs.size(), 4UL);
 }
 }
