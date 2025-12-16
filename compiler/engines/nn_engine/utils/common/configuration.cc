@@ -484,7 +484,7 @@ Status Configuration::InitConfigParamFromContext() {
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
     const auto iter_value = param_str_map.find(param_value);
     if (iter_value == param_str_map.cend()) {
-      std::string reason = "Valid value is : " + fe::StringUtils::MapKeyToString(param_str_map);
+      std::string reason = "The Valid value is " + fe::StringUtils::MapKeyToString(param_str_map);
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {param_value, param_key, reason});
       ReportErrorMessage(err_msg);
       FE_LOGE("The value[%s] of param[%s] is invalid.", param_value.c_str(), param_key.c_str());
@@ -553,7 +553,7 @@ Status Configuration::ParseVirtualType() {
   FE_LOGD("ParseVirtualType begin.");
   const std::vector<uint32_t> &vir_type_list = PlatformUtils::Instance().GetVirTypeList();
   if (IsEnableVirtualType() && vir_type_list.empty()) {
-    std::string reason_str = "current soc not support virtual_type or vir_type_list is not configured in platform ini";
+    std::string reason_str = "The SoC does not support virtual_type, or it supports virtual_type but vir_type_list is not configured in file_path";
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {"1", ge::VIRTUAL_TYPE, reason_str});
     ReportErrorMessage(err_msg);
     FE_LOGE("The value at index [1] of parameter [%s] is invalid: %s.", ge::VIRTUAL_TYPE.c_str(), reason_str.c_str());
@@ -656,7 +656,8 @@ Status Configuration::InitAscendOpsPath() {
 
   if (ascend_ops_path_.empty()) {
     ErrorMessageDetail err_msg(EM_ENVIRONMENT_VARIABLE_FAILED,
-                               {ascend_ops_path, ASCEND_OPP_PATH, "Env parameter [ASCEND_OPP_PATH] is invalid."});
+                               {ascend_ops_path, ASCEND_OPP_PATH,
+                                "ASCEND_OPP_PATH does not exist or access permission is denied during FE initialization"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[GraphOpt][Init][InitOpsPath] Ascend opp path is invalid.");
     return INVALID_FILE_PATH;
@@ -847,7 +848,7 @@ Status Configuration::GetCustomOppPathFromOppConfigFile(std::vector<string> &cus
     if (pos_of_equal == string::npos) {
       ifs.close();
       ErrorMessageDetail err_msg(EM_INVALID_CONTENT,
-        {real_opp_config_file_path, "load_priority", "Line:\"" + line + "\" not contain \"=\"."});
+        {"load_priority", real_opp_config_file_path, "Line:\"" + line + "\" not contain \"=\"."});
       ReportErrorMessage(err_msg);
       REPORT_FE_ERROR("[GraphOpt][LoadOppConfigFile] Config format is error.");
       return INVALID_FILE_PATH;
@@ -1060,14 +1061,14 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
 
   if (impl == EN_IMPL_HW_TBE && GetRealPath(str_cfg_file_path).empty()) {
     const std::map<string, string> error_key_map = {
-        {EM_VALUE, ascend_ops_path_}, {EM_ENV, ASCEND_OPP_PATH}, {EM_SITUATION, "load builtin op store."}};
+        {EM_VALUE, ascend_ops_path_}, {EM_ENV, ASCEND_OPP_PATH}, {EM_SITUATION, "ASCEND_OPP_PATH does not exist or access permission is denied during FE initialization"}};
     (void)REPORT_PREDEFINED_ERR_MSG(
         EM_ENVIRONMENT_VARIABLE_FAILED.c_str(),
         std::vector<const char *>({EM_VALUE.c_str(), EM_ENV.c_str(), EM_SITUATION.c_str()}),
-        std::vector<const char *>({ascend_ops_path_.c_str(), ASCEND_OPP_PATH, "load builtin op store."}));
+        std::vector<const char *>({ascend_ops_path_.c_str(), ASCEND_OPP_PATH, "ASCEND_OPP_PATH does not exist or access permission is denied during FE initialization"}));
     FE_LOGE("Builtin op store[%s] with path [%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
     ErrorMessageDetail err_msg(EM_ENVIRONMENT_VARIABLE_FAILED,
-        {ascend_ops_path_, ASCEND_OPP_PATH, "load builtin op store."});
+        {ascend_ops_path_, ASCEND_OPP_PATH, "ASCEND_OPP_PATH does not exist or access permission is denied during FE initialization"});
     ReportErrorMessage(err_msg);
     FE_LOGE("Builtin op store[%s] with path [%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
     return OPSTORE_EMPTY;
@@ -1846,7 +1847,8 @@ bool Configuration::GetConfigValueByKey(const std::map<string, string> &options,
   FE_LOGI("The real path for the config is %s.", real_path.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, file_key, "File or path does not exist"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, file_key,
+                               "The file does not exist or its access permission is denied"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[Configuration][GetConfigValueByKey] Config file: [%s] did not exist.", file_path.c_str());
     return false;
