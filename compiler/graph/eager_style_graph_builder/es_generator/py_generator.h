@@ -261,8 +261,14 @@ except ImportError as e:
       if (attr.type_info.is_list_type) {
         // 列表类型使用POINTER包装
         std::string base_type = PythonTypeMapper::GetCtypesType(attr.type_info);
-        arg_types.push_back("ctypes.POINTER(" + base_type + ")");
-        arg_types.emplace_back(PyGenConstants::kCtypesInt64);  // 列表类型需要额外的计数参数
+        if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
+          arg_types.push_back("ctypes.POINTER(ctypes.POINTER(" + base_type + "))");
+          arg_types.emplace_back(PyGenConstants::kCtypesInt64);  // 列表类型需要额外的计数参数
+          arg_types.push_back("ctypes.POINTER(" + base_type + ")");
+        } else {
+          arg_types.push_back("ctypes.POINTER(" + base_type + ")");
+          arg_types.emplace_back(PyGenConstants::kCtypesInt64);  // 列表类型需要额外的计数参数
+        }
       } else if(std::strcmp(attr.type_info.c_api_type, "EsCTensor *") == 0) {
         // EsCTensor
         arg_types.emplace_back(PyGenConstants::kEsCTensorPtrType);
@@ -442,6 +448,8 @@ except ImportError as e:
     GenDynamicInputConversion(op, ss);
     GenSubgraphConversion(op, ss);
     GenTensorAttrConversion(op, ss);
+    GenListStringAttrConversion(op, ss);
+    GenListListIntAttrConversion(op, ss);
     GenFunctionCall(op, ss);
     GenReturnHandling(op, ss);
   }
@@ -512,7 +520,58 @@ except ImportError as e:
       }
     }
   }
-  
+
+  static void GenListStringAttrConversion(const OpDescPtr &op, std::stringstream &ss) {
+    // 为字符串列表属性生成转换代码
+    bool first = true;
+    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      if (!attr.type_info.is_list_type || strcmp(attr.type_info.av_type, "VT_LIST_STRING") != 0) {
+        continue;
+      }
+
+      if (first) ss << "    # 转换字符串列表属性" << std::endl;
+      first = false;
+      const std::string attr_name = AttrName(attr.name, op, GenLanType::GenPy);
+      const std::string bytes_var = "_bytes_" + attr_name;
+      const std::string c_var = "_c_" + attr_name;
+      // bytes 列表
+      ss << "    " << bytes_var << " = [s.encode('utf-8') if isinstance(s, str) else s for s in "
+         << attr_name << "]" << std::endl;
+      // char** 数组
+      ss << "    " << c_var << " = (ctypes.c_char_p * len(" << bytes_var << "))(*" << bytes_var << ")"
+         << std::endl;
+    }
+    if (!first) ss << std::endl;
+  }
+
+  static void GenListListIntAttrConversion(const OpDescPtr &op, std::stringstream &ss) {
+    // 为二维列表属性生成转换代码
+    bool first = true;
+    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      if (!attr.type_info.is_list_type || strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") != 0) {
+        continue;
+      }
+
+      if (first) ss << "    # 转换二维列表属性" << std::endl;
+      first = false;
+      const std::string attr_name = AttrName(attr.name, op, GenLanType::GenPy);
+      const std::string rows_var  = "_row_arrays_" + attr_name;
+      const std::string pp_var    = "_pp_" + attr_name;
+      const std::string inner_var = "_inner_num_" + attr_name;
+      // 行数组
+      ss << "    " << rows_var << " = [(" << PyGenConstants::kCtypesInt64 << " * len(inner_list))"
+         << "(*[int(v) for v in inner_list])" << " for inner_list in " << attr_name << "]" << std::endl;
+      // 指针数组
+      ss << "    " << pp_var << " = (ctypes.POINTER(" << PyGenConstants::kCtypesInt64 << ") * len(" << attr_name << "))"
+         << "(*[ctypes.cast(arr, ctypes.POINTER(" << PyGenConstants::kCtypesInt64 << ")) for arr in "
+         << rows_var << "])" << std::endl;
+      // 每行长度数组
+      ss << "    " << inner_var << " = (ctypes.c_int64 * len(" << attr_name << "))"
+         << "(*[len(inner_list) for inner_list in " << attr_name << "])" << std::endl;
+    }
+    if (!first) ss << std::endl;
+  }
+
   static void GenFunctionCall(const OpDescPtr &op, std::stringstream &ss) {
     ss << "    # 调用C函数" << std::endl;
     ss << "    _result = esb_generated_lib." << CGenerator::FuncName(op->GetType()) << "(";
@@ -562,15 +621,28 @@ except ImportError as e:
 
   static void GenAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
     if (attr.type_info.is_list_type) {
-      GenListAttributeConversion(op, attr, ss);
+      if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
+        GenListListIntAttributeConversion(op, attr, ss);
+      } else {
+        GenListAttributeConversion(op, attr, ss);
+      }
     } else {
       GenScalarAttributeConversion(op, attr, ss);
     }
   }
 
+  static void GenListListIntAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
+    std::string attr_name = AttrName(attr.name, op, GenLanType::GenPy);
+    ss << "_pp_" << attr_name << ", len(" << attr_name << "), _inner_num_" << attr_name;
+  }
+
   static void GenListAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
-    ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name, op, GenLanType::GenPy) << "))(*"
-       << AttrName(attr.name, op, GenLanType::GenPy) << "), len(" << AttrName(attr.name, op) << ")";
+    if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
+      ss << "_c_" << AttrName(attr.name, op, GenLanType::GenPy) << ", len(" << AttrName(attr.name, op) << ")";
+    } else {
+      ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name, op, GenLanType::GenPy) << "))(*"
+         << AttrName(attr.name, op, GenLanType::GenPy) << "), len(" << AttrName(attr.name, op) << ")";
+    }
   }
 
   static void GenScalarAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
