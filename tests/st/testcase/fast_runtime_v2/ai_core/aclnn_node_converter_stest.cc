@@ -32,6 +32,7 @@
 #include "runtime/subscriber/global_dumper.h"
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "register/op_impl_registry_holder_manager.h"
 using namespace ge;
 using namespace gert::bg;
 
@@ -142,7 +143,7 @@ TEST_F(AclnnNodeConverterST, TestHgl2Stages) {
   (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, compile_info_json);
 
-  gert::OpImplSpaceRegistryPtr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistry>();
+  gert::OpImplSpaceRegistryV2Ptr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
   op_impl_func.op_execute_func = nullptr;
@@ -150,9 +151,9 @@ TEST_F(AclnnNodeConverterST, TestHgl2Stages) {
   op_impl_func.op_execute_launch_func = OpExecuteLaunchStub;
   registry_holder->AddTypesToImpl("Add", op_impl_func);
   space_registry_stub->AddRegistry(registry_holder);
-  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
-  global_data.SetSpaceRegistries(*space_registry_array);
+  global_data.SetSpaceRegistriesV2(*space_registry_array);
   auto add_ret = LoweringAclnnNode(add_node, add_input);
 }
 }

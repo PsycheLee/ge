@@ -39,6 +39,7 @@
 #include "graph/manager/mem_manager.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 namespace ge {
 namespace {

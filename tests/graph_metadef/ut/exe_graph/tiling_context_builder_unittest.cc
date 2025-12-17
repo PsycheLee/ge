@@ -159,12 +159,12 @@ TEST_F(TilingContextBuilderUT, BuildRTInputTensorsFailed) {
   graph->SetParentNode(node2);
 
   // construct op impl registry
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("DDIT02");
   registry_holder->AddTypesToImpl("DDIT02", *funcs);
   space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   auto tiling_data = gert::TilingData::CreateCap(1024);
   auto workspace_size = gert::ContinuousVector::Create<size_t>(16);
@@ -177,7 +177,7 @@ TEST_F(TilingContextBuilderUT, BuildRTInputTensorsFailed) {
                                    .PlatformInfo(reinterpret_cast<void *>(&platform_infos))
                                    .TilingData(tiling_data.get())
                                    .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-                                   .SpaceRegistry(space_registry)
+                                   .SetSpaceRegistryV2(space_registry, OppImplVersionTag::kOpp)
                                    .Build(op, ret);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
   EXPECT_NE(tiling_context_holder.context_, nullptr);
@@ -253,7 +253,7 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
   auto workspace_size = gert::ContinuousVector::Create<size_t>(16);
   std::string op_compile_info_json = "{}";
   fe::PlatFormInfos platform_infos;
-  auto space_registries = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  auto space_registry = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto builder = TilingContextBuilder();
 
   auto foo_node = ComputeNodeFaker().NameAndType("foo", "Foo").IoNum(1, 2).InputNames({"x"}).Build();
@@ -276,7 +276,7 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
                                    .TilingData(tiling_data.get())
                                    .Deterministic(1)
                                    .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-                                   .SpaceRegistries(space_registries)
+                                   .SetSpaceRegistryV2(space_registry, OppImplVersionTag::kOpp)
                                    .Build(op, ret);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
   auto tiling_context = reinterpret_cast<TilingContext *>(tiling_context_holder.context_);
@@ -293,7 +293,7 @@ TEST_F(TilingContextBuilderUT, BuildWithInputConstSuccess) {
       .TilingData(tiling_data.get())
       .Deterministic(1)
       .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-      .SpaceRegistries(space_registries)
+      .SetSpaceRegistryV2(space_registry, OppImplVersionTag::kOpp)
       .Build(op);
 
   bg::ValueHolder::PopGraphFrame();

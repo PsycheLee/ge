@@ -222,7 +222,7 @@ ge::graphStatus ModelV2Executor::UnLoad() {
     ge::VarManagerPool::Instance().RemoveVarManager(load_session_id_);
   }
 
-  OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
+  // todo:OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
   return ge::GRAPH_SUCCESS;
 }
 
