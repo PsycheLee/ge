@@ -37,7 +37,7 @@
 #include "framework/common/helper/model_helper.h"
 #include "common/proto_util.h"
 #include "common/checker.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "common/math/math_util.h"
 #include "graph/passes/pass_manager.h"
@@ -239,7 +239,7 @@ void ModelBuilder::SetInputIsConst(const ge::NodePtr &n) const {
 
 void ModelBuilder::ReuseWeightMem(const size_t output_size, GeTensorPtr &weight,
                                   bool &find_same_const, size_t &current_mem_offset) {
-  if (ExecutionRuntime::IsHeterogeneous()) {
+  if (ExecutionRuntimeUtils::IsHeterogeneous()) {
     // helper is not supported due to some bug
     weight_offset_need_feeded_.insert(current_mem_offset);
     return;

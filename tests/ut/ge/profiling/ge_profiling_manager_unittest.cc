@@ -41,7 +41,6 @@ constexpr uint64_t PROF_MODEL_LOAD_MASK           = 0x8000000000000000ULL;
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "depends/profiler/src/profiling_test_util.h"
-#include "exec_runtime/execution_runtime.h"
 
 using namespace ge;
 using namespace std;

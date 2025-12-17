@@ -12,7 +12,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "runtime/base.h"
 #include "runtime/dev.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 
 namespace ge {
 namespace hybrid {
@@ -24,7 +24,7 @@ std::string NodeDoneManager::Cond::ts_msg_;
 
 bool NodeDoneManager::Cond::Await() {
   std::unique_lock<std::mutex> lk(cond_mu_);
-  const auto timeout_in_sec = ExecutionRuntime::IsInHeterogeneousExecutor() ?
+  const auto timeout_in_sec = ExecutionRuntimeUtils::IsInHeterogeneousExecutor() ?
                               kDefaultWaitTimeoutInSecForHeterogeneousRuntime : kDefaultWaitTimeoutInSec;
   while (true) {
     if (!cv_.wait_for(lk,

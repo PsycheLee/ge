@@ -30,7 +30,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "exec_runtime/execution_runtime.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "common/dump/dump_manager.h"

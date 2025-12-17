@@ -13,7 +13,7 @@
 #include "graph/debug/ge_util.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "daemon/daemon_service.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 
 namespace ge {
 class DeployerClient::GrpcClient {

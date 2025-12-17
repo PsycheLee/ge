@@ -46,7 +46,6 @@
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "graph/execute/model_executor.h"
 #include "ge_graph_dsl/graph_dsl.h"
-#include "exec_runtime/execution_runtime.h"
 #include "ge/ge_api.h"
 #include "common/share_graph.h"
 #include "ge/ge_api_error_codes.h"
@@ -323,7 +322,6 @@ class UtestGraphManagerTest : public testing::Test {
     GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
   static void TearDownTestSuite() {
-    ExecutionRuntime::handle_ = nullptr;
   }
 
   class FakeOpsKernelInfoStore : public OpsKernelInfoStore {
@@ -1817,7 +1815,6 @@ TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
     auto fake_type2_op1 = OP_CFG("FakeOpNpu")
                               .InCnt(4)
                               .OutCnt(1)
-                              .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
                               .TensorDesc(FORMAT_ND, DT_INT32, {16});
     auto net_output = OP_CFG(NETOUTPUT)
                           .InCnt(1)
@@ -2230,7 +2227,6 @@ TEST_F(UtestGraphManagerTest, test_BuildGraph_with_fileconst) {
 
   auto compute_graph = CreateGraphWithConstOutput();
   compute_graph->SetGraphID(graph_id);
-  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
   GeRootModelPtr ge_root_model = nullptr;
   EXPECT_EQ(graph_manager.BuildGraph(compute_graph, ge_root_model), SUCCESS);
@@ -2404,7 +2400,6 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_2) {
   graph_manager.graph_rebuild_state_ctrl_->graph_ids_need_rebuild_.insert(graph_id);
   Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);
   EXPECT_EQ(status, ge::PARAM_INVALID);
-  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
 }
 
 TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_3) {
@@ -2871,7 +2866,6 @@ TEST_F(UtestGraphManagerTest, CompileGraph_Error_StateInvalid) {
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   auto op_desc = std::make_shared<OpDesc>("i_am_a_variable", VARIABLE);
   compute_graph->AddNode(op_desc);
-  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
 
   graph_node->SetRunFlag(true);
   EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, {}), GE_GRAPH_ALREADY_RUNNING);
@@ -4841,9 +4835,7 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
   inputs.emplace_back(td);
 
   compute_graph->SetGraphID(graph_id);
-  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
-  PneModelPtr pne_model = nullptr;
 
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
@@ -4873,9 +4865,7 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph_With_old_env) {
   inputs.emplace_back(td);
 
   compute_graph->SetGraphID(graph_id);
-  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
-  PneModelPtr pne_model = nullptr;
 
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
@@ -4928,9 +4918,7 @@ TEST_F(UtestGraphManagerTest, Autofuse_GraphWithControlGraph) {
   inputs.emplace_back(td1);
 
   graph->SetGraphID(graph_id);
-  AttrUtils::SetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
-  PneModelPtr pne_model = nullptr;
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
   unsetenv("AUTOFUSE_FLAGS");
@@ -5103,7 +5091,6 @@ TEST_F(UtestGraphManagerTest, BuildGraph_Ok_GraphWithAippData) {
 
   ComputeGraphPtr compute_graph = BuildAippDataGraph();
   compute_graph->SetGraphID(graph_id);
-  AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
   GeRootModelPtr ge_root_model = nullptr;
   EXPECT_EQ(graph_manager.BuildGraph(compute_graph, ge_root_model), ge::SUCCESS);

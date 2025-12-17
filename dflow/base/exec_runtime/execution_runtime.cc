@@ -7,19 +7,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "exec_runtime/execution_runtime.h"
+#include "execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "runtime/rt.h"
-#include "graph/ge_context.h"
-#include "graph/ge_local_context.h"
 
 namespace ge {
 namespace {
 constexpr const char_t *kHeterogeneousRuntimeLibName = "libmodel_deployer.so";
 }
 std::mutex ExecutionRuntime::mu_;
-thread_local bool ExecutionRuntime::in_heterogeneous_executor_ = false;
-bool ExecutionRuntime::global_in_heterogeneous_executor_ = false;
 void *ExecutionRuntime::handle_;
 std::shared_ptr<ExecutionRuntime> ExecutionRuntime::instance_;
 
@@ -87,37 +83,6 @@ void ExecutionRuntime::FinalizeExecutionRuntime() {
   GEEVENT("Execution runtime finalized.");
 }
 
-void ExecutionRuntime::UpdateGraphOptions(const std::string &key, const std::string &value) {
-  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  graph_options[key] = value;
-  GetThreadLocalContext().SetGraphOption(graph_options);
-}
-
-bool ExecutionRuntime::IsHeterogeneous() {
-  std::string resource_path;
-  (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
-  if (!resource_path.empty()) {
-    GELOGI("Get is heterogenous from option[%s], path = %s", RESOURCE_CONFIG_PATH, resource_path.c_str());
-    return true;
-  }
-
-  int32_t heterogeneous_flag = 0;
-  if (rtGetIsHeterogenous(&heterogeneous_flag) == RT_ERROR_NONE &&
-    heterogeneous_flag == ge::ExecutionRuntime::kRuntimeTypeHeterogeneous) {
-    GELOGI("Get is heterogenous flag success, heterogeneous_flag = %d", heterogeneous_flag);
-    return true;
-  }
-
-  const char_t *file_path = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, file_path);
-  if (file_path != nullptr) {
-    GELOGI("Get resource config path success, path = %s", file_path);
-    UpdateGraphOptions(RESOURCE_CONFIG_PATH, file_path);
-    return true;
-  }
-  return false;
-}
-
 bool ExecutionRuntime::IsMbufAllocatorEnabled() {
   const int32_t base = 10;
   const char_t *enable_mbuf_allocator = nullptr;
@@ -131,15 +96,11 @@ bool ExecutionRuntime::IsMbufAllocatorEnabled() {
 }
 
 void ExecutionRuntime::EnableInHeterogeneousExecutor() {
-  in_heterogeneous_executor_ = true;
+  ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
 }
 
 void ExecutionRuntime::EnableGlobalInHeterogeneousExecutor() {
-  global_in_heterogeneous_executor_ = true;
-}
-
-bool ExecutionRuntime::IsInHeterogeneousExecutor() {
-  return global_in_heterogeneous_executor_ || in_heterogeneous_executor_;
+  ExecutionRuntimeUtils::EnableGlobalInHeterogeneousExecutor();
 }
 
 const std::string &ExecutionRuntime::GetCompileHostResourceType() const {
