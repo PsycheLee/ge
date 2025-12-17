@@ -311,25 +311,12 @@ target_link_libraries(deployer_daemon PRIVATE
         dl
         runtime
         dgw_client
+        ge_common_base
+        model_deployer
+        ge_executor_shared
         -Wl,--as-needed
         json
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(deployer_daemon PRIVATE
-                -Wl,--no-as-needed
-                -L${ASCEND_INSTALL_PATH}/lib64
-                -lge_common_base
-                -lge_executor
-                -lmodel_deployer)
-else ()
-        target_link_libraries(deployer_daemon PRIVATE
-                -Wl,--no-as-needed
-                ge_common_base
-                ge_executor_shared
-                model_deployer)
-endif ()
-
 
 ########################################## npu_executor ###############################
 set(EXECUTOR_COMMON_SRC_LIST
@@ -414,7 +401,6 @@ target_link_libraries(npu_executor_main PRIVATE
         unified_dlog
         alog
         error_manager
-        ge_executor_shared
         c_sec
         runtime
         profapi_share
@@ -428,37 +414,26 @@ target_link_libraries(npu_executor_main PRIVATE
         dl
         ge_common_base
         rt
+        ge_common
+        graph
+        graph_base
+        davinci_executor
+        hybrid_executor
+        gert
+        npu_sched_model_loader
+        ge_executor_shared
         -Wl,--as-needed
         )
 
 if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
         target_link_libraries(npu_executor_main PRIVATE
                 -Wl,--no-as-needed
-                -L${ASCEND_INSTALL_PATH}/lib64
-                -lge_common
-                -lge_common_base
-                -lgraph
-                -lgraph_base
-                -lge_executor
-                -ldavinci_executor
-                -lhybrid_executor
-                -lgert
-                -lnpu_sched_model_loader
-                -lacl_mdl
-                -lacl_rt)
+                acl_mdl
+                acl_rt)
 else ()
         target_link_libraries(npu_executor_main PRIVATE
                 -Wl,--no-as-needed
-                ascendcl
-                ge_common
-                ge_common_base
-                graph
-                graph_base
-                ge_executor_shared
-                davinci_executor
-                hybrid_executor
-                gert
-                npu_sched_model_loader)
+                ascendcl)
 endif ()
 
 
@@ -532,7 +507,6 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         -Wl,--no-as-needed
         ascend_protobuf
         unified_dlog
-        ge_executor_shared
         alog
         error_manager
         c_sec
@@ -548,38 +522,27 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         dl
         rt
         ge_common_base
+        ge_common
+        graph
+        graph_base
+        davinci_executor
+        hybrid_executor
+        gert
+        npu_sched_model_loader
+        ge_executor_shared
         -Wl,--as-needed
         )
 
 if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
         target_link_libraries(host_cpu_executor_main PRIVATE
                 -Wl,--no-as-needed
-                -L${ASCEND_INSTALL_PATH}/lib64
-                -lge_common
-                -lge_common_base
-                -lgraph
-                -lgraph_base
-                -lge_executor
-                -ldavinci_executor
-                -lhybrid_executor
-                -lgert
-                -lnpu_sched_model_loader
-                -lacl_rt
-                -lacl_mdl
+                acl_rt
+                acl_mdl
                 )
 else ()
         target_link_libraries(host_cpu_executor_main PRIVATE
                 -Wl,--no-as-needed
-                ge_common
-                ge_common_base
-                graph
-                graph_base
-                ge_executor_shared
-                davinci_executor
-                hybrid_executor
-                gert
-                ascendcl
-                npu_sched_model_loader)
+                ascendcl)
 endif ()
 
 install(TARGETS npu_sched_model_loader model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
