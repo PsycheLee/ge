@@ -12,35 +12,39 @@ if (TARGET boost_build)
     return()
 endif ()
 
+find_package(boost CONFIG
+    PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}
+    NO_DEFAULT_PATH
+    NO_CMAKE_SYSTEM_PATH
+    NO_CMAKE_FIND_ROOT_PATH
+)
+
+if(boost_FOUND)
+    message(STATUS "Third party [boost] has been found: ${boost_DIR}")
+    return()
+endif()
+
+message(STATUS "Third party [boost] not found, start downloading and compiling...")
 include(ExternalProject)
-
-set(BOOST_CONFIG "${CMAKE_THIRD_PARTY_LIB_DIR}/boost/lib/cmake/Boost-1.87.0/BoostConfig.cmake") # 编译后的boost路径
 set(BOOST_CONFIG_BINARY "${CMAKE_THIRD_PARTY_LIB_DIR}/boost/tools/boost_install/BoostConfig.cmake") # 未编译的boost路径
-
-if(EXISTS ${BOOST_CONFIG})
-  message(STATUS "[boost] ${BOOST_CONFIG} found.")
+if(EXISTS ${BOOST_CONFIG_BINARY})
+  ExternalProject_Add(boost_build
+                      SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/boost
+                      TLS_VERIFY OFF
+                      CONFIGURE_COMMAND  cd <SOURCE_DIR> && sh bootstrap.sh --prefix=${CMAKE_THIRD_PARTY_LIB_DIR}/boost --with-libraries=headers
+                      BUILD_COMMAND   cd <SOURCE_DIR> &&  ./b2 headers install
+                      INSTALL_COMMAND ""
+                      EXCLUDE_FROM_ALL TRUE
+                      )
 else()
-  message(STATUS "[boost] ${BOOST_CONFIG} not found.")
-  if(EXISTS ${BOOST_CONFIG_BINARY})
-    message(STATUS "[boost] ${BOOST_CONFIG_BINARY} found.")
-    ExternalProject_Add(boost_build
-                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/boost
-                        TLS_VERIFY OFF
-                        CONFIGURE_COMMAND  cd <SOURCE_DIR> && sh bootstrap.sh --prefix=${CMAKE_THIRD_PARTY_LIB_DIR}/boost --with-libraries=headers
-                        BUILD_COMMAND   cd <SOURCE_DIR> &&  ./b2 headers install
-                        INSTALL_COMMAND ""
-                        EXCLUDE_FROM_ALL TRUE
-                        )
-  else()
-    message(STATUS "[boost] ${BOOST_CONFIG_BINARY} not found, need download.")
-    ExternalProject_Add(boost_build
-                        URL "https://gitcode.com/cann-src-third-party/boost/releases/download/v1.87.0/boost_1_87_0.tar.gz"
-                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/boost
-                        TLS_VERIFY OFF
-                        CONFIGURE_COMMAND  cd <SOURCE_DIR> && sh bootstrap.sh --prefix=${CMAKE_THIRD_PARTY_LIB_DIR}/boost --with-libraries=headers
-                        BUILD_COMMAND   cd <SOURCE_DIR> &&  ./b2 headers install
-                        INSTALL_COMMAND ""
-                        EXCLUDE_FROM_ALL TRUE
-                        )
-    endif()
+  message(STATUS "[boost] ${BOOST_CONFIG_BINARY} not found, need download.")
+  ExternalProject_Add(boost_build
+                      URL "https://gitcode.com/cann-src-third-party/boost/releases/download/v1.87.0/boost_1_87_0.tar.gz"
+                      SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/boost
+                      TLS_VERIFY OFF
+                      CONFIGURE_COMMAND  cd <SOURCE_DIR> && sh bootstrap.sh --prefix=${CMAKE_THIRD_PARTY_LIB_DIR}/boost --with-libraries=headers
+                      BUILD_COMMAND   cd <SOURCE_DIR> &&  ./b2 headers install
+                      INSTALL_COMMAND ""
+                      EXCLUDE_FROM_ALL TRUE
+                      )
 endif()
