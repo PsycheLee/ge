@@ -1094,8 +1094,31 @@ Status DavinciModel::InitSpaceRegistry(const GeRootModelPtr &root_model) {
   return SUCCESS;
 }
 
+void DavinciModel::UpdateGroupOptions(const std::string &key, const std::string &value) {
+  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[key] = value;
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  GELOGI("set option key %s, val %s", key.c_str(), value.c_str());
+}
 // initialize op sequence and call initialization function of each op respectively
 Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
+  const char * rank_table = std::getenv("TEST_RANK_TABLE");
+  if (rank_table != nullptr) {
+    GELOGD("Get rank table %s", rank_table);
+    rank_table_ = std::string(rank_table);
+    UpdateGroupOptions(OPTION_EXEC_RANK_TABLE_ADDR, std::to_string(PtrToValue(rank_table_.data())));
+    UpdateGroupOptions(OPTION_EXEC_RANK_TABLE_LEN, std::to_string(rank_table_.length()));
+  }
+  const char * group_list = std::getenv("TEST_GROUP_LIST");
+  if (group_list != nullptr) {
+    GELOGD("Get group list %s", group_list);
+    UpdateGroupOptions(OPTION_EXEC_HCOM_GROUPLIST, std::string(group_list));
+  }
+  const char * rank_id = std::getenv("TEST_RANK_ID");
+  if (rank_id != nullptr) {
+    GELOGD("Get rank id %s", rank_id);
+    UpdateGroupOptions(OPTION_EXEC_RANK_ID, std::string(rank_id));
+  }
   InitModelProf(); // 优先初始化
   GELOGI("Priority is %d.", priority_);
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
