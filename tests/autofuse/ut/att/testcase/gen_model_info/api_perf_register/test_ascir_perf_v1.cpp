@@ -17,7 +17,7 @@
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "base/att_const_values.h"
 #include "api_perf_register/v1/perf_param_v1.h"
-#include "ascir/generator/v1/v1_ascir_att_impl.h"
+#include "ascir/generator/v1_ascir_att_impl.h"
 #include "api_perf_register/api_perf_factory.h"
 
 using namespace att;

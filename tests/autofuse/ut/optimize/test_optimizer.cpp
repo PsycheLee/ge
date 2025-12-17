@@ -6339,8 +6339,8 @@ TEST_F(TestOptimizer, ReducePartition) {
 
   auto phase1_workspace = impl_graph_sum_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
   auto phase2_workspace1 = impl_graph_sum_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
-  auto phase2_workspace2 = impl_graph_sum_phase2.FindNode("sum_to_broadcast_Workspace_0");
-  auto sub_workspace = impl_graph_sub.FindNode("sum_to_broadcast_Workspace_0");
+  auto phase2_workspace2 = impl_graph_sum_phase2.FindNode("sum_Workspace");
+  auto sub_workspace = impl_graph_sub.FindNode("sum_Workspace");
   ASSERT_NE(phase1_workspace, nullptr);
   ASSERT_NE(phase2_workspace1, nullptr);
   ASSERT_NE(phase2_workspace2, nullptr);
@@ -6467,12 +6467,12 @@ TEST_F(TestOptimizer, ReducePartitionLoad) {
 
   auto max_phase1_workspace = impl_graph_max_phase1.FindNode("Reduce_partition_load_0_r_multicore_phase_2_graph_workspace");
   auto max_phase2_workspace1 = impl_graph_max_phase2.FindNode("Reduce_partition_load_0_r_multicore_phase_2_graph_workspace");
-  auto max_phase2_workspace2 = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace_0");
-  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace_0");
+  auto max_phase2_workspace2 = impl_graph_max_phase2.FindNode("b0_max_Workspace");
+  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_Workspace");
   auto sum_phase1_workspace2 = impl_graph_sum_phase1.FindNode("Reduce_partition_load_1_r_multicore_phase_2_graph_workspace");
   auto sum_phase2_workspace1 = impl_graph_sum_phase2.FindNode("Reduce_partition_load_1_r_multicore_phase_2_graph_workspace");
-  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace_0");
-  auto div_workspace = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace_0");
+  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_Workspace");
+  auto div_workspace = impl_graph_div.FindNode("b2_sum_Workspace");
 
   ASSERT_NE(max_phase1_workspace, nullptr);
   ASSERT_NE(max_phase2_workspace1, nullptr);
@@ -6669,8 +6669,8 @@ TEST_F(TestOptimizer, ReducePartition4) {
   auto impl_graph_brc = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
   auto phase1_workspace = impl_graph_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
   auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
-  auto phase2_workspace2 = impl_graph_phase2.FindNode("b2_sum_to_cast_Workspace_0");
-  auto brc_workspace = impl_graph_brc.FindNode("b2_sum_to_cast_Workspace_0");
+  auto phase2_workspace2 = impl_graph_phase2.FindNode("b2_sum_Workspace");
+  auto brc_workspace = impl_graph_brc.FindNode("b2_sum_Workspace");
   ASSERT_NE(phase1_workspace, nullptr);
   ASSERT_NE(phase2_workspace1, nullptr);
   ASSERT_NE(phase2_workspace2, nullptr);
@@ -8505,7 +8505,7 @@ TEST_F(TestOptimizer, MatmulAndCastBroadcastAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetName(),
             "matmul_0_ub");
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
@@ -9016,7 +9016,7 @@ TEST_F(TestOptimizer, MatmulAddExpAddAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 4UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
             "matmul_1_ub_general_nil_nil_0_nil");
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[1].GetName(),
@@ -9129,7 +9129,7 @@ TEST_F(TestOptimizer, MatmulAndCastAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 4UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetName(),
             "matmul_0_ub");
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
@@ -9235,7 +9235,7 @@ TEST_F(TestOptimizer, MatmulAndCastMultiRefsAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 4UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetName(),
             "matmul_0_ub");
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
@@ -9375,7 +9375,7 @@ TEST_F(TestOptimizer, MatmulAndBrcLoadMultiRefsAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetName(),
             "matmul_0_ub");
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
@@ -9698,7 +9698,51 @@ TEST_F(TestOptimizer, MatmulStoreAddExpAddAdd) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetName(),
             "matmul_1_ub_general_nil_nil_0_nil");
+}
+
+TEST_F(TestOptimizer, LastAxisStoreWithStride) {
+  ge::AscGraph graph("matmul");
+  auto s0 = graph.CreateSizeVar(256);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {ge::ops::One};
+
+
+  Store store0("store0");
+  store0.attr.sched.axis = {z0.id};
+  store0.x = load0.y;
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {ge::Symbol(134)};
+
+  Output out0("output0");
+  out0.x = store0.y;
+  out0.ir_attr.SetIndex(0);
+  ::optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  std::vector<ge::Expression> golden_stride = {ge::Symbol(8)};
+  auto load_node = impl_graph.FindNode("load0");
+  EXPECT_NE(load_node, nullptr);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
+
+  auto store_node = impl_graph.FindNode("store0");
+  EXPECT_NE(store_node, nullptr);
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
 }

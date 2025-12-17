@@ -10,7 +10,7 @@
 #ifndef ASCGEN_GATHER_API_CALL_BASE_H
 #define ASCGEN_GATHER_API_CALL_BASE_H
 #include <sstream>
-#include "../codegen_kernel.h"
+#include "codegen_kernel.h"
 
 namespace gather_base {
 using namespace codegen;

@@ -249,6 +249,18 @@ Status AutoSchedule::DoAutoSchedule() {
   // 多模板
   GE_CHK_STATUS_RET(TemplateGeneratorHandler::GenerateTemplates(graph_, schd_outputs_),
                     "Failed to generate templates for graph: [%s]", graph_.GetName().c_str());
+  if (cube_template_ == ascir::CubeTemplateType::kUBFuse) {
+    std::vector<AutoScheduleOutput> schd_outputs_non_db;
+    for (const auto &schd_output : schd_outputs_) {
+      auto graph_name = schd_output.scheduled_graph.GetName() + "_non_db";
+      AutoScheduleOutput output_non_db(graph_name.c_str());
+      output_non_db.scheduled_graph.CopyFrom(schd_output.scheduled_graph);
+      output_non_db.var_relations_ = schd_output.var_relations_;
+      output_non_db.score_func = schd_output.score_func;
+      schd_outputs_non_db.emplace_back(output_non_db);
+    }
+    schd_outputs_.insert(schd_outputs_.end(), schd_outputs_non_db.begin(), schd_outputs_non_db.end());
+  }
   return ge::SUCCESS;
 }
 }  // namespace optimize::autoschedule

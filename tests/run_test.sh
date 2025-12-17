@@ -535,6 +535,11 @@ main() {
   export ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
   export ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}
 
+  if [ ! -f ${ASCEND_INSTALL_PATH}/fwkacllib/lib64/switch_by_index.o ]; then
+    mkdir -p ${ASCEND_INSTALL_PATH}/fwkacllib/lib64/
+    touch ${ASCEND_INSTALL_PATH}/fwkacllib/lib64/switch_by_index.o
+  fi
+
   # module ge
   if [ "X$ENABLE_GE" = "Xon" ]; then
     # ge ut
@@ -564,7 +569,7 @@ main() {
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
         ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_HETERO" = "Xon" ]; then
         ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then

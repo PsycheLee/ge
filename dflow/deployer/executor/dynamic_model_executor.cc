@@ -124,7 +124,7 @@ Status DynamicModelExecutor::FreeEventIOBuffer() {
   return SUCCESS;
 }
 
-Status DynamicModelExecutor::AllocEventIOBuffer(const ComputeGraphPtr &root_graph) {
+Status DynamicModelExecutor::AllocEventIOBuffer(const ComputeGraphPtr &root_graph) const {
   // delete related parameter when delete event
   (void)root_graph;
   return SUCCESS;
@@ -1109,11 +1109,12 @@ Status DynamicModelExecutor::InitExternalWeightMem(const ComputeGraphPtr &root_g
 
     FileConstantMem external_weight{};
     std::string fileconstant_name;
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION, fileconstant_name);
-    if (fileconstant_name.empty()) {
+    const std::string* fileconstant_name_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION);
+    if (fileconstant_name_ptr == nullptr || fileconstant_name_ptr->empty()) {
       GELOGE(PARAM_INVALID, "File constant name invalid.");
       return PARAM_INVALID;
     }
+    fileconstant_name = *fileconstant_name_ptr;
     int64_t attr_length = 0;
     (void)AttrUtils::GetInt(op_desc, ATTR_NAME_LENGTH, attr_length);
     if ((attr_length < 0) || (attr_length >= INT64_MAX)) {
@@ -1224,7 +1225,7 @@ Status DynamicModelExecutor::DoExecuteModel(const std::vector<DataBuffer> &input
   return SUCCESS;
 }
 
-Status DynamicModelExecutor::ParseModelOutputToTensorDesc(const aclTensorDesc *acl_tensor_desc, GeTensorDesc &tensor_desc) {
+Status DynamicModelExecutor::ParseModelOutputToTensorDesc(const aclTensorDesc *acl_tensor_desc, GeTensorDesc &tensor_desc) const {
   tensor_desc.SetFormat(static_cast<Format>(aclGetTensorDescFormat(acl_tensor_desc)));
   tensor_desc.SetDataType(static_cast<DataType>(aclGetTensorDescType(acl_tensor_desc)));
   std::vector<int64_t> tensor_shape;

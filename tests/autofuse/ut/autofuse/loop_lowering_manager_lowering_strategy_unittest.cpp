@@ -23,7 +23,7 @@
 #include "lowering/op_lowering_impl/lowering_impl.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
-#include "platform/v2/platformv2.h"
+#include "platform_context.h"
 
 #include "op_creator_register.h"
 #include "all_ops_cpp.h"

@@ -760,7 +760,7 @@ Status ScheduleUtils::GetInputForTranspose(ge::AscNode &node, std::vector<ascir:
   return ge::FAILED;
 }
 
-bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
+bool ScheduleUtils::IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
   for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
     auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
     GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);

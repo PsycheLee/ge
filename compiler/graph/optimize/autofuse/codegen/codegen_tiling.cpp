@@ -2517,8 +2517,21 @@ std::string TilingLib::CalculateTensorMemorySizeStr(const ascir::TensorAttr &ten
     GELOGE(ge::GRAPH_FAILED, "Empty repeats or strides for tensor when calculating memory size");
     return "0";
   }
-  // use repeats[0] * strides[0] * element_size
-  ge::Expression element_size = ge::sym::Mul(tensor.attr.repeats[0], tensor.attr.strides[0]).Simplify();
+
+  // 跳过brc场景下的0 strides
+  size_t stride_index = 0UL;
+  for (; stride_index < tensor.attr.strides.size(); ++stride_index) {
+    if (tensor.attr.strides[stride_index] != ge::ops::Zero) {
+      break;
+    }
+    GELOGD("Tensor stride %zu is zero, try to skip to next non-zero stride.", stride_index);
+  }
+
+  // 全为brc轴时，元素个数为1，其他情况下为repeats[index] * strides[index]
+  ge::Expression element_size = ge::ops::One;
+  if (stride_index < tensor.attr.repeats.size() && stride_index < tensor.attr.strides.size()) {
+    element_size = ge::sym::Mul(tensor.attr.repeats[stride_index], tensor.attr.strides[stride_index]).Simplify();
+  }
   ge::Expression need_malloc_size = ge::sym::Mul(element_size, type_size).Simplify();
   GELOGD("Tensor element size: %s, need malloc size: %s", element_size.Str().get(), need_malloc_size.Str().get());
   return std::string(need_malloc_size.Str().get());

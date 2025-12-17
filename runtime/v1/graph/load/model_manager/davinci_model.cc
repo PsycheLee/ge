@@ -1542,61 +1542,164 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
   return SUCCESS;
 }
 
-Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_graph, const ModelParam &param) {
-  if (!file_constant_weight_dir_.empty()) {
-    GE_CHK_STATUS_RET(FileConstantUtils::SetExternalPath(compute_graph, file_constant_weight_dir_),
-                      "Failed to set external path:%s.", file_constant_weight_dir_.c_str());
+Status DavinciModel::SetExternalPath(const ComputeGraphPtr &compute_graph) {
+  if (file_constant_weight_dir_.empty()) {
+    return SUCCESS;
   }
+  GE_CHK_STATUS_RET(FileConstantUtils::SetExternalPath(compute_graph, file_constant_weight_dir_),
+                    "Failed to set external path:%s.", file_constant_weight_dir_.c_str());
+  return SUCCESS;
+}
+
+Status DavinciModel::InitVarResourceIfNeeded(const ModelParam &param, bool &var_resource_inited) {
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
-  bool var_resource_inited = false;
-  const auto &nodes = compute_graph->GetAllNodes();
-  for (size_t i = 0UL; i < nodes.size(); ++i) {
-    const auto &op_desc = nodes.at(i)->GetOpDesc();
-    if (op_desc->GetType() != FILECONSTANT) {
-      continue;
-    }
-    if ((!var_resource_inited) && (!VarManager::Instance(session_id_)->IsVarResourceInited())) {
-      const auto &rt_var_manager = gert::ModelRtVarManager::Instance(session_id_);
-      GE_ASSERT_NOTNULL(rt_var_manager);
-      GE_ASSERT_SUCCESS(rt_var_manager->Init(device_id_, runtime_param_.logic_var_base, runtime_param_.var_size,
-                                             param.external_var_addr_, param.external_var_size_),
-                        "Failed to init runtime var_manager.");
-      var_resource_inited = true;
-    }
-    if (VarManager::Instance(session_id_)->IsVarExist(op_desc->GetName(), op_desc->GetOutputDesc(0U))) {
-      continue;
-    }
+  if (var_resource_inited || VarManager::Instance(session_id_)->IsVarResourceInited()) {
+    return SUCCESS;
+  }
+
+  const auto &rt_var_manager = gert::ModelRtVarManager::Instance(session_id_);
+  GE_ASSERT_NOTNULL(rt_var_manager);
+  GE_ASSERT_SUCCESS(rt_var_manager->Init(device_id_, runtime_param_.logic_var_base, runtime_param_.var_size,
+                                         param.external_var_addr_, param.external_var_size_),
+                    "Failed to init runtime var_manager.");
+  var_resource_inited = true;
+  return SUCCESS;
+}
+
+Status DavinciModel::ProcessFileConstantNode(const NodePtr &node, const ModelParam &param, bool &var_resource_inited,
+                                             bool &is_weight_combined, std::string &combined_weight_file,
+                                             std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size) {
+  GE_CHECK_NOTNULL(node);
+  const auto &op_desc = node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  if (op_desc->GetType() != FILECONSTANT) {
+    return SUCCESS;
+  }
+
+  if (!var_resource_inited) {
+    GE_CHK_STATUS_RET(InitVarResourceIfNeeded(param, var_resource_inited));
+  }
+
+  if (VarManager::Instance(session_id_)->IsVarExist(op_desc->GetName(), op_desc->GetOutputDesc(0U))) {
+    return SUCCESS;
+  }
+
+  const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
+  if (v_output_offset.size() != 1U) {
+    GELOGE(PARAM_INVALID, "FileConstant %s output offsets invalid: v_output_offset size = %zu, expect 1.",
+           op_desc->GetNamePtr(), v_output_offset.size());
+    return PARAM_INVALID;
+  }
+
+  const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
+  GE_CHECK_NOTNULL(tensor_desc);
+  int64_t weights_size = 0;
+  GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
+                    "Failed to get file constant tensor size, node: %s.", op_desc->GetNamePtr());
+
+  void *user_device_mem = nullptr;
+  GE_ASSERT_SUCCESS(GetUserDeviceMemForFileConstant(op_desc, weights_size, user_device_mem),
+                    "node %s get user address failed", op_desc->GetName().c_str());
+
+  if (user_device_mem != nullptr) {
+    runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(user_device_mem);
+    VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
+    GELOGI("FileConstant node %s found user device memory (addr:%p, logic addr:%" PRId64 "), no need to copy weight,"
+           " set var ready", op_desc->GetNamePtr(), user_device_mem, v_output_offset[0]);
+    return SUCCESS;
+  }
+
+  const auto v_output_size = ModelUtils::GetOutputSize(op_desc);
+  if (v_output_size.empty()) {
+    GELOGE(PARAM_INVALID, "Output size is empty");
+    return PARAM_INVALID;
+  }
+
+  std::string file_path;
+  size_t offset = 0U;
+  size_t length = 0U;
+  GE_CHK_STATUS_RET(FileConstantUtils::GetFilePath(op_desc, file_id_and_path_map_, file_path, offset, length),
+                    "Failed to get file path.");
+  if (combined_weight_file.empty()) {
+    combined_weight_file = file_path;
+    is_weight_combined = true;
+  } else if (!combined_weight_file.empty() && combined_weight_file != file_path) {
+    is_weight_combined = false;
+  }
+
+  const int64_t alloc_size = std::max(v_output_size[0], std::max(weights_size, static_cast<int64_t>(length)));
+  GELOGD("FileConstant weight size is:%" PRId64 " output size:%zu alloc_size:%" PRId64 "",
+         std::max(weights_size, static_cast<int64_t>(length)), v_output_size[0], alloc_size);
+  node_to_offset_and_size[node] = std::make_pair(offset, alloc_size);
+
+  return SUCCESS;
+}
+
+Status DavinciModel::HandleCombinedWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
+                                           const std::string &combined_weight_file) {
+  const std::string real_path = RealPath(combined_weight_file.c_str());
+  std::ifstream ifs(real_path, std::ifstream::binary);
+  if (!ifs.is_open()) {
+    GELOGE(FAILED, "[Open][File] %s failed.", combined_weight_file.c_str());
+    REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({combined_weight_file.c_str(), "Open file failed"}));
+    return FAILED;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  int64_t file_size = static_cast<int64_t>(ifs.tellg());
+  ifs.seekg(0, std::ios::beg);
+
+  size_t left_size = file_size;
+  const void *real_dev_addr = MallocFileConstantMem(static_cast<size_t>(file_size));
+  if (real_dev_addr == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "MallocFileConstantMem fail, weights_size:%" PRId64 ", model_id:%u, check invalid",
+                         file_size, model_id_);
+    GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Alloc][Memory] for weight failed. size:%" PRId64 ", model_id:%u",
+           file_size, model_id_);
+    return ACL_ERROR_GE_MEMORY_ALLOCATION;
+  }
+
+  dev_mem_statistic_.alloc_size += file_size;
+  Status ret = FileConstantUtils::CopyOneWeightFromFileWithFilehandler(real_dev_addr, real_path, 0, file_size, left_size, ifs);
+  ifs.close();
+  GE_ASSERT_SUCCESS(ret, "copy weight from file[%s] to addr[%p] failed, file size[%d]", real_path.c_str(), real_dev_addr, file_size);
+
+  for (const auto &item : node_to_offset_and_size) {
+    const auto &op_desc = item.first->GetOpDesc();
     const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
     if (v_output_offset.size() != 1U) {
       GELOGE(PARAM_INVALID, "FileConstant %s output offsets invalid: v_output_offset size = %zu, expect 1.",
-        op_desc->GetNamePtr(), v_output_offset.size());
+             op_desc->GetNamePtr(), v_output_offset.size());
       return PARAM_INVALID;
     }
     const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
-    GE_CHECK_NOTNULL(tensor_desc);
-    int64_t weights_size = 0;
-    GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
-                      "Failed to get file constant tensor size, node: %s.", op_desc->GetNamePtr());
-    void *user_device_mem = nullptr;
-    GE_ASSERT_SUCCESS(GetUserDeviceMemForFileConstant(op_desc, weights_size, user_device_mem),
-                      "node %s get user address failed", op_desc->GetName().c_str());
-    if (user_device_mem != nullptr) {
-      const int64_t orig_output_offset = v_output_offset[0];
-      runtime_param_.fileconstant_addr_mapping[orig_output_offset] = reinterpret_cast<uintptr_t>(user_device_mem);
-      VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
-      GELOGI("FileConstant node %s found user device memory (addr:%p, logic addr:%" PRId64 "), no need to copy weight,"
-             " set var ready", op_desc->GetNamePtr(), user_device_mem, orig_output_offset);
-      continue;
-    }
+    GE_CHK_BOOL_RET_STATUS(static_cast<int64_t>(item.second.first) < file_size, PARAM_INVALID,
+                          "Weight offset[%zu] exceeds the file size[%" PRId64 "] for file: %s.",
+                          item.second.first, file_size, real_path.c_str());
+    runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(real_dev_addr) + item.second.first;
+    VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
+    GELOGI("FileConstant node %s malloc device memory (addr: %p, offset: %" PRId64 ")",
+           op_desc->GetNamePtr(), runtime_param_.fileconstant_addr_mapping[v_output_offset[0]], v_output_offset[0]);
+  }
+  is_external_weight_combined_ = true;
+  external_weight_combined_mem_addr_ = reinterpret_cast<uintptr_t>(real_dev_addr);
 
-    const auto v_output_size = ModelUtils::GetOutputSize(op_desc);
-    if (v_output_size.empty()) {
-      GELOGE(PARAM_INVALID, "Output size is empty");
+  return SUCCESS;
+}
+
+Status DavinciModel::HandleIndividualWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size) {
+  for (const auto &item : node_to_offset_and_size) {
+    const auto &op_desc = item.first->GetOpDesc();
+    const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
+    if (v_output_offset.size() != 1U) {
+      GELOGE(PARAM_INVALID, "FileConstant %s output offsets invalid: v_output_offset size = %zu, expect 1.",
+             op_desc->GetNamePtr(), v_output_offset.size());
       return PARAM_INVALID;
     }
-    const int64_t alloc_size = v_output_size[0] > weights_size ? v_output_size[0] : weights_size;
-    GELOGD("FileConstant weight size is:%" PRId64 " output size:%zu alloc_size:%" PRId64 "",
-           weights_size, v_output_size[0], alloc_size);
+    const int64_t orig_output_offset = v_output_offset[0];
+    const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
+    const auto alloc_size = item.second.second;
     const uintptr_t real_dev_addr =
         static_cast<uintptr_t>(PtrToValue(MallocFileConstantMem(static_cast<size_t>(alloc_size))));
     if (real_dev_addr == 0U) {
@@ -1607,11 +1710,34 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
       return ACL_ERROR_GE_MEMORY_ALLOCATION;
     }
     dev_mem_statistic_.alloc_size += static_cast<uint64_t>(alloc_size);
-    const int64_t orig_output_offset = v_output_offset[0];
     runtime_param_.fileconstant_addr_mapping[orig_output_offset] = real_dev_addr;
     GELOGI("FileConstant node %s malloc device memory (addr: %p, offset: %" PRId64 ")",
            op_desc->GetNamePtr(), real_dev_addr, orig_output_offset);
   }
+
+  return SUCCESS;
+}
+
+Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_graph, const ModelParam &param) {
+  GE_CHK_STATUS_RET(SetExternalPath(compute_graph));
+
+  bool var_resource_inited = false;
+  const auto &nodes = compute_graph->GetAllNodes();
+  bool is_weight_combined = false;
+  std::string combined_weight_file;
+  std::map<NodePtr, std::pair<size_t, int64_t>> node_to_offset_and_size;
+
+  for (size_t i = 0UL; i < nodes.size(); ++i) {
+    GE_CHK_STATUS_RET(ProcessFileConstantNode(nodes.at(i), param, var_resource_inited, is_weight_combined,
+                      combined_weight_file, node_to_offset_and_size));
+  }
+
+  if (is_weight_combined) {
+    GE_CHK_STATUS_RET(HandleCombinedWeights(node_to_offset_and_size, combined_weight_file));
+  } else {
+    GE_CHK_STATUS_RET(HandleIndividualWeights(node_to_offset_and_size));
+  }
+
   return SUCCESS;
 }
 
@@ -1761,6 +1887,13 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
 
     // FILECONSTANT/CONSTANTOP节点先on-thread处理
     if ((op_type == FILECONSTANT) || (op_type == CONSTANTOP)) {
+      const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
+      GE_CHECK_NOTNULL(tensor_desc);
+      GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
+      if (op_type == FILECONSTANT && VarManager::Instance(session_id_)->IsVarReady(node->GetName(), *tensor_desc, device_id_)) {
+        GELOGD("file constant op:%s is ready", node->GetName().c_str());
+        continue;
+      }
       nodes_init_by_thread.emplace_back(node);
       continue;
     }
@@ -7797,6 +7930,16 @@ void DavinciModel::FreeFileConstantMem() {
     return;
   }
   auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+  // 外置权重归一场景，内存一次性申请全部内存，并一次性释放
+  if (is_external_weight_combined_ && external_weight_combined_mem_addr_ != 0U) {
+    GE_CHK_STATUS(mem_instance.FreeMemory(ValueToPtr(static_cast<uint64_t>(external_weight_combined_mem_addr_)), GetDeviceId()),
+                    "failed to free fileconstant combined weight memory");
+    is_external_weight_combined_ = false;
+    external_weight_combined_mem_addr_ = 0U;
+    GELOGD("Finish to free fileconstant combined weight memory. addr:0x%" PRIx64,
+           external_weight_combined_mem_addr_);
+    return;
+  }
   for (const auto &addr_pair : runtime_param_.fileconstant_addr_mapping) {
     if (IsUserDeviceMemForFileConstant(addr_pair.second)) {
       continue;

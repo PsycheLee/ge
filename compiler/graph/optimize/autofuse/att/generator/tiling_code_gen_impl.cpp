@@ -372,6 +372,17 @@ inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block
   )";
    return kUpdateBetterTilingCode;
  }
+ inline std::string GenScoreTilingCaseStruct() {
+   return R"(
+struct ScoreTilingCase {
+  const char* sub_case_tag;
+  int32_t tiling_case_id;
+  TilingCaseImpl *tiling_case_ptr;
+  ScoreTilingCase(const char *tag, int32_t case_id, TilingCaseImpl *case_ptr)
+      :sub_case_tag(tag), tiling_case_id(case_id), tiling_case_ptr(case_ptr){}
+};
+)";
+ }
 }  // namespace
  inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
                                  std::set<std::string> &tiling_data_vars,
@@ -2369,68 +2380,123 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   return ge::SUCCESS;
 }
 
-ge::Status TilingCodeGenImpl::GenCalcScoreVars() {
-   tiling_func_.AddLine("    int32_t score = 0;");
-   tiling_func_.AddLine("    struct ScoreTilingCase {");
-   tiling_func_.AddLine("      const char* sub_case_tag;");
-   tiling_func_.AddLine("      int32_t tiling_case_id;");
-   tiling_func_.AddLine("      TilingCaseImpl *tiling_case_ptr;");
-   tiling_func_.AddLine("      ScoreTilingCase(const char* tag, int32_t case_id, TilingCaseImpl* case_ptr)");
-   tiling_func_.AddLine("       :sub_case_tag(tag), tiling_case_id(case_id), tiling_case_ptr(case_ptr){}");
-   tiling_func_.AddLine("    };");
-   tiling_func_.AddLine("    std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> score_map;");
-   return ge::SUCCESS;
+void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
+  tiling_func_.AddLine(GenScoreTilingCaseStruct());
+  std::string function_signature =
+      "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
+      "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
+      config_.tiling_data_type_name + " &tiling_data";
+  const char_t *cache_args =
+      with_reuse_info_ ? ", std::array<uint32_t, INPUT_VARS_SIZE> &input_shapes, CacheMap *cache = nullptr" : "";
+  tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
+  std::string kGenTilingScoreFuncDefineHead = R"(  bool ret = false;
+  for (const auto &s: score_map) {
+    for (const auto &tiling: s.second) {
+      OP_LOGD(OP_NAME, "Calculating the tiling data for tilingCaseId %s%d of score[%d]", tiling.sub_case_tag,
+              tiling.tiling_case_id, s.first);
+      ret = (FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data,
+        tiling.tiling_case_id, tiling.sub_case_tag[0] != 0 , sub_case_flag) || ret);
+      OP_LOGD(OP_NAME, "Finish calculating the tiling data for tilingCaseId %s%d", tiling.sub_case_tag,
+        tiling.tiling_case_id);
+      tiling.tiling_case_ptr->~TilingCaseImpl();
+    })";
+  tiling_func_.AddLine(kGenTilingScoreFuncDefineHead);
+  tiling_func_.AddLine("    if (ret) {");
+  if (with_reuse_info_) {
+    tiling_func_.AddLine("      if (cache != nullptr) {");
+    tiling_func_.AddLine("        SaveCache(input_shapes, tmp_tiling, *cache);");
+    tiling_func_.AddLine("      }");
+  }
+  tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]The score_map[%d] has been processed, tiling case %s%u of " +
+                       tiling_model_info_[0].schedule_group_ident.GetItemPrefix() + " is the best choice.\",");
+  tiling_func_.AddLine(R"(        s.first, sub_case_flag ? "R" : "", tiling_data.get_tiling_key());
+      break;
+    }
+  }
+  return ret;
+}
+)");
 }
 
- ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
-   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
-   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
-   GenCalcScoreVars();
-   GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
-   if (with_reuse_info_) {
-     GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen QueryCacheCode failed.");
-   }
-   tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
-   tiling_func_.AddLine("    TilingCaseImpl *tilingCaseImplPtr;");
-   for (const auto &model_info : tiling_model_info_) {
-     std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
-     tiling_func_.AddLine("    TilingCase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
-                          "Impl case" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) + "(corenum);");
-     tiling_func_.AddLine("    tilingCaseImplPtr = &case" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) + ";");
-     tiling_func_.AddLine("    score = tilingCaseImplPtr->CalcScore(tiling_data);");
-     tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"tiling case" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) + " score is %d\", score);");
-     tiling_func_.AddLine("    score_map[score].emplace_back(\"" + model_info.sub_case_tag + "\", " + std::to_string(model_info.tiling_case_id) + ", tilingCaseImplPtr);");
-   }
-   tiling_func_.AddLine("    for(const auto &s: score_map) {");
-   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"score_map[%d] count %zu\", s.first, s.second.size());");
-   tiling_func_.AddLine("      for (const auto &tiling: s.second) {");
-   tiling_func_.AddLine("        OP_LOGD(OP_NAME, \"Calculating the tiling data for tilingCaseId %s%d\", tiling.sub_case_tag, tiling.tiling_case_id);");
-   if (config_.with_tiling_ctx) {
-      tiling_func_.AddLine("        ret = (FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data, context,  tiling.tiling_case_id, tiling.sub_case_tag[0] == 0 ? false : true , sub_case_flag) || ret);");
-   } else {
-      tiling_func_.AddLine("        ret = (FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data, tiling.tiling_case_id, tiling.sub_case_tag[0] == 0 ? false : true , sub_case_flag) || ret);");
-   }
-   tiling_func_.AddLine("        OP_LOGD(OP_NAME, \"Finish calculating the tiling data for tilingCaseId %s%d\", tiling.sub_case_tag, tiling.tiling_case_id);");
-   tiling_func_.AddLine("        tiling.tiling_case_ptr->~TilingCaseImpl();");
+ge::Status TilingCodeGenImpl::GenAllSameScoreTilingCases(
+    std::map<std::string, std::vector<const ModelInfo *>> &same_args_name_to_graphs) {
+  bool is_first_same_args_graph = true;
+  for (const auto &same_args_graphs : same_args_name_to_graphs) {
+    if (is_first_same_args_graph) {
+      std::string kInitVar = R"(    TilingCaseImpl *tilingCaseImplPtr;
+      TilingDataCopy tmp_tiling;
+      int32_t score = 0;
+      std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> score_map;)";
+      tiling_func_.AddLine(kInitVar);
+      is_first_same_args_graph = false;
+    } else {
+      tiling_func_.AddLine("    score = 0;");
+      tiling_func_.AddLine("    score_map.clear();");
+    }
+    for (const auto &models : same_args_graphs.second) {
+      auto model_info = models;
+      std::string case_id_str = model_info->sub_case_tag + std::to_string(model_info->tiling_case_id);
+      tiling_func_.AddLine(std::string("    TilingCase")
+                               .append(case_id_str)
+                               .append("Impl case")
+                               .append(case_id_str)
+                               .append("(corenum);"));
+      tiling_func_.AddLine("    tilingCaseImplPtr = &case" + case_id_str + ";");
+      tiling_func_.AddLine("    score = tilingCaseImplPtr->CalcScore(tiling_data);");
+      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"tiling case" + case_id_str + " of " +
+                           model_info->schedule_group_ident.GetGroupPrefixSnakeCase() + " score is %d\", score);");
+      tiling_func_.AddLine("    score_map[score].emplace_back(\"" + model_info->sub_case_tag + "\", " +
+                           std::to_string(model_info->tiling_case_id) + ", tilingCaseImplPtr);");
+    }
+    std::string call_str =
+        "    ret = GetTilingCaseScoreFunc(score_map, obj, ub_ratio, tmp_tiling, sub_case_flag, tiling_data";
+    std::string cache_str = with_reuse_info_ ? ", input_shapes, cache" : "";
+    tiling_func_.AddLine(call_str.append(cache_str).append(");"));
+  }
+  return ge::SUCCESS;
+}
 
-   tiling_func_.AddLine("      }");
-   tiling_func_.AddLine("      if (ret) {");
-   if (with_reuse_info_) {
-     tiling_func_.AddLine("        if (cache != nullptr) {");
-     tiling_func_.AddLine("          SaveCache(input_shapes, tmp_tiling, *cache);");
-     tiling_func_.AddLine("        }");
-   }
-   tiling_func_.AddLine("        OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %s%u of " +
-                                  tiling_model_info_[0].schedule_group_ident.GetItemPrefix() + " is the best choice.\""
-                                  ", sub_case_flag ? \"R\" : \"\", tiling_data.get_tiling_key());");
-   tiling_func_.AddLine("        break;");
-   tiling_func_.AddLine("      }");
-   tiling_func_.AddLine("    }");
-   GE_ASSERT_SUCCESS(GenerateInputParamsAndTiling(), "Gen GenerateInputParamsAndTiling failed.");
-   return ge::SUCCESS;
- }
+ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
+  tiling_func_.AddLine("  if (tilingCaseId == -1) {");
+  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
+  GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
+  if (with_reuse_info_) {
+    GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen QueryCacheCode failed.");
+  }
+  // 1.对所有model info内的切分轴按照字符顺序进行排序
+  std::map<std::string, std::vector<std::string>> graph_name_to_arg_list;
+  for (const auto &i : tiling_model_info_) {
+    std::vector<AttAxisPtr> copy_args = i.arg_list;
+    std::sort(copy_args.begin(), copy_args.end(),
+              [](const AttAxisPtr &a, const AttAxisPtr &b) { return a->name < b->name; });
+    for (const auto &arg : copy_args) {
+      graph_name_to_arg_list[i.graph_name].emplace_back(arg->name);
+    }
+  }
+  // 2.取所有model info判断切分轴名字是否一致
+  std::map<std::string, std::vector<const ModelInfo *>> same_args_name_to_graphs;
+  for (const auto &i : tiling_model_info_) {
+    auto args_name = graph_name_to_arg_list[i.graph_name];
+    std::string assemble_args_name;
+    if (!args_name.empty()) {
+      for (const auto &arg : args_name) {
+        assemble_args_name.append(arg).append(",");
+      }
+    }
+    same_args_name_to_graphs[assemble_args_name].emplace_back(&i);
+  }
+  // 3.若切分轴一致，则将所有model info的切分轴加入同一个score_map
+  GenAllSameScoreTilingCases(same_args_name_to_graphs);
+  tiling_func_.AddLine("    if (ret) {");
+  tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %s%u of " +
+                       tiling_model_info_[0].schedule_group_ident.GetItemPrefix() +
+                       R"( is the best choice.", sub_case_flag ? "R" : "", tiling_data.get_tiling_key());)");
+  tiling_func_.AddLine("    }");
+  GE_ASSERT_SUCCESS(GenerateInputParamsAndTiling(), "Gen GenerateInputParamsAndTiling failed.");
+  return ge::SUCCESS;
+}
 
- ge::Status TilingCodeGenImpl::GenPGODefaultTiling() {
+ge::Status TilingCodeGenImpl::GenPGODefaultTiling() {
   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
@@ -2718,7 +2784,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    std::string params = config_.tiling_data_type_name + " &tiling_data" +
                         (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") +
                         ", int32_t tilingCaseId = -1";
-   const ge::char_t *cache_str = (with_reuse_info_) ? ", CacheMap* cache = nullptr" : "";
+   const ge::char_t *cache_str = (with_reuse_info_) ? ", CacheMap *cache = nullptr" : "";
+   GenCalcScoreVarsDefine();
    tiling_func_.AddLine("bool GetTilingKey(" + params + cache_str + ") {");
    tiling_func_.AddLine("  bool ret = false;");
    tiling_func_.AddLine("  bool sub_case_flag = false;");

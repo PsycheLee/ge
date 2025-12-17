@@ -59,3 +59,16 @@ class TensorUt(unittest.TestCase):
         tensor = Tensor(arr1, tensor_desc)
         print("generated numpy:", tensor.numpy())
         self.assertEqual(tensor.numpy().dtype, np.float16)
+    
+    def test_tensor_foat32_copy_true(self):
+        arr1 = np.array([[1.0, 2.0], [3.0, 4.0]], np.float32)
+        tensor_desc = TensorDesc(DataType.DT_FLOAT, (2, 2))
+        tensor = Tensor(arr1, tensor_desc)
+        res = tensor.numpy(copy=True)
+        print("generated numpy:", res)
+        np.testing.assert_array_equal(res, arr1)
+        self.assertEqual(res.dtype, np.float32)
+        self.assertTrue(res.flags.c_contiguous)
+        self.assertTrue(res.flags.writeable)
+        arr1[0, 0] = 999.0
+        self.assertNotEqual(res[0, 0], 999.0)

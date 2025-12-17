@@ -38,16 +38,16 @@ target_link_libraries(ascir_ops_header_generator PRIVATE
         metadef_headers)
 
 file(GLOB ASCIR_SOURCES
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v1/ascir_builtin_ops.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v2/ascir_builtin_ops.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/*.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v2/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/generator/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/reg_func/*.cpp"
         "${AIR_CODE_DIR}/tests/graph_metadef/ut/ascendc_ir/stub/*.cc")
 
 add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})
 target_include_directories(ascir_builtin_ops_stub PUBLIC
-        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/default_reg_func.h
-        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/default_reg_func_v2.h
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator

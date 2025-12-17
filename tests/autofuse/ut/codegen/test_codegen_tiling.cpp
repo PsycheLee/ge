@@ -1109,6 +1109,54 @@ TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithNoRepeatsOrStrides
   ASSERT_EQ(memory_size, expect);
 }
 
+TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithZeroFirstStride) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+
+  auto x = graph.FindNode("x");
+
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  x->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  x->outputs[0].attr.axis = {z0.id, z1.id};
+  x->outputs[0].attr.repeats = {s0, s1};
+  x->outputs[0].attr.strides = {ge::ops::Zero, ge::ops::One};
+
+  std::string memory_size = this->CalculateTensorMemorySizeStr(x->outputs[0]);
+  const std::string expect = std::string(ge::sym::Mul(s1, ge::Expression::Parse("2")).Simplify().Str().get());
+  ASSERT_EQ(memory_size, expect);
+}
+
+TEST_F(TestCodegenTiling, TestCalculateTensorMemorySizeStrWithOnlyZeroStride) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+
+  auto x = graph.FindNode("x");
+
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  x->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  x->outputs[0].attr.axis = {z0.id};
+  x->outputs[0].attr.repeats = {s0};
+  x->outputs[0].attr.strides = {ge::ops::Zero};
+
+  std::string memory_size = this->CalculateTensorMemorySizeStr(x->outputs[0]);
+  const std::string expect = std::string(ge::sym::Mul(ge::ops::One, ge::Expression::Parse("2")).Simplify().Str().get());
+  ASSERT_EQ(memory_size, expect);
+}
+
 void CreateMatmulGraph(ge::AscGraph &graph) {
   auto s0 = graph.CreateSizeVar(31);
   auto s1 = graph.CreateSizeVar(1);

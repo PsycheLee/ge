@@ -19,7 +19,7 @@
 #include "lowering/op_lowering_impl/lowering_impl.h"
 #include "utils/auto_fuse_config.h"
 #include "backend/backend_spec.h"
-#include "platform/v2/platformv2.h"
+#include "platform_context.h"
 #include "ascgen_log.h"
 
 #include "op_creator_register.h"
@@ -2991,6 +2991,52 @@ TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering1) {
             "tmp0 = ops.Load(\"Abs_0:0\")\n"
             "tmp1 = ops.Squeeze(tmp0, 0)\n"
             "tmp2 = ops.Store(\"Transpose_2:0\", tmp1)\n");
+
+  kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Transpose_2:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_3:0\", tmp1)\n");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
+}
+
+TEST_F(LoopNodeLoweringUT, InvalidTransposeLowering2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"32", "1", "1"});
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"32", "1", "1"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
+    auto transpose = es::Transpose(abs0, perms);
+    transpose.SetSymbolShape({"1", "1", "32"});
+    auto abs1 = es::Abs(transpose);
+    abs1.SetSymbolShape({"1", "1", "32"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto abs0 = cg->FindNode("Abs_0");
+  auto transpose = cg->FindNode("Transpose_2");
+  auto abs = cg->FindNode("Abs_3");
+  ASSERT_NE(abs0, nullptr);
+  ASSERT_NE(transpose, nullptr);
+  ASSERT_NE(abs, nullptr);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(abs0->GetOutDataAnchor(0));
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n");
+
+  kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Abs_0:0\")\n"
+            "tmp1 = ops.Squeeze(tmp0, 2)\n"
+            "tmp2 = ops.Squeeze(tmp1, 1)\n"
+            "tmp3 = ops.Store(\"Transpose_2:0\", tmp2)\n");
 
   kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
