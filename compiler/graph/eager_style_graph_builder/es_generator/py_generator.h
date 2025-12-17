@@ -637,11 +637,15 @@ except ImportError as e:
   }
 
   static void GenListAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
+    std::string attr_name = AttrName(attr.name, op, GenLanType::GenPy);
     if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
-      ss << "_c_" << AttrName(attr.name, op, GenLanType::GenPy) << ", len(" << AttrName(attr.name, op) << ")";
+      ss << "_c_" << attr_name << ", len(" << attr_name << ")";
+    } else if (strcmp(attr.type_info.av_type, "VT_LIST_DATA_TYPE") == 0) {
+      ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << attr_name << "))"
+         << "(*[dt.value for dt in " << attr_name << "]), len(" << attr_name << ")";
     } else {
-      ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name, op, GenLanType::GenPy) << "))(*"
-         << AttrName(attr.name, op, GenLanType::GenPy) << "), len(" << AttrName(attr.name, op) << ")";
+      ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << attr_name << "))(*"
+         << attr_name << "), len(" << attr_name << ")";
     }
   }
 

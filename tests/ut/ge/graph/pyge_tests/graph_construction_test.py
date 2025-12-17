@@ -536,7 +536,7 @@ class TestGraphConstruction:
         output_tensor = phony_req_attrs(
             input_tensor,
             req_data_type=DataType.DT_INT64,
-            req_list_data_type=[DataType.DT_INT64],
+            req_list_data_type=[DataType.DT_FLOAT, DataType.DT_INT32, DataType.DT_INT64],
             req_list_list_int=[[0, 1], [2, 3]],
             req_tensor=Tensor(),
             req_list_string=["test"]
@@ -560,6 +560,13 @@ class TestGraphConstruction:
         assert "Data" in node_types
         assert "phony_req_attrs" in node_types
         assert "NetOutput" in node_types
+        # 验证dump结果
+        assert str(graph).strip() == """graph("test_graph"):
+  %input_0 : [#users=1] = Node[type=Data] (attrs = {index: 0})
+  %phony_req_attrs_0 : [#users=1] = Node[type=phony_req_attrs] (inputs = (%input_0), attrs = {req_data_type: DT_INT64, req_list_data_type: {DT_FLOAT, DT_INT32, DT_INT64}, req_list_list_int: {{0, 1}, {2, 3}}, req_tensor: <empty>, req_list_string: {"test"}})
+
+  return (%phony_req_attrs_0)
+""".strip()
 
 
 def build_while_graph(while_graph_builder: GraphBuilder):
