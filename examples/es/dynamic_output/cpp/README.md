@@ -95,7 +95,7 @@ cpp/
 - 返回值：输出 y
 
 注：因为当前 IR 定义中未显式描述“输入/属性 → 动态输出数量”的映射关系，导致构图 API 难以自动推导输出个数，因此需要手动指定输出数量;
-若需自定义API，请参考 [自定义ES_API.md](../../../custom_es_api/自定义ES_API.md)
+若需自定义API，请参考 [自定义ES_API.md](../../../custom_es_api/README.md)
 
 **C API中：**
 ```

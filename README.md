@@ -8,14 +8,12 @@ GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模�
 
 基于GE图引擎能力，CANN支持如下几种图模式使用场景：PyTorch/TensorFlow框架使能图模式、onnx/pb模型基于图模式执行、基于GE提供的Ascend Graph接口构图、自定义算子入图等，关于这些场景的详细说明可参见[昇腾社区文档-图模式使用介绍](https://hiascend.com/document/redirect/CannCommunityGraphguide)。
 
-## 版本配套说明
-- 本源码仓会适配CANN软件版本创建相应的标签并发行，关于CANN软件版本与本源码仓中标签的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。**需要注意，为确保您的源码定制开发顺利进行，请选择配套的CANN版本与GitCode标签源码，使用master分支可能存在版本不匹配的风险。**
-
 ## 目录结构说明
 
 本源码仓的关键目录结构如下所示：
 
 ```angular2html
+├── api                               # api接口实现
 ├── base                              # 基础的方法定义
 ├── cmake                             # cmake公共脚本
 ├── compiler                          # 编译时相关目录
@@ -38,11 +36,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 >
 > 命令示例：`docker run --cap-add SYS_PTRACE`
 
-1. 获取CANN开发套件包。
-   
-   获取对应的CANN开发套件包`Ascend-cann-toolkit_<cann_version>_linux-<arch>.run`。
-   
-2. 安装依赖。
+1. 安装依赖。
 
    以下所列为GE源码编译用到的依赖：
 
@@ -83,11 +77,11 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      sudo apt install bash
      ```
   
-   - pybind11
+   - pybind11 >= 2.13.6
      
      ```shell
-     # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt install pybind11-dev
+     # 如果本地存在多个python版本，请保证安装到编译使用的python中
+     pip3 install "pybind11==2.13.6"
      ```
    - graph-easy（可选）
      
@@ -105,24 +99,19 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt install autoconf automake libtool gperf
      ```
+2. 安装CANN开发套件包。
 
+   根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，下载链接为[toolkit x86_64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/x86_64/Ascend-cann-toolkit_8.5.0_linux-x86_64.run)、[toolkit aarch64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/aarch64/Ascend-cann-toolkit_8.5.0_linux-aarch64.run)。
 
-3. 安装CANN开发套件包。
-
-   执行安装命令时，请确保安装用户对软件包具有可执行权限。
-
-   - 使用默认路径安装
-     ```shell
-     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install
-     ```
-     若使用root用户安装，安装完成后相关软件存储在`/usr/local/Ascend/cann`路径下。
-     若使用非root用户安装，安装完成后相关软件存储在`$HOME/Ascend/cann`路径下。
-
-   - 指定路径安装
-     ```bash
-     ./Ascend-cann-toolkit_<cann_version>_linux-<arch>.run --install --install-path=${install_path}
-     ```
-     安装完成后，相关软件存储在`${install_path}`指定路径下。
+    ```bash
+    # 确保安装包具有可执行权限
+    chmod +x Ascend-cann-toolkit_${cann_version}_linux-${arch}.run
+    # 安装命令
+    ./Ascend-cann-toolkit_${cann_version}_linux-${arch}.run --full --force --install-path=${install_path}
+    ```
+    - \$\{cann\_version\}：表示CANN包版本号。
+    - \$\{arch\}：表示CPU架构，如aarch64、x86_64。
+    - \$\{install\_path\}：表示指定安装路径，可选，不指定则默认安装在`/usr/local/Ascend`（root用户）或`${HOME}/Ascend`（非root用户）目录。
 
 ## 源码下载
 开发者可通过如下命令下载本仓源码：
@@ -131,7 +120,7 @@ git clone https://gitcode.com/cann/ge-dev.git
 cd ge-dev
 ```
 
-**配置环境变量**
+**配置环境变量**<a name="env_set"></a>
 
 根据实际场景，选择合适的命令。
 
@@ -237,7 +226,7 @@ rm -rf build_ut/ build_st/ output/ build/
 **安装完成后可以尝试运行样例**：
 | 样例        | 样例链接                                                                                                                                                                                                                      |
 | ------------- |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 自定义ES API                | [README](examples/custom_es_api/自定义ES_API.md)                                      |
+| 自定义ES API                | [README](examples/custom_es_api/README.md)                                      |
 | Dflow 样例                  | [README](examples/dflow/README.md)                                                   |
 | es构图控制边C++样例         | [README](examples/es/control_edge/cpp/README.md)                                      |
 | es构图控制边Python样例      | [README](examples/es/control_edge/python/README.md)                                   |
@@ -359,9 +348,8 @@ rm -rf build_ut/ build_st/ output/ build/
       -DENABLE_GE_UT=ON
       -DENABLE_GE_ST=ON
       -DENABLE_TEST=True
-      -DENABLE_GITEE=True
       -DENABLE_PKG=ON
       -DASCEND_INSTALL_PATH=${ASCEND_HOME_PATH}
       -DASCEND_3RD_LIB_PATH=${THIRD_LIB_PATH}
       ```
-      关于`ASCEND_HOME_PATH`的取值说明请参见[配置环境变量](#env_set)。
+      `ASCEND_HOME_PATH`为[配置环境变量](#env_set)后存在的变量，表示CANN开发套件包安装后的文件存储路径。

@@ -43,17 +43,17 @@
 
 1. 配置环境变量。
 
-   - 运行软件包中设置环境变量脚本，命令如下：
+   运行软件包中设置环境变量脚本，命令如下：
 
-     ```
-     source ${ASCEND_PATH}/bin/setenv.bash
-     ```
+   ```
+   source ${ASCEND_PATH}/bin/setenv.bash
+   ```
 
-     `${ASCEND_PATH}`为CANN软件包安装目录下的cann路径。请替换相关软件包的实际安装路径，例如`${INSTALL_PATH}/cann`。
+   `${ASCEND_PATH}`为CANN软件包安装目录下的cann路径。请替换相关软件包的实际安装路径，例如`${INSTALL_PATH}/cann`。
 
 2. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
 
-   - ASCEND_PATH：请替换相关软件包的实际安装路径。
+    - ASCEND_PATH：可以设置默认的软件包路径，如果通过setenv.bash设置了`$ASCEND_HOME_PATH`，无需修改。
 
    - target_include_directories：需要包含的头文件，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加头文件时，在示例下方直接增加行即可，注意不要删除原有项目。如果网络中有自定义算子，请增加自定义算子的原型定义头文件。
 

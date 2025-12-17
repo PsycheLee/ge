@@ -237,10 +237,6 @@ add_custom_command(OUTPUT ${SWITCH_BY_INDEX_OBJ}
     ${INCLUDE_PATHS}
     )
 
-if(EXISTS "${CMAKE_CURRENT_BINARY_DIR}/switch_by_index.o")
-    message(STATUS "--------hhhhhhhh--------")
-endif()
-
 install(FILES ${SWITCH_BY_INDEX_OBJ}
     DESTINATION lib64
     OPTIONAL
