@@ -601,7 +601,7 @@ Status FusionTaskInfo::AssembleIoByArgsFormat(const ArgsFormatInfo &args_format_
 }
 
 Status FusionTaskInfo::SetTvmTaskZeroCopy(const OpDescPtr &op_desc, const std::vector<uint64_t> &virtual_io_addrs,
-                                          void *args) {
+                                          void *args) const {
   const auto zero_copy_args_index = davinci_model_->GetZeroCopyArgsIndex(virtual_io_addrs);
   if (!zero_copy_args_index.empty()) {
     const std::vector<bool> input_raw_data_list = ModelUtils::GetInputTensorNeedRawData(op_desc);

@@ -952,7 +952,7 @@ void DavinciModel::SetStaticModelShapeConfig() {
   }
 }
 
-std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& short_soc_version) {
+std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& short_soc_version) const {
   std::regex pattern(R"((?:.*/)?(cann-[^/]+/lib64|runtime/lib64)(?:/.*)?)", std::regex::icase);
   std::smatch match;
   if (!std::regex_match(path, match, pattern)) {
