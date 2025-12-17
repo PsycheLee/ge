@@ -14,20 +14,20 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/rts/memcpy_addr_async_task_info.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 
 namespace ge {
 class UtestMemcpyAddrAsyncTaskInfo : public testing::Test {
 protected:
   void SetUp() override {
-    ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
     ModelInit();
     TaskDefInit();
     ArgsInit();
   }
 
   void TearDown() override {
-    ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   DavinciModel model_{0, nullptr};
@@ -132,7 +132,7 @@ TEST_F(UtestMemcpyAddrAsyncTaskInfo, memcpy_async_task_init_success_david) {
 }
 
 TEST_F(UtestMemcpyAddrAsyncTaskInfo, success_memcpy_async_task_init_disable_zero_copy_when_Heterogeneous) {
-  ExecutionRuntime::GetInstance()->EnableInHeterogeneousExecutor();
+  ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   MemcpyAddrAsyncTaskInfo task_info;
   TaskRunParam param;
   EXPECT_EQ(task_info.ParseTaskRunParam(task_def_, &model_, param), SUCCESS);

@@ -28,7 +28,6 @@
 #include "graph/ge_context.h"
 #include "hcom/hcom_topo_info.h"
 #include "executor/ge_executor.h"
-#include "exec_runtime/execution_runtime.h"
 
 using namespace std;
 
@@ -247,7 +246,6 @@ TEST_F(UtestModelExecutorTest, test_load_graph_failed) {
 
   // GeModel is null, DavinciModel::Assign will return FAILED
   setenv(kEnvGeuseStaticMemory.c_str(), "1", true);
-  ExecutionRuntime::SetExecutionRuntime(nullptr);
   EXPECT_NE(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);  // GeModel is null
   EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
 

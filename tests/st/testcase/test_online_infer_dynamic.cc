@@ -22,7 +22,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/command_handle.h"
 #include "common/profiling/profiling_properties.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/ge_context.h"
 #include "depends/runtime/src/runtime_stub.h"
