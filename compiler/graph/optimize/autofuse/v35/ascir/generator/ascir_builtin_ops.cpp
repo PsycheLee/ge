@@ -48,6 +48,7 @@ REG_ASC_IR(VectorFunc)
     .DynamicInput("x", "T")
     .DynamicOutput("y", "T")
     .Attr<std::string>("sub_graph_name")
+    .ComputeType(ge::ComputeType::kComputeElewise)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::VectorFuncAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::VfAscIrCodegenImpl>(),
                             {{"T", TensorType::ALL()}}});
@@ -92,6 +93,7 @@ REG_ASC_IR(Nddma)
     .Input("x", "T")
     .Output("y", "T")
     .Attr<Expression>("offset")
+    .ComputeType(ge::ComputeType::kComputeLoad)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::NddmaAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::NddmaAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16,
@@ -366,6 +368,7 @@ REG_ASC_IR(Split)
     .DynamicOutput("y", "T")
     .Attr<int64_t>("index")
     .Attr<int64_t>("gid")   // global_id, SplitOp的全局编号
+    .ComputeType(ge::ComputeType::kComputeSplit)
     .DataType("T",
               TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_UINT64, DT_FLOAT16, DT_FLOAT})
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SplitAscIrAttImplV2>(),
