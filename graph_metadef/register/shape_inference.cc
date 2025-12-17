@@ -623,14 +623,15 @@ ge::graphStatus InferShapeRangeOnCompile(const ge::Operator &op, const ge::OpDes
   if (functions->infer_shape_range != nullptr) {
     GELOGD("Op[%s], type[%s] use custom derivation strategy.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return InferShapeRangeCustom(op, op_desc, functions->infer_shape_range);
-  } else if (functions->infer_shape != nullptr) {
+  }
+  if (functions->infer_shape != nullptr) {
     GELOGD("Can not get infer shape range func op[%s], type[%s], will use an automatic derivation strategy.",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return InferShapeRangeAutomaticly(op, op_desc, functions->infer_shape);
-  } else {
-    GELOGE(ge::PARAM_INVALID, "infer_shape_range and infer_shape is nullptr.");
-    return ge::PARAM_INVALID;
   }
+  GELOGD("Skip infer shape range for node[%s], type[%s] as no infer shape range func.", op_desc->GetName().c_str(),
+         op_desc->GetType().c_str());
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus InferShapeOnCompile(const ge::Operator &op, const ge::OpDescPtr &op_desc) {
