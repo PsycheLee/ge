@@ -252,7 +252,7 @@ ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
   uint32_t flag = RT_KERNEL_DEFAULT;
   uint32_t rt_kernel_type = static_cast<uint32_t>(rtKernelType_t::KERNEL_TYPE_AICPU);
   const auto &op_name = args_handler->GetNodeName();
-  if ((!OpJsonBinHandler::IsSupportBinHandle()) || (*function_handler == nullptr)) {
+  if ((kernel_type == ccKernelType::CUST_AI_CPU) || (!OpJsonBinHandler::IsSupportBinHandle()) || (*function_handler == nullptr)) {
     if (kernel_type == ccKernelType::CUST_AI_CPU) {
       flag |= static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU);
       rt_kernel_type = static_cast<uint32_t>(rtKernelType_t::KERNEL_TYPE_AICPU_CUSTOM);
@@ -283,6 +283,32 @@ ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
   return DistributeAsyncWaitTask(stream, op_name, args_handler);
 }
 REGISTER_KERNEL(AicpuLaunchCCKernel).RunFunc(AicpuLaunchCCKernel).TracePrinter(PrintCCLaunchArgs);
+
+struct SharedPtrNoDeleter {
+  void operator()(ge::OpKernelBin*) {}
+};
+
+ge::graphStatus LaunchAicpuCustKernel(KernelContext *context) {
+  GE_ASSERT_NOTNULL(context);
+  const auto aicpu_kernel_holder = context->GetInputValue<ge::OpKernelBin*>(0U);
+  GE_ASSERT_NOTNULL(aicpu_kernel_holder);
+  const CustAICPUKernelPtr aicpu_kernel(aicpu_kernel_holder, SharedPtrNoDeleter());
+  GE_ASSERT_NOTNULL(aicpu_kernel);
+  auto so_name = context->GetInputValue<char *>(static_cast<size_t>(1));
+  bool loaded = false;
+  ge::ModelManager::GetInstance().LoadCustAicpuSo(aicpu_kernel, so_name, loaded);
+  GELOGI("launch aicpu cust kernel loaded=%d.", loaded);
+  ge::ModelManager::GetInstance().LaunchCustAicpuSo();
+  return SUCCESS;
+}
+REGISTER_KERNEL(LaunchAicpuCustKernel).RunFunc(LaunchAicpuCustKernel);
+
+ge::graphStatus ClearAicpuCustKernel(KernelContext *context) {
+  GE_ASSERT_NOTNULL(context);
+  ge::ModelManager::GetInstance().ClearAicpuSo();
+  return SUCCESS;
+}
+REGISTER_KERNEL(ClearAicpuCustKernel).RunFunc(ClearAicpuCustKernel);
 
 ge::graphStatus AicpuHostCompute(KernelContext *context) {
   auto args_handler = context->GetInputPointer<AicpuArgsHandler>(0U);
