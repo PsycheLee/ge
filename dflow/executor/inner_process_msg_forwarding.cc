@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "inner_process_msg_forwarding.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {

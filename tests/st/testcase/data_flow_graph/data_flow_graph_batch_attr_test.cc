@@ -20,7 +20,7 @@
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "init_ge.h"
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

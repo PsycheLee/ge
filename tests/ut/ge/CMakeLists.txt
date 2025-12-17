@@ -519,7 +519,8 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/api/session/session_v2/ge_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
-    "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime.cc"
+    "${AIR_CODE_DIR}/dflow/base/exec_runtime/execution_runtime.cc"
+    "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime_utils.cc"
 )
 
 file(GLOB_RECURSE MEM_LAYOUT_CONFLICT_OPTIMIZE_SRCS CONFIGURE_DEPENDS

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "flow_model_manager.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "graph/ge_global_options.h"
 #include "common/file_constant_utils.h"
 #include "dflow/base/model/flow_model_om_loader.h"

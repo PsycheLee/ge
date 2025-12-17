@@ -29,7 +29,7 @@
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "depends/profiler/src/profiling_test_util.h"
 #include "faker/space_registry_faker.h"
 #include "runtime/subscriber/global_dumper.h"
@@ -2469,7 +2469,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_fail_with_diff_args) {
   QueueAttrs inputQueue2 = {1, 0, 0, 0U};
   model.input_queue_attrs_.emplace_back(inputQueue1);
   model.input_queue_attrs_.emplace_back(inputQueue2);
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   ModelQueueParam queue_param;
   queue_param.need_check_inputs = true;
   queue_param.need_model_config = true;
@@ -2492,7 +2492,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_fail_with_diff_args) {
   model.output_data_info_[1] = zero_copy_offset;
   EXPECT_EQ(model.LoadWithQueue(), INTERNAL_ERROR); // AddHeadStream
   EXPECT_EQ(model.active_stream_list_.size(), 0);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
 }
 
 TEST_F(UtestDavinciModel, LoadWithQueue_WithDummyQ) {
@@ -2506,7 +2506,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_WithDummyQ) {
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   ModelQueueParam queue_param;
   queue_param.need_check_inputs = true;
   queue_param.need_model_config = true;
@@ -2515,7 +2515,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_WithDummyQ) {
   queue_param.copy_inputs_for_non_zero_copy = true;
   model.SetModelQueueParam(queue_param);
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS); // AddHeadStream
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2530,7 +2530,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_succ) {
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   model.need_report_status_ = true;
   ModelQueueParam queue_param;
   queue_param.need_check_inputs = true;
@@ -2540,7 +2540,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_succ) {
   queue_param.copy_inputs_for_non_zero_copy = true;
   model.SetModelQueueParam(queue_param);
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2555,7 +2555,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_fail) {
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   model.need_report_status_ = true;
   g_runtime_stub_mock = "rtMalloc";
   ModelQueueParam queue_param;
@@ -2566,7 +2566,7 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_fail) {
   queue_param.copy_inputs_for_non_zero_copy = true;
   model.SetModelQueueParam(queue_param);
   EXPECT_NE(model.LoadWithQueue(), SUCCESS);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2579,10 +2579,10 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlInput) {
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS);
   EXPECT_TRUE(model.use_control_input_queue_);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2597,10 +2597,10 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlOutput) {
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS);
   EXPECT_TRUE(model.use_control_output_queue_);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2615,10 +2615,10 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlOutputWithDummyQ) {
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS);
   EXPECT_TRUE(model.use_control_output_queue_);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2652,7 +2652,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_succ) {
   model.input_queue_attrs_.emplace_back(inputQueue1);
   model.input_queue_attrs_.emplace_back(inputQueue2);
   model.input_fusion_offsets_.resize(model.input_queue_attrs_.size());
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   EXPECT_EQ(model.input_data_info_.size(), 0);
   ZeroCopyOffset zero_copy_offset_input0;
   std::vector<std::pair<int64_t, uint64_t>> zero_data_info_input0;
@@ -2679,7 +2679,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_succ) {
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   EXPECT_EQ(model.CpuInputCopyProcess(), SUCCESS); // AddHeadStream
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2688,7 +2688,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_with_desc) {
   model.ge_model_ = MakeShared<GeModel>();
   QueueAttrs inputQueue1 = {0, 0, 0, 0U};
   model.input_queue_attrs_.emplace_back(inputQueue1);
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   EXPECT_EQ(model.input_data_info_.size(), 0);
 
   RuntimeTensorDesc runtime_desc;
@@ -2714,7 +2714,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_with_desc) {
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   EXPECT_EQ(model.CpuInputCopyProcess(), SUCCESS); // AddHeadStream
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2726,7 +2726,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_Fail) {
   model.input_queue_attrs_.emplace_back(inputQueue1);
   model.input_queue_attrs_.emplace_back(inputQueue2);
   model.input_fusion_offsets_.resize(model.input_queue_attrs_.size());
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   rtStream_t active_stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
@@ -2765,7 +2765,7 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_Fail) {
   model.input_mbuf_list_.emplace_back(0x999);
 
   EXPECT_EQ(model.CpuInputCopyProcess(), SUCCESS);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -2794,7 +2794,7 @@ TEST_F(UtestDavinciModel, Helper_InputShapeValidate) {
   model.input_queue_attrs_.emplace_back(inputQueue1);
   model.input_queue_attrs_.emplace_back(inputQueue2);
   model.input_fusion_offsets_.resize(model.input_queue_attrs_.size());
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   rtStream_t active_stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   rtStreamCreate(&active_stream, 0);
@@ -2812,7 +2812,7 @@ TEST_F(UtestDavinciModel, Helper_InputShapeValidate) {
   model.input_mbuf_list_.emplace_back(0x999);
 
   EXPECT_EQ(model.CpuStaticInputShapeValidate(), SUCCESS);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
 }
 
@@ -5797,12 +5797,12 @@ TEST_F(UtestDavinciModel, SetDataDumperArgs_fail) {
 
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
 
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   g_runtime_stub_mock = "rtGetDevice";
   model.SetDataDumperArgs(graph, std::map<std::string, OpDescPtr>());
 
   EXPECT_EQ(model.data_dumper_.device_id_, 0);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
 }
 
 TEST_F(UtestDavinciModel, InitL1DataDumperArgs_fail) {

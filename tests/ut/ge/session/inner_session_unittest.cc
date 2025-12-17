@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "session/inner_session.h"
 #include "ge/ge_api.h"
 #include "framework/omg/omg_inner_types.h"
