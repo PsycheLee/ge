@@ -48,7 +48,6 @@
 #include "hcom/hcom_topo_info.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
-#include "runtime/rts/rts_kernel.h"
 
 namespace ge {
 namespace {
