@@ -5,6 +5,9 @@ file(GLOB_RECURSE ASCIR_STEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/st/ascir/*.cpp"
 file(GLOB_RECURSE OPTIMIZE_STEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/st/optimize/*.cpp")
 file(GLOB_RECURSE OPTIMIZE_SRC_FILES "${CODE_ROOT_DIR}/v35/optimize/*.cpp")
 file(GLOB_RECURSE CODEGEN_SRC_FILES "${CODE_ROOT_DIR}/v35/codegen/*.cpp")
+file(GLOB_RECURSE AUTOFUSE_DT_FILES "${CMAKE_CURRENT_SOURCE_DIR}/ut/autofuse/*.cpp")
+file(GLOB_RECURSE ATT_ST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/st/att/*.cpp")
+file(GLOB_RECURSE ATT_UT_FILES "${CMAKE_CURRENT_SOURCE_DIR}/ut/att/*.cpp")
 
 target_sources(optimize_ut PRIVATE
         ${OPTIMIZE_SRC_FILES}
@@ -67,6 +70,22 @@ target_sources(optimize PRIVATE
 
 target_sources(codegen PRIVATE
         ${CODEGEN_SRC_FILES}
+)
+
+target_sources(autofusion_st PRIVATE
+        ${AUTOFUSE_DT_FILES}
+)
+
+target_sources(autofusion_ut PRIVATE
+        ${AUTOFUSE_DT_FILES}
+)
+
+target_sources(att_st PRIVATE
+        ${ATT_ST_FILES}
+)
+
+target_sources(att_ut PRIVATE
+        ${ATT_UT_FILES}
 )
 
 target_include_directories(codegen PRIVATE

@@ -9469,10 +9469,6 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeats_OK) {
 }
 
 TEST_F(AscBackendPostProcessorTest, Split_Pass_OK) {
-  dlog_setlevel(0, 0, 1);
-  setenv("DUMP_GE_GRAPH", "1", 1);
-  setenv("DUMP_GRAPH_LEVEL", "1", 1);
-  setenv("DUMP_GRAPH_PATH", "./", 1);
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
   auto addn1 = compute_graph->FindNode("addn1");

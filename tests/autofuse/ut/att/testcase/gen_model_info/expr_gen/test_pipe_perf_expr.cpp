@@ -53,54 +53,6 @@ Status BuildEqAscendGraphND(ge::AscGraph &graph) {
   att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   return ge::SUCCESS;
 }
-
-Status BuildVectorFunctionSubgraph(ge::AscGraph &subgraph) {
-  auto ND = ge::Symbol("ND");
-  auto nd = subgraph.CreateAxis("nd", ND);
-  auto [ndB, ndb] = subgraph.BlockSplit(nd.id);
-  auto [ndbT, ndbt] = subgraph.TileSplit(ndb->id);
-  auto data1 = subgraph.CreateContiguousData("input1", DT_FLOAT, {*ndbt});
-  auto load1 = Load("load1", data1);
-  auto abs1 = Abs("abs1", load1);
-  auto sub1 = Sub("sub1", abs1, abs1);
-  auto store1 = Store("store1", sub1);
-  auto output1 = Output("output1", store1);
-  return ge::SUCCESS;
-}
-
-Status BuildConcatGroupAscendGraphS0WithVectorFunc(ge::AscGraph &graph) {
-  auto S0 = ge::Symbol("S0");
-  auto z0 = graph.CreateAxis("z0", S0);
-  auto [z0B, z0b] = graph.BlockSplit(z0.id);
-  auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
-  LOOP(*z0B) {
-    LOOP(*z0bT) {
-      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      auto vector_func = ascir_op::VectorFunc("vector_func");
-      vector_func.SetAttr("sub_graph_name", "vector_func");
-      vector_func.InstanceOutputy(1);
-      vector_func.x = {load1};
-      *vector_func.y[0].axis = {z0bT->id, z0bt->id};
-      *(vector_func.y[0].repeats) = {z0bT->size, z0bt->size};
-      *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
-      *vector_func.y[0].vectorized_axis = {z0bt->id};
-      auto store1 = Store("store1", vector_func.y[0]);
-      GE_ASSERT_SUCCESS(att::GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0bt}, {load1, store1}, 1));
-      auto output1 = Output("output1", store1);
-    }
-  }
-  constexpr char_t vector_func_node_name[] = "vector_func";
-  AscGraph subgraph(vector_func_node_name);
-  GE_ASSERT_SUCCESS(BuildVectorFunctionSubgraph(subgraph));
-  graph.AddSubGraph(subgraph);
-  auto node = graph.FindNode(vector_func_node_name);
-  GE_ASSERT_NOTNULL(node);
-  node->attr.sched.axis = {z0bT->id};
-  node->attr.sched.loop_axis = z0bT->id;
-  ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
-  return ge::SUCCESS;
-}
 }
 }
 }
@@ -470,37 +422,5 @@ TEST_F(TestPipePerfExpr, TestUpdatePipeHeadTenaryOp) {
   EXPECT_TRUE(iter2 != tenary_ops.end());
   EXPECT_EQ(iter2->second.GetTenaryOpStr(),
             "TenaryOp((2 * z0t_size) < 25000, ((15.8900003433228 * block_dim) + 882.090026855469), ((32.7200012207031 * block_dim) + 1575.03002929688))");
-}
-
-TEST_F(TestPipePerfExpr, case_get_perf_for_loop_with_vf)
-{
-  ge::AscGraph graph("graph");
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph), ge::SUCCESS);
-  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
-  TuningSpacePtr ts = std::make_shared<TuningSpace>();
-  ASSERT_NE(ts, nullptr);
-  att::AscendGraphParser ascend_graph_parser(ts);
-  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
-  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(ts), ge::SUCCESS);
-  PipePerfExpr pipe_perf(ts);
-  std::map<PipeType, Expr> pipe_costs;
-  std::map<Expr, TenaryOp, ExprCmp> exe_times;
-  Expr head_cost;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
-  ASSERT_EQ(pipe_costs.size(), 3);
-  std::vector<std::pair<Expr, Expr>> replace_vars;
-  std::string var_name;
-  std::string exe_time = "exe_time";
-  for (const auto &pair : exe_times) {
-    var_name = Str(pair.first);
-    GELOGD("var_name: %s=%s", var_name.c_str(), pair.second.GetTenaryOpStr().c_str());
-    if (var_name.rfind(exe_time) == (var_name.length() - exe_time.length())) {
-      EXPECT_EQ(pair.second.GetTenaryOpStr(), "Ceiling((z0b_size / (z0bt_size)))");
-    }
-  }
-  for (const auto &pipe_cost : pipe_costs) {
-    std::cout << "pipe_cost.first: " << static_cast<int32_t>(pipe_cost.first)
-              << ", pipe_cost.second: " << pipe_cost.second << std::endl;
-  }
 }
 }

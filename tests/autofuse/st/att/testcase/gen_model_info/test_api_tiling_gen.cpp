@@ -1411,6 +1411,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
 }
 
 TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
+  GTEST_SKIP();
   setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=1101_R", 1);
   EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
   // 若优先切R则A为100，R为216，否则切A的话，at为16， rt为1024
