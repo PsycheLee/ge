@@ -66,6 +66,8 @@ class GraphManager {
 
   Status ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id);
 
+  Status SetDefaultHcclOptions() const;
+
   Status AddGraphForBuild(const GraphId &graph_id,
                           const ComputeGraphPtr &compute_graph,
                           const std::map<std::string, std::string> &options,
