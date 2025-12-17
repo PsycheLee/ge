@@ -35,6 +35,7 @@
 #include "common/single_op_parser.h"
 #include "parser/common/op_registration_tbe.h"
 #include "framework/common/helper/model_helper.h"
+#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "graph/utils/op_type_utils.h"
 #include "nlohmann/json.hpp"
 #include "graph_metadef/graph/utils/file_utils.h"
@@ -1402,6 +1403,16 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
 
     graph = GraphUtilsEx::CreateGraphFromComputeGraph(load_model.GetGraph());
 
+    const char * group_name = std::getenv("TEST_HCCL_GROUP");
+    if (group_name != nullptr) {
+      for (auto &node : load_model.GetGraph()->GetAllNodes()) {
+        if (node->GetType().find("Hcom") != std::string::npos) {
+          GELOGI("******************find hcom node: %s, set group name: %s", node->GetName().c_str(), group_name);
+          AttrUtils::SetStr(node->GetOpDesc(), "group", std::string(group_name));
+        }
+      }
+    }
+
     GE_CHK_STATUS_EXEC(InitDomiOmgContext(FLAGS_input_shape, FLAGS_input_format, "", is_dynamic_input),
                        GELOGE(FAILED, "[Init][DomiOmgContext]ATC Generate call InitDomiOmgContext ret fail");
                        return FAILED);
@@ -1446,6 +1457,7 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
   GE_CHK_STATUS_EXEC(CallAmctInterface(graph, options),
                      GELOGE(FAILED, "[Call][AmctInterface]ATC Generate call AmctInterface ret fail");
                      return FAILED);
+  GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
   ret = GenerateOfflineModel(ge_generator, graph, output, inputs);
   if (ret != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "GE GenerateOfflineModel execute failed");
