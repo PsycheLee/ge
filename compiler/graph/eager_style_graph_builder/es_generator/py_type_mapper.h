@@ -65,8 +65,8 @@ class PythonTypeMapper {
         {"VT_LIST_BOOL", {PyGenConstants::kCtypesBool, "List[bool]", "list of booleans"}},
         {"VT_TENSOR", {PyGenConstants::kEsCTensor, "Tensor", "Tensor value"}},
         {"VT_LIST_DATA_TYPE", {PyGenConstants::kCtypesInt64, "List[DataType]", "list of DataType"}},
-        {"VT_LIST_LIST_INT", {PyGenConstants::kCtypesFloat, "List[List[int]]", "list of list of integers"}},
-        {"VT_LIST_STRING", {PyGenConstants::kCtypesBool, "List[str]", "list of strings"}}};
+        {"VT_LIST_LIST_INT", {PyGenConstants::kCtypesInt64, "List[List[int]]", "list of list of integers"}},
+        {"VT_LIST_STRING", {PyGenConstants::kCtypesCharP, "List[str]", "list of strings"}}};
 
     auto it = type_map.find(av_type);
     if (it == type_map.end()) {
