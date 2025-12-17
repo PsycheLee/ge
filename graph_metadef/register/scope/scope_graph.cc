@@ -393,13 +393,13 @@ std::string FusionScopesResult::InnerNodeInfo::InnerNodeInfoImpl::GetFullNodeNam
 void FusionScopesResult::InnerNodeInfo::InnerNodeInfoImpl::InsertInput(const std::string &input_node,
                                                                        int32_t peer_out_idx) {
   std::string input_name = (input_node != kInputFromFusionScope) ? GetFullNodeName(input_node) : input_node;
-  inner_node_inputs_.emplace_back(std::make_pair(input_name, peer_out_idx));
+  (void) inner_node_inputs_.emplace_back(std::make_pair(input_name, peer_out_idx));
 }
 
 void FusionScopesResult::InnerNodeInfo::InnerNodeInfoImpl::InsertOutput(const std::string &output_node,
                                                                         int32_t peer_in_idx) {
   std::string output_name = (output_node != kOutputToFusionScope) ? GetFullNodeName(output_node) : output_node;
-  inner_node_outputs_.emplace_back(std::make_pair(output_name, peer_in_idx));
+  (void) inner_node_outputs_.emplace_back(std::make_pair(output_name, peer_in_idx));
 }
 
 ge::graphStatus FusionScopesResult::InnerNodeInfo::InnerNodeInfoImpl::BuildOperator() {
@@ -697,7 +697,7 @@ ge::graphStatus FusionScopesResult::InnerNodeInfo::GetOutputs(
     tmps = impl_->GetOutputs();
   }
   for (auto &tmp : tmps) {
-    outputs.emplace_back(std::pair<AscendString, int32_t>(tmp.first.c_str(), tmp.second));
+    (void) outputs.emplace_back(std::pair<AscendString, int32_t>(tmp.first.c_str(), tmp.second));
   }
   return GRAPH_SUCCESS;
 }
@@ -740,7 +740,7 @@ bool FusionScopesResult::FusionScopesResultImpl::FindScopes(const std::string &s
 
 FusionScopesResult::InnerNodeInfo *FusionScopesResult::FusionScopesResultImpl::AddInnerNode(const std::string &name,
                                                                                             const std::string &type) {
-  inner_node_infos_.emplace_back(InnerNodeInfo(name_.c_str(), name.c_str(), type.c_str()));
+  (void) inner_node_infos_.emplace_back(InnerNodeInfo(name_.c_str(), name.c_str(), type.c_str()));
   return &(inner_node_infos_[inner_node_infos_.size() - 1U]);
 }
 
@@ -778,7 +778,7 @@ FusionInnerNodesInfo FusionScopesResult::FusionScopesResultImpl::GetInnerNodesIn
     for (const auto &output : outputs) {
       (void)output_strings.emplace_back(output.first.GetString(), output.second);
     }
-    nodes_info.emplace_back(
+    (void) nodes_info.emplace_back(
         std::make_tuple(name.GetString(), type.GetString(), input_strings, output_strings, info.MutableOperator()));
   }
   return nodes_info;
