@@ -6553,6 +6553,110 @@ TEST_F(OptimizerSt, MutmulAndAdd) {
   }
 }
 
+TEST_F(OptimizerSt, PowSubstitutionCase1) {
+  ge::AscGraph graph("pow1");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  scalar0.ir_attr.SetValue("-0.500000000001");
+  Pow pow0("pow0");
+  pow0.attr.sched.axis = {z0.id};
+  pow0.x1 = load0.y;
+  pow0.x2 = scalar0.y;
+  *pow0.y.axis = {z0.id};
+  *pow0.y.repeats = {s0};
+  *pow0.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar1("scalar1", graph);
+  scalar1.ir_attr.SetValue("-1");
+  Pow pow1("pow1");
+  pow1.attr.sched.axis = {z0.id};
+  pow1.x1 = pow0.y;
+  pow1.x2 = scalar1.y;
+  *pow1.y.axis = {z0.id};
+  *pow1.y.repeats = {s0};
+  *pow1.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar2("scalar2", graph);
+  scalar2.ir_attr.SetValue("-2");
+  Pow pow2("pow2");
+  pow2.attr.sched.axis = {z0.id};
+  pow2.x1 = pow1.y;
+  pow2.x2 = scalar2.y;
+  *pow2.y.axis = {z0.id};
+  *pow2.y.repeats = {s0};
+  *pow2.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar3("scalar3", graph);
+  scalar3.ir_attr.SetValue("3");
+  Pow pow3("pow3");
+  pow3.attr.sched.axis = {z0.id};
+  pow3.x1 = pow2.y;
+  pow3.x2 = scalar3.y;
+  *pow3.y.axis = {z0.id};
+  *pow3.y.repeats = {s0};
+  *pow3.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar4("scalar4", graph);
+  scalar4.ir_attr.SetValue("4");
+  Pow pow4("pow4");
+  pow4.attr.sched.axis = {z0.id};
+  pow4.x1 = pow3.y;
+  pow4.x2 = scalar4.y;
+  *pow4.y.axis = {z0.id};
+  *pow4.y.repeats = {s0};
+  *pow4.y.strides = {One};
+
+  Store store0("store");
+  store0.attr.sched.axis = {z0.id};
+  store0.x = pow4.y;
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {One};
+
+  Output out0("out0");
+  out0.x = store0.y;
+  out0.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  size_t brc_num = 0UL;
+  size_t pow_num = 0UL;
+  size_t mul_num = 0UL;
+  size_t div_num = 0UL;
+
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetType() == Pow::Type) {
+      ++pow_num;
+    } else if (node->GetType() == Mul::Type) {
+      ++mul_num;
+    } else if (node->GetType() == Div::Type) {
+      ++div_num;
+    } else if (node->GetType() == Broadcast::Type) {
+      ++brc_num;
+    }
+  }
+  EXPECT_EQ(brc_num, 3UL);
+  EXPECT_EQ(pow_num, 0UL);
+  EXPECT_EQ(mul_num, 5UL);
+  EXPECT_EQ(div_num, 3UL);
+}
+
 TEST_F(OptimizerSt, MutmulAndBroadcastAdd) {
   ge::AscGraph graph("mutmul");
 
@@ -7593,7 +7697,7 @@ TEST_F(OptimizerSt, vecoutCanBeReuse) {
 
   Abs abs0("abs0");
   abs0.attr.sched.axis = {z0.id};
-  abs0.x = data0.y;
+  abs0.x = load0.y;
   *abs0.y.axis = {z0.id};
   *abs0.y.repeats = {s0};
   *abs0.y.strides = {One};

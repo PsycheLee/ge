@@ -17,10 +17,10 @@
 #include "optimize/graph_pass/set_axis_info_for_scalar.h"
 #include "optimize/graph_pass/scalar_broadcast_optimization.h"
 #include "optimize/graph_pass/expand_dims_for_all_reduce.h"
+#include "optimize/graph_pass/pow_equiv_substitution_pass.h"
 #include "v35/optimize/graph_pass/continues_broadcast_optimization.h"
 #include "v35/optimize/graph_pass/gather_to_load.h"
 #include "v35/optimize/graph_pass/split_concat_optimization_pass.h"
-#include "v35/optimize/graph_pass/pow_equiv_substitution_pass.h"
 
 namespace optimize {
 class PassRunnerV2 final : public BasePassRunner {
