@@ -22,9 +22,9 @@ OpAICPUDef::OpAICPUDef() : impl_(new(std::nothrow) OpAICPUDefImpl) {
     .UserDefined(false);
 }
 
-OpAICPUDef::OpAICPUDef(const OpAICPUDef &aicpu_config) : impl_(new(std::nothrow) OpAICPUDefImpl) {
-  this->impl_->cfg_keys = aicpu_config.impl_->cfg_keys;
-  this->impl_->cfg_info = aicpu_config.impl_->cfg_info;
+OpAICPUDef::OpAICPUDef(const OpAICPUDef &aicpu_def) : impl_(new(std::nothrow) OpAICPUDefImpl) {
+  this->impl_->cfg_keys = aicpu_def.impl_->cfg_keys;
+  this->impl_->cfg_info = aicpu_def.impl_->cfg_info;
 }
 
 OpAICPUDef::~OpAICPUDef() = default;
