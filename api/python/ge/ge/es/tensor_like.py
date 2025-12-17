@@ -23,8 +23,8 @@ Number = Union[int, float]
 TensorLike = Union[Number, List['TensorLike']]
 
 
-def convert_to_tensor_holder(value: Optional['TensorHolder', 'TensorLike'],
-                             owner_builder: 'GraphBuilder') -> 'TensorHolder':
+def convert_to_tensor_holder(value: Optional[Union['TensorHolder', 'TensorLike']],
+                             owner_builder: 'GraphBuilder') -> Optional['TensorHolder']:
     """
     Convert value to TensorHolder object.
     Args:
