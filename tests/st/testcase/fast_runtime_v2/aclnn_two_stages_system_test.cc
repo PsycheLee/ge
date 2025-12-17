@@ -30,6 +30,7 @@
 #include "dump/utils/dump_session_wrapper.h"
 #include "lowering/graph_converter.h"
 #include "graph/operator_reg.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 using namespace ge;
 namespace gert {

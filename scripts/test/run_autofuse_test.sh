@@ -743,6 +743,13 @@ build_ut_att() {
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
+  METADEF_SOS=`find ${BUILD_PATH}/graph_metadef -name *.so`
+  for METADEF_SO in ${METADEF_SOS}
+  do
+    cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}
+    echo "cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}"
+  done
+  ldd -r ${OUTPUT_PATH}/att_ut
   RUN_TEST_CASE=${OUTPUT_PATH}/att_ut && ${RUN_TEST_CASE}
 
   if [ $? -ne 0 ]

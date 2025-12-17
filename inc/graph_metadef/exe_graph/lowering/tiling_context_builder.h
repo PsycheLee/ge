@@ -18,7 +18,6 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "register/op_impl_space_registry.h"
 
 namespace gert {
 class TilingContextBuilder {
@@ -28,9 +27,6 @@ class TilingContextBuilder {
   TilingContextBuilder &PlatformInfo(void *platform_info);
   TilingContextBuilder &TilingData(void *tiling_data);
   TilingContextBuilder &Workspace(ContinuousVector *workspace);
-  // 兼容air, 随后air合入后删除
-  TilingContextBuilder &SpaceRegistry(const gert::OpImplSpaceRegistryPtr &space_registry);
-  TilingContextBuilder &SpaceRegistries(const gert::OpImplSpaceRegistryArray &space_registries);
   TilingContextBuilder &SetSpaceRegistryV2(const OpImplSpaceRegistryV2Ptr &space_registry,
                                            OppImplVersionTag version_tag);
   KernelContextHolder Build(const ge::Operator &op);  // deprecated later
@@ -50,9 +46,7 @@ class TilingContextBuilder {
   std::vector<std::unique_ptr<uint8_t[]>> rt_tensor_holders_;
   std::vector<void *> outputs_ {TilingContext::kOutputNum};
   KernelRunContextBuilder base_builder_;
-  OpImplSpaceRegistryArray space_registries_;
   OpImplSpaceRegistryV2Array space_registries_v2_;
-  bool use_registry_v2_{false};
 };
 
 class AtomicTilingContextBuilder {

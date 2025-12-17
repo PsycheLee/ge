@@ -78,6 +78,7 @@
 #include "depends/profiler/src/profiling_test_util.h"
 #include "graph/manager/host_mem_manager.h"
 #include "register/register_custom_pass.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 namespace ge {
 namespace {

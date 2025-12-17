@@ -27,6 +27,7 @@
 #include "common/plugin/plugin_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/env_path.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 using namespace ge;
 

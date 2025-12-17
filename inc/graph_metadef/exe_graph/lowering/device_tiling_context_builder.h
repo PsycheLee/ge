@@ -17,7 +17,6 @@
 #include "exe_graph/lowering/buffer_pool.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
-#include "register/op_impl_space_registry.h"
 
 namespace gert {
 struct AddrRefreshedTensor {

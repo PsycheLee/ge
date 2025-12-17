@@ -1077,5 +1077,5 @@ TEST_F(UtestSingleOpModel, parse_op_model_params) {
   string model_data_str = "123456789";
   SingleOpModel model("model", model_data_str.c_str(), model_data_str.size());
   model.model_helper_ = model_helper;
-  EXPECT_NE(model.ParseOpModelParams(), ge::SUCCESS);
+  EXPECT_EQ(model.ParseOpModelParams(), ge::SUCCESS);
 }

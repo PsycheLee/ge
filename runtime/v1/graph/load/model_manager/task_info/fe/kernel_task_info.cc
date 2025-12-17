@@ -894,9 +894,9 @@ Status KernelTaskInfo::ParseArgsFormat(uint32_t op_index, DavinciModel *const da
       args_format_holder_.shape_infos.push_back(shape_info);
     } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
                arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
-      const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-        .GetDefaultSpaceRegistry(op_desc_->GetOppImplVersion());
-      const auto op_impl = space_registry->GetOpImpl(op_desc_->GetType());
+      const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+          static_cast<gert::OppImplVersionTag>(op_desc_->GetOppImplVersion()));
+      const auto op_impl = space_registry->GetOpImpl(op_desc_->GetType().c_str());
       GE_ASSERT_NOTNULL(op_impl, "Failed to get op registry func for node %s.", op_desc_->GetNamePtr());
       for (size_t i = 0UL; i < op_desc_->GetInputsSize(); ++i) {
         size_t ir_index = 0UL;

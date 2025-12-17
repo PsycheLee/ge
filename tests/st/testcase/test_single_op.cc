@@ -61,6 +61,7 @@
 #include "session/inner_session.h"
 #include "common/dump/dump_manager.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 USING_FAKE_NS
 namespace ge {

@@ -3,6 +3,7 @@
 #undef private
 #include "graph/compute_graph.h"
 #include "check_input/stub_node.h"
+#include "register/op_impl_registry_holder_manager.h"
 ComputeNodeFaker &ComputeNodeFaker::IoNum(size_t input_num, size_t output_num, ge::DataType data_type) {
   inputs_desc_.resize(input_num, ge::GeTensorDesc(ge::GeShape({10, 10, 10, 10}), ge::FORMAT_ND, data_type));
   outputs_desc_.resize(output_num, ge::GeTensorDesc(ge::GeShape({10, 10, 10, 10}), ge::FORMAT_ND, data_type));

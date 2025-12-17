@@ -14,14 +14,10 @@
 #include "graph/node.h"
 #include "graph/compute_graph.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "register/op_impl_space_registry.h"
+
 namespace gert {
 class DataDependentInterpreter {
  public:
-  DataDependentInterpreter(const ge::NodePtr &node, const gert::OpImplSpaceRegistryPtr &space_registry);
-  // 当前air仓未使用, 待上库后air仓适配都使用这个, 适配完成, 删除上面的构造函数
-  DataDependentInterpreter(const ge::OpDescPtr &op_desc, const gert::OpImplSpaceRegistryArray &space_registry);
-
   // 兼容处理，先合入v2，然后删除V1构造函数
   DataDependentInterpreter(const ge::OpDescPtr &op_desc, const OpImplSpaceRegistryV2Array &space_registry);
   /**
@@ -69,11 +65,9 @@ class DataDependentInterpreter {
  private:
   ge::NodePtr node_{nullptr};
   ge::OpDescPtr op_desc_{nullptr};
-  OpImplSpaceRegistryArray space_registries_;
   mutable ge::ComputeGraphPtr ub_graph_cache_;
   // 兼容上库处理，先合入v2，然后删除V1构造函数
   OpImplSpaceRegistryV2Array space_registries_v2_;
-  bool use_registry_v2_{false};
 };
 }
 

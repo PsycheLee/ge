@@ -57,16 +57,6 @@ TilingContextBuilder &TilingContextBuilder::Workspace(ContinuousVector *workspac
   outputs_[TilingContext::kOutputWorkspace] = workspace;
   return *this;
 }
-TilingContextBuilder &TilingContextBuilder::SpaceRegistry(const OpImplSpaceRegistryPtr &space_registry) {
-  space_registries_[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
-  use_registry_v2_ = false;
-  return *this;
-}
-TilingContextBuilder &TilingContextBuilder::SpaceRegistries(const OpImplSpaceRegistryArray &space_registries) {
-  space_registries_ = space_registries;
-  use_registry_v2_ = false;
-  return *this;
-}
 
 TilingContextBuilder &TilingContextBuilder::SetSpaceRegistryV2(const OpImplSpaceRegistryV2Ptr &space_registry, OppImplVersionTag version_tag) {
   if (version_tag >= OppImplVersionTag::kVersionEnd) {
@@ -74,7 +64,6 @@ TilingContextBuilder &TilingContextBuilder::SetSpaceRegistryV2(const OpImplSpace
     return *this;
   }
   space_registries_v2_[static_cast<size_t>(version_tag)] = space_registry;
-  use_registry_v2_ = true;
   return *this;
 }
 
@@ -117,11 +106,8 @@ ge::graphStatus TilingContextBuilder::BuildRTInputTensors(const ge::Operator &op
   const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
   auto shared_node = const_cast<ge::Node *>(node.get())->shared_from_this();
   std::shared_ptr<DataDependentInterpreter> ddi = nullptr;
-  if (use_registry_v2_) {
-    ddi = ge::ComGraphMakeShared<DataDependentInterpreter>(shared_node->GetOpDesc(), space_registries_v2_);
-  } else {
-    ddi = ge::ComGraphMakeShared<DataDependentInterpreter>(shared_node->GetOpDesc(), space_registries_);
-  }
+  ddi = ge::ComGraphMakeShared<DataDependentInterpreter>(shared_node->GetOpDesc(), space_registries_v2_);
+
   GE_ASSERT_NOTNULL(ddi);
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
