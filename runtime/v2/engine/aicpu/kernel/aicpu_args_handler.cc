@@ -388,25 +388,7 @@ ge::graphStatus BuildCCArgsFunctionHandle(KernelContext *context) {
     bin_handle = AicpuJsonBinHandler::Instance().GetBinHandle();
     GE_ASSERT_NOTNULL(bin_handle);
     GE_ASSERT_SUCCESS(rtsFuncGetByName(bin_handle, node_type, func_handle));
-  } else {
-    std::string func_name;
-    (void)ge::AttrUtils::GetStr(op_desc, kAttrFuncName, func_name);
-    std::string so_name;
-    (void)ge::AttrUtils::GetStr(op_desc, kAttrSoName, so_name);
-    GELOGI("Building custom aicpu bin handle, node_type=%s, so_name=%s, func_name=%s",
-           node_type, so_name.c_str(), func_name.c_str());
-    // Only first cust aicpu op in subgraph has so buffer
-    const std::shared_ptr<ge::OpKernelBin> so_buffer = op_desc->TryGetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL,
-                                                                              std::shared_ptr<ge::OpKernelBin>());
-    if (so_buffer != nullptr) {
-      GE_ASSERT_SUCCESS(CustBinHandlerManager::Instance().LoadAndGetBinHandle(so_name, so_buffer, bin_handle));
-    } else {
-      GE_ASSERT_SUCCESS(CustBinHandlerManager::Instance().GetBinHandle(so_name, bin_handle));
-    }
-    GE_ASSERT_NOTNULL(bin_handle);
-    GE_ASSERT_SUCCESS(rtsRegisterCpuFunc(bin_handle, func_name.c_str(), node_type, func_handle));
   }
-
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(BuildCCArgsFunctionHandle).RunFunc(BuildCCArgsFunctionHandle);
