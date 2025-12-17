@@ -97,6 +97,7 @@ graphengine:
       - base/parser
       - runtime/v1/graph/load/model_manager/model_manager.cc
       - runtime/v2/engine/aicpu/kernel/aicpu_bin_handler.cc
+      - runtime/v2/engine/aicpu/
       - dflow/deployer/daemon/deployer_daemon.cc
       - dflow/deployer/common/utils/process_utils.cc
       - compiler/pne/udf/system_utils.cc
