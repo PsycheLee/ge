@@ -34,7 +34,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/ge_context.h"
 #include "register/op_check.h"
-#include "register/op_impl_space_registry.h"
+#include "registry/op_impl_space_registry_v2.h"
 #include "exe_graph/lowering/exe_res_generation_ctx_builder.h"
 #include "common/tbe_op_info_cache.h"
 
@@ -269,11 +269,11 @@ extern "C" bool CheckOpSupported(TbeOpInfo& opinfo, CheckSupportedInfo &checkSup
     ge::AscendString result;
     (void)opinfo.GetNode(nodePtr);
     
-    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistry::GetInstance()
-        .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion()) != nullptr) {
-        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                    .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion());
-        auto funcsPtr = spaceRegistry->GetOpCtImpl(nodePtr->GetType());
+    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+        .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion())) != nullptr) {
+        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+            static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion()));
+        auto funcsPtr = spaceRegistry->GetOpImpl(nodePtr->GetType().c_str());
         if (funcsPtr != nullptr && funcsPtr->check_support != nullptr) {
             gert::ExeResGenerationCtxBuilder exeCtxBuilder;
             auto resPtrHolder = exeCtxBuilder.CreateOpCheckContext(*nodePtr.get());
@@ -530,11 +530,11 @@ extern "C" bool SelectTbeOpFormat(const TbeOpInfo &tbeOpInfo, std::string &opDty
     ge::AscendString result;
     (void)opinfo.GetNode(nodePtr);
 
-    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistry::GetInstance()
-        .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion()) != nullptr) {
-        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                    .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion());
-        auto funcsPtr = spaceRegistry->GetOpCtImpl(nodePtr->GetType());
+    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+        .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion())) != nullptr) {
+        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+            static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion()));
+        auto funcsPtr = spaceRegistry->GetOpImpl(nodePtr->GetType().c_str());
         if (funcsPtr != nullptr && funcsPtr->op_select_format != nullptr) {
             gert::ExeResGenerationCtxBuilder exeCtxBuilder;
             auto resPtrHolder = exeCtxBuilder.CreateOpCheckContext(*nodePtr.get());
@@ -612,11 +612,11 @@ extern "C" LX_QUERY_STATUS GetOpInfo(const TbeOpInfo &tbeOpInfo, std::string &re
     ge::AscendString ascendResult;
     (void)opinfo.GetNode(nodePtr);
     
-    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistry::GetInstance()
-        .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion()) != nullptr) {
-        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                    .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion());
-        auto funcsPtr = spaceRegistry->GetOpCtImpl(nodePtr->GetType());
+    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+        .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion())) != nullptr) {
+        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+            static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion()));
+        auto funcsPtr = spaceRegistry->GetOpImpl(nodePtr->GetType().c_str());
         if (funcsPtr != nullptr && funcsPtr->get_op_support_info != nullptr) {
             gert::ExeResGenerationCtxBuilder exeCtxBuilder;
             auto resPtrHolder = exeCtxBuilder.CreateOpCheckContext(*nodePtr.get());
@@ -710,12 +710,12 @@ extern "C" bool GetOpSpecificInfo(const TbeOpInfo &tbeOpInfo, std::string &opSpe
     ge::NodePtr nodePtr = nullptr;
     ge::AscendString result;
     (void)tbeOpInfo.GetNode(nodePtr);
-    
-    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistry::GetInstance()
-        .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion()) != nullptr) {
-        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                    .GetDefaultSpaceRegistry(nodePtr->GetOpDesc()->GetOppImplVersion());
-        auto funcsPtr = spaceRegistry->GetOpCtImpl(nodePtr->GetType());
+
+    if (nodePtr != nullptr && nodePtr->GetOpDesc() != nullptr && gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+        .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion())) != nullptr) {
+        const auto spaceRegistry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+            static_cast<gert::OppImplVersionTag>(nodePtr->GetOpDesc()->GetOppImplVersion()));
+        auto funcsPtr = spaceRegistry->GetOpImpl(nodePtr->GetType().c_str());
         if (funcsPtr != nullptr && funcsPtr->get_op_specific_info != nullptr) {
             gert::ExeResGenerationCtxBuilder exeCtxBuilder;
             auto resPtrHolder = exeCtxBuilder.CreateOpCheckContext(*nodePtr.get());
