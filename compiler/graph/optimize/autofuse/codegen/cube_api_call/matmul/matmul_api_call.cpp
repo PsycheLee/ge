@@ -26,6 +26,11 @@ Status MatmulApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
                                const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)inputs;
+  (void)outputs;
+  (void)result;
   return ge::SUCCESS;
 }
 
@@ -41,21 +46,35 @@ bool MatmulApiCall::HasRelu() const {
 Status MatmulApiCall::PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                  std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)outputs;
+  (void)result;
   return ge::SUCCESS;
 }
 
 Status MatmulApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const {
+  (void)tpipe;
+  (void)tiler;
+  (void)ss;
   return ge::SUCCESS;
 }
 
 Status MatmulApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                   const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                   std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)outputs;
+  (void)result;
   return ge::SUCCESS;
 }
 
 Status MatmulApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)result;
   return ge::SUCCESS;
 }
 

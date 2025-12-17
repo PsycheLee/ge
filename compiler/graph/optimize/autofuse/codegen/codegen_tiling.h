@@ -84,7 +84,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string GenTilingFuncForInductor(const ascir::FusedScheduledResult& fused_schedule_result,
                                          const std::string func, const std::string tiling) const;
     std::string GenPgoTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
-                                 const std::string& func, const std::string& tiling,
+                                 const std::string& tiling,
                                  codegen::PgoShapeStringStream &pgo_shape_dim,
                                  bool is_inductor_scene) const;
     std::string GenPgoAutofuseTiling(const ascir::FusedScheduledResult& fused_schedule_result,

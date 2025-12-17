@@ -227,16 +227,6 @@ static ge::GeTensorPtr GenerateWeightTensor(const WeightInfo &w_info) {
   return w;
 }
 
-static inline ge::NodePtr GetPeerOutNode(const ge::NodePtr &node,
-                                         const int32_t index) {
-  const auto in_anchor = node->GetInDataAnchor(index);
-  FUSION_TURBO_NOTNULL(in_anchor, nullptr);
-  const auto peer_anchor = in_anchor->GetPeerOutAnchor();
-  FUSION_TURBO_NOTNULL(peer_anchor, nullptr);
-  auto peer_node = peer_anchor->GetOwnerNode();
-  return peer_node;
-}
-
 static void UpdateTensor(const ge::GeTensorDescPtr &tensor, const WeightInfo &w_info) {
   if (tensor == nullptr) {
     return;
@@ -484,7 +474,7 @@ ge::OpDescPtr FusionTurbo::CreateOpDesc(const string &op_name,
       }
     }
 
-    index = 0;
+    index = 0U;
     const auto &ir_outputs = op_desc->GetIrOutputs();
     for (auto &ir_output : ir_outputs) {
       if (ir_output.second == ge::kIrOutputDynamic) {

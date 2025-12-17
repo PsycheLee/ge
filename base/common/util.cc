@@ -167,7 +167,7 @@ uint32_t GetCurrentSecondTimestap() {
 }
 
 static void RemoveDoubleHyphen(std::string &str) {
-  size_t pos = 2UL;
+  const size_t pos = 2UL;
   if (!str.empty()) {
     if (str.substr(0, pos) == "--") {
       (void)str.erase(0, pos);

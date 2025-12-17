@@ -150,7 +150,7 @@ bool QuantUtilImpl::NeedBiasInput(const ge::InDataAnchorPtr &bias) {
 
 Status QuantUtilImpl::PadShapeTo4Dim(const ge::Format &filter_format, const std::vector<int64_t> &filter_dims,
                                      std::vector<int64_t> &filter_dims4_d) {
-  size_t size_of_filter = filter_dims.size();
+  const size_t size_of_filter = filter_dims.size();
   GELOGD("Size of filter is %zu bytes", size_of_filter);
   for (size_t i = 0; i <= BIAS_OPT_OP_OFFSET_IDX; i++) {
     if (i < size_of_filter) {
@@ -501,7 +501,7 @@ Status QuantUtilImpl::SetQuantScaleAndOffset(const ge::NodePtr &quant_node, cons
 
 // 改图，区分有没有quant_offset 和 quant_scale输入的场景
 Status QuantUtilImpl::LinkBiasOptimizeHostOp(const ge::NodePtr &quant_node, const ge::NodePtr &weight_const_node,
-                                             const BiasOptimizeEdges &param, ge::NodePtr &host_op_node) {
+                                             const BiasOptimizeEdges &param, const ge::NodePtr &host_op_node) {
   // input index  bias:dequant_scale:weight:quant_offset:quant_scale
   // bias need delete ori link
   auto bias_peer_out_anchor = param.cube_bias->GetPeerOutAnchor();
@@ -799,7 +799,7 @@ Status QuantUtilImpl::InsertFixpipeDequantScaleConvert(ge::InDataAnchorPtr deq_s
   return SUCCESS;
 }
 
-Status QuantUtilImpl::InsertFixpipeDequantScaleConvert(ge::InDataAnchorPtr &deq_scale,
+Status QuantUtilImpl::InsertFixpipeDequantScaleConvert(const ge::InDataAnchorPtr &deq_scale,
                                                        ge::InDataAnchorPtr &quant_offset,
                                                        std::vector<ge::NodePtr> &fusion_nodes) {
   GELOGD("Begin to do InsertFixpipeDequantScaleConvert");
@@ -863,7 +863,7 @@ bool QuantUtilImpl::IsSupportFixpipe() {
   return is_support_fixpipe;
 }
 
-ge::GeTensorPtr QuantUtilImpl::GetTensorByAnchor(ge::InDataAnchorPtr &anchor) {
+ge::GeTensorPtr QuantUtilImpl::GetTensorByAnchor(const ge::InDataAnchorPtr &anchor) {
   auto peer_anchor = anchor->GetPeerOutAnchor();
   if (peer_anchor == nullptr) {
     GELOGW("Peer_anchor is nullptr.");
@@ -953,7 +953,7 @@ Status QuantUtilImpl::UpdateScalarInput(const float *quant_scale_data, const flo
   return SUCCESS;
 }
 
-Status QuantUtilImpl::CreateQuantOp(ge::NodePtr &cube_node, ge::InDataAnchorPtr &quant_scale,
+Status QuantUtilImpl::CreateQuantOp(const ge::NodePtr &cube_node, const ge::InDataAnchorPtr &quant_scale,
                                     ge::GeTensorDescPtr scale_tensor_desc, ge::GeTensorPtr quant_op_tensor,
                                     std::vector<ge::NodePtr> &fusion_nodes) {
   std::string quant_op_name = cube_node->GetName() + "_quant_op_" + std::to_string(GetQuantOpAtomicId());

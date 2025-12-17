@@ -385,7 +385,7 @@ bool PatternFusionBasePassImpl::MatchAllEdges(const size_t &input_size, const st
 
 void PatternFusionBasePassImpl::GetInDataAnchors(const ge::NodePtr &node,
                                                  std::vector<ge::InDataAnchorPtr> &in_anchor_vec) {
-  for (const auto in_anchor : node->GetAllInDataAnchors()) {
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
     if ((in_anchor == nullptr) || (in_anchor->GetPeerOutAnchor() == nullptr) ||
         (in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr)) {
       continue;
@@ -396,7 +396,7 @@ void PatternFusionBasePassImpl::GetInDataAnchors(const ge::NodePtr &node,
 
 void PatternFusionBasePassImpl::GetOutDataAnchors(const ge::NodePtr &node,
                                                   std::vector<ge::OutDataAnchorPtr> &out_anchor_vec) {
-  for (const auto out_anchor : node->GetAllOutDataAnchors()) {
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     if (out_anchor == nullptr || out_anchor->GetPeerInDataNodesSize() == 0) {
       continue;
     }

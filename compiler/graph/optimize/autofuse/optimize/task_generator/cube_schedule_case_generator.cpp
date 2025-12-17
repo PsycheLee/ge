@@ -436,6 +436,7 @@ Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplG
 
 Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                               const OptimizerOptions &options) {
+  (void)options;
   std::vector<ascir::ImplGraph> optimize_graphs;
   std::vector<std::string> score_funcs;
   if (!ScheduleUtils::HasComputeType(optimize_graph, ge::ComputeType::kComputeCube)) {
@@ -469,7 +470,10 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
 }
 
 Status CubeFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
-                                         [[maybe_unused]]std::vector<std::string> &score_functions) {
+                                         std::vector<std::string> &score_functions) {
+  (void)graph;
+  (void)graphs;
+  (void)score_functions;
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace optimize
