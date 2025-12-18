@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<config name="ge-compiler" copy_type="delivery" src_path="lib/" dst_path="ge-compiler" install_type="all" install_mod="550" install_own="$username:$usergroup">
+<config name="ge-compiler" copy_type="delivery" src_path="" dst_path="ge-compiler" install_type="all" install_mod="550" install_own="$username:$usergroup">
     <package_info>
         <product_name>cann</product_name>
         <func_name>ge-compiler</func_name>
@@ -21,7 +21,7 @@
         <arch>$(ARCH)</arch>
     </generate_info>
     <version_info install="true" install_path="ge-compiler" install_own="$username:$usergroup" install_mod="440"/>
-    <file_info value="ge-compiler_script" copy_type="source" src_path="" dst_path="share/info/ge-compiler" install_path="share/info/ge-compiler">
+    <file_info value="ge-compiler_script" copy_type="source" dst_path="share/info/ge-compiler" install_path="share/info/ge-compiler">
         <file value="script" entity="true"/>
         <file value="bin" entity="true"/>
         <file value="version.info"/>
@@ -40,7 +40,6 @@
         <path value="share/info/ge-compiler" install_mod="750"/>
         <path value="share/info/ge-compiler/script" install_mod="550"/>
         <path value="share/info/ge-compiler/bin" install_mod="550"/>
-        <path value="$(TARGET_ENV)/devlib" install_softlink="devlib"/>
         <path value="$(TARGET_ENV)/python" install_softlink="compiler/python"/>
     </dir_info>
 </config>

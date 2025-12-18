@@ -58,29 +58,6 @@ logfile="${log_dir}/ascend_install.log"
 SOURCE_INSTALL_COMMON_PARSER_FILE="${common_parse_dir}/share/info/ge-executor/script/install_common_parser.sh"
 SOURCE_FILELIST_FILE="${common_parse_dir}/share/info/ge-executor/script/filelist.csv"
 
-get_install_param() {
-    local _key="$1"
-    local _file="$2"
-    local _param=""
-
-    if [ ! -f "${_file}" ]; then
-        exit 1
-    fi
-    local install_info_key_array="GE-EXECUTOR_Install_Type GE-EXECUTOR_Feature_Type GE-EXECUTOR_UserName GE-EXECUTOR_UserGroup GE-EXECUTOR_Install_Path_Param GE-EXECUTOR_Arch_Linux_Path GE-EXECUTOR_Hetero_Arch_Flag"
-    for key_param in ${install_info_key_array}; do
-        if [ "${key_param}" = "${_key}" ]; then
-            _param=$(grep -i "${_key}=" "${_file}" | cut -d"=" -f2-)
-            break
-        fi
-    done
-    echo "${_param}"
-}
-
-install_info="${common_parse_dir}/share/info/ge-executor/ascend_install.info"
-if [ -f "$install_info" ]; then
-    hetero_arch=$(get_install_param "GE-EXECUTOR_Hetero_Arch_Flag" "${install_info}")
-fi
-
 # 写日志
 log() {
     local cur_date="$(date +'%Y-%m-%d %H:%M:%S')"
@@ -119,27 +96,11 @@ new_uninstall() {
         return 0
     fi
 
+    # remove softlinks for stub libs in devlib/linux/$(ARCH)
+    remove_stub_softlink "$common_parse_dir"
+
     # 赋可写权限
     chmod +w -R "${SOURCE_INSTALL_COMMON_PARSER_FILE}"
-
-    if [ "$pkg_is_multi_version" = "true" ] && [ "$hetero_arch" = "y" ]; then
-        local package_db_info="$common_parse_dir/var/ascend_package_db.info"
-        if [ -e "$package_db_info" ]; then
-            local linux_path="$(realpath $common_parse_dir/..)"
-            local arch_path="$(basename $linux_path)"
-            local latest_path="$(realpath $linux_path/../..)/cann"
-            local pkgs="$(cut -d'|' -f2 $package_db_info | sort -u)"
-            if [ "$pkgs" = "ge-executor" ]; then
-                if [ -L "$latest_path/$arch_path" ] && [ "$(realpath $linux_path)" = "$(realpath $latest_path/$arch_path)" ]; then
-                    rm -f "$latest_path/$arch_path"
-                fi
-            elif [ -n "$pkgs" ] && [ -d "$latest_path" ]; then
-                if [ ! -e "$latest_path/$arch_path" ] || [ -L "$latest_path/$arch_path" ]; then
-                    ln -srfn "$linux_path" "$latest_path"
-                fi
-            fi
-        fi
-    fi
 
     # 执行卸载
     custom_options="--custom-options=--common-parse-dir=$common_parse_dir,--logfile=$logfile,--stage=uninstall,--quiet=$is_quiet,--hetero-arch=$hetero_arch"
@@ -152,10 +113,6 @@ new_uninstall() {
     fi
 
     create_acl_empty_headers "$common_parse_dir" "$pkg_version_dir"
-
-    if [ -n "$latest_path" ] && [ -d "$latest_path" ] && [ "x$(ls -A $latest_path 2>&1)" = "x" ]; then
-        rm -rf "$latest_path"
-    fi
 
     return 0
 }
