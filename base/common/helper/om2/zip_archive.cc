@@ -138,7 +138,9 @@ std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry
   // Close the file in zip opened with unzOpenCurrentFile
   GE_MAKE_GUARD(zipfile_guard, [this]() { (void)unzCloseCurrentFile(zip_handle_); });
 
-  unz_file_info64 file_info = {0};
+  unz_file_info64 file_info;
+  errno_t memset_ret = memset_s(&file_info, sizeof(file_info), 0, sizeof(file_info));
+  GE_ASSERT_TRUE(memset_ret == 0, "Failed to memset file_info, ret = %d", memset_ret);
   uz_ret = unzGetCurrentFileInfo64(zip_handle_, &file_info, nullptr, 0, nullptr, 0, nullptr, 0);
   GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the current file information, ret = %d", uz_ret);
   GE_ASSERT_TRUE(file_info.uncompressed_size > 0);
