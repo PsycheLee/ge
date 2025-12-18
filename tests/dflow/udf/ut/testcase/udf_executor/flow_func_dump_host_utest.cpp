@@ -310,6 +310,8 @@ TEST_F(DumpHostUTest, dump_input_create_file_failed) {
   EXPECT_NE(mbuf_tensor, nullptr);
   input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
   const std::string flow_func_info = "test_func1";
+  // mock mmMkdir return error 2
+  MOCKER(mmMkdir).stubs().will(returnValue(2));
   auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
   EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
 }
@@ -334,6 +336,8 @@ TEST_F(DumpHostUTest, dump_input_open_file_failed) {
   input_flow_tensors.emplace_back(dynamic_cast<MbufTensor *>(mbuf_tensor));
   const std::string flow_func_info = "test_func1";
   MOCKER(mmMkdir).stubs().will(returnValue(0));
+  // mock mmOpen2 return error 2
+  MOCKER(mmOpen2).stubs().will(returnValue(2));
   auto ret = FlowFuncDumpManager::DumpInput(flow_func_info, input_flow_tensors, 0);
   EXPECT_NE(ret, FLOW_FUNC_SUCCESS);
 }
