@@ -1,7 +1,7 @@
 # Eager Style Graph Builder 类关系文档
 
 ## 概述
-
+本文是内部技术文档，非对外资料，供内部开发者了解技术细节
 Eager Style Graph Builder 是 GraphEngine 中用于构建计算图的函数式接口模块，提供了便捷的图构建功能。该模块对外头文件位于 `inc/external/ge/eager_style_graph_builder/` 目录下。
 
 ## 目录结构
@@ -14,6 +14,8 @@ inc/external/ge/eager_style_graph_builder/
     ├── es_graph_builder.h   # 图构建器类定义
     ├── es_tensor_holder.h   # 张量持有者类定义
     └── es_tensor_like.h     # 类Tensor类型定义
+    └── es_c_graph_builder.h # C风格图构建器类定义
+    └── es_c_tensor_holder.h # C风格张量持有者类定义
 ```
 
 ## 核心类关系图
@@ -57,7 +59,7 @@ graph TB
     EsbFuncs -->|"操作"| EsCTensorHolder
 ```
 
-## 类详细说明
+## 主要类详细说明
 
 ### 1. EsGraphBuilder 类
 
