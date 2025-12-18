@@ -9,7 +9,7 @@
  */
 
 #include "graph_constructor.h"
-#include "nneng/inc/common/string_utils.h"
+#include "nn_engine/inc/common/string_utils.h"
 #undef private
 #undef protected
 #include "graph/utils/graph_utils.h"

@@ -231,10 +231,10 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/compiler/engines/cpu_engine/common/config/aicpu_ops_parallel_rule.json
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/config/
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/nn_engine/optimizer/fe_config/fe.ini
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/fe_config
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/fftseng/common/ffts_config/ffts.ini
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/ffts_engine/common/ffts_config/ffts.ini
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/ffts_config
     )
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/api/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl
