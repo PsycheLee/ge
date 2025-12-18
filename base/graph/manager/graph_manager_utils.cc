@@ -236,7 +236,7 @@ Status GraphModelListener::ResetResult() {
 }
 
 void RunAsyncListener::SetCallback(const RunAsyncCallback &callback) {
-  auto callback_wrapper = [callback](uint32_t result_code, std::vector<gert::Tensor> &outputs) {
+  auto callback_wrapper = [callback](uint32_t result_code, const std::vector<gert::Tensor> &outputs) {
     std::vector<ge::Tensor> ge_outputs;
     (void)TensorTransUtils::GertTensors2Tensors(outputs, ge_outputs);
     callback(result_code, ge_outputs);

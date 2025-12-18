@@ -35,7 +35,6 @@
 #include "platform_context.h"
 
 #include "expression/testcase/source_stub.h"
-#include "depends/runtime/src/runtime_stub.h"
 #include "all_ops_cpp.h"
 #include "compliant_op_desc_builder.h"
 #include "esb_graph.h"
@@ -126,28 +125,6 @@ class LoopAscIrLowerPrunerUT : public testing::Test {
   }
   void TearDown() override {
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
-  }
-  std::unique_ptr<es::Graph> es_graph_;
-};
-
-class LoopAscIrLowerPrunerUTV2 : public testing::Test {
-public:
-protected:
-  void SetUp() override {
-    AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
-    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
-    RegisterAllOpCreator();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
-    ge::PlatformContext::GetInstance().Reset();
-    auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
-    RuntimeStub::SetInstance(stub_v2);
-  }
-  void TearDown() override {
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
-    RuntimeStub::Reset();
-    ge::PlatformContext::GetInstance().Reset();
-    auto stub_v1 = std::make_shared<RuntimeStub>();
-    RuntimeStub::SetInstance(stub_v1);
   }
   std::unique_ptr<es::Graph> es_graph_;
 };
@@ -369,65 +346,6 @@ tmp2 = ge.AscBackend(autofuse_pointwise_1_DynamicQuantStub_Abs, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 ununsed nodes: []
 )");
-}
-
-TEST_F(LoopAscIrLowerPrunerUTV2, GraphLiftingAfterSplitLowering) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"192", "64", "16"});
-    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
-    auto split = es::Split(split_dim,data0,2);
-    split[0].SetSymbolShape({"192", "32", "16"});
-    split[1].SetSymbolShape({"192", "32", "16"});
-    auto abs = es::Abs(split[0]);
-    abs.SetSymbolShape({"192", "32", "16"});
-    auto perms0 = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
-    auto transpose0 = es::Transpose(split[0],perms0);
-    transpose0.SetSymbolShape({"192", "32", "16"});
-    auto transpose1 = es::TransposeD(split[1],{2,1,0});
-    transpose1.SetSymbolShape({"192", "32", "16"});
-    es_graph_->SetOutput(abs, 0);
-    es_graph_->SetOutput(transpose0, 1);
-    es_graph_->SetOutput(transpose1, 2);
-  }();
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  cg->FindFirstNodeMatchType("Split")->GetOpDesc()->SetType("Split");
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  EXPECT_EQ(asc_adapt::GeFallback(cg),SUCCESS);
-  FusionStrategySolver fusion_strategy_solver;
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
-  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  std::string expected1 = R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-tmp1 = ge.Const(FileConstant_0, [])
-[tmp2, tmp3, tmp4] = ge.AscBackend(fused_graph_1582, [tmp0], [FileConstant_0])
-tmp5 = ge.TransposeD(TransposeD_5, [tmp2])
-tmp6 = ge.Const(FileConstant_3, [])
-tmp7 = ge.Transpose(Transpose_4, [tmp3, tmp6])
-[tmp8, tmp9, tmp10] = ge.NetOutput(NetOutput, [tmp4, tmp7, tmp5])
-ununsed nodes: []
-)";
-
-  std::string expected2 = R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-tmp1 = ge.Const(FileConstant_0, [])
-tmp3 = ge.TransposeD(TransposeD_5, [], [Split_1, Abs_2])
-[tmp4, tmp5] = ge.Split(Split_1, [tmp1, tmp0])
-tmp5 = ge.Abs(Abs_2, [tmp4])
-tmp6 = ge.Const(FileConstant_3, [])
-tmp7 = ge.Transpose(Transpose_4, [tmp4, tmp6], [Split_1, Abs_2])
-[tmp8, tmp9, tmp10] = ge.NetOutput(NetOutput, [tmp5, tmp7, tmp3], [Split_1, Split_1])
-ununsed nodes: []
-)";
-
-  std::string actual = ReadableComputeGraph(cg);
-
-  // EXPECT_TRUE(actual == expected1 || actual == expected2)
-  //     << "Actual output:\n" << actual
-  //     << "\n\nDid not match either expected version.";
 }
 
 TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingEnd) {
@@ -930,5 +848,48 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
 )");
   AutoFuseConfig::MutableLoweringConfig().experimental_disable_lifting = false;
+}
+
+
+class TestCounter : public Counter {
+public:
+  TestCounter() = default;
+  virtual ~TestCounter() = default;
+  virtual int64_t NextId() { return id_++;};
+private:
+  int64_t id_ = 0;
+};
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleLoweringName) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto sum = es::ReduceSumD(abs1, {-1}, true);
+    sum.SetSymbolShape({"s0", "s1", "1"});
+    auto abs2 = es::Abs(sum);
+    abs2.SetSymbolShape({"s0", "s1", "1"});
+    auto squeeze = es::Squeeze(abs2, {-1});
+    squeeze.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  TestCounter counter;
+  ge::AscIrLowerer lowerer(&counter);
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(x, [])
+tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_Abs_ReduceSumD, [tmp0])
+tmp2 = ge.Abs(Abs_3, [tmp1])
+tmp3 = ge.Squeeze(Squeeze_4, [tmp2])
+tmp4 = ge.NetOutput(NetOutput, [tmp3])
+ununsed nodes: []
+)");
 }
 }  // namespace ge

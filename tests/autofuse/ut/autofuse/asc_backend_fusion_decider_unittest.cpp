@@ -4335,6 +4335,10 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GraphAndLoad_AxisNum
   ASSERT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
   auto fused_node = decider.Fuse(node1, node2, nullptr);
   ASSERT_NE(fused_node, nullptr);
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
 
 }  // namespace ge

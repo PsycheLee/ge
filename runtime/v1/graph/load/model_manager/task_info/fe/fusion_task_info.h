@@ -94,7 +94,7 @@ class FusionTaskInfo : public TaskInfo {
 
   Status SetAIcoreLaunchAttrs(const domi::LaunchConfig& cfg, rtAicoreFusionInfo_t &aicore_fusion_info);
 
-  Status SetTvmTaskZeroCopy(const OpDescPtr &op_desc, const std::vector<uint64_t> &virtual_io_addrs, void *args);
+  Status SetTvmTaskZeroCopy(const OpDescPtr &op_desc, const std::vector<uint64_t> &virtual_io_addrs, void *args) const;
 
   void UpdateTaskId();
 

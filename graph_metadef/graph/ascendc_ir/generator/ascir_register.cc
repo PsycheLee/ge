@@ -126,13 +126,13 @@ AscirRegister &AscirRegister::ApiTilingDataType(const std::string &tiling_data_n
   return *this;
 }
 
-AscirRegister &AscirRegister::Impl(const std::vector<std::string> &soc_versions, const AscIrImpl &impl) {
-  ir_def_.AddSocImpl(soc_versions, impl);
+AscirRegister &AscirRegister::Impl(const std::vector<std::string> &soc_version, const AscIrImpl &impl) {
+  ir_def_.AddSocImpl(soc_version, impl);
   return *this;
 }
 
-AscirRegister &AscirRegister::Impl(const std::vector<std::string> &soc_versions, const AscIrImplV2 &impl) {
-  ir_def_.AddSocImplV2(soc_versions, impl);
+AscirRegister &AscirRegister::Impl(const std::vector<std::string> &soc_version, const AscIrImplV2 &impl) {
+  ir_def_.AddSocImplV2(soc_version, impl);
   return *this;
 }
 

@@ -619,7 +619,7 @@ static ge::graphStatus AutofuseNodeCreateInput(const std::vector<ge::NodePtr> &d
     const auto data_op_desc = data_node->GetOpDesc();
     GE_ASSERT_NOTNULL(data_op_desc);
     GE_ASSERT_SUCCESS(BuildGraphInputShape(data_op_desc->GetOutputDesc(0), shape_holder));
-    inputs_holder[index] = static_cast<void *>(shape_holder.get());
+    inputs_holder[static_cast<size_t>(index)] = static_cast<void *>(shape_holder.get());
   }
 
   return ge::GRAPH_SUCCESS;

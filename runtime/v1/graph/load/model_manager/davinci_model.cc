@@ -48,7 +48,6 @@
 #include "hcom/hcom_topo_info.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
-#include "runtime/rts/rts_kernel.h"
 
 namespace ge {
 namespace {
@@ -952,7 +951,7 @@ void DavinciModel::SetStaticModelShapeConfig() {
   }
 }
 
-std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& short_soc_version) {
+std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& short_soc_version) const {
   std::regex pattern(R"((?:.*/)?(cann-[^/]+/lib64|runtime/lib64)(?:/.*)?)", std::regex::icase);
   std::smatch match;
   if (!std::regex_match(path, match, pattern)) {

@@ -50,7 +50,7 @@ ge::Status InitVarIfHasInitValue(const VarDevAddrMgr *const var_mgr, void *var_d
     const auto init_value_size = init_value->GetData().GetSize();
     GE_ASSERT_TRUE(init_value_size <= static_cast<size_t>(var_size), "_init_value size too big."
                    " var_size: %" PRId64 ", init_value_size: %zu", var_size, init_value_size);
-    GE_CHK_RT_RET(rtMemcpy(var_dev_addr, var_size, init_value->GetData().GetData(), init_value_size, RT_MEMCPY_HOST_TO_DEVICE)); 
+    GE_CHK_RT_RET(rtMemcpy(var_dev_addr, static_cast<uint64_t>(var_size), init_value->GetData().GetData(), init_value_size, RT_MEMCPY_HOST_TO_DEVICE)); 
     GELOGI("variable offset[%p] has _init_value attr, init value success, var_dev_addr: %p, tensor size: %" PRId64 ","
            " value size: %zu, ", var_mgr->logic_addr, var_dev_addr, var_size, init_value_size);
   } 
@@ -1059,15 +1059,15 @@ Status VarManager::RestoreVarMem(const std::string &var_name, const OpDescPtr &o
   } else {
     std::vector<int64_t> output_offset = op_desc->GetOutputOffset();
     GE_ASSERT(!output_offset.empty());
-    const int64_t logic_offset = output_offset[0UL] - var_mem_logic_base_;
+    const int64_t logic_offset = output_offset[0UL] - static_cast<int64_t>(var_mem_logic_base_);
     GE_ASSERT_TRUE(logic_offset >= 0, "The output offset [%ld] of [%s] is invalid.", output_offset[0UL],
                    var_name.c_str());
-    const uint64_t total_size = static_cast<uint64_t>(logic_offset + tensor_desc_size);
+    const uint64_t total_size = static_cast<uint64_t>(logic_offset) + static_cast<uint64_t>(tensor_desc_size);
     GE_ASSERT_TRUE(total_size <= var_mem_max_size_,
                    "Variable offset overflow max_size:[%lu], offset:[%ld], tensor_size:[%ld].", var_mem_max_size_,
                    logic_offset, tensor_desc_size);
     uint8_t *mem_addr = nullptr;
-    mem_addr = PtrToPtr<void, uint8_t>(ValueToPtr(logic_offset));
+    mem_addr = PtrToPtr<void, uint8_t>(ValueToPtr(static_cast<uint64_t>(logic_offset)));
     GE_ASSERT_SUCCESS(var_resource_->SaveVarAddr(var_name, tensor_desc, mem_addr, memory_type, op_desc),
                       "[Save][VarAddr] by offset failed, memory type:%u, session_id:%" PRIu64 ".", memory_type,
                       session_id_);

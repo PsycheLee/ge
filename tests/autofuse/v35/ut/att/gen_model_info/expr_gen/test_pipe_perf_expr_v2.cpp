@@ -26,7 +26,7 @@
 #include "expr_gen/arg_list_manager.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph_construct_utils.h"
-#include "runtime_stub.h"
+#include "../../../../../ut/att/testcase/gen_model_info/expr_gen/runtime_stub.h"
 #include "common/platform_context.h"
 
 namespace ge {

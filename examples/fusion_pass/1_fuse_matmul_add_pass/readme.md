@@ -31,14 +31,14 @@
 ## 实现步骤
 
 1. 定义类`FuseMatMulAndAddPass`继承`PatternFusionPass`。
-2. 重写基类`PatternFusionPass`中的3个函数：
+2. 重写基类`PatternFusionPass`中的2个函数：
     - `Patterns`定义匹配模板，用于在整图中获取与该模板相同的拓扑。
     - `Replacement`定义替换部分。
 3. 注册`FuseMatMulAndAddPass`为自定义融合pass，执行阶段为BeforeInferShape。
 
 ## 程序编译<a name="section6645633456813"></a>
 
-假设CANN软件包的安装目录为INSTALL_PATH, 例如`/home/HwHiAiUser/Ascend/ascend-toolkit/`。
+假设CANN软件包的安装目录为INSTALL_PATH, 例如`/home/HwHiAiUser/Ascend/`。
 
 1. 配置环境变量。
 
@@ -109,12 +109,12 @@
       ```
       export DUMP_GE_GRAPH=1
       ```
-    - 进入data目录执行.py文件导出onnx：
+    - 进入data目录执行.py文件导出onnx（文件中使用了torch的onnx导出器，依赖额外的Python包onnx，运行前确保安装）：
       ```
       python torch_gen_onnx.py
       ```
     - 执行结束后，在data目录下生成.onnx格式的模型文件，名称为model.onnx。
-    - 执行ATC工具命令，`soc_version`请根据实际环境修改：
+    - 执行ATC工具命令(关于ATC工具的详细说明，请前往[昇腾社区](www.hiascend.com)查看文档“ATC离线模型编译工具”)，`soc_version`请根据实际环境修改：
       ```
       atc --model=./model.onnx --framework=5 --soc_version=xxx --output=./model
       ```
@@ -129,7 +129,7 @@
        ```
        export DUMP_GE_GRAPH=1
        ```
-    - 进入data目录执行.py文件进行在线推理：
+    - 进入data目录执行.py文件进行在线推理（在线推理请确保已安装torch_npu插件）：
        ```
        python torch_forward.py
        ```  

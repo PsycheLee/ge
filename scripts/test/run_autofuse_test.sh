@@ -18,6 +18,7 @@ METADEF_LIB_PATH=${OUTPUT_PATH}/metadef/lib/
 PYTHON_LIB_PATH=${BUILD_PATH}/compiler/graph/optimize/autofuse/compiler/py_module/
 PYTHON_MODULE_PATH=${BASEPATH}/compiler/graph/optimize/autofuse/compiler/python/
 TESTS_ST_PATH="${BASEPATH}/tests/autofuse/st/"
+RUN_V35_TESTS="off"
 
 # print usage message
 usage() {
@@ -58,6 +59,9 @@ checkopts() {
     ASCEND_3RD_LIB_PATH="$ASCEND_3RD_LIB_PATH"
   else
     ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
+  fi
+  if [ -d "${BASEPATH}/compiler/graph/optimize/autofuse/v35" ]; then
+    RUN_V35_TESTS="on"
   fi
 
   # Process the options
@@ -541,14 +545,17 @@ codegen_e2e_st() {
                     store_empty_tensor_e2e \
                     load_rsum_invalid_axis_store_e2e \
                     load_gather_first_axis_split_b_t_abs_store_e2e \
-                    load_logicalnot_store_e2e \
-                    load_abs_store_expect_code_e2e_v2 \
-                    load_scalar_abs_brc_store_expect_code_e2e_v2 \
-                    load_scalar_clip_store_expect_code_e2e_v2 \
-                    load_div_store_expect_code_e2e_v2 \
-                    load_scalar_sub_store_expect_code_e2e_v2 \
-                    load_scalar_div_store_expect_code_e2e_v2 \
-                    load_switch_scalar_sub_store_expect_code_e2e_v2"
+                    load_logicalnot_store_e2e"
+  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+    MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
+                      load_abs_store_expect_code_e2e_v2 \
+                      load_scalar_abs_brc_store_expect_code_e2e_v2 \
+                      load_scalar_clip_store_expect_code_e2e_v2 \
+                      load_div_store_expect_code_e2e_v2 \
+                      load_scalar_sub_store_expect_code_e2e_v2 \
+                      load_scalar_div_store_expect_code_e2e_v2 \
+                      load_switch_scalar_sub_store_expect_code_e2e_v2"
+  fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then
@@ -616,54 +623,57 @@ build_backend() {
                     load_where_x3_is_ubscalar_store_test_e2e \
                     add_rsqrt_test_e2e \
                     load_pow_all_input_is_scalar_store_test_e2e \
-                    load_loop_mode_test_e2e_v2\
-                    add_abs_test_e2e_v2 \
-                    concat_test_e2e_v2 \
-                    slice_concat_test_e2e_v2 \
-                    continues_brc_test_e2e_v2 \
-                    scalar_brc_test_e2e_v2 \
-                    brc_reduce_test_e2e_v2 \
-                    load_brc_test_e2e_v2 \
-                    cast_abs_test_e2e_v2 \
-                    cast_nan_test_e2e_v2 \
-                    split_test_e2e_v2 \
-                    load_leaky_relu_store_test_e2e_v2 \
-                    cast_abs_float16_float_test_e2e_v2 \
-                    add_abs_int8_scalar_test_e2e_v2 \
-                    add_abs_half_scalar_test_e2e_v2 \
-                    add_abs_float_scalar_test_e2e_v2 \
-                    abs_brc_add_test_e2e_v2 \
-                    ub_scalar_brc_abs_add_test_e2e_v2 \
-                    floordiv_mul_le_select_test_e2e_v2 \
-                    load_bitwise_and_store_test_e2e_v2 \
-                    tail_brc_tail_reduce_test_e2e_v2 \
                     axpy_abs_half_test_e2e \
                     pgo_add_abs_test_e2e \
                     pgo_sub_transpose_abs_test_e2e \
                     matmul_elemwise_test_e2e \
                     axpy_abs_test_e2e \
-                    load_logical_not_store_test_e2e \
-                    int32_logical_not_test_e2e_v2 \
-                    int16_logical_not_test_e2e_v2 \
-                    float_logical_not_test_e2e_v2 \
-                    half_logical_not_test_e2e_v2 \
-                    uint8_logical_not_test_e2e_v2 \
-                    abs_clip_by_value_test_e2e_v2 \
-                    load_logicalor_store_test_e2e_v2 \
-                    load_logicaland_store_test_e2e_v2 \
-                    load_gather_split_b_t_abs_store_test_e2e_v2 \
-                    load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
-                    load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
-                    load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
-                    gather_reduce_store_test_e2e_v2 \
-                    load_where_store_test_e2e_v2 \
-                    load_where_x2_is_ubscalar_store_test_e2e_v2 \
-                    load_where_x3_is_ubscalar_store_test_e2e_v2 \
-                    load_tanh_store_test_e2e_v2 \
-                    load_compare_store_test_e2e_v2 \
-                    load_compare_cast_sum_store_test_e2e_v2 \
-                    scalar_div_inf_test_e2e_v2"
+                    load_logical_not_store_test_e2e"
 
+  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+    MAKE_TARGET_LIST="${MAKE_TARGET_LIST} \
+                      load_loop_mode_test_e2e_v2\
+                      add_abs_test_e2e_v2 \
+                      concat_test_e2e_v2 \
+                      slice_concat_test_e2e_v2 \
+                      continues_brc_test_e2e_v2 \
+                      scalar_brc_test_e2e_v2 \
+                      brc_reduce_test_e2e_v2 \
+                      load_brc_test_e2e_v2 \
+                      cast_abs_test_e2e_v2 \
+                      cast_nan_test_e2e_v2 \
+                      split_test_e2e_v2 \
+                      load_leaky_relu_store_test_e2e_v2 \
+                      cast_abs_float16_float_test_e2e_v2 \
+                      add_abs_int8_scalar_test_e2e_v2 \
+                      add_abs_half_scalar_test_e2e_v2 \
+                      add_abs_float_scalar_test_e2e_v2 \
+                      abs_brc_add_test_e2e_v2 \
+                      ub_scalar_brc_abs_add_test_e2e_v2 \
+                      floordiv_mul_le_select_test_e2e_v2 \
+                      load_bitwise_and_store_test_e2e_v2 \
+                      tail_brc_tail_reduce_test_e2e_v2 \
+                      int32_logical_not_test_e2e_v2 \
+                      int16_logical_not_test_e2e_v2 \
+                      float_logical_not_test_e2e_v2 \
+                      half_logical_not_test_e2e_v2 \
+                      uint8_logical_not_test_e2e_v2 \
+                      abs_clip_by_value_test_e2e_v2 \
+                      load_logicalor_store_test_e2e_v2 \
+                      load_logicaland_store_test_e2e_v2 \
+                      load_gather_split_b_t_abs_store_test_e2e_v2 \
+                      load_gather_tail_split_b_t_abs_store_test_e2e_v2 \
+                      load_gather_one_axis_split_b_t_abs_store_test_e2e_v2 \
+                      load_where_x2_x3_is_ubscalar_store_test_e2e_v2  \
+                      gather_reduce_store_test_e2e_v2 \
+                      load_where_store_test_e2e_v2 \
+                      load_where_x2_is_ubscalar_store_test_e2e_v2 \
+                      load_where_x3_is_ubscalar_store_test_e2e_v2 \
+                      load_tanh_store_test_e2e_v2 \
+                      load_compare_store_test_e2e_v2 \
+                      load_compare_cast_sum_store_test_e2e_v2 \
+                      scalar_div_inf_test_e2e_v2"
+  fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
   then

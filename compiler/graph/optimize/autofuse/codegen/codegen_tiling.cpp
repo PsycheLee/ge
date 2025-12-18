@@ -1449,7 +1449,6 @@ void TilingLib::TilingSetShapeDim(std::stringstream &tiling_set_shape_dim, const
 }
 
 std::string TilingLib::GenPgoTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
-                                        const std::string& func,
                                         const std::string& tiling,
                                         codegen::PgoShapeStringStream &pgo_shape_dim, 
                                         bool is_inductor_scene) const {
@@ -1764,7 +1763,7 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
       // PGOGetTilingKey
       ss << GenPGOGetTilingKey(tiling);
       // PgoAutofuseTiling
-      ss << GenPgoTilingFunc(fused_schedule_result, func, tiling, pgo_shape_dim, true);
+      ss << GenPgoTilingFunc(fused_schedule_result, tiling, pgo_shape_dim, true);
   } else {
       // 生成 PgoAutofuseTiling 函数
       ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, true);
@@ -2124,7 +2123,7 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
       // PGOGetTilingKey
       ss << GenPGOGetTilingKey(tiling);
       // PgoAutofuseTiling
-      ss << GenPgoTilingFunc(fused_schedule_result, func, tiling, pgo_shape_dim, false);
+      ss << GenPgoTilingFunc(fused_schedule_result, tiling, pgo_shape_dim, false);
   } else {
       // 生成 PgoAutofuseTiling 函数
       ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, false);

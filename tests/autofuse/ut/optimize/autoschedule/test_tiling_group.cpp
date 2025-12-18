@@ -593,6 +593,7 @@ TEST_F(TilingGroupUT, transpose_axis_group4) {
   ge::ascir_op::Load load_i("load_i");
   load_i.x = data_i.y;
   load_i.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load_i.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   *load_i.y.axis = {z0.id, z1.id, z2.id};
   *load_i.y.repeats = {s0, s1, s2};
   *load_i.y.strides = {s1 * s2, s2, ge::ops::One};

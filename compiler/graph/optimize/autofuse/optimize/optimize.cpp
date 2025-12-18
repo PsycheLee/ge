@@ -279,12 +279,20 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
   return ge::SUCCESS;
 }
 
-ge::Status RegisterScoreFuncInScheduleGroup(const autoschedule::AutoScheduleOutput &schedule_output, [[maybe_unused]]ScheduleGroup &schedule_group){
+void RegisterScoreFuncInScheduleGroup([[maybe_unused]] const autoschedule::AutoScheduleOutput &schedule_output,
+                                      [[maybe_unused]] ScheduleGroup &schedule_group,
+                                      const bool should_skip_registry = false) {
+  if (should_skip_registry) {
+    GELOGD("Skip register score func of transpose schedule task [%s].",
+           schedule_output.scheduled_graph.GetName().c_str());
+    return;
+  }
+
   if (!schedule_output.score_func.empty()) {
+    schedule_group.graph_name_to_score_funcs[schedule_output.scheduled_graph.GetName()] = schedule_output.score_func;
     GELOGD("The score func of template [%s] is [%s].", schedule_output.scheduled_graph.GetName().c_str(),
            schedule_output.score_func.c_str());
   }
-  return ge::SUCCESS;
 }
 
 ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
@@ -300,7 +308,7 @@ ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleO
       GE_ASSERT_NOTNULL(cur_owner);
       cur_owner->SetName(result.scheduled_graph.GetName() + "_" + std::to_string(i));
       cur_group.impl_graphs.push_back(std::move(copied_graph));
-      GE_ASSERT_SUCCESS(RegisterScoreFuncInScheduleGroup(result, cur_group));
+      RegisterScoreFuncInScheduleGroup(result, cur_group);
     }
     cur_result.schedule_groups.emplace_back(std::move(cur_group));
   }
@@ -767,12 +775,13 @@ static Status ProcessCubeSchedules(std::vector<ascir::ScheduledResult> &schedule
 }
 
 static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
-                                 std::vector<ascir::ScheduledResult> &scheduled_results_cur) {
+                                        std::vector<ascir::ScheduledResult> &scheduled_results_cur,
+                                        ScheduleTask &schedule_task) {
   ScheduleGroup schedule_group;
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
-    GE_ASSERT_SUCCESS(RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group));
+    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, schedule_task.skip_score_func_registry);
   }
   for (auto &res : scheduled_results_cur) {
     res.schedule_groups.emplace_back(schedule_group);
@@ -827,14 +836,15 @@ Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, Sch
           scheduled_results_tmp.emplace_back(d);
           d.schedule_groups.pop_back();
         }
-        GE_ASSERT_SUCCESS(RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group));
+        RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group);
       }
       scheduled_results_tmp.swap(scheduled_results_cur);
     } else {
       if (schedule_task.reduce_type == ReduceTemplateType::kRCore) {
         GE_ASSERT_SUCCESS(CopyAndReNameImplGraphs(schedule_outputs, scheduled_results_cur));
       } else {
-        GE_ASSERT_SUCCESS(ProcessNonReduceSchedules(schedule_outputs, scheduled_results_cur));
+        GE_ASSERT_SUCCESS(
+            ProcessNonReduceSchedules(schedule_outputs, scheduled_results_cur, schedule_task));
       }
     }
     index++;
