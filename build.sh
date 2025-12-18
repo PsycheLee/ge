@@ -49,9 +49,9 @@ usage() {
   echo "    --enable-sign"
   echo "                      Enable sign device package"
   echo "    --sign-script=<PATH>"
-  echo "                      Set custom sign script path, default \"\""
+  echo "                      Set custom sign script path to <PATH>"
   echo "    --version=<VERSION>"
-  echo "                   Set sign version to <VERSION>"
+  echo "                      Set sign version to <VERSION>"
   echo ""
 }
 
