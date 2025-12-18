@@ -241,7 +241,7 @@ ge::Status SplitFusionCaseGenerator::SplitDataForConvertLoad(ascir::ImplGraph &o
   return ge::SUCCESS;
 }
 
-void SplitFusionCaseGenerator::IsBroadcastNode(const ge::NodePtr &origin_node, ge::AscNodePtr &broadcast_node, bool &has_broadcast_node) {
+void SplitFusionCaseGenerator::IsBroadcastNode(const ge::NodePtr &origin_node, ge::AscNodePtr &broadcast_node, bool &has_broadcast_node) const {
   auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(origin_node);
   if (ge::ops::IsOps<ge::ascir_op::Broadcast>(asc_node)) {
     broadcast_node = asc_node;
