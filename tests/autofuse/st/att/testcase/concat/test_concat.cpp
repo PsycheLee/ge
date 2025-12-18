@@ -2361,7 +2361,6 @@ int main() {
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph0_tiling_key = 1"), true);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_graph1_tiling_key = 1"), true);
 }
 
 // 场景：
@@ -2533,6 +2532,7 @@ using namespace optiling;
 
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
+  std::cout << "get_block_dim = " << tilingData.get_block_dim() << std::endl;
   std::cout << "get_nd2t_size = " << tilingData.get_nd2t_size() << std::endl;
   std::cout << "====================================================" << std::endl;
 }

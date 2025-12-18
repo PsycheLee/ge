@@ -128,7 +128,7 @@ namespace att
     std::string tiling_data_type_;
     bool open_dt_{false};
     bool training_{false};
-    bool enable_multicore_ub_tradeoff_{false};
+    bool enable_multicore_ub_tradeoff_{false}; // 表示用户配置是否需要开启多核权衡
     bool enable_autofuse_pgo_{false};
     bool do_variable_replace_{false};
     bool enable_high_perf_{false};

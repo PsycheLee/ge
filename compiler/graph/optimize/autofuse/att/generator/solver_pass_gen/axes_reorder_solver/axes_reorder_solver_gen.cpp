@@ -780,15 +780,12 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
       "GenInput got enable_multicore_ub_tradeoff=%d, config.default_enable=%d， ub_threshold=%lf, "
       "core_num_threshold=%lf.",
       enable_multicore_ub_tradeoff_, trade_off_config.default_enable, ub_threshold_, corenum_threshold_);
-  if (enable_multicore_ub_tradeoff_) {
-    ub_threshold_str = std::to_string(ub_threshold_);
-    core_num_threshold_str = std::to_string(corenum_threshold_);
-  } else if (trade_off_config.default_enable) {
-    // 不同原型通过不同配置使能
+  if (!enable_multicore_ub_tradeoff_ && trade_off_config.default_enable) {
+    // 不同原型配置可能不同
     ub_threshold_str = std::to_string(trade_off_config.ub_ratio);
     core_num_threshold_str = std::to_string(trade_off_config.core_num_ratio);
   } else {
-    // 若所有条件不满足，保持与"启用多核权衡"相同的默认行为（原逻辑隐含的默认）
+    // 存在2种场景：1) 用户未使能，默认配置 2) 用户使能，用用户配置
     ub_threshold_str = std::to_string(ub_threshold_);
     core_num_threshold_str = std::to_string(corenum_threshold_);
   }
@@ -987,8 +984,7 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
   auto trade_off_config = ((tiling_schedule_config_table_ != nullptr) && !enable_group_parallel_)
-                              ? tiling_schedule_config_table_->GetTradeOffConfig()
-                              : TradeOffConfig();
+                           ? tiling_schedule_config_table_->GetTradeOffConfig() : TradeOffConfig();
   codes += GenInput(trade_off_config, all_cons);
   codes += "    " + class_name + " solver(input);\n";
   // 仅当使能高性能tiling模式并且未使能分组并行时才使能高性能tiling模式(分组并行会影响性能估值)
@@ -1009,14 +1005,15 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   }
   const auto enable_block_loop_trade_off_by_perf = IsEnableBlockLoopTradeOffByPerf();
   const std::string enable_multicore_ub_tradeoff =
-      ((enable_multicore_ub_tradeoff_ || trade_off_config.default_enable) && hit_pattern) ? "true" : "false";
+      ((enable_multicore_ub_tradeoff_ || trade_off_config.default_enable || model_enable_multicore_ub_tradeoff_) &&
+       hit_pattern) ? "true" : "false";
   codes += "    if (!solver.Run(" + enable_multicore_ub_tradeoff + ", " + enable_block_loop_trade_off_by_perf + ", " +
            high_perf_val + ")) {\n";
   GELOGD(
       "Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d, "
-      "parallel enable flag:%d, enable_block_loop_trade_off_by_perf:%s",
-      high_perf_val, hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_, enable_group_parallel_,
-      enable_block_loop_trade_off_by_perf.c_str());
+      "trade_off_config:%s, parallel enable flag:%d, enable_block_loop_trade_off_by_perf:%s",
+      high_perf_val, hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_,
+      trade_off_config.DebugString().c_str(), enable_group_parallel_, enable_block_loop_trade_off_by_perf.c_str());
   // 使能高性能tiling模式并且命中ub多核可调优patterns
   codes += "      return false;\n";
   codes += "    }\n";
