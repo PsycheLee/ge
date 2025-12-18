@@ -35,10 +35,6 @@ class ExecutionRuntime {
 
   static bool IsMbufAllocatorEnabled();
 
-  static void EnableInHeterogeneousExecutor();
-
-  static void EnableGlobalInHeterogeneousExecutor();
-
   /// Initialize ExecutionRuntime
   /// @param execution_runtime    instance of execution runtime
   /// @param options              options for initialization
