@@ -18,8 +18,8 @@ add_library(intf_pub_base INTERFACE)
 target_compile_options(intf_pub_base INTERFACE
     -Wall
     -fPIC
+    -fstack-protector-strong
     $<$<CONFIG:Debug>:-g>
-    $<IF:$<STREQUAL:${CMAKE_SYSTEM_NAME},centos>,-fstack-protector-all,-fstack-protector-strong>
     $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
     $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
@@ -39,6 +39,7 @@ target_link_options(intf_pub_base INTERFACE
     -Wl,-z,noexecstack
     $<$<CONFIG:Release>:-Wl,--build-id=none>
     $<$<CONFIG:Release>:-s>
+    $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-pie>
     $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=leak -fsanitize-recover=address>
     $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
 )
