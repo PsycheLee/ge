@@ -495,8 +495,10 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetTilingScheduleConfigTable(args_manager_.GetModelInfo().tiling_schedule_config_table);
   solver_gen.SetCacheLineConfig(&args_manager_.GetModelInfo().cache_line_config);
   solver_gen.SetEnableParallel(args_manager_.GetModelInfo().enable_group_parallel);
-  solver_gen.SetTilingCaseIdent({args_manager_.GetModelInfo().schedule_group_ident, args_manager_.GetModelInfo().tiling_case_id,
+  solver_gen.SetTilingCaseIdent({args_manager_.GetModelInfo().schedule_group_ident,
+                                 args_manager_.GetModelInfo().tiling_case_id,
                                  args_manager_.GetModelInfo().sub_case_tag});
+  solver_gen.SetModelEnableMulticoreUBTradeoff(args_manager_.GetModelInfo().enable_ub_mc_tradeoff);
 }
 
 AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {

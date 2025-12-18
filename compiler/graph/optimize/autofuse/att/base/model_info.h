@@ -166,6 +166,10 @@ struct TradeOffConfig {
   bool default_enable = false;
   double ub_ratio = 0.1;
   double core_num_ratio = 0.8;
+  [[nodiscard]] std::string DebugString() const {
+    return "default_enable: " + std::to_string(default_enable) + ", ub_ratio: " + std::to_string(ub_ratio) +
+           ", core_num_ratio: " + std::to_string(core_num_ratio);
+  }
 };
 
 struct CacheLineConfig {

@@ -1481,7 +1481,7 @@ static TilingOption tiling_option_default{};
        param += ", tiling_data.get_" + name + "()";
      }
    }
-   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Set hardware params." + set_code + "\"" + param + ");");
+   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"Set hardware params." + set_code + "\"" + param + ");");
    return ge::SUCCESS;
  }
  

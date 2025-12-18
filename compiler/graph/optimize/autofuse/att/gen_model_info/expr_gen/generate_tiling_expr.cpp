@@ -15,6 +15,7 @@
  */
 
 #include "generate_tiling_expr.h"
+#include <algorithm>
 #include "arg_list_manager.h"
 #include "buf_occupy_expr.h"
 #include "pipe_perf_expr.h"
@@ -264,19 +265,18 @@ bool NeedUBMCTradeoff(TensorPtr tensor) {
 
 void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
   for (auto &node_info : tuning_space_->node_infos) {
-    for (auto &output_tensor : node_info.outputs) {
-      if (NeedUBMCTradeoff(output_tensor)) {
-        GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);
-        model_info.enable_ub_mc_tradeoff = true;
-        return;
-      }
-    }
-    for (auto &input_tensor : node_info.inputs) {
-      if (NeedUBMCTradeoff(input_tensor)) {
-        GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);
-        model_info.enable_ub_mc_tradeoff = true;
-        return;
-      }
+    const bool need_tradeoff_by_output =
+        std::any_of(node_info.outputs.begin(), node_info.outputs.end(),
+                    [](auto &output_tensor) { return NeedUBMCTradeoff(output_tensor); });
+    const bool need_tradeoff_by_input = std::any_of(node_info.inputs.begin(), node_info.inputs.end(),
+                                                    [](auto &input_tensor) { return NeedUBMCTradeoff(input_tensor); });
+    if (need_tradeoff_by_output || need_tradeoff_by_input) {
+      GELOGI(
+          "model [%s] case [%d] need ub mc tradeoff, output tensor need tradeoff: %d, input tensor need tradeoff: %d",
+          model_info.schedule_group_ident.GetGroupPrefixSnakeCase().c_str(), model_info.tiling_case_id,
+          need_tradeoff_by_output, need_tradeoff_by_input);
+      model_info.enable_ub_mc_tradeoff = true;
+      return;
     }
   }
 }
@@ -315,7 +315,6 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
 
   if (!model_info.enable_group_parallel) {
     UpdateNeedUBMCTradeoff(model_info);
-    GELOGD("Get need ub mc tradeoff success.");
   }
   model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return ge::SUCCESS;
