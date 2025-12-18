@@ -11,13 +11,13 @@
 #define AUTOFUSE_PATTERN_FUSION_UNITTEST_CPP_O_D_PASS_RUNNER_V1_H
 
 #include "optimize/platform/common/pass_runner.h"
-#include "optimize/platform/common/pass_runner.h"
 #include "optimize/graph_pass/store_load_cancellation.h"
 #include "optimize/graph_pass/broadcast_const_to_store.h"
 #include "optimize/graph_pass/scalar_to_1d_tensor.h"
 #include "optimize/graph_pass/set_axis_info_for_scalar.h"
 #include "optimize/graph_pass/scalar_broadcast_optimization.h"
 #include "optimize/graph_pass/expand_dims_for_all_reduce.h"
+#include "optimize/graph_pass/pow_equiv_substitution_pass.h"
 
 namespace optimize {
 class PassRunnerV1 final : public BasePassRunner {
@@ -29,6 +29,7 @@ class PassRunnerV1 final : public BasePassRunner {
     this->RegisterPass<SetAxisInfoForScalarPass>();
     this->RegisterPass<ScalarBroadcastOptimizationPass>();
     this->RegisterPass<ExpandDimsForAllReducePass>();
+    this->RegisterPass<PowEquivSubstitutionPass>();
   }
 };
 }  // namespace optimize

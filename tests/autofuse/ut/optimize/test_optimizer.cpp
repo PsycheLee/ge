@@ -18,6 +18,7 @@
 #define private public
 #include "optimize.h"
 #include "platform_context.h"
+#include "optimize/graph_pass/pass_runner_handler.h"
 #undef private
 #include "asc_tensor_utils.h"
 #include "ascgraph_info_complete.h"
@@ -38,6 +39,7 @@
 #include "runtime_stub.h"
 #include "easy_graph/easy_asc_graph.h"
 #include "codegen.h"
+#include "optimize/graph_pass/pass_utils.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -590,14 +592,6 @@ TEST_F(TestOptimizer, TestSplitConcatAxisPass) {
   *g.y.strides = {s1 + s2, ge::ops::One};
   *g.y.repeats = {s0, s1 + s2};
 
-  Exp j("j");
-  j.attr.sched.axis = {z0.id, z1.id};
-  j.x = a.y;
-  *j.y.axis = {z0.id, z1.id};
-  j.y.dtype = ge::DT_FLOAT;
-  *j.y.strides = {s1, ge::ops::One};
-  *j.y.repeats = {s0, s1};
-
   Store h("h");
   h.attr.sched.axis = {z0.id, z1.id};
   h.x = g.y;
@@ -623,14 +617,15 @@ TEST_F(TestOptimizer, TestSplitConcatAxisPass) {
   output3.y.dtype = ge::DT_FLOAT;
   output3.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   output3.ir_attr.SetIndex(2);
+  ::ascir::utils::DumpGraph(graph, "Before_");
   EXPECT_EQ(optimizer.GraphPass(graph), 0);
+  ::ascir::utils::DumpGraph(graph, "After_");
 
   auto a_node = graph.FindNode("a");
   auto c_node = graph.FindNode("c");
   auto f_node = graph.FindNode("f");
   auto h_node = graph.FindNode("h");
   auto i_node = graph.FindNode("i");
-  auto j_node = graph.FindNode("j");
 
   auto size_c_out = c_node->attr.sched.axis;
   auto size_c_in0 = c_node->inputs[0].attr.axis;
@@ -640,8 +635,6 @@ TEST_F(TestOptimizer, TestSplitConcatAxisPass) {
   EXPECT_EQ(a_node->outputs[0].attr.axis, size_c_in0);
   EXPECT_EQ(f_node->attr.sched.axis, size_c_in0);
   EXPECT_EQ(f_node->outputs[0].attr.axis, size_c_in0);
-  EXPECT_EQ(j_node->attr.sched.axis, size_c_in0);
-  EXPECT_EQ(j_node->outputs[0].attr.axis, size_c_in0);
 
   EXPECT_EQ(h_node->attr.sched.axis, size_c_out);
   EXPECT_EQ(h_node->outputs[0].attr.axis, size_c_out);
@@ -5653,6 +5646,171 @@ TEST_F(TestOptimizer, TransposeLongTailWithoutUB) {
     "int32_t CalcScore(const AutofuseTilingData &tiling_data) {\n"
     "  return -1;\n"
     "}\n");
+}
+
+TEST_F(TestOptimizer, PowEqiv) {
+  ge::AscGraph graph("PowBrc");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  scalar0.ir_attr.SetValue("-1");
+  ge::ascir_op::Pow pow0("pow0");
+  pow0.x1 = load0.y;
+  pow0.x2 = scalar0.y;
+
+  Load load1("load1");
+  load1.x = data0.y;
+  ge::ascir_op::Scalar scalar1("scalar1", graph);
+  scalar1.ir_attr.SetValue("-2");
+  ge::ascir_op::Pow pow1("pow1");
+  pow1.x1 = load1.y;
+  pow1.x2 = scalar1.y;
+
+  Load load2("load2");
+  load2.x = data0.y;
+  ge::ascir_op::Scalar scalar2("scalar2", graph);
+  scalar2.ir_attr.SetValue("-0.5");
+  ge::ascir_op::Pow pow2("pow2");
+  pow2.x1 = load2.y;
+  pow2.x2 = scalar2.y;
+
+  Load load3("load3");
+  load3.x = data0.y;
+  ge::ascir_op::Scalar scalar3("scalar3", graph);
+  scalar3.ir_attr.SetValue("3");
+  ge::ascir_op::Pow pow3("pow3");
+  pow3.x1 = load3.y;
+  pow3.x2 = scalar3.y;
+
+  Load load4("load4");
+  load4.x = data0.y;
+  ge::ascir_op::Scalar scalar4("scalar4", graph);
+  scalar4.ir_attr.SetValue("4");
+  ge::ascir_op::Pow pow4("pow4");
+  pow4.x1 = load4.y;
+  pow4.x2 = scalar4.y;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = pow0.y;
+  add0.x2 = pow1.y;
+
+  ge::ascir_op::Add add1("add1");
+  add1.x1 = pow2.y;
+  add1.x2 = pow3.y;
+
+  ge::ascir_op::Add add2("add2");
+  add2.x1 = add0.y;
+  add2.x2 = add1.y;
+
+  ge::ascir_op::Add add3("add3");
+  add3.x1 = add2.y;
+  add3.x2 = pow4.y;
+
+  ge::ascir_op::Store store("store");
+  store.x = add3.y;
+  ge::ascir_op::Output y("y");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(32)});
+  eg.Build();
+
+  ::ascir::utils::DumpGraph(graph, "BEFORE");
+  Status res = optimize::autoschedule::PassRunnerHandler().RunPasses(graph);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ::ascir::utils::DumpGraph(graph, "AFTER");
+  auto pow0_node = graph.FindNode("pow0");
+  EXPECT_EQ(pow0_node, nullptr);
+  auto pow1_node = graph.FindNode("pow1");
+  EXPECT_EQ(pow1_node, nullptr);
+  auto pow2_node = graph.FindNode("pow2");
+  EXPECT_EQ(pow2_node, nullptr);
+  auto pow3_node = graph.FindNode("pow3");
+  EXPECT_EQ(pow3_node, nullptr);
+  auto pow4_node = graph.FindNode("pow4");
+  EXPECT_EQ(pow4_node, nullptr);
+  auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
+  EXPECT_EQ(cg->GetAllNodesSize(), 27UL);
+}
+
+TEST_F(TestOptimizer, PowEqivCase2) {
+  ge::AscGraph graph("PowBrc");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  ge::ascir_op::Pow pow0("pow0");
+  pow0.x1 = load0.y;
+  pow0.x2 = load0.y;
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  Load load1("load1");
+  load1.x = data1.y;
+  ge::ascir_op::Scalar scalar1("scalar1", graph);
+  scalar1.ir_attr.SetValue("0");
+  ge::ascir_op::Pow pow1("pow1");
+  pow1.x1 = load1.y;
+  pow1.x2 = scalar1.y;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = pow0.y;
+  add0.x2 = pow1.y;
+
+  ge::ascir_op::Store store("store");
+  store.x = add0.y;
+  ge::ascir_op::Output y("y");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(32)});
+  eg.Build();
+
+  ::ascir::utils::DumpGraph(graph, "BEFORE");
+  Status res = optimize::autoschedule::PassRunnerHandler().RunPasses(graph);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ::ascir::utils::DumpGraph(graph, "AFTER");
+  auto pow0_node = graph.FindNode("pow0");
+  EXPECT_NE(pow0_node, nullptr);
+  auto pow1_node = graph.FindNode("pow1");
+  EXPECT_EQ(pow1_node, nullptr);
+  auto data1_node = graph.FindNode("data1");
+  EXPECT_NE(data1_node, nullptr);
+  auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
+  EXPECT_EQ(cg->GetAllNodesSize(), 9UL);
+}
+
+TEST_F(TestOptimizer, SkipPruneGraph) {
+  ge::AscGraph graph("PowBrc");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  Load load0("load0");
+  load0.x = data0.y;
+  ge::ascir_op::Pow pow0("pow0");
+  pow0.x1 = load0.y;
+  pow0.x2 = load0.y;
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(32)});
+  eg.Build();
+  ::ascir::utils::DumpGraph(graph, "BEFORE");
+  Status res = optimize::PassUtils::PruneGraph(graph);
+  EXPECT_EQ(res, ge::SUCCESS);
+    ::ascir::utils::DumpGraph(graph, "After");
+  auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
+  EXPECT_EQ(cg->GetAllNodesSize(), 3UL);
 }
 
 TEST_F(TestOptimizer, TransposeWithUB) {
