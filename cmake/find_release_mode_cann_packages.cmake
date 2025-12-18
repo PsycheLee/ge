@@ -29,9 +29,10 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         find_package_if_target_not_exists(runtime_static MODULE REQUIRED)
     endif()
 
-    find_package_if_target_not_exists(atrace MODULE REQUIRED)
-    find_package_if_target_not_exists(ascendcl MODULE REQUIRED)
-
+    if (NOT "${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        find_package_if_target_not_exists(atrace MODULE REQUIRED)
+        find_package_if_target_not_exists(ascendcl MODULE REQUIRED)
+    endif ()
 
    # 使用medadef发布包编译
    find_package(metadef MODULE REQUIRED)
