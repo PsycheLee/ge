@@ -24,8 +24,9 @@
 #include "graph/operator_reg.h"
 #include "register/op_impl_registry.h"
 #include "graph/debug/ge_attr_define.h"
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "faker/space_registry_faker.h"
 
-#include "register/op_impl_space_registry.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {
@@ -681,16 +682,14 @@ TEST_F(UtestOpDesc, CallInferV2Func_no_inferfunc_failed) {
   op_desc->UpdateInputDesc(1, tensor_desc);
   op_desc->impl_->infer_func_ = nullptr; // make v1 is null
 
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("FixIOOp_OutputIsFix");
+  op_impl_func->infer_shape = nullptr; // make v2 is null
+  op_impl_func->infer_datatype = nullptr;
+  op_impl_func->infer_shape_range = nullptr;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = nullptr; // make v2 is null
-  op_impl_func.infer_datatype = nullptr;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("FixIOOp_OutputIsFix", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
   auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
   ASSERT_EQ(status, GRAPH_FAILED);
 }

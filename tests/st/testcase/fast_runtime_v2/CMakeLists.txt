@@ -48,6 +48,11 @@ target_include_directories(st_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2/kernel/memory_profiling_log_matcher.h
         )
 
+target_link_options(st_fast_runtime2_test PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
+
 target_link_libraries(st_fast_runtime2_test PRIVATE 
         intf_pub
         GTest::gtest

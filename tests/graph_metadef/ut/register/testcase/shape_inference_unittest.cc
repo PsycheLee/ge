@@ -17,8 +17,6 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/attr_value.h"
 #include "graph/operator_factory.h"
-#include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 
 #include <op_desc_utils_ex.h>
@@ -33,7 +31,7 @@
 #include "graph/ct_infer_shape_context.h"
 #include "graph/ct_infer_shape_range_context.h"
 #include "graph/utils/tensor_adapter.h"
-
+#include "faker/space_registry_faker.h"
 
 namespace ge{
 REG_OP(Const)
@@ -92,16 +90,15 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_success) {
       .InferShapeRange(infer_shape_range_func)
       .OutputShapeDependOnCompute({0});
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  op_impl_func.infer_datatype = infer_data_type_func;
-  op_impl_func.infer_shape_range = infer_shape_range_func;
-  op_impl_func.output_shape_depend_compute = 1UL;
-  registry_holder->AddTypesToImpl("FixIOOp_OutputIsFix", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("FixIOOp_OutputIsFix");
+
+  op_impl_func->infer_shape = infer_shape_func;
+  op_impl_func->infer_datatype = infer_data_type_func;
+  op_impl_func->infer_shape_range = infer_shape_range_func;
+  op_impl_func->output_shape_depend_compute = 1UL;
 
   const auto call_infer_data_type = OperatorFactoryImpl::GetInferDataTypeFunc();
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
@@ -167,14 +164,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_OptionalInputWithOutInstance) {
       .InferDataType(nullptr)
       .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("OptionalInput3Input3Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("OptionalInput3Input3Output");
+  op_impl_func->infer_shape = infer_shape_func;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -230,13 +225,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_OptionalInputWithInstance) {
       .InferDataType(nullptr)
       .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  registry_holder->AddTypesToImpl("OptionalInput3Input3Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("OptionalInput3Input3Output");
+  op_impl_func->infer_shape = infer_shape_func;
+
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -289,13 +283,11 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_Rt2ConetxtGetRightDtype_JustInstantiali
   };
   IMPL_OP(TwoOptionalInputsOp).InferShape(nullptr).InferDataType(infer_datatype_func).InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_datatype = infer_datatype_func;
-  registry_holder->AddTypesToImpl("TwoOptionalInputsOp", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("TwoOptionalInputsOp");
+  op_impl_func->infer_datatype = infer_datatype_func;
 
   const auto call_infer_dtype_v2 = OperatorFactoryImpl::GetInferDataTypeFunc();
   ASSERT_NE(call_infer_dtype_v2, nullptr);
@@ -367,14 +359,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_DynamicInput) {
       .InferDataType(nullptr)
       .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = INFER_SHAPE_FUNC;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_shape = INFER_SHAPE_FUNC;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -418,14 +408,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_DynamicInput_unknow_2) {
     .InferDataType(nullptr)
     .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = INFER_SHAPE_FUNC;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_shape = INFER_SHAPE_FUNC;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -469,14 +457,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_DynamicInput_unknow_no_shaperange) {
       .InferDataType(nullptr)
       .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = INFER_SHAPE_FUNC;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_shape = INFER_SHAPE_FUNC;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -522,14 +508,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_DynamicInput_unknow_shaperange) {
       .InferDataType(nullptr)
       .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = INFER_SHAPE_FUNC;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_shape = INFER_SHAPE_FUNC;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -582,14 +566,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_DynamicInput_unknow_shaperange_min_bigg
     .InferDataType(nullptr)
     .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = INFER_SHAPE_FUNC;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_shape = INFER_SHAPE_FUNC;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -638,14 +620,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_DynamicInput_unknow_shaperange_min_bigg
     .InferDataType(nullptr)
     .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = INFER_SHAPE_FUNC;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_shape = INFER_SHAPE_FUNC;
+  op_impl_func->infer_shape_range = nullptr;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -709,14 +689,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_Type2ValueDepend) {
       .InferDataType(nullptr)
       .InferShapeRange(nullptr);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  op_impl_func.SetInputDataDependency(2);
-  registry_holder->AddTypesToImpl("Type2_1Input_1Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("Type2_1Input_1Output");
+  op_impl_func->infer_shape = infer_shape_func;
+  op_impl_func->SetInputDataDependency(2);
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -802,15 +780,13 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_Type2ValueDepend_unknow_shaperange) {
     .InferDataType(nullptr)
     .InferShapeRange(infer_shape_range_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  op_impl_func.SetInputDataDependency(2);
-  op_impl_func.infer_shape_range = infer_shape_range_func;
-  registry_holder->AddTypesToImpl("Type2_3Input_2Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("Type2_3Input_2Output");
+  op_impl_func->infer_shape = infer_shape_func;
+  op_impl_func->SetInputDataDependency(2);
+  op_impl_func->infer_shape_range = infer_shape_range_func;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -870,14 +846,12 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_skip_shaperange_infer_when_input_withou
       .InferDataType(nullptr)
       .InferShapeRange(infer_shape_range_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.SetInputDataDependency(2);
-  op_impl_func.infer_shape_range = infer_shape_range_func;
-  registry_holder->AddTypesToImpl("Type2_3Input_2Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("Type2_3Input_2Output");
+  op_impl_func->SetInputDataDependency(2);
+  op_impl_func->infer_shape_range = infer_shape_range_func;
 
   auto status = InferShapeRangeOnCompile(op, op_desc);
   ASSERT_EQ(status, GRAPH_SUCCESS); // success means not called infer_shape_range_func
@@ -936,13 +910,11 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_RegisterAndGetReiledOnResource) {
       .InferDataType(nullptr)
       .InferShapeRange(infer_shape_range_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  registry_holder->AddTypesToImpl("RegisterAndGetReiledOnResource", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("RegisterAndGetReiledOnResource");
+  op_impl_func->infer_shape = infer_shape_func;
 
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
   ASSERT_NE(call_infer_shape_v2, nullptr);
@@ -1000,15 +972,13 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_no_inferfunc_failed_FAST_IGNORE_INFER_E
   op_desc->UpdateInputDesc(1, tensor_desc);
   op_desc->impl_->infer_func_ = nullptr;  // make v1 is null
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = nullptr;  // make v2 is null
-  op_impl_func.infer_datatype = nullptr;
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("FixIOOp_OutputIsFix", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("FixIOOp_OutputIsFix");
+  op_impl_func->infer_shape = nullptr;  // make v2 is null
+  op_impl_func->infer_datatype = nullptr;
+  op_impl_func->infer_shape_range = nullptr;
 
   mmSetEnv("IGNORE_INFER_ERROR", "111", 1);
   auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
@@ -1030,7 +1000,7 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_NoSpaceRegistry_NotSupportSymbolicInfer
   op_desc->UpdateInputDesc(0, tensor_desc);
   op_desc->UpdateInputDesc(1, tensor_desc);
   op_desc->impl_->infer_func_ = nullptr;  // make v1 is null
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
   ASSERT_EQ(status, ge::GRAPH_PARAM_INVALID);
 }
@@ -1049,7 +1019,7 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_NoSpaceRegistry_SupportSymbolicInfer_su
   op_desc->UpdateInputDesc(0, tensor_desc);
   op_desc->UpdateInputDesc(1, tensor_desc);
   op_desc->impl_->infer_func_ = nullptr; // make v1 is null
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
   ASSERT_EQ(status, ge::GRAPH_PARAM_INVALID);
 }
@@ -1069,15 +1039,13 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_NoCustomInferdtype_NotSupportSymbolicIn
   op_desc->UpdateInputDesc(1, tensor_desc);
   op_desc->impl_->infer_func_ = nullptr; // make v1 is null
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = nullptr; // make v2 is null
-  op_impl_func.infer_datatype = nullptr; // make v2 infer dtype is null
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("AddUt", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("AddUt");
+  op_impl_func->infer_shape = nullptr; // make v2 is null
+  op_impl_func->infer_datatype = nullptr; // make v2 infer dtype is null
+  op_impl_func->infer_shape_range = nullptr;
 
   auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
   ASSERT_EQ(status, ge::GRAPH_PARAM_INVALID);
@@ -1098,15 +1066,13 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_NoInferShape_failed) {
   op_desc->UpdateInputDesc(1, tensor_desc);
   op_desc->impl_->infer_func_ = nullptr; // make v1 is null
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = nullptr; // make v2 is null
-  op_impl_func.infer_datatype = nullptr; // make v2 infer dtype is null
-  op_impl_func.infer_shape_range = nullptr;
-  registry_holder->AddTypesToImpl("AddUt", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("AddUt");
+  op_impl_func->infer_shape = nullptr; // make v2 is null
+  op_impl_func->infer_datatype = nullptr; // make v2 infer dtype is null
+  op_impl_func->infer_shape_range = nullptr;
 
   auto status = InferShapeOnCompile(op, op_desc);
   ASSERT_NE(status, ge::GRAPH_SUCCESS);
@@ -1147,13 +1113,11 @@ TEST_F(ShapeInferenceUT, CallInferFormatFunc_OptionalInput) {
   };
   IMPL_OP(OptionalInput3Input3Output).InferFormat(infer_format_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-  op_impl_func.infer_format_func = infer_format_func;
-  registry_holder->AddTypesToImpl("OptionalInput3Input3Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("OptionalInput3Input3Output");
+  op_impl_func->infer_format_func = infer_format_func;
 
   const auto call_infer_format_v2 = OperatorFactoryImpl::GetInferFormatV2Func();
   EXPECT_NE(call_infer_format_v2, nullptr);
@@ -1206,13 +1170,11 @@ TEST_F(ShapeInferenceUT, CallInferFormatFunc_DynamicInput) {
   };
   IMPL_OP(DynamicInput3Input3Output3).InferFormat(infer_format_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-  op_impl_func.infer_format_func = infer_format_func;
-  registry_holder->AddTypesToImpl("DynamicInput3Input3Output3", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInput3Input3Output3");
+  op_impl_func->infer_format_func = infer_format_func;
 
   const auto call_infer_format_v2 = OperatorFactoryImpl::GetInferFormatV2Func();
   EXPECT_NE(call_infer_format_v2, nullptr);
@@ -1266,14 +1228,12 @@ TEST_F(ShapeInferenceUT, CallInferFormatFunc_ValueDependInput) {
   };
   IMPL_OP(Type2_1Input_1Output).InferFormat(infer_format_func).InputsDataDependency({2});
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-  op_impl_func.infer_format_func = infer_format_func;
-  op_impl_func.SetInputDataDependency(2);
-  registry_holder->AddTypesToImpl("Type2_1Input_1Output", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("Type2_1Input_1Output");
+  op_impl_func->infer_format_func = infer_format_func;
+  op_impl_func->SetInputDataDependency(2);
 
   const auto call_infer_format_v2 = OperatorFactoryImpl::GetInferFormatV2Func();
   EXPECT_NE(call_infer_format_v2, nullptr);
@@ -1330,13 +1290,11 @@ TEST_F(ShapeInferenceUT, CallInferFormatFunc_DynamicOutput) {
   };
   IMPL_OP(DynamicInputDynamicOutput).InferFormat(infer_format_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-  op_impl_func.infer_format_func = infer_format_func;
-  registry_holder->AddTypesToImpl("DynamicInputDynamicOutput", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DynamicInputDynamicOutput");
+  op_impl_func->infer_format_func = infer_format_func;
 
   const auto call_infer_format_v2 = OperatorFactoryImpl::GetInferFormatV2Func();
   EXPECT_NE(call_infer_format_v2, nullptr);

@@ -46,6 +46,34 @@ const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
 
+static void FillModelTaskDef(GeModelPtr ge_model, ModelTaskType task_type = ModelTaskType::MODEL_TASK_ALL_KERNEL,
+                             ccKernelType kernel_type = ccKernelType::TE,
+                             std::string so_name = "") {
+  domi::ModelTaskDef model_task_def;
+  std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
+  domi::TaskDef *task_def = model_task_def_ptr->add_task();
+  ge_model->SetModelTaskDef(model_task_def_ptr);
+
+  auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
+  task_def->set_type(static_cast<uint32_t>(task_type));
+  domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
+  kernel_with_handle->set_original_kernel_key("");
+  kernel_with_handle->set_node_info("");
+  kernel_with_handle->set_block_dim(32);
+  kernel_with_handle->set_args_size(64);
+  domi::KernelDef *kernel_def = task_def->mutable_kernel();
+  kernel_def->set_block_dim(32);
+  kernel_def->set_args_size(64);
+  kernel_def->set_so_name(so_name);
+  string args(64, '1');
+  kernel_with_handle->set_args(args.data(), 64);
+  domi::KernelContext *context = kernel_with_handle->mutable_context();
+  context->set_op_index(1);
+  context->set_kernel_type(static_cast<uint32_t>(kernel_type));    // ccKernelType::TE
+  uint16_t args_offset[9] = {0};
+  context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
+}
+
 static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true,
                                            ModelTaskType task_type = ModelTaskType::MODEL_TASK_KERNEL,
                                            ccKernelType kernel_type = ccKernelType::TE,
@@ -64,29 +92,8 @@ static GeRootModelPtr ConstructGeRootModel(bool is_dynamic_shape = true,
   ge::ComputeGraphPtr graph1 = std::make_shared<ge::ComputeGraph>("graph1");
   ge_model1->SetGraph(graph1);
   ge_root_model->subgraph_instance_name_to_model_["graph1"] = ge_model1;
-
-  {
-    domi::ModelTaskDef model_task_def;
-    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
-    domi::TaskDef *task_def = model_task_def_ptr->add_task();
-    ge_model->SetModelTaskDef(model_task_def_ptr);
-    ge_model1->SetModelTaskDef(model_task_def_ptr);
-
-    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
-    task_def->set_type(static_cast<uint32_t>(task_type));
-
-    domi::KernelDef *kernel_def = task_def->mutable_kernel();
-    kernel_def->set_block_dim(32);
-    kernel_def->set_args_size(64);
-    kernel_def->set_so_name(so_name);
-    string args(64, '1');
-    uint16_t args_offset[9] = {0};
-    kernel_def->set_args(args.data(), 64);
-    domi::KernelContext *context = kernel_def->mutable_context();
-    context->set_kernel_type(static_cast<uint32_t>(kernel_type));
-    context->set_op_index(1);
-    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
-  }
+  FillModelTaskDef(ge_model, task_type, kernel_type, so_name);
+  FillModelTaskDef(ge_model1, task_type, kernel_type, so_name);
   return ge_root_model;
 }
 }
@@ -310,28 +317,7 @@ TEST_F(UtestModelHelper, SoBinSaveToOmRootModel)
   ge_model->SetGraph(subgraph);
   ge_root_model->subgraph_instance_name_to_model_["graph"] = ge_model;
   ge_model->SetGraph(graph);
-
-  {
-    domi::ModelTaskDef model_task_def;
-    std::shared_ptr<domi::ModelTaskDef> model_task_def_ptr = make_shared<domi::ModelTaskDef>(model_task_def);
-    domi::TaskDef *task_def = model_task_def_ptr->add_task();
-    ge_model->SetModelTaskDef(model_task_def_ptr);
-
-    auto aicore_task = std::unique_ptr<hybrid::AiCoreOpTask>(new(std::nothrow)hybrid::AiCoreOpTask());
-    task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
-    domi::KernelDefWithHandle *kernel_with_handle = task_def->mutable_kernel_with_handle();
-    kernel_with_handle->set_original_kernel_key("");
-    kernel_with_handle->set_node_info("");
-    kernel_with_handle->set_block_dim(32);
-    kernel_with_handle->set_args_size(64);
-    string args(64, '1');
-    kernel_with_handle->set_args(args.data(), 64);
-    domi::KernelContext *context = kernel_with_handle->mutable_context();
-    context->set_op_index(1);
-    context->set_kernel_type(2);    // ccKernelType::TE
-    uint16_t args_offset[9] = {0};
-    context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
-  }
+  FillModelTaskDef(ge_model);
 
   std::string opp_path = __FILE__;
   opp_path = opp_path.substr(0, opp_path.rfind("/") + 1);
@@ -1219,7 +1205,7 @@ TEST_F(UtestModelHelper, SaveToOm_for_SubPkg_Opp) {
   ge_root_model->SetRootGraph(root_graph);
   EXPECT_EQ(ge_root_model->CheckAndSetNeedSoInOM(), SUCCESS);
   EXPECT_EQ(ge_root_model->GetSoInOmFlag(), 0x8000);
-
+  FillModelTaskDef(ge_model);
   std::map<string, string> env_options;
   env_options["ge.host_env_os"] = "linux";
   env_options["ge.host_env_cpu"] = "x86_64";
@@ -1227,6 +1213,7 @@ TEST_F(UtestModelHelper, SaveToOm_for_SubPkg_Opp) {
 
   ModelHelper model_helper;
   (void)model_helper.SaveToOmModel(ge_model, output_file, buffer_data, ge_root_model);
+
   const auto so_bins = model_helper.op_so_store_.GetSoBin();
   EXPECT_EQ(so_bins.size(), 4);
   EXPECT_NE(so_bins[0]->GetSoName().find("libopgraph_math.so"), std::string::npos);

@@ -10,6 +10,7 @@
 # -----------------------------------------------------------------------------------------------------------
 
 set -e
+date +"test begin: %Y-%m-%d %H:%M:%S"
 
 BASEPATH=$(cd "$(dirname $0)/.."; pwd)
 OUTPUT_PATH="${BASEPATH}/output"
@@ -650,6 +651,8 @@ main() {
       bash scripts/test/run_autofuse_test.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
+
+  date +"test end: %Y-%m-%d %H:%M:%S"
 }
 
 main "$@"

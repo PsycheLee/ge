@@ -33,13 +33,11 @@ using namespace ge;
 class JitInferUtilsUT : public testing::Test {
  protected:
   void SetUp() override {
-    gert::LoadDefaultSpaceRegistry();
-    gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     std::map<std::string, std::string> options = {{ge::SOC_VERSION, "Ascend310"}};
     GetThreadLocalContext().SetGlobalOption(options);
   }
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
   }
 };
 

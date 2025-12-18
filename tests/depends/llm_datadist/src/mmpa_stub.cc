@@ -63,7 +63,7 @@ HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
   return HCCL_SUCCESS;
 }
 
-// Ğ´Èë/tmp/hccn.confÎÄ¼ş
+// Ğ´ï¿½ï¿½/tmp/hccn.confï¿½Ä¼ï¿½
 void WriteHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   std::ofstream file(file_path);
@@ -72,7 +72,7 @@ void WriteHccnConfFile() {
     return;
   }
 
-  // Ğ´ÈëÔ¤¶¨ÒåµÄÍøÂçÅäÖÃ
+  // Ğ´ï¿½ï¿½Ô¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
   file << "netmask_0=1.2.3.4\n"
         << "address_0=1.1.1.0\n"
         << "netmask_1=1.2.3.4\n"
@@ -93,7 +93,7 @@ void WriteHccnConfFile() {
   file.close();
 }
 
-// É¾³ı/tmp/hccn.confÎÄ¼ş
+// É¾ï¿½ï¿½/tmp/hccn.confï¿½Ä¼ï¿½
 void RemoveHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   if (std::remove(file_path.c_str()) != 0) {

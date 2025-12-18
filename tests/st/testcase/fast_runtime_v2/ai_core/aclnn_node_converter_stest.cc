@@ -101,11 +101,9 @@ TEST_F(AclnnNodeConverterST, TestHgl) {
   gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
 
   gert::OpImplSpaceRegistryV2Ptr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.op_execute_func = OpExecuteFuncStub;
-  registry_holder->AddTypesToImpl("Add", op_impl_func);
-  space_registry_stub->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_stub->CreateOrGetOpImpl("Add");
+  op_impl_func->op_execute_func = OpExecuteFuncStub;
+
   auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
   global_data.SetSpaceRegistriesV2(*space_registry_array);
@@ -144,14 +142,11 @@ TEST_F(AclnnNodeConverterST, TestHgl2Stages) {
   (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, compile_info_key);
   (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, compile_info_json);
 
-  gert::OpImplSpaceRegistryV2Ptr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-  op_impl_func.op_execute_func = nullptr;
-  op_impl_func.op_execute_prepare_func = OpExecutePrepareStub;
-  op_impl_func.op_execute_launch_func = OpExecuteLaunchStub;
-  registry_holder->AddTypesToImpl("Add", op_impl_func);
-  space_registry_stub->AddRegistry(registry_holder);
+  auto space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  auto op_impl_func = space_registry_stub->CreateOrGetOpImpl("Add");
+  op_impl_func->op_execute_func = nullptr;
+  op_impl_func->op_execute_prepare_func = OpExecutePrepareStub;
+  op_impl_func->op_execute_launch_func = OpExecuteLaunchStub;
   auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
   global_data.SetSpaceRegistriesV2(*space_registry_array);

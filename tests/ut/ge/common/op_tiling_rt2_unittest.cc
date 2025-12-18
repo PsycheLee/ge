@@ -22,7 +22,6 @@
 #include "common/op_tiling/tiling_memcheck.h"
 #include "common/op_tiling/tiling_dfx.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
 #include "exe_graph/runtime/atomic_clean_tiling_context.h"
@@ -118,6 +117,11 @@ ge::graphStatus DummyTilingParse(TilingParseContext *tiling_parse_context) {
   compile_info->tiling_cond = 789;
   return ge::GRAPH_SUCCESS;
 }
+
+UINT32 MemsetTilingParse(gert::KernelContext *kernel_context) {
+  return ge::GRAPH_SUCCESS;
+}
+
 IMPL_OP(ConcatV2).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
 
 IMPL_OP(Batch).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
@@ -154,7 +158,9 @@ ge::graphStatus DummyTilingForDynamicAtomicAddrClean(TilingContext *context) {
   *workspace_size = compile_info->core_num;
   *(workspace_size + 1) = compile_info->ub_size;
   *(workspace_size + 2) = compile_info->workspace_num;
-  *(workspace_size + 3) = workspace_idx[0];
+  if (!workspace_idx.empty()) {
+    *(workspace_size + 3) = workspace_idx[0];
+  }
 
   size_t idx = 0U;
   for (; idx < clean_tensor_num; ++idx) {
@@ -666,9 +672,32 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingDfxInstanceFormatSuccess) {
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreWithAtomicParseAndTilingSuccess) {
+  typedef void* (*CreateCompileInfo)();
+  typedef void (*DeleteCompileInfo)(void *obj);
+  CreateCompileInfo create_compile_info = []() -> void *{
+    auto info = new DynamicAtomicAddrCleanCompileInfo();
+    info->core_num = 8;
+    info->ub_size = 131072;
+    info->workspace_num = 1;
+    info->_workspace_index_list.emplace_back(0);
+    return info;
+  };
+
+  DeleteCompileInfo delete_compile_info = [](void *obj) -> void {
+    if (obj != nullptr) {
+      delete (DynamicAtomicAddrCleanCompileInfo *)obj;
+      obj = nullptr;
+    }
+  };
+
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   // mock dynamic atomic clean tiling func
-  OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
+  auto op_impl_func = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MemSet");
+  op_impl_func->tiling = DummyTilingForDynamicAtomicAddrClean;
+  op_impl_func->tiling_parse = MemsetTilingParse;
+  op_impl_func->compile_info_creator = create_compile_info;
+  op_impl_func->compile_info_deleter = delete_compile_info;
+
   auto graph = ShareGraph::BuildAtomicAicoreGraph();
   auto trans1_node = graph->FindNode("trans1");
   trans1_node->GetOpDesc()->SetWorkspaceBytes({256,1,2}); // simulate trans1 node finished tiling
@@ -696,7 +725,8 @@ TEST_F(RegisterOpTilingRT2UT, AicoreWithAtomicParseAndTilingSuccess) {
 TEST_F(RegisterOpTilingRT2UT, AicoreWithMemsetParseAndTilingSuccess) {
   SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   // mock dynamic atomic clean tiling func
-  OpImplRegistry::GetInstance().CreateOrGetOpImpl("MemSet").tiling = DummyTilingForDynamicAtomicAddrClean;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MemSet")->tiling
+      = DummyTilingForDynamicAtomicAddrClean;
 
   auto graph = ShareGraph::BuildMemSetAicoreGraph();
   auto memset_node = graph->FindNode("memset");

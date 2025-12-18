@@ -20,8 +20,6 @@
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "graph_metadef/register/register.h"
 #include "base/registry/op_impl_space_registry_v2.h"
-#include "base/registry/op_impl_space_registry_v2_impl.h"
-#include "register/op_impl_space_registry.h"
 #include "common/util/error_manager/error_manager.h"
 
 #include <gtest/gtest.h>
@@ -37,7 +35,6 @@
 #include "op_tiling/op_tiling_constants.h"
 #include "register/op_compile_info_base.h"
 #include "op_tiling.h"
-#include "base/registry/op_impl_space_registry_v2_impl.h"
 #include "register/op_check_register.h"
 #include "register/op_check.h"
 #include "register/tilingdata_base.h"
@@ -61,6 +58,7 @@
 #include "common/util/tiling_utils.h"
 #include "hcom/hcom_topo_info.h"
 #include <op_desc_utils_ex.h>
+#include "faker/space_registry_faker.h"
 
 using namespace domi;
 using namespace ge;
@@ -379,22 +377,20 @@ void SupportInfNanWithNullDescInvalidTestCase(const nlohmann::json &input, const
   const char *cmp_info_hash = "";
   uint64_t *elapse = nullptr;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNewWithNullDesc;
-  op_impl_func.tiling_parse = OpTilingParseStubNew;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubNewWithNullDesc;
+  op_impl_func->tiling_parse = OpTilingParseStubNew;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             0);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 REGISTER_OP_TILING_V2(ReluV2, op_tiling_stub_v2);
@@ -1123,24 +1119,21 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok) {
   std::string runinfo(size, 'a');
   const char *cmp_info_hash = "";
   uint64_t *elapse = nullptr;
-
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNew;
-  op_impl_func.tiling_parse = OpTilingParseStubNew;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubNew;
+  op_impl_func->tiling_parse = OpTilingParseStubNew;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size + 1U, elapse),
             1);
   EXPECT_EQ(result, runinfo);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_fail_with_invalid_const_value) {
@@ -1157,23 +1150,20 @@ TEST_F(UtestRegister, new_optiling_py_interface_fail_with_invalid_const_value) {
   const char *cmp_info_hash = "";
   uint64_t *elapse = nullptr;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNew;
-  op_impl_func.tiling_parse = OpTilingParseStubNew;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
-
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubNew;
+  op_impl_func->tiling_parse = OpTilingParseStubNew;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             0);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_fail_with_invalid_attr) {
@@ -1191,22 +1181,20 @@ TEST_F(UtestRegister, new_optiling_py_interface_fail_with_invalid_attr) {
   const char *cmp_info_hash = "";
   uint64_t *elapse = nullptr;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNew;
-  op_impl_func.tiling_parse = OpTilingParseStubNew;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubNew;
+  op_impl_func->tiling_parse = OpTilingParseStubNew;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             0);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_fail_without_params) {
@@ -1234,22 +1222,20 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_float_data) {
 { "name": "op_para_size", "dtype": "int", "value": 50},
 { "name": "group", "dtype": "str", "value": "empty"}])"_json;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubV5;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubV5;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             1);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_sub_format) {
@@ -1272,22 +1258,21 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_sub_format) {
   const nlohmann::json extra_infos = R"([
 { "op_name": "matmul_all_reduce", "rank_size": 1}])"_json;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubV6;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubV6;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
+
   EXPECT_EQ(std::string(DoOpTilingForCompile(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse,
                                extra_infos.dump().c_str())),
             "{\"ret_code\":0}");
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case2) {
@@ -1322,17 +1307,16 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case2) {
   std::string extra_infos = j_wrapped.dump(2);
   std::cout << "Serialized JSON:\n" << extra_infos << "\n\n";
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubV6;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubV6;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
+
   EXPECT_EQ(std::string(DoOpTilingForCompile(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                              attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse,
                                              extra_infos.c_str())),
@@ -1349,7 +1333,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case2) {
   void *notify_handle = nullptr;
   EXPECT_EQ(ge::HcomTopoInfo::Instance().GetGroupNotifyHandle("g0", notify_handle), ge::GRAPH_SUCCESS);
   EXPECT_TRUE(notify_handle == nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case3) {
@@ -1385,17 +1369,16 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case3) {
   std::string extra_infos = j_wrapped.dump(2);
   std::cout << "Serialized JSON:\n" << extra_infos << "\n\n";
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubV6;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubV6;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
+
   EXPECT_EQ(std::string(DoOpTilingForCompile(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                              attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse,
                                              extra_infos.c_str())),
@@ -1412,7 +1395,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case3) {
   void *notify_handle = nullptr;
   EXPECT_EQ(ge::HcomTopoInfo::Instance().GetGroupNotifyHandle("g1", notify_handle), ge::GRAPH_SUCCESS);
   EXPECT_TRUE(notify_handle == nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid) {
@@ -1453,17 +1436,16 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid)
   }
 }])"_json;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubV6;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubV6;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
+
   EXPECT_EQ(std::string(DoOpTilingForCompile(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                              attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse,
                                              invalid_extra_infos.dump().c_str())),
@@ -1471,18 +1453,16 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_extra_info_case_invalid)
   int64_t rank_size_get = -1;
   EXPECT_EQ(ge::HcomTopoInfo::Instance().GetGroupRankSize("g3", rank_size_get), ge::GRAPH_SUCCESS);
   EXPECT_EQ(rank_size_get, 64);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_ok_auto_tiling) {
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = DefaultOptilingStub;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  registry_holder->AddTypesToImpl("DefaultImpl", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DefaultImpl");
+  op_impl_func->tiling = DefaultOptilingStub;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
 
   // expect rt1 tiling not to work
   REGISTER_OP_TILING_V2(AutoTiling, op_tiling_stub_failed);
@@ -1503,18 +1483,17 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_auto_tiling) {
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             1);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, NewOptilingInterface_Ok_WithEmptyTensor) {
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = DefaultOptilingStub;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  registry_holder->AddTypesToImpl("DefaultImpl", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DefaultImpl");
+  op_impl_func->tiling = DefaultOptilingStub;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+
   // expect rt1 tiling not to work
   REGISTER_OP_TILING_V2(AutoTiling, op_tiling_stub_failed);
   const nlohmann::json input = R"([
@@ -1534,18 +1513,17 @@ TEST_F(UtestRegister, NewOptilingInterface_Ok_WithEmptyTensor) {
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             1);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, NewOptilingInterface_Ok_WithNodeName) {
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNewWithName;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  registry_holder->AddTypesToImpl("DefaultImpl", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DefaultImpl");
+  op_impl_func->tiling = OpTilingStubNewWithName;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+
   // expect rt1 tiling not to work
   REGISTER_OP_TILING_V2(AutoTiling, op_tiling_stub_failed);
   const nlohmann::json input = R"([
@@ -1615,18 +1593,17 @@ TEST_F(UtestRegister, NewOptilingInterface_Ok_WithNodeName) {
     EXPECT_TRUE(CheckErrorRetFormat(ret_when_error));
     ReInitErrorManager();
   }
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, NewOptilingInterface_Ok_WithDynamicInput) {
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNewWithDynamicInput;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  registry_holder->AddTypesToImpl("DefaultImpl", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("DefaultImpl");
+  op_impl_func->tiling = OpTilingStubNewWithDynamicInput;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+
   const nlohmann::json input = R"([
   [{
     "shape": [4, 16, 200, 336, 16],
@@ -2514,24 +2491,22 @@ TEST_F(UtestRegister, new_optiling_py_interface_with_null_desc_ok) {
   const char *cmp_info_hash = "";
   uint64_t *elapse = nullptr;
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubNewWithNullDesc;
-  op_impl_func.tiling_parse = OpTilingParseStubNew;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = 50;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubNewWithNullDesc;
+  op_impl_func->tiling_parse = OpTilingParseStubNew;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = 50;
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs_str.c_str(), const_cast<char *>(runinfo.c_str()), size + 1U, elapse),
             1);
 
   EXPECT_EQ(result, runinfo);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, new_optiling_py_interface_const_value_fail_with_different_size) {
@@ -2610,22 +2585,21 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_bf16_data) {
   const nlohmann::json attrs = R"([{"name": "op_para_size", "dtype": "int", "value": 50}])"_json;
 
   const size_t max_tiling_size = 50U;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.tiling = OpTilingStubBf16;
-  op_impl_func.tiling_parse = OpTilingParseStubV5;
-  op_impl_func.compile_info_creator = CreateCompileInfo;
-  op_impl_func.compile_info_deleter = DeleteCompileInfo;
-  op_impl_func.max_tiling_data_size = max_tiling_size;
-  registry_holder->AddTypesToImpl(op_type, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(op_type);
+  op_impl_func->tiling = OpTilingStubBf16;
+  op_impl_func->tiling_parse = OpTilingParseStubV5;
+  op_impl_func->compile_info_creator = CreateCompileInfo;
+  op_impl_func->compile_info_deleter = DeleteCompileInfo;
+  op_impl_func->max_tiling_data_size = max_tiling_size;
+
 
   EXPECT_EQ(TbeOpTilingPyInterface(op_type, cmp_info, cmp_info_hash, input_str.c_str(), output_str.c_str(),
                                    attrs.dump().c_str(), const_cast<char *>(runinfo.c_str()), size, elapse),
             1);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
 TEST_F(UtestRegister, tbe_load_so_and_save_to_registry) {

@@ -59,7 +59,6 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
 #include <hccl/hccl_types.h>
-#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -240,9 +239,13 @@ UINT32 StubTilingParse(gert::KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+struct AddCompileInfo {
+  int64_t a;
+  int64_t b;
+};
+
 void* CompileInfoCreator() {
-  auto tmp =  ge::MakeUnique<char>();
-  return tmp.get();
+  return new AddCompileInfo;
 }
 
 void ConstructOpMasterDeviceSo(const std::string &opp_path, const size_t built_in_num, const size_t cust_num,
@@ -325,16 +328,12 @@ void ConstructTilingSinkGeModel(const std::vector<std::pair<ccKernelType, const 
 
   if (has_args_format) {
     auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    auto &types_to_impl = registry_holder->GetTypesToImpl();
-    gert::OpImplKernelRegistry::OpImplFunctions funcs;
-    funcs.tiling = StubTiling;
-    funcs.tiling_parse = StubTilingParse;
-    funcs.compile_info_creator = CompileInfoCreator;
-    funcs.compile_info_deleter = nullptr;
-    EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-    types_to_impl["Ifa_Test"] = funcs;
-    space_registry->AddRegistry(registry_holder);
+    auto funcs = space_registry->CreateOrGetOpImpl("Ifa_Test");;
+    funcs->tiling = StubTiling;
+    funcs->tiling_parse = StubTilingParse;
+    funcs->compile_info_creator = CompileInfoCreator;
+    funcs->compile_info_deleter = nullptr;
+    EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
   }
 
   for (auto i = 0; i <= 2; ++i) {
@@ -1855,8 +1854,7 @@ UINT32 StubTilingParse1(gert::KernelContext *context) {
 }
 
 void* CompileInfoCreator1() {
-  auto tmp =  ge::MakeUnique<char>();
-  return tmp.get();
+  return new AddCompileInfo;
 }
 
 void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = false) {
@@ -1910,15 +1908,11 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   TensorUtils::SetSize(*op_desc->MutableInputDesc(0), 32);
   TensorUtils::SetSize(*op_desc->MutableInputDesc(1), 32);
   TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 32);
-
-  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()[ADD].tiling = StubTiling1;
-  registry_holder->GetTypesToImpl()[ADD].tiling_parse = StubTilingParse1;
-  registry_holder->GetTypesToImpl()[ADD].compile_info_creator = CompileInfoCreator1;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  ASSERT_FALSE(space_registry == nullptr);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl(ADD);
+  funcs->tiling = StubTiling1;
+  funcs->tiling_parse = StubTilingParse1;
+  funcs->compile_info_creator = CompileInfoCreator1;
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   TBEKernelStore tbe_kernel_store;
@@ -4273,7 +4267,6 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
 }
 
 TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
-  dlog_setlevel(GE_MODULE_NAME,0,0);
   auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
     addrs.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
@@ -4418,19 +4411,14 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     AttrUtils::SetStr(op_desc_2, "_op_aicore_num", "2");
     AttrUtils::SetStr(op_desc_2, "_op_vectorcore_num", "5");
 
-
     gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
     auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    auto &types_to_impl = registry_holder->GetTypesToImpl();
-    gert::OpImplKernelRegistry::OpImplFunctions funcs;
-    funcs.tiling = StubTiling;
-    funcs.tiling_parse = StubTilingParse;
-    funcs.compile_info_creator = CompileInfoCreator;
-    funcs.compile_info_deleter = nullptr;
-    EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-    types_to_impl["node_2"] = funcs;
-    space_registry->AddRegistry(registry_holder);
+    auto funcs = space_registry->CreateOrGetOpImpl("HcomAllReduce");
+    funcs->tiling = StubTiling;
+    funcs->tiling_parse = StubTilingParse;
+    funcs->compile_info_creator = CompileInfoCreator;
+    funcs->compile_info_deleter = nullptr;
+    EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
   }
 
   // 构造super kernel所在的图
@@ -4684,16 +4672,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -4870,16 +4854,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
 
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -5061,16 +5041,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
 
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
@@ -5241,16 +5217,12 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
 
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = nullptr;
-  funcs.tiling_parse = nullptr;
-  funcs.compile_info_creator = nullptr;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(5), GRAPH_SUCCESS);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = nullptr;
+  funcs->tiling_parse = nullptr;
+  funcs->compile_info_creator = nullptr;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));

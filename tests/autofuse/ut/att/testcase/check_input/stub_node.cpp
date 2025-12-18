@@ -54,18 +54,15 @@ ComputeNodeFaker &ComputeNodeFaker::OutputNames(vector<std::string> names) {
 
 void SetSpaceRegistry(int64_t head_num_val) {
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 funcs;
-  funcs.max_tiling_data_size = 100;
-  funcs.host_inputs = 1;
-  funcs.tiling_dependency = 1;
-  funcs.tiling_dependency_placements = 1;
-  funcs.unique_private_attrs.insert("test");
+  auto funcs = space_registry->CreateOrGetOpImpl("Bar");
+  funcs->max_tiling_data_size = 100;
+  funcs->host_inputs = 1;
+  funcs->tiling_dependency = 1;
+  funcs->tiling_dependency_placements = 1;
+  funcs->unique_private_attrs.insert("test");
   ge::AscendString head_num("head_num");
   funcs.private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
   funcs.private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
-  registry_holder->AddTypesToImpl("Bar", funcs);
-  space_registry->AddRegistry(registry_holder);
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 

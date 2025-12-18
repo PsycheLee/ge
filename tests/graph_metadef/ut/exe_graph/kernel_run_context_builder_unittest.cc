@@ -78,8 +78,9 @@ TEST_F(KernelRunContextBuilderUT, BuildContextHolderSuccessWhenOpLossAttrs) {
 }
 
 TEST_F(KernelRunContextBuilderUT, Get2AttrsFromCtx_OpBothHas1IrAttrAnd1PrivateAttr) {
+  SpaceRegistryFaker::SetefaultSpaceRegistryNull();
   IMPL_OP(TestOpWithPrivateAttr1).PrivateAttr("test_private_attr", static_cast<int64_t>(100));
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
   ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("testop1", "TestOpWithPrivateAttr1");
   op_desc->AppendIrAttrName("test_ir_attr");
   ge::AttrUtils::SetInt(op_desc, "test_ir_attr", 10);

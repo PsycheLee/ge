@@ -24,9 +24,9 @@
 #include "graph/operator_reg.h"
 #include "graph/debug/ge_log.h"
 #include "utils/inference_rule.h"
-#include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "graph_metadef/depends/faker/kernel_run_context_faker.h"
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "faker/space_registry_faker.h"
 
 using Json = nlohmann::json;
 using namespace gert;
@@ -250,12 +250,7 @@ class InferenceRuleUtest : public testing::Test {
  protected:
   void SetUp() override {
     // construct op impl registry
-    const auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-    const auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    const auto funcs = gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("RuleInferOp");
-    registry_holder->AddTypesToImpl("RuleInferOp", funcs);
-    space_registry->AddRegistry(registry_holder);
-    DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   }
 
   void TearDown() override {}

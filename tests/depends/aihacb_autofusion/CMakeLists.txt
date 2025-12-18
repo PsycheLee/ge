@@ -94,6 +94,8 @@ target_compile_definitions(aihacb_autofusion_stub PRIVATE
         google=ascend_private
         )
 
+target_compile_options(aihacb_autofusion_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+
 target_include_directories(aihacb_autofusion_stub PRIVATE
         "src/"
         ${AIR_CODE_DIR}/
@@ -129,6 +131,7 @@ target_link_libraries(aihacb_autofusion_stub PRIVATE
         ascend_protobuf
         c_sec
         ascend_protobuf
+        ${AIR_COMMON_LINK_OPTION}
         )
 
 #stub_module(aihacb_autofusion aihacb_autofusion_stub)

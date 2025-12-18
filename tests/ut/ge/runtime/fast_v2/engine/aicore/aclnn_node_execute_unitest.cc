@@ -107,19 +107,16 @@ static void DeleteCompileInfo(void *const obj) {
 class AclnnNodeExeUTest : public testing::Test {
  public:
   void SetUp() override {
-    gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-    op_impl_func.infer_shape = InferShapeForAdd;
-    op_impl_func.tiling = TilingForAdd;
-    op_impl_func.tiling_parse = TilingParseForAdd;
-    op_impl_func.compile_info_creator = CreateCompileInfo;
-    op_impl_func.compile_info_deleter = DeleteCompileInfo;
-    op_impl_func.op_execute_prepare_func = OpExecutePrepareDoNothing;
-    op_impl_func.op_execute_launch_func = OpExecuteLaunchDoNothing;
-    op_impl_func.op_execute_func = nullptr;
     auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    registry_holder->AddTypesToImpl("Add", op_impl_func);
-    space_registry->AddRegistry(registry_holder);
+    auto op_impl_func = space_registry->CreateOrGetOpImpl("Add");
+    op_impl_func->infer_shape = InferShapeForAdd;
+    op_impl_func->tiling = TilingForAdd;
+    op_impl_func->tiling_parse = TilingParseForAdd;
+    op_impl_func->compile_info_creator = CreateCompileInfo;
+    op_impl_func->compile_info_deleter = DeleteCompileInfo;
+    op_impl_func->op_execute_prepare_func = OpExecutePrepareDoNothing;
+    op_impl_func->op_execute_launch_func = OpExecuteLaunchDoNothing;
+    op_impl_func->op_execute_func = nullptr;
     default_space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   }

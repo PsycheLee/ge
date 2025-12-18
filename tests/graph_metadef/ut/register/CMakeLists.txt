@@ -17,6 +17,8 @@ include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos/proto)
 include_directories(${GE_METADEF_DIR})
 include_directories(${GE_METADEF_DIR}/register)
+include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include)
+include_directories(${AIR_CODE_DIR}/inc/framework)
 
 file(GLOB_RECURSE REGISTER_UT_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/register/*.cc" )
 file(GLOB_RECURSE UTILS_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/graph/common/*.cc" )
@@ -64,6 +66,7 @@ target_link_libraries(ut_register
     -Wl,--whole-archive
     rt2_registry_static
     -Wl,--no-whole-archive
+    ge_runtime_stub
 )
 
 target_include_directories(ut_register PRIVATE

@@ -515,12 +515,11 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_1_kernel_success) {
   space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T");
+  op_impl_func->infer_shape = InferShapeTest1;
+  op_impl_func->tiling = TilingTestSuccess;
+  op_impl_func->tiling_parse = TilingParseTEST;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("SQRT_T")->infer_shape = InferShapeTest2;
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";
@@ -577,12 +576,11 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_2_kernel_success) {
   space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T");
+  op_impl_func->infer_shape = InferShapeTest1;
+  op_impl_func->tiling = TilingTestSuccess;
+  op_impl_func->tiling_parse = TilingParseTEST;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("SQRT_T")->infer_shape = InferShapeTest2;
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";
@@ -634,12 +632,11 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_with_optional_success) {
   space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T");
+  op_impl_func->infer_shape = InferShapeTest1;
+  op_impl_func->tiling = TilingTestSuccess;
+  op_impl_func->tiling_parse = TilingParseTEST;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("SQRT_T")->infer_shape = InferShapeTest2;
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";
@@ -801,12 +798,11 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_moe_success) {
   _check_kernel_map.emplace("CONV2D_T", "TilingLegacy");
   _check_kernel_map.emplace("DynamicAtomicAddrClean", "TilingLegacy");
   _check_kernel_map.emplace("CONV2D_T", "FFTSUpdateMixL2Args");
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["DynamicAtomicAddrClean"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["DynamicAtomicAddrClean"].tiling_parse = TilingParseTEST;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T");
+  op_impl_func->tiling = TilingTestSuccess;
+  op_impl_func->tiling_parse = TilingParseTEST;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("DynamicAtomicAddrClean")->tiling = TilingTestSuccess;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("DynamicAtomicAddrClean")->tiling_parse = TilingParseTEST;
   std::vector<JudgeInfo> judge_v;
   TestMixL2SingleLowering(root_model, global_data, judge_v, true, true);
 }
@@ -883,11 +879,11 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success) {
   OpImplSpaceRegistryV2Array space_registry_v2_array;
   space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["IFA_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["IFA_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["IFA_T"].tiling_parse = TilingParseTEST;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_v2_array[0]->CreateOrGetOpImpl("IFA_T");
+  op_impl_func->infer_shape = InferShapeTest1;
+  op_impl_func->tiling = TilingTestSuccess;
+  op_impl_func->tiling_parse = TilingParseTEST;
+
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
   _check_kernel_map.emplace("IFA_T", "TilingLegacy");
@@ -938,11 +934,11 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success1) {
   OpImplSpaceRegistryV2Array space_registry_v2_array;
   space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["IFA_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["IFA_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["IFA_T"].tiling_parse = TilingParseTEST;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry_v2_array[0]->CreateOrGetOpImpl("IFA_T");
+  op_impl_func->infer_shape = InferShapeTest1;
+  op_impl_func->tiling = TilingTestSuccess;
+  op_impl_func->tiling_parse = TilingParseTEST;
+
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
   _check_kernel_map.emplace("IFA_T", "TilingLegacy");

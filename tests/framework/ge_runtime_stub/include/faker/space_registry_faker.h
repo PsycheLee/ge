@@ -45,6 +45,7 @@ class SpaceRegistryFaker {
   static void UpdateOpImplToDefaultSpaceRegistry();
   static void CreateDefaultSpaceRegistry(bool only_main_space = false);
   static void CreateDefaultSpaceRegistryImpl2(bool only_main_space = false);
+  static void CreateDefaultSpaceRegistryImpl();
 
   static void SetefaultSpaceRegistryNull() {
     gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);

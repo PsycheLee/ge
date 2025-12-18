@@ -1005,12 +1005,10 @@ TEST_F(CannProfilerUT, ProfilingForFftsPlusL2Mix) {
   space_registry_v2_array[0] = (*facker.BuildRegistryArray())[0];
   global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  space_registry_v2_array[0]->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->infer_shape = InferShapeTest1;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling = TilingTestSuccess;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("CONV2D_T")->tiling_parse = TilingParseTEST;
+  space_registry_v2_array[0]->CreateOrGetOpImpl("SQRT_T")->infer_shape = InferShapeTest2;
 
   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
     const char_t *name = "__output0";

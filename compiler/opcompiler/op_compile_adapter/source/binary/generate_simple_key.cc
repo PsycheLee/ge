@@ -10,7 +10,6 @@
 #include "graph/ascend_string.h"
 #include "graph/utils/type_utils.h"
 #include "register/op_check.h"
-#include "register/op_impl_space_registry.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 
 #include <registry/op_impl_space_registry_v2.h>

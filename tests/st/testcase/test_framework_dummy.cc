@@ -30,7 +30,6 @@
 #include "platform/platform_infos_def.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 
 using namespace std;
 using namespace ge;
@@ -126,6 +125,11 @@ ge::graphStatus DummyTiling(gert::TilingContext *tiling_context) {
 ge::graphStatus DummyTilingParse(gert::TilingParseContext *tiling_parse_context) {
   return ge::GRAPH_SUCCESS;
 }
+
+UINT32 MemsetTilingParse(gert::KernelContext *kernel_context) {
+  return ge::GRAPH_SUCCESS;
+}
+
 IMPL_OP(ConcatV2).TilingParse<DummyCompileInfo>(DummyTilingParse).Tiling(DummyTiling);
 // 把输入的compile info写入out workspace，用于外部校验vn
 ge::graphStatus DummyTilingForDynamicAtomicAddrClean(gert::TilingContext *context) {
@@ -316,9 +320,32 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessWithCoreNum) {
 }
 
 TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {
-  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+  typedef void* (*CreateCompileInfo)();
+  typedef void (*DeleteCompileInfo)(void *obj);
+  CreateCompileInfo create_compile_info = []() -> void *{
+    auto info = new DynamicAtomicAddrCleanCompileInfo();
+    info->core_num = 8;
+    info->ub_size = 131072;
+    info->workspace_num = 1;
+    info->_workspace_index_list.emplace_back(0);
+    return info;
+  };
+
+  DeleteCompileInfo delete_compile_info = [](void *obj) -> void {
+    if (obj != nullptr) {
+      delete (DynamicAtomicAddrCleanCompileInfo *)obj;
+      obj = nullptr;
+    }
+  };
+
   // mock dynamic atomic clean tiling func
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("trans1").tiling = DummyTilingForDynamicAtomicAddrClean;
+  auto op_impl_func = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MemSet");
+  op_impl_func->tiling = DummyTilingForDynamicAtomicAddrClean;
+  op_impl_func->tiling_parse = MemsetTilingParse;
+  op_impl_func->compile_info_creator = create_compile_info;
+  op_impl_func->compile_info_deleter = delete_compile_info;
+
   auto graph = gert::ShareGraph::BuildAtomicAicoreGraph();
   auto trans1_node = graph->FindNode("trans1");
   trans1_node->GetOpDesc()->SetWorkspaceBytes({256,1,2}); // simulate trans1 node finished tiling
