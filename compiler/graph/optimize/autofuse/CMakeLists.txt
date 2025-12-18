@@ -173,6 +173,7 @@ target_link_options(aihac_codegen PRIVATE
     -rdynamic
     -Wl,-Bsymbolic
     -Wl,--exclude-libs,All
+    $<$<CONFIG:Release>:-s>
 )
 
 target_link_libraries(aihac_codegen PUBLIC
