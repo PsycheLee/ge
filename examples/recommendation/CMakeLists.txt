@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.14)
-project(recomand_network_use)
+project(recomand_network_inference)
 
 if (DEFINED ENV{ASCEND_HOME_PATH})
     set(ASCEND_PATH $ENV{ASCEND_HOME_PATH})
 else ()
-    set(ASCEND_PATH /usr/local/Ascend/ascend-toolkit/latest)
+    set(ASCEND_PATH /usr/local/Ascend/cann)
 endif ()
 
 set(common_compile_options
@@ -13,12 +13,6 @@ set(common_compile_options
 )
 
 message(STATUS "Ascend Toolkit path: ${ASCEND_PATH}")
-
-# 第一个可执行文件
-add_executable(recomand_base src/recomand.cpp)
-
-# 第二个可执行文件
-add_executable(recomand_with_multi_instance_H2D_AIcoreNum src/recomand_high_perf.cpp)
 
 set(ASCEND_INCLUDE_DIRS
         ${CMAKE_SOURCE_DIR}/src
@@ -44,14 +38,14 @@ set(ASCEND_LIBS
 )
 
 # 检查库是否存在
-foreach(LIB ${ASCEND_LIBS})
+foreach (LIB ${ASCEND_LIBS})
     find_library(${LIB}_PATH ${LIB} PATHS ${ASCEND_LIB_DIRS})
-    if(NOT ${LIB}_PATH)
+    if (NOT ${LIB}_PATH)
         message(FATAL_ERROR "Required library not found: ${LIB}")
-    else()
+    else ()
         message(STATUS "Found library: ${LIB} at ${${LIB}_PATH}")
-    endif()
-endforeach()
+    endif ()
+endforeach ()
 
 function(setup_target target_name)
     target_include_directories(${target_name} PRIVATE ${ASCEND_INCLUDE_DIRS})
@@ -60,5 +54,15 @@ function(setup_target target_name)
     target_compile_options(${target_name} PRIVATE ${common_compile_options})
 endfunction()
 
-setup_target(recomand_base)
-setup_target(recomand_with_multi_instance_H2D_AIcoreNum)
+add_library(model_inference SHARED
+        src/model_inference.cpp
+)
+
+setup_target(model_inference)
+
+# 生成可执行文件，并链接上面的共享库
+add_executable(recomand_exec
+        src/recomand_random_input.cpp   # 这里放你的入口文件
+)
+setup_target(recomand_exec)
+target_link_libraries(recomand_exec PRIVATE model_inference)
