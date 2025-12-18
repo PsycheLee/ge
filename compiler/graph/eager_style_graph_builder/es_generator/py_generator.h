@@ -105,7 +105,7 @@ class PyGenerator : public ICodeGenerator {
   static void GenHeader(std::stringstream &ss) {
     ss << R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# -------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
 )" << std::endl;
   }
 
