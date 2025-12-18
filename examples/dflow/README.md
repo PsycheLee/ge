@@ -1,5 +1,8 @@
-| 目录名称                             | 功能描述                                             |
-|----------------------------------| ---------------------------------------------------- |
-| [cpp](./cpp)                     | c++实现的DataFlow样例 |
-| [python](./python)               | python实现的DataFlow样例 |
-| [udf_workspace](./udf_workspace) | DataFlow样例依赖的udf工程 |
+## Dflow样例
+
+本目录提供了DataFlow相关的样例，包括C++和Python两种实现方式：
+
+| 样例                                                      | 样例链接                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| Dflow样例                                                 | [C++样例](cpp/README.md)<br>[Python样例](python/README.md) |
+| Dflow样例依赖的udf工程                                     | [README](udf_workspace/README.md)                            |
