@@ -335,7 +335,7 @@ ge::Status GetOpHeadCost(Expr &head_cost) {
 std::unique_ptr<ApiPerf> GetApiPerf(const std::string &node_type) {
   GELOGD("Begin to get api name for node[%s]", node_type.c_str());
   const auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(node_type);
-  GE_ASSERT_NOTNULL(asc_ir_att_impl);
+  GE_ASSERT_NOTNULL(asc_ir_att_impl, "Get ascir att impl failed, node_type[%s]", node_type.c_str());
   const auto api_perf_name = ge::PtrToPtr<void, ge::char_t>(asc_ir_att_impl->GetApiPerf());
   if (api_perf_name != nullptr) {
     GELOGD("Found api name for node[%s]: [%s]", node_type.c_str(), api_perf_name);

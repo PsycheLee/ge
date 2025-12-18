@@ -39,7 +39,7 @@
 #include "platform_context.h"
 
 #include "backend/backend_spec.h"
-#include "platform/v2/platformv2.h"
+#include "platform_context.h"
 
 using namespace std;
 using namespace testing;

@@ -21,7 +21,7 @@ try:
     from ge.es.graph_builder import GraphBuilder, TensorHolder
     from ge.graph import Graph, Tensor, DumpFormat
     from ge.graph.types import DataType, Format
-    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If, While, phony_3opi_1o, phony_1opi_1o
+    from es_ut_test import phony_1i_1o, Add, Const, phony_1i1dyi_1o, phony_If, While, phony_3opi_1o, phony_1opi_1o, phony_req_attrs
 except Exception as e:
     import traceback
 
@@ -525,6 +525,48 @@ class TestGraphConstruction:
         assert "Data" in node_types
         assert "phony_If" in node_types
         assert "NetOutput" in node_types
+
+    def test_list_attr_graph_construction(self, builder):
+        """测试带有二维数组、字符串数组属性的算子图构建功能 - 使用 phony_req_attrs 算子"""
+        # 创建输入 tensor
+        input_tensor = builder.create_input(index=0)
+        assert input_tensor is not None
+
+        # 使用 es_ut_test 包中的 phony_req_attrs 算子
+        output_tensor = phony_req_attrs(
+            input_tensor,
+            req_data_type=DataType.DT_INT64,
+            req_list_data_type=[DataType.DT_FLOAT, DataType.DT_INT32, DataType.DT_INT64],
+            req_list_list_int=[[0, 1], [2, 3]],
+            req_tensor=Tensor(),
+            req_list_string=["test"]
+        )
+        assert isinstance(output_tensor, TensorHolder)
+
+        # 设置输出
+        builder.set_graph_output(output_tensor, 0)
+
+        # 构建图
+        graph = builder.build_and_reset()
+        assert isinstance(graph, Graph)
+        assert graph.name == "test_graph"
+
+        # 验证图包含节点
+        nodes = graph.get_all_nodes()
+        assert len(nodes) > 0
+
+        # 验证包含预期的节点类型
+        node_types = [node.type for node in nodes]
+        assert "Data" in node_types
+        assert "phony_req_attrs" in node_types
+        assert "NetOutput" in node_types
+        # 验证dump结果
+        assert str(graph).strip() == """graph("test_graph"):
+  %input_0 : [#users=1] = Node[type=Data] (attrs = {index: 0})
+  %phony_req_attrs_0 : [#users=1] = Node[type=phony_req_attrs] (inputs = (%input_0), attrs = {req_data_type: DT_INT64, req_list_data_type: {DT_FLOAT, DT_INT32, DT_INT64}, req_list_list_int: {{0, 1}, {2, 3}}, req_tensor: <empty>, req_list_string: {"test"}})
+
+  return (%phony_req_attrs_0)
+""".strip()
 
 
 def build_while_graph(while_graph_builder: GraphBuilder):

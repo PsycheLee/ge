@@ -16,7 +16,7 @@
 #include "gtest/gtest.h"
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "api_perf_register/v2/perf_param_v2.h"
-#include "ascir/generator/v2/v2_ascir_att_impl.h"
+#include "ascir/generator/v2_ascir_att_impl.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "runtime_stub.h"
 #include "common/platform_context.h"

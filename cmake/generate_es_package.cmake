@@ -247,20 +247,30 @@ exit 1
         message(STATUS "Generated helper script: ${ES_LOCK_SCRIPT}")
     endif ()
 
-    # 0.1. 确保 Python3 可用（用于生成 wheel 包）
-    if (NOT Python3_EXECUTABLE)
-        find_package(Python3 COMPONENTS Interpreter)
-        if (NOT Python3_EXECUTABLE)
-            message(WARNING "Python3 not found, wheel package generation will be skipped")
-            set(SKIP_WHL_GENERATION TRUE)
-        endif ()
-    endif ()
-
     # 1. 解析函数参数
     set(options SKIP_WHL)
     set(oneValueArgs ES_LINKABLE_AND_ALL_TARGET OPP_PROTO_TARGET OUTPUT_PATH EXCLUDE_OPS)
     set(multiValueArgs "")
     cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    # 1.1. 只有 add_es_library_and_whl 调用时才需要检查 Python3
+    if (NOT ARG_SKIP_WHL)
+        if (NOT Python3_EXECUTABLE)
+            find_package(Python3 COMPONENTS Interpreter)
+            if (Python3_EXECUTABLE)
+                message(STATUS "Found Python3: ${Python3_EXECUTABLE}")
+            else ()
+                message(FATAL_ERROR "Python3 is required for wheel package generation, but not found.\n"
+                        "Please choose one of the following options:\n"
+                        "  1. Confirm if python3 is installed (run 'which python3' or 'python3 --version')\n"
+                        "  2. If python3 exists but CMake cannot find it, you can define Python3_EXECUTABLE in your CMakeLists.txt:\n"
+                        "     set(Python3_EXECUTABLE /path/to/python3)\n"
+                        "  3. If you don't need the Python wheel package, you can use 'add_es_library'")
+            endif ()
+        else ()
+            message(STATUS "Using existing Python3: ${Python3_EXECUTABLE}")
+        endif ()
+    endif ()
 
     # 2. 参数校验
     if (NOT ARG_ES_LINKABLE_AND_ALL_TARGET)
@@ -898,12 +908,7 @@ endforeach()
 ")
 
     # 检查是否跳过 wheel 包生成
-    # 如果调用者指定 SKIP_WHL 或 Python3 不可用，则跳过
-    if (ARG_SKIP_WHL OR SKIP_WHL_GENERATION)
-        set(SKIP_WHL_GENERATION TRUE)
-    endif ()
-
-    if (NOT SKIP_WHL_GENERATION)
+    if (NOT ARG_SKIP_WHL)
         add_custom_command(
                 OUTPUT ${WHL_GEN_FLAG}
                 COMMAND ${CMAKE_COMMAND} -E echo "Building Python wheel for package: ${PYTHON_PKG_NAME}"

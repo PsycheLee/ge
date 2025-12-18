@@ -195,6 +195,10 @@ public:
   std::unique_ptr<AttrGroupsBase> Clone() override;
   void SetGuardDfxContextInfo(const std::string &guard_dfx_info) const ;
   void ClearGuardDfxContextInfo() const;
+  void ClearSymbolValueInfo() {
+    symbol_to_value_.clear();
+    value_to_symbol_.clear();
+  }
  private:
   void SimplifySymbolCheckInfo(std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos) const;
   void AppendInitReplacement(const ge::Expression &expr);

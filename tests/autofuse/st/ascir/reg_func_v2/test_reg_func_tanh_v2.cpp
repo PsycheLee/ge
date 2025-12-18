@@ -24,7 +24,6 @@
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 
-#include "../test_util.h"
 namespace ge {
 namespace ascir {
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcVoidTmpSizeV2(const ge::AscNode &node);

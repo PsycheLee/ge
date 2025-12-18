@@ -15751,6 +15751,10 @@ TEST_F(AscBackendPostProcessorTest, Serialize_GetHashedExtraParamBuilder_Ok) {
   auto serialize_str = (*serialize_function)();
   ASSERT_NE(serialize_str, "");
   ASSERT_NE(*hash_str, "");
+
+  // 验证hash_str不包含symbol_to_value和value_to_symbol字段
+  ASSERT_EQ(hash_str->find("symbol_to_value"), std::string::npos);
+  ASSERT_EQ(hash_str->find("value_to_symbol"), std::string::npos);
 }
 
 TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_Equal) {

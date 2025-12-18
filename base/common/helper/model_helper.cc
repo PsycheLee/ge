@@ -421,11 +421,6 @@ Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split, bool is
     ge::PluginManager::GetFileListWithSuffix(path, so_buff, op_so_list);
   } else {
     ge::PluginManager::GetFileListWithSuffix(path, kSoSuffix, op_so_list);
-    // 排序，将"_legacy.so"移到到最后
-    (void)std::stable_partition(op_so_list.begin(), op_so_list.end(), [](const std::string &op_so_name) {
-      return op_so_name.size() < kLegacySoSuffix.size() ||
-             op_so_name.compare((op_so_name.size() - kLegacySoSuffix.size()), kLegacySoSuffix.size(), kLegacySoSuffix) != 0;
-    });
   }
 
   if (is_built_in_path && op_so_list.empty()) {
@@ -1779,10 +1774,11 @@ Status ModelHelper::SetPlatformInfos(const std::string &soc_version, const fe::P
          platform_info.soc_info.l2_size, platform_info.soc_info.memory_size);
 
   platform_infos.SetPlatformResWithLock("SoCInfo", res);
-  if (fe::PlatformInfoManager::GeInstance().UpdatePlatformInfos(soc_version, platform_infos) != 0U) {
-    GELOGE(FAILED, "Update platform infos failed.");
-    return FAILED;
-  }
+
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().UpdatePlatformInfos(soc_version, platform_infos) == 0U, "Update platform infos of GeInstance failed.");
+
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().InitializePlatformInfo() == 0U, "Initialize platform info of Instance failed.");
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().UpdatePlatformInfos(soc_version, platform_infos) == 0U, "Update platform infos of Instance failed.");
 #endif
   return SUCCESS;
 }

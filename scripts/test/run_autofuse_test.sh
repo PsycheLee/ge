@@ -437,7 +437,7 @@ run_codegen_one_e2e_st() {
   v2="v2"
   if [[ $test_name == *"$v2"* ]]; then
     dir_name="${test_name%_e2e_v2}"
-    cp ${BUILD_PATH}/tests/autofuse/st/codegen/e2e_v2/${dir_name}/${test_name}  ${OUTPUT_PATH}
+    cp ${BUILD_PATH}/tests/autofuse/v35/st/codegen/e2e_v2/${dir_name}/${test_name}  ${OUTPUT_PATH}
   else
     dir_name="${test_name%_e2e}"
     cp ${BUILD_PATH}/tests/autofuse/st/codegen/e2e/${dir_name}/${test_name}  ${OUTPUT_PATH}
@@ -450,7 +450,7 @@ run_backend_one_e2e_st() {
   v2="v2"
   if [[ $test_name == *"$v2"* ]]; then
     dir_name="${test_name%_e2e_v2}"
-    cp ${BUILD_PATH}/tests/autofuse/st/backend_e2e_v2/${dir_name}/${test_name}  ${OUTPUT_PATH}
+    cp ${BUILD_PATH}/tests/autofuse/v35/st/backend_e2e_v2/${dir_name}/${test_name}  ${OUTPUT_PATH}
   else
     dir_name="${test_name%_e2e}"
     cp ${BUILD_PATH}/tests/autofuse/st/backend_e2e/${dir_name}/${test_name}  ${OUTPUT_PATH}

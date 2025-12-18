@@ -210,7 +210,7 @@ ge::Status BaseAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &n
 }
 
 ge::Status BaseAlignmentStrategy::StoreAlignmentInferFunc(const ge::AscNodePtr &node) {
-  return DefaultAlignmentInferFunc(node); // TO
+  return DefaultAlignmentInferFunc(node);
 }
 
 ge::Status BaseAlignmentStrategy::SplitAlignmentInferFunc(const ge::AscNodePtr &node) {
@@ -269,7 +269,7 @@ ge::Status BaseAlignmentStrategy::AddRemovePadForTailAxisDiscontinuousLoad(ascir
   bool inserted = false;
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
-    if (!ScheduleUtils::IsLoad(node) || !IsNeedDiscontinuousAligned(node->outputs[0].attr)) {
+    if (!ScheduleUtils::IsLoad(node) || !ScheduleUtils::IsNeedDiscontinuousAligned(node->outputs[0].attr)) {
       continue;
     }
     ge::AscNodePtr remove_pad_node = nullptr;
@@ -304,7 +304,8 @@ ge::Status BaseAlignmentStrategy::CheckIsNoNeedPad(const ge::AscNodePtr &node, g
                ge::SymbolicUtils::ToString(repeat).c_str(), node->GetNamePtr());
         break;
       }
-    } else if (ge::SymbolicUtils::StaticCheckNe(out_attr.strides[distance], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+    } else if (ge::SymbolicUtils::StaticCheckNe(out_attr.strides[distance], ge::sym::kSymbolZero) ==
+               ge::TriBool::kTrue) {
       valid_axis_num++;
     }
   }
@@ -554,10 +555,13 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePt
   GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.strides.size(),
                  "Node [%s] output tensor axis and strides size mismatch.", node->GetNamePtr());
 
-  ascir::SizeExpr size_product = ge::sym::kSymbolOne;
-  std::vector<ascir::SizeExpr> vectorized_strides;
   const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
   GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
+  const uint32_t align_factor = align_width_ / static_cast<uint32_t>(dtype_size);
+
+  ascir::SizeExpr size_product = ge::sym::kSymbolOne;
+  std::vector<ascir::SizeExpr> vectorized_strides;
+  vectorized_strides.reserve(output_vec_axis.size());
   for (auto axis_it = output_vec_axis.rbegin(); axis_it != output_vec_axis.rend(); ++axis_it) {
     const auto axis = *axis_it;
     auto axis_tensor_iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), axis);
@@ -568,28 +572,24 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePt
     const auto &stride = output_attr.strides[axis_index];
     const auto &repeat = output_attr.repeats[axis_index];
 
-    ascir::SizeExpr current_stride;
-    if (axis_it == output_vec_axis.rbegin() && align_type == AlignmentType::kDiscontinuous) {
-      auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, align_width_ / dtype_size);
-      // 尾轴且非连续, 尾轴stride对齐到32B
-      if (ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero)) {
-        current_stride = ge::sym::kSymbolZero;
-      } else {
+    ascir::SizeExpr current_stride = ge::sym::kSymbolZero;
+    const bool is_last_axis = (axis_it == output_vec_axis.rbegin());
+    const bool is_zero_stride =
+        ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero) || ascgen_utils::ExpressEq(repeat, ge::sym::kSymbolOne);
+    if (is_last_axis && align_type == AlignmentType::kDiscontinuous) {
+      // 尾轴非连续
+      auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, align_factor);
+      if (!is_zero_stride) {
         current_stride = aligned_stride;
       }
       size_product = aligned_stride * repeat;
     } else {
-      if (ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero) || ascgen_utils::ExpressEq(repeat, ge::sym::kSymbolOne)) {
-        current_stride = ge::sym::kSymbolZero;
-      } else {
+      if (!is_zero_stride) {
         current_stride = size_product;
       }
-
-      if (axis_it == output_vec_axis.rbegin() && align_type == AlignmentType::kAligned) {
-        // 尾轴且需要对齐：对齐repeat后更新size_product
-        size_product = size_product * ge::sym::Align(repeat, align_width_ / dtype_size);
-      } else if (!ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero)) {
-        // 非尾轴或不需要对齐
+      if (is_last_axis && align_type == AlignmentType::kAligned) {
+        size_product = size_product * ge::sym::Align(repeat, align_factor);
+      } else if (!is_zero_stride) {
         size_product = size_product * repeat;
       }
     }

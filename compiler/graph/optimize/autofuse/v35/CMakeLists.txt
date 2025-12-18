@@ -1,0 +1,4 @@
+add_subdirectory(ascendc/api_regbase)
+add_subdirectory(ascir)
+add_subdirectory(codegen)
+add_subdirectory(optimize)

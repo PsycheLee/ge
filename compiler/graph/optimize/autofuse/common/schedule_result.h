@@ -23,6 +23,7 @@ namespace ascir {
 struct ScheduleGroup {
   std::vector<ge::AscGraph> impl_graphs;
   std::map<std::string, std::string> graph_name_to_score_funcs;
+  bool double_buffer{false};
 };
 
 enum class CubeTemplateType : int32_t {

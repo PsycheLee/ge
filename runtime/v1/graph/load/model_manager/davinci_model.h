@@ -1085,6 +1085,16 @@ class DavinciModel {
   /// @return Status
   Status PreProcessFileConstants(const ComputeGraphPtr &compute_graph, const ModelParam &param);
 
+ private:
+  Status SetExternalPath(const ComputeGraphPtr &compute_graph);
+  Status InitVarResourceIfNeeded(const ModelParam &param, bool &var_resource_inited);
+  Status ProcessFileConstantNode(const NodePtr &node, const ModelParam &param, bool &var_resource_inited,
+                                 bool &is_weight_combined, std::string &combined_weight_file,
+                                 std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size);
+  Status HandleCombinedWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
+                               const std::string &combined_weight_file);
+  Status HandleIndividualWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size);
+
   /// @ingroup ge
   /// @brief First, retrieve the external weight file name from the FileConstant node.
   /// Then, use this file name to check if the user has set a corresponding device address.
@@ -1404,6 +1414,9 @@ class DavinciModel {
 
   // user set FileConstant device memory, key is file name
   std::map<std::string, FileConstantMem> file_constant_user_device_mems_;
+
+  bool is_external_weight_combined_{false};
+  uintptr_t external_weight_combined_mem_addr_{0U};
 
   uint32_t version_{0U};
   GeModelPtr ge_model_;  // release after DavinciModel::Init

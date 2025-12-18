@@ -20,7 +20,7 @@
 #include "common/platform_context.h"
 #include "api_perf_register/v2/ascir_api_perf_v2.h"
 #include "api_perf_register/v2/perf_param_v2.h"
-#include "../ascir/generator/v2/v2_ascir_att_impl.h"
+#include "ascir/generator/v2_ascir_att_impl.h"
 
 using namespace att;
 using namespace ge::sym;

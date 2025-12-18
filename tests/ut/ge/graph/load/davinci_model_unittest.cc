@@ -1600,7 +1600,7 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Op_OK) {
   model.session_id_ = 2;
   model.runtime_param_.mem_size = 51200;
   model.weights_mem_base_ = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
-  model.file_constant_weight_dir_ = "./weight/";
+  model.file_constant_weight_dir_ = "./";
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
 
   OpDescPtr op_desc = CreateOpDesc("FileConstant", FILECONSTANT);
@@ -1614,11 +1614,21 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Op_OK) {
   op_desc->AddOutputDesc(tensor_desc);
   op_desc->SetOutputOffset({0});
   graph->AddNode(op_desc);
+
+  std::unique_ptr<float[]> float_buf(new float[512 / sizeof(float)]);
+  std::string file_name = "tmp_weight_file.bin";
+  std::ofstream out1(file_name, std::ios::binary);
+  EXPECT_TRUE(out1.is_open());
+  out1.write((char *)float_buf.get(), 512);
+  out1.close();
+
+  model.file_id_and_path_map_.insert(std::pair<std::string, std::string>("file", "tmp_weight_file.bin"));
   auto status = model.PreProcessFileConstants(graph, default_parm);
   EXPECT_EQ(status, SUCCESS);
   ASSERT_NE(model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(0)),
             model.runtime_param_.fileconstant_addr_mapping.end());
   free(reinterpret_cast<void*>(model.weights_mem_base_));
+  (void)remove("tmp_weight_file.bin");
 }
 
 TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_UserDeviceMem) {
@@ -1635,7 +1645,7 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_UserDeviceMem) {
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
 
   OpDescPtr op_desc = CreateOpDesc("FileConstant", FILECONSTANT);
-  AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, "/home/weight_2132345.bin");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, "./weight_2132345.bin");
   std::vector<int64_t> shape = {2,2,2,2};
 
   EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_INT32));
@@ -1647,9 +1657,17 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_UserDeviceMem) {
   op_desc->SetOutputOffset({0});
   graph->AddNode(op_desc);
 
+  std::unique_ptr<float[]> float_buf(new float[512 / sizeof(float)]);
+  std::string file_name = "weight_2132345.bin";
+  std::ofstream out1(file_name, std::ios::binary);
+  EXPECT_TRUE(out1.is_open());
+  out1.write((char *)float_buf.get(), 512);
+  out1.close();
+
   auto status = model.PreProcessFileConstants(graph, default_parm);
   EXPECT_EQ(status, SUCCESS);
   model.FreeFileConstantMem();
+  (void)remove("weight_2132345.bin");
 
   model.SetFileConstantUserDeviceMem({file_conststant_mem});
   status = model.PreProcessFileConstants(graph, default_parm);
@@ -1693,6 +1711,125 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Failed_UserDeviceMemSizeInvali
   free(reinterpret_cast<void*>(model.weights_mem_base_));
 }
 
+TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_WeightCombined) {
+  DavinciModel model(0, g_local_call_back);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.session_id_ = 2;
+  model.runtime_param_.mem_size = 51200;
+  model.weights_mem_base_ = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
+  model.file_constant_weight_dir_ = "./";
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  OpDescPtr op_desc = CreateOpDesc("FileConstant0", FILECONSTANT);
+  std::vector<int64_t> shape = {2,2,2,2};
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_OFFSET, 0));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_LOCATION, "weight_combined_2132345.bin"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_LENGTH, 768));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "shape", shape));
+  GeTensorDesc tensor_desc(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc, 768);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->SetOutputOffset({0});
+
+  OpDescPtr op_desc1 = CreateOpDesc("FileConstant1", FILECONSTANT);
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc1, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc1, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc1, ATTR_NAME_OFFSET, 1024));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc1, ATTR_NAME_LOCATION, "weight_combined_2132345.bin"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc1, ATTR_NAME_LENGTH, 1024));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc1, "shape", shape));
+  GeTensorDesc tensor_desc1(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc1, 1024);
+  op_desc1->AddOutputDesc(tensor_desc1);
+  op_desc1->SetOutputOffset({1});
+  graph->AddNode(op_desc);
+  graph->AddNode(op_desc1);
+
+  std::unique_ptr<float[]> float_buf(new float[2048 / sizeof(float)]);
+  std::string file_name = "weight_combined_2132345.bin";
+  std::ofstream out1(file_name, std::ios::binary);
+  EXPECT_TRUE(out1.is_open());
+  out1.write((char *)float_buf.get(), 2048);
+  out1.close();
+
+  auto status = model.PreProcessFileConstants(graph, default_parm);
+  EXPECT_EQ(status, SUCCESS);
+  ASSERT_NE(model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(0)),
+            model.runtime_param_.fileconstant_addr_mapping.end());
+  ASSERT_NE(model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(1)),
+            model.runtime_param_.fileconstant_addr_mapping.end());
+  free(reinterpret_cast<void*>(model.weights_mem_base_));
+  (void)remove("weight_combined_2132345.bin");
+}
+
+TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_IndividualWeights) {
+  DavinciModel model(0, g_local_call_back);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.session_id_ = 2;
+  model.runtime_param_.mem_size = 51200;
+  model.weights_mem_base_ = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
+  model.file_constant_weight_dir_ = "./";
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  OpDescPtr op_desc = CreateOpDesc("FileConstant0", FILECONSTANT);
+  std::vector<int64_t> shape = {2,2,2,2};
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_OFFSET, 0));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_LOCATION, "weight_combined_1.bin"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_LENGTH, 768));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "shape", shape));
+  GeTensorDesc tensor_desc(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc, 768);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->SetOutputOffset({0});
+
+  OpDescPtr op_desc1 = CreateOpDesc("FileConstant1", FILECONSTANT);
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc1, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc1, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc1, ATTR_NAME_OFFSET, 1024));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc1, ATTR_NAME_LOCATION, "weight_combined_2.bin"));
+  EXPECT_TRUE(AttrUtils::SetInt(op_desc1, ATTR_NAME_LENGTH, 1024));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc1, "shape", shape));
+  GeTensorDesc tensor_desc1(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc1, 1024);
+  op_desc1->AddOutputDesc(tensor_desc1);
+  op_desc1->SetOutputOffset({1});
+  graph->AddNode(op_desc);
+  graph->AddNode(op_desc1);
+
+  std::unique_ptr<float[]> float_buf(new float[1024 / sizeof(float)]);
+  std::string file_name = "weight_combined_1.bin";
+  std::ofstream out1(file_name, std::ios::binary);
+  EXPECT_TRUE(out1.is_open());
+  out1.write((char *)float_buf.get(), 1024);
+  out1.close();
+
+  file_name = "weight_combined_2.bin";
+  std::ofstream out2(file_name, std::ios::binary);
+  EXPECT_TRUE(out2.is_open());
+  out2.write((char *)float_buf.get(), 1024);
+  out2.close();
+
+  auto status = model.PreProcessFileConstants(graph, default_parm);
+  EXPECT_EQ(status, SUCCESS);
+  ASSERT_NE(model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(0)),
+            model.runtime_param_.fileconstant_addr_mapping.end());
+  ASSERT_NE(model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(1)),
+            model.runtime_param_.fileconstant_addr_mapping.end());
+  free(reinterpret_cast<void*>(model.weights_mem_base_));
+  (void)remove("weight_combined_1.bin");
+  (void)remove("weight_combined_2.bin");
+}
+
 TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Op_Memory_Allocation_Failed) {
   DavinciModel model(0, g_local_call_back);
   model.ge_model_ = MakeShared<GeModel>();
@@ -1711,6 +1848,15 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Op_Memory_Allocation_Failed) {
   op_desc->AddOutputDesc(tensor_desc);
   op_desc->SetOutputOffset({1});
   graph->AddNode(op_desc);
+
+  std::unique_ptr<float[]> float_buf(new float[512 / sizeof(float)]);
+  std::string file_name = "tmp_weight_file.bin";
+  std::ofstream out1(file_name, std::ios::binary);
+  EXPECT_TRUE(out1.is_open());
+  out1.write((char *)float_buf.get(), 512);
+  out1.close();
+
+  model.file_id_and_path_map_.insert(std::pair<std::string, std::string>("file", "tmp_weight_file.bin"));
   g_runtime_stub_mock = "rtMalloc";
   auto status = model.PreProcessFileConstants(graph, default_parm);
   EXPECT_EQ(status, ACL_ERROR_GE_MEMORY_ALLOCATION);

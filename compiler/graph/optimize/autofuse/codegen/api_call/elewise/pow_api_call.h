@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 #ifndef __AUTOFUSE_POW_API_CALL_H__
 #define __AUTOFUSE_POW_API_CALL_H__
-#include "../codegen_kernel.h"
+#include "codegen_kernel.h"
 
 namespace codegen {
 class PowApiCall : public ApiCall {

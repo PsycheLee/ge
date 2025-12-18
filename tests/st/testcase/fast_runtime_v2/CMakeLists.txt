@@ -79,8 +79,8 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         st_stubs
         eager_graph_builder_lib
         -Wl,--whole-archive
-        gert_op_impl_static
         rt2_registry_static
+        gert_op_impl_static
         ge_runtime_stub
         -Wl,--no-whole-archive
       )
