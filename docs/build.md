@@ -14,7 +14,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
    - GCC >= 7.5.0，最高不超过gcc10 （建议7.5.0）
 
-   - Python3 >= 3.7.5
+   - Python3 >= 3.9.x
 
      除了CANN开发套件包需要的Python依赖外，还需要额外安装coverage，并将Python3的bin路径添加到PATH环境变量中，命令示例如下：
 
@@ -116,7 +116,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 ```bash
 bash build.sh --pkg --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
 ```
-  - --pkg：表示编译子包。
+  - --pkg（必选）：表示编译子包。
   - --pkg_type（可选）：表示子包类型，取值包括`ge_compiler`、`ge_executor`与`dflow`，不同编译参数编译不同子包，不设置则同时编译三种子包。
   - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置；如果目录下不存在对应的三方库，首次编译时会下载并编译到该目录，后续编译指定该目录时可以节省三方库的下载和编译时间。
 
