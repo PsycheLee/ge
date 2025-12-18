@@ -65,7 +65,7 @@ if [ -d "${library_path}" ]; then
 fi
 
 custom_path_file="$INSTALL_DIR/../conf/path.cfg"
-common_interface="$INSTALL_DIR/script/common_interface.bash"
+common_interface="$INSTALL_DIR/script/common_interface.sh"
 owner=$(stat -c %U "$curfile")
 if [ $(id -u) -ne 0 ] && [ "$owner" != "$(whoami)" ] && [ -f "$custom_path_file" ] && [ -f "$common_interface" ]; then
     . "$common_interface"

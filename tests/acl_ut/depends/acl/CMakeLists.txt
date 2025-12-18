@@ -28,6 +28,8 @@ target_include_directories(acl_stub PRIVATE
     ${BASE_DIR}/inc/graph_metadef/external
     ${BASE_DIR}/inc/external
     ${BASE_DIR}/inc/framework
+    ${BASE_DIR}/api/acl/include_other_module
+    ${BASE_DIR}/api/acl/include_other_module/acl
     ${BASE_DIR}/tests/acl_ut/depends
     ${BASE_DIR}/api/acl/include_other_module/acl
     ${BASE_DIR}/api/acl/include_other_module
