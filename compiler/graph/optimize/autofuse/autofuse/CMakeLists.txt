@@ -41,6 +41,10 @@ target_compile_options(aihac_autofusion PRIVATE
         -Wfloat-equal
 )
 
+target_link_options(aihac_autofusion PRIVATE
+        $<$<CONFIG:Release>:-s>
+)
+
 if (ENABLE_OPEN_SRC)
         target_link_libraries(aihac_autofusion PUBLIC
                graph
