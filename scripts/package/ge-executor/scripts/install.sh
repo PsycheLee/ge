@@ -1339,6 +1339,7 @@ if [ "x$version_installed" != "x" -a "$version_installed" != "none" ] || [ -f "$
         save_user_files_to_log "$(dirname $default_dir)/fwkacllib"
         exit_uninstall_log 0
     # 升级场景
+    elif [ "$upgrade" = "y" ]; then
         unchattr_files
         uninstall_run "uninstall" "n" "n"
         save_user_files_to_log "$default_dir"
