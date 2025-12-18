@@ -1262,7 +1262,7 @@ except RuntimeError:
     esb_generated_lib = get_generated_lib("libut_test.so")
 
 # 定义 phony_opt_attrs 函数原型
-esb_generated_lib.Esphony_opt_attrs.argtypes = [EsCTensorHolderPtr, ctypes.c_int, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64, ctypes.POINTER(ctypes.POINTER(ctypes.c_int64)), ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), EsCTensorPtr, ctypes.POINTER(ctypes.c_char_p), ctypes.c_int64]
+esb_generated_lib.Esphony_opt_attrs.argtypes = [EsCTensorHolderPtr, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int64, ctypes.POINTER(ctypes.POINTER(ctypes.c_int64)), ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), EsCTensorPtr, ctypes.POINTER(ctypes.c_char_p), ctypes.c_int64]
 esb_generated_lib.Esphony_opt_attrs.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
@@ -1294,7 +1294,7 @@ def phony_opt_attrs(x: TensorHolder, *, opt_data_type: DataType = DataType.DT_IN
     _inner_num_opt_list_list_int = (ctypes.c_int64 * len(opt_list_list_int))(*[len(inner_list) for inner_list in opt_list_list_int])
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_opt_attrs(x._handle, ctypes.c_int(opt_data_type.value), (ctypes.c_int64 * len(opt_list_data_type))(*opt_list_data_type), len(opt_list_data_type), _pp_opt_list_list_int, len(opt_list_list_int), _inner_num_opt_list_list_int, opt_tensor._handle, _c_opt_list_string, len(opt_list_string))
+    _result = esb_generated_lib.Esphony_opt_attrs(x._handle, ctypes.c_int(opt_data_type.value), (ctypes.c_int * len(opt_list_data_type))(*[dt.value for dt in opt_list_data_type]), len(opt_list_data_type), _pp_opt_list_list_int, len(opt_list_list_int), _inner_num_opt_list_list_int, opt_tensor._handle, _c_opt_list_string, len(opt_list_string))
 
     # 创建新的Python包装对象
     _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
@@ -1351,7 +1351,7 @@ except RuntimeError:
     esb_generated_lib = get_generated_lib("libut_test.so")
 
 # 定义 phony_req_attrs 函数原型
-esb_generated_lib.Esphony_req_attrs.argtypes = [EsCTensorHolderPtr, ctypes.c_int, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64, ctypes.POINTER(ctypes.POINTER(ctypes.c_int64)), ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), EsCTensorPtr, ctypes.POINTER(ctypes.c_char_p), ctypes.c_int64]
+esb_generated_lib.Esphony_req_attrs.argtypes = [EsCTensorHolderPtr, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int64, ctypes.POINTER(ctypes.POINTER(ctypes.c_int64)), ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), EsCTensorPtr, ctypes.POINTER(ctypes.c_char_p), ctypes.c_int64]
 esb_generated_lib.Esphony_req_attrs.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
@@ -1383,7 +1383,7 @@ def phony_req_attrs(x: TensorHolder, *, req_data_type: DataType, req_list_data_t
     _inner_num_req_list_list_int = (ctypes.c_int64 * len(req_list_list_int))(*[len(inner_list) for inner_list in req_list_list_int])
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_req_attrs(x._handle, ctypes.c_int(req_data_type.value), (ctypes.c_int64 * len(req_list_data_type))(*req_list_data_type), len(req_list_data_type), _pp_req_list_list_int, len(req_list_list_int), _inner_num_req_list_list_int, req_tensor._handle, _c_req_list_string, len(req_list_string))
+    _result = esb_generated_lib.Esphony_req_attrs(x._handle, ctypes.c_int(req_data_type.value), (ctypes.c_int * len(req_list_data_type))(*[dt.value for dt in req_list_data_type]), len(req_list_data_type), _pp_req_list_list_int, len(req_list_list_int), _inner_num_req_list_list_int, req_tensor._handle, _c_req_list_string, len(req_list_string))
 
     # 创建新的Python包装对象
     _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
