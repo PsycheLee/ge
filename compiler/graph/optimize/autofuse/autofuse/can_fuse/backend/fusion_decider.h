@@ -39,6 +39,7 @@ class FusionDecider {
   virtual NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
     (void)node1;
     (void)node2;
+    (void)counter;
     return nullptr;
   }
 };

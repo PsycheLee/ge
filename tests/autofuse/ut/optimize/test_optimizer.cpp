@@ -29,6 +29,7 @@
 #include "codegen.h"
 #include "autofuse/utils/autofuse_attrs.h"
 #include "task_generator/transpose_schedule_case_generator.h"
+#include "task_generator/reduce_schedule_case_generator.h"
 #include "ascgraph_info_complete.h"
 #include "schedule_result.h"
 #include "attribute_group/attr_group_shape_env.h"
@@ -2056,6 +2057,10 @@ TEST_F(TestOptimizer, ReduceTaskGenerate) {
     }
   }
   EXPECT_EQ(ir_idx, 1);
+  optimize::ReducePartitionCaseGenerator generator;
+  std::vector<ge::AscGraph> graphs;
+  std::vector<std::string> score_functions;
+  EXPECT_EQ(generator.Generate(graph, graphs, score_functions), 0);
 }
 
 TEST_F(TestOptimizer, MergeAxesElewiseOnly) {

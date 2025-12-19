@@ -2366,6 +2366,8 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp6_Infer
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2469,6 +2471,8 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp7_Infer
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2556,6 +2560,8 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp8_Infer
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2673,6 +2679,8 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp8New_In
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2791,6 +2799,8 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp9_Infer
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2929,6 +2939,8 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp9New_In
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };

@@ -62,7 +62,7 @@ int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
   return ge::SUCCESS;
 }
 
-bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group, bool  is_ge_call) {
+bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group, bool is_ge_call) {
   merged_group = lhs;
   AxisGroup new_rhs = rhs;
   auto ret = TilingGroup::MergeAxesGroup(merged_group, new_rhs, true, is_ge_call);
