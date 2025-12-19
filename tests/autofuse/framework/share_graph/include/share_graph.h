@@ -71,6 +71,8 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadWhereReduceStoreFusedGraph(size_t dims_size, bool x2_scalar, bool x3_scalar);
   static ge::ComputeGraphPtr LoadCompareStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadCompareCastSumStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadMatmulElewiseBrcFusedGraph();
+  static ge::ComputeGraphPtr LoadMatmulCompareScalarFusedGraph();
 };
 }  // namespace ascir
 #endif

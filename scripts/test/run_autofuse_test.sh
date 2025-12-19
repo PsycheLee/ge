@@ -672,7 +672,9 @@ build_backend() {
                       load_tanh_store_test_e2e_v2 \
                       load_compare_store_test_e2e_v2 \
                       load_compare_cast_sum_store_test_e2e_v2 \
-                      scalar_div_inf_test_e2e_v2"
+                      scalar_div_inf_test_e2e_v2 \
+                      matmul_elemwise_brc_test_e2e_v2 \
+                      matmul_compare_scalar_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]

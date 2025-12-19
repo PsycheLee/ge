@@ -190,6 +190,7 @@ namespace ascgen_utils {
   ge::Status GetMutmulOutputTypeSize(const ascir::NodeView &node, uint32_t &length);
   ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num);
   ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result);
+  bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type);
 }  // namespace ascgen_utils
 
 #endif

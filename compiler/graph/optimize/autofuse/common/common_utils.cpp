@@ -802,7 +802,6 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
     for (auto &scheduled_result : scheduled_results) {
       scheduled_result.cube_type = ascir::CubeTemplateType::kDefault;
       for (auto &group : scheduled_result.schedule_groups) {
-        GE_ASSERT(group.impl_graphs.size() == 1U);
         auto new_graph_name = group.impl_graphs[0].GetName() + "_for_matmul";
         ge::AscGraph att_graph(new_graph_name.c_str());
         att_graph.CopyFrom(group.impl_graphs[0]);
@@ -813,5 +812,12 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
     }
   }
   return ge::GRAPH_SUCCESS;
+}
+
+bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type) {
+  if ((!ascgen_utils::IsCubeType(impl_graph)) && (cv_fusion_type == ascir::CubeTemplateType::kUBFuse)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace ascgen_utils
