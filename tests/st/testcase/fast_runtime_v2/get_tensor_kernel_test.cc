@@ -149,7 +149,9 @@ IMPL_OP(FakeShapeRangeNode).InferShape(InferShapeForFakeNode)
 }
 
 class Runtime2GetTensorKernelSystemTest : public bg::BgTest {
-  void SetUp() {}
+  void SetUp() {
+    SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  }
 };
 
 /**

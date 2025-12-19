@@ -49,7 +49,6 @@
 #include "kernel/memory/ffts_mem_allocator.h"
 #include "graph_tuner/rt2_src/graph_tunner_rt2_stub.h"
 #include "faker/space_registry_faker.h"
-#include "register/opp_so_manager.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "runtime/subscriber/global_dumper.h"

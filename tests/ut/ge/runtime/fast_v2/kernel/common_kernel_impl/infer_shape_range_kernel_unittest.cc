@@ -13,7 +13,6 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/infer_shape_range_context.h"
 #include "register/op_impl_registry.h"
 #include "mmpa/mmpa_api.h"
@@ -43,20 +42,18 @@ UINT32 StubInfershapeRange(InferShapeRangeContext *context){
 TEST_F(InferShapeRangeKernelTest, FindInferShapeRangeFunc_Success) {
   auto run_context = BuildKernelRunContext(2, 3);
   const char *node_type = "stub_infer_shape_range";
-  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).infer_shape_range = StubInfershapeRange;
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  types_to_impl[node_type].infer_shape_range =
-      OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).infer_shape_range;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(node_type)->infer_shape_range
+      = StubInfershapeRange;
   auto space_registry = std::make_shared<OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  space_registry->AddRegistry(registry_holder);
+  space_registry->CreateOrGetOpImpl(node_type)->infer_shape_range = StubInfershapeRange;
 
   run_context.value_holder[0].Set(const_cast<char *>(node_type), nullptr);
   run_context.value_holder[1].Set(space_registry.get(), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("FindInferShapeRangeFunc")->run_func(run_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(run_context.value_holder[2].GetValue<void *>(), reinterpret_cast<void*>(StubInfershapeRange));
-  OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).infer_shape_range = nullptr;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(node_type)->infer_shape_range
+      = nullptr;
 }
 
 TEST_F(InferShapeRangeKernelTest, FindInferShapeRangeFunc_InputEmptyFailed) {

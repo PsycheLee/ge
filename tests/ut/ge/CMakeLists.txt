@@ -1896,10 +1896,16 @@ target_include_directories(ut_libge_symbol_infer_utest PRIVATE
         ${METADEF_DIR}/register
 )
 
+target_link_options(ut_libge_symbol_infer_utest PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
+
 target_link_libraries(ut_libge_symbol_infer_utest
         intf_pub
         -Wl,--whole-archive
-        gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
+        rt2_registry_static
+        ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
         -Wl,--no-whole-archive
         ge_runtime_stub st_stubs GTest::gtest_main GTest::gmock_main -lrt -ldl -lgcov
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
@@ -1938,6 +1944,11 @@ target_link_libraries(ut_libge_common_utest
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
+
+target_link_options(ut_libge_common_utest PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
 
 # libge_others_utest
 add_executable(ut_libge_others_utest
@@ -2090,6 +2101,11 @@ target_link_libraries(ut_libge_distinct_load_utest
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
+
+target_link_options(ut_libge_distinct_load_utest PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
 
 # helper ut
 add_executable(ut_libge_helper_utest
@@ -2255,7 +2271,8 @@ add_executable(ut_jit_execution
         ${JIT_EXECUTION_SRC_FILES}
         ${JIT_EXECUTION_TEST_FILES}
         ${JIT_EXECUTION_UTIL_SRC_FILES}
-)
+        "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
+        )
 
 target_compile_options(ut_jit_execution PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         -Werror=format
@@ -2283,11 +2300,18 @@ target_link_libraries(ut_jit_execution
         -Wl,--whole-archive
         ge_common_base
         ge_graph_dsl
-        eager_graph_builder ge_davinci_model gert gert_op_impl ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format ge_ut_common
+        rt2_registry_static
+        eager_graph_builder ge_davinci_model gert ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format
         -Wl,--no-whole-archive
-        ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        ge_ut_common
+        ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main -lrt -ldl -lgcov
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
+
+target_link_options(ut_jit_execution PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
 
 add_executable(ut_eager_style_builder
         ${ES_GRAPH_BUILDER_TEST_SRCS}

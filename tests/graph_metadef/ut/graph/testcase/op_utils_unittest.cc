@@ -23,9 +23,10 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_reg.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_space_registry.h"
 #include "register/op_impl_kernel_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/infer_format_context.h"
+#include "faker/space_registry_faker.h"
 
 namespace ge {
 class UtestOpDescUtilsEx : public testing::Test {
@@ -120,13 +121,12 @@ TEST_F(UtestOpDescUtilsEx, CallInferFormatFunc_v2_success) {
     return GRAPH_SUCCESS;
   };
   IMPL_OP(FixInfer_OutputIsFix).InferFormat(infer_format_func_v2);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
-  op_impl_func.infer_format_func = infer_format_func_v2;
-  registry_holder->AddTypesToImpl("FixInfer_OutputIsFix", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("FixInfer_OutputIsFix");
+  op_impl_func->infer_format_func = infer_format_func_v2;
 
   EXPECT_EQ(OpDescUtilsEx::CallInferFormatFunc(op_desc, op), GRAPH_SUCCESS);
   const auto &output_0 = op_desc->GetOutputDesc(0U);

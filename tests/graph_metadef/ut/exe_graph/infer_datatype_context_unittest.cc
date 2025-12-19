@@ -10,10 +10,11 @@
 
 #include "exe_graph/runtime/infer_datatype_context.h"
 #include <gtest/gtest.h>
-#include "register/op_impl_registry_base.h"
-#include "register/op_impl_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "faker/kernel_run_context_faker.h"
 #include "exe_graph/runtime/storage_shape.h"
+#include "faker/space_registry_faker.h"
+
 namespace gert {
 class InferDataTypeContextUT : public testing::Test {};
 TEST_F(InferDataTypeContextUT, GetInputDataTypeOk) {
@@ -104,12 +105,10 @@ TEST_F(InferDataTypeContextUT, SetOutputDataTypeOk) {
 }
 
 TEST_F(InferDataTypeContextUT, Retpeat_register_InferDataType_InferOutDataTypeByFirstInput_success) {
-  auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("TestFoo1");
-  ASSERT_EQ(funcs, nullptr);
-
   IMPL_OP(TestFoo1)
       .InferOutDataTypeSameWithFirstInput();
-  funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("TestFoo1");
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("TestFoo1");
   ASSERT_NE(funcs, nullptr);
   auto infer_func = funcs->infer_datatype;
   EXPECT_NE(infer_func, nullptr);
@@ -134,12 +133,10 @@ TEST_F(InferDataTypeContextUT, Retpeat_register_InferDataType_InferOutDataTypeBy
 }
 
 TEST_F(InferDataTypeContextUT, Retpeat_register_InferDataType_InferOutDataTypeByFirstInput_failed) {
-  auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("TestFoo");
-  ASSERT_EQ(funcs, nullptr);
-
   IMPL_OP(TestFoo)
   .InferOutDataTypeSameWithFirstInput();
-  funcs = gert::OpImplRegistry::GetInstance().GetOpImpl("TestFoo");
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
+  auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("TestFoo");
   ASSERT_NE(funcs, nullptr);
   auto infer_func = funcs->infer_datatype;
   EXPECT_NE(infer_func, nullptr);

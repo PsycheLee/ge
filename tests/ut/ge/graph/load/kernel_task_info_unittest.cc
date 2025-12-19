@@ -27,7 +27,6 @@
 #include "graph/manager/graph_mem_allocator.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
-#include "register/op_impl_registry_base.h"
 #include "graph/utils/op_desc_utils.h"
 #include "faker/space_registry_faker.h"
 #include "framework/runtime/subscriber/global_dumper.h"
@@ -2024,15 +2023,12 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
       gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTiling;
-  funcs.tiling_parse = StubTilingParse;
-  funcs.compile_info_creator = CompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl[RELU] = funcs;
-  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
+  auto space_registry = space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp));
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+  funcs->compile_info_deleter = nullptr;
 
   DavinciModel model(0, nullptr);
   model.SetSpaceRegistries(std::make_shared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
@@ -2068,9 +2064,9 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   op_desc->SetId(0);
   op_desc->SetWorkspace({32});
   op_desc->SetWorkspaceBytes({32});
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).tiling = StubTiling;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).tiling_parse = StubTilingParse;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU).compile_info_creator = CompileInfoCreator;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->tiling = StubTiling;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->tiling_parse = StubTilingParse;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->compile_info_creator = CompileInfoCreator;
 
   std::vector<char> kernelBin;
   TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/data", std::move(kernelBin));
@@ -2133,15 +2129,13 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
       gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTiling;
-  funcs.tiling_parse = StubTilingParse;
-  funcs.compile_info_creator = CompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl["MatmulAllReduce"] = funcs;
-  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
+
+  auto space_registry = space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp));
+  auto funcs = space_registry->CreateOrGetOpImpl("MatmulAllReduce");
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+  funcs->compile_info_deleter = nullptr;
 
   DavinciModel model(0, nullptr);
   model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
@@ -3166,16 +3160,12 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
 
     gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
     auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-    auto &types_to_impl = registry_holder->GetTypesToImpl();
-    gert::OpImplKernelRegistry::OpImplFunctions funcs;
-    funcs.tiling = StubTiling;
-    funcs.tiling_parse = StubTilingParse;
-    funcs.compile_info_creator = CompileInfoCreator;
-    funcs.compile_info_deleter = nullptr;
-    EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-    types_to_impl["node_2"] = funcs;
-    space_registry->AddRegistry(registry_holder);
+    auto funcs = space_registry->CreateOrGetOpImpl("HcomAllReduce");
+    funcs->tiling = StubTiling;
+    funcs->tiling_parse = StubTilingParse;
+    funcs->compile_info_creator = CompileInfoCreator;
+    funcs->compile_info_deleter = nullptr;
+    EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
   }
 
   // 构造super kernel所在的图
@@ -4083,16 +4073,12 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTiling;
-  funcs.tiling_parse = StubTilingParse;
-  funcs.compile_info_creator = CompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-  types_to_impl["MatmulAllReduce"] = funcs;
-  space_registry->AddRegistry(registry_holder);
+  auto funcs = space_registry->CreateOrGetOpImpl("MatmulAllReduce");
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
 
   DavinciModel model(0, nullptr);
   //  model.SetSpaceRegistry(space_registry);
@@ -4134,9 +4120,9 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
   (void)AttrUtils::SetInt(op_desc, GLOBALWORKSPACE_TYPE, 1);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").tiling = StubTiling;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").tiling_parse = StubTilingParse;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl("MatmulAllReduce").compile_info_creator = CompileInfoCreator;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MatmulAllReduce")->tiling = StubTiling;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MatmulAllReduce")->tiling_parse = StubTilingParse;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("MatmulAllReduce")->compile_info_creator = CompileInfoCreator;
 
   auto &aicpu_task = *model_task_def->add_task();
   aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
@@ -4593,16 +4579,12 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx
   // 增加 aicpu task
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTiling;
-  funcs.tiling_parse = StubTilingParse;
-  funcs.compile_info_creator = CompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
-  types_to_impl["IncreFlashAttention_T"] = funcs;
-  space_registry->AddRegistry(registry_holder);
+  auto funcs = space_registry->CreateOrGetOpImpl("IncreFlashAttention_T");
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+  funcs->compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs->SetTilingInputDataDependency(0), GRAPH_SUCCESS);
 
   auto &aicpu_task = *model_task_def->add_task();
   aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));

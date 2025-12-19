@@ -28,6 +28,7 @@ namespace gert {
 class StreamExecutorST : public testing::Test {
   void SetUp() override {
     CreateVersionInfo();
+    SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   }
 
   void TearDown() override {
@@ -317,7 +318,6 @@ TEST_F(StreamExecutorST, TwoStream_ExecuteSuccess) {
   i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream2));
   model_executor = stream_executor->GetOrCreateLoaded(stream2, {stream2, nullptr});
   ASSERT_NE(model_executor, nullptr);
-  dlog_setlevel(0, 1, 0);  // todo:临时规避st用例不打开info级别无法走到kernel trace流程，下次上库删除
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
                                     outputs.size()),
             ge::GRAPH_SUCCESS);

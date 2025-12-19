@@ -206,12 +206,9 @@ class GeLocalEngineTest : public testing::Test {
 
 TEST_F(GeLocalEngineTest, StaticGraph_BitcastInt32ToInt4_ExpandDim) {
   auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = FakeInferShapeForBitcast;
-  op_impl_func.infer_datatype = FakeInferDataTypeForBitCast;
-  registry_holder->AddTypesToImpl(BITCAST, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(BITCAST);
+  op_impl_func->infer_shape = FakeInferShapeForBitcast;
+  op_impl_func->infer_datatype = FakeInferDataTypeForBitCast;
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   ge::OpsKernelBuilderRegistry::GetInstance().Unregister(ge::ge_local::kGeLocalOpKernelLibName);
@@ -315,12 +312,9 @@ TEST_F(GeLocalEngineTest, GenerateTask) {
 
 TEST_F(GeLocalEngineTest, DynamicGraph_BitcastInt4ToInt32_SqueezeDim) {
   auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = FakeInferShapeForBitcast;
-  op_impl_func.infer_datatype = FakeInferDataTypeForBitCast;
-  registry_holder->AddTypesToImpl(BITCAST, op_impl_func);
-  space_registry->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl(BITCAST);
+  op_impl_func->infer_shape = FakeInferShapeForBitcast;
+  op_impl_func->infer_datatype = FakeInferDataTypeForBitCast;
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   ge::OpsKernelBuilderRegistry::GetInstance().Unregister("DNN_VM_GE_LOCAL_OP_STORE");

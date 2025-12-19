@@ -8400,13 +8400,10 @@ TEST_F(FmMemoryRefreshTest, hcom_all_to_all_test) {
       .InferShapeRange(infer_shape_range_func);
 
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
-  op_impl_func.infer_shape = infer_shape_func;
-  op_impl_func.infer_datatype = infer_data_type_func;
-  op_impl_func.infer_shape_range = infer_shape_range_func;
-  registry_holder->AddTypesToImpl("HcomAllToAll", op_impl_func);
-  space_registry->AddRegistry(registry_holder);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("HcomAllToAll");
+  op_impl_func->infer_shape = infer_shape_func;
+  op_impl_func->infer_datatype = infer_data_type_func;
+  op_impl_func->infer_shape_range = infer_shape_range_func;
   auto default_space_registry = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 

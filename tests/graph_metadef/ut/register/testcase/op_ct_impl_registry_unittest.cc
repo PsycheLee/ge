@@ -9,7 +9,6 @@
  */
 
 #include "register/op_ct_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "exe_graph/runtime/kernel_context.h"
 #include "graph/any_value.h"

@@ -48,6 +48,11 @@ target_include_directories(st_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2/kernel/memory_profiling_log_matcher.h
         )
 
+target_link_options(st_fast_runtime2_test PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
+
 target_link_libraries(st_fast_runtime2_test PRIVATE 
         intf_pub
         GTest::gtest
@@ -69,8 +74,8 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         st_stubs
         eager_graph_builder_lib
         -Wl,--whole-archive
-        gert_op_impl_static
         rt2_registry_static
+        gert_op_impl_static
         ge_runtime_stub
         -Wl,--no-whole-archive
       )

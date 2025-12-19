@@ -239,10 +239,6 @@ struct CommonSetupUtil {
     backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
     backup_operator_creators_ = ge::OperatorFactoryImpl::operator_creators_;
 
-    // 1. set up space registry
-    gert::LoadDefaultSpaceRegistry();
-    gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-
     // 2. fake engine and ops
     auto fe_optimizer = MakeShared<FakeAiCoreEngineOptimizer>();
     auto fe_ops_kernel_builder = MakeShared<FakeAiCoreOpsKernelBuilder>("AIcoreEngine");
@@ -292,7 +288,6 @@ struct CommonSetupUtil {
   static void inline CommonTearDown() {
     GEFinalize();
     GeRunningEnvFaker().InstallDefault();
-    gert::UnLoadDefaultSpaceRegistry();
 
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");

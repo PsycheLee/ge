@@ -321,6 +321,11 @@ target_link_libraries(nnengine PUBLIC
     ${AIR_COMMON_LINK_OPTION}
 )
 
+target_link_options(nnengine PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        )
+
 #   Targe: engine_conf
 add_custom_target(
     engine_conf_json ALL

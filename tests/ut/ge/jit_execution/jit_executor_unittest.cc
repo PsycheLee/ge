@@ -119,6 +119,7 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
  *    netoutput
  */
 TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   // 1 准备构造jit executor的入参
   uint64_t session_id = 0;
   InnerSession inner_session(session_id, {});

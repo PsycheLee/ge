@@ -18,6 +18,8 @@ include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
 include_directories(${AIR_CODE_DIR}/tests)
+include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include/)
+include_directories(${AIR_CODE_DIR}/inc/framework)
 include_directories(${AIR_CODE_DIR}/inc/external)
 
 file(GLOB_RECURSE UT_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/graph/testcase/*.cc")
@@ -45,7 +47,7 @@ target_link_libraries(ut_graph PRIVATE
     -lstdc++fs
     platform
     slog_headers
-    eager_style_graph_builder_base
+    ge_runtime_stub eager_style_graph_builder_base
     metadef_headers mmpa_stub graph graph_base error_manager aihac_symbolizer runtime_headers
     msprof_headers GTest::gtest GTest::gtest_main ascend_protobuf slog_stub c_sec json -lrt -ldl
 )

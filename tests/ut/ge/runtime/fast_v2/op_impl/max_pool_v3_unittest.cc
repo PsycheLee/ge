@@ -10,7 +10,6 @@
 
 #include "op_impl/maxpoolv3/max_pool_v3_impl.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include <gtest/gtest.h>
 #include "faker/kernel_run_context_facker.h"
 #include "exe_graph/runtime/storage_shape.h"
@@ -24,7 +23,7 @@ ge::graphStatus InferShapeForMaxPoolV3(InferShapeContext *context);
 namespace gert_test {
 class MaxPoolV3UT : public testing::Test {};
 TEST_F(MaxPoolV3UT, InferShapeOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
+  ASSERT_NE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3"), nullptr);
   auto infer_shape_func = gert::InferShapeForMaxPoolV3;
   ASSERT_NE(infer_shape_func, nullptr);
 
@@ -55,8 +54,8 @@ TEST_F(MaxPoolV3UT, InferShapeOk) {
 
 TEST_F(MaxPoolV3UT, InferShapeAttrs) {
 using namespace gert;
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
-  auto infer_shape_func = gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->infer_shape;
+  ASSERT_NE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3"), nullptr);
+  auto infer_shape_func = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->infer_shape;
   ASSERT_NE(infer_shape_func, nullptr);
 
   StorageShape x_shape = {{1, 4, 56, 56, 16}, {1, 4, 56, 56, 16}};
@@ -150,8 +149,8 @@ TEST_F(MaxPoolV3UT, TilingOk) {
                     .TilingData(param.get())
                     .Build();
 
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
-  auto tiling_func = gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->tiling;
+  ASSERT_NE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3"), nullptr);
+  auto tiling_func = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->tiling;
   ASSERT_NE(tiling_func, nullptr);
 
   EXPECT_EQ(tiling_func(holder.GetContext<gert::TilingContext>()), ge::GRAPH_SUCCESS);
@@ -170,8 +169,8 @@ TEST_F(MaxPoolV3UT, TilingParseOk) {
                     .IrInstanceNum({1})
                     .Build();
 
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
-  auto tiling_prepare_func = gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->tiling_parse;
+  ASSERT_NE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3"), nullptr);
+  auto tiling_prepare_func = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->tiling_parse;
   ASSERT_NE(tiling_prepare_func, nullptr);
 
   EXPECT_EQ(tiling_prepare_func(holder.GetContext<gert::KernelContext>()), ge::GRAPH_SUCCESS);
@@ -204,10 +203,10 @@ TEST_F(MaxPoolV3UT, TilingParseOk) {
 }
 
 TEST_F(MaxPoolV3UT, DetaDepencyOk) {
-  ASSERT_NE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3"), nullptr);
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(0));
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(1));
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(2));
-  EXPECT_FALSE(gert::OpImplRegistry::GetInstance().GetOpImpl("MaxPoolV3")->IsInputDataDependency(3));
+  ASSERT_NE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3"), nullptr);
+  EXPECT_FALSE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->IsInputDataDependency(0));
+  EXPECT_FALSE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->IsInputDataDependency(1));
+  EXPECT_FALSE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->IsInputDataDependency(2));
+  EXPECT_FALSE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MaxPoolV3")->IsInputDataDependency(3));
 }
 }  // namespace gert_test

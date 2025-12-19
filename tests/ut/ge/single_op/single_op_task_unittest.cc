@@ -28,8 +28,6 @@
 #include "register/op_tiling_registry.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
-#include "register/op_impl_registry_base.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
 #include "depends/profiler/src/profiling_test_util.h"
@@ -288,20 +286,12 @@ void* CompileInfoCreator() {
 }
 
 NodePtr CreateNodeWithSoftSyncOp(ComputeGraphPtr graph, const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
-//  space_registry->op_impl_registries_.clear();
-//  space_registry->merged_types_to_impl_.clear();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  gert::OpImplKernelRegistry::OpImplFunctions funcs;
-  funcs.tiling = StubTilingNeedAtomic;
-  funcs.tiling_parse = StubTilingParse;
-  funcs.compile_info_creator = CompileInfoCreator;
-  funcs.compile_info_deleter = nullptr;
-  types_to_impl[RELU6] = funcs;
-  space_registry->AddRegistry(registry_holder);
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU6).tiling = StubTilingNeedAtomic;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU6).tiling_parse = StubTilingParse;
-  gert::OpImplRegistry::GetInstance().CreateOrGetOpImpl(RELU6).compile_info_creator = CompileInfoCreator;
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU6);
+
+  funcs->tiling = StubTilingNeedAtomic;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+  funcs->compile_info_deleter = nullptr;
 
   auto op_desc = make_shared<OpDesc>("relu6", RELU6);
   AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
