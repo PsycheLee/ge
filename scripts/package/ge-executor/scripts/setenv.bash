@@ -40,15 +40,7 @@ get_install_dir() {
 INSTALL_DIR="$(get_install_dir)"
 lib_path="${INSTALL_DIR}/python/site-packages/"
 if [ -d "${lib_path}" ]; then
-    python_path="${PYTHONPATH}"
-    num=$(echo ":${python_path}:" | grep ":${lib_path}:" | wc -l)
-    if [ "${num}" -eq 0 ]; then
-        if [ "-${python_path}" = "-" ]; then
-            export PYTHONPATH="${lib_path}"
-        else
-            export PYTHONPATH="${lib_path}:${python_path}"
-        fi
-    fi
+    export PYTHONPATH="${lib_path}:${python_path}"
 fi
 
 library_path="${INSTALL_DIR}/lib64"
