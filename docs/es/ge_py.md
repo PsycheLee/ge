@@ -2,20 +2,23 @@
 
 ## 概述
 
-GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。该模块位于 `python/ge/ge/` 目录下，为用户提供了便捷的图构建和操作，编译执行等功能。
+本文是内部技术文档，非对外资料，供内部开发者了解技术细节，对应的代码在`api/python`路径下;
+GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。为用户提供了便捷的图构建和操作，编译执行等功能。
 
 ## 目录结构
 
 ### graph模块
 ```
-python/ge/ge/graph/
+
 ├── __init__.py      # 模块初始化文件
 ├── graph.py         # Graph 类定义
 ├── node.py          # Node 类定义
 ├── types.py         # 数据类型定义
 ├── tensor.py        # Tensor 类定义
-└── _attr.py         # 属性值类定义
+|── _attr.py         # 內部属性值类定义
+└── _numeric.py      # 內部数值转换类定义
 ```
+注：下划线开头的为python风格下的对内模块
 
 #### graph核心类关系图
 
@@ -187,9 +190,9 @@ graph TB
 ### ge_global模块
 #### 目录结构
 ```
-python/ge/ge/ge_global/
+
 ├── __init__.py           # 模块初始化文件
-└── geapi                 # GeApi接口文件
+└── geapi.py              # GeApi接口文件
 ```
 #### 类详细说明
 ##### 1. Geapi 类
@@ -220,7 +223,7 @@ ge_api.ge_finalize()
 
 #### 目录结构
 ```
-python/ge/ge/session/
+
 ├── __init__.py           # 模块初始化文件
 └── session.py            # session接口文件
 ```
@@ -275,11 +278,14 @@ GeApi.ge_finalize()
 
 #### 目录结构
 ```
-python/ge/ge/es/
+
 ├── __init__.py           # 模块初始化文件
 ├── graph_builder.py      # GraphBuilder 类定义
 └── tensor_holder.py      # TensorHolder 类定义
+└── tensor_like.py        # TensorHolder的泛型定义
+└── _plugin_loader.py     # 插件加载模块
 ```
+注：下划线开头的为python风格下的对内模块
 
 #### es核心类关系图
 
@@ -524,15 +530,14 @@ with control_dependency_scope([tensor1]):
 
 #### C API包装层
 
-**文件位置**: `_capi/pyes_graph_builder_wrapper.py`
+**文件目录**: `_capi`目录下的文件
 
 **功能**: 提供对C库的Python封装
 
 **主要组件**:
 
 **库加载**:
-- `esb_lib` - 基础库（`libeager_style_graph_builder_base.so`）
-- `esb_generated_lib` - 生成的操作符库（`libeager_style_generated.so`，可选）
+_lib_loader.py
 
 **C结构体定义**:
 - `EsCTensorHolder` - C层张量持有者结构体

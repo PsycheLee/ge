@@ -222,9 +222,9 @@ Status ReducePartitionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_gr
   return ge::GRAPH_SUCCESS;
 }
 
-Status ReducePartitionCaseGenerator::Generate(ascir::HintGraph &graph,
-                                              std::vector<ascir::ImplGraph> &graphs,
-                                              std::vector<std::string> &score_functions) {
+Status ReducePartitionCaseGenerator::Generate([[maybe_unused]] ascir::HintGraph &graph,
+                                              [[maybe_unused]] std::vector<ascir::ImplGraph> &graphs,
+                                              [[maybe_unused]] std::vector<std::string> &score_functions) {
   return ge::GRAPH_SUCCESS;
 }
 

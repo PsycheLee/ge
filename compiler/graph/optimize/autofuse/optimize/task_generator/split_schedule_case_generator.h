@@ -57,7 +57,7 @@ class SplitFusionCaseGenerator : public FusionCaseGenerator {
                                   ge::AscNodePtr &broadcast_node);
   ge::Status SplitDataForConvertLoad(ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node,
                                      const ge::OutDataAnchorPtr &split_out_anchor, ge::AscNodePtr &new_load_node);
-  void IsBroadcastNode(const ge::NodePtr &origin_node, ge::AscNodePtr &broadcast_node, bool &has_broadcast_node);                                     
+  void IsBroadcastNode(const ge::NodePtr &origin_node, ge::AscNodePtr &broadcast_node, bool &has_broadcast_node) const;                                     
   std::vector<ge::Expression> offsets_;
   ge::AscNodePtr ori_load_node_;
   ge::AscNodePtr ori_in_data_node_;
