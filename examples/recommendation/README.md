@@ -39,7 +39,7 @@
    ```bash
    source ${install_path}/bin/set_env.sh
    ```
-2. 执行如下命令，创建data目录，并[下载](htts://baidu.com)pb模型文件，放入data目录。
+2. 执行如下命令，创建data目录，并[下载](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/community/ge/DCN_v2.pb)模型pb文件，放入data目录。
    ```shell
    mkdir data
    ```
