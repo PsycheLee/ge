@@ -366,7 +366,11 @@ bool BinaryManager::GetBinaryFileName(const OpBuildTaskPtr &opTask, std::string 
     if (binaryFileRealPath.empty()) {
         TE_DBGLOG("Node(%s) binary file(%s) does not exist, try to find the binary file which assembly by opFile",
                   GetTaskNodeName(opTask).c_str(), binaryFile.c_str());
-        binaryFile = filePath + binaryFileNameByOpFile + ".json";
+        if (opsPathNamePrefix != "") {
+            binaryFile = filePath + opsPathNamePrefix + "/" + binaryFileNameByOpFile + ".json";
+        } else {
+            binaryFile = filePath + binaryFileNameByOpFile + ".json";
+        }
         binaryFileRealPath = RealPath(binaryFile);
         if (binaryFileRealPath.empty()) {
             TE_DBGLOG("Node(%s) binary file(%s) does not exist", GetTaskNodeName(opTask).c_str(), binaryFile.c_str());
