@@ -8,5 +8,5 @@
 | 自定义ES API样例                          | [README](custom_es_api/README.md)                            |
 | Dflow样例                              | [README](dflow/README.md)                                    |
 | ES构图样例                               | [README](es/README.md)                                       |
-| 融合Pass样例                             | [README](fuison_pass/README.md)                              |
+| 融合Pass样例                             | [README](fusion_pass/README.md)                              |
 | 推荐网络高性能推理样例                          | [README](recommendation/README.md)                           |
