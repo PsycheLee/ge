@@ -49,6 +49,14 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      sudo apt-get install bash
      ```
 
+   - asan：编译asan版本软件包或编译ut/st时使用，用于内存错误检测。
+
+     ```
+      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+      # 以gcc 7.5.0版本为例，其他版本请安装对应版本asan，如gcc 9.5.0需要修改为libasan6
+      sudo apt-get install libasan4
+     ```
+
    - pybind11 >= 2.13.6
 
      ```shell
@@ -75,7 +83,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
 2. **安装社区版CANN Toolkit包**
 
-   根据实际环境，下载对应Ascend-cann-toolkit\_$\{cann\_version\}\_linux-$\{arch\}.run包，下载链接为[CANN包社区版资源下载](https://www.hiascend.com/developer/download/community/result?module=cann&cann=8.5.0.alpha001)。
+   根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，下载链接为[toolkit x86_64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/x86_64/Ascend-cann-toolkit_8.5.0_linux-x86_64.run)、[toolkit aarch64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/aarch64/Ascend-cann-toolkit_8.5.0_linux-aarch64.run)。
 
    ```bash
    # 确保安装包具有可执行权限
@@ -94,9 +102,9 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
    ```bash
    # 默认路径安装，以root用户为例（非root用户，将/usr/local替换为${HOME}） 
-   source /usr/local/Ascend/ascend-toolkit/set_env.sh
+   source /usr/local/Ascend/cann/set_env.sh
    # 指定路径安装# 
-   source ${install_path}/set_env.sh
+   source ${install_path}/cann/set_env.sh
    ```
 
 4. **下载源码**
@@ -120,7 +128,7 @@ bash build.sh --pkg --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
   - --pkg_type（可选）：表示子包类型，取值包括`ge_compiler`、`ge_executor`与`dflow`，不同编译参数编译不同子包，不设置则同时编译三种子包。
   - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置；如果目录下不存在对应的三方库，首次编译时会下载并编译到该目录，后续编译指定该目录时可以节省三方库的下载和编译时间。
 
-更多编译参数可以通过`bash build.sh -h`查看；编译成功后，会在`output/package`目录下生成`cann-<component>_<version>_<arch>.run`软件包。
+更多编译参数可以通过`bash build.sh -h`查看；编译成功后，会在`build_out`目录下生成`cann-<component>_<version>_<arch>.run`软件包。
 
 - \<component>表示子包名称，取值包括ge-compiler、ge-executor与dflow-executor。
 - \<version>表示版本号。
@@ -157,7 +165,7 @@ bash build.sh --pkg --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
 `UT/ST`测试用例编译输出目录为`build_ut`和`build_st`，如果想清除历史编译记录，可执行如下操作：
 
 ```bash
-rm -rf build_ut/ build_st/ output/ build/
+rm -rf build_ut/ build_st/ output/ build/ build_out/
 ```
 
 注：`tests/run_test.sh`脚本支持的详细命令参数可通过`bash tests/run_test.sh -h`查看。
