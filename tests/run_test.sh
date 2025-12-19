@@ -572,7 +572,7 @@ main() {
       elif [ "X$ENABLE_RT" = "Xon" ]; then
         ONLY_BUILD=$ENABLE_PKG ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_HETERO" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
         bash scripts/build_fwk.sh -P -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
