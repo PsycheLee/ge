@@ -306,3 +306,22 @@ TEST_F(InferenceRuleUtest, CalledByInferDtypeOnCompileInvalidRule) {
   const auto desc = ctx_maker.OpDesc();
   ASSERT_NE(InferDataTypeOnCompile(desc), ge::GRAPH_SUCCESS);
 }
+
+TEST_F(InferenceRuleUtest, NeverFailedForInferShapeRange) {
+  CtxMaker ctx_maker;
+  ctx_maker.Input({"s0"}, {32}).Output({"s0"}).Build();
+
+  const auto desc = ctx_maker.OpDesc();
+  const auto tensor_desc = desc->MutableInputDesc(0);
+  ASSERT_TRUE(tensor_desc->GetShape().IsUnknownShape());
+
+  std::vector<std::vector<int64_t>> shape_range;
+  shape_range.push_back({1, 32});
+  ge::AttrUtils::SetListListInt(tensor_desc, "shape_range", shape_range);
+
+  std::vector<std::pair<int64_t, int64_t>> got_shape_range;
+  tensor_desc->GetShapeRange(got_shape_range);
+  ASSERT_TRUE(!got_shape_range.empty());
+
+  ASSERT_EQ(InferShapeRangeOnCompile(ctx_maker.Operator(), desc), ge::GRAPH_SUCCESS);
+}

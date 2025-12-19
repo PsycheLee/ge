@@ -44,7 +44,7 @@ static void RegisterOpCreatorV2(const std::string &op_type,
 }
 
 static void RegisterVecInputTypeOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
-                                            const vector<IrInputType> &input_types,
+                                            vector<IrInputType> input_types,
                                             const std::vector<std::string> &output_names, IrOutputType output_type,
                                             const std::vector<std::string> &tag_names) {
   ge::OpCreatorV2 op_creator_v2 = [op_type, input_names, input_types, output_names, output_type,
@@ -202,5 +202,5 @@ void RegisterAllOpCreator() {
       {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional},
       {"y"}, kIrOutputRequired, {"momentum", "epsilon", "use_global_stats", "mode"});
 }
-}
-}
+}  // namespace
+}  // namespace ge

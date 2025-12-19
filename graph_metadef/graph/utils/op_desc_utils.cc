@@ -902,6 +902,10 @@ bool OpDescUtils::HasCallbackGetConstInputFunc(const Operator &op) {
 
 ge::graphStatus IrInputRequiredCall(const OpDescPtr &op_desc, size_t ir_index, size_t start_index, size_t all_ins_num,
                                     const std::string &ir_name,
+                                    const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num);
+
+ge::graphStatus IrInputRequiredCall(const OpDescPtr &op_desc, size_t ir_index, size_t start_index, size_t all_ins_num,
+                                    const std::string &ir_name,
                                     const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num) {
   (void)all_ins_num;
   const auto max_index = valid_index_2_names.rbegin()->first;
@@ -930,6 +934,10 @@ ge::graphStatus IrInputRequiredCall(const OpDescPtr &op_desc, size_t ir_index, s
 
 ge::graphStatus IrInputOptionalCall(const OpDescPtr &op_desc, size_t ir_index, size_t start_index, size_t all_ins_num,
                                     const std::string &ir_name,
+                                    const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num);
+
+ge::graphStatus IrInputOptionalCall(const OpDescPtr &op_desc, size_t ir_index, size_t start_index, size_t all_ins_num,
+                                    const std::string &ir_name,
                                     const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num) {
   (void)all_ins_num;
   const auto max_index = valid_index_2_names.rbegin()->first;
@@ -953,6 +961,10 @@ ge::graphStatus IrInputOptionalCall(const OpDescPtr &op_desc, size_t ir_index, s
 
 ge::graphStatus IrDynamicCall(const OpDescPtr &op_desc, size_t ir_index, size_t start_index, size_t all_ins_num,
                                    const std::string &ir_name,
+                                   const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num);
+
+ge::graphStatus IrDynamicCall(const OpDescPtr &op_desc, size_t ir_index, size_t start_index, size_t all_ins_num,
+                                   const std::string &ir_name,
                                    const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num) {
   size_t dyn_i = 0;
   const auto max_index = valid_index_2_names.rbegin()->first;
@@ -970,6 +982,9 @@ ge::graphStatus IrDynamicCall(const OpDescPtr &op_desc, size_t ir_index, size_t 
          op_desc->GetName().c_str(), ir_name.c_str(), ir_index, start_index);
   return ge::SUCCESS;
 }
+
+ge::graphStatus GetOutputInstanceNum(const OpDescPtr &op_desc, size_t ir_index, size_t start_index,
+                                     const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num);
 
 ge::graphStatus GetOutputInstanceNum(const OpDescPtr &op_desc, size_t ir_index, size_t start_index,
                                      const std::map<uint32_t, std::string> &valid_index_2_names, size_t &instance_num) {

@@ -414,11 +414,11 @@ std::string GetStaticScoreFunc(const ge::AscNodePtr &nddma_node, std::stringstre
   return ss.str();
 }
 
-std::string GetDynamicScoreFunc(const ge::AscGraph &origin_graph, const ge::AscNodePtr &nddma_node,
+std::string GetDynamicScoreFunc(const ge::AscGraph &nddma_graph, const ge::AscNodePtr &nddma_node,
                                 std::stringstream &ss) {
   GELOGD("Start to get score func for dynamic Nddma Graph");
   std::vector<std::pair<ge::Expression, ge::Expression>> replacements;
-  for (const auto &size_var : origin_graph.GetAllSizeVar()) {
+  for (const auto &size_var : nddma_graph.GetAllSizeVar()) {
     if (!size_var->expr.IsConstExpr()) {
       replacements.emplace_back(size_var->expr,
                                 ge::Symbol((std::string("tiling_data.") + size_var->expr.Str().get()).c_str()));
@@ -446,13 +446,23 @@ std::string GetDynamicScoreFunc(const ge::AscGraph &origin_graph, const ge::AscN
 }
 
 std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const ge::AscGraph &nddma_graph) {
+  nddma_graph.GetName().c_str();
   GELOGD("Start to get score func for Nddma Graph [%s]", nddma_graph.GetName().c_str());
   ge::AscNodePtr nddma_node;
   uint32_t nddma_node_cnt = 0;
   // 打分函数仅在 纯elementwise+brc && 单个nddma节点 场景下生效
+  // 从原图判断节点类型，排除transpose转成nddma的场景
+  for (const auto &node : origin_graph.GetAllNodes()) {
+    if (!IsValidNode(node)) {
+      GELOGD("Graph [%s]: Not elewise + broadcast graph, assigning default score.",
+             origin_graph.GetName().c_str());
+      return "";
+    }
+  }
+
   for (const auto &node : nddma_graph.GetAllNodes()) {
-    if (!IsValidNode(node) || nddma_node_cnt > 1) {
-      GELOGD("Graph [%s]: Not elewise + broadcast graph or more than 1 Nddma ndoe, assigning default score.",
+    if (nddma_node_cnt > 1) {
+      GELOGD("Graph [%s]: Has more than 1 Nddma ndoe, assigning default score.",
              nddma_graph.GetName().c_str());
       return "";
     }
@@ -469,7 +479,7 @@ std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const 
   if (IsStaticGraph(origin_graph)) {
     return GetStaticScoreFunc(nddma_node, ss);
   }
-  return GetDynamicScoreFunc(origin_graph, nddma_node, ss);
+  return GetDynamicScoreFunc(nddma_graph, nddma_node, ss);
 }
 
 }  // namespace optimize

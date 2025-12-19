@@ -424,7 +424,7 @@ class GeGenerator::Impl {
   Status SaveModel(const std::string &file_name_prefix, GeModelPtr &model, ModelBufferData &model_buff) const;
 
   Status SaveRootModel(const std::string &file_name_prefix, const GeRootModelPtr &ge_root_model,
-                       ModelBufferData &model_buff, OfflineModelFormat om_format = OM_FORMAT_DEFAULT) const;
+                       ModelBufferData &model_buff, OfflineModelFormat om_format = OfflineModelFormat::OM_FORMAT_DEFAULT) const;
   Status SaveParams(GeModelPtr &ge_model, const std::string &type, const std::map<std::string, GeAttrValue> &attrs,
                     const std::vector<GeTensor> &inputs, const std::vector<GeTensor> &outputs);
 
@@ -1530,7 +1530,7 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   SetHostEnvOsCpuInfo(ge_root_model, *(model_root.get()));
   if (IsMobile()) {
     GELOGI("[Mobile] set om_format to OM_FORMAT_MOBILE.");
-    om_format = OM_FORMAT_MOBILE;
+    om_format = OfflineModelFormat::OM_FORMAT_MOBILE;
   }
   const auto model_save_helper = ModelSaveHelperFactory::Instance().Create(om_format);
   GE_CHECK_NOTNULL(model_save_helper);

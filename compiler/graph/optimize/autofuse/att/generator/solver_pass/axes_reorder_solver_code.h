@@ -1122,23 +1122,29 @@ bool AxesReorderSolver::AutoTuning(const bool is_trade_off) {
   return codes;
 }
 
-inline std::string GenWorkloadBalance() {
+inline std::string GenWorkloadBalancePrepare() {
   return R"(
 inline bool AxesReorderSolver::WorkloadBalance() {
   OP_LOGD(OP_NAME, "Begin to calculate core num for workload balance, input:%s.", input_.DebugString().c_str());
   int64_t used_corenum = 0;
-  CalRealUsedCoreNum(used_corenum);
+  (void)CalRealUsedCoreNum(used_corenum);
+  int64_t used_corenum_updated = used_corenum;
   double tmp_corenum = 0.0;
-  CalUsedCoreNum(tmp_corenum);
-  double diff = double(used_corenum) - tmp_corenum;
-  double initial_diff = double(used_corenum) - tmp_corenum;
+  (void)CalUsedCoreNum(tmp_corenum);
+  double diff = static_cast<double>(used_corenum) - tmp_corenum;
+  double initial_diff = static_cast<double>(used_corenum) - tmp_corenum;
   double fine_diff = used_corenum;
   double fine_tile = 0.0;
-  double EPS = 1e-9;
+  constexpr double EPS = 1e-6;
   bool related = false;
   uint32_t num_vars = input_.local_buffer_vars_size;
   auto *vars = input_.local_buffer_vars;
   uint32_t index = num_vars - 1;
+)";
+}
+
+inline std::string GenWorkloadBalance() {
+  std::string kWorkloadBalanceImpl = R"(
   for (uint32_t i = 0; i < num_vars; i++) {
     if (vars[i]->mc_related) {
       related = true;
@@ -1151,8 +1157,9 @@ inline bool AxesReorderSolver::WorkloadBalance() {
   }
   auto &var = vars[index];
   double tmp_vars = var->value;
-  OP_LOGD(OP_NAME, "Tmp_vars %f Diff is: %lf, input: %s.", tmp_vars, diff, input_.DebugString().c_str());
-  while ((diff > 0) && (tmp_vars > 0)) {
+  OP_LOGD(OP_NAME, "Used core num is:%d, tmp core num is:%lf tmp_vars %lf Diff is: %lf, input: %s.",
+          used_corenum, tmp_corenum, tmp_vars, diff, input_.DebugString().c_str());
+  while ((used_corenum_updated == used_corenum) && (diff > 0) && (tmp_vars > 0)) {
     if (fine_diff >= diff) {
       fine_diff = diff;
       fine_tile = tmp_vars;
@@ -1160,9 +1167,11 @@ inline bool AxesReorderSolver::WorkloadBalance() {
     double step = Mod(static_cast<int64_t>(tmp_vars), var->prompt_align) == 0 ? var->prompt_align : Mod(static_cast<int64_t>(tmp_vars), var->prompt_align);
     tmp_vars -= step;
     var->SetValue(tmp_vars);
-    CalUsedCoreNum(tmp_corenum);
+    (void)CalUsedCoreNum(tmp_corenum);
+    (void)CalRealUsedCoreNum(used_corenum_updated);
     diff = double(used_corenum) - tmp_corenum;
-    OP_LOGD(OP_NAME, "Tmp_vars %f Diff is: %lf.", tmp_vars, diff);
+    OP_LOGD(OP_NAME, "Updated used core num is:%ld, tmp core num is:%lf tmp_vars %lf Diff is: %lf, input: %s.",
+            used_corenum, tmp_corenum, tmp_vars, diff, input_.DebugString().c_str());
   }
   var->SetValue(fine_tile);
   OP_LOGD(OP_NAME, "Fine Tile is: %lf, Fine Diff is: %lf.", fine_tile, fine_diff);
@@ -1171,6 +1180,7 @@ inline bool AxesReorderSolver::WorkloadBalance() {
   return true;
 }
 )";
+  return GenWorkloadBalancePrepare() + kWorkloadBalanceImpl;
 }
 
 inline std::string GenObjDrivenOptimize() {

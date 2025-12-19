@@ -65,6 +65,7 @@ target_include_directories(ut_ge_executor_c_utest PRIVATE
     ${AIR_CODE_DIR}/inc/framework/
     ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor
     ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 target_compile_options(ut_ge_executor_c_utest PRIVATE
@@ -91,7 +92,6 @@ target_link_libraries(ut_ge_executor_c_utest
     runtime_headers
     -Wl,--whole-archive
     -Wl,--no-whole-archive
-    slog_headers
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -lpthread -lgcov
 )
 
@@ -137,6 +137,7 @@ target_include_directories(ut_ge_executor_c_liteos_utest PRIVATE
     ${AIR_CODE_DIR}/inc/framework/
     ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor
     ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 target_compile_options(ut_ge_executor_c_liteos_utest PRIVATE
@@ -163,7 +164,6 @@ target_link_libraries(ut_ge_executor_c_liteos_utest
     runtime_headers
     -Wl,--whole-archive
     -Wl,--no-whole-archive
-    slog_headers
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -lpthread -lgcov
 )
 
@@ -199,6 +199,7 @@ target_include_directories(ut_dbg_liteos_static_utest PRIVATE
     ${AIR_CODE_DIR}/inc/framework/executor_c/c_base
     ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor
     ${AIR_CODE_DIR}/tests/test_c/ut/testcase/executor/gmock_stub
+    ${ASCEND_INSTALL_PATH}/pkg_inc/base
 )
 
 target_compile_options(ut_dbg_liteos_static_utest PRIVATE
@@ -225,6 +226,5 @@ target_link_libraries(ut_dbg_liteos_static_utest
     runtime_headers
     -Wl,--whole-archive
     -Wl,--no-whole-archive
-    slog_headers
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -lpthread -lgcov
 )

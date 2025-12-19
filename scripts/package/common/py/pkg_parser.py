@@ -323,6 +323,14 @@ def get_cann_version(version_dir: str) -> str:
             int(matched.group(1)), int(matched.group(2)), None, None, None, None
         )
 
+    release_alpha_pattern_new = re.compile(r'(\d+)\.(\d+)\.(\d+)\-[a-z]*\.(\d+)', re.IGNORECASE)
+    matched = release_alpha_pattern_new.fullmatch(version_dir)
+    if matched:
+        return render_cann_version(
+            int(matched.group(1)), int(matched.group(2)), int(matched.group(3)), None, None,
+            int(matched.group(4))
+        )
+
     raise IllegalVersionDir(version_dir)
 
 
@@ -358,6 +366,7 @@ def get_env_items_by_version(version: Optional[str]) -> Iterator[Tuple[str, str]
     """根据version获取环境字典条目。"""
     if version:
         yield 'ASCEND_VER', version
+        yield 'VERSION', version
 
         version_parts = version.split('.')
         for idx in range(1, len(version_parts) + 1):

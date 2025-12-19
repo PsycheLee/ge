@@ -34,6 +34,25 @@ class AutofuseUtilsTest : public testing::Test {
 };
 
 namespace {
+class GraphInputShapeSourceStub : public Source {
+public:
+  GraphInputShapeSourceStub(int32_t input_data_idx, size_t dim_idx)
+      : input_data_idx_(input_data_idx), dim_idx_(dim_idx) {}
+
+  std::string GetSourceStr() const override {
+    return R"([&]() -> int64_t {
+      const auto *tensor = context->GetGraphInputTensor()" + std::to_string(input_data_idx_) + R"();
+      if (tensor == nullptr) {
+        return -1;
+      }
+      return tensor->GetOriginShape().GetDim()" + std::to_string(dim_idx_) + R"();
+    }())";
+  }
+
+private:
+  int32_t input_data_idx_;  // Data的index，描述symbol来自于graph输入中第几个输入data
+  size_t dim_idx_;          // 描述symbol来自于data中对应shape的第几个dim
+};
 
 static std::shared_ptr<ge::AscGraph> CreatAddAscGraph(ge::AscGraph &graph, size_t out_num = 1, size_t in_num = 1) {
   auto ONE = Symbol(1);
@@ -292,26 +311,6 @@ static Status SetAttrsGroup(const NodePtr &node) {
   }
   return SUCCESS;
 }
-};
-
-class GraphInputShapeSourceStub : public Source {
-public:
-  GraphInputShapeSourceStub(int32_t input_data_idx, size_t dim_idx)
-      : input_data_idx_(input_data_idx), dim_idx_(dim_idx) {}
-
-  std::string GetSourceStr() const override {
-    return R"([&]() -> int64_t {
-      const auto *tensor = context->GetGraphInputTensor()" + std::to_string(input_data_idx_) + R"();
-      if (tensor == nullptr) {
-        return -1;
-      }
-      return tensor->GetOriginShape().GetDim()" + std::to_string(dim_idx_) + R"();
-    }())";
-  }
-
-private:
-  int32_t input_data_idx_;  // Data的index，描述symbol来自于graph输入中第几个输入data
-  size_t dim_idx_;          // 描述symbol来自于data中对应shape的第几个dim
 };
 
 // node是AscBackendNode的场景

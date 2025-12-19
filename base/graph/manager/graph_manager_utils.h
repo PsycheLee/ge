@@ -120,7 +120,7 @@ class RunAsyncListener : public ModelListener {
   BlockingQueue<RunAsyncCallbackV2> sem_v2_;
 };
 
-enum class RunGraphMode {
+enum class RunGraphMode : uint32_t {
   kRunGraph,
   kRunGraphAsync,
   kRunGraphWithStreamAsync,

@@ -125,9 +125,9 @@ TEST_F(TestExeTimePass, case4)
 
 TEST_F(TestExeTimePass, exec_condition) {
   ge::AscGraph graph("graph");
-  att::BrcBufBeforeAutoFuse4(graph);
-  att::BrcBufAfterScheduler4(graph);
-  att::BrcBufAfterQueBufAlloc4(graph);
+  att::BrcBufBeforeAutoFuse3(graph);
+  att::BrcBufAfterScheduler3(graph);
+  att::BrcBufAfterQueBufAlloc3(graph);
   auto load = graph.FindNode("cast0");
   load->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
   GraphConstructUtils::UpdateGraphVectorizedStride(graph);
