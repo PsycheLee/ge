@@ -13,6 +13,7 @@
 
 #include "flatten_concat_pass.h"
 #include "flatten_split_pass.h"
+#include "gather_forward_fusion_pass.h"
 #include "pattern_fusion.h"
 
 namespace ge {
@@ -22,6 +23,8 @@ graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) con
   GE_ASSERT_GRAPH_SUCCESS(multiConcatConnect.Run(graph));
   FlattenSplitPass multiSplitConnect;
   GE_ASSERT_GRAPH_SUCCESS(multiSplitConnect.Run(graph));
+  GatherForwardFusionPass gatherForwardFuseElementwise;
+  GE_ASSERT_GRAPH_SUCCESS(gatherForwardFuseElementwise.Run(graph));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge
