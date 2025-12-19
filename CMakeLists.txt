@@ -729,6 +729,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                         -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                         -DINSTALL_LIBRARY_DIR=${INSTALL_LIBRARY_DIR}
                         -DASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
+                        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
                         -DHI_PYTHON=${HI_PYTHON}
                         -DENABLE_SIGN=${ENABLE_SIGN}
                         -DCUSTOM_SIGN_SCRIPT=${CUSTOM_SIGN_SCRIPT}

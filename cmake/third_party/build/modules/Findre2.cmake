@@ -35,7 +35,7 @@ ExternalProject_Add(re2_build
                     URL ${REQ_URL}
                     TLS_VERIFY OFF
                     ${RE2_EXTRA_ARGS}
-                    PATCH_COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/re2-add_compatible_functions.patch
+                    PATCH_COMMAND patch -N --batch --quiet -r - -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/re2-add_compatible_functions.patch
                     CONFIGURE_COMMAND ""
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
