@@ -279,7 +279,6 @@ build_graphengine()
         -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
-        -D ENABLE_PKG=${ENABLE_PKG} \
         ..
   if [ $? -ne 0 ]
   then

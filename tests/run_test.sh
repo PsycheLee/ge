@@ -122,21 +122,16 @@ checkopts() {
   ENABLE_GE_BENCHMARK="off"
 
   if [ -n "$ASCEND_HOME_PATH" ]; then
-    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
     ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
   else
-    ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
-  fi
-
-  if [ -n "$ASCEND_HOME_PATH" ]; then
-    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
-    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
+    echo "Error: No environment variable 'ASCEND_HOME_PATH' was found, please check the cann environment configuration."
+    exit 1
   fi
 
   ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
   BUILD_METADEF="off"
 
-  parsed_args=$(getopt -a -o u::s::cj:hv -l ut::,st::,process_st::,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path:,cann_3rd_lib_path: -- "$@") || {
+  parsed_args=$(getopt -a -o u::s::cj:hv -l ut::,st::,process_st::,cov,help,verbose,cann_3rd_lib_path: -- "$@") || {
     usage
     exit 1
   }
@@ -383,16 +378,7 @@ checkopts() {
         VERBOSE="-v"
         shift
         ;;
-      --ascend_install_path)
-        ASCEND_INSTALL_PATH="$(realpath $2)"
-        shift 2
-        ;;
-      --ascend_3rd_lib_path)
-        ASCEND_3RD_LIB_PATH="$(realpath $2)"
-        shift 2
-        ;;
       --cann_3rd_lib_path)
-        ENABLE_PKG="on"
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
         shift 2
         ;;
@@ -407,12 +393,6 @@ checkopts() {
         ;;
     esac
   done
-
-  # build cann 3rd lib
-    if [ "X$ENABLE_PKG" == "Xon" ]; then
-    # TODO: Build cann 3rd liby based on different testing tasks
-    bash ${BASEPATH}/build_pkg_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} "LLT"
-  fi
 }
 
 mk_dir() {
@@ -489,6 +469,9 @@ run_ut_acl() {
 main() {
   cd "${BASEPATH}"
   checkopts "$@"
+  
+  # build cann 3rd lib
+  bash ${BASEPATH}/build_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} "LLT"
 
   # build acl ut
   if [ "X$ENABLE_ACL_UT" = "Xon" ]; then
@@ -531,7 +514,6 @@ main() {
     ENABLE_HCCE="on"
   fi
 
-  export ENABLE_PKG=${ENABLE_PKG}
   export BUILD_METADEF=${BUILD_METADEF}
   export ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
   export ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}
@@ -548,10 +530,10 @@ main() {
       if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_PYTHON" = "Xon" ] && [ "X$ENABLE_PARSER" = "Xon" ] && [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -t -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -d -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD="on" bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD="on" bash scripts/build_fwk.sh -d -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -L -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD="on" bash scripts/build_fwk.sh -L -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
         bash scripts/build_fwk.sh -l -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
@@ -568,15 +550,15 @@ main() {
       if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_HETERO" = "Xon" ] && [ "X$ENABLE_PYTHON" == "Xon" ] && [ "X$ENABLE_PARSER" == "Xon" ] && [ "X$ENABLE_DFLOW" == "Xon" ]; then
         bash scripts/build_fwk.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD="on" bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_HETERO" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -K -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
         bash scripts/build_fwk.sh -P -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
+        ONLY_BUILD="on" bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -D -j $THREAD_NUM $VERBOSE $COVERAGE
       else
@@ -601,8 +583,7 @@ main() {
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
-      if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
-        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
+      if [ "X$ENABLE_HCCE" = "Xon" ]; then
         bash scripts/build.sh -u -e -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
     fi
@@ -621,7 +602,7 @@ main() {
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
-      if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+      if [ "X$ENABLE_HCCE" = "Xon" ]; then
         bash scripts/build.sh -s -e -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
 
