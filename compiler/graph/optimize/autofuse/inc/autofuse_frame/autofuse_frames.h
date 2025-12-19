@@ -17,6 +17,8 @@
 #ifndef __INC_AUTOFUSE_FRAME_AUTOFUSE_FRAME_H__
 #define __INC_AUTOFUSE_FRAME_AUTOFUSE_FRAME_H__
 
+#include "graph/gnode.h"
+
 namespace ge {
 extern "C" {
 class Counter;

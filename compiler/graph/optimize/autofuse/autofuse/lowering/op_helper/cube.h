@@ -10,6 +10,9 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_CUBE_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_CUBE_H_
 
+#include <cstdint>
+#include "graph/types.h"
+
 namespace ge {
 struct MatMulAttr {
   int64_t offset_x{0};

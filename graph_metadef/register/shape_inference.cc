@@ -178,7 +178,7 @@ ge::graphStatus ConstructInferShapeContextInputs(const ge::Operator &op, const g
                                                  std::vector<std::unique_ptr<ge::Tensor>> &ge_tensors_holder) {
   GE_ASSERT_GRAPH_SUCCESS(ConstructCompileKernelContextInputs(op, op_desc, inputs, ge_tensors_holder));
   // set infer shape_func to NULL
-  inputs.emplace_back(nullptr);
+  (void)inputs.emplace_back(nullptr);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -228,7 +228,7 @@ ge::graphStatus ConstructInferShapeRangeContextInputs(
     (void)inputs.emplace_back(std::move(tensor_range_holder));
   }
   // set infer shape_func to NULL
-  inputs.emplace_back(nullptr);
+  (void)inputs.emplace_back(nullptr);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -269,8 +269,8 @@ ge::graphStatus ConstructInferShapeContextInputs(const ge::Operator &op, const g
     (void)max_inputs.emplace_back(std::move(max_tensor_holder));
   }
   // set infer shape_func to NULL
-  min_inputs.emplace_back(nullptr);
-  max_inputs.emplace_back(nullptr);
+  (void)min_inputs.emplace_back(nullptr);
+  (void)max_inputs.emplace_back(nullptr);
   return ge::GRAPH_SUCCESS;
 }
 
