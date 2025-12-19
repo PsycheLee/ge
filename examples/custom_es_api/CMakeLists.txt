@@ -66,4 +66,5 @@ add_executable(my_app src/main.cc)
 target_link_libraries(my_app PRIVATE
     ${GRAPH_LIB}
     self_defined_es_lib # 自动获得依赖、头文件和库
+    c_sec
 )
