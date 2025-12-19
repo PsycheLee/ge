@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "execution_runtime.h"
-#include "exec_runtime/execution_runtime_utils.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {
@@ -93,14 +92,6 @@ bool ExecutionRuntime::IsMbufAllocatorEnabled() {
     return true;
   }
   return false;
-}
-
-void ExecutionRuntime::EnableInHeterogeneousExecutor() {
-  ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
-}
-
-void ExecutionRuntime::EnableGlobalInHeterogeneousExecutor() {
-  ExecutionRuntimeUtils::EnableGlobalInHeterogeneousExecutor();
 }
 
 const std::string &ExecutionRuntime::GetCompileHostResourceType() const {

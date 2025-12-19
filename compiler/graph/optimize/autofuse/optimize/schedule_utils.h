@@ -283,7 +283,7 @@ class ScheduleUtils {
                                   const std::vector<ge::Expression> &out_repeats);
 
   static bool GetTailAxisDataSize(const ge::AscNodePtr &node, uint32_t &size);
-  static bool IsTailAxisLessThan(const ge::AscNodePtr &node, uint32_t value);
+  static bool IsTailAxisLessThan(const ge::AscNodePtr &node, const uint32_t value);
   static bool IsTailAxisAlignedBy(const ge::AscNodePtr &node, const uint32_t align_bytes=32);
 
   static bool IsStaticShape(const ascir::NodeView &node);
@@ -309,7 +309,7 @@ class ScheduleUtils {
 
   static Status GetVectorRepeats(const std::vector<ge::Expression> &repeats, const std::vector<int64_t> &axis,
                                  const std::vector<int64_t> &vector_axis, std::vector<ge::Expression> &vector_repeats);
-  static Status GetNodeInputVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
+  static Status GetNodeInputVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vector_repeats);
   static Status GetNodeOutVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
   static Status GetConcatDim(const ge::AscNodePtr &node, size_t &concat_dim);
 
