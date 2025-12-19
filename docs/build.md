@@ -24,7 +24,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      export PATH=$PATH:$PYTHON3_HOME/bin
      ```
 
-   - CMake >= 3.14.0 (建议使用3.20.0版本)
+   - CMake >= 3.16.0 (建议使用3.20.0版本)
 
      ```bash
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
