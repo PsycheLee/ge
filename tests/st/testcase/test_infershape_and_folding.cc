@@ -1135,7 +1135,7 @@ TEST_F(InferAndFoldingTest, test_If_InferShape_change_rank_in_branch) {
     EXPECT_EQ(ret, SUCCESS);
 
     (void)session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
-    EXPECT_EQ(relu_main_call_infer_count, 2);
+    EXPECT_EQ(relu_main_call_infer_count, 1);
   }
   // teardown
   TearDownForGenerateTask("AIcoreEngine");

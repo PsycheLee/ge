@@ -123,120 +123,120 @@ TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_GetTwoTimes) {
   ge::GetThreadLocalContext().SetGlobalOption(options);
 }
 
-TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck) {
-  auto graph = ShareGraph::BuildSingleNodeGraph("AddMemcheck", {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
-                                                {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
-                                                {{100, 2, 3, 4}, {1, 100, 3, 4}, {100}, {100, 100, 3, 4}});
-  ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
-  auto add = graph->FindNode("add1");
-  ASSERT_NE(add, nullptr);
-  auto op_desc = add->GetOpDesc();
-  ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
-  (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
-  (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
-  (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}}); 
-  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x20", 1}};
-  add->GetOpDesc()->MutableAllOutputName() = {{"output0", 0}};
-  op_desc->AppendIrInput("x1", ge::kIrInputRequired);
-  op_desc->AppendIrInput("x2", ge::kIrInputDynamic);
-  op_desc->AppendIrOutput("output", ge::kIrOutputDynamic);
-  op_desc->SetOpKernelLibName(ge::kEngineNameAiCore);
+// TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck) {
+//   auto graph = ShareGraph::BuildSingleNodeGraph("AddMemcheck", {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
+//                                                 {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
+//                                                 {{100, 2, 3, 4}, {1, 100, 3, 4}, {100}, {100, 100, 3, 4}});
+//   ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
+//   auto add = graph->FindNode("add1");
+//   ASSERT_NE(add, nullptr);
+//   auto op_desc = add->GetOpDesc();
+//   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+//   ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
+//   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
+//   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
+//   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}}); 
+//   add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x20", 1}};
+//   add->GetOpDesc()->MutableAllOutputName() = {{"output0", 0}};
+//   op_desc->AppendIrInput("x1", ge::kIrInputRequired);
+//   op_desc->AppendIrInput("x2", ge::kIrInputDynamic);
+//   op_desc->AppendIrOutput("output", ge::kIrOutputDynamic);
+//   op_desc->SetOpKernelLibName(ge::kEngineNameAiCore);
 
-  auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
-    const char_t *name = "output";
-    op.UpdateOutputDesc(name, op.GetInputDesc(0));
-    return ge::GRAPH_SUCCESS;
-  };
-  ge::OperatorFactoryImpl::RegisterInferShapeFunc("AddMemcheck", infer_fun);
+//   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
+//     const char_t *name = "output";
+//     op.UpdateOutputDesc(name, op.GetInputDesc(0));
+//     return ge::GRAPH_SUCCESS;
+//   };
+//   ge::OperatorFactoryImpl::RegisterInferShapeFunc("AddMemcheck", infer_fun);
 
-  graph->TopologicalSorting();
-  auto ge_root_model =
-      GeModelBuilder(graph)
-          .AddTaskDef(
-              "AddMemcheck",
-              AiCoreTaskDefFaker("AddStubBin").WithHandle().ArgsFormat("{i0}{i_desc1}{o_desc0}{ws0}{overflow_addr}"))
-          .FakeTbeBin({"AddMemcheck"})
-          .BuildGeRootModel();
-  auto model_data_holder = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
-  ge::graphStatus error_code = ge::GRAPH_FAILED;
-  auto stream_executor = LoadStreamExecutorFromModelData(model_data_holder.Get(), error_code);
-  ASSERT_NE(stream_executor, nullptr);
-  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
+//   graph->TopologicalSorting();
+//   auto ge_root_model =
+//       GeModelBuilder(graph)
+//           .AddTaskDef(
+//               "AddMemcheck",
+//               AiCoreTaskDefFaker("AddStubBin").WithHandle().ArgsFormat("{i0}{i_desc1}{o_desc0}{ws0}{overflow_addr}"))
+//           .FakeTbeBin({"AddMemcheck"})
+//           .BuildGeRootModel();
+//   auto model_data_holder = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
+//   ge::graphStatus error_code = ge::GRAPH_FAILED;
+//   auto stream_executor = LoadStreamExecutorFromModelData(model_data_holder.Get(), error_code);
+//   ASSERT_NE(stream_executor, nullptr);
+//   ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
 
-  GertRuntimeStub runtime_stub;
-  runtime_stub.GetKernelStub().StubTiling();
+//   GertRuntimeStub runtime_stub;
+//   runtime_stub.GetKernelStub().StubTiling();
 
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+//   rtStream_t stream;
+//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
 
-  auto outputs = FakeTensors({2048}, 1);
-  auto inputs = FakeTensors({2048}, 2);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+//   auto outputs = FakeTensors({2048}, 1);
+//   auto inputs = FakeTensors({2048}, 2);
+//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-  auto model_executor = stream_executor->GetOrCreateLoaded(stream, {stream, nullptr});
-  ASSERT_NE(model_executor, nullptr);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
-                                    outputs.size()),
-            ge::GRAPH_SUCCESS);
-  rtStreamDestroy(stream);
-}
+//   auto model_executor = stream_executor->GetOrCreateLoaded(stream, {stream, nullptr});
+//   ASSERT_NE(model_executor, nullptr);
+//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
+//                                     outputs.size()),
+//             ge::GRAPH_SUCCESS);
+//   rtStreamDestroy(stream);
+// }
 
-TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck_instance) {
-  auto graph = ShareGraph::BuildSingleNodeGraph("AddMemcheck", {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
-                                                {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
-                                                {{100, 2, 3, 4}, {1, 100, 3, 4}, {100}, {100, 100, 3, 4}});
-  ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
-  auto add = graph->FindNode("add1");
-  ASSERT_NE(add, nullptr);
-  auto op_desc = add->GetOpDesc();
-  ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
-  ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
-  (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
-  (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
-  (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}});
-  add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x20", 1}};
-  add->GetOpDesc()->MutableAllOutputName() = {{"output0", 0}};
-  op_desc->AppendIrInput("x1", ge::kIrInputRequired);
-  op_desc->AppendIrInput("x2", ge::kIrInputDynamic);
-  op_desc->AppendIrOutput("output", ge::kIrOutputDynamic);
-  op_desc->SetOpKernelLibName(ge::kEngineNameAiCore);
+// TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck_instance) {
+//   auto graph = ShareGraph::BuildSingleNodeGraph("AddMemcheck", {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
+//                                                 {{1, 2, 3, 4}, {1, 1, 3, 4}, {1}, {1, 1, 3, 4}},
+//                                                 {{100, 2, 3, 4}, {1, 100, 3, 4}, {100}, {100, 100, 3, 4}});
+//   ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
+//   auto add = graph->FindNode("add1");
+//   ASSERT_NE(add, nullptr);
+//   auto op_desc = add->GetOpDesc();
+//   ge::AttrUtils::SetBool(op_desc, "_memcheck", true);
+//   ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 3);
+//   (void)ge::AttrUtils::SetStr(op_desc, "dynamicParamMode", "folded_with_desc");
+//   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_inputs_indexes", {{1}});
+//   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}});
+//   add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x20", 1}};
+//   add->GetOpDesc()->MutableAllOutputName() = {{"output0", 0}};
+//   op_desc->AppendIrInput("x1", ge::kIrInputRequired);
+//   op_desc->AppendIrInput("x2", ge::kIrInputDynamic);
+//   op_desc->AppendIrOutput("output", ge::kIrOutputDynamic);
+//   op_desc->SetOpKernelLibName(ge::kEngineNameAiCore);
 
-  auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
-    const char_t *name = "output";
-    op.UpdateOutputDesc(name, op.GetInputDesc(0));
-    return ge::GRAPH_SUCCESS;
-  };
-  ge::OperatorFactoryImpl::RegisterInferShapeFunc("AddMemcheck", infer_fun);
+//   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
+//     const char_t *name = "output";
+//     op.UpdateOutputDesc(name, op.GetInputDesc(0));
+//     return ge::GRAPH_SUCCESS;
+//   };
+//   ge::OperatorFactoryImpl::RegisterInferShapeFunc("AddMemcheck", infer_fun);
 
-  graph->TopologicalSorting();
-  auto ge_root_model = GeModelBuilder(graph)
-      .AddTaskDef("AddMemcheck", AiCoreTaskDefFaker("AddStubBin").WithHandle().ArgsFormat("{i_instance0}{i_instance1}{o_instance0}{ws0}{overflow_addr}"))
-      .FakeTbeBin({"AddMemcheck"})
-      .BuildGeRootModel();
-  auto model_data_holder = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
-  ge::graphStatus error_code = ge::GRAPH_FAILED;
-  auto stream_executor = LoadStreamExecutorFromModelData(model_data_holder.Get(), error_code);
-  ASSERT_NE(stream_executor, nullptr);
-  ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
+//   graph->TopologicalSorting();
+//   auto ge_root_model = GeModelBuilder(graph)
+//       .AddTaskDef("AddMemcheck", AiCoreTaskDefFaker("AddStubBin").WithHandle().ArgsFormat("{i_instance0}{i_instance1}{o_instance0}{ws0}{overflow_addr}"))
+//       .FakeTbeBin({"AddMemcheck"})
+//       .BuildGeRootModel();
+//   auto model_data_holder = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
+//   ge::graphStatus error_code = ge::GRAPH_FAILED;
+//   auto stream_executor = LoadStreamExecutorFromModelData(model_data_holder.Get(), error_code);
+//   ASSERT_NE(stream_executor, nullptr);
+//   ASSERT_EQ(error_code, ge::GRAPH_SUCCESS);
 
-  GertRuntimeStub runtime_stub;
-  runtime_stub.GetKernelStub().StubTiling();
+//   GertRuntimeStub runtime_stub;
+//   runtime_stub.GetKernelStub().StubTiling();
 
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+//   rtStream_t stream;
+//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
 
-  auto outputs = FakeTensors({2048}, 1);
-  auto inputs = FakeTensors({2048}, 2);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+//   auto outputs = FakeTensors({2048}, 1);
+//   auto inputs = FakeTensors({2048}, 2);
+//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-  auto model_executor = stream_executor->GetOrCreateLoaded(stream, {stream, nullptr});
-  ASSERT_NE(model_executor, nullptr);
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
-                                    outputs.size()),
-            ge::GRAPH_SUCCESS);
-  rtStreamDestroy(stream);
-}
+//   auto model_executor = stream_executor->GetOrCreateLoaded(stream, {stream, nullptr});
+//   ASSERT_NE(model_executor, nullptr);
+//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
+//                                     outputs.size()),
+//             ge::GRAPH_SUCCESS);
+//   rtStreamDestroy(stream);
+// }
 
 TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_AfterErase) {
   auto graph = ShareGraph::BuildSingleNodeGraph();

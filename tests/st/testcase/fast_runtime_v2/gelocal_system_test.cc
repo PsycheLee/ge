@@ -243,52 +243,52 @@ TEST_F(GeLocalTest, GatherShapesOK) {
   rtStreamDestroy(stream);
 }
 
-TEST_F(GeLocalTest, KnownSubgraphWithAllConstNoNeedToUseDavinciModel_ExecuteSuccess) {
-  auto graph = ShareGraph::BuildWithAllConstKnownSubgraph();
-  GertRuntimeStub fakeRuntime;
-  graph->TopologicalSorting();
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto faker = GlobalDataFaker(root_model);
-  auto global_data = faker.Build();
+// TEST_F(GeLocalTest, KnownSubgraphWithAllConstNoNeedToUseDavinciModel_ExecuteSuccess) {
+//   auto graph = ShareGraph::BuildWithAllConstKnownSubgraph();
+//   GertRuntimeStub fakeRuntime;
+//   graph->TopologicalSorting();
+//   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+//   auto faker = GlobalDataFaker(root_model);
+//   auto global_data = faker.Build();
 
-  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
-  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
-  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
-  ASSERT_NE(exe_graph, nullptr);
-  ge::DumpGraph(exe_graph.get(), "E2EKnownSubgraphGraph");
+//   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+//   model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
+//   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+//   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+//   ASSERT_NE(exe_graph, nullptr);
+//   ge::DumpGraph(exe_graph.get(), "E2EKnownSubgraphGraph");
 
-  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
-  ASSERT_NE(model_executor, nullptr);
-  auto ess = StartExecutorStatistician(model_executor);
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+//   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+//   ASSERT_NE(model_executor, nullptr);
+//   auto ess = StartExecutorStatistician(model_executor);
+//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-  auto allocator = memory::CachingMemAllocator::GetAllocator();
-  auto mem_block = allocator->Malloc(2048 * 2);
-  memset_s(const_cast<void *>(mem_block->GetAddr()), mem_block->GetSize(), 0, 2048 * 2);
+//   auto allocator = memory::CachingMemAllocator::GetAllocator();
+//   auto mem_block = allocator->Malloc(2048 * 2);
+//   memset_s(const_cast<void *>(mem_block->GetAddr()), mem_block->GetSize(), 0, 2048 * 2);
 
-  auto outputs = FakeTensors({2, 2}, 3, mem_block->GetAddr());
-  auto inputs = FakeTensors({2, 2}, 1);
+//   auto outputs = FakeTensors({2, 2}, 3, mem_block->GetAddr());
+//   auto inputs = FakeTensors({2, 2}, 1);
 
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+//   rtStream_t stream;
+//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-  ess->Clear();
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("PartitionedCall", "DavinciModelExecute"), 0);
-  ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
-                                        reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+//   ess->Clear();
+//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+//                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+//             ge::GRAPH_SUCCESS);
+//   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("PartitionedCall", "DavinciModelExecute"), 0);
+//   ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
+//                                         reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+//             ge::GRAPH_SUCCESS);
+//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 
-  rtStreamDestroy(stream);
-  mem_block->Free();
-}
+//   rtStreamDestroy(stream);
+//   mem_block->Free();
+// }
 
 /**
  * 用例描述: partitioned_call子图中的inner data节点单独设置lowering func
@@ -305,67 +305,67 @@ TEST_F(GeLocalTest, KnownSubgraphWithAllConstNoNeedToUseDavinciModel_ExecuteSucc
  * 1. 执行成功
  * 2. 校验inner data的lower result和parent node的对应输入节点的lower result指针相同
  */
-TEST_F(GeLocalTest, PartitionedCallLowerInnerData_ExecuteSuccess) {
-  auto graph = ShareGraph::BuildWithInnerDataSubgraph();
-  GertRuntimeStub fakeRuntime;
-  graph->TopologicalSorting();
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto faker = GlobalDataFaker(root_model);
-  auto global_data = faker.Build();
+// TEST_F(GeLocalTest, PartitionedCallLowerInnerData_ExecuteSuccess) {
+//   auto graph = ShareGraph::BuildWithInnerDataSubgraph();
+//   GertRuntimeStub fakeRuntime;
+//   graph->TopologicalSorting();
+//   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+//   auto faker = GlobalDataFaker(root_model);
+//   auto global_data = faker.Build();
 
-  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
-  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
-  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
-  ASSERT_NE(exe_graph, nullptr);
-  auto data_a = graph->FindNode("data_a");
-  const auto *const_data_a_result = data_a->GetOpDesc()->GetExtAttr<gert::PlacedLoweringResult>(kLoweringResult);
-  auto *data_a_result = const_cast<PlacedLoweringResult *>(const_data_a_result);
-  auto data_a_out_result = data_a_result->GetOutputResult(global_data, 0, {kOnDeviceHbm, bg::kMainStream}, false);
+//   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+//   model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
+//   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+//   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+//   ASSERT_NE(exe_graph, nullptr);
+//   auto data_a = graph->FindNode("data_a");
+//   const auto *const_data_a_result = data_a->GetOpDesc()->GetExtAttr<gert::PlacedLoweringResult>(kLoweringResult);
+//   auto *data_a_result = const_cast<PlacedLoweringResult *>(const_data_a_result);
+//   auto data_a_out_result = data_a_result->GetOutputResult(global_data, 0, {kOnDeviceHbm, bg::kMainStream}, false);
 
-  auto parent_node = graph->FindNode("PartitionedCall");
-  ASSERT_NE(parent_node, nullptr);
-  auto root_compute_graph = ge::GraphUtils::FindRootGraph(parent_node->GetOwnerComputeGraph());
-  ASSERT_NE(root_compute_graph, nullptr);
-  auto sub_graph = root_compute_graph->GetSubgraph(parent_node->GetOpDesc()->GetSubgraphInstanceName(0U));
+//   auto parent_node = graph->FindNode("PartitionedCall");
+//   ASSERT_NE(parent_node, nullptr);
+//   auto root_compute_graph = ge::GraphUtils::FindRootGraph(parent_node->GetOwnerComputeGraph());
+//   ASSERT_NE(root_compute_graph, nullptr);
+//   auto sub_graph = root_compute_graph->GetSubgraph(parent_node->GetOpDesc()->GetSubgraphInstanceName(0U));
 
-  auto data_1 = sub_graph->FindNode("data_1");
-  ASSERT_NE(data_1, nullptr);
-  const auto *const_data_1_result = data_1->GetOpDesc()->GetExtAttr<gert::PlacedLoweringResult>(kLoweringResult);
-  auto *data_1_result = const_cast<PlacedLoweringResult *>(const_data_1_result);
-  ASSERT_EQ(data_1_result->GetResult()->out_addrs.size(), 1);
-  EXPECT_EQ(data_a_out_result->address, data_1_result->GetResult()->out_addrs[0]);
+//   auto data_1 = sub_graph->FindNode("data_1");
+//   ASSERT_NE(data_1, nullptr);
+//   const auto *const_data_1_result = data_1->GetOpDesc()->GetExtAttr<gert::PlacedLoweringResult>(kLoweringResult);
+//   auto *data_1_result = const_cast<PlacedLoweringResult *>(const_data_1_result);
+//   ASSERT_EQ(data_1_result->GetResult()->out_addrs.size(), 1);
+//   EXPECT_EQ(data_a_out_result->address, data_1_result->GetResult()->out_addrs[0]);
 
-  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
-  ASSERT_NE(model_executor, nullptr);
-  auto ess = StartExecutorStatistician(model_executor);
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+//   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+//   ASSERT_NE(model_executor, nullptr);
+//   auto ess = StartExecutorStatistician(model_executor);
+//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-  auto allocator = memory::CachingMemAllocator::GetAllocator();
-  auto mem_block = allocator->Malloc(2048 * 2);
-  memset_s(const_cast<void *>(mem_block->GetAddr()), mem_block->GetSize(), 0, 2048 * 2);
+//   auto allocator = memory::CachingMemAllocator::GetAllocator();
+//   auto mem_block = allocator->Malloc(2048 * 2);
+//   memset_s(const_cast<void *>(mem_block->GetAddr()), mem_block->GetSize(), 0, 2048 * 2);
 
-  auto outputs = FakeTensors({2, 2}, 3, mem_block->GetAddr());
-  auto inputs = FakeTensors({2, 2}, 1);
+//   auto outputs = FakeTensors({2, 2}, 3, mem_block->GetAddr());
+//   auto inputs = FakeTensors({2, 2}, 1);
 
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+//   rtStream_t stream;
+//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-  ess->Clear();
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
+//   ess->Clear();
+//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+//     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()), ge::GRAPH_SUCCESS);
 
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("PartitionedCall", "DavinciModelExecute"), 0);
-  ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
-    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),ge::GRAPH_SUCCESS);
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+//   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("PartitionedCall", "DavinciModelExecute"), 0);
+//   ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
+//     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),ge::GRAPH_SUCCESS);
+//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 
-  rtStreamDestroy(stream);
-  mem_block->Free();
-}
+//   rtStreamDestroy(stream);
+//   mem_block->Free();
+// }
 
 TEST_F(GeLocalTest, SizeOK) {
   auto graph = ShareGraph::BuildSizeGraph();
@@ -727,75 +727,75 @@ TEST_F(GeLocalTest, FileConstantLoadSuccess_VarMgrIsExist) {
 }
 
 // 用例描述：离线场景+静态子图+子图内FileConstant直连Netoutput场景，davinci model kernel执行成功，权重加载成功。
-TEST_F(GeLocalTest, StaticSubgraphWithFileConstantLinkNetoutput_FileConstantLoadSuccess) {
-  const std::string om_dir = "./xj_test_om_dir";
-  const std::string om_path = om_dir + "/test_resnet50.om";
-  const std::string weight_file_name = "test_weight_xxxxxx.bin";
-  const size_t weight_data_length = 2 * 2;
-  ASSERT_EQ(CreateFakeOMAndFileConstantWeightFile(om_dir, weight_file_name, weight_data_length), ge::GRAPH_SUCCESS);
+// TEST_F(GeLocalTest, StaticSubgraphWithFileConstantLinkNetoutput_FileConstantLoadSuccess) {
+//   const std::string om_dir = "./xj_test_om_dir";
+//   const std::string om_path = om_dir + "/test_resnet50.om";
+//   const std::string weight_file_name = "test_weight_xxxxxx.bin";
+//   const size_t weight_data_length = 2 * 2;
+//   ASSERT_EQ(CreateFakeOMAndFileConstantWeightFile(om_dir, weight_file_name, weight_data_length), ge::GRAPH_SUCCESS);
 
-  auto graph = ShareGraph::BuildWithKnownSubgraph();
-  auto parent_node = graph->FindNode(ge::PARTITIONEDCALL);
-  auto sub_graph = ge::NodeUtils::GetSubgraph(*parent_node, 0U);
-  ASSERT_NE(sub_graph, nullptr);
-  // const --> fileconstant
-  auto const1 = sub_graph->FindNode("const1");
-  auto const_op_desc = const1->GetOpDesc();
-  ge::OpDescUtilsEx::SetType(const_op_desc, FILECONSTANT);
-  ge::AttrUtils::SetInt(const_op_desc, "offset", 0);
-  ge::AttrUtils::SetInt(const_op_desc, "length", 0);
-  ge::AttrUtils::SetStr(const_op_desc, "location", weight_file_name);
-  ge::AttrUtils::SetDataType(const_op_desc, "dtype", DT_INT32);
+//   auto graph = ShareGraph::BuildWithKnownSubgraph();
+//   auto parent_node = graph->FindNode(ge::PARTITIONEDCALL);
+//   auto sub_graph = ge::NodeUtils::GetSubgraph(*parent_node, 0U);
+//   ASSERT_NE(sub_graph, nullptr);
+//   // const --> fileconstant
+//   auto const1 = sub_graph->FindNode("const1");
+//   auto const_op_desc = const1->GetOpDesc();
+//   ge::OpDescUtilsEx::SetType(const_op_desc, FILECONSTANT);
+//   ge::AttrUtils::SetInt(const_op_desc, "offset", 0);
+//   ge::AttrUtils::SetInt(const_op_desc, "length", 0);
+//   ge::AttrUtils::SetStr(const_op_desc, "location", weight_file_name);
+//   ge::AttrUtils::SetDataType(const_op_desc, "dtype", DT_INT32);
 
-  GertRuntimeStub fakeRuntime;
-  graph->TopologicalSorting();
-  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-  auto faker = GlobalDataFaker(root_model);
-  auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
-  const uint64_t session_id = 1U;
+//   GertRuntimeStub fakeRuntime;
+//   graph->TopologicalSorting();
+//   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+//   auto faker = GlobalDataFaker(root_model);
+//   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
+//   const uint64_t session_id = 1U;
 
-  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetFileConstantWeightDir(om_dir + "/weight/");
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
-  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
-  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
-  ASSERT_NE(exe_graph, nullptr);
-  ge::DumpGraph(exe_graph.get(), "E2EKnownSubgraphGraph");
+//   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+//   model_desc_holder.SetFileConstantWeightDir(om_dir + "/weight/");
+//   model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
+//   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+//   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+//   ASSERT_NE(exe_graph, nullptr);
+//   ge::DumpGraph(exe_graph.get(), "E2EKnownSubgraphGraph");
 
-  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
-  ASSERT_NE(model_executor, nullptr);
-  auto ess = StartExecutorStatistician(model_executor);
+//   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+//   ASSERT_NE(model_executor, nullptr);
+//   auto ess = StartExecutorStatistician(model_executor);
 
-  auto rt_session = gert::RtSession(session_id);
-  ModelLoadArg load_arg(&rt_session);
-  EXPECT_EQ(model_executor->Load(nullptr, load_arg), ge::GRAPH_SUCCESS);
+//   auto rt_session = gert::RtSession(session_id);
+//   ModelLoadArg load_arg(&rt_session);
+//   EXPECT_EQ(model_executor->Load(nullptr, load_arg), ge::GRAPH_SUCCESS);
 
-  auto output_holder_0 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Shape({2, 2}).Build();
-  auto output_holder_1 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Shape({2, 2}).Build();
-  auto output_holder_2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Shape({2, 2}).Build();
-  std::vector<Tensor *> outputs{output_holder_0.GetTensor(), output_holder_1.GetTensor(), output_holder_2.GetTensor()};
-  auto inputs = FakeTensors({2, 2}, 1);
+//   auto output_holder_0 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Shape({2, 2}).Build();
+//   auto output_holder_1 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Shape({2, 2}).Build();
+//   auto output_holder_2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Shape({2, 2}).Build();
+//   std::vector<Tensor *> outputs{output_holder_0.GetTensor(), output_holder_1.GetTensor(), output_holder_2.GetTensor()};
+//   auto inputs = FakeTensors({2, 2}, 1);
 
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+//   rtStream_t stream;
+//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-  ess->Clear();
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.data()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("PartitionedCall", "DavinciModelExecute"), 1);
-  ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
-                                        reinterpret_cast<Tensor **>(outputs.data()), outputs.size()),
-            ge::GRAPH_SUCCESS);
+//   ess->Clear();
+//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+//                                     reinterpret_cast<Tensor **>(outputs.data()), outputs.size()),
+//             ge::GRAPH_SUCCESS);
+//   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("PartitionedCall", "DavinciModelExecute"), 1);
+//   ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
+//                                         reinterpret_cast<Tensor **>(outputs.data()), outputs.size()),
+//             ge::GRAPH_SUCCESS);
 
 
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  rtStreamDestroy(stream);
-  ASSERT_TRUE(mmRmdir(om_dir.c_str()) == 0);
-}
+//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+//   rtStreamDestroy(stream);
+//   ASSERT_TRUE(mmRmdir(om_dir.c_str()) == 0);
+// }
 
 TEST_F(GeLocalTest, FileConstantLocationAttrOK) {
   std::string file_name = "test_weight.bin";

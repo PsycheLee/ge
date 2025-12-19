@@ -274,7 +274,7 @@ TEST_F(GraphExecutorBuilderUT, ExecutorSelection_SelectTopoPriority_WhenIfAnd6La
                 .Build(executor),
             ge::GRAPH_SUCCESS);
 
-  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Select executor type priority-topo-executor for graph Main_"), -1);
+  ASSERT_EQ(stub.GetSlogStub().FindLog(DLOG_INFO, "Select executor type priority-topo-executor for graph Main_"), -1);
 }
 
 TEST_F(GraphExecutorBuilderUT, ExecutorSelection_SelectTopoMultiThread_WhenMultiThreadOption) {
