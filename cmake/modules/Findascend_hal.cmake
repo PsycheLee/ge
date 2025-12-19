@@ -44,14 +44,20 @@ unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
-find_path(_INCLUDE_DIR
-    NAMES experiment/ascend_hal/driver/ascend_hal.h
+find_path(ascend_hal_INCLUDE_DIR
+    NAMES driver/ascend_hal.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
+set(HAL_STUB_PATH_SUFFIX "devlib")
+
+if(PRODUCT_SIDE STREQUAL "device")
+    set(HAL_STUB_PATH_SUFFIX "devlib/device")
+endif()
+
 find_library(ascend_hal_stub_SHARED_LIBRARY
     NAMES libascend_hal.so
-    PATH_SUFFIXES lib64/stub runtime/lib64/stub devlib
+    PATH_SUFFIXES ${HAL_STUB_PATH_SUFFIX}
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -60,12 +66,11 @@ find_package_handle_standard_args(ascend_hal
     FOUND_VAR
         ascend_hal_FOUND
     REQUIRED_VARS
-        _INCLUDE_DIR
+        ascend_hal_INCLUDE_DIR
         ascend_hal_stub_SHARED_LIBRARY
 )
 
 if(ascend_hal_FOUND)
-    set(ascend_hal_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in ascend_hal module:")
     cmake_print_variables(ascend_hal_INCLUDE_DIR)
@@ -79,7 +84,7 @@ if(ascend_hal_FOUND)
 
     add_library(ascend_hal_headers INTERFACE IMPORTED)
     set_target_properties(ascend_hal_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${ascend_hal_INCLUDE_DIR};${ascend_hal_INCLUDE_DIR}/ascend_hal;${ascend_hal_INCLUDE_DIR}/ascend_hal/driver"
+        INTERFACE_INCLUDE_DIRECTORIES "${ascend_hal_INCLUDE_DIR};${ascend_hal_INCLUDE_DIR}/driver"
     )
 
     include(CMakePrintHelpers)
@@ -90,6 +95,3 @@ if(ascend_hal_FOUND)
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )
 endif()
-
-# Cleanup temporary variables.
-set(_INCLUDE_DIR)
