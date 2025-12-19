@@ -40,7 +40,7 @@ get_install_dir() {
 INSTALL_DIR="$(get_install_dir)"
 lib_path="${INSTALL_DIR}/python/site-packages/"
 if [ -d "${lib_path}" ]; then
-    export PYTHONPATH="${lib_path}:${python_path}"
+    export PYTHONPATH="${lib_path}:${PYTHONPATH}"
 fi
 
 library_path="${INSTALL_DIR}/lib64"
