@@ -49,6 +49,14 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      sudo apt-get install bash
      ```
 
+   - asan：编译asan版本软件包或编译ut/st时使用，用于内存错误检测。
+
+     ```
+      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
+      # 以gcc 7.5.0版本为例，其他版本请安装对应版本asan，如gcc 9.5.0需要修改为libasan6
+      sudo apt-get install libasan4
+     ```
+
    - pybind11 >= 2.13.6
 
      ```shell
