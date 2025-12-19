@@ -75,7 +75,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
 2. **安装社区版CANN Toolkit包**
 
-   根据实际环境，下载对应Ascend-cann-toolkit\_$\{cann\_version\}\_linux-$\{arch\}.run包，下载链接为[CANN包社区版资源下载](https://www.hiascend.com/developer/download/community/result?module=cann&cann=8.5.0.alpha001)。
+   根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，下载链接为[toolkit x86_64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/x86_64/Ascend-cann-toolkit_8.5.0_linux-x86_64.run)、[toolkit aarch64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/aarch64/Ascend-cann-toolkit_8.5.0_linux-aarch64.run)。
 
    ```bash
    # 确保安装包具有可执行权限
@@ -94,9 +94,9 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
    ```bash
    # 默认路径安装，以root用户为例（非root用户，将/usr/local替换为${HOME}） 
-   source /usr/local/Ascend/ascend-toolkit/set_env.sh
+   source /usr/local/Ascend/cann/set_env.sh
    # 指定路径安装# 
-   source ${install_path}/set_env.sh
+   source ${install_path}/cann/set_env.sh
    ```
 
 4. **下载源码**
