@@ -6,7 +6,7 @@
 
   面向单卡的图编译和执行，提供GE基本概念、原理介绍、以及如何使用GE图引擎接口进行图的构建，编译和运行。
 
-- [DataFlow开发指南](https://hiascend.com/document/redirect/CannCommunityGraphguide)
+- [DataFlow开发指南](https://hiascend.com/document/redirect/CannCommunityDataflow)
 
   面向异构和集群的图编译和执行，介绍如何通过DataFlow接口构建、修改、编译和执行计算图。
 
@@ -34,7 +34,8 @@
 
 ## **API**
 
--   [GE图引擎 API](./docs/API/GE图引擎 API)
--   [DataFlow API](./docs/API/DataFlow API)
--   其他（待讨论）
+-   [GraphEngine API](./graph_engine_api/README.md)
+-   DataFlow API
+    -   [C++接口](./dflow_api/README_cpp.md)
+    -   [Python接口](./dflow_api/README_python.md)
 
