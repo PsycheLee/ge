@@ -695,10 +695,10 @@ TEST_F(BgCacheableTilingUT, ConstructAutoTilingOk) {
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           {platform, global_data, fake_launch_arg_});
+    {assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], global_data, fake_launch_arg_});
   ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   ASSERT_NE(tiling_ret[0], nullptr);
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "CacheableTiling");
@@ -721,10 +721,10 @@ TEST_F(BgCacheableTilingUT, GetFrameworkOpTypeUsingAutoTilingOk) {
   ASSERT_EQ(data1_ret.out_shapes.size(), 1);
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           {platform, *(data_input.global_data), fake_launch_arg_});
+                           {assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], *(data_input.global_data), fake_launch_arg_});
   ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   ASSERT_NE(tiling_ret[0], nullptr);
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "CacheableTiling");

@@ -294,13 +294,17 @@ class OpExecuteContextFaker {
   OpExecuteContextFaker &Stream(void *stream);
   OpExecuteContextFaker &ExecuteOption(void *execute_option);
   OpExecuteContextFaker &ExecuteFunc(void *execute_func);
+  OpExecuteContextFaker &OpAicoreNum(int64_t *op_aicore_num);
+  OpExecuteContextFaker &OpVecCoreNum(int64_t *op_vec_core_num);
+  OpExecuteContextFaker &GlobalAicoreNum(int64_t *global_aicore_num);
+  OpExecuteContextFaker &GlobalVecCoreNum(int64_t *global_vec_core_num);
   FakeKernelContextHolder Build();
 
  private:
   void UpdateInputs();
   void UpdateOutputs();
  private:
-  enum InputsAppend {kAllocate, kStream, kExecuteOption, kExecuteFunc, kEnd};
+  enum InputsAppend {kAllocate, kStream, kExecuteOption, kExecuteFunc, kOpAicoreNum, kOpVecCoreNum, kGlobalAicoreNum, kGlobalVecCoreNum, kEnd};
 
   KernelRunContextFaker base_faker_;
   std::vector<gert::Tensor *> input_tensor_;
@@ -310,6 +314,10 @@ class OpExecuteContextFaker {
   void *stream_ = nullptr;
   void *execute_option_ = nullptr;
   void *execute_func_ = nullptr;
+  int64_t *op_aicore_num_ = nullptr;
+  int64_t *op_vec_core_num_ = nullptr;
+  int64_t *global_aicore_num_ = nullptr;
+  int64_t *global_vec_core_num_ = nullptr;
 };
 
 class OpExecutePrepareContextFaker {

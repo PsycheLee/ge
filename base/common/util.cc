@@ -403,14 +403,4 @@ std::string GetErrorNumStr(const int32_t errorNum) {
   const auto err_msg = mmGetErrorFormatMessage(errorNum, &err_buf[0], kMaxErrorStrLength);
   return (err_msg == nullptr) ? "" : err_msg;
 }
-
-Status CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num) {
-  if (ge::ConvertToInt32(core_num_str, core_num) != ge::SUCCESS || std::to_string(core_num) != core_num_str || core_num < 0) {
-    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>({key.c_str(), core_num_str.c_str(), "invalid core num"}));
-    GELOGE(ge::PARAM_INVALID, "Invalid %s: %s", key.c_str(), core_num_str.c_str());
-    return ge::PARAM_INVALID;
-  }
-  return ge::SUCCESS;
-}
 }  //  namespace ge

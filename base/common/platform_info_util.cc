@@ -21,7 +21,6 @@ const std::string kJitCompileDefaultValue = "2"; // auto
 constexpr uint32_t kSocVersionLen = 50U;
 const std::string kHardwareInfo = "ge.hardwareInfo";
 const std::string kMemorySizeName = "memory_size";
-constexpr const char_t* kVectorcoreNum = "ge.vectorcoreNum";
 constexpr size_t kNameValueLen = 2U;
 constexpr int32_t kStrToIntBase = 10;
 }
@@ -128,27 +127,5 @@ size_t PlatformInfoUtil::GetMemorySize() {
   }
   GELOGI("Final platform %s memory size is %zu.", soc_version.c_str(), total_mem_size);
   return total_mem_size;
-}
-
-Status PlatformInfoUtil::parseAicoreNumOption(std::map<std::string, std::string> &options) {
-  auto it = options.find(AICORE_NUM);
-  if (it != options.end()) {
-    std::string aicore_num_option_str = it->second;
-    if (aicore_num_option_str.empty()) {
-      return SUCCESS;
-    }
-    if (aicore_num_option_str.find('|') == std::string::npos) {
-      GELOGW("Invalid format for ge.aicoreNum: %s. Expected format: aicore_num|vectorcore_num.", aicore_num_option_str.c_str());
-      return SUCCESS;
-    }
-    GELOGI("origin ge.aicoreNum in options, value: %s.", aicore_num_option_str.c_str());
-    size_t delimiter_pos = aicore_num_option_str.find('|');
-    std::string aicore_num_str = aicore_num_option_str.substr(0, delimiter_pos);
-    std::string vectorcore_num_str = aicore_num_option_str.substr(delimiter_pos + 1);
-
-    options[AICORE_NUM] = aicore_num_str;
-    options[kVectorcoreNum] = vectorcore_num_str;
-  }
-  return SUCCESS;
 }
 } // namespace ge

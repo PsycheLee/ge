@@ -39,6 +39,7 @@
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "acl/acl_rt.h"
+#include "register/core_num_utils.h"
 
 namespace ge {
 namespace hybrid {
@@ -1088,17 +1089,21 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
 Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t stream) {
   bool update_stream_core_num = false;
   if (!run_ctx_.aicore_num_str_.empty()) {
-    int32_t aicore_num = 0;
-    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(AICORE_NUM, run_ctx_.aicore_num_str_, aicore_num));
-    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
-    update_stream_core_num = true;
+    int32_t aicore_num = -1;
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), run_ctx_.aicore_num_str_, 0, INT32_MAX, aicore_num));
+    if (aicore_num > 0) {
+      GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
+      update_stream_core_num = true;
+    }
   }
 
   if (!run_ctx_.vectorcore_num_str_.empty()) {
-    int32_t vectorcore_num = 0;
-    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(kVectorcoreNum, run_ctx_.vectorcore_num_str_, vectorcore_num));
-    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
-    update_stream_core_num = true;
+    int32_t vectorcore_num = -1;
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(kVectorcoreNum), run_ctx_.vectorcore_num_str_, 0, INT32_MAX, vectorcore_num));
+    if (vectorcore_num > 0) {
+      GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
+      update_stream_core_num = true;
+    }
   }
 
   if (update_stream_core_num) {
