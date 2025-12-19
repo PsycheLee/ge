@@ -16,6 +16,10 @@ target_compile_definitions(pyautofuse PRIVATE
         google=ascend_private
 )
 
+target_link_options(pyautofuse PRIVATE
+        $<$<CONFIG:Release>:-s>
+)
+
 if (ENABLE_OPEN_SRC)
     target_link_libraries(pyautofuse PUBLIC
         -Wl,--no-as-needed
