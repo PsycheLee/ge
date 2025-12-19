@@ -557,7 +557,7 @@ main() {
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
         bash scripts/build_fwk.sh -m -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -o -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -o -j $THREAD_NUM $VERBOSE $COVERAGE
       else
         echo "unknown ut type."
       fi
@@ -578,7 +578,7 @@ main() {
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
         ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -D -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -D -j $THREAD_NUM $VERBOSE $COVERAGE
       else
         echo "unknown type st."
       fi
