@@ -1509,7 +1509,7 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     } else {
       ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name) << std::endl;
       reuse_buf_tensors[0]->no_need_realloc = true;
-      for (size_t i = 1; i < reuse_buf_tensors.size(); i++) {
+      for (size_t i = 1UL; i < reuse_buf_tensors.size(); i++) {
         reuse_buf_tensors[i]->no_need_realloc = true;
         ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = "
            << reuse_buf_tensors[0]->name << ";" << std::endl;
