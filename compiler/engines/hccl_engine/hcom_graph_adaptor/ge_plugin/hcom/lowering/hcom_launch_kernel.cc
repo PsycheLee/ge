@@ -839,14 +839,15 @@ HcclResult HcomLaunchReduceKernelV2(const HcomOpInputStruct *inputStruct, std::v
 std::vector<std::function<HcclResult(HcomOpLaunchArgs &, HcomOpInputStruct *)>> HcomOpKernelFuncs = {
     HcomAllGatherKernel,     HcomAllGatherVKernel,     HcomAllReduceKernel, HcomBroadcastKernel,
     HcomReduceScatterKernel, HcomReduceScatterVKernel, HcomAllToAllVKernel, HcomAllToAllVCKernel,
-    HcomAllToAllKernel,      HcomSendKernel,           HcomReduceKernel};
+    HcomAllToAllKernel,      HcomSendKernel,           HcomReduceKernel
+};
 
-std::vector<std::function<HcclResult(const HcomOpInputStruct *, std::vector<void *> &, std::vector<void *> &)>>
+std::vector<std::function<HcclResult(const HcomOpInputStruct *, std::vector<void *> &, std::vector<void *> &)>>	
     HcomOpLaunchKernelFuncs = {
-        HcomLaunchAllGatherKernel, HcomLaunchAllGatherVKernel,    HcomLaunchAllReduceKernel,
-        HcomLaunchBroadcastKernel, HcomLaunchReduceScatterKernel, HcomLaunchReduceScatterVKernel,
-        HcomLaunchAllToAllVKernel, HcomLaunchAllToAllVCKernel,    HcomLaunchAllToAllKernel,
-        HcomLaunchSendKernel,      HcomLaunchReduceKernel,
+    HcomLaunchAllGatherKernel, HcomLaunchAllGatherVKernel,    HcomLaunchAllReduceKernel,
+    HcomLaunchBroadcastKernel, HcomLaunchReduceScatterKernel, HcomLaunchReduceScatterVKernel,
+    HcomLaunchAllToAllVKernel, HcomLaunchAllToAllVCKernel,    HcomLaunchAllToAllKernel,
+    HcomLaunchSendKernel,      HcomLaunchReduceKernel
 };
 
 HcclResult GetHcomOpLaunchArgs(gert::KernelContext *context, HcomOpLaunchArgs &args) {
