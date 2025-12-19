@@ -67,6 +67,9 @@ bool IsNodeTypeInPeerInNodes(const std::string &node_type, const std::vector<Nod
 // 判断是否需要删除节点
 bool ShouldDeleteCastNode(const NodePtr &node, const std::vector<NodePtr> &peer_in_nodes, const NodePtr &peer_out_node,
                           DataType peer_output_dtype, DataType output_dtype) {
+  (void)node;
+  (void)peer_in_nodes;
+  (void)peer_out_node;
   // 如果此cast实现的是fp32和fp16或者bf16之间的转换，则需要删除
   return IsFloatDataType(output_dtype) && IsFloatDataType(peer_output_dtype);
 }

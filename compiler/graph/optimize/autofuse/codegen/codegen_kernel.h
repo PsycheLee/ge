@@ -230,8 +230,8 @@ class Tiler : public Code {
   // parse
   void AddSizeVar(ascir::SizeVar size);
   Status AddAxis(const ascir::Axis &axis);
-  const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
-  const bool HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const;
+  bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
+  bool HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const;
   void AddAxisSplitBAttr();
 
   /* TilingCaseId读取 */

@@ -74,6 +74,7 @@ inline Status UpdateSplitNodeAttrs(const NodePtr &b_node, const std::vector<int6
 }
 
 inline Status GetSplitNodeFallbackDtype(const AscGraph &asc_graph, const NodePtr &node, TensorAttrInfo &current_node_attr) {
+  (void)asc_graph;
   const auto node_opdesc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(node_opdesc);
   const auto node_attr = node_opdesc->GetAttrsGroup<AscNodeAttr>();

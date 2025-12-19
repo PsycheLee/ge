@@ -87,7 +87,7 @@ graphStatus LowerSplitHelper::ParseSplitCase() {
   GE_ASSERT_NOTNULL(asc_backend_node_);
   GELOGD("node: %s(%s), in anchor size: %d, out anchor size: %d", asc_backend_node_->GetNamePtr(),
          asc_backend_node_->GetTypePtr(), asc_backend_node_->GetAllInDataAnchorsSize(), asc_backend_node_->GetAllOutDataAnchorsSize());
-  for (const auto split_node : split_nodes_) {
+  for (const auto &split_node : split_nodes_) {
     auto out_anchor = split_node->GetOutDataAnchor(0);
     if (out_anchor != nullptr) {
       GE_ASSERT_TRUE(static_cast<size_t>(out_anchor->GetIdx()) < output_shapes_.size());
