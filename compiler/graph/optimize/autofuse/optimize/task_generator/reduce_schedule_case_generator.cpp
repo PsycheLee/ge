@@ -11,7 +11,6 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
-#include "ascir_ops_utils.h"
 #include "ascir_ops.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"

@@ -2837,7 +2837,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
                            std::to_string(asc_graph_id) + "_tiling_key());");
       for (auto &graph_info_map : asc_graph_map) {
         auto graph_info = graph_info_map.second;
-        size_t impl_graph_id = graph_info_map.first;
         for (auto &group_info : graph_info) {
           auto schedule_result_prefix = group_info.second.second;
           tiling_func_.AddLine("      tiling_data_tmp." + schedule_result_prefix + "_tiling_data = ascgraph_tiling_data_"

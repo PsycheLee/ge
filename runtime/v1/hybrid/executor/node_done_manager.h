@@ -12,6 +12,7 @@
 
 #include <condition_variable>
 #include "graph/node.h"
+#include "graph/types.h"
 
 namespace ge {
 namespace hybrid {

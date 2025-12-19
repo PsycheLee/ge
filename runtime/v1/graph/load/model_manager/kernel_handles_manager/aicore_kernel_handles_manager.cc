@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "aicore_kernel_handles_manager.h"
-#include <unordered_map>
 #include "common/tbe_handle_store/kernel_store.h"
 #include "ge/ge_api_error_codes.h"
 #include "common/checker.h"
