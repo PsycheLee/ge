@@ -39,6 +39,7 @@
 #include "graph/utils/math_util.h"
 #include "ge_context.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "register/core_num_utils.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -59,15 +60,14 @@ const std::string kAicCntKey = "ai_core_cnt";
 const std::string kVecCoreCntKey = "vector_core_cnt";
 const std::string kEnumNameCubeNum = "cube_num";
 const std::string kEnumNameVectorNum = "vector_num";
-constexpr const char_t* kSoSuffix = ".so";
-constexpr const char_t* kRt2SoSuffix = "rt2.0.so";
-constexpr const char_t* kRtSoSuffix = "rt.so";
-constexpr const char_t* kLegacySoSuffix = "_legacy.so";
-constexpr const char_t* kCompilerVersion = "compiler_version=";
-constexpr const char_t* kOppVersion = "Version=";
-constexpr const char_t* kVersionInfo = "/version.info";
-constexpr const char_t* kHardwareInfo = "ge.hardwareInfo";
-constexpr const char_t* kVectorcoreNum = "ge.vectorcoreNum";
+const std::string kSoSuffix = ".so";
+const std::string kRt2SoSuffix = "rt2.0.so";
+const std::string kRtSoSuffix = "rt.so";
+const std::string kLegacySoSuffix = "_legacy.so";
+const std::string kCompilerVersion = "compiler_version=";
+const std::string kOppVersion = "Version=";
+const std::string kVersionInfo = "/version.info";
+const std::string kHardwareInfo = "ge.hardwareInfo";
 }
 
 namespace ge {
@@ -1601,12 +1601,19 @@ Status ModelHelper::InitRuntimeAndGetDevicePlatformInfos(int32_t device_id, cons
 }
 
 Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos) const {
+  fe::PlatformInfo platform_info;
+  return HandleDeviceInfo(platform_infos, platform_info);
+}
+
+Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos, fe::PlatformInfo &origin_platform_info) const {
   GELOGD("Begin to handle device info.");
   int32_t device_id = -1;
   GE_CHK_RT_RET(rtGetDevice(&device_id));
 
   char_t soc_version[kSocVersionLen] = {0};
   GE_CHK_RT_RET(rtGetSocVersion(soc_version, kSocVersionLen));
+
+  GE_ASSERT_SUCCESS(CoreNumUtils::GetGeDefaultPlatformInfo(soc_version, origin_platform_info));
 
   fe::PlatformInfo platform_info;
   int32_t virtual_type = 0;
@@ -1629,9 +1636,7 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
                                     fe::PlatformInfo &platform_info, int32_t &virtual_type,
                                     std::map<std::string, std::string> &options) const {
 #ifdef __GNUC__
-  if (GetDefaultPlatformInfo(platform_info, soc_version) != SUCCESS) {
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(CoreNumUtils::GetGeDefaultPlatformInfo(soc_version, platform_info));
 #endif
 
   const uint32_t aicore_cnt_ini = platform_info.soc_info.ai_core_cnt;
@@ -1651,20 +1656,6 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
          "%zu bytes, virtual_type: %d.", device_id, platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt,
          platform_info.soc_info.l2_size, platform_info.soc_info.memory_size, virtual_type);
 
-  return SUCCESS;
-}
-
-Status ModelHelper::GetDefaultPlatformInfo(fe::PlatformInfo &platform_info, const std::string &soc_version) const {
-  if (fe::PlatformInfoManager::GeInstance().InitializePlatformInfo() != 0U) {
-    GELOGE(FAILED, "Initialize platform info failed.");
-    return FAILED;
-  }
-
-  fe::OptionalInfo optional_info;
-  if (fe::PlatformInfoManager::GeInstance().GetPlatformInfo(soc_version, platform_info, optional_info) != 0U) {
-    GELOGE(FAILED, "Unable to get platform info.");
-    return FAILED;
-  }
   return SUCCESS;
 }
 
@@ -1842,24 +1833,9 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     GELOGI("%s in ThreadLocalContext, value: [%s].", context_key.c_str(), core_num_str.c_str());
   }
 
-  int32_t core_num = 0;
+  int32_t core_num = -1;
   if (!core_num_str.empty()) {
-    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, core_num));
-  }
-
-  // 如果options中的值大于core_num_ini， 非法，直接报错
-  if (static_cast<uint32_t>(core_num) > core_num_ini) {
-    GELOGE(ge::PARAM_INVALID, "The value [%d] of [%s] in options is invalid."
-                              "Current system maximum core count is [%u], the value should not be greater than it.",
-           core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
-
-    std::stringstream reason;
-    reason << "The value [" << core_num << "] of [" << ge::GetContext().GetReadableName(AICORE_NUM) << "] in options is invalid."
-           << "Current system maximum core count is [" << core_num_ini << "], the value should not be greater than it.";
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>(
-                           {ge::GetContext().GetReadableName(AICORE_NUM).c_str(), std::to_string(core_num).c_str(), reason.str().c_str()}));
-    return ge::PARAM_INVALID;
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, 0, core_num_ini, core_num));
   }
 
   if (core_num > 0) {
@@ -1871,13 +1847,12 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
 
 Status ModelHelper::UpdateCoreCountWithDevice(const std::string &key, uint32_t core_num_ini,
                                             const std::string &core_num_str, uint32_t &platform_info_count) const {
-  int32_t core_num = 0;
+  int32_t core_num = -1;
   if (!core_num_str.empty()) {
-    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(AICORE_NUM, core_num_str, core_num));
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, 0, core_num_ini, core_num));
   }
 
-  // rtsSetDeviceResLimit接口中value的类型是uint_32，所以不会出现小于0的情况，同时rts加了大于实际核数就报错的判断，因此这里不再做检查
-  if (core_num > 0 && static_cast<uint32_t>(core_num) < core_num_ini) {
+  if (core_num > 0) {
     GELOGI("Change %s from platform %u to device %d.", key.c_str(), core_num_ini, core_num);
     platform_info_count = static_cast<uint32_t>(core_num);
   }

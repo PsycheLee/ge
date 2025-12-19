@@ -21,7 +21,6 @@ class PlatformInfoUtil {
   static std::string GetJitCompileDefaultValue();
   static size_t GetMemorySize();
   static std::string ParseShortSocVersion(const std::string &soc_version);
-  static Status parseAicoreNumOption(std::map<std::string, std::string> &options);
 };
 } // namespace ge
 #endif  // GE_GRAPH_COMMON_PLATFORM_INFO_UTIL_H_

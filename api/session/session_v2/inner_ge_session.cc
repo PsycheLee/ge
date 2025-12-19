@@ -41,7 +41,7 @@
 #include "common/model/ge_model.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "generator/ge_generator.h"
-
+#include "register/core_num_utils.h"
 #include <api/gelib/gelib.h>
 
 namespace ge {
@@ -209,7 +209,7 @@ Status InnerGeSession::Initialize() {
     GELOGW("[InnerGeSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
-  GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options_));
+  GE_CHK_STATUS_RET(CoreNumUtils::ParseAicoreNumFromOption(options_));
 
   const std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
   if (it == options_.cend()) {

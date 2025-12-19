@@ -41,6 +41,7 @@
 #include "common/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
+#include "register/core_num_utils.h"
 
 namespace ge {
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
@@ -200,6 +201,7 @@ Status InnerSession::Initialize() {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
+
   GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options_));
 
   const std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);

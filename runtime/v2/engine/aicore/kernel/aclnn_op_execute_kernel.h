@@ -14,18 +14,36 @@
 #include "graph/ge_error_codes.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "platform/platform_infos_def.h"
+#include "runtime/op_execute_context.h"
+#include "runtime/op_execute_prepare_context.h"
 
 namespace gert {
 namespace kernel {
 enum class AclnnOpFwkDataInput {
   kExecutePrepareFunc,
   kExecuteLaunchFunc,
-  kPlatformInfo
+  kPlatformInfo,
+  kCoreNumInfos
+};
+enum class InnerOpExecuteInputExtendIndex : size_t {
+  kCoreNumInfos = static_cast<size_t>(OpExecuteInputExtendIndex::kNum),
+  // add new extend input here
+  kNum
+};
+
+enum class InnerOpExecutePrepareInputExtendIndex : size_t {
+  kStream = static_cast<size_t>(OpExecutePrepareInputExtendIndex::kNum),
+  // add new extend input here
+  kNum
 };
 struct AclnnOpFwkData {
   void *op_execute_prepare_func;
   void *op_execute_launch_func;
   fe::PlatFormInfos *platform_info;
+  int32_t op_aicore_num;
+  int32_t op_vec_core_num;
+  int32_t global_aicore_num;
+  int32_t global_vec_core_num;
 };
 
 ge::graphStatus FindOpExeFunc(KernelContext *context);
