@@ -5,12 +5,12 @@
 自定义融合pass是GE提供的一种改图能力，关于GE相关内容可点击
 [此处](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/83RC1alpha003/graph/graphdevg/atlasag_25_0081.html)。
 本指南介绍如何开发一个融合pass来实现自定义改图功能，
-此外我们还提供了可运行的[sample](../fuison_pass)以供参考。
+此外我们还提供了可运行的[sample](../fusion_pass)以供参考。
 总体上，开发者通过继承GE提供的类并重写其方法来实现自定义融合pass，
 接着调用注册宏将pass注册到指定阶段。
 
 - 对于**一般**场景的融合操作，继承`PatternFusionPass`类实现自定义融合pass类，并通过`REG_FUSION_PASS`注册宏将pass注册到指定阶段。
-- 对于**1对N**场景的融合操作，继承`DecomposePass`类实现自定义融合pass类，并通过`REG_DECOMPOSE_PASS`注册宏将pass注册到指定阶段。
+- 对于**1对N**场景(单节点替换为N个节点)的融合操作，继承`DecomposePass`类实现自定义融合pass类，并通过`REG_DECOMPOSE_PASS`注册宏将pass注册到指定阶段。
 
 两种场景在使用上大同小异，以下将进行详细介绍。
 
