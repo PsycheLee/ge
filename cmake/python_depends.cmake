@@ -14,6 +14,14 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if (Python3_FOUND)
         set(HI_PYTHON_INC ${Python3_INCLUDE_DIRS})
         cmake_print_variables(HI_PYTHON_INC)
+    else ()
+        execute_process(COMMAND ${HI_PYTHON} -c "import sysconfig; print(sysconfig.get_config_var('INCLUDEPY'))"
+                RESULT_VARIABLE result
+                OUTPUT_VARIABLE HI_PYTHON_INC
+                OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if (result)
+            message(WARNING "no include dir found for python:${HI_PYTHON}.")
+        endif ()
     endif ()
     # make sure pybind11 cmake can be use in find_package
     execute_process(COMMAND ${HI_PYTHON} -m pybind11 --cmakedir OUTPUT_VARIABLE pybind11_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
