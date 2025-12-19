@@ -19,6 +19,7 @@ struct GatherSpec {
   bool enable_reduce_gather_fusion;
   bool enable_gather_concat_fusion;
   bool enable_gather_broadcast_fusion;
+  bool enable_gather_elementwise_forward_fusion;
 };
 
 struct PgoSpec {
