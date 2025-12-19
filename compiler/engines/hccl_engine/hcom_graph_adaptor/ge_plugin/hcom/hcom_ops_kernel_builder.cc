@@ -467,8 +467,8 @@ HcclResult HcomOpsKernelBuilder::SetPrivateDefWithTensorInfo(const ge::Node &nod
                                                              HCCL_KERNEL_INFO_PRIVATE_DEF &privateDefBuf,
                                                              domi::TaskDef &taskDef) {
   // 在set_private_def之前，获取tensorInfo
-  int64_t tensorOffset[privateDefBuf.tensorNum] = {0};
-  int64_t tensorSize[privateDefBuf.tensorNum] = {0};
+  int64_t tensorOffset[privateDefBuf.tensorNum];
+  int64_t tensorSize[privateDefBuf.tensorNum];
 
   CHK_RET(GetTensorParamsInfo(node, privateDefBuf.tensorNum, tensorOffset, tensorSize));
   for (u32 i = 0; i < privateDefBuf.tensorNum; i++) {
@@ -477,8 +477,8 @@ HcclResult HcomOpsKernelBuilder::SetPrivateDefWithTensorInfo(const ge::Node &nod
   }
 
   // 获取tensor间缝隙的offset和size
-  int64_t crackOffset[privateDefBuf.tensorNum] = {0};
-  int64_t crackSize[privateDefBuf.tensorNum] = {0};
+  int64_t crackOffset[privateDefBuf.tensorNum];
+  int64_t crackSize[privateDefBuf.tensorNum];
   CHK_RET(GetCrackParamsInfo(node, privateDefBuf.tensorNum, tensorOffset, tensorSize, crackOffset, crackSize));
 
   for (u32 i = 0; i < privateDefBuf.tensorNum; i++) {

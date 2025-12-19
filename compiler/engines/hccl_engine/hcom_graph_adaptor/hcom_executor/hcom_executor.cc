@@ -72,8 +72,8 @@ HcclResult HcomExecEnqueueAllToAllVC(HcomAllToAllVCParams params, std::function<
 
 HcclResult HcomExecEnqueueGatherAllToAllV(HcomGatherAllToAllVParams params,
                                           std::function<void(HcclResult status)> callback) {
-  HCCL_RUN_INFO("Entry-HcomExecEnqueueGatherAllToAllV:Gather AlltoAllV");
-  return hccl::HcomExecutor::GetInstance().HcomExecEnqueueGatherAllToAllV(params, callback);
+  HCCL_ERROR("HcomExecEnqueueGatherAllToAllV is not supported.");
+  return HCCL_E_NOT_SUPPORT;
 }
 
 namespace hccl {
@@ -684,69 +684,6 @@ HcclResult HcomExecutor::HcomExecEnqueueAllToAllVC(HcomAllToAllVCParams opInfo, 
   message.SetStatusCallback(callback);
   std::unique_lock<std::mutex> lock(msgMutex_);
   parralMap_[MsgQueueType::OPBASE_QUEUE].messageQueue.push(std::move(message));
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcomExecutor::HcomExecEnqueueGatherAllToAllV(HcomGatherAllToAllVParams params,
-                                                        std::function<void(HcclResult status)> callback) {
-  // 获取通信域
-  HcclComm comm;
-  CHK_RET(GetComm(params.group, &comm));
-  CHK_RET(InitHcclComm(params.group, comm));
-  CHK_SMART_PTR_NULL(parralMap_[MsgQueueType::OPBASE_QUEUE].stream);
-  if (parralMap_[MsgQueueType::OPBASE_QUEUE].shutDown) {
-    HCCL_ERROR("[Exec][EnqueueGatherAlltoAllV]Thread has been shut down, Enqueue AllToAll failed");
-    return HCCL_E_INTERNAL;
-  }
-
-  CHK_PTR_NULL(params.addrInfoCountPerRank);
-  CHK_PTR_NULL(params.recvcounts);
-  CHK_PTR_NULL(params.gatheredbuf);
-  CHK_PTR_NULL(params.rdispls);
-
-  std::unique_lock<std::mutex> lock(msgMutex_);
-  u32 rankSize = 0;
-  CHK_RET(HcomGetRankSize(params.group, &rankSize));
-  std::vector<u64> addrInfoCountPerRank(rankSize, 0);
-  CHK_RET(hrtMemSyncCopy(addrInfoCountPerRank.data(), rankSize * sizeof(u64), params.addrInfoCountPerRank,
-                         rankSize * sizeof(u64), HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
-
-  u64 blockNum = 0;
-  for (u32 index = 0; index < rankSize; index++) {
-    blockNum += addrInfoCountPerRank[index];
-  }
-  if (blockNum != 0) {
-    CHK_PTR_NULL(params.addrInfo);
-  }
-  std::vector<u64> addrInfo(blockNum * NUM_TWO, 0);
-  CHK_RET(hrtMemSyncCopy(addrInfo.data(), addrInfo.size() * sizeof(u64), params.addrInfo, addrInfo.size() * sizeof(u64),
-                         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
-
-  // 执行gather
-  u64 *sendCounts;
-  u64 *sdispls;
-  void *recvCounts;
-  void *rdispls;
-  CHK_RET(AllocGatherAlltoAllMem(sendCounts, sdispls, recvCounts, rdispls, rankSize));
-
-  PushGatherAlltoAllParaToQue(params, sendCounts, sdispls, recvCounts, rdispls, callback);
-
-  CHK_RET(
-      RunGather(addrInfo, addrInfoCountPerRank, rankSize, sendCounts, sdispls, params.gatheredbuf, params.addrLength));
-
-  auto ret = memset_s(recvCounts, rankSize * sizeof(u64), 0, rankSize * sizeof(u64));
-  CHK_PRT_RET(ret != EOK,
-              HCCL_ERROR("[Exec][EnqueueGatherAlltoAllV] mem set failed, count[%lld]", rankSize * sizeof(u64)),
-              HCCL_E_SYSCALL);
-  CHK_RET(hrtMemSyncCopy(recvCounts, rankSize * sizeof(u64), params.recvcounts, rankSize * sizeof(u64),
-                         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
-
-  ret = memset_s(rdispls, rankSize * sizeof(u64), 0, rankSize * sizeof(u64));
-  CHK_PRT_RET(ret != EOK,
-              HCCL_ERROR("[Exec][EnqueueGatherAlltoAllV] mem set failed, count[%lld]", rankSize * sizeof(u64)),
-              HCCL_E_SYSCALL);
-  CHK_RET(hrtMemSyncCopy(rdispls, rankSize * sizeof(u64), params.rdispls, rankSize * sizeof(u64),
-                         HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_HOST));
   return HCCL_SUCCESS;
 }
 

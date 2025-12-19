@@ -232,18 +232,16 @@ download_mockcpp()
  
 build_mockcpp() 
 {   
-    MOCKCPP_PYTHON_WRAPPER="${MOCKCPP_BUILD_DIR}/.mockcpp-python"
-    mkdir -p "${MOCKCPP_PYTHON_WRAPPER}"
-    ln -sf "$(which python2)" "${MOCKCPP_PYTHON_WRAPPER}/python"
-
-    export PATH="${MOCKCPP_PYTHON_WRAPPER}:${PATH}"
-    echo "Info: Temporarily using python2 for mockcpp build"
 
     cd "${MOCKCPP_BUILD_DIR}"
     echo "Info compiler mockcpp"
+  
+    sed -i 's/^	print sys\.argv\[0\], getUsageString(longOpts)$/	print(sys.argv[0], getUsageString(longOpts))/g' "${MOCKCPP_DIR}/mockcpp/mockcpp-2.7/src/get_long_opt.py"
+    sed -i 's/^	except getopt.GetoptError, err:$/	except getopt.GetoptError as err:/g' "${MOCKCPP_DIR}/mockcpp/mockcpp-2.7/src/get_long_opt.py"
+    sed -i 's/^	print >> sys.stderr, str(err)$/	print(str(err), file=sys.stderr)/g' "${MOCKCPP_DIR}/mockcpp/mockcpp-2.7/src/get_long_opt.py"
+
  
     cmake "${MOCKCPP_DIR}/mockcpp/mockcpp-2.7" \
-          -DCMAKE_CXX_FLAGS="-D_GLIBCXX_USE_CXX11_ABI=0" \
           || {
         echo "ERROR: CMake configure failed"
         exit 1
