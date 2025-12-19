@@ -121,10 +121,9 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 `GE`提供一键式编译能力，进入代码仓根目录，可通过如下命令进行编译：
 
 ```bash
-bash build.sh --pkg --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
+bash build.sh --<pkg_type> --cann_3rd_lib_path=${THIRD_LIB_PATH}
 ```
-  - --pkg：表示编译子包。
-  - --pkg_type（可选）：表示子包类型，取值包括`ge_compiler`、`ge_executor`与`dflow`，不同编译参数编译不同子包，不设置则同时编译三种子包。
+  - <pkg_type>（可选）：表示子包类型，取值包括`ge_compiler`、`ge_executor`与`dflow`，不同编译参数编译不同子包，不设置则同时编译三种子包。
   - --cann_3rd_lib_path（可选）：`build.sh`脚本默认从`./output/third_party`下查找三方库，若指定了其他生成三方库的目录，可以通过`--cann_3rd_lib_path=<指定的三方库路径>`选项做配置，如果目录下不存在对应的三方库，首次编译时会下载并编译到该目录，后续编译指定该目录时可以和节省三方库下载和编译时间。
 
 更多编译参数可以通过`bash build.sh -h`查看；编译成功后，会在`build_out`目录下生成`cann-<component>_<version>_<arch>.run`软件包。
