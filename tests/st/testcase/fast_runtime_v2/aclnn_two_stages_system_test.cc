@@ -472,7 +472,7 @@ TEST_F(AclnnTwoStagesSt, MultiThreadExecutor_Ok_HybridAclnnOps) {
   EXPECT_EQ(AclnnTwoStagesSt::execute_op_func_call_times, 1UL);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "ExecuteOpPrepare"), 1);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "ExecuteOpLaunch"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Mul", "ExecuteOpFunc"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Mul", "ExecuteOpFunc"), 1);  //
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "BuildAclnnOpFwkData"), 0);
 
   runtime_stub.Clear();

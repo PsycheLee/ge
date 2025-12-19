@@ -343,6 +343,23 @@ OpExecuteContextFaker &OpExecuteContextFaker::ExecuteFunc(void *execute_func) {
   execute_func_ = execute_func;
   return *this;
 }
+OpExecuteContextFaker &OpExecuteContextFaker::OpAicoreNum(int64_t *op_aicore_num) {
+  op_aicore_num_ = op_aicore_num;
+  return *this;
+}
+OpExecuteContextFaker &OpExecuteContextFaker::OpVecCoreNum(int64_t *op_vec_core_num) {
+  op_vec_core_num_ = op_vec_core_num;
+  return *this;
+}
+OpExecuteContextFaker &OpExecuteContextFaker::GlobalAicoreNum(int64_t *global_aicore_num) {
+  global_aicore_num_ = global_aicore_num;
+  return *this;
+}
+OpExecuteContextFaker &OpExecuteContextFaker::GlobalVecCoreNum(int64_t *global_vec_core_num) {
+  global_vec_core_num_ = global_vec_core_num;
+  return *this;
+}
+
 
 void OpExecuteContextFaker::UpdateInputs() {
   std::vector<void *> inputs;
@@ -356,6 +373,10 @@ void OpExecuteContextFaker::UpdateInputs() {
   inputs.push_back(stream_);
   inputs.push_back(execute_option_);
   inputs.push_back(execute_func_);
+  inputs.push_back(reinterpret_cast<void*>(*op_aicore_num_));
+  inputs.push_back(reinterpret_cast<void*>(*op_vec_core_num_));
+  inputs.push_back(reinterpret_cast<void*>(*global_aicore_num_));
+  inputs.push_back(reinterpret_cast<void*>(*global_vec_core_num_));
   base_faker_.Inputs(std::move(inputs));
 }
 

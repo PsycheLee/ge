@@ -16,6 +16,8 @@
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "core/utils/tensor_utils.h"
 #include "core/debug/kernel_tracing.h"
+#include "rts/rts_stream.h"
+#include "kernel/common_kernel_impl/platform.h"
 
 namespace gert {
 namespace kernel {
@@ -32,6 +34,38 @@ const OpImplKernelRegistry::OpImplFunctionsV2 *GetOpImplFunctions(KernelContext 
   }
   return space_registry->GetOpImpl(node_type);
 }
+
+ge::graphStatus SetStreamCoreNumLimit(const rtStream stream, const int64_t op_aicore_num, const int64_t op_vec_core_num,
+                                      bool &need_set_stream_aicore_num, bool &need_set_stream_vec_core_num) {
+  need_set_stream_aicore_num = false;
+  need_set_stream_vec_core_num = false;
+  if (op_aicore_num > 0) {
+    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(op_aicore_num)));
+    need_set_stream_aicore_num = true;
+  }
+  if (op_vec_core_num > 0) {
+    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(op_vec_core_num)));
+    need_set_stream_vec_core_num = true;
+  }
+  if (need_set_stream_aicore_num || need_set_stream_vec_core_num) {
+    GE_CHK_RT_RET(rtsUseStreamResInCurrentThread(stream));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus ResetStreamCoreNumLimit(const rtStream stream, const int64_t global_aicore_num, const int64_t global_vec_core_num,
+                                        const bool need_set_stream_aicore_num, const bool need_set_stream_vec_core_num) {
+  if (need_set_stream_aicore_num) {
+    GE_ASSERT_TRUE(global_aicore_num >= 0);
+    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(global_aicore_num)));
+  }
+  if (need_set_stream_vec_core_num) {
+    GE_ASSERT_TRUE(global_vec_core_num >= 0);
+    GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(global_vec_core_num)));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 
 ge::graphStatus FindOpExeFunc(KernelContext *context) {
   auto op_fun_ptr = context->GetOutputPointer<OpImplKernelRegistry::OpExecuteFunc>(0);
@@ -65,8 +99,21 @@ ge::graphStatus ExecuteOpFunc(KernelContext *context) {
   OpExecuteContext *op_execute_context = reinterpret_cast<OpExecuteContext *>(context);
   OpImplKernelRegistry::OpExecuteFunc op_execute_func =
       reinterpret_cast<OpImplKernelRegistry::OpExecuteFunc>(op_execute_context->GetOpExecuteFunc());
+
+  const size_t input_num = op_execute_context->GetComputeNodeInputNum();
+  const size_t output_num = op_execute_context->GetComputeNodeOutputNum();
+  auto core_num_infos = reinterpret_cast<gert::KernelContext *>(context)->GetInputPointer<CoreNumInfos>(
+      input_num + output_num + static_cast<size_t>(InnerOpExecuteInputExtendIndex::kCoreNumInfos));
+  GE_ASSERT_NOTNULL(core_num_infos);
+  const auto stream = op_execute_context->GetStream();
+  bool need_set_stream_aicore_num = false;
+  bool need_set_stream_vec_core_num = false;
+  GE_ASSERT_SUCCESS(SetStreamCoreNumLimit(stream, core_num_infos->op_aicore_num, core_num_infos->op_vec_core_num,
+                                          need_set_stream_aicore_num, need_set_stream_vec_core_num));
   FE_ASSERT_NOTNULL(op_execute_func);
   FE_ASSERT_SUCCESS(op_execute_func(op_execute_context));
+  GE_ASSERT_SUCCESS(ResetStreamCoreNumLimit(stream, core_num_infos->global_aicore_num, core_num_infos->global_vec_core_num,
+                                            need_set_stream_aicore_num, need_set_stream_vec_core_num));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -82,7 +129,7 @@ static ge::graphStatus CreateBlockMemoryOutput(const ge::FastNode *node, KernelC
   return ge::GRAPH_SUCCESS;
 }
 
-static void *GetFwkDataByIndex(KernelContext *context, size_t index) {
+static void *GetInputByIndex(KernelContext *context, size_t index) {
   auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
   const size_t input_num = extended_kernel_context->GetComputeNodeInputNum();
   const size_t output_num = extended_kernel_context->GetComputeNodeOutputNum();
@@ -96,19 +143,31 @@ static void *GetFwkDataByIndex(KernelContext *context, size_t index) {
 ge::graphStatus ExecuteOpPrepare(KernelContext *context) {
   auto *op_prepare_context = reinterpret_cast<OpExecutePrepareContext *>(context);
   auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
-      GetFwkDataByIndex(context, static_cast<size_t>(OpExecutePrepareInputExtendIndex::kFwkData)));
+      GetInputByIndex(context, static_cast<size_t>(OpExecutePrepareInputExtendIndex::kFwkData)));
   GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
+
+  const auto stream = reinterpret_cast<rtStream>(
+      GetInputByIndex(context, static_cast<size_t>(InnerOpExecutePrepareInputExtendIndex::kStream)));
+
+  bool need_set_stream_aicore_num = false;
+  bool need_set_stream_vec_core_num = false;
+  GE_ASSERT_SUCCESS(SetStreamCoreNumLimit(stream, aclnn_op_fwk_data->op_aicore_num, aclnn_op_fwk_data->op_vec_core_num,
+                                          need_set_stream_aicore_num, need_set_stream_vec_core_num));
+
   const auto op_execute_prepare_func =
       reinterpret_cast<OpImplRegisterV2::OpExecPrepareFunc>(aclnn_op_fwk_data->op_execute_prepare_func);
   GE_ASSERT_NOTNULL(op_execute_prepare_func);
   GE_ASSERT_SUCCESS(op_execute_prepare_func(op_prepare_context));
+
+  GE_ASSERT_SUCCESS(ResetStreamCoreNumLimit(stream, aclnn_op_fwk_data->global_aicore_num, aclnn_op_fwk_data->global_vec_core_num,
+                                            need_set_stream_aicore_num, need_set_stream_vec_core_num));
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus ExecuteOpLaunch(KernelContext *context) {
   auto *op_launch_context = reinterpret_cast<OpExecuteLaunchContext *>(context);
   auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
-      GetFwkDataByIndex(context, static_cast<size_t>(OpExecuteLaunchInputIndex::kFwkData)));
+      GetInputByIndex(context, static_cast<size_t>(OpExecuteLaunchInputIndex::kFwkData)));
   GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
   const auto op_execute_launch_func =
       reinterpret_cast<OpImplRegisterV2::OpExecLaunchFunc>(aclnn_op_fwk_data->op_execute_launch_func);
@@ -118,8 +177,6 @@ ge::graphStatus ExecuteOpLaunch(KernelContext *context) {
 }
 
 ge::graphStatus BuildAclnnOpFwkData(KernelContext *context) {
-  const auto fwk_data = context->GetOutputPointer<AclnnOpFwkData>(0UL);
-  GE_ASSERT_NOTNULL(fwk_data);
   const auto execute_op_prepare_func =
       context->GetInputValue<void *>(static_cast<size_t>(AclnnOpFwkDataInput::kExecutePrepareFunc));
   GE_ASSERT_NOTNULL(execute_op_prepare_func);
@@ -129,9 +186,17 @@ ge::graphStatus BuildAclnnOpFwkData(KernelContext *context) {
   const auto platform_info =
       context->GetInputValue<fe::PlatFormInfos *>(static_cast<size_t>(AclnnOpFwkDataInput::kPlatformInfo));
   GE_ASSERT_NOTNULL(platform_info);
+  const auto core_num_infos = context->GetInputValue<CoreNumInfos *>(static_cast<size_t>(AclnnOpFwkDataInput::kCoreNumInfos));
+  GE_ASSERT_NOTNULL(core_num_infos);
+  const auto fwk_data = context->GetOutputPointer<AclnnOpFwkData>(0UL);
+  GE_ASSERT_NOTNULL(fwk_data);
   fwk_data->op_execute_prepare_func = execute_op_prepare_func;
   fwk_data->op_execute_launch_func = execute_op_launch_func;
   fwk_data->platform_info = platform_info;
+  fwk_data->op_aicore_num = core_num_infos->op_aicore_num;
+  fwk_data->op_vec_core_num = core_num_infos->op_vec_core_num;
+  fwk_data->global_aicore_num = core_num_infos->global_aicore_num;
+  fwk_data->global_vec_core_num = core_num_infos->global_vec_core_num;
   return ge::GRAPH_SUCCESS;
 }
 

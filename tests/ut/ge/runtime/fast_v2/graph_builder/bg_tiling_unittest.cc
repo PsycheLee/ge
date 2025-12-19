@@ -1075,10 +1075,10 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_CompatibleTilingV4) {
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           {platform, global_data, fake_launch_arg_});
+                           {assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], global_data, fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -1119,10 +1119,11 @@ TEST_F(BgTilingUT, ConstructAutoTilingOk) {
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           {platform, global_data, fake_launch_arg_});
+                           {assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)],
+                            global_data, fake_launch_arg_});
   ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "Tiling");
 }
@@ -1167,10 +1168,11 @@ TEST_F(BgTilingUT, GetFrameworkOpTypeUsingAutoTilingOk) {
   ASSERT_EQ(data1_ret.out_shapes.size(), 1);
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
   auto tiling_ret = Tiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                           {platform, *(data_input.global_data), fake_launch_arg_});
+                           {assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)],
+                            *(data_input.global_data), fake_launch_arg_});
   ASSERT_EQ(tiling_ret.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
   EXPECT_EQ(tiling_ret[0]->GetFastNode()->GetType(), "Tiling");
 
@@ -1571,10 +1573,11 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect_CompatibleV4) {
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // use data2_out_shape as output_shapes of add_node
-  auto tiling_ret = FallibleTiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
-                                   {data2_ret.out_shapes[0]}, {platform, *(data_input.global_data), fake_launch_arg_});
+  auto tiling_ret =
+      FallibleTiling(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
+                     {assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], *(data_input.global_data), fake_launch_arg_});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -1624,15 +1627,16 @@ TEST_F(BgTilingUT, BgTilingLegacy_Ok_CompatibleTilingV4) {
   ASSERT_EQ(data2_ret.out_shapes.size(), 1);
 
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // 1. tiling input node is null
-  auto tiling_ret = TilingLegacy(nullptr, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                                 platform, global_data);
+  auto tiling_ret = TilingLegacy(
+      nullptr, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
+      assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], global_data);
   ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
   EXPECT_EQ(tiling_ret[0], nullptr);
   // 2. build tiling successfully
-  tiling_ret = TilingLegacy(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
-                                 {data2_ret.out_shapes[0]}, platform, global_data);
+  tiling_ret = TilingLegacy(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
+                            assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], global_data);
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -1673,15 +1677,16 @@ TEST_F(BgTilingUT, BgTilingLegacy_Ok_CoreNum) {
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
   AttrUtils::SetStr(test_node->GetOpDesc(), "_op_aicore_num", "5");
   AttrUtils::SetStr(test_node->GetOpDesc(), "_op_vectorcore_num", "10");
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   // 1. tiling input node is null
-  auto tiling_ret = TilingLegacy(nullptr, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
-                                 platform, global_data);
+  auto tiling_ret = TilingLegacy(
+      nullptr, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
+      assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], global_data);
   ASSERT_EQ(tiling_ret.size(), TilingContext::kOutputNum);
   EXPECT_EQ(tiling_ret[0], nullptr);
   // 2. build tiling successfully
-  tiling_ret = TilingLegacy(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
-                                 {data2_ret.out_shapes[0]}, platform, global_data);
+  tiling_ret = TilingLegacy(test_node, {data1_ret.out_shapes[0], data2_ret.out_shapes[0]}, {data2_ret.out_shapes[0]},
+                            assemble_platform_infos[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)], global_data);
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -1723,8 +1728,8 @@ TEST_F(BgTilingUT, BgTilingLegacy_Ok_CoreNumInvalid) {
   auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
   AttrUtils::SetStr(test_node->GetOpDesc(), "_op_aicore_num", "5");
   AttrUtils::SetStr(test_node->GetOpDesc(), "_op_vectorcore_num", "aa");
-  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
-  ASSERT_EQ(platform, nullptr);
+  auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  ASSERT_EQ(assemble_platform_infos.size(), 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 }  // namespace bg
