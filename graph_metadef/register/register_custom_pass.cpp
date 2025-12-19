@@ -44,7 +44,7 @@ Status RunAllocateStreamPass(const PassRegistrationData &reg_data, const GraphPt
             reg_data.GetPassName().c_str(), CustomPassStageToString(reg_data.GetStage()).c_str());
     std::stringstream reason;
     reason << "Custom stream allocation pass function is required in stage " << CustomPassStageToString(reg_data.GetStage()) << ", but got nullptr.";
-    REPORT_PREDEFINED_ERR_MSG("E13030", std::vector<const char_t *>({"passname", "reason"}),
+    (void) REPORT_PREDEFINED_ERR_MSG("E13030", std::vector<const char_t *>({"passname", "reason"}),
                               std::vector<const char_t *>({reg_data.GetPassName().c_str(), reason.str().c_str()}));
     return FAILED;
   }
@@ -63,7 +63,7 @@ Status RunAllocateStreamPass(const PassRegistrationData &reg_data, const GraphPt
   if (ret != SUCCESS) {
     GE_LOGE("Execution of custom pass [%s] failed! Reason: %s.", reg_data.GetPassName().c_str(),
             custom_pass_context.GetErrorMessage().GetString());
-    REPORT_PREDEFINED_ERR_MSG(
+    (void) REPORT_PREDEFINED_ERR_MSG(
         "E13028", std::vector<const char_t *>({"passname", "retcode", "reason"}),
         std::vector<const char_t *>({reg_data.GetPassName().c_str(), std::to_string(ret).c_str(),
                                      std::string(custom_pass_context.GetErrorMessage().GetString()).c_str()}));
@@ -83,7 +83,7 @@ Status RunCustomPass(const PassRegistrationData &reg_data, GraphPtr &graph, Cust
   if (ret != SUCCESS) {
     GE_LOGE("Execution of custom pass [%s] failed! Reason: %s.", reg_data.GetPassName().c_str(),
             custom_pass_context.GetErrorMessage().GetString());
-    REPORT_PREDEFINED_ERR_MSG(
+    (void) REPORT_PREDEFINED_ERR_MSG(
         "E13028", std::vector<const char_t *>({"passname", "retcode", "reason"}),
         std::vector<const char_t *>({reg_data.GetPassName().c_str(), std::to_string(ret).c_str(),
                                      std::string(custom_pass_context.GetErrorMessage().GetString()).c_str()}));
@@ -259,13 +259,13 @@ Status CustomPassHelper::Load() {
     void *handle = dlopen(so_file.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (handle == nullptr) {
       const char* error = dlerror();
-      REPORT_PREDEFINED_ERR_MSG(
+      (void) REPORT_PREDEFINED_ERR_MSG(
           "E13029", std::vector<const char_t *>({"passlibname", "reason"}),
           std::vector<const char_t *>({so_file.c_str(), error}));
       GELOGE(ge::FAILED, "Failed to load %s: %s", so_file.c_str(), error);
       return ge::FAILED;
     }
-    handles_.emplace_back(handle);
+    (void) handles_.emplace_back(handle);
     GELOGI("Load custom pass lib %s success", so_file.c_str());
   }
   return ge::SUCCESS;

@@ -235,7 +235,7 @@ private:
   }
 
   AttrDataPtr GetFloatAttrValueAndToFp16(const ge::Operator &op, const char *attr_name) const {
-    float attr_value = 0.0f;
+    float attr_value = 0.0F;
     if (op.GetAttr(attr_name, attr_value) != ge::GRAPH_SUCCESS) {
       GELOGW("Failed to retrieve attribute [%s] from op.", attr_name);
       return nullptr;
@@ -265,7 +265,7 @@ private:
   }
 
   AttrDataPtr GetFloatAttrValueAndToInt(const ge::Operator &op, const char *attr_name) const {
-    float attr_value = 0.0f;
+    float attr_value = 0.0F;
     if (op.GetAttr(attr_name, attr_value) != ge::GRAPH_SUCCESS) {
       GELOGW("Failed to retrieve attribute [%s] from op.", attr_name);
       return nullptr;

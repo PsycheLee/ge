@@ -24,9 +24,9 @@ public:
 
     ~CompatibleInfoV2() = default;
 
-    std::size_t GetSize();
+    std::size_t GetSize() const;
 
-    ge::Status GetCompatibleInfo(ge::BaseBuffer& buffer);
+    ge::Status GetCompatibleInfo(ge::BaseBuffer& buffer) const;
 };
 
 } // namespace ge

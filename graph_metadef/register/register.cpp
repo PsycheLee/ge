@@ -65,7 +65,7 @@ std::set<std::string> GetSubgraphAttrNames(const ge::Operator &op) {
   (void) op.GetSubgraphNames(subgraph_names);
   std::vector<std::string> subgraph_name_strings;
   for (const auto &subgraph_name : subgraph_names) {
-    subgraph_name_strings.emplace_back(subgraph_name.GetString());
+    (void) subgraph_name_strings.emplace_back(subgraph_name.GetString());
   }
   return std::set<std::string>(subgraph_name_strings.begin(), subgraph_name_strings.end());
 }
