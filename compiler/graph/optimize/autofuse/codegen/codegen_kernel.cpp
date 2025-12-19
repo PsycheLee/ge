@@ -454,19 +454,19 @@ void codegen::Tiler::AddAxisSplitBAttr() {
   }
 }
 
-static const bool IsOuter(const ascir::Axis &axis) {
+static bool IsOuter(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockOuter || axis.type == ascir::Axis::Type::kAxisTypeTileOuter);
 }
 
-static const bool IsInner(const ascir::Axis &axis) {
+static bool IsInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockInner || axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
-static const bool IsTileInner(const ascir::Axis &axis) {
+static bool IsTileInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
-static const bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
+static bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
   if (axis.from.size() == 0) {
     return IsInner(axis);
   }
@@ -488,7 +488,7 @@ static const bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) 
   return contain_inner;
 }
 
-const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
+bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
   if (src == dst) {
     return true;
   }
@@ -503,7 +503,7 @@ const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
   return false;
 }
 
-const bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
+bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
   std::set<ascir::AxisId> src_origins;
   std::set<ascir::AxisId> dst_origins;
   std::function<void(int, std::set<ascir::AxisId> &)> func = [&](int current_axis_id,
@@ -1509,7 +1509,7 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     } else {
       ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name) << std::endl;
       reuse_buf_tensors[0]->no_need_realloc = true;
-      for (int i = 1; i < reuse_buf_tensors.size(); i++) {
+      for (size_t i = 1; i < reuse_buf_tensors.size(); i++) {
         reuse_buf_tensors[i]->no_need_realloc = true;
         ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = "
            << reuse_buf_tensors[0]->name << ";" << std::endl;
@@ -1652,7 +1652,7 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
     return ge::FAILED;
   }
 
-  if (same_axis_num < current_loop.size()) {
+  if (static_cast<size_t>(same_axis_num) < current_loop.size()) {
     if (loop_axis_pos < same_axis_num) {
       distance = -(current_loop.size() - loop_axis_pos);
       return ge::SUCCESS;
@@ -1777,10 +1777,14 @@ Status ApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId>
 }
 
 Status ApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, stringstream &ss) const {
+  (void)tpipe;
+  (void)tiler;
+  (void)ss;
   return ge::SUCCESS;
 }
 
 Status ApiCall::GenerateMacro(std::string &result) const {
+  (void)result;
   return ge::SUCCESS;
 }
 
@@ -2522,7 +2526,8 @@ bool Loop::IsBodyContainLoop() const {
   return loop_count != 0;
 }
 
-static const bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, bool has_reduce_node) {
+static bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, bool has_reduce_node) {
+  (void)tiler;
   size_t tile_inner_size = 0;
   for (const auto &tensor : tpipe.tensors) {
     size_t tile_inner_size = 0;
@@ -3749,7 +3754,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
       per_group_func_calls.emplace_back(std::move(func_calls));
     }
     auto max_group_per_compile_unit = GetMaxGroupPerCompileUnit(enable_parallel_compile);
-    if (per_group_func_calls.size() <= max_group_per_compile_unit) {
+    if (per_group_func_calls.size() <= static_cast<size_t>(max_group_per_compile_unit)) {
       AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
     } else {
       const auto kernel_args = PackingFuncArgs("AutofuseTilingData", fused_schedule_result, use_list_tensor);

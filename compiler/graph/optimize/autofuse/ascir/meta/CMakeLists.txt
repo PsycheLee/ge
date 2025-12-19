@@ -9,7 +9,7 @@ target_compile_definitions(ascir PRIVATE
 )
 
 target_compile_options(ascir PRIVATE 
-    -Wfloat-equal -Wextra
+    -Wfloat-equal -Wextra -Wall
 )
 
 target_link_libraries(ascir PUBLIC

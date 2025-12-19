@@ -364,6 +364,7 @@ Status AutofuseUtils::GetNodeOutputIndex(const NodePtr &node, std::vector<uint32
 }
 
 Status ReplaceNodeNameWithType(NodePtr &node, const ComputeGraphPtr &graph, const CounterPtr &counter) {
+  (void)graph;
   std::string new_name;
   std::string delimiter = "/";
   new_name += node->GetOwnerComputeGraph()->GetName() + delimiter;

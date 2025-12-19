@@ -211,7 +211,7 @@ Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager &tensor_mgr,
   }
 
   const auto &axis = tpipe.tiler.GetAxis(this->axis_id_);
-  auto current_depth = current_axis.size();
+  int32_t current_depth = static_cast<int32_t>(current_axis.size());
   if (current_depth == depth) {
     loop_size_ss << "  uint16_t " << axis.loop_size.Str() << " = " << "loop_times;\n";
     ss << "  uint32_t sreg_" << current_depth << " = element_count;\n";
