@@ -99,8 +99,6 @@ checkopts()
       e)
         ENGINE_DT="on"
         ENABLE_HCCE_LLT="on"
-        ENABLE_PKG="on"
-        ENABLE_LLT_PKG="on"
         CMAKE_BUILD_TYPE="Release"
         ;;
       c)
@@ -301,8 +299,6 @@ build_air()
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
         -D ENABLE_ASAN=${ENABLE_ASAN} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
-        -D ENABLE_PKG=${ENABLE_PKG} \
-        -D ENABLE_LLT_PKG=${ENABLE_LLT_PKG} \
         ..
   if [ "X$ENABLE_AICPU_LLT" = "Xon" ] || [ "X$ENABLE_FE_LLT" = "Xon" ] || [ "X$ENABLE_FFTS_LLT" = "Xon" ] || [ "X$ENABLE_DVPP_LLT" = "Xon" ] || [ "X$ENABLE_HCCE_LLT" = "Xon" ];then
     make ${VERBOSE} select_targets -j${THREAD_NUM}

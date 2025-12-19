@@ -43,8 +43,7 @@ if (ENABLE_OPEN_SRC)
     endif ()
 
     if (NOT EXISTS "${ASCEND_3RD_LIB_PATH}")
-        message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n"
-                "Please using build_third_party.sh compile first.")
+        message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n")
     endif ()
 else ()
     set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)

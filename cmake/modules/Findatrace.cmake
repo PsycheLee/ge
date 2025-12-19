@@ -44,8 +44,9 @@ unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
-find_path(_INCLUDE_DIR
-    NAMES experiment/atrace/utrace/atrace_pub.h
+find_path(atrace_INCLUDE_DIR
+    NAMES trace/atrace_pub.h
+    PATH_SUFFIXES pkg_inc
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -60,12 +61,11 @@ find_package_handle_standard_args(atrace
     FOUND_VAR
         atrace_FOUND
     REQUIRED_VARS
-        _INCLUDE_DIR
+        atrace_INCLUDE_DIR
         atrace_SHARED_LIBRARY
 )
 
 if(atrace_FOUND)
-    set(atrace_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in atrace module:")
     cmake_print_variables(atrace_INCLUDE_DIR)
@@ -81,7 +81,7 @@ if(atrace_FOUND)
 
     add_library(atrace_headers INTERFACE IMPORTED)
     set_target_properties(atrace_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${atrace_INCLUDE_DIR};${atrace_INCLUDE_DIR}/atrace;${atrace_INCLUDE_DIR}/atrace/utrace"
+        INTERFACE_INCLUDE_DIRECTORIES "${atrace_INCLUDE_DIR};${atrace_INCLUDE_DIR}/trace"
     )
 
     include(CMakePrintHelpers)
@@ -92,6 +92,3 @@ if(atrace_FOUND)
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )
 endif()
-
-# Cleanup temporary variables.
-set(_INCLUDE_DIR)

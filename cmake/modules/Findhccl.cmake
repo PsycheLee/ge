@@ -44,43 +44,49 @@ unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
-find_path(_INCLUDE_DIR
-    NAMES experiment/hccl/external/hccl/hccl.h
+find_path(hccl_INCLUDE_DIR
+    NAMES hccl/hccl_types.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
-find_library(hccl_SHARED_LIBRARY
-    NAMES libhccl.so
-    PATH_SUFFIXES lib64
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+find_path(hccl_PKG_INCLUDE_DIR
+        NAMES hccl/base.h
+        PATH_SUFFIXES pkg_inc
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
+
+find_library(hccl_fwk_SHARED_LIBRARY
+        NAMES libhccl_fwk.so
+        PATH_SUFFIXES lib64
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
 
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(hccl
     FOUND_VAR
         hccl_FOUND
     REQUIRED_VARS
-        _INCLUDE_DIR
-        hccl_SHARED_LIBRARY
+        hccl_INCLUDE_DIR
+        hccl_PKG_INCLUDE_DIR
+        hccl_fwk_SHARED_LIBRARY
 )
 
 if(hccl_FOUND)
-    set(hccl_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in hccl module:")
     cmake_print_variables(hccl_INCLUDE_DIR)
-    cmake_print_variables(hccl_SHARED_LIBRARY)
+    cmake_print_variables(hccl_fwk_SHARED_LIBRARY)
 
-    add_library(hccl SHARED IMPORTED)
-    set_target_properties(hccl PROPERTIES
+    add_library(hccl_fwk SHARED IMPORTED)
+    set_target_properties(hccl_fwk PROPERTIES
         INTERFACE_LINK_LIBRARIES "hccl_headers"
-        IMPORTED_LINK_DEPENDENT_LIBRARIES "c_sec;slog;mmpa;runtime;tsdclient;error_manager;exe_graph;lowering;hccl_alg;hccl_plf"
-        IMPORTED_LOCATION "${hccl_SHARED_LIBRARY}"
+        IMPORTED_LINK_DEPENDENT_LIBRARIES "c_sec;unified_dlog;acl_rt;hccl_alg;hccl_plf"
+        IMPORTED_LOCATION "${hccl_fwk_SHARED_LIBRARY}"
     )
 
     add_library(hccl_headers INTERFACE IMPORTED)
     set_target_properties(hccl_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;${hccl_INCLUDE_DIR}/hccl/external;${hccl_INCLUDE_DIR}/hccl/external/hccl"
+        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;${hccl_PKG_INCLUDE_DIR};${hccl_PKG_INCLUDE_DIR}/hccl"
     )
 
     include(CMakePrintHelpers)
@@ -91,6 +97,3 @@ if(hccl_FOUND)
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )
 endif()
-
-# Cleanup temporary variables.
-set(_INCLUDE_DIR)

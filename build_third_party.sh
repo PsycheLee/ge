@@ -10,13 +10,52 @@
 # -----------------------------------------------------------------------------------------------------------
 
 set -e
-export BASEPATH=$(cd "$(dirname $0)"; pwd)
-export METADEF_DIR="base/metadef"
-export THIRD_PARTY_CMAKE_DIR="$METADEF_DIR/cmake/third_party"
-if [ ! -f "$BASEPATH/$METADEF_DIR/build_third_party.sh" ]; then
-  echo "ERROR: script '$METADEF_DIR/build_third_party.sh' does not exist."
-  echo "Please run command 'git submodule init && git submodule update' to update submodule"
-  exit 1
+
+if [ -z "$BASEPATH" ]; then
+  BASEPATH=$(cd "$(dirname $0)"; pwd)
 fi
 
-bash $BASEPATH/$METADEF_DIR/build_third_party.sh "$@"
+THIRD_PARTY_CMAKE_DIR="cmake/third_party" # cmake 入口脚本路径
+BUILD_RELATIVE_PATH="build/third_party" # 编译路径
+BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
+THIRD_PARTY_LIB_DIR=$1 # 三方库路径
+THREAD_NUM=$2
+BUILD_COMPONENT=$3
+VERBOSE=""
+
+# build start
+cmake_generate_make() {
+  local build_path="$1"
+  local cmake_args="$2"
+  mkdir -pv "${build_path}"
+  cd "${build_path}"
+  echo "${cmake_args}"
+  cmake ${cmake_args} "../../$THIRD_PARTY_CMAKE_DIR"
+  if [ 0 -ne $? ]; then
+    echo "execute command: cmake ${cmake_args} .. failed."
+    exit 1
+  fi
+}
+
+# create build path
+build_third_party() {
+  echo "create build directory and build third_party package"
+  mkdir -p "${THIRD_PARTY_LIB_DIR}"
+  cd "${BASEPATH}"
+
+  CMAKE_ARGS="-D CMAKE_THIRD_PARTY_LIB_DIR=${THIRD_PARTY_LIB_DIR} \
+              -D CMAKE_BUILD_COMPONENT=${BUILD_COMPONENT}"
+  echo "CMAKE_ARGS is: $CMAKE_ARGS"
+  # make clean
+  [ -d "${BUILD_PATH}" ] && rm -rf "${BUILD_PATH}"
+  cmake_generate_make "${BUILD_PATH}" "${CMAKE_ARGS}"
+  make ${VERBOSE} select_targets -j${THREAD_NUM} && make install
+}
+
+main() {
+  cd "${BASEPATH}"
+  build_third_party || { echo "third_party package build failed."; exit 1; }
+  echo "---------------- third_party package build finished ----------------"
+}
+
+main "$@"

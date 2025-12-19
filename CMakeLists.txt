@@ -66,19 +66,11 @@ if (NOT DEFINED CMAKE_MODULE_PATH OR NOT DEFINED CMAKE_PREFIX_PATH)
 endif ()
 
 if (NOT DEFINED CMAKE_MODULE_PATH)
-    if(NOT BUILD_PKG_COMPONENT AND NOT ENABLE_PKG)
-        set(CMAKE_MODULE_PATH
-            ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
-            ${ASCEND_3RD_LIB_PATH}/cmake/modules
-        )
-    else()
-        set(CMAKE_MODULE_PATH
-            ${CMAKE_CURRENT_LIST_DIR}/cmake/sub_modules
-            ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
-            ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
-            ${ASCEND_3RD_LIB_PATH}/cmake/modules
-        )
-    endif()
+    set(CMAKE_MODULE_PATH
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/modules
+        ${CMAKE_CURRENT_LIST_DIR}/cmake/third_party/scripts/modules
+        ${ASCEND_3RD_LIB_PATH}/cmake/modules
+    )
 endif()
 
 if (NOT DEFINED CMAKE_PREFIX_PATH)
@@ -168,7 +160,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
 option(BUILD_OPEN_PROJECT "Enable air compile in opensource." FALSE)
 
 include(cmake/find_3rd_party_packages.cmake)
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     find_package(GTest CONFIG REQUIRED)
 endif ()
 
@@ -260,7 +252,7 @@ if (ENABLE_OPEN_SRC AND RUN_TEST)
 endif ()
 
 add_custom_target(select_targets)
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     set(TOP_DIR ${CMAKE_SOURCE_DIR})
     # build dt
     if (ENABLE_FE_LLT AND ENABLE_UT)
@@ -532,7 +524,7 @@ if (PACKAGE STREQUAL "opensdk")
     )
 endif()
 
-if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
+if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     message(STATUS "In test mode, skip installing")
 else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
