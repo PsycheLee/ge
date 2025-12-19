@@ -323,7 +323,7 @@ def get_cann_version(version_dir: str) -> str:
             int(matched.group(1)), int(matched.group(2)), None, None, None, None
         )
 
-    beta_pattern = re.compile(r'(\d+)\.(\d+)\.(\d+)\-[a-z]*\.(\d+)')
+    beta_pattern = re.compile(r'(\d+)\.(\d+)\.(\d+)\-[a-z]*\.(\d+)', re.IGNORECASE)
     matched = beta_pattern.fullmatch(version_dir)
     if matched:
         return render_cann_version(
