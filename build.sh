@@ -265,9 +265,7 @@ make_package() {
         -D VERSION_INFO=${VERSION_INFO} \
         ..
   make ${VERBOSE} $1 -j${THREAD_NUM} && cpack
-  mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${OUTPUT_PATH}/
-  cp ${OUTPUT_PATH}/cann-*.run ${BUILD_OUT_PATH}/
-  cp ${OUTPUT_PATH}/cann-*.run ${OUTPUT_PATH}/package
+  mv ${BUILD_PATH}_CPack_Packages/makeself_staging/cann-*.run ${BUILD_OUT_PATH}/
 }
 
 build_pkg() {
@@ -284,9 +282,7 @@ build_pkg() {
     make_package "${BUILD_COMPONENT_DFLOW}" || { echo "Build Build dflow-executor run package failed."; exit 1; }
   fi
 
-  ls -l ${OUTPUT_PATH}/cann-*.run &&
-  ls -l ${BUILD_OUT_PATH}/cann-*.run &&
-  echo "AIR package success!"
+  ls -l ${BUILD_OUT_PATH}/cann-*.run && echo "AIR package success!"
 }
 
 build_opensource_air() {
