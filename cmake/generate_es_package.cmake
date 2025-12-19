@@ -30,7 +30,7 @@ message(STATUS "[add_es_library] Module loaded from: ${_ADD_ES_LIBRARY_CMAKE_DIR
 #   SKIP_WHL           - [可选] 是否跳过 Python wheel 包生成
 #
 # 依赖要求:
-#   - CMake 版本: >= 3.17 (使用 CONFIGURE_DEPENDS、configure_file COPYONLY 等特性)
+#   - CMake 版本: >= 3.16 (使用 CONFIGURE_DEPENDS、configure_file COPYONLY 等特性)
 #   - gen_esb: 支持两种环境
 #     1. 社区环境: 自动从 cmake 文件路径推导 run 包中的 gen_esb 位置
 #     2. 黄区环境: 使用源码编译的 gen_esb target
@@ -435,7 +435,7 @@ exit 1
             message(STATUS "    - library path: ${ASCEND_LIB_DIR}")
         else ()
             # 方法 2: 从 cmake 文件路径推导 run 包中的 gen_esb
-            # 如果当前文件在 /usr/local/ascend/latest/include/ge/cmake/，则 gen_esb 在相对路径 ../../../bin/gen_esb
+            # 如果当前文件在 /usr/local/Ascend/cann/include/ge/cmake/，则 gen_esb 在相对路径 ../../../bin/gen_esb
 
             # 使用文件加载时缓存的路径（在函数外部已获取）
             set(CMAKE_SCRIPT_DIR "${_ADD_ES_LIBRARY_CMAKE_DIR}")
@@ -502,8 +502,8 @@ exit 1
                     "\n"
                     "Please ensure:\n"
                     "  1. The run package is installed completely according to the installation guide\n"
-                    "  2. 'source /usr/local/Ascend/latest/bin/setenv.bash' has been executed to configure environment variables\n"
-                    "  3. This cmake file is included from the run package path (e.g. /usr/local/ascend/latest/include/ge/cmake/)\n"
+                    "  2. 'source /usr/local/Ascend/cann/bin/setenv.bash' has been executed to configure environment variables\n"
+                    "  3. This cmake file is included from the run package path (e.g. /usr/local/Ascend/cann/include/ge/cmake/)\n"
                     "\n"
                     "Debug info:\n"
                     "  - current cmake script path: ${CMAKE_SCRIPT_DIR}\n"
@@ -905,7 +905,7 @@ def get_module():
 file(GLOB PY_FILES \"${GEN_CODE_DIR}/*.py\")
 foreach(py_file \${PY_FILES})
     get_filename_component(filename \${py_file} NAME)
-    # 使用 configure_file 替代 COPY_FILE (兼容 CMake 3.17)
+    # 使用 configure_file 替代 COPY_FILE (兼容 CMake 3.16)
     configure_file(\${py_file} \"${PYTHON_PKG_DIR}/\${filename}\" COPYONLY)
     message(STATUS \"Copied: \${filename}\")
 endforeach()
@@ -960,7 +960,7 @@ endforeach()
 file(GLOB H_FILES \"${GEN_CODE_DIR}/*.h\")
 foreach(h_file \${H_FILES})
     get_filename_component(filename \${h_file} NAME)
-    # 使用 configure_file 替代 COPY_FILE (兼容 CMake 3.17)
+    # 使用 configure_file 替代 COPY_FILE (兼容 CMake 3.16)
     configure_file(\${h_file} \"${INCLUDE_DIR}/\${filename}\" COPYONLY)
     message(STATUS \"Copied header: \${filename}\")
 endforeach()
@@ -972,7 +972,7 @@ endforeach()
 file(GLOB WHL_FILES \"${PYTHON_BUILD_DIR}/dist/*.whl\")
 foreach(whl_file \${WHL_FILES})
     get_filename_component(filename \${whl_file} NAME)
-    # 使用 configure_file 替代 COPY_FILE (兼容 CMake 3.17)
+    # 使用 configure_file 替代 COPY_FILE (兼容 CMake 3.16)
     configure_file(\${whl_file} \"${WHL_DIR}/\${filename}\" COPYONLY)
     message(STATUS \"Copied wheel: \${filename}\")
 endforeach()

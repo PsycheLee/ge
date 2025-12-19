@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 #include "es_showcase.h"// es构图方式
 #include "es_Add.h"
+#include "es_Relu.h"
 #include <memory>
 using namespace ge;
 using namespace ge::es;
