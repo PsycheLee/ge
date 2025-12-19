@@ -17,7 +17,7 @@
 #include "codegen_kernel.h"
 #include "utils/api_call_factory.h"
 #include "vec_func_call.h"
-#include "common.h"
+#include "../common.h"
 
 using namespace std;
 using namespace ge;

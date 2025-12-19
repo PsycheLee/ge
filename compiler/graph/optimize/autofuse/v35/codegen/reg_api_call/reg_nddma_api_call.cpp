@@ -26,17 +26,40 @@ Status NddmaApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
   std::stringstream ss;
   const auto &gm = inputs[0].get();
   const auto &ub = outputs[0].get();
-  DataCopyParams param;
-  GE_ASSERT_TRUE(CalculateDmaParams(tpipe, ub, ub, param, true), "CalculateDmaParams failed");
-  const std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides); // 每次从gm搬到ub的偏移量
-  if (param.repeats.size() <= kNddmaMaxLen) {
-    NddmaParams nddma_param;
-    SetNddmaParams(tpipe, param, nddma_param, ub.id, ss);
-    ss << api_name_ << "(" << ub << ", " << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(offset_) << "], "
-       << "output_dims_" << ub.id << ", " << "output_stride_" << ub.id << ", " << "input_stride_" << ub.id << ");"
-       << std::endl;
+  if (this->api_call_context.scene == ApiScene::kCVFuseNddma) {
+    GE_ASSERT_TRUE(gm.axis_size.size() >= 2U, "Nddma src axis-size less than 2 is invalid in CV-Fusion case");
+    auto last_index = gm.axis_size.size() - 1U;
+    auto second_to_last_index = gm.axis_size.size() - 2U;
+    ss << "const int64_t output_dims_" << ub.id << "[2] = {curAivM, curAivN};" << std::endl;
+    std::string gm_offset;
+    if ((gm.axis_size[second_to_last_index] == One) && (gm.axis_size[last_index] == One)) {
+      ss << "const int64_t input_stride_" << ub.id << "[2] = {0, 0};" << std::endl;
+      ss << "const int64_t output_stride_" << ub.id << "[2] = {curAivN, 1};" << std::endl;
+      gm_offset = "0";
+    } else if (gm.axis_size[second_to_last_index] == One) {
+      ss << "const int64_t input_stride_" << ub.id << "[2] = {0, 1};" << std::endl;
+      ss << "const int64_t output_stride_" << ub.id << "[2] = {curAivN, 1};" << std::endl;
+      gm_offset = "offset % shapeN";
+    } else if (gm.axis_size[last_index] == One) {
+      ss << "const int64_t input_stride_" << ub.id << "[2] = {shapeN, 0};" << std::endl;
+      ss << "const int64_t output_stride_" << ub.id << "[2] = {curAivN, 1};" << std::endl;
+      gm_offset = "offset / shapeN";
+    }
+    ss << api_name_ << "(" << ub << ", " << gm << "[" << gm_offset << "], " << "output_dims_" << ub.id << ", "
+       << "output_stride_" << ub.id << ", " << "input_stride_" << ub.id << ");" << std::endl;
   } else {
-    CreateNddmaCall(tpipe, gm, ub, gm_offset, param, offset_, ss);
+    DataCopyParams param;
+    GE_ASSERT_TRUE(CalculateDmaParams(tpipe, ub, ub, param, true), "CalculateDmaParams failed");
+    const std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides); // 每次从gm搬到ub的偏移量
+    if (param.repeats.size() <= kNddmaMaxLen) {
+      NddmaParams nddma_param;
+      SetNddmaParams(tpipe, param, nddma_param, ub.id, ss);
+      ss << api_name_ << "(" << ub << ", " << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(offset_) << "], "
+         << "output_dims_" << ub.id << ", " << "output_stride_" << ub.id << ", " << "input_stride_" << ub.id << ");"
+         << std::endl;
+    } else {
+      CreateNddmaCall(tpipe, gm, ub, gm_offset, param, offset_, ss);
+    }
   }
   result = ss.str();
   return ge::SUCCESS;
