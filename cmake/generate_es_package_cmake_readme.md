@@ -10,11 +10,7 @@
 ## 快速开始
 
 ### 前置要求
-
-1. 按照装包指导正确安装 CANN run 包，并设置环境变量(下文均假设装包在/usr/local/Ascend/)：
-```bash
-source /usr/local/Ascend/cann/bin/setenv.bash
-```
+1. 通过[安装指导](../README.md)正确安装`toolkit`包, 并正确配置环境变量
 
 2. 定义原型动态库
 ```cmake
@@ -28,7 +24,7 @@ add_library(opgraph_math SHARED #要求是so的形式
 
 ```cmake
 # 在你的 CMakeLists.txt 中添加模块路径
-list(APPEND CMAKE_MODULE_PATH "/usr/local/Ascend/cann/include/ge/cmake")
+list(APPEND CMAKE_MODULE_PATH "${ASCEND_HOME_PATH}/include/ge/cmake")
 
 # 查找模块
 find_package(GenerateEsPackage REQUIRED)
@@ -343,7 +339,7 @@ add_es_library_and_whl(
 A: 函数会自动查找 gen_esb，如果失败请检查：
 
 1. 确认已安装 CANN run 包
-2. 执行 `source /usr/local/Ascend/cann/bin/setenv.bash`或者设置了正确的CMAKE_MODULE_PATH
+2. 执行 `source ${ASCEND_HOME_PATH}/bin/setenv.bash`或者设置了正确的CMAKE_MODULE_PATH
 3. gen_esb 会从 PATH 环境变量或者从 cmake 文件路径自动推导
 
 函数会输出详细的检测信息，根据日志排查问题。
@@ -356,7 +352,7 @@ cmake_minimum_required(VERSION 3.16)
 project(my_es_project LANGUAGES CXX)
 
 # ===== 引入函数（推荐：使用 find_package） =====
-list(APPEND CMAKE_MODULE_PATH "/usr/local/Ascend/cann/include/ge/cmake")
+list(APPEND CMAKE_MODULE_PATH "${ASCEND_HOME_PATH}/include/ge/cmake")
 find_package(GenerateEsPackage REQUIRED)
 
 # ===== 第一部分: 前置条件：定义原型库 =====
