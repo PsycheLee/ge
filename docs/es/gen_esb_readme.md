@@ -34,9 +34,9 @@
   - 根据','分隔算子名
  
 ### 输出文件说明：
-- es_<module>_ops_c.h：C接口聚合头文件
-- es_<module>_ops.h：C++接口聚合头文件
-- es_<module>_ops.py：Python接口聚合文件
+- es_\<module>_ops_c.h：C接口聚合头文件
+- es_\<module>_ops.h：C++接口聚合头文件
+- es_\<module>_ops.py：Python接口聚合文件
 - es_<op_type>_c.h：单个算子的C接口头文件
 - es_<op_type>.cpp：单个算子的C接口实现文件
 - es_<op_type>.h：单个算子的C++接口头文件
