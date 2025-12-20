@@ -1,7 +1,12 @@
 # ES (Eager Style) Graph Builder Code Generator
 ## 前置要求:
-### 安装装包指导正确安装CANN run包, 并设置环境变量 (假设RUN包安装目录为`/usr/local/Ascend/`): 
-`source /usr/local/Ascend/latest/bin/setenv.bash`
+1. 通过[安装指导](../../README.md)正确安装`toolkit`包, 并正确配置环境变量
+2. 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
+
+## 环境变量要求
+注: 环境变量在前置要求中已经被配置, 仅列出gen_esb所需环境变量列表
+- ASCEND_OPP_PATH: 指向安装目录下的opp路径
+- LD_LIBRARY_PATH: 指定动态链接库搜索路径的环境变量
 
 ## 功能说明：
 ### 本程序用于生成ES图构建器的C和C++,Python代码，包括：
@@ -13,6 +18,7 @@
  
 ## 使用方法：
 ### `./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX] [--exclude_ops=OP_TYPE1,OP_TYPE2]`
+
 ### 参数说明：
 - --output_dir：可选参数，指定代码生成的目标目录
   如果不指定，默认输出到当前目录
@@ -26,12 +32,6 @@
   - python文件不感知此参数，同名场景通过不同的路径避免冲突
 - --exclude_ops: 可选参数, 控制排除生成的算子
   - 根据','分隔算子名
-- 环境变量要求：
-- 注: 如果前置要求已经执行完成, 则环境变量已经被配置, 无须下述配置
-- ASCEND_OPP_PATH：必须设置，指向CANN安装目录下的ops路径
-  例如：export ASCEND_OPP_PATH=<cann-install-path>/ops
-- LD_LIBRARY_PATH:
-  例如：export LD_LIBRARY_PATH=<cann-install-path>/x86_64-linux/lib64
  
 ### 输出文件说明：
 - es_<module>_ops_c.h：C接口聚合头文件
