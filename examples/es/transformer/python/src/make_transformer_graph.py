@@ -60,7 +60,7 @@ def build_transformer_graph():
     gatherelements_result1 = GatherElements(sigmoid_result1, cast_result3, dim=1)
     realdiv_result1 = RealDiv(gatherelements_result1, 1e-20)
     builder.set_graph_output(cast_result3, 0)
-    builder.set_graph_output(Cast(realdiv_result1 * builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT), 1)
+    builder.set_graph_output(Cast(realdiv_result1 + builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT), 1)
     # 4、构建图
     return builder.build_and_reset()
 
@@ -114,27 +114,27 @@ def run_graph(graph) -> int:
             None,
             DataType.DT_FLOAT,
             Format.FORMAT_ND,
-            input1_data.shape
+            [32, 8, 7168]
         )
         tensor2 = Tensor(
             input2_data.flatten().tolist(),
             None,
             DataType.DT_FLOAT,
             Format.FORMAT_ND,
-            input2_data.shape
+            [256, 7168]
         )
         tensor3 = Tensor(
             input3_data.flatten().tolist(),
             None,
             DataType.DT_FLOAT,
             Format.FORMAT_ND,
-            input3_data.shape
+            [256]
         )
 
         inputs = [tensor1, tensor2, tensor3]
         # 5. 运行图
         ret = session.run_graph(graph_id, inputs)
-        if ret != 0:
+        if not isinstance(ret, list):
             print(f"运行图失败，返回码: {ret}")
             return ret
         print("图运行成功！")

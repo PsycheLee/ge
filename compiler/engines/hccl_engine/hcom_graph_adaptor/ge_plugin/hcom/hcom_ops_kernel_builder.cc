@@ -247,8 +247,74 @@ ge::Status HcomOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Generate][Task]errNo[0x%016llx] generate taskdef failed.", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
+
+  ret = TaskDefSetBlockDim(node, taskDef, sCollectiveType, privateDefBuf.aivCoreLimit);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+        HCCL_ERROR("[Generate][Task]errNo[0x%016llx] taskdef set blockDim failed.", HCOM_ERROR_CODE(ret)),
+        ge::INTERNAL_ERROR);
+
   taskDefList.push_back(taskDef);
   return ge::SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::TaskDefSetBlockDim(const ge::Node &node, domi::TaskDef &taskDef,
+    const std::string sCollectiveType, const u32 aivCoreLimit)
+{
+    // 离线模式不设置核数
+    if(IsOfflineCompilation()){
+        HCCL_DEBUG("[TaskDefSetBlockDim] IsOfflineCompilation, not set blockDim");
+        return HCCL_SUCCESS;
+    }
+
+    u64 count = 0;
+    HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+    std::string group = "";
+    int64_t comm = 0;
+    bool ifAiv = false;
+    char algName[ALG_NAME_MAX_LEN];
+    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+
+    auto opDescPtr = node.GetOpDesc();
+    if (!opDescPtr) {
+        HCCL_WARNING("desc of node[%s] is null.", node.GetName().c_str());
+        return HCCL_E_PARA;
+    }
+
+    auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+    HcclCMDType opType = (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
+
+    auto ret = HcomOpUtils::ConversionOpDataType(opDescPtr, sCollectiveType, dataType);
+    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Get][TaskDefSetBlockDim]op[%s]: get data type failed. ret[%d]",
+        sCollectiveType.c_str(), ret), ret);
+
+    CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
+
+    ret = GetCountFromOpDesc(opDescPtr, sCollectiveType, dataType, count);
+    CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Get][TaskDefSetBlockDim]op[%s]: get count failed. ret[%d]",
+        sCollectiveType.c_str(), ret), ret);
+
+    if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+        CHK_RET(HcomOpUtils::GetReduction(opDescPtr, reduction));
+    }
+
+    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+
+    // 非AIV算法不设置核数
+    if (!ifAiv){
+        HCCL_DEBUG("[TaskDefSetBlockDim] not Aiv, do not set blockDim");
+        return HCCL_SUCCESS;
+    }
+
+    u32 blockDim;
+    CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, dataType, aivCoreLimit, algName, &blockDim));
+
+    domi::KernelHcclDef *kernelDefHccl = taskDef.mutable_kernel_hccl();
+    CHK_PRT_RET((kernelDefHccl == nullptr),
+              HCCL_ERROR("[Generate][Task]node[%s]: kernelDefHccl is null.", node.GetOpDesc()->GetName().c_str()),
+              HCCL_E_PTR);
+
+    kernelDefHccl->set_aiv_block_dim(blockDim);
+    return HCCL_SUCCESS;
 }
 
 HcclResult HcomOpsKernelBuilder::GenerateTaskPrivateDef(const ge::Node &node,
@@ -1019,23 +1085,9 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
       HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
   hcomOpParam->dataType = dataType;
 
-  u64 count = 0;
-  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
-  CHK_PRT_RET(ret != HCCL_SUCCESS,
-              HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
-              ret);
-  hcomOpParam->count = count;
-  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
-    std::vector<int64_t> sendCnts;
-    std::vector<int64_t> sDispls;
-    std::vector<int64_t> recvCnt;
-    CHK_RET(HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCnts, sDispls, recvCnt));
-    if (!sendCnts.empty()) {
-      auto maxIt = std::max_element(sendCnts.begin(), sendCnts.end());
-      u64 maxCount = *maxIt;
-      hcomOpParam->count = maxCount;
-    }
-  }
+  CHK_PRT_RET(ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS,
+              HCCL_ERROR("[offline][compilation] get soc version failed."), HCCL_E_INTERNAL);
+  hcomOpParam->socVersion = const_cast<char *>(socVersion.c_str());
 
   int64_t hcomComm = 0;
   ret = GetCommFromOpDesc(node.GetOpDesc(), hcomComm, sGroup);
@@ -1073,6 +1125,41 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
                 HCCL_E_PARA);
   }
   hcomOpParam->rankSize = rankSize;
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER ||
+      sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
+    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
+    hcomOpParam->reduceOp = reduction;
+
+    u8 deterministic = DETERMINISTIC_DISABLE;
+    CHK_RET(GetDeterministic(deterministic));
+    hcomOpParam->geDeterministic = deterministic;
+  }
+
+  u64 count = 0;
+  const u32 deviceEight = 8;
+  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+              ret);
+  hcomOpParam->count = count;
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
+    // reducescatterv复用HcomOpParam的All2AllDataDes字段    
+    CHK_RET(HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
+    hcomOpParam->All2AllDataDes.sendCounts = static_cast<void *>(sendCounts.data());
+    hcomOpParam->All2AllDataDes.sendDispls = static_cast<void *>(sendDispls.data());
+    hcomOpParam->All2AllDataDes.recvCounts = static_cast<void *>(recvCounts.data());
+  }
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHERV) {
+    // allgatherv复用HcomOpParam的All2AllDataDes字段
+    CHK_RET(HcomOpUtils::GetAllGatherVCountsDispl(const_cast<ge::Node &>(node), sendCounts, recvCounts, recvDispls));
+    hcomOpParam->All2AllDataDes.sendCounts = static_cast<void *>(sendCounts.data());
+    hcomOpParam->All2AllDataDes.recvCounts = static_cast<void *>(recvCounts.data());
+    hcomOpParam->All2AllDataDes.recvDispls = static_cast<void *>(recvDispls.data());
+  }
 
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLTOALLV) {
     HcclDataType sendType;
@@ -1125,21 +1212,6 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
     hcomOpParam->All2AllDataDes.recvType = recvType;
     hcomOpParam->All2AllDataDes.sendCountMatrix = static_cast<void *>(sendCountMatrix.data());
   }
-
-  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER ||
-      sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
-    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
-    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
-    hcomOpParam->reduceOp = reduction;
-
-    u8 deterministic = DETERMINISTIC_DISABLE;
-    CHK_RET(GetDeterministic(deterministic));
-    hcomOpParam->geDeterministic = deterministic;
-  }
-
-  CHK_PRT_RET(ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS,
-              HCCL_ERROR("[offline][compilation] get soc version failed."), HCCL_E_INTERNAL);
-  hcomOpParam->socVersion = const_cast<char *>(socVersion.c_str());
 
   std::string groupListString;
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, groupListString) == ge::GRAPH_SUCCESS) {

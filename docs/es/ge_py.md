@@ -2,7 +2,6 @@
 
 ## 概述
 
-本文是内部技术文档，非对外资料，供内部开发者了解技术细节，对应的代码在`api/python`路径下;
 GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。为用户提供了便捷的图构建和操作，编译执行等功能。
 
 ## 目录结构
@@ -86,10 +85,8 @@ graph TB
 - `get_all_nodes()` - 获取所有节点
 - `get_direct_node()` - 获取直接连接节点
 - `get_node_by_name(name)` - 根据名称获取节点
-- `get_attr(name)` - 获取图属性
-- `set_attr(name, value)` - 设置图属性
-- `get_input_nodes()` - 获取输入节点
-- `get_output_nodes()` - 获取输出节点
+- `get_attr(key)` - 获取图属性
+- `set_attr(key, value)` - 设置图属性
 - `remove_node(node)` - 移除节点
 - `remove_edge(src_node, src_port_index, dst_node, dst_port_index)` - 移除边
 - `add_data_edge(src_node, src_port_index, dst_node, dst_port_index)` - 添加数据边
@@ -114,17 +111,13 @@ graph TB
 **功能**: 图节点操作接口类
 
 **主要方法**:
-- `get_attr(name)` - 获取节点属性
-- `set_attr(name, value)` - 设置节点属性
-- `get_input_nodes()` - 获取输入节点
-- `get_output_nodes()` - 获取输出节点
-- `get_input_edges()` - 获取输入边
-- `get_output_edges()` - 获取输出边
+- `get_attr(key)` - 获取节点属性
+- `set_attr(key, value)` - 设置节点属性
 - `get_in_data_nodes_and_port_indexes(in_index)` - 获取输入节点和端口
 - `get_out_data_nodes_and_port_indexes(out_index)` - 获取输出节点和端口
 - `get_inputs_size()` - 获取输入数量
 - `get_outputs_size()` - 获取输出数量
-- `has_attr(name)` - 是否含有节点属性
+- `has_attr(key)` - 是否含有节点属性
 
 **属性**：
 
@@ -201,7 +194,7 @@ graph TB
 **功能**: 提供GE初始化和析构
 
 **主要方法**:
-- `ge_initialize()` - GE初始化
+- `ge_initialize(config)` - GE初始化
 - `ge_finalize(config)` - GE析构
 
   **关系**:
@@ -236,8 +229,8 @@ ge_api.ge_finalize()
 
 **主要方法**:
 - `__init__()` - 初始化session
-- `add_graph(graph, graph_id)` - 添加图
-- `run_graph(graph_id, inputs_tensor)` - 运行图
+- `add_graph(graph, graph_id, add_graph, options)` - 添加图
+- `run_graph(graph_id, inputs)` - 运行图
 
 **属性**：
 - `_handle` - 底层C节点对象的句柄

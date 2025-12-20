@@ -36,7 +36,7 @@ def build_concat_graph():
         shape=[6, 64, 128]
     )
     tensor_holder_list = [tensor_holder1, tensor_holder2, tensor_holder3]
-    concat_tensor_holder = ConcatV2(tensor_holder_list, 1)
+    concat_tensor_holder = ConcatV2(tensor_holder_list, 0, N=3)
     # 3、设置图输出节点
     builder.set_graph_output(concat_tensor_holder, 0)
     # 4、构建图
