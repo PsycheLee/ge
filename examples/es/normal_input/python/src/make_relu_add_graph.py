@@ -10,7 +10,7 @@ from ge.graph.types import DataType, Format
 from ge.graph import Graph, DumpFormat
 from ge.ge_global import GeApi
 from ge.session import Session
-from ge.es.all import Add
+from ge.es.all import Add, Relu
 
 
 def build_input_graph():
@@ -23,13 +23,9 @@ def build_input_graph():
         data_type=DataType.DT_FLOAT,
         shape=[2, 3]
     )
-    input_tensor_holder2 = builder.create_input(
-        index=1,
-        name="input",
-        data_type=DataType.DT_INT64,
-        shape=[2, 3]
-    )
-    add_tensor_holder = Add(input_tensor_holder1, input_tensor_holder2)
+    relu1 = Relu(input_tensor_holder1)
+    relu2 = Relu(relu1)
+    add_tensor_holder = Add(input_tensor_holder1, relu2)
     # 3、设置图输出节点
     builder.set_graph_output(add_tensor_holder, 0)
     # 4、构建图

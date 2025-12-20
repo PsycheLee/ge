@@ -56,7 +56,7 @@ echo "[Info] 测试用例设置为: if"
 set +u
 if [[ -z "${ASCEND_HOME_PATH}" ]]; then
   echo -e "ERROR 环境变量ASCEND_HOME_PATH 未配置" >&2
-  echo -e "ERROR 请先执行: source /usr/local/Ascend/latest/bin/setenv.bash  " >&2
+  echo -e "ERROR 请先执行: source /usr/local/Ascend/cann/set_env.sh  " >&2
   exit 1
 fi
 
@@ -100,26 +100,20 @@ echo "[Info] LD_LIBRARY_PATH 已设置为: ${LD_LIBRARY_PATH}"
 
 dump_and_run_python_graph(){
   echo "[Info] 开始运行 Python 图构建代码"
-  ASCEND_PYTHON_PATH="${ASCEND_HOME_PATH}/latest/compiler/python/site-packages"
   SHOWCASE_DIR="src"
   INSTALL_LIB_DIR="build/whl_package"
-  PYTHONPATH_PATHS=""
-  if [[ -d "${ASCEND_PYTHON_PATH}" ]]; then
-      PYTHONPATH_PATHS="${ASCEND_PYTHON_PATH}"
-  else
-      echo "[Warning] 未找到 Ascend Python 模块路径：${ASCEND_PYTHON_PATH}"
-  fi
+  TMP_ES_PYTHON_PATH=""
   if [[ -d "${INSTALL_LIB_DIR}" ]]; then
-      PYTHONPATH_PATHS="${PYTHONPATH_PATHS:+$PYTHONPATH_PATHS:}"$PWD/${INSTALL_LIB_DIR}
-      echo "[Info] PYTHONPATH_PATHS = ${PYTHONPATH_PATHS}"
+      TMP_ES_PYTHON_PATH=$PWD/${INSTALL_LIB_DIR}
+      echo "[Info] TMP_ES_PYTHON_PATH = ${TMP_ES_PYTHON_PATH}"
   fi
-  if [[ -n "${PYTHONPATH_PATHS}" ]]; then
-      export PYTHONPATH="${PYTHONPATH_PATHS}:${PYTHONPATH:-}"
+  if [[ -n "${TMP_ES_PYTHON_PATH}" ]]; then
+      export PYTHONPATH="${TMP_ES_PYTHON_PATH}:${PYTHONPATH:-}"
       echo "[Info] PYTHONPATH = ${PYTHONPATH}"
   else
-      echo "[Warning] 未找到有效的 Python 模块路径"
+      echo "[Warning] 未找到有效的临时生成的Es Python模块路径"
   fi
-
+  echo "[Info] LD_LIBRARY_PATH = ${LD_LIBRARY_PATH}"
   if [[ ! -d "${SHOWCASE_DIR}" ]]; then
       echo "[Warning] 展示的目录不存在 ${SHOWCASE_DIR}"
       return 0
@@ -135,33 +129,41 @@ dump_and_run_python_graph(){
     return 0
   fi
 
+  local has_error=0
   for py_file in "${python_files[@]}"; do
     echo "[Info] 运行：${py_file} "
-    if python3 "${py_file}" || true; then
-      if [[ ${PIPESTATUS[0]} -eq 0 ]]; then
-        echo "[Success] ${py_file} 执行成功"
-      else
-        echo "[Error] ${py_file} 执行失败（退出码：${PIPESTATUS[0]} ）"
-      fi
+    if python3 "${py_file}"; then
+      echo "[Success] ${py_file} 执行成功"
+    else
+      echo "[Error] ${py_file} 执行失败" >&2
+      has_error=1
     fi
   done
+
+  if [[ ${has_error} -ne 0 ]]; then
+    return 1
+  fi
   return 0
 }
 
 case "${TARGET}" in
   sample_and_run_python)
-    echo "[Info] 开始准备并编译"
+    echo "[Info] 开始清理构建目录并准备并编译"
+    rm -rf "${BUILD_DIR}"
+    echo "[Info] 创建构建目录 ${BUILD_DIR}"
     mkdir -p "${BUILD_DIR}"
+    echo "[Info] 开始CMake构建"
     cmake -S . -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release
-    make -C "${BUILD_DIR}" build_es_all
-    echo "[Info] 开始准备并编译目标: sample_and_run_python"
-    pip install --force-reinstall --target ./${BUILD_DIR}/whl_package  "./${BUILD_DIR}/output/whl/es_all-1.0.0-py3-none-any.whl"
+    echo "[Info] 开始构建ES库"
+    cmake --build "${BUILD_DIR}" --target build_es_all -j"$(nproc)"
+    echo "[Info] 安装ES库"
+    pip install --force-reinstall --upgrade --target ./${BUILD_DIR}/whl_package  "./${BUILD_DIR}/output/whl/es_all-1.0.0-py3-none-any.whl"
     export LD_LIBRARY_PATH="$PWD/${BUILD_DIR}/output/lib64:$LD_LIBRARY_PATH"
-    dump_and_run_python_graph
-    echo "[Success] sample 执行成功, pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示"
-    ;;
-  *)
-    echo "错误: 未知目标 ${TARGET}" >&2
-    exit 1
+    if dump_and_run_python_graph; then
+      echo "[Success] sample 执行成功, pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示"
+    else
+      echo "[Error] sample 执行失败，请检查上述错误信息" >&2
+      exit 1
+    fi
     ;;
 esac

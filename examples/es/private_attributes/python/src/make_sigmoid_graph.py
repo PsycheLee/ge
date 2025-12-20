@@ -43,6 +43,7 @@ def build_sigmoid_add_graph():
 
 def dump_sigmoid_add_graph(graph):
     graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_sigmoid_graph")
+    graph.dump_to_file(format=DumpFormat.kTxt, suffix="make_sigmoid_graph")
 
 
 graph = build_sigmoid_add_graph()
