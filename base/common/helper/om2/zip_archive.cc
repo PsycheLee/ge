@@ -11,6 +11,8 @@
 
 #include <fstream>
 #include <iostream>
+#include <array>
+#include <vector>
 
 #include "framework/common/debug/log.h"
 #include "common/checker.h"
@@ -57,9 +59,116 @@ std::string GetBaseName(const std::string &path) {
 
   return file_name.substr(0, pos_dot);
 }
+
+// The following functions are used to support random access to files in a zip.
+// Central directory file header (CD)
+constexpr uint32_t kCdHeaderFixedSize = 46U;
+constexpr uint32_t kCdCompressedSizeOffset = 20U;
+constexpr uint32_t kCdUncompressedSizeOffset = 24U;
+constexpr uint32_t kCdFileNameLenOffset = 28U;
+constexpr uint32_t kCdExtraLenOffset = 30U;
+constexpr uint32_t kCdLocalFileHeaderOffset = 42U;
+constexpr uint32_t kCdHeaderMagicNum = 0x02014b50;
+constexpr uint16_t kCdExtraMagicNum = 0x0001;
+// Local file header (LF)
+constexpr uint16_t kLfHeaderFixedSize = 30U;
+constexpr uint32_t kLfNameLenOffset = 26U;
+constexpr uint32_t kLfExtraLenOffset = 28U;
+constexpr uint32_t kLfHeaderMagicNum = 0x04034b50;
+
+struct ZipEntryInfo {
+  // Size of compressed data in bytes (actual length stored in file)
+  uint64_t compressed_size;
+  // Size of data after decompression in bytes
+  uint64_t uncompressed_size;
+  // File offset to the Local File Header for an entry
+  uint64_t local_file_header_offset;
+};
+
+uint16_t ReadLE16(const char_t *p) {
+  return static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8);
+}
+
+uint32_t ReadLE32(const char_t *p) {
+  return static_cast<uint32_t>(ReadLE16(p)) | (static_cast<uint32_t>(ReadLE16(p + 2)) << 16);
+}
+
+uint64_t ReadLE64(const char_t *p) {
+  return static_cast<uint64_t>(ReadLE32(p)) | (static_cast<uint64_t>(ReadLE32(p + 4)) << 32);
+}
+
+bool ParseCentralDirEntry(std::ifstream &ifs, const uint64_t pos_in_central_dir, ZipEntryInfo &entry_info) {
+  (void)ifs.seekg(static_cast<int64_t>(pos_in_central_dir), std::ios::beg);
+  std::array<char_t, kCdHeaderFixedSize> entry_buff{};
+  (void)ifs.read(entry_buff.data(), kCdHeaderFixedSize);
+
+  const uint32_t magic_num = ReadLE32(entry_buff.data());
+  GE_ASSERT_TRUE(magic_num == kCdHeaderMagicNum, "Invalid central directory file header, magic = %u", magic_num);
+
+  entry_info.compressed_size = ReadLE32(entry_buff.data() + kCdCompressedSizeOffset);
+  entry_info.uncompressed_size = ReadLE32(entry_buff.data() + kCdUncompressedSizeOffset);
+
+  const uint16_t name_len = ReadLE16(entry_buff.data() + kCdFileNameLenOffset);
+  const uint16_t extra_len = ReadLE16(entry_buff.data() + kCdExtraLenOffset);
+  entry_info.local_file_header_offset = ReadLE32(entry_buff.data() + kCdLocalFileHeaderOffset);
+
+  if (entry_info.compressed_size == MAXU32 || entry_info.uncompressed_size == MAXU32 ||
+      entry_info.local_file_header_offset == MAXU32) {
+    // Read extra field
+    ifs.seekg(name_len, std::ios::cur);
+    std::vector<char_t> extra_buf(extra_len);
+    ifs.read(extra_buf.data(), extra_len);
+
+    size_t offset = 0;
+    while (offset + 4U <= extra_buf.size()) {
+      const uint16_t header_id = ReadLE16(extra_buf.data() + offset);
+      const uint16_t data_size = ReadLE16(extra_buf.data() + offset + 2U);
+      offset += 4U;
+
+      if (header_id == kCdExtraMagicNum) {
+        if ((entry_info.uncompressed_size == MAXU32) && (offset + 8U <= extra_buf.size())) {
+          entry_info.uncompressed_size = ReadLE64(extra_buf.data() + offset);
+          offset += 8U;
+        }
+        if ((entry_info.compressed_size == MAXU32) && (offset + 8U <= extra_buf.size())) {
+          entry_info.compressed_size = ReadLE64(extra_buf.data() + offset);
+          offset += 8U;
+        }
+        if ((entry_info.local_file_header_offset == MAXU32) && (offset + 8U <= extra_buf.size())) {
+          entry_info.local_file_header_offset = ReadLE64(extra_buf.data() + offset);
+          offset += 8U;
+        }
+        // Skip reading disk start number
+        break;
+      } else {
+        offset += data_size;
+      }
+    }
+  }
+  return true;
+}
+
+bool LocateFileDataOffset(std::ifstream &ifs, const uint64_t local_file_header_offset, uint64_t &raw_data_offset) {
+  (void)ifs.seekg(static_cast<int64_t>(local_file_header_offset), std::ios::beg);
+  std::array<char_t, kLfHeaderFixedSize> header_buff{};
+  (void)ifs.read(header_buff.data(), kLfHeaderFixedSize);
+
+  const uint32_t header_magic_num = ReadLE32(header_buff.data());
+  GE_ASSERT_TRUE(header_magic_num == kLfHeaderMagicNum, "Invalid local file header, magic = %u", header_magic_num);
+
+  const int64_t name_len = ReadLE16(header_buff.data() + kLfNameLenOffset);
+  const int64_t header_id = ReadLE16(header_buff.data() + kLfExtraLenOffset);
+  (void)ifs.seekg(name_len + header_id, std::ios::cur);
+
+  const auto pos = ifs.tellg();
+  GE_ASSERT_TRUE(pos != std::streampos(-1), "Invalid file data offset");
+  raw_data_offset = static_cast<uint64_t>(pos);
+  return true;
+}
+
 }  // namespace
 RAIIZipArchive::RAIIZipArchive(const std::string &zip_path) : zip_path_(zip_path) {
-  zip_handle_ = unzOpen(zip_path_.c_str());
+  zip_handle_ = unzOpen64(zip_path_.c_str());
   if (zip_handle_ == nullptr) {
     GELOGE(FAILED, "Failed to opn ZIP file: %s", zip_path_.c_str());
   }
@@ -127,7 +236,7 @@ bool RAIIZipArchive::ExtractToFile(const std::string &entry_name, const std::str
   return true;
 }
 
-std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t &buff_size) {
+std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t &buff_size) const {
   GE_ASSERT_NOTNULL(zip_handle_, "Invalid status of archive [%s]", zip_path_.c_str());
 
   auto uz_ret = unzLocateFile(zip_handle_, entry_name.c_str(), 0);
@@ -138,14 +247,19 @@ std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry
   // Close the file in zip opened with unzOpenCurrentFile
   GE_MAKE_GUARD(zipfile_guard, [this]() { (void)unzCloseCurrentFile(zip_handle_); });
 
-  unz_file_info64 file_info;
-  errno_t memset_ret = memset_s(&file_info, sizeof(file_info), 0, sizeof(file_info));
-  GE_ASSERT_TRUE(memset_ret == 0, "Failed to memset file_info, ret = %d", memset_ret);
+  unz_file_info64 file_info{};
   uz_ret = unzGetCurrentFileInfo64(zip_handle_, &file_info, nullptr, 0, nullptr, 0, nullptr, 0);
   GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the current file information, ret = %d", uz_ret);
   GE_ASSERT_TRUE(file_info.uncompressed_size > 0);
-
   buff_size = file_info.uncompressed_size;
+
+  if (file_info.compression_method == Z_NO_COMPRESSION) {
+    unz64_file_pos file_pos;
+    uz_ret = unzGetFilePos64(zip_handle_, &file_pos);
+    GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the file pos, ret = %d", uz_ret);
+    return FastReadRawDataToMem(entry_name, file_pos.pos_in_zip_directory, buff_size);
+  }
+
   auto buffer = std::make_unique<uint8_t[]>(buff_size);
   GE_ASSERT_NOTNULL(buffer, "Failed to allocate buffer, size = %zu", buff_size);
   size_t total_read = 0;
@@ -162,6 +276,32 @@ std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry
   GE_ASSERT_TRUE(total_read == buff_size, "Failed to extract file [%s], expected = %zu bytes, actual = %zu bytes",
                  entry_name.c_str(), buff_size, total_read);
   GELOGI("Successfully extract file [%s], total_read = %d bytes", entry_name.c_str(), total_read);
+
+  return buffer;
+}
+
+std::unique_ptr<uint8_t[]> RAIIZipArchive::FastReadRawDataToMem(const std::string &entry_name,
+                                                                const size_t pos_in_central_dir,
+                                                                const size_t buff_size) const {
+  GELOGI("Begin to read raw data of entry [%s]", entry_name.c_str());
+  std::ifstream ifs(zip_path_.c_str(), std::ifstream::binary);
+  GE_ASSERT_TRUE(ifs.is_open(), "Failed to open zip file [%s]", zip_path_.c_str());
+
+  ZipEntryInfo entry_info{};
+  GE_ASSERT_TRUE(ParseCentralDirEntry(ifs, pos_in_central_dir, entry_info));
+  GE_ASSERT_TRUE(entry_info.compressed_size == entry_info.uncompressed_size,
+                 "uncompressed_size and compressed_size must be equal when loading raw data");
+
+  uint64_t raw_data_offset = 0UL;
+  GE_ASSERT_TRUE(LocateFileDataOffset(ifs, entry_info.local_file_header_offset, raw_data_offset));
+
+  GE_ASSERT_TRUE(buff_size == entry_info.uncompressed_size);
+  auto buffer = std::make_unique<uint8_t[]>(buff_size);
+  GE_ASSERT_NOTNULL(buffer, "Failed to allocate buffer, size = %zu", buff_size);
+
+  (void)ifs.seekg(static_cast<int64_t>(raw_data_offset), std::ios::beg);
+  (void)ifs.read(reinterpret_cast<char_t *>(buffer.get()), static_cast<int64_t>(entry_info.compressed_size));
+  GELOGI("Successfully read raw data of entry [%s], size = %zu", entry_name.c_str(), buff_size);
 
   return buffer;
 }
@@ -193,11 +333,9 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
   const auto file_size = fin.tellg();
   fin.seekg(0, std::ios::beg);
 
-  zip_fileinfo zinfo{};
-  memset(&zinfo, 0, sizeof(zinfo));
-
-  int ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &zinfo, nullptr, 0, nullptr, 0, nullptr, Z_DEFLATED,
-                                  Z_DEFAULT_COMPRESSION, 1);
+  zip_fileinfo file_info;
+  int ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &file_info, nullptr, 0, nullptr, 0,
+                                  nullptr, Z_DEFLATED, Z_DEFAULT_COMPRESSION, 1);
   GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open zip entry [%s], ret = %d", arc_name_with_prefix.c_str(), ret);
   GE_MAKE_GUARD(close_file_in_zip, [this]() { (void)zipCloseFileInZip(zip_handle_); });
 
@@ -220,10 +358,11 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
   return true;
 }
 
-bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *data, const size_t data_size) {
+bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *data, const size_t data_size,
+                                  const bool compress) {
   GE_ASSERT_TRUE(IsGood(), "Invalid status of archive [%s]", archive_path_.c_str());
   GE_ASSERT_TRUE(!entry_name.empty(), "Entry name cannot be empty");
-  GE_ASSERT_NOTNULL(data,  "Pointer data is null, arc_name is [%s]", entry_name.c_str());
+  GE_ASSERT_NOTNULL(data, "Pointer data is null, arc_name is [%s]", entry_name.c_str());
   GE_ASSERT_TRUE(data_size > 0, "Data size must be greater than zero, arc_name is [%s]", entry_name.c_str());
   const std::string arc_name_with_prefix = base_name_ + "/" + entry_name;
   if (files_written_.count(arc_name_with_prefix) != 0) {
@@ -232,11 +371,12 @@ bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *dat
     return true;
   }
 
-  zip_fileinfo zinfo;
-  (void)memset_s(&zinfo, sizeof(zinfo), 0, sizeof(zinfo));
+  zip_fileinfo file_info{};
+  const auto compression_method = compress ? Z_DEFLATED : Z_BINARY;
+  const auto compression_level = compress ? Z_DEFAULT_COMPRESSION : Z_NO_COMPRESSION;
   // open file in zip in zip64 mode (the last param = 1 enables zip64)
-  auto ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &zinfo, nullptr, 0, nullptr, 0, nullptr, Z_DEFLATED,
-                                   Z_DEFAULT_COMPRESSION, 1);
+  auto ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &file_info, nullptr, 0, nullptr, 0,
+                                   nullptr, compression_method, compression_level, 1);
   GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open file [%s] in zip, ret = %d", arc_name_with_prefix.c_str(), ret);
   GE_MAKE_GUARD(close_file_in_zip, [this]() { (void)zipCloseFileInZip(zip_handle_); });
 

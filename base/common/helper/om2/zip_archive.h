@@ -41,7 +41,11 @@ class RAIIZipArchive {
    * @return true if extraction succeeded, false otherwise.
    */
   bool ExtractToFile(const std::string &entry_name, const std::string &output_dir) const;
-  std::unique_ptr<uint8_t[]> ExtractToMem(const std::string &entry_name, size_t &buff_size);
+  std::unique_ptr<uint8_t[]> ExtractToMem(const std::string &entry_name, size_t &buff_size) const;
+
+ private:
+  std::unique_ptr<uint8_t[]> FastReadRawDataToMem(const std::string &entry_name, size_t pos_in_central_dir,
+                                                  size_t buff_size) const;
 
  private:
   std::string zip_path_;
@@ -58,9 +62,10 @@ class ZipArchiveWriter {
    * @param entry_name  Name of the file inside the zip archive.
    * @param data      Pointer to the buffer to write. Must not be null.
    * @param data_size Size in bytes of the buffer. Extremely large (>4GB) buffers are supported.
+   * @param compress  Whether to compress the data. If false, the compression method is STORED.
    * @return true on success, false if any error occurs.
    */
-  bool WriteBytes(const std::string &entry_name, const void *data, size_t data_size);
+  bool WriteBytes(const std::string &entry_name, const void *data, size_t data_size, bool compress = true);
   bool WriteEndOfFile();
   bool IsGood() const {
     return zip_handle_ != nullptr;

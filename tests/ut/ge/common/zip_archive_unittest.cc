@@ -30,9 +30,12 @@ class ZipArchiveUt : public ::testing::Test {
     EnvPath().RemoveRfCaseTmpPath(test_case_name);
   }
   static void CreateTestZipArchive(const std::string &archive_path,
-                                   const std::vector<std::pair<std::string, std::string>> &entries) {
+                                   const std::vector<std::pair<std::string, std::string>> &entries,
+                                   const bool compress = true) {
     zipFile zf = zipOpen64(archive_path.c_str(), 0);
     ASSERT_NE(zf, nullptr);
+    int32_t compress_flag = compress ? Z_DEFAULT_COMPRESSION : Z_NO_COMPRESSION;
+    int32_t method = compress ? Z_DEFLATED : Z_BINARY;
 
     for (const auto &entry : entries) {
       const std::string &file_name = entry.first;
@@ -41,8 +44,8 @@ class ZipArchiveUt : public ::testing::Test {
       zip_fileinfo zi;
       memset_s(&zi, sizeof(zi), 0, sizeof(zi));
 
-      auto ret = zipOpenNewFileInZip64(zf, file_name.c_str(), &zi, nullptr, 0, nullptr, 0, nullptr, Z_DEFLATED,
-                                       Z_DEFAULT_COMPRESSION, 1);
+      auto ret = zipOpenNewFileInZip64(zf, file_name.c_str(), &zi, nullptr, 0, nullptr, 0, nullptr, method,
+                                       compress_flag, 1);
 
       if (ret != ZIP_OK) {
         (void)zipClose(zf, nullptr);
@@ -125,8 +128,28 @@ TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMem) {
   RAIIZipArchive archive(archive_path);
   EXPECT_EQ(archive.IsGood(), true);
   const auto file_names = archive.ListFiles();
-  const std::string extract_path = PathUtils::Join({test_work_dir, "temp_extract"});
   ASSERT_EQ(file_names.size(), 1);
+  for (const auto &file_name : file_names) {
+    size_t buff_size = 0UL;
+    const auto buff_data = archive.ExtractToMem(file_name, buff_size);
+    ASSERT_NE(buff_data, nullptr);
+    EXPECT_EQ(buff_size, data_str1.size());
+    ASSERT_TRUE(std::memcmp(buff_data.get(), data_str1.data(), buff_size) == 0);
+  }
+}
+
+TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMemNoCompression) {
+  const std::string archive_path = PathUtils::Join({test_work_dir, "__test.zip"});
+  std::string data_str1 = "1234test_zip_archive";
+  const std::vector<std::pair<std::string, std::string>> entries = {
+      {"example1/demo1.txt", data_str1},
+      {"example2/demo2.txt", data_str1},
+  };
+  CreateTestZipArchive(archive_path, entries, false);
+  RAIIZipArchive archive(archive_path);
+  EXPECT_EQ(archive.IsGood(), true);
+  const auto file_names = archive.ListFiles();
+  ASSERT_EQ(file_names.size(), 2);
   for (const auto &file_name : file_names) {
     size_t buff_size = 0UL;
     const auto buff_data = archive.ExtractToMem(file_name, buff_size);
