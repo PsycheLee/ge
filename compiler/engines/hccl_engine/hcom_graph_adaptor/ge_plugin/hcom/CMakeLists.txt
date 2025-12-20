@@ -27,9 +27,6 @@ target_sources(hcom_graph_adaptor  PRIVATE
 target_sources(hcom_executor  PRIVATE
     hcom_ops_kernel_info_store.cc
     offline_build_config_parse.cc
-    lowering/hcom_build_graph.cc
-    lowering/hcom_launch_kernel.cc
-    lowering/hcom_node_converter.cc
 )
 target_sources(hcom_opskernel_builder PRIVATE
     hcom_ops_kernel_builder.cc

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16.1)
+cmake_minimum_required(VERSION 3.16)
 
 project(samples)
 set(ASCEND_INSTALL_PATH $ENV{ASCEND_HOME_PATH})
