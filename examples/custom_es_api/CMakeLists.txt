@@ -4,7 +4,7 @@
 
 # ===== 基础设置 =====
 cmake_minimum_required(VERSION 3.16)
-project(my_es_project LANGUAGES CXX)
+project(sample LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 add_compile_definitions(
@@ -46,8 +46,7 @@ add_es_library(
 
 # ===== 2.1. 自定义 ES API =====
 file(GLOB CPP_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/custom/*.cpp")
-file(GLOB CC_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/custom/*.cc")
-add_library(self_defined_es_lib SHARED ${CPP_FILES} ${CC_FILES})
+add_library(self_defined_es_lib SHARED ${CPP_FILES})
 
 find_library(GRAPH_LIB NAMES graph)
 
@@ -62,8 +61,8 @@ target_link_libraries(self_defined_es_lib PUBLIC es_all)
 
 add_dependencies(self_defined_es_lib es_all)
 # ===== 3. 在应用中使用 =====
-add_executable(my_app src/main.cc)
-target_link_libraries(my_app PRIVATE
+add_executable(sample src/main.cc)
+target_link_libraries(sample PRIVATE
     ${GRAPH_LIB}
     self_defined_es_lib # 自动获得依赖、头文件和库
     c_sec
