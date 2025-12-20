@@ -29,6 +29,7 @@
     <block_info dependtree="false" dst_path="ge-compiler" block_conf_path="ascend">
         <block name="EngineeringCommon"/>
         <block name="EngineeringFiles"/>
+        <block name="DevlibCommon"/>
         <block name="GeCompilerSo"/>
         <block name="GeCompilerInc"/>
         <block name="GeCompilerBin"/>
