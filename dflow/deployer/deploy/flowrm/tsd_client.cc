@@ -17,10 +17,8 @@
 #include "common/debug/log.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/data_flow/event/proxy_event_manager.h"
-#include "common/utils/deploy_location.h"
 #include "mmpa/mmpa_api.h"
 #include "common/thread_pool.h"
-#include "dflow/base/utils/data_flow_utils.h"
 
 namespace ge {
 namespace {
@@ -137,13 +135,7 @@ Status TsdClient::SetDevice(int32_t device_id) {
 Status TsdClient::LoadPackages(int32_t device_id) const {
   GELOGI("Load packages begin, device_id = %d.", device_id);
   constexpr const char *kRuntimePkgName = "Ascend-runtime_device-minios.tar.gz";
-  auto ascend_home_path = DataFlowUtils::GetAscendHomePath();
-  std::string runtime_pkg_full_name = ascend_home_path + "/runtime/lib64/" + kRuntimePkgName;
-  int32_t ret = mmAccess(runtime_pkg_full_name.c_str());
-  if (ret != EN_OK) {
-    GELOGI("runtime pkg file[%s] is not exists, not need load, ret=%d.", runtime_pkg_full_name.c_str(), ret);
-    return SUCCESS;
-  }
+  // 老驱动tsd client会加载Ascend-runtime_device-minios.tar.gz，新驱动tsd client内部兼容加载udf和hccd子包
   GE_CHK_STATUS_RET(LoadFileByTsd(device_id, nullptr, 0, kRuntimePkgName), "load runtime pkg failed.");
   GELOGI("Load packages success, device_id = %d.", device_id);
   return SUCCESS;
