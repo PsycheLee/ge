@@ -503,7 +503,7 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
   const auto weights_size = ge_model_->GetWeightSize();
   if ((weight_ptr != 0U) && (weight_size < weights_size)) {
     const std::string reason = "The weight size of model " + name_ + " is " + std::to_string(weights_size) +
-                               ", but the input size set by user is " + std::to_string(weight_size) + ".";
+                               ", but the input size set by user is " + std::to_string(weight_size);
     const std::vector<const char_t *> key{"reason"};
     const std::vector<const char_t *> val{reason.c_str()};
     REPORT_PREDEFINED_ERR_MSG("E13025", key, val);
@@ -4162,7 +4162,7 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
     const size_t data_idx = data_info.first;
     if (data_idx >= blobs.size()) {
       const std::string reason = "The required input " + std::to_string(data_idx) +
-                                 " is not provided by user, while the total input data num is " + std::to_string(blobs.size()) + ".";
+                                 " is not provided by user, while the total input data num is " + std::to_string(blobs.size());
       REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                 std::vector<const char_t *>({reason.c_str()}));
       GELOGE(FAILED, "[Check][Param] Blobs not match: blobs=%zu, model input num=%zu, required index=%u, op_name(%s)",
@@ -4222,7 +4222,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     const size_t data_idx = data_info.first;
     if (data_idx >= blobs.size()) {
       const std::string reason = "The required input " + std::to_string(data_idx) +
-                                 " is not provided by user, while the total input data num is " + std::to_string(blobs.size()) + ".";
+                                 " is not provided by user, while the total input data num is " + std::to_string(blobs.size());
       REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                 std::vector<const char_t *>({reason.c_str()}));
       GELOGE(FAILED, "[Check][Param] Blobs not match: blobs=%zu, model input num=%zu, required index=%zu, op_name(%s)",
@@ -6460,7 +6460,7 @@ bool DavinciModel::CheckUserAndModelSize(const int64_t size, const int64_t op_si
     std::string model_id_type_str = model_io_type;
     const std::string reason = "The input memory size set by the user is invalid.The provided " + std::to_string(size) +
                                 " bytes of buffer size plus the aligned " + std::to_string(kDataMemAlignSizeCompare) +
-                                " bytes is less than the tensor size " + std::to_string(op_size) + " bytes required by the model.";
+                                " bytes is less than the tensor size " + std::to_string(op_size) + " bytes required by the model";
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                               std::vector<const char_t *>({reason.c_str()}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] %s size:%" PRId64 " "
@@ -6757,7 +6757,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
           const std::string reason = "Zero-copy memory reuse mode is enabled, requiring all I/O tensors to be allocated in device memory, but " +
                                       std::string(is_input ? "input " : "output ") + std::to_string(io_idx) +
                                       " is located in host memory, and the model's reusable device memory is insufficient(available: " +
-                                      std::to_string(mem_base_size_) + ", required: " + std::to_string(TotalMemSize()) + ").";
+                                      std::to_string(mem_base_size_) + ", required: " + std::to_string(TotalMemSize()) + ")";
 
           REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                     std::vector<const char_t *>({reason.c_str()}));
@@ -6845,7 +6845,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
           const std::string reason = "Zero-copy memory reuse mode is enabled, requiring all I/O tensors to be allocated in device memory, but " +
                                       std::string(is_input ? "input " : "output ") + std::to_string(io_idx) +
                                       " is located in host memory, and the model's reusable device memory is insufficient(available: " +
-                                      std::to_string(mem_base_size_) + ", required: " + std::to_string(TotalMemSize()) + ").";
+                                      std::to_string(mem_base_size_) + ", required: " + std::to_string(TotalMemSize()) + ")";
           REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                     std::vector<const char_t *>({reason.c_str()}));
           GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -6904,7 +6904,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       input_data.blobs.size() != input_index_to_allocation_ids_.size()) ||
       (output_data.blobs.size() != output_index_to_allocation_ids_.size() &&
       output_data.blobs.size() != 0)) {
-    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model.";
+    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model";
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                std::vector<const char_t *>({reason.c_str()}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -6917,7 +6917,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
 
   if ((input_data.blobs.size() == 0 && input_tensor.size() != input_index_to_allocation_ids_.size()) ||
       (output_data.blobs.size() == 0 && output_tensor.size() != output_index_to_allocation_ids_.size())) {
-    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model.";
+    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model";
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                std::vector<const char_t *>({reason.c_str()}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -6960,7 +6960,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       input_data.blobs.size() != input_index_to_allocation_ids_.size()) ||
       (output_data.blobs.size() != output_index_to_allocation_ids_.size() &&
       output_data.blobs.size() != 0)) {
-    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model.";
+    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model";
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                std::vector<const char_t *>({reason.c_str()}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -6973,7 +6973,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
 
   if ((input_data.blobs.size() == 0 && input_tensor.size() != input_index_to_allocation_ids_.size()) ||
       (output_data.blobs.size() == 0 && output_tensor.size() != output_index_to_allocation_ids_.size())) {
-    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model.";
+    const std::string reason = "The number of inputs or outputs provided by the user is inconsistent with that required by the model";
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                std::vector<const char_t *>({reason.c_str()}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -8295,7 +8295,7 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
   if (user_real_input_dims.size() != user_input_dims.size()) {
     const std::string reason = "The number of tensors " + std::to_string(user_input_dims.size()) +
                                " configured by the user is not equal to number of tensors " +
-                               std::to_string(user_real_input_dims.size()) + " in the graph.";
+                               std::to_string(user_real_input_dims.size()) + " in the graph";
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                std::vector<const char_t *>({reason.c_str()}));
     GELOGE(INTERNAL_ERROR, "[Check][Param] The input count of user:%zu should be equal to the data count of graph:%zu",
@@ -8327,7 +8327,7 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
     }
   }
 
-  const std::string reason = "The input tensor dimension " + ToString(cur_dynamic_dims) + " is not in the dynamic dimension list configured by dynamic_dims.";
+  const std::string reason = "The input tensor dimension " + ToString(cur_dynamic_dims) + " is not in the dynamic dimension list configured by dynamic_dims";
   REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                std::vector<const char_t *>({reason.c_str()}));
   GELOGE(INTERNAL_ERROR, "[Check][Param] Cur dynamic dims is %s, does not exist in options.",

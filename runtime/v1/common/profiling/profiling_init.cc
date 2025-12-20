@@ -50,9 +50,9 @@ ge::Status ProfilingInit::Init(const std::map<std::string, std::string> &options
     if (cb_ret != 0) {
       GELOGE(FAILED, "[Call][MsprofInit]Failed, type %u, return %d",
              static_cast<uint32_t>(MsprofCtrlCallbackType::MSPROF_CTRL_INIT_GE_OPTIONS), cb_ret);
-       REPORT_PREDEFINED_ERR_MSG(
-          "E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({"profiling_options", prof_conf.options, "value is unsupported. Please check!"}));
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
+                                std::vector<const char_t *>({"profiling_options", prof_conf.options,
+                                                             "The current value is not within the valid range."}));
       return FAILED;
     }
   } else {
@@ -127,9 +127,9 @@ ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::strin
   if (ret != ge::SUCCESS) {
     GELOGE(ge::PARAM_INVALID, "[Parse][Options]Parse training trace param %s failed, error_code %u", prof_conf.options,
            ret);
-    REPORT_PREDEFINED_ERR_MSG(
-        "E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-        std::vector<const char_t *>({"profiling_options", prof_conf.options, "value is unsupported. Please check!"}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
+                              std::vector<const char_t *>({"profiling_options", prof_conf.options,
+                                                           "The current value is not within the valid range."}));
     return ge::PARAM_INVALID;
   }
 

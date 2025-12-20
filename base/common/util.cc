@@ -35,7 +35,7 @@ constexpr int32_t kFileSizeOutLimitedOrOpenFailed = -1;
 constexpr int32_t kMaxBuffSize = 256;
 constexpr size_t kMaxErrorStrLength = 128U;
 const char_t *const kPathValidReason =
-    "The path can only contain 'a-z' 'A-Z' '0-9' '-' '.' '_' and chinese character";
+    "The path can only contain 'a-z' 'A-Z' '0-9' '-' '.' '_' and Chinese characters.";
 
 void PathValidErrReport(const std::string &file_path, const std::string &atc_param, const std::string &reason) {
   if (!atc_param.empty()) {
@@ -221,9 +221,10 @@ bool CheckInputPathValid(const std::string &file_path, const std::string &atc_pa
   // The absolute path points to a file that is not readable
   if (mmAccess2(real_path.c_str(), M_R_OK) != EN_OK) {
     char_t err_buf[kMaxErrorStrLength + 1U] = {};
-    const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
-    PathValidErrReport(file_path, atc_param, "cat not access, errmsg:" + std::string(err_msg));
-    GELOGW("Read file[%s] unsuccessful, errmsg[%s]", file_path.c_str(), err_msg);
+    const auto reason = "[Errno " + std::to_string(mmGetErrorCode()) + "] " +
+                        mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
+    PathValidErrReport(file_path, atc_param, "cat not access, errmsg:" + reason);
+    GELOGW("Read file[%s] unsuccessful, errmsg[%s]", file_path.c_str(), reason.c_str());
     return false;
   }
 
@@ -245,7 +246,7 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
   }
 
   if (file_path.length() >= static_cast<size_t>(MMPA_MAX_PATH)) {
-    const std::string reason = "Path len is too long, it must be less than " + std::to_string(MMPA_MAX_PATH);
+    const std::string reason = "Path length is too long. It must be less than " + std::to_string(MMPA_MAX_PATH) + ".";
     PathValidErrReport(file_path, atc_param, reason);
     GELOGE(FAILED, "Path len is too long, it must be less than %d, path: [%s]", MMPA_MAX_PATH, file_path.c_str());
     return false;
@@ -273,9 +274,10 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
     if (mmAccess2(real_path.c_str(),
         static_cast<int32_t>(static_cast<uint32_t>(M_W_OK) | static_cast<uint32_t>(M_F_OK))) != EN_OK) {
       char_t err_buf[kMaxErrorStrLength + 1U] = {};
-      const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
-      PathValidErrReport(file_path, atc_param, "cat not access, errmsg:" + std::string(err_msg));
-      GELOGW("Write file[%s] unsuccessful, errmsg[%s]", real_path.c_str(), err_msg);
+      const auto reason = "[Errno " + std::to_string(mmGetErrorCode()) + "] " +
+                          mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
+      PathValidErrReport(file_path, atc_param, "cat not access, errmsg:" + std::string(reason));
+      GELOGW("Write file[%s] unsuccessful, errmsg[%s]", real_path.c_str(), reason.c_str());
       return false;
     }
   } else {
@@ -294,6 +296,10 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
       const std::string prefix_path = std::string(file_path).substr(0U, static_cast<size_t>(path_split_pos));
       // Determine whether the specified path is valid by creating the path
       if (CreateDirectory(prefix_path) != 0) {
+        char_t err_buf[kMaxErrorStrLength + 1U] = {};
+        const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
+        std::string reason =
+            "Directory creation failed. [Errno " + std::to_string(mmGetErrorCode()) + "] " + err_msg + ".";
         PathValidErrReport(file_path, atc_param, "Can not create directory");
         GELOGW("Can not create directory[%s].", file_path.c_str());
         return false;

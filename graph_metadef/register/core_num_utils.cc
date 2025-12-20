@@ -69,18 +69,19 @@ graphStatus CoreNumUtils::ParseAicoreNumFromOption(std::map<std::string, std::st
 graphStatus CoreNumUtils::ParseAndValidateCoreNum(const std::string &param_name, const std::string &param_value_str, int32_t min_value,
                              int32_t max_value, int32_t &parsed_value) {
   if (ConvertStrToInt32(param_value_str, parsed_value) != GRAPH_SUCCESS) {
-    return ReportParamError(param_name, param_value_str, "not integer");
+    return ReportParamError(param_name, param_value_str, "It is not integer.");
   }
 
   if (std::to_string(parsed_value) != param_value_str) {
     return ReportParamError(param_name, param_value_str,
-                            "invalid integer format: only non-negative decimal digits are allowed "
-                            "(no leading zeros, spaces, or mixed characters)");
+                            "Invalid integer format: only non-negative decimal digits are allowed "
+                            "(no leading zeros, spaces, or mixed characters).");
   }
 
   if (parsed_value < min_value || parsed_value > max_value) {
     return ReportParamError(param_name, param_value_str,
-        "out of range, value must be in range [" + std::to_string(min_value) + ", " + std::to_string(max_value) + "]");
+                            "It is out of range, value must be in range [" + std::to_string(min_value) + ", " +
+                                std::to_string(max_value) + "].");
   }
 
   GELOGD("Parse and validate core num success, param_name: %s, param_value_str: %s, parsed_value: %d",

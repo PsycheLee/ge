@@ -95,13 +95,15 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
 
   // Model length too small
   GE_CHK_BOOL_EXEC(model.model_len >= sizeof(ModelFileHeader),
-                   (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                                      std::vector<const char *>({"om", model.om_name.c_str(), "invalid om file"}));
-                   GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
-                          "[Check][Param] Invalid model. Model data size %" PRIu64 " must be "
-                          "greater than or equal to %zu.",
-                          model.model_len, sizeof(ModelFileHeader));
-                   return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+      std::string reason = "Invalid om file. The model data size " + std::to_string(model.model_len) +
+                           " is smaller than " + std::to_string(sizeof(ModelFileHeader)) + ".";
+      (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                      std::vector<const char *>({"om", model.om_name.c_str(), reason.c_str()}));
+      GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
+             "[Check][Param] Invalid model. Model data size %" PRIu64 " must be "
+             "greater than or equal to %zu.",
+             model.model_len, sizeof(ModelFileHeader));
+      return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
   // Get file header
   const auto file_header = static_cast<ModelFileHeader *>(model.model_data);
   // Determine whether the file length and magic number match
@@ -110,7 +112,7 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
   GE_CHK_BOOL_EXEC((model_len == (model.model_len - sizeof(ModelFileHeader))) &&
                    (file_header->magic == MODEL_FILE_MAGIC_NUM),
                    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-                                      std::vector<const char_t *>({"om", model.om_name.c_str(), "invalid om file"}));
+                                      std::vector<const char_t *>({"om", model.om_name.c_str(), "Invalid om file."}));
                    GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
                           "[Check][Param] Invalid model, file_header->(model)length[%" PRIu64 "]"
                           " + sizeof(ModelFileHeader)[%zu] != model->model_len[%" PRIu64 "]"

@@ -29,7 +29,7 @@ ge::Status CheckDimInRange(int64_t cur_dim, int64_t lower_bound, int64_t upper_b
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const ge::char_t *>({"reason"}),
                               std::vector<const ge::char_t *>({("Please check input shape range. Its lower bound " +
                                                                 std::to_string(lower_bound) + " is greater than upper bound " +
-                                                                std::to_string(upper_bound) + ".")
+                                                                std::to_string(upper_bound) )
                                                                    .c_str()}));
     return ge::PARAM_INVALID;
   }
@@ -40,7 +40,7 @@ ge::Status CheckDimInRange(int64_t cur_dim, int64_t lower_bound, int64_t upper_b
                               std::vector<const ge::char_t *>({("Please check input shape. Its current dim " +
                                                                 std::to_string(cur_dim) + " is not in shape range[" +
                                                                 std::to_string(lower_bound) + ", " +
-                                                                std::to_string(upper_bound) + "].")
+                                                                std::to_string(upper_bound) + "]")
                                                                    .c_str()}));
     return ge::PARAM_INVALID;
   }
@@ -61,7 +61,7 @@ ge::Status TensorUtils::CheckShapeByShapeRange(const Shape &shape, const ShapeRa
     GELOGE(ge::FAILED, "Shape size %zu is different from min shape size %zu or max shape size %zu", shape_dim_num,
            shape_range_min_dum_num, shape_range_max_dim_num);
     const std::string reason = "The shape size " + std::to_string(shape_dim_num) + " is different from min shape size " +
-                                std::to_string(shape_range_min_dum_num) + " or max shape size " + std::to_string(shape_range_max_dim_num) + ".";
+                                std::to_string(shape_range_min_dum_num) + " or max shape size " + std::to_string(shape_range_max_dim_num);
     REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const ge::char_t *>({"reason"}),
                               std::vector<const ge::char_t *>({reason.c_str()}));
     return ge::PARAM_INVALID;
