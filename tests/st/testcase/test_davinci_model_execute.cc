@@ -37,7 +37,7 @@
 #include "common/dump/dump_utils.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "opskernel_executor/ops_kernel_executor_manager.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "faker/space_registry_faker.h"
 #include "register/op_impl_registry.h"
 #include "graph/load/model_manager/task_info/rts/memcpy_async_task_info.h"
@@ -1191,12 +1191,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ 1002U };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQueueParam
@@ -1211,26 +1211,26 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     model_queue_param.output_queues = output_queue_ids;
     model_queue_param.input_queues_attrs = {in_queue_0};
     model_queue_param.output_queues_attrs = {out_queue_0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     GeExecutor ge_executor;
     ge_executor.is_inited_ = false;
     EXPECT_EQ(ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param), ACL_ERROR_GE_EXEC_NOT_INIT);
     ge_executor.is_inited_ = true;
     EXPECT_EQ(ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQ dummy
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ UINT32_MAX };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQ batch dequeue
@@ -1250,12 +1250,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
 
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ 1002U };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data2, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 
   // Test LoadModelWithQueueParam
@@ -1266,7 +1266,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -1287,7 +1287,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -1395,7 +1395,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
     QueueAttrs in_queue_1 = {.queue_id = 1003U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -1418,7 +1418,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
 
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), PARAM_INVALID);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -1830,12 +1830,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_control_output) {
   {
     const std::vector<uint32_t> input_queue_ids{1001U};
     const std::vector<uint32_t> output_queue_ids{1002U};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -1941,7 +1941,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   {
     const std::vector<uint32_t> input_queue_ids{1001U};
     const std::vector<uint32_t> output_queue_ids{1002U};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
@@ -1951,7 +1951,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
       EXPECT_EQ(exception_dumper->op_desc_info_[0].tiling_data, "");
     }
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -2500,12 +2500,12 @@ TEST_F(DavinciModelTest, davinci_model_execute_atomic_clean_task) {
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
     const std::vector<uint32_t> output_queue_ids{ 1002U };
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -3227,7 +3227,7 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
     QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -3240,7 +3240,7 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -3358,7 +3358,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
     const std::vector<uint32_t> output_queue_ids{ 1002U };
     QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -3377,7 +3377,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     rt_exception_info.retcode = ACL_ERROR_RT_AICORE_OVER_FLOW;
     ErrorTrackingCallback(&rt_exception_info);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
 }
 
@@ -4152,7 +4152,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     input_queue_attrs.emplace_back(inputQueue1);
     std::vector<QueueAttrs> output_queue_attrs;
     output_queue_attrs.emplace_back(outputQueue1);
-    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
     uint32_t model_id = 0;
     ModelQueueParam model_queue_param{};
     model_queue_param.group_total_count = 1;
@@ -4163,7 +4163,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelWithQ(model_id, model_helper3.GetGeRootModel(), model_queue_param), SUCCESS);
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+    ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   }
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits().size(), 12);
   EXPECT_EQ(ge::DumpStub::GetInstance().GetUnits()[11][0], 12);

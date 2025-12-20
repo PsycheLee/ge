@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "graph/compute_graph.h"
 #include "graph/load/model_manager/task_info/rts/cmo_addr_task_info.h"
 #include "graph/load/model_manager/davinci_model.h"
@@ -156,7 +156,7 @@ TEST_F(UtestCmoAddrTaskInfo, init_with_disable_zcpy_success) {
   args[static_cast<uint32_t>(task_info.args_placement_)].host_addr = host_args;
   args[static_cast<uint32_t>(task_info.args_placement_)].len = 1024;
   const PisToPersistentWorkspace persistant_workspace = {};
-  ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
   EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace, iow_addrs), SUCCESS);

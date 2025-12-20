@@ -20,7 +20,7 @@
 #include "deploy/resource/resource_manager.h"
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "deploy/resource/deployer_port_distributor.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"

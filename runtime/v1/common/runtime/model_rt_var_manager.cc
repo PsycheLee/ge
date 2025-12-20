@@ -15,7 +15,6 @@
 #include "framework/common/types.h"
 #include "graph/node.h"
 #include "graph/utils/tensor_utils.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/manager/mem_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 

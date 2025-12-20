@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef BASE_RUNTIME_EXECUTION_RUNTIME_H_
-#define BASE_RUNTIME_EXECUTION_RUNTIME_H_
+#ifndef DFLOW_BASE_RUNTIME_EXECUTION_RUNTIME_H_
+#define DFLOW_BASE_RUNTIME_EXECUTION_RUNTIME_H_
 
 #include <memory>
 #include <map>
@@ -32,8 +32,6 @@ class ExecutionRuntime {
 
   static void FinalizeExecutionRuntime();
 
-  static bool IsHeterogeneous();
-
   static void SetExecutionRuntime(const std::shared_ptr<ExecutionRuntime> &instance);
 
   static bool IsMbufAllocatorEnabled();
@@ -41,8 +39,6 @@ class ExecutionRuntime {
   static void EnableInHeterogeneousExecutor();
 
   static void EnableGlobalInHeterogeneousExecutor();
-
-  static bool IsInHeterogeneousExecutor();
 
   /// Initialize ExecutionRuntime
   /// @param execution_runtime    instance of execution runtime
@@ -64,17 +60,13 @@ class ExecutionRuntime {
   virtual const std::string &GetCompileHostResourceType() const;
 
   virtual const std::map<std::string, std::string> &GetCompileDeviceInfo() const;
-  static const int32_t kRuntimeTypeHeterogeneous = 1;
  private:
   static Status LoadHeterogeneousLib();
   static Status SetupHeterogeneousRuntime(const std::map<std::string, std::string> &options);
-  static void UpdateGraphOptions(const std::string &key, const std::string &value);
   static std::mutex mu_;
-  thread_local static bool in_heterogeneous_executor_;
-  static bool global_in_heterogeneous_executor_;
   static void *handle_;
   static std::shared_ptr<ExecutionRuntime> instance_;
 };
 }  // namespace ge
 
-#endif  // BASE_RUNTIME_EXECUTION_RUNTIME_H_
+#endif  // DFLOW_BASE_RUNTIME_EXECUTION_RUNTIME_H_

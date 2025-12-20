@@ -15,7 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "ge/ge_api_types.h"
 #include "common/debug/ge_log.h"
-#include "exec_runtime/execution_runtime.h"
+#include "common/checker.h"
 #include "register/optimization_option_registry.h"
 #include <common/option_supportion_checker.h>
 

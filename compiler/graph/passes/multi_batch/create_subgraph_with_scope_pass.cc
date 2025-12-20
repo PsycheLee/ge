@@ -17,10 +17,11 @@
 #include "graph/ge_context.h"
 #include "graph/preprocess/multi_batch_options.h"
 #include "graph/utils/op_type_utils.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/math/math_util.h"
 #include "common/context/local_context.h"
+#include "common/checker.h"
 #include "register/op_registry.h"
 #include "api/aclgrph/option_utils.h"
 #include "formats/utils/formats_trans_utils.h"
@@ -205,7 +206,7 @@ bool CreateSubGraphWithScopePass::IsGraphMultiBatchCondition(const ComputeGraphP
   (void)GetContext().GetOption(DYNAMIC_NODE_TYPE, dynamic_node_type);
   is_set_dynamic_config_ =
       (!input_shape_optimize.empty()) && (!dynamic_dims_optimize.empty()) && (!dynamic_node_type.empty());
-  const bool is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
+  const bool is_heterogeneous = ExecutionRuntimeUtils::IsHeterogeneous();
   GELOGI(
       "Graph[%s] input_shape_optimize[%s], dynamic_dims_optimize [%s], dynamic_node_type[%s], "
       "is_set_dynamic_config[%d], is_heterogeneous[%d]",

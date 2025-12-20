@@ -17,7 +17,7 @@
 #include "deploy/flowrm/flow_route_planner.h"
 #include "deploy/deployer/master_model_deployer.h"
 
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 
 #include "deploy/execfwk/builtin_executor_client.h"
 

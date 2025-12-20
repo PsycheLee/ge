@@ -20,7 +20,7 @@
 #include "graph/ge_local_context.h"
 #include "graph/ge_context.h"
 #include "graph/utils/tensor_adapter.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 

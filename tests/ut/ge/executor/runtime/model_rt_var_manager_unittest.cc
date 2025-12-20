@@ -14,7 +14,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 
 using namespace std;
 using namespace gert;
@@ -79,7 +79,7 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc) {
 
   auto var_manager = VarManager::Instance(default_session_id);
   ASSERT_NE(var_manager, nullptr);
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   ModelRtVarManager::VarInfo tmp;
   rt_var_manager->name_to_var_info_["var0"] = tmp;
   std::vector<NodePtr> var_nodes;
@@ -113,7 +113,7 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc_helper_enable) {
 
   auto var_manager = VarManager::Instance(default_session_id);
   ASSERT_NE(var_manager, nullptr);
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
   ModelRtVarManager::VarInfo tmp;
   rt_var_manager->name_to_var_info_["var0"] = tmp;
   std::vector<NodePtr> var_nodes;

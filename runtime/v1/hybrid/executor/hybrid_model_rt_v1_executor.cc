@@ -17,7 +17,7 @@
 #include "common/profiling_definitions.h"
 #include "hybrid/executor/host_cpu_callback_manager.h"
 #include "hybrid/executor/rt_callback_manager.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "common/profiling_definitions.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "formats/utils/formats_trans_utils.h"
@@ -231,7 +231,7 @@ Status HybridModelRtV1Executor::Execute(ExecuteArgs &args) {
   }
 
   // In heterogeneous executor, gloabl_step is updated by markStep task
-  if (!ExecutionRuntime::IsInHeterogeneousExecutor()) {
+  if (!ExecutionRuntimeUtils::IsInHeterogeneousExecutor()) {
     if (context_.global_step != nullptr) {
       GE_CHK_RT_RET(rtMemcpyAsync(context_.global_step, sizeof(uint64_t), &context_.iteration,
                                   sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE_EX, context_.stream));

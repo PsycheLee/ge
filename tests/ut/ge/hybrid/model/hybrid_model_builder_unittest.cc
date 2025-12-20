@@ -34,7 +34,7 @@
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "hybrid/model/node_item.h"
 #include "graph/ge_context.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 
 using namespace std;
@@ -208,8 +208,8 @@ TEST_F(UtestHybridModelBuilder, normal_hybrid_model_build) {
   const auto control_group_index = loop1->GetOpDesc()->GetId();
   HybridModel hybrid_model(ge_root_model);
   HybridModelBuilder hybrid_model_builder(hybrid_model);
-  ge::ExecutionRuntime::global_in_heterogeneous_executor_ = false;
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::global_in_heterogeneous_executor_ = false;
+  ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
   ASSERT_EQ(hybrid_model_builder.Build(), SUCCESS);
 
   const auto TestFrameGroup = [&hybrid_model](const NodePtr &n, int64_t index) {

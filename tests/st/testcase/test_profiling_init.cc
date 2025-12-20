@@ -19,7 +19,6 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "common/profiling/profiling_properties.h"
 #include "common/profiling/command_handle.h"
-#include "exec_runtime/execution_runtime.h"
 #include "mmpa/mmpa_api.h"
 #include "macro_utils/dt_public_unscope.h"
 

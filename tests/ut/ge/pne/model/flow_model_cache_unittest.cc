@@ -22,7 +22,7 @@
 #include "framework/common/types.h"
 #include "dflow/compiler/pne/udf/udf_model.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "dflow/base/model/flow_model_om_loader.h"

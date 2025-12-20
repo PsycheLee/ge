@@ -34,7 +34,7 @@
 #include "dflow/executor/heterogeneous_model_executor.h"
 #include "dflow/base/deploy/model_deployer.h"
 #include "dflow/base/deploy/exchange_service.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/manager/graph_manager.h"
 #include "dflow/compiler/session/dflow_session_impl.h"

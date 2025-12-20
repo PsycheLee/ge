@@ -16,7 +16,7 @@
 #include "common/subprocess/subprocess_manager.h"
 #include "common/utils/rts_api_utils.h"
 #include "deploy/deployer/master_model_deployer.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "common/config/numa_config_manager.h"
 #include "deploy/resource/resource_manager.h"
 

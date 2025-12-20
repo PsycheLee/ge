@@ -36,7 +36,6 @@
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
-#include "exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/ge_model.h"

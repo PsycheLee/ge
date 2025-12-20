@@ -19,7 +19,7 @@
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/resource/resource_manager.h"
 #include "deploy/model_send/flow_model_sender.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "proto/deployer.pb.h"

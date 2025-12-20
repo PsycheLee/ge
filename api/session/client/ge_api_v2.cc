@@ -49,7 +49,8 @@
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "common/option_supportion_checker.h"
-#include "exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "base/err_msg.h"
 #include "common/memory/tensor_trans_utils.h"
 
@@ -182,7 +183,7 @@ static Status CheckOptionsValid(const std::map<std::string, std::string> &option
 
 Status InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
   if (ExecutionRuntime::GetInstance() == nullptr) {
-    if (ExecutionRuntime::IsHeterogeneous()) {
+    if (ExecutionRuntimeUtils::IsHeterogeneous()) {
       GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
     }
     GELOGI("Execution runtime initialize success.");

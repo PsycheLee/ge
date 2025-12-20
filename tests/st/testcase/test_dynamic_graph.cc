@@ -26,7 +26,6 @@
 #include "hybrid/common/npu_memory_allocator.h"
 #include "graph/bin_cache/node_compile_cache_module.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
-#include "exec_runtime/execution_runtime.h"
 #include "register/op_tiling_registry.h"
 #include "lowering/graph_converter.h"
 #include "runtime/model_v2_executor.h"

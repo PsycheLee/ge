@@ -21,7 +21,7 @@
 #include "common/checker.h"
 #include "proto/flow_model.pb.h"
 #include "graph/utils/graph_utils.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 namespace ge {
 namespace {
 void ConvertModelQueueInfo(const ModelRelation::ModelEndpointInfo &model_endpoint_info,

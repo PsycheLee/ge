@@ -16,7 +16,7 @@
 #include "deploy/heterogeneous_execution_runtime.h"
 #include "macro_utils/dt_public_unscope.h"
 
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/env_path.h"
 

@@ -13,7 +13,7 @@
 #include <chrono>
 #include "common/profiling/profiling_manager.h"
 #include "framework/common/runtime_tensor_desc.h"
-#include "exec_runtime/execution_runtime.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "runtime/rt_mem_queue.h"
