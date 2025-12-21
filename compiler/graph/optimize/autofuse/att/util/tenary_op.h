@@ -42,11 +42,11 @@ class IfCase {
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void GetUsedArgs(std::vector<Expr> &used_args);
  private:
-  CondType cond_type_;
+  CondType cond_type_{};
   Expr cond_left_;
   Expr cond_right_;
   Expr expr_;
-  CondType condtype_;
+  CondType condtype_{};
   std::shared_ptr<IfCase> choice_a_;
   std::shared_ptr<IfCase> choice_b_;
 };
