@@ -14,7 +14,6 @@
 #include <map>
 #include <string>
 #include "ge/ge_api_error_codes.h"
-#include "dflow/base/model/model_deploy_resource.h"
 #include "dflow/base/deploy/model_deployer.h"
 #include "dflow/base/deploy/exchange_service.h"
 

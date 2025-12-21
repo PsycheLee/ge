@@ -54,9 +54,9 @@ class FileConstantUtils {
   /// @param [out] file_id_to_path_map
   /// @return Status
   static Status GetFileIdToPathMapFromOption(std::map<std::string, std::string> &file_id_to_path_map);
-  static Status CopyOneWeightFromFileWithFilehandler(const void* curr_dev_ptr, const std::string& file_path,
-                                                     size_t offset, size_t file_constant_size, size_t& left_size,
-                                                     std::ifstream& ifs);
+  static Status CopyOneWeightFromFileWithFilehandler(const void *const curr_dev_ptr, const std::string &file_path,
+                                                     const size_t offset, const size_t file_constant_size,
+                                                     size_t &left_size, std::ifstream &ifs);
 
   /// @brief load one weight from file to device memory
   /// @param [in] fileconstant memory addr on device

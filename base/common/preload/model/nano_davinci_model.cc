@@ -61,10 +61,10 @@ Status GetKernelBinByName(const std::string &bin_real_path, std::unique_ptr<char
   const std::streampos end = file.tellg();
   buf_len = static_cast<uint32_t>(end - begin);
   GE_ASSERT_TRUE(static_cast<int32_t>(buf_len) > 0, "file: %s is empty.", bin_real_path.c_str());
-  buf = MakeUnique<char_t []>(buf_len);
+  buf = MakeUnique<char_t []>(static_cast<uint64_t>(buf_len));
   GE_ASSERT_NOTNULL(buf);
   (void)file.seekg(0, std::ios::beg);
-  (void)file.read(buf.get(), buf_len);
+  (void)file.read(buf.get(), static_cast<int64_t>(buf_len));
   return GRAPH_SUCCESS;
 }
 
