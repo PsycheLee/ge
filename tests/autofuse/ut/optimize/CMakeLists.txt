@@ -1,14 +1,10 @@
 set(OPTIMIZE_ROOT_DIR ${CODE_ROOT_DIR}/optimize)
-file(GLOB_RECURSE OPTIMIZE_SRC_FILES CONFIGURE_DEPENDS
-        "${OPTIMIZE_ROOT_DIR}/*.cpp"
-)
 
 file(GLOB_RECURSE OPTIMIZE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 list(FILTER OPTIMIZE_TEST_FILES EXCLUDE REGEX "autofuse_backend_stub.cpp")
 
 add_executable(optimize_ut
         test.cpp
-        ${OPTIMIZE_SRC_FILES}
         ${OPTIMIZE_TEST_FILES}
 )
 

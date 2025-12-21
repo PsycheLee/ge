@@ -8,10 +8,19 @@
  * ===================================================================================================================*/
 
 #include "platformv2.h"
+
+#include "ascgraph_info_complete.h"
 #include "un_alignment_strategy.h"
 #include "pass_runner_v2.h"
 #include "template_generator_v2.h"
 #include "partition/vector_func_partitioner.h"
+#include "task_generator/cube_schedule_case_generator.h"
+#include "task_generator/schedule_task_generator.h"
+#include "task_generator/concat_schedule_case_generator.h"
+#include "task_generator/transpose_schedule_case_generator.h"
+#include "task_generator/reduce_schedule_case_generator.h"
+#include "task_generator/recompute_case_generator.h"
+#include "task_generator/split_schedule_case_generator.h"
 
 namespace optimize {
 constexpr size_t kMaxVecQueNum = 14UL;
@@ -72,8 +81,31 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   return ret;
 }
 
+Status PlatformV2::GenerateTasks(ascir::ImplGraph &optimize_graph, const OptimizerOptions &options,
+                                 std::vector<ScheduleTask> &tasks) const {
+  GE_ASSERT_SUCCESS(SplitFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for split");
+  GE_ASSERT_SUCCESS(CubeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for cube");
+  GE_ASSERT_SUCCESS(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for concat");
+  GE_ASSERT_SUCCESS(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Transpose");
+  GE_ASSERT_SUCCESS(ReducePartitionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Reduce");
+  if (tasks.empty()) {
+    GE_ASSERT_SUCCESS(RecomputeCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                      "Failed to generate recomputation tasks for graph[%s].", optimize_graph.GetName().c_str());
+  }
+  return ge::SUCCESS;
+}
+
 const PlatformConfig &PlatformV2::GetPlatformConfig() const {
   return config_;
+}
+
+std::set<std::string> PlatformV2::BroadcastTypes() const {
+  return {ge::ascir_op::Broadcast::Type, ge::ascir_op::Nddma::Type};
 }
 
 #define REGISTER_PLATFORM_V2(platform_name, suffix) \

@@ -325,15 +325,6 @@ bool CanDoReMergeAxis(const ge::AscGraph &impl_graph) {
   }
   return true;
 }
-
-bool HasNddmaNode(const ge::AscGraph &impl_graph) {
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (node->GetType() == "Nddma") {
-      return true;
-    }
-  }
-  return false;
-}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -650,14 +641,11 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph, ascir::CubeT
   int64_t attr_axis = -1;
   int64_t param_size = -1;
   bool has_gather = ScheduleUtils::GetGatherParams(impl_graph, attr_axis, param_size);
-  if (!has_gather) {
+  if ((!has_gather) && (cube_type != ascir::CubeTemplateType::kUBFuse)) {
     // 此处合轴后的轴可以认为是original的
     for (const auto &axis : new_merged_axes) {
       axis->type = ge::Axis::Type::kAxisTypeOriginal;
       axis->from.clear();
-    }
-    if (cube_type == ascir::CubeTemplateType::kUBFuse && HasNddmaNode(impl_graph)) {
-      return ge::GRAPH_SUCCESS;
     }
     GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
   }

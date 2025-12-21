@@ -146,7 +146,7 @@ namespace ascgen_utils {
                                   const ge::AscTensor &input1, std::vector<uint8_t> &input_idx_2_brc_inline);
   bool IsSupportBlkTensorInput(const ge::AscNodePtr &next_node);
   int32_t GetBrcInlineIndex(const ge::AscNodePtr &node);
-  bool IsLinkToBrdcst(const ascir::NodeView &node);
+  bool IsLinkToBrdcst(const ascir::NodeView &node, const std::set<std::string> &brc_types);
 
   std::string FormatExpression(const std::string &expression);
   template<typename T>

@@ -33,10 +33,6 @@ namespace ascir {
       static char_t api_perf_name[] = IR_NAME(ir_name);     \
       return PtrToPtr<void, char_t>(api_perf_name);         \
     }                                                       \
-    virtual void *GetMicroApiPerf() const override {        \
-      static char_t api_perf_name[] = IR_NAME(ir_name);     \
-      return PtrToPtr<void, char_t>(api_perf_name);         \
-    }                                                       \
     virtual void *GetAscendCApiPerfTable() const override { \
       static char_t api_perf_name[] = IR_NAME(ir_name);     \
       return PtrToPtr<void, char_t>(api_perf_name);         \

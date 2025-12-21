@@ -56,3 +56,24 @@ if("${tikicpulib_not_found}" STREQUAL "NOTFOUND")
 else()
     add_subdirectory(api_regbase)
 endif()
+
+add_executable(test_ascendc_api_v35 ../../../ut/test_main.cpp)
+target_link_libraries(test_ascendc_api_v35 PRIVATE
+    # libpem_davinci.so 本来应该有test_e2e对应款型的测试引入
+    # 在修改了att编译后引入找不到的问题，当前先手动增加规避
+    ${ASCEND_ROOT}/tools/simulator/Ascend910_9599/lib/libpem_davinci.so
+)
+
+target_link_libraries(test_ascendc_api_v35 PRIVATE
+    -Wl,--no-as-needed
+    atrace
+    error_manager
+    aihac_symbolizer
+    test_regbase_ascendc
+    unified_dlog
+    mmpa
+    metadef
+    GTest::gtest
+)
+add_dependencies(test_ascendc_api_v35 ascir_ops_headers)
+gtest_discover_tests(test_ascendc_api_v35)

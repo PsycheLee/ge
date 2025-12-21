@@ -615,8 +615,8 @@ bool IsUbScalarLoad(const ge::AscNodePtr &node) {
   return (ge::ops::IsOps<ge::ascir_op::Load>(node)) && (node->outputs().size() == 1);
 }
 
-bool IsLinkToBrdcst(const ascir::NodeView &node) {
-  if (IsOps<Broadcast>(node) || node->GetType() == "Nddma") {
+bool IsLinkToBrdcst(const ascir::NodeView &node, const std::set<std::string> &brc_types) {
+  if (brc_types.find(node->GetType()) != brc_types.end()) {
     return true;
   }
   if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
@@ -629,7 +629,7 @@ bool IsLinkToBrdcst(const ascir::NodeView &node) {
     for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
       auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
       auto next_node_is_brc_inline = GetBrcInlineIndex(next_node) == peer_input->GetIdx();
-      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node)) {
+      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node, brc_types)) {
         return true;
       }
     }
