@@ -35,8 +35,8 @@ private:
   // 获取tensor内存占用表达式
   ge::Status GetTensorExpr(std::map<std::string, Expr> &tensor_exprs);
 
-  // 获取workSpace占用信息
-  ge::Status GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons);
+  // 获取每个tensor_id的workspace表达式
+  ge::Status GetWorkSpaceSize(std::map<int64_t, Expr> &workspace_size_map);
 
   // 获取内存相关的约束
   ge::Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,

@@ -3587,7 +3587,7 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
     "GlobalTensor<half> global_1;\n"
     "global_1.SetGlobalBuffer((__gm__ half*)workspace);\n"
     "GlobalTensor<half> global_2;\n"
-    "global_2.SetGlobalBuffer((__gm__ half*)((__gm__ uint8_t*)(workspace) + (0 + (Max(0, ((1 + t->s0) * (1 + t->s1) * 2))))));\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)((__gm__ uint8_t*)(workspace) + (0 + (workspace1))));\n"
   });
 }
 
@@ -5385,9 +5385,11 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test) {
   store1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store1->outputs[0].attr.mem.tensor_id = 1;
   store1->outputs[0].attr.repeats = {s0, s1, s2, s3};
+  store1->outputs[0].attr.strides = {s1 * s2 * s3, s2 * s3, s3, One};
   store2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store2->outputs[0].attr.mem.tensor_id = 2;
   store2->outputs[0].attr.repeats = {s0, s1, s2};
+  store2->outputs[0].attr.strides = {s1 * s2, s2, One};
 
   workspace1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   workspace1->outputs[0].attr.mem.tensor_id = 1;
@@ -5398,16 +5400,18 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test) {
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load1->outputs[0].attr.mem.tensor_id = 3;
   load1->outputs[0].attr.repeats = {s2, s3};
+  load1->outputs[0].attr.strides = {s3, One};
   load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load2->outputs[0].attr.mem.tensor_id = 4;
   load2->outputs[0].attr.repeats = {s0, s1};
+  load2->outputs[0].attr.strides = {s1, One};
 
   workspace1->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   workspace2->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
 
   std::vector<ge::AscNodePtr> workspace_nodes = {workspace1, workspace2};
   auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-  EXPECT_EQ(ToString(ws_size), "(Max(Max(0, ((1 + s0) * (1 + s1) * 2)), ((1 + s0) * (1 + s1) * (1 + s2) * 2)) + Max(Max(0, ((1 + s2) * (1 + s3) * 2)), ((1 + s0) * (1 + s1) * (1 + s2) * (1 + s3) * 2)))");
+  EXPECT_EQ(ToString(ws_size), "(Max(Max(0, (2 * Max(Max(1, s1), (s0 * s1)))), (2 * Max(Max(Max(1, s2), (s1 * s2)), (s0 * s1 * s2)))) + Max(Max(0, (2 * Max(Max(Max(Max(1, s3), (s2 * s3)), (s0 * s1 * s2 * s3)), (s1 * s2 * s3)))), (2 * Max(Max(1, s3), (s2 * s3)))))");
 }
 
 TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
@@ -5469,8 +5473,11 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
   {
     // ws size为完整大小4*8*16*32 * sizeof(fp16)
     store1->outputs[0].attr.repeats = {s0, s1, s2, s3};
+    store1->outputs[0].attr.strides= {s1 * s2 * s3, s2 * s3, s3, One};
     load1->outputs[0].attr.repeats = {s1, s3};
+    load1->outputs[0].attr.strides = {s3, One};
     load2->outputs[0].attr.repeats = {s2, s3};
+    load2->outputs[0].attr.strides = {s3, One};
     std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
     EXPECT_EQ(ToString(ws_size), "32768");
@@ -5479,8 +5486,11 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
   {
     // ws size为完整大小4*8*16*32 * sizeof(fp16)
     store1->outputs[0].attr.repeats = {s1, s3};
+    store1->outputs[0].attr.strides = {s3, One};
     load1->outputs[0].attr.repeats = {s1, s3};
+    load1->outputs[0].attr.strides = {s3, One};
     load2->outputs[0].attr.repeats = {s0, s1, s2, s3};
+    load2->outputs[0].attr.strides = {s1 * s2 * s3, s2 * s3, s3, One};
     std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
     EXPECT_EQ(ToString(ws_size), "32768");
@@ -5489,8 +5499,11 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
   {
     // ws size为取最大值4*8*16*32
     store1->outputs[0].attr.repeats = {s1, s3};
+    store1->outputs[0].attr.strides = {s3, One};
     load1->outputs[0].attr.repeats = {s1, s2, s3};
+    load1->outputs[0].attr.strides = {s2 * s3, s3, One};
     load2->outputs[0].attr.repeats = {s1, s3};
+    load2->outputs[0].attr.strides = {s3, One};
     std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
     EXPECT_EQ(ToString(ws_size), "8192");

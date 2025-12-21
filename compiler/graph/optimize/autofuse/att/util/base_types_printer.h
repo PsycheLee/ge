@@ -20,6 +20,7 @@
 namespace att {
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
+const std::string GenWorkspaceRelatedVars(const std::map<int64_t, Expr> &workspace_size_map, const ExprExprMap &container_expr);
 const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr, const std::map<Expr, std::vector<Expr>, ExprCmp> &args);
 const std::string GenBufRelatedVars(const Expr &func, const ExprExprMap &container_expr);
 const std::map<HardwareDef, std::string> kHardwareNameMap = {

@@ -119,6 +119,7 @@ namespace ascgen_utils {
   ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &workspace_nodes);
   ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspace_nodes);
   ge::Expression CalcExtraTmpBufForAscGraph(const ascir::ImplGraph &graph);
+  std::vector<ascir::TensorId> GetWorkspaceTensorIdListInOneScheduleResult(const ascir::FusedScheduledResult& fused_schedule_result);
 
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);

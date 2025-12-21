@@ -497,6 +497,36 @@ Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
+Status BuildWorkSpaceAscendGraph(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Workspace("workspace1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2 = Workspace("workspace2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+      auto [softmax_out1, softmax_out2, softmax_out3] = FlashSoftmax("softmax", broadcast, load2, load2);
+      auto store1 = Workspace("workspace3", softmax_out1);
+      auto store2 = Workspace("workspace4", softmax_out2);
+      auto store3 = Workspace("workspace5", softmax_out3);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*ndB, *ndbT, *ndbt},
+          {load1, load2, broadcast, softmax_out1, softmax_out2, softmax_out3, store1, store2, store3}, 1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output2", store3);
+    }
+  }
+  auto softmax = graph.FindNode("softmax");
+  GE_ASSERT_NOTNULL(softmax);
+  softmax->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
 Status BuildTilingBroadcastAscendGraph(ge::AscGraph &graph) {
   auto R = ge::Symbol("R");
   auto A = ge::Symbol("A");
@@ -1020,6 +1050,37 @@ TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
   CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
   EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
+}
+
+TEST_F(TestGenModelInfo, gen_workspace_with_tensor_id) {
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildWorkSpaceAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  EXPECT_NE(tiling_func.find("tiling_data.set_workspace0(it0->second);"), std::string::npos);
 }
 
 TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)

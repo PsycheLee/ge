@@ -218,12 +218,13 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
     "  using namespace optiling;\n"
     "  uint32_t ws_size = 0;\n"
     "    if (t.tiling_key == 0) {\n"
-    "      ws_size += Max(0, ((1 + t.s0) * (1 + t.s1) * 2));\n"
+    "      ws_size += Max(0, (2 * Max(Max(1, t.s1), (t.s0 * t.s1))));\n"
     "    }\n"
     "\n"
     "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
     "  return ws_size;\n"
-    "}\n"});
+    "}\n"
+  });
 }
 
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
@@ -358,15 +359,16 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
     "  uint32_t ws_size = 0;\n"
     "  if (t.graph0_tiling_key == 0) {\n"
     "    if (t.graph0_result0_g0_tiling_data.tiling_key == 0) {\n"
-    "      ws_size += Max(0, ((1 + t.graph0_result0_g0_tiling_data.s0) * (1 + t.graph0_result0_g0_tiling_data.s1) * 2));\n"
+    "      ws_size += Max(0, (2 * Max(Max(1, t.graph0_result0_g0_tiling_data.s1), (t.graph0_result0_g0_tiling_data.s0 * t.graph0_result0_g0_tiling_data.s1))));\n"
     "    }\n"
     "    if (t.graph0_result0_g1_tiling_data.tiling_key == 0) {\n"
-    "      ws_size += Max(0, ((1 + t.graph0_result0_g1_tiling_data.s0) * (1 + t.graph0_result0_g1_tiling_data.s1) * 2));\n"
+    "      ws_size += Max(0, (2 * Max(Max(1, t.graph0_result0_g1_tiling_data.s1), (t.graph0_result0_g1_tiling_data.s0 * t.graph0_result0_g1_tiling_data.s1))));\n"
     "    }\n"
     "  }\n"
     "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
     "  return ws_size;\n"
-    "}\n"});
+    "}\n"
+  });
 }
 
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
