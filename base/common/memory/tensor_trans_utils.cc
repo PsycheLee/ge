@@ -50,7 +50,7 @@ class TensorWrapper {
   static_assert(std::is_same_v<T, ge::Tensor> || std::is_same_v<T, ge::GeTensor>,
                 "T must be either ge::Tensor or ge::GeTensor");
 public:
-  explicit TensorWrapper(std::shared_ptr<T> tensor) : tensor_(std::move(tensor)), count_(1U) {}
+  explicit TensorWrapper(std::shared_ptr<T> tensor) : tensor_(std::move(tensor)) {}
 
   [[nodiscard]] const std::shared_ptr<T> &GetTensor() const { return tensor_; }
 
@@ -105,7 +105,7 @@ public:
   }
 private:
   std::shared_ptr<T> tensor_;
-  size_t count_;
+  size_t count_ = 1U;
 };
 
 std::vector<int64_t> GetDimsFromGertShape(const gert::Shape &gert_shape) {
@@ -547,7 +547,7 @@ Status TensorTransUtils::TryBatchMemcpy(MemcpyBatchParam &args) {
   if (args.dsts.size() == 1) {
     GELOGW("The switch of input_batch_cpy is open but only one input remains, not enable batch memcpy");
     GE_ASSERT_TRUE(args.dst_aligned_sizes.size() == 1);
-    return rtMemcpy(args.dsts[0],args.dst_aligned_sizes[0], args.srcs[0], args.src_sizes[0], RT_MEMCPY_HOST_TO_DEVICE);
+    return static_cast<Status>(rtMemcpy(args.dsts[0],args.dst_aligned_sizes[0], args.srcs[0], args.src_sizes[0], RT_MEMCPY_HOST_TO_DEVICE));
   }
   size_t fail_idx = std::numeric_limits<size_t>::max();
   const rtError_t ret =
