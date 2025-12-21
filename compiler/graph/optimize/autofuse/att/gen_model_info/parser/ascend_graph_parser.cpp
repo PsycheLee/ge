@@ -595,6 +595,20 @@ std::vector<int64_t> GetNodeVectorizedAxis(const ge::AscNodePtr &ge_node, int64_
   return total_vectorized_axis;
 }
 
+ge::Status AscendGraphParser::ParseWorkspaceNode(const ge::AscNodePtr &ge_node) {
+  if (ge_node->GetType() == kWorkspace) {
+    auto ws_size = ascgen_utils::CalculateOneWorkspaceSize(ge_node);
+    int64_t tensor_id = ge_node->outputs[0u].attr.mem.tensor_id;
+    auto &max_workspace_sizes = tuning_space_->workspace_size_map;
+    if (max_workspace_sizes.find(tensor_id) == max_workspace_sizes.end()) {
+      max_workspace_sizes[tensor_id] = ws_size;
+    } else {
+      max_workspace_sizes[tensor_id] = ge::sym::Max(max_workspace_sizes[tensor_id], ws_size);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                                                     NodeInfo &node_info) {
   uint32_t depth = 0U;
@@ -767,6 +781,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
   }
   node_info.trans_config = "";
   int64_t loop_axis = attrs.loop_axis_id;
+  GE_ASSERT_SUCCESS(ParseWorkspaceNode(ge_node), "Parser workspace node info failed.");
   GE_ASSERT_SUCCESS(ParserNodeOutputInfos(ge_node, graph, node_info), "Parser node output info failed.");
   GE_ASSERT_SUCCESS(ParserNodeInputInfos(ge_node, graph, node_info), "Parser node input info failed.");
   for (const auto &axis_info : attrs.sched_axis_info) {

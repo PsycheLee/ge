@@ -1,6 +1,7 @@
 #include "codegen_kernel.h"
 
 #include <sstream>
+#include <string>
 #include <functional>
 #include <stack>
 #include "attr_utils.h"
@@ -2995,6 +2996,9 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, con
     }
   }
   ss << this->workspace_arg.AsArg() << ", ";
+  for (auto &workspace : this->workspaces) {
+    ss << workspace.AsArg() << ", ";
+  }
   ss << "const "<< tiling_data << " *t";
   ss << ")";
   return ss.str();
@@ -3082,10 +3086,10 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspaces[i], offset_ss.str(), local_result),
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspace_arg, offset_ss.str(), local_result),
                       "Codegen set global buffer failed");
     ss << local_result << std::endl;
-    offset_ss << " + " << "(" << this->tiler.Size(it_ws_tensors->second) << ")";
+    offset_ss << " + " << "(" << this->workspaces[i] << ")";
     it_ws_tensors++;
   }
   result = ss.str();
@@ -3362,17 +3366,13 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
     kernel.outputs.emplace_back(GM_ADDR(GenValidName(value.first)));
     kernel.output_tensors.emplace_back(value.second);
   }
-  for (auto workspace : fused_schedule_result.workspace_nodes) {
-    GE_ASSERT_NOTNULL(workspace, "fused_schedule_result workspace node is null");
-    auto ws_size = CalculateOneWorkspaceSize(workspace);
-    ascir::TensorId t_id = workspace->outputs[0].attr.mem.tensor_id;
-    GELOGI("Process workspace tensor id: %ld", t_id);
-    if (kernel.workspace_tensors.find(t_id) != kernel.workspace_tensors.end()) {
-      kernel.workspace_tensors[t_id] = ge::sym::Max(kernel.workspace_tensors[t_id], ws_size);
-    } else {
-      kernel.workspaces.emplace_back(GM_ADDR("workspace"));
-      kernel.workspace_tensors[t_id] = ws_size;
-    }
+
+  std::vector<ascir::TensorId> workspace_tensor_id = GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result);
+  for (auto tId : workspace_tensor_id) {
+    std::string workspaceStr = "workspace";
+    workspaceStr = workspaceStr + std::to_string(tId);
+    kernel.workspaces.emplace_back(Uint32(workspaceStr.c_str()));
+    kernel.workspace_tensors[tId] = "0";
   }
 
   for (auto node : graph.GetAllNodes()) {
@@ -3660,8 +3660,11 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
       ss << output.Str() << ", ";
     }
   }
-  ss << this->workspace_arg.Str() << ", &";
-  ss << tiling_data;
+  ss << this->workspace_arg.Str() << ", ";
+  for (auto &workspace : this->workspaces) {
+    ss << "t." << workspace.Str() << ", ";
+  }
+  ss << "&" << tiling_data;
   ss << ");" << std::endl;
   if (need_sync_all) {
     ss << "      SyncAll();" << std::endl;
@@ -3683,8 +3686,11 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
       string_stream << output.Str() << ", ";
     }
   }
-  string_stream << this->workspace_arg.Str() << ", &";
-  string_stream << tiling_data;
+  string_stream << this->workspace_arg.Str() << ", ";
+  for (auto &workspace : this->workspaces) {
+    string_stream << "t."<< workspace.Str() << ", ";
+  }
+  string_stream << "&" << tiling_data;
   string_stream << ");";
   return string_stream.str();
 }
@@ -3996,6 +4002,9 @@ std::string Kernel::GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) 
     }
   }
   ss << this->workspace_arg.Str() << ", ";
+  for (auto &workspace : this->workspaces) {
+    ss << "t." << workspace.Str() << ", ";
+  }
   ss << "gm_tiling_data";
   ss << (is_cv_fuse ? ", &CV_FUSION_ADDR" : "");
   ss << ");" << std::endl;

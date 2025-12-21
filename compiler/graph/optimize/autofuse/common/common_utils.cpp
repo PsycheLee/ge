@@ -125,13 +125,12 @@ ge::Expression GetTensorSize(const ge::AscTensor &tensor) {
   if (tensor.attr.repeats.size() == 0U) {
     return ge::Symbol(0);
   }
-  ge::Expression tensor_size = ge::Symbol(1);
-  for (const auto &repeat : tensor.attr.repeats) {
-    if (repeat.IsConstExpr()) {
-      tensor_size = ge::sym::Mul(tensor_size, repeat);
-    } else {
-      auto repeat_ceiling = ge::sym::Add(repeat, ge::Symbol(1));
-      tensor_size = ge::sym::Mul(tensor_size, repeat_ceiling);
+  ge::Expression tensor_size = ge::Symbol(1); // 当stride全为0时，返回tensorSize为1
+  GE_ASSERT_TRUE(tensor.attr.repeats.size() == tensor.attr.strides.size(),
+                "Check size failed, repeats size is %u, strides size is %u.", tensor.attr.repeats.size(), tensor.attr.strides.size());
+  for (size_t i = 0; i < tensor.attr.repeats.size(); i++) {
+    if (tensor.attr.strides[i] != 0) {
+      tensor_size = ge::sym::Max(tensor_size, tensor.attr.repeats[i] * tensor.attr.strides[i]);
     }
   }
   auto dtype_size = ge::GetSizeByDataType(tensor.attr.dtype);
@@ -599,6 +598,20 @@ bool IsNodeContainsBrcInline(const ge::AscNodePtr &node) {
   return false;
 }
 
+std::vector<ascir::TensorId> GetWorkspaceTensorIdListInOneScheduleResult(const ascir::FusedScheduledResult& fused_schedule_result)
+{
+  std::vector<ascir::TensorId> tensorId;
+  for (auto workspace : fused_schedule_result.workspace_nodes) {
+    GE_ASSERT_NOTNULL(workspace, "fused schedule result workspace node is null");
+    ascir::TensorId tId = workspace->outputs[0].attr.mem.tensor_id;
+    GELOGI("Get workspace tensor id: %ld", tId);
+    auto index = std::find(tensorId.begin(), tensorId.end(), tId);
+    if (index == tensorId.end()) {
+      tensorId.emplace_back(tId);
+    }
+  }
+  return tensorId;
+}
 
 bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
   for (auto &out : node->outputs()) {

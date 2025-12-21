@@ -209,7 +209,7 @@ struct ModelInfo {
   std::string graph_name;
   std::string score_func;
   std::string sub_case_tag; // Reduce切R，优先切R轴的模板
-  Expr workspace_size;  // 用于描述workspace占用
+  std::map<int64_t, Expr> workspace_size_map;  // 用于描述每个tensor_id的workspace大小
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
   Expr reserved_ub_size{CreateExpr(0)};
   std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
@@ -240,6 +240,7 @@ struct ModelInfo {
 
 using TilingModelInfo = std::vector<ModelInfo>;
 using GroupsTilingModelInfo = std::map<size_t, TilingModelInfo>;
+using TensorIdSet = std::map<size_t, std::map<size_t, std::set<int64_t>>>;
 // score_funcs: {level, {asc_graph_id, {impl_graph_id, score_func}}
 using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::map<size_t, std::string>>>;
 using EnableGroupParallels = std::map<size_t, std::map<size_t, bool>>;

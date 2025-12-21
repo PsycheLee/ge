@@ -536,8 +536,8 @@ class Kernel {
   std::vector<ascir::TensorId> output_tensors;
   std::vector<ascir::TensorId> constant_tensors;
   std::vector<ascir::TensorId> ub_scalar_tensors;
-  std::vector<GM_ADDR> workspaces;
-  std::map<ascir::TensorId, ge::Expression> workspace_tensors;
+  std::vector<Uint32> workspaces;
+  std::map<ascir::TensorId, std::string> workspace_tensors;
   std::set<std::pair<std::string, std::string>> pre_api_extract_dup;
 
   std::string name;

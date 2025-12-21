@@ -57,20 +57,8 @@ ge::Status GenerateTilingExpr::GetReservedUbSize(Expr &reserved_ub_size) {
   return ge::SUCCESS;
 }
 
-ge::Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons) {
-  Expr block_dim;
-  auto iter = hardware_cons.find(HardwareDef::CORENUM);
-  if (iter != hardware_cons.end()) {
-    block_dim = iter->second;
-  }
-  GE_ASSERT_TRUE(IsValid(block_dim), "Get block dim failed while calc workspace.");
-  BufOccupEvaluatorExprPtr buf_evaluator = ge::MakeShared<BufOccupyExpr>(tuning_space_);
-  GE_ASSERT_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
-  GE_ASSERT_SUCCESS(buf_evaluator->GetTotalGlobalOccup(workspace_size), "Collect buf constraints failed.");
-  if (!IsValid(workspace_size)) {
-    return ge::SUCCESS;
-  }
-  workspace_size = ge::sym::Mul(block_dim, workspace_size);
+ge::Status GenerateTilingExpr::GetWorkSpaceSize(std::map<int64_t, Expr> &workspace_size_map) {
+  workspace_size_map = tuning_space_->workspace_size_map;
   return ge::SUCCESS;
 }
 
@@ -302,7 +290,7 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   model_info.tiling_schedule_config_table = tuning_space_->tiling_schedule_config_table;
   GELOGD("Get perf objects success.");
 
-  GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
+  GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size_map),
                      "Get workspace size failed.");
   GELOGD("Get workspace size success.");
 
