@@ -22,6 +22,7 @@
 #include "reg_func/defalut_reg_func.h"
 #include "reg_func/default_reg_func_v2.h"
 #include "symbolizer/symbolic_utils.h"
+#include "ascir_codegen_v2.h"
 
 namespace ge {
 namespace ascir {
@@ -31,8 +32,9 @@ inline bool OnlySecondInputSupportScalar(const std::vector<bool> &is_scalar_list
   return !is_scalar_list[0] && is_scalar_list[1];
 }
 
+
 /*********************************************************************************/
-class VfAscIrCodegenImpl : public AscIrCodegen {
+class VfAscIrCodegenImpl : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "VfCall";
@@ -43,7 +45,7 @@ class VfAscIrCodegenImpl : public AscIrCodegen {
 };
 
 /*********************************************************************************/
-class DataAscIrCodegenImplV2 : public AscIrCodegen {
+class DataAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ApiCall";
@@ -56,7 +58,7 @@ class DataAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class ScalarAscIrCodegenImplV2 : public AscIrCodegen {
+class ScalarAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ApiCall";
@@ -69,7 +71,7 @@ class ScalarAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class IndexExprAscIrCodegenImplV2 : public AscIrCodegen {
+class IndexExprAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ApiCall";
@@ -79,7 +81,7 @@ class IndexExprAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class OutputAscIrCodegenImplV2 : public AscIrCodegen {
+class OutputAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ApiCall";
@@ -92,7 +94,7 @@ class OutputAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class WorkspaceAscIrCodegenImplV2 : public AscIrCodegen {
+class WorkspaceAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ApiCall";
@@ -102,7 +104,7 @@ class WorkspaceAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class LoadAscIrCodegenImplV2 : public AscIrCodegen {
+class LoadAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "LoadRegApiCall";
@@ -122,7 +124,7 @@ class LoadAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class NddmaAscIrCodegenImplV2 : public AscIrCodegen {
+class NddmaAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "NddmaApiCall";
@@ -135,7 +137,7 @@ class NddmaAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
+class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BroadcastRegApiCall";
@@ -164,7 +166,7 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class NopAscIrCodegenImplV2 : public AscIrCodegen {
+class NopAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ApiCall";
@@ -174,7 +176,7 @@ class NopAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class CastAscIrCodegenImplV2 : public AscIrCodegen {
+class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CastV2ApiCall";
@@ -217,7 +219,7 @@ class CastAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class AbsAscIrCodegenImplV2 : public AscIrCodegen {
+class AbsAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -245,7 +247,7 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class ExpAscIrCodegenImplV2 : public AscIrCodegen {
+class ExpAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -273,7 +275,7 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class RemovePadAscIrCodegenImplV2 : public AscIrCodegen {
+class RemovePadAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "RemovePadApiCall";
@@ -286,7 +288,7 @@ class RemovePadAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class PadAscIrCodegenImplV2 : public AscIrCodegen {
+class PadAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcVoidTmpSizeV2(node);
@@ -302,7 +304,7 @@ class PadAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class LnAscIrCodegenImplV2 : public AscIrCodegen {
+class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -330,7 +332,7 @@ class LnAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
+class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -358,7 +360,7 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class RsqrtAscIrCodegenImplV2 : public AscIrCodegen {
+class RsqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -372,7 +374,7 @@ class RsqrtAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class NegAscIrCodegenImplV2 : public AscIrCodegen {
+class NegAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "NegApiCall";
@@ -400,7 +402,7 @@ class NegAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class ReluAscIrCodegenImplV2 : public AscIrCodegen {
+class ReluAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -428,7 +430,7 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class ReciprocalAscIrCodegenImplV2 : public AscIrCodegen {
+class ReciprocalAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -442,7 +444,7 @@ class ReciprocalAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class SignAscIrCodegenImplV2 : public AscIrCodegen {
+class SignAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcVoidTmpSizeV2(node);
@@ -459,7 +461,7 @@ class SignAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class IsnanAscIrCodegenImplV2 : public AscIrCodegen {
+class IsnanAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryBitWidthChangeApiCallV2";
@@ -469,7 +471,7 @@ class IsnanAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class IsFiniteAscIrCodegenImplV2 : public AscIrCodegen {
+class IsFiniteAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryBitWidthChangeApiCallV2";
@@ -479,7 +481,7 @@ class IsFiniteAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class LogicalNotAscIrCodegenImplV2 : public AscIrCodegen {
+class LogicalNotAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -496,7 +498,7 @@ class LogicalNotAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MaxAscIrCodegenImplV2 : public AscIrCodegen {
+class MaxAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -513,7 +515,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class SumAscIrCodegenImplV2 : public AscIrCodegen {
+class SumAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -530,7 +532,7 @@ class SumAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MinAscIrCodegenImplV2 : public AscIrCodegen {
+class MinAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -547,7 +549,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MeanAscIrCodegenImplV2 : public AscIrCodegen {
+class MeanAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -564,7 +566,7 @@ class MeanAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class ProdAscIrCodegenImplV2 : public AscIrCodegen {
+class ProdAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -581,7 +583,7 @@ class ProdAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class AnyAscIrCodegenImplV2 : public AscIrCodegen {
+class AnyAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -598,7 +600,7 @@ class AnyAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class AllAscIrCodegenImplV2 : public AscIrCodegen {
+class AllAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcReduceTmpSizeV2(node);
@@ -615,7 +617,7 @@ class AllAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class GeAscIrCodegenImplV2 : public AscIrCodegen {
+class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
@@ -632,7 +634,7 @@ class GeAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class EqAscIrCodegenImplV2 : public AscIrCodegen {
+class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
@@ -653,7 +655,7 @@ class EqAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class NeAscIrCodegenImplV2 : public AscIrCodegen {
+class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
@@ -674,7 +676,7 @@ class NeAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class GtAscIrCodegenImplV2 : public AscIrCodegen {
+class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
@@ -691,7 +693,7 @@ class GtAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class LeAscIrCodegenImplV2 : public AscIrCodegen {
+class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
@@ -709,7 +711,7 @@ class LeAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class LtAscIrCodegenImplV2 : public AscIrCodegen {
+class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
@@ -726,7 +728,7 @@ class LtAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class SigmoidAscIrCodegenImplV2 : public AscIrCodegen {
+class SigmoidAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcVoidTmpSizeV2(node);
@@ -740,7 +742,7 @@ class SigmoidAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class Ub2ubAscIrCodegenImplV2 : public AscIrCodegen {
+class Ub2ubAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "UnaryApiCall";
@@ -751,7 +753,7 @@ class Ub2ubAscIrCodegenImplV2 : public AscIrCodegen {
 };
 
 /**************************************************************/
-class DivAscIrCodegenImplV2 : public AscIrCodegen {
+class DivAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -779,7 +781,7 @@ class DivAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class SubAscIrCodegenImplV2 : public AscIrCodegen {
+class SubAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -815,7 +817,7 @@ class SubAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class AddAscIrCodegenImplV2 : public AscIrCodegen {
+class AddAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -847,7 +849,7 @@ class AddAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MulAscIrCodegenImplV2 : public AscIrCodegen {
+class MulAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -879,7 +881,7 @@ class MulAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
+class TrueDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -914,7 +916,7 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
+class MinimumAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -953,7 +955,7 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
+class MaximumAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -994,7 +996,7 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
 };
 /*********************************************************************************/
 
-class WhereAscIrCodegenImplV2 : public AscIrCodegen {
+class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "WhereRegApiCall";
@@ -1012,7 +1014,7 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class SelectAscIrCodegenImplV2 : public AscIrCodegen {
+class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSelectTmpSize(node);
@@ -1034,7 +1036,7 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
+class LeakyReluAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "LeakyReluApiCall";
@@ -1061,7 +1063,7 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class ClipByValueAscIrCodegenImplV2 : public AscIrCodegen {
+class ClipByValueAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "ClipByValueApiCallV2";
@@ -1078,7 +1080,7 @@ class ClipByValueAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class StoreAscIrCodegenImplV2 : public AscIrCodegen {
+class StoreAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "StoreRegApiCall";
@@ -1098,7 +1100,7 @@ class StoreAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class ConcatAscIrCodegenImplV2 : public AscIrCodegen {
+class ConcatAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcConcatTmpSizeV2(node);
@@ -1115,7 +1117,7 @@ class ConcatAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class SplitAscIrCodegenImplV2 : public AscIrCodegen {
+class SplitAscIrCodegenImplV2 : public AscIrCodegenV2 {
 public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSplitTmpSizeV2(node);
@@ -1132,7 +1134,7 @@ public:
   }
 };
 /*********************************************************************************/
-class GatherAscIrCodegenImplV2 : public AscIrCodegen {
+class GatherAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcGatherTmpSizeV2(node);
@@ -1149,7 +1151,7 @@ class GatherAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class TransposeAscIrCodegenImplV2 : public AscIrCodegen {
+class TransposeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiTilingTypeName() const override {
     return "ConfusionTransposeTiling";
@@ -1167,7 +1169,7 @@ class TransposeAscIrCodegenImplV2 : public AscIrCodegen {
 };
 /*********************************************************************************/
 
-class ErfAscIrCodegenImplV2 : public AscIrCodegen {
+class ErfAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcVoidTmpSizeV2(node);
@@ -1184,7 +1186,7 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class TanhAscIrCodegenImplV2 : public AscIrCodegen {
+class TanhAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcVoidTmpSizeV2(node);
@@ -1201,7 +1203,7 @@ class TanhAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class GeluAscIrCodegenImplV2 : public AscIrCodegen {
+class GeluAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcVoidTmpSizeV2(node);
@@ -1215,7 +1217,7 @@ class GeluAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
-class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
+class LogicalOrAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -1246,7 +1248,7 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
+class LogicalAndAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCall";
@@ -1271,7 +1273,7 @@ class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegen {
+class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCallV2";
@@ -1294,7 +1296,7 @@ class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class FloorDivAscIrCodegenImplV2 : public AscIrCodegen {
+class FloorDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
     return "BinaryApiCallV2";
@@ -1308,7 +1310,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegen {
 };
 /*********************************************************************************/
 
-class PowAscIrCodegenImplV2 : public AscIrCodegen {
+class PowAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcPowTmpSizeV2(node);
@@ -1330,7 +1332,7 @@ class PowAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class AxpyAscIrCodegenImplV2 : public AscIrCodegen {
+class AxpyAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcAxpyTmpSize(node);
@@ -1350,7 +1352,7 @@ class AxpyAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class MatMulAscIrCodegenImplV2 : public AscIrCodegen {
+class MatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   std::string GetApiCallName() const override {
     return "MatmulApiCall";
@@ -1385,7 +1387,7 @@ class MatMulAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
-class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegen {
+class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   std::string GetApiCallName() const override {
     return "MatmulApiCall";

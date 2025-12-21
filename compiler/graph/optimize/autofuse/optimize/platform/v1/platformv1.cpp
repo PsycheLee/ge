@@ -11,6 +11,13 @@
 #include "alignment_strategy.h"
 #include "pass_runner_v1.h"
 #include "template_generator_v1.h"
+#include "task_generator/schedule_task_generator.h"
+#include "task_generator/concat_schedule_case_generator.h"
+#include "task_generator/transpose_schedule_case_generator.h"
+#include "task_generator/reduce_schedule_case_generator.h"
+#include "task_generator/recompute_case_generator.h"
+#include "task_generator/split_schedule_case_generator.h"
+
 namespace optimize {
 constexpr size_t kMaxVecQueNum = 4UL;
 
@@ -63,6 +70,27 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
 
 const PlatformConfig &PlatformV1::GetPlatformConfig() const {
   return config_;
+}
+
+Status PlatformV1::GenerateTasks(ascir::ImplGraph &optimize_graph, const OptimizerOptions &options,
+                                 std::vector<ScheduleTask> &tasks) const {
+  GE_CHK_STATUS_RET(SplitFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for split");
+  GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for concat");
+  GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Transpose");
+  GE_CHK_STATUS_RET(ReducePartitionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Reduce");
+  if (tasks.empty()) {
+    GE_CHK_STATUS_RET(RecomputeCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                      "Failed to generate recomputation tasks for graph[%s].", optimize_graph.GetName().c_str());
+  }
+  return ge::SUCCESS;
+}
+
+std::set<std::string> PlatformV1::BroadcastTypes() const {
+  return {ge::ascir_op::Broadcast::Type};
 }
 
 #define REGISTER_PLATFORM_V1(platform_name, suffix) \

@@ -14,6 +14,7 @@
 #include "backend/backend_spec.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascendc_api_registry.h"
+#include "optimize/platform/platform_factory.h"
 
 using namespace std;
 using namespace ge::ops;
@@ -964,7 +965,7 @@ Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_s
 static bool IsOutputOnlyLink2VFNode(const ascir::TensorView &tensor) {
   for (const auto &peer_input : tensor.anchor.GetPeerInDataAnchors()) {
     auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-    if ((output_node == nullptr) || (!ge::AttrUtils::HasAttr(output_node->GetOpDesc(), "sub_graph_name"))) {
+    if (output_node == nullptr || output_node->GetType() != VectorFunc::Type) {
       return false;
     }
   }
@@ -1020,7 +1021,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
   }
   // todo: 解决load多引用场景，被store, vec 同时引用的缺少mte3到mte2的同步的问题,
   // 临时方案，从这里解析下是否该场景
-  if (node->attr.api.compute_type == ascir::ComputeType::kComputeLoad) {
+  if ((node->attr.api.compute_type == ascir::ComputeType::kComputeLoad) && (!IsOps<Gather>(node))) {
     bool link_to_store = false;
     bool link_to_vec = false;
     for (auto &out : node->outputs()) {
@@ -1983,7 +1984,8 @@ bool ApiCall::WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Ten
 
 bool ApiCall::WaitInputMte(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const {
   // 1. load->store 2. load->store store 3. load->vec store store
-  if (this->type == Store::Type && (in->write->compute_type == ascir::ComputeType::kComputeLoad) &&
+  if (this->type == Store::Type &&
+      ((in->write->compute_type == ascir::ComputeType::kComputeLoad) && (in->write->type != Gather::Type)) &&
       IsUnitFirstRead(*this, *in)) {
     ss << tpipe.SyncMte2ToMte3(t) << std::endl;
   }
@@ -2331,7 +2333,9 @@ static bool IsLoadNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, st
   if (is_link_to_brc) {
     return split_b;
   } else {
-    return split_b && IsLinkToBrdcst(node);
+    const auto platform = optimize::PlatformFactory::GetInstance().GetPlatform();
+    GE_ASSERT_NOTNULL(platform);
+    return split_b && IsLinkToBrdcst(node, platform->BroadcastTypes());
   }
 }
 
@@ -2345,7 +2349,9 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
     return IsLoadNodeSplitB(node, tiler, enable_cache_with_condition, is_ar, is_link_to_brc);
   }
 
-  bool node_link_to_brc = IsLinkToBrdcst(std::dynamic_pointer_cast<ge::AscNode>(node));
+  const auto platform = optimize::PlatformFactory::GetInstance().GetPlatform();
+  GE_ASSERT_NOTNULL(platform);
+  bool node_link_to_brc = IsLinkToBrdcst(std::dynamic_pointer_cast<ge::AscNode>(node), platform->BroadcastTypes());
   bool remove_pad_link_brc = IsRemovePadLinkBroadcast(std::dynamic_pointer_cast<ge::AscNode>(node));
   if (!node_link_to_brc && !remove_pad_link_brc) {
     return false;

@@ -265,16 +265,10 @@ TEST_F(STestAscirPerfV2, TestMicroApiPerfTableSize) {
   EXPECT_NE(default_ir_att_v2.GetAscendCApiPerfTable(), nullptr);
 }
 
-TEST_F(STestAscirPerfV2, TestGetMicroApiPerf) {
-  AbsAscIrAttImplV2 default_ir_att_v2;
-  EXPECT_NE(default_ir_att_v2.GetMicroApiPerf(), nullptr);
-}
-
 TEST_F(STestAscirPerfV2, TestGetAddApiPerf) {
   AbsAscIrAttImplV2 default_ir_att_v2;
   EXPECT_NE(default_ir_att_v2.GetApiPerf(), nullptr);
   AddAscIrAttImplV2 add_ir_att_v2;
-  EXPECT_NE(add_ir_att_v2.GetMicroApiPerf(), nullptr);
   EXPECT_NE(add_ir_att_v2.GetAscendCApiPerfTable(), nullptr);
   EXPECT_NE(add_ir_att_v2.GetApiPerf(), nullptr);
 }

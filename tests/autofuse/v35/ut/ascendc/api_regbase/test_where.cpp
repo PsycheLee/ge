@@ -48,7 +48,7 @@ struct WhereInputParam {
   T *x3_{};
 };
 
-class TestApiWhereUT : public testing::Test {
+class TestRegbaseApiWhereUT : public testing::Test {
  protected:
 // normal
   template <typename T, uint8_t dim>
@@ -354,14 +354,14 @@ class TestApiWhereUT : public testing::Test {
   }
 };
 // 场景1
-TEST_F(TestApiWhereUT, Where_X2S_X3S_int64_count) {
+TEST_F(TestRegbaseApiWhereUT, Where_X2S_X3S_int64_count) {
   WhereNormalTestInt64<int64_t, 1>(1, ONE_BLK_SIZE / sizeof(int64_t), 1, 1);
   WhereNormalTestInt64<int64_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 1);
   WhereNormalTestInt64<int64_t, 1>(1, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 1);
   WhereNormalTestInt64<int64_t, 1>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 1);
 }
 
-TEST_F(TestApiWhereUT, Where_X2S_X3S_int64_normal) {
+TEST_F(TestRegbaseApiWhereUT, Where_X2S_X3S_int64_normal) {
 
   WhereNormalTestInt64<int64_t, 2>(3, ONE_BLK_SIZE / sizeof(int64_t), 1, 1);
   WhereNormalTestInt64<int64_t, 2>(4, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 1);
@@ -370,7 +370,7 @@ TEST_F(TestApiWhereUT, Where_X2S_X3S_int64_normal) {
 }
 
 // 场景2
-TEST_F(TestApiWhereUT, Where_X2S_float_count) 
+TEST_F(TestRegbaseApiWhereUT, Where_X2S_float_count) 
 {
   WhereNormalTest<float, 1>(1, ONE_BLK_SIZE / sizeof(float), 1, 0);
   WhereNormalTest<float, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
@@ -378,13 +378,13 @@ TEST_F(TestApiWhereUT, Where_X2S_float_count)
   WhereNormalTest<float, 1>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1, 0);
 }
 // 场景3
-TEST_F(TestApiWhereUT, Where_X3S_int32_count) {
+TEST_F(TestRegbaseApiWhereUT, Where_X3S_int32_count) {
   WhereNormalTest<int32_t, 1>(1, ONE_BLK_SIZE / sizeof(int32_t), 0, 1);
   WhereNormalTest<int32_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 0, 1);
   WhereNormalTest<int32_t, 1>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 0, 1);
 }
 
-TEST_F(TestApiWhereUT, Where_X3S_int32_normal) {
+TEST_F(TestRegbaseApiWhereUT, Where_X3S_int32_normal) {
   WhereNormalTest<int32_t, 2>(71, ONE_BLK_SIZE / sizeof(int32_t), 0, 1);
   WhereNormalTest<int32_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 0, 1);
   WhereNormalTest<int32_t, 2>(71, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 0, 1);
@@ -392,13 +392,13 @@ TEST_F(TestApiWhereUT, Where_X3S_int32_normal) {
 }
 
 // 场景4
-TEST_F(TestApiWhereUT, Where_int16_count) {
+TEST_F(TestRegbaseApiWhereUT, Where_int16_count) {
   WhereNormalTest<int16_t, 1>(1, ONE_BLK_SIZE / sizeof(int16_t));
   WhereNormalTest<int16_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t));
   WhereNormalTest<int16_t, 1>(1, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
 }
 
-TEST_F(TestApiWhereUT, Where_int16_normal) {
+TEST_F(TestRegbaseApiWhereUT, Where_int16_normal) {
   WhereNormalTest<int16_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t));
   WhereNormalTest<int16_t, 2>(71, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
   WhereNormalTest<int16_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t));

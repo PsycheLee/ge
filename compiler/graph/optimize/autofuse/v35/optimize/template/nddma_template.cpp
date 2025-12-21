@@ -11,12 +11,18 @@
 #include <stack>
 #include "ascir_utils.h"
 #include "graph_utils.h"
+#include "un_alignment_strategy.h"
 #include "autoschedule/alignment_handler.h"
 #include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {
-
+namespace {
 constexpr uint32_t kAlignBytes = 32U;
+
+bool IsNddma(const ge::AscNodePtr &node) {
+  return ScheduleUtils::IsLoad(node) && node->attr.type == "Nddma";
+}
+}  // namespace
 
 std::string NddmaTemplate::GenName(const std::string &general_case_name) {
   return general_case_name + "_nddma";
@@ -466,7 +472,7 @@ std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const 
              nddma_graph.GetName().c_str());
       return "";
     }
-    if (ScheduleUtils::IsNddma(node)) {
+    if (IsNddma(node)) {
       nddma_node = node;
       ++nddma_node_cnt;
     }

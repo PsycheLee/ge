@@ -11,6 +11,7 @@
 #include "ascendc_ir.h"
 #include "ascir_ops_utils.h"
 #include "asc_graph_utils.h"
+#include "platform_context.h"
 #include "task_generator/concat_schedule_case_generator.h"
 #include "task_generator/concat_group_partitioner.h"
 #include "task_generator/concat_score_function_generator.h"

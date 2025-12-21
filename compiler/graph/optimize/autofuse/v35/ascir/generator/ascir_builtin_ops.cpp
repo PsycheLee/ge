@@ -27,10 +27,6 @@ class AscIrAttStubV2 : public ge::ascir::AscIrAtt {
   void *GetApiPerf() const override {
     return nullptr;
   }
-
-  void *GetMicroApiPerf() const override {
-    return nullptr;
-  }
   void *GetAscendCApiPerfTable() const override {
     return nullptr;
   }
@@ -360,8 +356,8 @@ REG_ASC_IR(Lt)
 REG_ASC_IR(Concat)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::ConcatAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::ConcatAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_UINT64,
-                                              DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32,
+                              DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT}}}});
 
 REG_ASC_IR(Split)
     .Input("x", "T")
