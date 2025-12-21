@@ -59,7 +59,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
    - pybind11 >= 2.13.6
 
-     ```shell
+     ```bash
      # 如果本地存在多个python版本，请保证安装到编译使用的python中
      pip3 install "pybind11==2.13.6"
      ```
@@ -76,14 +76,20 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 
      安装编译三方库时依赖的构建工具链。
      
-     ```shell
+     ```bash
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt install autoconf automake libtool gperf
+     ```
+   - setuptools/wheel
+
+     ```bash
+     # python代码生成wheel包依赖
+     pip3 install setuptools wheel
      ```
 
 2. **安装社区版CANN Toolkit包**
 
-   根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，下载链接为[toolkit x86_64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/x86_64/Ascend-cann-toolkit_8.5.0_linux-x86_64.run)、[toolkit aarch64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0/aarch64/Ascend-cann-toolkit_8.5.0_linux-aarch64.run)。
+   根据实际环境，下载对应`Ascend-cann-toolkit_${cann_version}_linux-${arch}.run`包，下载链接为[toolkit x86_64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0-beta.1/x86_64/Ascend-cann-toolkit_8.5.0-beta.1_linux-x86_64.run)、[toolkit aarch64包](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0-beta.1/aarch64/Ascend-cann-toolkit_8.5.0-beta.1_linux-aarch64.run)。
 
    ```bash
    # 确保安装包具有可执行权限
