@@ -87,6 +87,7 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}/pkg_inc
+    ${AIR_CODE_DIR}/dflow/inc/data_flow
     )
 
 target_link_options(dflow_runner PRIVATE
@@ -99,7 +100,7 @@ target_link_libraries(dflow_runner
         ge_compiler
         -Wl,--as-needed
         graph
-        ascendcl
+        acl_rt
         graph_base
         ge_common
         ge_common_base
@@ -119,4 +120,5 @@ target_link_libraries(dflow_runner
     PUBLIC
         air_headers
 )
+
 endif()
