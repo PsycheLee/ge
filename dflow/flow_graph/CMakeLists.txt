@@ -38,6 +38,7 @@ if (NOT TARGET flow_graph)
             ${AIR_CODE_DIR}/inc/external
             ${AIR_CODE_DIR}/inc/graph_metadef
             ${AIR_CODE_DIR}/dflow/inc
+            ${AIR_CODE_DIR}/dflow/inc/data_flow
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/proto/data_flow_protos
             ${METADEF_DIR}/pkg_inc
@@ -66,6 +67,17 @@ if (NOT TARGET flow_graph)
 
     target_link_libraries(flow_graph PRIVATE ascend_protobuf error_manager)
     target_compile_options(flow_graph PRIVATE -O2)
+
+
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(flow_graph PRIVATE
+                -Wl,--no-as-needed
+                acl_rt)
+else ()
+        target_link_libraries(flow_graph PRIVATE
+                -Wl,--no-as-needed
+                ascendcl)
+endif ()
 
     install(TARGETS flow_graph
             EXPORT dflow-targets

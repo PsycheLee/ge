@@ -15,6 +15,7 @@
 #include "mmpa/mmpa_api.h"
 #include "framework/common/debug/ge_log.h"
 #include "base/err_msg.h"
+#include "common/df_chk.h"
 
 namespace ge {
 namespace {
