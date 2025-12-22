@@ -23,7 +23,7 @@ source /usr/local/Ascend/cann/set_env.sh
 ```
 - 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
 ### 3.2、编译和执行
-- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
+- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式)
 
 ```bash
 bash run_sample.sh -t sample_and_run_python
@@ -165,7 +165,7 @@ def build_graph_with_nested_scopes():
         module_b_init = builder.create_scalar_float(2.0)
 
     # 最终输出（不在任何 scope 中，没有额外的控制依赖）
-    final_output = es_Add.Add(module_a_output, module_b_init)
+    final_output = Add(module_a_output, module_b_init)
 
     builder.set_graph_output(final_output, 0)
     return builder.build_and_reset()
