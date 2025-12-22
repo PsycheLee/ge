@@ -384,7 +384,6 @@ TEST_F(EngineDaemonTest, TestEngineDaemonRegCallback) {
   CallbackManager::GetInstance().Call("NpuExe", &exceptionInfo);
   exceptionInfo.retcode = 555U;
   CallbackManager::GetInstance().Call("NpuExe", &exceptionInfo);
-  engine_daemon.rt_context_ = (rtContext_t)1;
   engine_daemon.Finalize();
 }
 
