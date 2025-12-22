@@ -647,6 +647,9 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph, ascir::CubeT
       axis->type = ge::Axis::Type::kAxisTypeOriginal;
       axis->from.clear();
     }
+    if (cube_type == ascir::CubeTemplateType::kUBFuse) {
+      return ge::GRAPH_SUCCESS;
+    }
     GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
   }
 

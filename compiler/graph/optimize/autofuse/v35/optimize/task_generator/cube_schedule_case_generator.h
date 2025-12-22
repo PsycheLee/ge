@@ -31,10 +31,13 @@ class CubeFusionCaseGenerator : public FusionCaseGenerator {
                   std::vector<std::string> &score_functions) override;
 
  private:
-  Status GenerateGeneralCase(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs) const;
-  static Status GeneratorUbTask(const std::vector<::ascir::ImplGraph> &grouped_graphs, ScheduleTask &ub_task);
+  Status GenerateGeneralCase(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
+  static Status GeneratorUbTask(const std::vector<::ascir::ImplGraph> &grouped_graphs, ScheduleTask &ub_task,
+                                std::vector<ScheduleTask> &tasks);
   static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc, ge::AscGraph &new_case);
   static Status SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load, ge::AscGraph &new_case);
+  std::vector<ge::AscNodePtr> node_order_{};
+  bool partition_ = false;
 };
 }  // namespace optimize
 
