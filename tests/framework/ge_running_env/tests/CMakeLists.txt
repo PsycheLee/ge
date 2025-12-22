@@ -25,7 +25,7 @@ target_compile_options(ge_running_env_test PRIVATE
 )
 
 target_link_libraries(ge_running_env_test PUBLIC intf_pub GTest::gtest ge_running_env graphengine flow_graph
--Wl,--no-as-needed)
+-Wl,--no-as-needed ascendcl_stub)
 
 include(CTest)
 enable_testing()

@@ -246,6 +246,7 @@ target_compile_definitions(helper_runtime_test PRIVATE
 target_include_directories(helper_runtime_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
+    ${AIR_CODE_DIR}/dflow/inc/data_flow
     ${AIR_CODE_DIR}/dflow/deployer
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr

@@ -17,6 +17,7 @@
 #include "graph/ge_context.h"
 #include "framework/common/ge_types.h"
 #include "deploy/deployer/deployer_proxy.h"
+#include "acl/acl.h"
 
 namespace ge {
 namespace {
@@ -186,8 +187,8 @@ Status NumaConfigManager::ParseNodeDef(const size_t item_size,
                                        NodeDef &node_def) {
   node_def.node_type = kNodeTypeAtlas300;
   node_def.support_links = kNodeDefaultSupportLinks;
-  char_t soc_version[kSocVersionLen] = {0};
-  (void) rtGetSocVersion(soc_version, kSocVersionLen);
+  const char *soc_version = aclrtGetSocName();
+  GE_CHECK_NOTNULL(soc_version);
   node_def.item_type = soc_version;
   if (item_size <= 1U) {
     return SUCCESS;
@@ -207,8 +208,7 @@ Status NumaConfigManager::ParseNodeDef(const size_t item_size,
 }
 
 Status NumaConfigManager::ParseItemDef(ItemDef &item_def) {
-  char_t soc_version[kSocVersionLen] = {0};
-  (void) rtGetSocVersion(soc_version, kSocVersionLen);
+  const char *soc_version = aclrtGetSocName();
   item_def.item_type = soc_version;
   item_def.memory = kItemDefMemory;
   item_def.aic_type = kItemDefAicType;
