@@ -87,7 +87,7 @@ export DUMP_GE_GRAPH=2
 ```
 EsCTensorHolder  *EsRelu(EsCTensorHolder *x);
 ```
-**c++ API：**
+**C++ API：**
 ```
 EsTensorHolder Relu(const EsTensorLike &x);
 ```

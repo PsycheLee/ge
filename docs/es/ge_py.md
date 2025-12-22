@@ -2,7 +2,7 @@
 
 ## 概述
 
-GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。为用户提供了便捷的图构建和操作，编译执行等功能。
+GE-PY 是 GraphEngine 的 Python 接口模块，提供了 Pythonic 的图相关接口。为用户提供了便捷的图构建和操作，编译执行等功能。该模块对外头文件位于 `api/python/ge/ge/` 目录下。
 
 ## 目录结构
 
@@ -195,7 +195,7 @@ graph TB
 
 **主要方法**:
 - `ge_initialize(config)` - GE初始化
-- `ge_finalize(config)` - GE析构
+- `ge_finalize()` - GE析构
 
   **关系**:
 - 通过 `geapi_lib` 调用底层C API
@@ -229,7 +229,7 @@ ge_api.ge_finalize()
 
 **主要方法**:
 - `__init__()` - 初始化session
-- `add_graph(graph, graph_id, add_graph, options)` - 添加图
+- `add_graph(graph_id, add_graph, options)` - 添加图
 - `run_graph(graph_id, inputs)` - 运行图
 
 **属性**：
