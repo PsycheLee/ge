@@ -1,31 +1,28 @@
 # Initialize<a name="ZH-CN_TOPIC_0000002374103410"></a>
 
-## 产品支持情况<a name="section8178181118225"></a>
+## AI处理器支持情况<a name="section8178181118225"></a>
 
 <a name="zh-cn_topic_0000002407583129_table38301303189"></a>
-<table><thead align="left"><tr id="zh-cn_topic_0000002407583129_row20831180131817"><th class="cellrowborder" valign="top" width="57.99999999999999%" id="mcps1.1.3.1.1"><p id="zh-cn_topic_0000002407583129_p1883113061818"><a name="zh-cn_topic_0000002407583129_p1883113061818"></a><a name="zh-cn_topic_0000002407583129_p1883113061818"></a><span id="zh-cn_topic_0000002407583129_ph20833205312295"><a name="zh-cn_topic_0000002407583129_ph20833205312295"></a><a name="zh-cn_topic_0000002407583129_ph20833205312295"></a>产品</span></p>
+<table><thead align="left"><tr id="zh-cn_topic_0000002407583129_row20831180131817"><th class="cellrowborder" valign="top" width="57.99999999999999%" id="mcps1.1.3.1.1"><p id="zh-cn_topic_0000002407583129_p1883113061818"><a name="zh-cn_topic_0000002407583129_p1883113061818"></a><a name="zh-cn_topic_0000002407583129_p1883113061818"></a><span id="zh-cn_topic_0000002407583129_ph20833205312295"><a name="zh-cn_topic_0000002407583129_ph20833205312295"></a><a name="zh-cn_topic_0000002407583129_ph20833205312295"></a>AI处理器类型</span></p>
 </th>
 <th class="cellrowborder" align="center" valign="top" width="42%" id="mcps1.1.3.1.2"><p id="zh-cn_topic_0000002407583129_p783113012187"><a name="zh-cn_topic_0000002407583129_p783113012187"></a><a name="zh-cn_topic_0000002407583129_p783113012187"></a>是否支持</p>
 </th>
 </tr>
 </thead>
-<tbody><tr id="zh-cn_topic_0000002407583129_row220181016240"><td class="cellrowborder" valign="top" width="57.99999999999999%" headers="mcps1.1.3.1.1 "><p id="zh-cn_topic_0000002407583129_p48327011813"><a name="zh-cn_topic_0000002407583129_p48327011813"></a><a name="zh-cn_topic_0000002407583129_p48327011813"></a><span id="zh-cn_topic_0000002407583129_ph583230201815"><a name="zh-cn_topic_0000002407583129_ph583230201815"></a><a name="zh-cn_topic_0000002407583129_ph583230201815"></a><term id="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term1253731311225"><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term1253731311225"></a><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term1253731311225"></a>Atlas A3 训练系列产品</term>/<term id="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term12835255145414"><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term12835255145414"></a><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term12835255145414"></a>Atlas A3 推理系列产品</term></span></p>
+<tbody><tr id="zh-cn_topic_0000002407583129_row220181016240"><td class="cellrowborder" valign="top" width="57.99999999999999%" headers="mcps1.1.3.1.1 "><p id="zh-cn_topic_0000002407583129_p48327011813"><a name="zh-cn_topic_0000002407583129_p48327011813"></a><a name="zh-cn_topic_0000002407583129_p48327011813"></a><span id="zh-cn_topic_0000002407583129_ph583230201815"><a name="zh-cn_topic_0000002407583129_ph583230201815"></a><a name="zh-cn_topic_0000002407583129_ph583230201815"></a><term id="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term1253731311225"><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term1253731311225"></a><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term1253731311225"></a>Ascend 910C</term></span></p>
 </td>
 <td class="cellrowborder" align="center" valign="top" width="42%" headers="mcps1.1.3.1.2 "><p id="zh-cn_topic_0000002407583129_p7948163910184"><a name="zh-cn_topic_0000002407583129_p7948163910184"></a><a name="zh-cn_topic_0000002407583129_p7948163910184"></a>√</p>
 </td>
 </tr>
-<tr id="zh-cn_topic_0000002407583129_row173226882415"><td class="cellrowborder" valign="top" width="57.99999999999999%" headers="mcps1.1.3.1.1 "><p id="zh-cn_topic_0000002407583129_p14832120181815"><a name="zh-cn_topic_0000002407583129_p14832120181815"></a><a name="zh-cn_topic_0000002407583129_p14832120181815"></a><span id="zh-cn_topic_0000002407583129_ph980713477118"><a name="zh-cn_topic_0000002407583129_ph980713477118"></a><a name="zh-cn_topic_0000002407583129_ph980713477118"></a><term id="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term454024162214"><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term454024162214"></a><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term454024162214"></a>Atlas A2 推理系列产品</term></span></p>
+<tr id="zh-cn_topic_0000002407583129_row173226882415"><td class="cellrowborder" valign="top" width="57.99999999999999%" headers="mcps1.1.3.1.1 "><p id="zh-cn_topic_0000002407583129_p14832120181815"><a name="zh-cn_topic_0000002407583129_p14832120181815"></a><a name="zh-cn_topic_0000002407583129_p14832120181815"></a><span id="zh-cn_topic_0000002407583129_ph1292674871116"><a name="zh-cn_topic_0000002407583129_ph1292674871116"></a><a name="zh-cn_topic_0000002407583129_ph1292674871116"></a><term id="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term11962195213215"><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term11962195213215"></a><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term11962195213215"></a>Ascend 910B</term></span></p>
 </td>
 <td class="cellrowborder" align="center" valign="top" width="42%" headers="mcps1.1.3.1.2 "><p id="zh-cn_topic_0000002407583129_p19948143911820"><a name="zh-cn_topic_0000002407583129_p19948143911820"></a><a name="zh-cn_topic_0000002407583129_p19948143911820"></a>√</p>
 </td>
 </tr>
-<tr id="zh-cn_topic_0000002407583129_row15882185517522"><td class="cellrowborder" valign="top" width="57.99999999999999%" headers="mcps1.1.3.1.1 "><p id="zh-cn_topic_0000002407583129_p1682479135314"><a name="zh-cn_topic_0000002407583129_p1682479135314"></a><a name="zh-cn_topic_0000002407583129_p1682479135314"></a><span id="zh-cn_topic_0000002407583129_ph14880920154918"><a name="zh-cn_topic_0000002407583129_ph14880920154918"></a><a name="zh-cn_topic_0000002407583129_ph14880920154918"></a><term id="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term16184138172215"><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term16184138172215"></a><a name="zh-cn_topic_0000002407583129_zh-cn_topic_0000001312391781_term16184138172215"></a>Atlas A2 训练系列产品</term></span></p>
-</td>
-<td class="cellrowborder" align="center" valign="top" width="42%" headers="mcps1.1.3.1.2 "><p id="zh-cn_topic_0000002407583129_p578615025316"><a name="zh-cn_topic_0000002407583129_p578615025316"></a><a name="zh-cn_topic_0000002407583129_p578615025316"></a>x</p>
-</td>
-</tr>
 </tbody>
 </table>
+
+说明：针对Ascend 910B，仅支持Atlas 800I A2 推理服务器、Atlas 300I A2 推理卡、A200I A2 Box 异构组件。
 
 ## 函数功能<a name="zh-cn_topic_0000001461072801_zh-cn_topic_0000001265240866_section3729174918713"></a>
 
@@ -159,8 +156,7 @@ Status Initialize(const std::map<AscendString, AscendString> &options)
 <td class="cellrowborder" valign="top" width="35.12351235123513%" headers="mcps1.2.4.1.2 "><p id="p18795173025219"><a name="p18795173025219"></a><a name="p18795173025219"></a>必选</p>
 </td>
 <td class="cellrowborder" valign="top" width="31.543154315431543%" headers="mcps1.2.4.1.3 "><p id="p1679523095211"><a name="p1679523095211"></a><a name="p1679523095211"></a>当前档位内存池的大小，单位byte。</p>
-<div class="note" id="note1812931418578"><a name="note1812931418578"></a><a name="note1812931418578"></a><span class="notetitle"> 说明： </span><div class="notebody"><p id="p16129141435713"><a name="p16129141435713"></a><a name="p16129141435713"></a>total_size是2M的倍数，且total_size是blk_size的倍数，最大值不应超过0xFFFFFFFF。</p>
-</div></div>
+<p id="p183951626556"><a name="p183951626556"></a><a name="p183951626556"></a>说明：total_size是2M的倍数，且total_size是blk_size的倍数，最大值不应超过0xFFFFFFFF。</p>
 </td>
 </tr>
 <tr id="row1066117435217"><td class="cellrowborder" valign="top" width="33.33333333333333%" headers="mcps1.2.4.1.1 "><p id="p12795630165210"><a name="p12795630165210"></a><a name="p12795630165210"></a>blk_size</p>
@@ -168,8 +164,7 @@ Status Initialize(const std::map<AscendString, AscendString> &options)
 <td class="cellrowborder" valign="top" width="35.12351235123513%" headers="mcps1.2.4.1.2 "><p id="p187951930105216"><a name="p187951930105216"></a><a name="p187951930105216"></a>必选</p>
 </td>
 <td class="cellrowborder" valign="top" width="31.543154315431543%" headers="mcps1.2.4.1.3 "><p id="p14795630165216"><a name="p14795630165216"></a><a name="p14795630165216"></a>当前档位一次可以申请的最小内存值，单位byte。</p>
-<div class="note" id="note13331492576"><a name="note13331492576"></a><a name="note13331492576"></a><span class="notetitle"> 说明： </span><div class="notebody"><p id="p83354914574"><a name="p83354914574"></a><a name="p83354914574"></a>要求满足2^n，且在(0,2M]之间，小于或等于max_buf_size。</p>
-</div></div>
+<p id="p6954138155"><a name="p6954138155"></a><a name="p6954138155"></a>说明：要求满足2^n，且在(0,2M]之间，小于或等于max_buf_size。</p>
 </td>
 </tr>
 <tr id="row966822375211"><td class="cellrowborder" valign="top" width="33.33333333333333%" headers="mcps1.2.4.1.1 "><p id="p179573010527"><a name="p179573010527"></a><a name="p179573010527"></a>max_buf_size</p>
@@ -177,8 +172,7 @@ Status Initialize(const std::map<AscendString, AscendString> &options)
 <td class="cellrowborder" valign="top" width="35.12351235123513%" headers="mcps1.2.4.1.2 "><p id="p7796123016524"><a name="p7796123016524"></a><a name="p7796123016524"></a>必选</p>
 </td>
 <td class="cellrowborder" valign="top" width="31.543154315431543%" headers="mcps1.2.4.1.3 "><p id="p479618307523"><a name="p479618307523"></a><a name="p479618307523"></a>当前档位一次可以申请的最大内存值，单位byte。</p>
-<div class="note" id="note3728111235815"><a name="note3728111235815"></a><a name="note3728111235815"></a><span class="notetitle"> 说明： </span><div class="notebody"><p id="p1677315238589"><a name="p1677315238589"></a><a name="p1677315238589"></a>小于total_size，max_buf_size必须保持严格递增。</p>
-</div></div>
+<p id="p678054916515"><a name="p678054916515"></a><a name="p678054916515"></a>说明：小于total_size，max_buf_size必须保持严格递增。</p>
 </td>
 </tr>
 </tbody>

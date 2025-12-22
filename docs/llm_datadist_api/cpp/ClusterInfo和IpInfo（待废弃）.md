@@ -1,6 +1,6 @@
 # ClusterInfo和IpInfo（待废弃）<a name="ZH-CN_TOPIC_0000002407742957"></a>
 
-数据类型ClusterInfo和IpInfo定义在“$\{install\_path\}/latest/include/ge/llm\_engine\_types.h“。其中$\{install\_path\}为runtime安装路径，root用户的默认路径是“/usr/local/Ascend“。具体信息如下。
+数据类型ClusterInfo和IpInfo定义在“$\{INSTALL\_DIR\}/include/ge/llm\_engine\_types.h”。$\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装的Toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/cann。具体信息如下。
 
 ```
 struct ClusterInfo {

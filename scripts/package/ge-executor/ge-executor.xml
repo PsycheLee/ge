@@ -29,6 +29,7 @@
     <block_info dependtree="false" dst_path="ge-executor" block_conf_path="ascend">
         <block name="EngineeringCommon"/>
         <block name="EngineeringFiles"/>
+        <block name="DevlibCommon"/>
         <block name="GeExecutorSo"/>
         <block name="GeExecutorInc"/>
     </block_info>

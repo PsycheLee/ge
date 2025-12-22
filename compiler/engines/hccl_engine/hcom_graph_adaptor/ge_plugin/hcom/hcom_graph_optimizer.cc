@@ -1381,23 +1381,9 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
       HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret), ret);
   hcomOpParam->dataType = dataType;
 
-  u64 count = 0;
-  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
-  CHK_PRT_RET(ret != HCCL_SUCCESS,
-              HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
-              ret);
-  hcomOpParam->count = count;
-  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
-    std::vector<int64_t> sendCnts;
-    std::vector<int64_t> sDispls;
-    std::vector<int64_t> recvCnt;
-    CHK_RET(HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCnts, sDispls, recvCnt));
-    if (!sendCnts.empty()) {
-      auto maxIt = std::max_element(sendCnts.begin(), sendCnts.end());
-      u64 maxCount = *maxIt;
-      hcomOpParam->count = maxCount;
-    }
-  }
+  CHK_PRT_RET(ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS,
+              HCCL_ERROR("[offline][compilation] get soc version failed."), HCCL_E_INTERNAL);
+  hcomOpParam->socVersion = const_cast<char *>(socVersion.c_str());
 
   int64_t hcomComm = 0;
   ret = GetCommFromOpDesc(node.GetOpDesc(), hcomComm, sGroup);
@@ -1435,6 +1421,41 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
                 HCCL_E_PARA);
   }
   hcomOpParam->rankSize = rankSize;
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER ||
+      sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
+    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
+    hcomOpParam->reduceOp = reduction;
+
+    u8 deterministic = DETERMINISTIC_DISABLE;
+    CHK_RET(GetDeterministic(deterministic));
+    hcomOpParam->geDeterministic = deterministic;
+  }
+
+  u64 count = 0;
+  const u32 deviceEight = 8;
+  ret = GetCountFromOpDesc(node.GetOpDesc(), sCollectiveType, dataType, count);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Get][OpWorkspaceMemSize]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+              ret);
+  hcomOpParam->count = count;
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
+    // reducescatterv复用HcomOpParam的All2AllDataDes字段    
+    CHK_RET(HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
+    hcomOpParam->All2AllDataDes.sendCounts = static_cast<void *>(sendCounts.data());
+    hcomOpParam->All2AllDataDes.sendDispls = static_cast<void *>(sendDispls.data());
+    hcomOpParam->All2AllDataDes.recvCounts = static_cast<void *>(recvCounts.data());
+  }
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHERV) {
+    // allgatherv复用HcomOpParam的All2AllDataDes字段
+    CHK_RET(HcomOpUtils::GetAllGatherVCountsDispl(const_cast<ge::Node &>(node), sendCounts, recvCounts, recvDispls));
+    hcomOpParam->All2AllDataDes.sendCounts = static_cast<void *>(sendCounts.data());
+    hcomOpParam->All2AllDataDes.recvCounts = static_cast<void *>(recvCounts.data());
+    hcomOpParam->All2AllDataDes.recvDispls = static_cast<void *>(recvDispls.data());
+  }
 
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLTOALLV) {
     HcclDataType sendType;
@@ -1487,21 +1508,6 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
     hcomOpParam->All2AllDataDes.recvType = recvType;
     hcomOpParam->All2AllDataDes.sendCountMatrix = static_cast<void *>(sendCountMatrix.data());
   }
-
-  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE || sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER ||
-      sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
-    HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
-    CHK_RET(HcomOpUtils::GetReduction(node.GetOpDesc(), reduction));
-    hcomOpParam->reduceOp = reduction;
-
-    u8 deterministic = DETERMINISTIC_DISABLE;
-    CHK_RET(GetDeterministic(deterministic));
-    hcomOpParam->geDeterministic = deterministic;
-  }
-
-  CHK_PRT_RET(ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS,
-              HCCL_ERROR("[offline][compilation] get soc version failed."), HCCL_E_INTERNAL);
-  hcomOpParam->socVersion = const_cast<char *>(socVersion.c_str());
 
   std::string groupListString;
   if (ge::GetThreadLocalContext().GetOption(ge::OPTION_EXEC_HCOM_GROUPLIST, groupListString) == ge::GRAPH_SUCCESS) {

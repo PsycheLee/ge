@@ -1,27 +1,40 @@
-# esb_sample_control_edge
+# 样例使用指导
 
-es构图示例，旨在帮助构图开发者快速理解控制边的概念和使用控制边进行构图
-## 1、使用方法
+## 1、功能描述
+本样例使用控制边进行构图，旨在帮助构图开发者快速理解控制边的概念和使用控制边进行构图
 
-### 1.1、准备cann包
-- 通过安装指导 [环境准备](../../../../README.md)正确安装 CANN 包
+## 2、目录结构
+```angular2html
+python/
+├── src/
+|   └── make_control_edge_graph.py // sample文件
+├── CMakeLists.txt                 // 编译脚本
+├── README.md                      // README文件
+├── run_sample.sh                  // 执行脚本
+```
+
+## 3、使用方法
+
+### 3.1、准备cann包
+- 通过安装指导 [环境准备](../../../../README.md)正确安装`toolkit`包
 - 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
 source /usr/local/Ascend/cann/set_env.sh
 ```
-### 1.2、编译和执行
+- 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
+### 3.2、编译和执行
 - 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
 
 ```bash
-$ bash run_sample.sh -t sample_and_run_python
+bash run_sample.sh -t sample_and_run_python
 ```
 该命令会：
 1. 自动生成ES接口
 2. 编译sample程序
-3. 运行图并输出计算结果
+3. 生成dump图、运行图并输出计算结果
 
 执行成功后会看到：
-```bash
+```
 [Success] sample 执行成功，pbtxt dump 已生成在当前目录。该文件以 ge_onnx_ 开头，可以在 netron 中打开显示
 ```
 #### 输出文件说明
@@ -29,33 +42,27 @@ $ bash run_sample.sh -t sample_and_run_python
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
 
-### 1.3、日志打印
+### 3.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
 ```bash
 export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
 export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
 ```
-### 1.4、图编译流程中DUMP图
+### 3.4、图编译流程中DUMP图
 可执行程序执行过程中，如果需要DUMP图来辅助定位图编译流程，可以在bash run_sample.sh之前设置如下环境变量来DUMP图到执行路径下
 ```bash
 export DUMP_GE_GRAPH=2 
 ```
-## 2、主要代码介绍
-```angular2html
-python/
-├── src/
-|   └── make_control_edge_graph.py  #sample文件
-```
 
-## 3、核心概念介绍
+## 4、核心概念介绍
 
-### 3.1、构图步骤如下：
+### 4.1、构图步骤如下：
 - 创建图构建器（用于提供构图所需的上下文、工作空间及构建相关方法）
 - 添加起始节点（起始节点指无输入依赖的节点，通常包括图的输入（如 Data 节点）和权重常量（如 Const 节点））
 - 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
 - 设置图输出（明确图的输出节点，作为计算结果的终点）
 
-### 3.2、控制边（Control Edge）
+### 4.2、控制边（Control Edge）
 **概念说明：**
 控制边用于在计算图中指定节点的执行顺序，即使这些节点之间没有数据依赖关系。控制边不传递数据，只传递控制信号，确保源节点在目标节点之前执行。
 
@@ -63,9 +70,9 @@ python/
 - ES API 提供了 `add_control_dependency()` 方法，支持在 Python中使用
 - 可以为一个目标节点添加多个源节点的控制依赖
 
-## 4、控制依赖关系示例
+## 5、控制依赖关系示例
 
-### 4.1、概述
+### 5.1、概述
 
 控制依赖（Control Dependency）用于在计算图中指定节点的执行顺序，即使这些节点之间没有数据依赖。本文档展示如何在 Python 层面表达控制依赖关系。
 
