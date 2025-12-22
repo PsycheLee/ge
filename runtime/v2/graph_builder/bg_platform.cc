@@ -41,16 +41,21 @@ std::vector<ValueHolderPtr> AppendCoreTypeToPlatform(const ge::NodePtr &node, Lo
   string vec_core_num_str;
   const auto op_desc = node->GetOpDescBarePtr();
   if (op_desc != nullptr) {
-    if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
+    const std::string *tmp_core_type = ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE);
+    if (tmp_core_type != nullptr) {
+      core_type = *tmp_core_type;
       GELOGD("Get attr: %s of node: %s is %s.", ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE.c_str(), op_desc->GetNamePtr(), core_type.c_str());
     }
-
-    if (ge::AttrUtils::GetStr(op_desc, kAiCoreNum, aicore_num_str) && !aicore_num_str.empty()) {
+    const std::string *tmp_aicore_num_str = ge::AttrUtils::GetStr(op_desc, kAiCoreNum);
+    if ((tmp_aicore_num_str != nullptr) && !tmp_aicore_num_str->empty()) {
+      aicore_num_str = *tmp_aicore_num_str;
       GELOGD("Get attr: %s of node: %s is %s.", kAiCoreNum, op_desc->GetNamePtr(), aicore_num_str.c_str());
       GE_ASSERT_SUCCESS(ge::CoreNumUtils::ParseAndValidateCoreNum(kAiCoreNum, aicore_num_str, 0, INT32_MAX, op_aicore_num));
     }
 
-    if (ge::AttrUtils::GetStr(op_desc, kVectorCoreNum, vec_core_num_str) && !vec_core_num_str.empty()) {
+    const std::string *tmp_vec_core_num_str = ge::AttrUtils::GetStr(op_desc, kVectorCoreNum);
+    if ((tmp_vec_core_num_str != nullptr) && !tmp_vec_core_num_str->empty()) {
+      vec_core_num_str = *tmp_vec_core_num_str;
       GELOGD("Get attr: %s of node: %s is %s.", kVectorCoreNum, op_desc->GetNamePtr(), vec_core_num_str.c_str());
       GE_ASSERT_SUCCESS(ge::CoreNumUtils::ParseAndValidateCoreNum(kVectorCoreNum, vec_core_num_str, 0, INT32_MAX, op_vec_core_num));
     }
