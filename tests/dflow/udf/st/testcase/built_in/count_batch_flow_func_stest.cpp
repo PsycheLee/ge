@@ -105,6 +105,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_batchsize) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_invalid_timeout_attr) {
@@ -128,6 +129,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_invalid_timeout_attr) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_timeout) {
@@ -148,6 +150,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_timeout) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_invalid_timeout) {
@@ -167,6 +170,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_invalid_timeout) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_no_slide_stride_attr) {
@@ -186,10 +190,10 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_no_slide_stride_attr) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_input_null) {
-  dlog_setlevel(0, DLOG_INFO, 1);
   int32_t in_out_num = 2;
   std::vector<uint32_t> inputs_qid(in_out_num, 0);
   std::vector<uint32_t> outputs_qid(in_out_num, 0);
@@ -242,7 +246,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_input_null) {
   }
   executor.Stop();
   executor.WaitForStop();
-  dlog_setlevel(0, DLOG_WARN, 1);
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 0, slide_stride = 0
@@ -313,6 +317,7 @@ TEST_F(CountBatchFlowFuncSTest, basic_test_only_batchSize) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 0, slide_stride = 1
@@ -386,6 +391,7 @@ TEST_F(CountBatchFlowFuncSTest, basic_test_with_slide_stride) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 0, timeout = 100, padding = true, slide_stride = 0
@@ -445,6 +451,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_batchSize) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 100, padding = false, slide_stride = 0
@@ -505,6 +512,7 @@ TEST_F(CountBatchFlowFuncSTest, timeout_test_with_no_padding) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, input_data_type_error) {
@@ -563,6 +571,7 @@ TEST_F(CountBatchFlowFuncSTest, input_data_type_error) {
 
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, input_shape_error) {
@@ -619,6 +628,7 @@ TEST_F(CountBatchFlowFuncSTest, input_shape_error) {
 
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 100, padding = true, slide_stride = 0
@@ -679,6 +689,7 @@ TEST_F(CountBatchFlowFuncSTest, timeout_test_with_padding) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 100, padding = true, slide_stride = 3
@@ -839,5 +850,6 @@ TEST_F(CountBatchFlowFuncSTest, basic_test_all) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 }  // namespace FlowFunc
