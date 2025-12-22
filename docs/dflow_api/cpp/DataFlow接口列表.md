@@ -2,7 +2,9 @@
 
 您可以在“$\{INSTALL\_DIR\}/include/flow\_graph”路径下查看对应接口的头文件。
 
-$\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装的Ascend-cann-toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/ascend-toolkit/latest。
+$\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装的Toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/cann。
+
+说明：头文件中出现的char\_t类型是char类型的别名。
 
 <a name="zh-cn_topic_0000001411352680_zh-cn_topic_0000001312720969_table6861546172820"></a>
 <table><thead align="left"><tr id="zh-cn_topic_0000001411352680_zh-cn_topic_0000001312720969_row986112467281"><th class="cellrowborder" valign="top" width="25.070000000000004%" id="mcps1.1.5.1.1"><p id="zh-cn_topic_0000001411352680_zh-cn_topic_0000001312720969_p3861046142817"><a name="zh-cn_topic_0000001411352680_zh-cn_topic_0000001312720969_p3861046142817"></a><a name="zh-cn_topic_0000001411352680_zh-cn_topic_0000001312720969_p3861046142817"></a>接口分类</p>
@@ -89,9 +91,6 @@ $\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装�
 </tr>
 </tbody>
 </table>
-
->![](public_sys-resources/icon-note.gif) **说明：** 
->头文件中出现的char\_t类型是char类型的别名。
 
 ## DataFlow构图接口<a name="section32413319013"></a>
 
