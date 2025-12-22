@@ -83,8 +83,11 @@ bool IsVarPlacedOnRdma(const NodePtr &node) {
 }
 
 bool IsVarPlacedOnHost(const NodePtr &node) {
-  std::string placement;
-  return AttrUtils::GetStr(node->GetOpDesc(), ATTR_VARIABLE_PLACEMENT, placement) && (placement == "host");
+  const std::string *placement = AttrUtils::GetStr(node->GetOpDesc(), ATTR_VARIABLE_PLACEMENT);
+  if ((placement == nullptr) || placement->empty()) {
+    return false;
+  }
+  return *placement == "host";
 }
 
 void CollectGraphVarMgrNodes(const ge::ComputeGraphPtr &graph, VarMgrNodes &var_mgr_nodes) {
@@ -730,9 +733,8 @@ Status HybridModelRtV2Executor::InitCtx() {
 }
 
 Status HybridModelRtV2Executor::LoadGuardFunc(const ge::ComputeGraphPtr &graph) {
-  std::string buffer;
-  AttrUtils::GetStr(graph, kGuardCheckSoDataResult, buffer);
-  if (buffer.empty()) {
+  const std::string *buffer = AttrUtils::GetStr(graph, kGuardCheckSoDataResult);
+  if ((buffer == nullptr) || buffer->empty()) {
     return ge::SUCCESS;
   }
   GELOGI("Start load guard check func");
@@ -741,7 +743,7 @@ Status HybridModelRtV2Executor::LoadGuardFunc(const ge::ComputeGraphPtr &graph) 
         static_cast<int32_t>(syscall(__NR_memfd_create, kGuardCheckSoName.c_str(), 0));
   }
   const auto write_count = mmWrite(guard_check_info_.guard_so_fd,
-      const_cast<char_t *>(buffer.c_str()), buffer.size());
+      const_cast<char_t *>(buffer->c_str()), buffer->size());
   GE_ASSERT_TRUE(((write_count != EN_INVALID_PARAM) && (write_count != EN_ERROR)),
       "Write data failed, errno: %lld", write_count);
   (void)lseek(static_cast<int32_t>(guard_check_info_.guard_so_fd), 0, SEEK_SET);
