@@ -380,8 +380,6 @@ struct ApiAttr {
 enum class ApiScene : int8_t {
   kDefault = 0,          // 非CV融合场景
   kCVFuseUBLoad,         // CV融合场景, load节点的输入tensor在UB上(Cube的输出)
-  kCVFuseGMLoadStore,    // CV融合场景, load/store节点输入/输出tensor在GM上
-  kCVFuseNddma,          // CV融合场景, Nddma节点
 };
  
 enum class ComputeStage : int8_t {

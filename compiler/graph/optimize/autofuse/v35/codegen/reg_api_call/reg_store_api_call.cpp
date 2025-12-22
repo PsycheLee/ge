@@ -41,7 +41,7 @@ Status StoreRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
   std::stringstream ss;
   const auto &gm = outputs[0].get();
   const auto &ub = inputs[0].get();
-  if (this->api_call_context.scene == ApiScene::kCVFuseGMLoadStore) {
+  if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
     std::string dtype_name;
     Tensor::DtypeName(gm.dtype, dtype_name);
     ss << "DataCopyPadExtend<" << dtype_name << ", AscendC::PaddingMode::Normal>(" << gm << "[offset], " << ub << ", "
