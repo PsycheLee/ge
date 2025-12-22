@@ -25,6 +25,7 @@
 #include "graph/node.h"
 #include "base/model_info.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
+#include "ascendc_ir.h"
 
 namespace att {
 class TilingScheduleConfigTable;
