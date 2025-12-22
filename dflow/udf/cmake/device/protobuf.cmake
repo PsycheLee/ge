@@ -26,12 +26,12 @@ set(PROTOBUF_CXXFLAGS "${SECURITY_COMPILE_OPT} -Wno-maybe-uninitialized -Wno-unu
 set(HOST_PROTOBUF_CXXFLAGS "${SECURITY_COMPILE_OPT} -Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2 -Dgoogle=ascend_private")
 
 if (PRODUCT_SIDE STREQUAL "device")
-  message(STATUS "Building for device side")
+  message(STATUS "[UDF protobuf] Building for device side")
   set(HOST_PROTOBUF_CXXFLAGS ${PROTOBUF_CXXFLAGS})
 endif()
 
 set(HOST_PROTOBUF_CXXFLAGS "${HOST_PROTOBUF_CXXFLAGS}")
-message(STATUS "HOST_PROTOBUF_CXXFLAGS is ${HOST_PROTOBUF_CXXFLAGS}")
+message(STATUS "[UDF protobuf] HOST_PROTOBUF_CXXFLAGS is ${HOST_PROTOBUF_CXXFLAGS}")
 
 # 使用设备端工具链生成 ascend_protobuf_static
 set(CMAKE_CXX_COMPILER_ ${TOOLCHAIN_DIR}/bin/aarch64-target-linux-gnu-g++)
@@ -42,8 +42,9 @@ set(PROTOBUF_PATH ${OPEN_SOURCE_DIR}/protobuf)
 set(ABSEIL_PATH ${OPEN_SOURCE_DIR}/abseil-cpp)
 set(PATCH_PATH ${CMAKE_CURRENT_SOURCE_DIR})
 
-if (NOT EXISTS "${PROTOBUF_PATH}/protobuf-all-25.1.tar.gz" OR NOT EXISTS "${ABSEIL_PATH}/abseil-cpp-20230802.1.tar.gz")
-  message(STATUS "protobuf-all-25.1.tar.gz not exists or abseil-cpp-20230802.1.tar.gz not exists")
+if ((NOT EXISTS "${PROTOBUF_PATH}/protobuf-all-25.1.tar.gz" AND NOT EXISTS "${PROTOBUF_PATH}/protobuf-25.1.tar.gz") OR
+      NOT EXISTS "${ABSEIL_PATH}/abseil-cpp-20230802.1.tar.gz")
+  message(STATUS "[UDF protobuf] protobuf tar.gz not exists or abseil-cpp-20230802.1.tar.gz not exists")
   set(REQ_URL "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz")
   set(ABS_REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
 
@@ -81,10 +82,15 @@ if (NOT EXISTS "${PROTOBUF_PATH}/protobuf-all-25.1.tar.gz" OR NOT EXISTS "${ABSE
 
   add_dependencies(protobuf_src protobuf_src_dl abseil_src_dl)
 else()
-  message(STATUS "protobuf-all-25.1.tar.gz exists")
+  if(EXISTS "${PROTOBUF_PATH}/protobuf-all-25.1.tar.gz")
+    set(PROTOBUF_FILE_NAME "protobuf-all-25.1.tar.gz")
+  else()
+    set(PROTOBUF_FILE_NAME "protobuf-25.1.tar.gz")
+  endif()
+  message(STATUS "[UDF protobuf] protobuf tar.gz exists: ${PROTOBUF_FILE_NAME}")
   ExternalProject_Add(protobuf_src
       DOWNLOAD_COMMAND ""
-      COMMAND tar -zxf ${OPEN_SOURCE_DIR}/protobuf/protobuf-all-25.1.tar.gz --strip-components 1 -C ${SOURCE_DIR}
+      COMMAND tar -zxf ${OPEN_SOURCE_DIR}/protobuf/${PROTOBUF_FILE_NAME} --strip-components 1 -C ${SOURCE_DIR}
       COMMAND tar -zxf ${OPEN_SOURCE_DIR}/abseil-cpp/abseil-cpp-20230802.1.tar.gz --strip-components 1 -C ${SOURCE_DIR}/third_party/abseil-cpp
       PATCH_COMMAND cd ${SOURCE_DIR} && patch -p1 < ${PATCH_PATH}/protobuf_25.1_change_version.patch && cd ${SOURCE_DIR}/third_party/abseil-cpp && patch -p1 < ${PATCH_PATH}/protobuf-hide_absl_symbols.patch
       CONFIGURE_COMMAND ""
