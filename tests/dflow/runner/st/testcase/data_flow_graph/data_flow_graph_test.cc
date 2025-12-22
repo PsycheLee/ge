@@ -11,7 +11,6 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <fstream>
-#include "rt_error_codes.h"
 #include "ge/ge_api.h"
 #include "flow_graph/data_flow.h"
 #include "graph/utils/graph_utils.h"
