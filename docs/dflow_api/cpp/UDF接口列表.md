@@ -4,7 +4,7 @@
 
 您可以在“$\{INSTALL\_DIR\}/include/flow\_func”查看对应接口的头文件。
 
-$\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装的Ascend-cann-toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/ascend-toolkit/latest。
+$\{INSTALL\_DIR\}请替换为CANN软件安装后文件存储路径。若安装的Toolkit软件包，以root安装举例，则安装后文件存储路径为：/usr/local/Ascend/cann。
 
 ## 接口分类及对应头文件<a name="section143701455184613"></a>
 
