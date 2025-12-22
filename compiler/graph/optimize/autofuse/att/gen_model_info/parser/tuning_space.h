@@ -268,6 +268,7 @@ struct TuningSpace {
   std::vector<ContainerPtr> global_containers; // 所有gm上的信息
   std::vector<SubAxisPtr> sub_axes; // 所有轴信息
   std::vector<NodeInfo> node_infos; // 所有ascir api信息
+  std::map<int64_t, Expr> workspace_size_map;
   std::vector<std::vector<SubAxis *>> block_dims; // block outer轴大小
   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
   GraphInputInfo graph_input_infos; // graph输入信息

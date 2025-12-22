@@ -29,5 +29,7 @@ class UnAlignmentStrategy : public BaseAlignmentStrategy {
   ge::Status SetAlignInfoForTailBrcNodes(AlignmentType aligned_type, ge::AscNode *node, std::set<ge::Node *> &visited_nodes,
                                    std::queue<ge::Node *> &node_queue);
 };
+
+Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load);
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V2_UN_ALIGNMENT_STRATEGY_H

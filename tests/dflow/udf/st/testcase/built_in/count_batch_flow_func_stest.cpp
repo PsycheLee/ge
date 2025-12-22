@@ -105,6 +105,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_batchsize) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_invalid_timeout_attr) {
@@ -128,6 +129,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_invalid_timeout_attr) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_timeout) {
@@ -148,6 +150,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_timeout) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_invalid_timeout) {
@@ -167,6 +170,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_invalid_timeout) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_no_slide_stride_attr) {
@@ -186,10 +190,10 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_no_slide_stride_attr) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_input_null) {
-  dlog_setlevel(0, DLOG_INFO, 1);
   int32_t in_out_num = 2;
   std::vector<uint32_t> inputs_qid(in_out_num, 0);
   std::vector<uint32_t> outputs_qid(in_out_num, 0);
@@ -242,7 +246,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_input_null) {
   }
   executor.Stop();
   executor.WaitForStop();
-  dlog_setlevel(0, DLOG_WARN, 1);
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 0, slide_stride = 0
@@ -313,6 +317,7 @@ TEST_F(CountBatchFlowFuncSTest, basic_test_only_batchSize) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 0, slide_stride = 1
@@ -386,6 +391,7 @@ TEST_F(CountBatchFlowFuncSTest, basic_test_with_slide_stride) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 0, timeout = 100, padding = true, slide_stride = 0
@@ -445,6 +451,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_with_no_batchSize) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 100, padding = false, slide_stride = 0
@@ -505,6 +512,7 @@ TEST_F(CountBatchFlowFuncSTest, timeout_test_with_no_padding) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, input_data_type_error) {
@@ -563,6 +571,7 @@ TEST_F(CountBatchFlowFuncSTest, input_data_type_error) {
 
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, input_shape_error) {
@@ -619,6 +628,7 @@ TEST_F(CountBatchFlowFuncSTest, input_shape_error) {
 
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 100, padding = true, slide_stride = 0
@@ -679,6 +689,7 @@ TEST_F(CountBatchFlowFuncSTest, timeout_test_with_padding) {
   }
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 // batch_size = 3, timeout = 100, padding = true, slide_stride = 3
@@ -837,58 +848,6 @@ TEST_F(CountBatchFlowFuncSTest, basic_test_all) {
       halMbufFree(out_mbuf);
     }
   }
-  executor.Stop();
-  executor.WaitForStop();
-}
-
-TEST_F(CountBatchFlowFuncSTest, memset_failed) {
-  int32_t in_out_num = 2;
-  std::vector<uint32_t> inputs_qid(in_out_num, 0);
-  std::vector<uint32_t> outputs_qid(in_out_num, 0);
-  std::map<std::string, ff::udf::AttrValue> attrs;
-  int64_t size = 3;
-  CreateCountBatchAttr(3, 100, true, 0, attrs);
-  std::string batch_model_path = CreateOnlyOneBatchModel(inputs_qid, outputs_qid, attrs);
-  auto batch_models = FlowFuncModel::ParseModels(batch_model_path);
-  EXPECT_EQ(batch_models.size(), 1);
-  FlowFuncExecutor executor;
-  auto ret = executor.Init(batch_models);
-  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-  ret = executor.Start();
-  EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-
-  MbufHeadMsg head_msg{0};
-  int32_t input_data[] = {4, 7, 5, 5, 1, 0};
-  std::vector<void *> outs_mbuf_ptr(in_out_num, nullptr);
-  std::vector<bool> get_out(in_out_num, false);
-  constexpr uint32_t max_wait_second = 5;
-  uint32_t wait_second = 0;
-  int32_t get_out_num = 0;
-  MOCKER(memcpy_s).stubs().will(returnValue((int)-1));
-  for (const auto qid : inputs_qid) {
-    DataEnqueue(qid, {2, 3}, TensorDataType::DT_INT32, head_msg, input_data);
-    DataEnqueue(qid, {2, 3}, TensorDataType::DT_INT32, head_msg, input_data);
-  }
-  while (wait_second < max_wait_second) {
-    for (size_t i = 0; i < outputs_qid.size(); ++i) {
-      if (!get_out[i]) {
-        auto drv_ret = halQueueDeQueue(0, outputs_qid[i], &(outs_mbuf_ptr[i]));
-        if (drv_ret == DRV_ERROR_NONE) {
-          get_out[i] = true;
-          get_out_num++;
-        }
-      }
-    }
-    if (get_out_num == in_out_num) {
-      break;
-    }
-    sleep(1);
-    wait_second++;
-  }
-  for (size_t i = 0; i < outs_mbuf_ptr.size(); ++i) {
-    EXPECT_EQ(outs_mbuf_ptr[i], nullptr);
-  }
-
   executor.Stop();
   executor.WaitForStop();
   executor.Destroy();

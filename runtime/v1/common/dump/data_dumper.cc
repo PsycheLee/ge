@@ -112,7 +112,7 @@ void DataDumper::SaveDumpInput(const std::shared_ptr<Node> &node) {
 
     for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
       for (const auto &dst_in_data_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
-        const ge::NodePtr dst_node = dst_in_data_anchor->GetOwnerNode();
+        const Node *dst_node = dst_in_data_anchor->GetOwnerNodeBarePtr();
         const auto &op_desc = dst_node->GetOpDesc();
         if (op_desc == nullptr) {
           GELOGE(PARAM_INVALID, "[Get][OpDesc] input op desc is null.");

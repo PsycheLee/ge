@@ -14,10 +14,8 @@
 #include <queue>
 #include "ascir.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "schedule_utils.h"
-#include "ascir_utils.h"
+#include "optimize/schedule_utils.h"
 #include "graph/utils/graph_utils.h"
-#include "ascir_ops_utils.h"
 #include "symbolizer/symbolic_utils.h"
 
 namespace optimize {
@@ -89,7 +87,5 @@ class BaseAlignmentStrategy {
 
 bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node);
 bool IsLoadNeedAlign(const ge::AscNodePtr &node_load);
-Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load);
-
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H

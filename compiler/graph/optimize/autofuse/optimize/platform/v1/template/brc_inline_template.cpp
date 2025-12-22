@@ -8,9 +8,6 @@
  * ===================================================================================================================*/
 
 #include "brc_inline_template.h"
-#include <algorithm>
-#include <cstddef>
-#include <numeric>
 #include <sstream>
 #include <string>
 #include <queue>

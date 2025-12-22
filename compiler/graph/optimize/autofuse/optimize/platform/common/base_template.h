@@ -11,8 +11,8 @@
 #define OPTIMIZE_PLATFORM_COMMON_BASE_TEMPLATE_H
 
 #include "ascendc_ir.h"
-#include "schedule_utils.h"
-#include "common_utils.h"
+#include "optimize/schedule_utils.h"
+#include "common/common_utils.h"
 
 namespace optimize {
 

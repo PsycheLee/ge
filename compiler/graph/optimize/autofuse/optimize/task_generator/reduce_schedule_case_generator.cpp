@@ -11,14 +11,13 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
-#include "ascir_ops_utils.h"
 #include "ascir_ops.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"
 #include "node_utils.h"
 #include "reduce_schedule_case_generator.h"
 #include "register/op_def_factory.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "graph/symbolizer/symbolic.h"
 
 namespace optimize {
@@ -355,7 +354,7 @@ Status ReducePartitionCaseGenerator::PartitionReduce(ge::AscNodePtr &src_node, a
   GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
   for (const auto &out_anchor : src_node->GetAllOutDataAnchors()) {
     GE_CHK_BOOL_EXEC(out_anchor != nullptr,
-                     REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
+                     REPORT_INNER_ERR_MSG("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
                      return ge::GRAPH_FAILED, "[Check][Param] Out data anchor is null, node:%s",
                             src_node->GetName().c_str());
     for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
@@ -402,7 +401,7 @@ Status ReducePartitionCaseGenerator::PartitionByNode(ge::AscNodePtr &src_node, g
 
   for (const auto &out_anchor : src_node->GetAllOutDataAnchors()) {
     GE_CHK_BOOL_EXEC(out_anchor != nullptr,
-                     REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
+                     REPORT_INNER_ERR_MSG("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
                      return ge::GRAPH_FAILED, "[Check][Param] Out data anchor is null, node:%s",
                             src_node->GetName().c_str());
     ge::ascir_op::Workspace workspace_pre(GetNewNodeName(src_node, dst_node, "Workspace", out_anchor->GetIdx()).c_str());
@@ -420,7 +419,7 @@ Status ReducePartitionCaseGenerator::PartitionByNode(ge::AscNodePtr &src_node, g
     for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
       GE_CHECK_NOTNULL(peer_in_anchor);
       GE_CHK_BOOL_EXEC(peer_in_anchor->GetOwnerNodeBarePtr() != nullptr,
-                       REPORT_INNER_ERROR("E18888", "Peer in node:%s is null", src_node->GetName().c_str());
+                       REPORT_INNER_ERR_MSG("E18888", "Peer in node:%s is null", src_node->GetName().c_str());
                        return ge::GRAPH_FAILED, "Peer in node:%s is null", src_node->GetName().c_str());
       if (peer_in_anchor->GetOwnerNodeBarePtr()->GetName() == dst_node->GetName()) {
         // remove src->dst
@@ -462,12 +461,12 @@ Status ReducePartitionCaseGenerator::PartitionLoad(ge::AscNodePtr &src_node, ge:
   DoCopyAscNodeTensorAttr(src_node, load_node);
   for (const auto &out_anchor : src_node->GetAllOutDataAnchors()) {
     GE_CHK_BOOL_EXEC(out_anchor != nullptr,
-                     REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
+                     REPORT_INNER_ERR_MSG("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
                      return ge::GRAPH_FAILED, "[Check][Param] Out data anchor is null, node:%s", src_node->GetName().c_str());
     for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
       GE_CHECK_NOTNULL(peer_in_anchor);
       GE_CHK_BOOL_EXEC(peer_in_anchor->GetOwnerNodeBarePtr() != nullptr,
-                       REPORT_INNER_ERROR("E18888", "Peer in node:%s is null", src_node->GetName().c_str());
+                       REPORT_INNER_ERR_MSG("E18888", "Peer in node:%s is null", src_node->GetName().c_str());
                        return ge::GRAPH_FAILED, "Peer in node:%s is null", src_node->GetName().c_str());
       if (peer_in_anchor->GetOwnerNodeBarePtr()->GetName() == dst_node->GetName()) {
         // remove load->dst
@@ -492,12 +491,12 @@ Status ReducePartitionCaseGenerator::PartitionScalar(ge::AscNodePtr &src_node, g
   DoCopyAscNodeTensorAttr(src_node, scalar_node);
   for (const auto &out_anchor : src_node->GetAllOutDataAnchors()) {
     GE_CHK_BOOL_EXEC(out_anchor != nullptr,
-                     REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
+                     REPORT_INNER_ERR_MSG("E18888", "out data anchor is null, node:%s.", src_node->GetName().c_str());
                      return ge::GRAPH_FAILED, "[Check][Param] Out data anchor is null, node:%s", src_node->GetName().c_str());
     for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
       GE_CHECK_NOTNULL(peer_in_anchor);
       GE_CHK_BOOL_EXEC(peer_in_anchor->GetOwnerNodeBarePtr() != nullptr,
-                       REPORT_INNER_ERROR("E18888", "Peer in node:%s is null", src_node->GetName().c_str());
+                       REPORT_INNER_ERR_MSG("E18888", "Peer in node:%s is null", src_node->GetName().c_str());
                        return ge::GRAPH_FAILED, "Peer in node:%s is null", src_node->GetName().c_str());
       if (peer_in_anchor->GetOwnerNodeBarePtr()->GetName() == dst_node->GetName()) {
         // remove src->dst

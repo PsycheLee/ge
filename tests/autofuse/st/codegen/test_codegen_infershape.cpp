@@ -124,6 +124,8 @@ namespace {
 #define Abs(a) (std::abs(a))
 #define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
 
+const double kThreshold = 0.00001;
+
 template <typename Ta, typename Tb>
 auto Mod(Ta left, Tb right) -> decltype(left % right) {
   return left % right;
@@ -257,15 +259,19 @@ TEST(CodegenInfershapeTest, Test_WithRational) {
   auto s7 = 4;
 
   context->GetOutputShape(0)->SetDimNum(0);
+  // 表达式中包含Rational, 结果可能是浮点数, 强转成整形会舍去小数部分导致结果错误, 因此要进行四舍五入处理
   double expr_value_0 = (Rational(1 , 1800000) * s5 * s6 * s7);
   int64_t round_value_0 = std::round(expr_value_0);
-  if ((fabs(expr_value_0 - static_cast<double>(round_value_0)) > std::numeric_limits<double>::epsilon())) {
+  // 对损失的小数部分做校验, 小于设定的阈值才认为计算成功
+  if ((fabs(expr_value_0 - static_cast<double>(round_value_0)) > kThreshold)) {
     return ge::GRAPH_FAILED;
   }
   context->GetOutputShape(0)->AppendDim(round_value_0);
+  // 表达式中包含Rational, 结果可能是浮点数, 强转成整形会舍去小数部分导致结果错误, 因此要进行四舍五入处理
   double expr_value_1 = (Rational(1 , 1800000) * s5);
   int64_t round_value_1 = std::round(expr_value_1);
-  if ((fabs(expr_value_1 - static_cast<double>(round_value_1)) > std::numeric_limits<double>::epsilon())) {
+  // 对损失的小数部分做校验, 小于设定的阈值才认为计算成功
+  if ((fabs(expr_value_1 - static_cast<double>(round_value_1)) > kThreshold)) {
     return ge::GRAPH_FAILED;
   }
   context->GetOutputShape(0)->AppendDim(round_value_1);

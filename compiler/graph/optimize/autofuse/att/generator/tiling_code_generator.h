@@ -32,6 +32,13 @@ struct GenTilingParams {
   std::unordered_map<std::string, std::string> cache_reuse_info;
 };
 
+struct GenTilingTailExtParams {
+  ScoreFuncs score_funcs;
+  VarRelations var_relations;
+  EnableGroupParallels enable_group_parallels;
+  TensorIdSet workspace_tensor_id_set;
+};
+
 class TilingCodeGenerator {
  public:
   ge::Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
@@ -54,8 +61,7 @@ class TilingCodeGenerator {
                            const bool is_uniq_group, uint32_t cache_capacity,
                                               const EnableGroupParallels &enable_group_parallels);
   ge::Status GenTilingTail(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
-                           const ScoreFuncs &score_funcs, VarRelations var_relations,
-                           const EnableGroupParallels &enable_group_parallels);
+                           const GenTilingTailExtParams &ext_params);
 };
 }  // namespace att
 #endif

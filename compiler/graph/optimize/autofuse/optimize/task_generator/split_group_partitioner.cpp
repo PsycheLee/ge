@@ -17,7 +17,6 @@
 #include "graph/utils/graph_utils.h"
 
 #include "ascir_ops.h"
-#include "ascir/meta/ascir_ops_utils.h"
 #include "platform/platform_factory.h"
 
 namespace optimize {

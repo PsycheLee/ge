@@ -26,10 +26,10 @@ public:
     Status SaveCompiledModelToBuffer(
         const ge::GeModelPtr& ge_model,
         ge::mobile::proto::ModelDef& mobile_model_def,
-        std::vector<ge::BaseBuffer>& weights_buffer,
-        std::vector<ge::BaseBuffer>& all_compiled_targets,
+        const std::vector<ge::BaseBuffer>& weights_buffer,
+        const std::vector<ge::BaseBuffer>& all_compiled_targets,
         ge::BaseBuffer& weights_info_buffer,
-        ge::BaseBuffer& dst_buffer);
+        ge::BaseBuffer& dst_buffer) const;
 };
 
 } // namespace ge

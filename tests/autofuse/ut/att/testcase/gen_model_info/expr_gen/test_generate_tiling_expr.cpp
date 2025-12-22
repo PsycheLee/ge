@@ -83,7 +83,6 @@ TEST_F(TestGenerateTilingExpr, case4)
   Expr workspaceSize;
   GenerateTilingExpr generate_expr(tuning_space);
   EXPECT_EQ(generate_expr.GetCoreConstraint(hardware_cons), ge::SUCCESS);
-  EXPECT_NE(generate_expr.GetWorkSpaceSize(workspaceSize, hardware_cons), ge::SUCCESS);
 }
 
 TEST_F(TestGenerateTilingExpr, case5)

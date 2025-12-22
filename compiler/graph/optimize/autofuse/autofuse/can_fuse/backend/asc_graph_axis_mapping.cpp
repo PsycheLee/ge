@@ -1007,10 +1007,10 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
         }
       } else {
         //        node1                         node1                        node1
-        //         /\                            /\                            |
-        //        /  \                          /  \                           |
-        // 原图 node2 node3   -> 场景1：        node2  \             场景2：  FusedAscBackend
-        //       \    /                          \   \
+        //         /  |                          /   |                         |
+        //        /   |                         /    |                         |
+        // 原图 node2 node3   -> 场景1：        node2 |            场景2：  FusedAscBackend
+        //       |    |                         |    |
         //       concat                     FusedAscendBackend
         // 上面原图里node1的输出多引用，连接了node2和node3，此时有两种融合场景：
         // 场景1：node3和concat融合，然后node2不能和concat融合，此时需要判断node1和Fused节点是否能融合。如果node1的输出是多引用，同时Fused

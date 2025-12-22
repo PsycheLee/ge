@@ -211,7 +211,7 @@ void OpRunInfo::SetBlockDim(const uint32_t &block_dim) {
   impl_->SetBlockDim(block_dim);
 }
 
-void OpRunInfo::SetAicpuBlockDim(uint32_t block_dim) {
+void OpRunInfo::SetAicpuBlockDim(uint32_t block_dim) const {
   impl_->SetAicpuBlockDim(block_dim);
 }
 

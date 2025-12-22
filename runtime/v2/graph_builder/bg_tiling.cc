@@ -131,7 +131,8 @@ bg::ValueHolderPtr BuildAtomCompileInfo(const ge::NodePtr &node, const std::stri
   const auto space_registry_addr = global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(opp_impl_version));
   GE_ASSERT_NOTNULL(space_registry_addr);
   const auto &space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
-  const auto &platform_info = bg::AppendCoreTypeToPlatform(node, &global_data);
+  const auto platform_info = bg::AppendCoreTypeToPlatform(
+      node, &global_data)[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)];
   return bg::ValueHolder::CreateSingleDataOutput("TilingParse",
                                                  {json_holder, platform_info, node_type_holder, space_registry});
 }

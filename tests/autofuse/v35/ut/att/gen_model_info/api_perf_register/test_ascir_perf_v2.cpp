@@ -263,16 +263,10 @@ TEST_F(UTestAscirPerfV2, TestMicroApiPerfTableSize) {
   EXPECT_NE(default_ir_att_v2.GetAscendCApiPerfTable(), nullptr);
 }
 
-TEST_F(UTestAscirPerfV2, TestGetMicroApiPerf) {
-  AbsAscIrAttImplV2 default_ir_att_v2;
-  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(default_ir_att_v2.GetMicroApiPerf()), "AbsV2") == 0);
-}
-
 TEST_F(UTestAscirPerfV2, TestGetAddApiPerf) {
   AbsAscIrAttImplV2 default_ir_att_v2;
   EXPECT_NE(default_ir_att_v2.GetApiPerf(), nullptr);
   AddAscIrAttImplV2 add_ir_att_v2;
-  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(add_ir_att_v2.GetMicroApiPerf()), "AddV2") == 0);
   EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(add_ir_att_v2.GetAscendCApiPerfTable()), "AddV2") == 0);
   EXPECT_NE(add_ir_att_v2.GetApiPerf(), nullptr);
 }

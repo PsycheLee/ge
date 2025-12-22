@@ -29,6 +29,24 @@
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 
 namespace att {
+struct GenTilingTailImplExtParams {
+  std::unordered_map<std::string, std::string> cache_reuse_info = {};
+  VarRelations var_relations = {};
+  EnableGroupParallels enable_group_parallels = {};
+  TensorIdSet workspace_tensor_id_set = {};
+
+  GenTilingTailImplExtParams() = default;
+  GenTilingTailImplExtParams(
+      std::unordered_map<std::string, std::string> cache_reuse_info_,
+      VarRelations var_relations_,
+      EnableGroupParallels enable_group_parallels_,
+      TensorIdSet workspace_tensor_id_set_
+  ) : cache_reuse_info(std::move(cache_reuse_info_)),
+      var_relations(std::move(var_relations_)),
+      enable_group_parallels(std::move(enable_group_parallels_)),
+      workspace_tensor_id_set(std::move(workspace_tensor_id_set_)) {}
+};
+
 class TilingCodeGenImpl {
   // asc_graph_id->impl_graph_id->schedule_result_id->(score_func_name, score_func_impl)
   using AscGraphNamepspaceMap = std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>>;
@@ -42,9 +60,7 @@ class TilingCodeGenImpl {
   ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res,
                           const EnableGroupParallels &enable_group_parallels = {});
   ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res,
-                           const std::unordered_map<std::string, std::string>& cache_reuse_info = {},
-                           VarRelations var_relations = {},
-                           const EnableGroupParallels &enable_group_parallels = {});
+                           GenTilingTailImplExtParams ext_params = {});
   ge::Status GenTiling(std::map<std::string, std::string> &tiling_res,
                        std::unordered_map<std::string, std::string> cache_reuse_info = {},
                        uint32_t cache_capacity = 0,
@@ -87,7 +103,10 @@ class TilingCodeGenImpl {
   // 生成sche group的cache初始化部分
   void GenCacheInit();
   void GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names);
+  ge::Status GenScheduleGroupDoTiling(std::string &check_cond, const std::string &hardware_param,
+                                      const std::string &schedule_result_prefix, const bool with_tiling_ctx);
   void GenGetScheduleResultTail(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  void GenUpdateWorkspace(const size_t asc_graph_id, const size_t impl_graph_id);
   ge::Status GenGetScheduleResult(
       const size_t asc_graph_id, const size_t impl_graph_id,
       const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
@@ -124,7 +143,7 @@ class TilingCodeGenImpl {
   ge::Status GenGetTilingOptionRange();
   // 生成GetTiling的PGO接口函数
   ge::Status GenGetTilingWithOption();
-  ge::Status GenGetTilingWithCaseId(bool no_cache = false);
+  ge::Status GenGetTilingWithCaseId(bool is_tail = false);
 
   // 构造公用的check函数
   ge::Status GenPublicCheck();
@@ -237,6 +256,7 @@ class TilingCodeGenImpl {
   std::unordered_map<std::string, std::string> cache_reuse_info_{};
   VarRelations var_relations_{};
   EnableGroupParallels enable_group_parallels_{};
+  TensorIdSet workspace_tensor_id_set_{};
   uint32_t cache_capacity_{0};
   bool with_reuse_info_{false};
   std::string arrange_code_;
@@ -286,8 +306,6 @@ class TilingCodeGenImpl {
 
   // 生成硬件只占用的评估函数
   ge::Status GenHardwareCons(const ModelInfo &model_info);
-  // 生成workspace的大小回填
-  ge::Status GenGetWorkspaceSize(const ModelInfo &model_info);
   // 生成性能评估函数
   ge::Status GenEvalFunc(const ModelInfo &model_info);
   // 生成TilingSummary函数

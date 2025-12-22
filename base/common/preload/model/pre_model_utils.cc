@@ -355,7 +355,9 @@ std::vector<PreMemInfo> PreModelUtils::GetAllMemoryTypeSize(const GeModelPtr &ge
   int64_t zero_copy_size = 0;
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, default_mem_info.memory_size);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, zero_copy_size);
-  default_mem_info.memory_size -= zero_copy_size;
+  if (zero_copy_size <= default_mem_info.memory_size) {
+    default_mem_info.memory_size -= zero_copy_size;
+  }
   default_mem_info.memory_type = RT_MEMORY_HBM;
   (void)all_mem_info.emplace_back(std::move(default_mem_info));
 

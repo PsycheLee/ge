@@ -159,6 +159,7 @@ add_library(ascgen_common SHARED
 )
 
 target_include_directories(ascgen_common PUBLIC
+        ${CODE_ROOT_DIR}
         ${COMMON_DIR}
         ${CMAKE_BINARY_DIR}/ascir_builtin_ops
 )
@@ -286,6 +287,7 @@ target_link_libraries(att PRIVATE
         -lgcov
         symengine
         Boost::boost
+        optimize
         json
         aihac_ir
         aihac_symbolizer
@@ -380,7 +382,7 @@ target_include_directories(optimize PUBLIC
         ${CODE_ROOT_DIR}/autofuse
 )
 
-target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2)
+target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2 -Wall)
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(optimize PUBLIC
@@ -426,7 +428,7 @@ target_include_directories(autofuse PUBLIC
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
 )
 
-target_compile_options(autofuse PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2)
+target_compile_options(autofuse PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O0)
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(autofuse PUBLIC

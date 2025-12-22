@@ -19,7 +19,6 @@
 #include <queue>
 #include <atomic>
 #include <mutex>
-#include "common/util/error_manager/error_manager.h"
 
 #include "graph/ge_context.h"
 #include "graph/debug/ge_util.h"
@@ -45,6 +44,7 @@
 #include "utils/extern_math_util.h"
 #include "ge_dump_graph_whitelist.h"
 #include "graph/utils/readable_dump.h"
+#include "base/err_msg.h"
 
 namespace ge {
 enum class DumpGraphLevel {
@@ -1272,13 +1272,13 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::WriteProt
     const ascend_private::protobuf::Message &proto, std::ostream &o_stream) {
   auto output = ComGraphMakeUnique<google::protobuf::io::OstreamOutputStream>(&o_stream);
   if (output == nullptr) {
-    REPORT_CALL_ERROR("E18888", "create OstreamOutputStream failed.");
+    REPORT_INNER_ERR_MSG("E18888", "create OstreamOutputStream failed.");
     GELOGE(GRAPH_FAILED, "[Create][OstreamOutputStream] Output is nullptr");
     return GRAPH_FAILED;
   }
   const bool ret = google::protobuf::TextFormat::Print(proto, output.get());
   if (!ret) {
-    REPORT_CALL_ERROR("E18888", "write ostream failed.");
+    REPORT_INNER_ERR_MSG("E18888", "write ostream failed.");
     GELOGE(GRAPH_FAILED, "[Invoke][Print] Fail to write the ostream");
     return GRAPH_FAILED;
   }

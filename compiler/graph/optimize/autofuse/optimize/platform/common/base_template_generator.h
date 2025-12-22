@@ -12,7 +12,7 @@
 
 #include "ascendc_ir.h"
 #include "base_template.h"
-#include "autoschedule/autoschedule_defs.h"
+#include "optimize/autoschedule/autoschedule_defs.h"
 
 namespace optimize {
 class BaseTemplateGenerator {

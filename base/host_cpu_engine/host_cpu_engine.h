@@ -14,6 +14,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/fmk_error_codes.h"
 #include "graph/node.h"
+#include "graph/gnode.h"
 #include "graph/operator.h"
 #include "graph_metadef/register/register.h"
 

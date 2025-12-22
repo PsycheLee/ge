@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <cstring>
 #include <stack>
 
 #include "graph/utils/tensor_value_utils.h"

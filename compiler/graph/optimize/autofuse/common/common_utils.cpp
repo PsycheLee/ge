@@ -125,13 +125,12 @@ ge::Expression GetTensorSize(const ge::AscTensor &tensor) {
   if (tensor.attr.repeats.size() == 0U) {
     return ge::Symbol(0);
   }
-  ge::Expression tensor_size = ge::Symbol(1);
-  for (const auto &repeat : tensor.attr.repeats) {
-    if (repeat.IsConstExpr()) {
-      tensor_size = ge::sym::Mul(tensor_size, repeat);
-    } else {
-      auto repeat_ceiling = ge::sym::Add(repeat, ge::Symbol(1));
-      tensor_size = ge::sym::Mul(tensor_size, repeat_ceiling);
+  ge::Expression tensor_size = ge::Symbol(1); // 当stride全为0时，返回tensorSize为1
+  GE_ASSERT_TRUE(tensor.attr.repeats.size() == tensor.attr.strides.size(),
+                "Check size failed, repeats size is %u, strides size is %u.", tensor.attr.repeats.size(), tensor.attr.strides.size());
+  for (size_t i = 0; i < tensor.attr.repeats.size(); i++) {
+    if (tensor.attr.strides[i] != 0) {
+      tensor_size = ge::sym::Max(tensor_size, tensor.attr.repeats[i] * tensor.attr.strides[i]);
     }
   }
   auto dtype_size = ge::GetSizeByDataType(tensor.attr.dtype);
@@ -599,6 +598,20 @@ bool IsNodeContainsBrcInline(const ge::AscNodePtr &node) {
   return false;
 }
 
+std::vector<ascir::TensorId> GetWorkspaceTensorIdListInOneScheduleResult(const ascir::FusedScheduledResult& fused_schedule_result)
+{
+  std::vector<ascir::TensorId> tensorId;
+  for (auto workspace : fused_schedule_result.workspace_nodes) {
+    GE_ASSERT_NOTNULL(workspace, "fused schedule result workspace node is null");
+    ascir::TensorId tId = workspace->outputs[0].attr.mem.tensor_id;
+    GELOGI("Get workspace tensor id: %ld", tId);
+    auto index = std::find(tensorId.begin(), tensorId.end(), tId);
+    if (index == tensorId.end()) {
+      tensorId.emplace_back(tId);
+    }
+  }
+  return tensorId;
+}
 
 bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
   for (auto &out : node->outputs()) {
@@ -615,8 +628,8 @@ bool IsUbScalarLoad(const ge::AscNodePtr &node) {
   return (ge::ops::IsOps<ge::ascir_op::Load>(node)) && (node->outputs().size() == 1);
 }
 
-bool IsLinkToBrdcst(const ascir::NodeView &node) {
-  if (IsOps<Broadcast>(node) || node->GetType() == "Nddma") {
+bool IsLinkToBrdcst(const ascir::NodeView &node, const std::set<std::string> &brc_types) {
+  if (brc_types.find(node->GetType()) != brc_types.end()) {
     return true;
   }
   if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
@@ -629,7 +642,7 @@ bool IsLinkToBrdcst(const ascir::NodeView &node) {
     for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
       auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
       auto next_node_is_brc_inline = GetBrcInlineIndex(next_node) == peer_input->GetIdx();
-      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node)) {
+      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node, brc_types)) {
         return true;
       }
     }
@@ -802,7 +815,6 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
     for (auto &scheduled_result : scheduled_results) {
       scheduled_result.cube_type = ascir::CubeTemplateType::kDefault;
       for (auto &group : scheduled_result.schedule_groups) {
-        GE_ASSERT(group.impl_graphs.size() == 1U);
         auto new_graph_name = group.impl_graphs[0].GetName() + "_for_matmul";
         ge::AscGraph att_graph(new_graph_name.c_str());
         att_graph.CopyFrom(group.impl_graphs[0]);
@@ -813,5 +825,12 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
     }
   }
   return ge::GRAPH_SUCCESS;
+}
+
+bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type) {
+  if ((!ascgen_utils::IsCubeType(impl_graph)) && (cv_fusion_type == ascir::CubeTemplateType::kUBFuse)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace ascgen_utils

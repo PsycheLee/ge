@@ -20,6 +20,7 @@
 #include "utils/auto_fuse_config.h"
 #include "lowering/asc_lowerer/loop_common.h"
 #include "backend/backend_spec.h"
+#include "base/err_msg.h"
 
 namespace ge {
 const string CONCAT = "Concat";
@@ -127,7 +128,7 @@ Status ConcatNodeNeedCombineProcess(const NodePtr &in_ower_node, uint32_t &fusio
 void NewConcatNodeUpdateDesc(NodePtr &concat_node, NodePtr &new_concat_node,
                              std::vector<InDataAnchorPtr> &new_concat_in_data_anchors) {
   uint32_t new_node_input_index = 0;
-  for (const auto in_data_anchor : new_concat_in_data_anchors) {
+  for (const auto &in_data_anchor : new_concat_in_data_anchors) {
     auto input_anchor_idx = in_data_anchor->GetIdx();
     auto input_desc_x = in_data_anchor->GetOwnerNode()->GetOpDesc()->GetInputDesc(input_anchor_idx);
     new_concat_node->GetOpDesc()->UpdateInputDesc(new_node_input_index, input_desc_x);

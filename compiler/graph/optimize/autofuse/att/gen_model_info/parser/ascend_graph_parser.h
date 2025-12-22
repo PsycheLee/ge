@@ -76,6 +76,9 @@ private:
   // 设置遍历轴优先级和默认值
   ge::Status SetAxisPriority(const ge::AscGraph &graph);
 
+  // 解析Workspace大小
+  ge::Status ParseWorkspaceNode(const ge::AscNodePtr &ge_node);
+
   // 解析node output tensors
   ge::Status ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                                NodeInfo &node_info);
