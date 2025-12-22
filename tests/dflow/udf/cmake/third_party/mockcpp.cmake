@@ -14,10 +14,16 @@ if (POLICY CMP0135)
 endif ()
 
 unset(mockcpp_FOUND CACHE)
-unset(mockcpp_FOUND CACHE)
+unset(MOCKCPP_INCLUDE CACHE)
+unset(MOCKCPP_STATIC_LIBRARY CACHE)
 
-set(MOCKCPP_DOWNLOAD_PATH ${CMAKE_INSTALL_PREFIX}/third_party/mockcpp_src)
-set(MOCKCPP_INSTALL_PATH ${CMAKE_INSTALL_PREFIX}/third_party/mockcpp)
+set(MOCKCPP_INSTALL_PATH ${ASCEND_3RD_LIB_PATH}/mockcpp-2.7)
+set(MOCKCPP_DOWNLOAD_PATH ${MOCKCPP_INSTALL_PATH}/src)
+set(MOCKCPP_FILE "${ASCEND_3RD_LIB_PATH}/mockcpp-2.7/mockcpp-2.7.tar.gz")
+set(MOCKCPP_PATCH "${ASCEND_3RD_LIB_PATH}/mockcpp-2.7/mockcpp-2.7_py3.patch")
+if (NOT EXISTS ${MOCKCPP_PATCH})
+    set(MOCKCPP_PATCH "${CMAKE_CURRENT_LIST_DIR}/patch/mockcpp-2.7_py3.patch")
+endif ()
 
 find_path(MOCKCPP_INCLUDE
         NAMES mockcpp/mockcpp.h
@@ -48,14 +54,21 @@ find_package_handle_standard_args(mockcpp
 )
 
 if (mockcpp_FOUND)
-    message("mockcpp found in ${MOCKCPP_INSTALL_PATH}")
+    message("[mockcpp] mockcpp found in ${MOCKCPP_INSTALL_PATH}")
     set(MOCKCPP_INCLUDE_DIR ${MOCKCPP_INCLUDE} ${BOOST_INCLUDE})
     add_library(mockcpp_static STATIC IMPORTED)
     set_target_properties(mockcpp_static PROPERTIES
             INTERFACE_INCLUDE_DIRECTORIES "${MOCKCPP_INCLUDE_DIR}"
             IMPORTED_LOCATION "${MOCKCPP_STATIC_LIBRARY}")
 else ()
-    message("can not find mockcpp found in ${MOCKCPP_INSTALL_PATH}, begin to download")
+    if (EXISTS ${MOCKCPP_FILE})
+        message(STATUS "[mockcpp] find mockcpp source in ${MOCKCPP_FILE}, compile.")
+        set(REQ_URL ${MOCKCPP_FILE})
+    else ()
+        message(STATUS "[mockcpp] mockcpp source not found, download.")
+        set(REQ_URL "https://gitcode.com/cann-src-third-party/mockcpp/releases/download/v2.7-h1/mockcpp-2.7.tar.gz")
+    endif ()
+
     if (CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "aarch64")
         set(mockcpp_CXXFLAGS "-fPIC -D_GLIBCXX_USE_CXX11_ABI=0")
     else ()
@@ -65,19 +78,18 @@ else ()
     set(mockcpp_LINKER_FLAGS "")
 
     if (BOOST_INCLUDE)
-        message(STATUS "find boost include path：${BOOST_INCLUDE}")
+        message(STATUS "[mockcpp] find boost include path: ${BOOST_INCLUDE}")
     else ()
-        message(FATAL_ERROR "can not find boost include path, please install boost first!")
+        message(STATUS "[mockcpp] can not find boost include path, please install boost first!")
     endif ()
 
-    set(PATCH_FILE ${CMAKE_CURRENT_LIST_DIR}/patch/mockcpp-2.7_py3.patch)
     include(ExternalProject)
     ExternalProject_Add(mockcpp
-            URL "https://gitcode.com/cann-src-third-party/mockcpp/releases/download/v2.7-h1/mockcpp-2.7.tar.gz"
+            URL ${REQ_URL}
             URL_HASH SHA256=73ab0a8b6d1052361c2cebd85e022c0396f928d2e077bf132790ae3be766f603
-            DOWNLOAD_DIR ${MOCKCPP_DOWNLOAD_PATH}/src
-            SOURCE_DIR ${MOCKCPP_DOWNLOAD_PATH}/src
-            PATCH_COMMAND git init && git apply ${PATCH_FILE}
+            DOWNLOAD_DIR ${MOCKCPP_DOWNLOAD_PATH}
+            SOURCE_DIR ${MOCKCPP_DOWNLOAD_PATH}
+            PATCH_COMMAND git init && git apply ${MOCKCPP_PATCH}
 
             CONFIGURE_COMMAND ${CMAKE_COMMAND} -G ${CMAKE_GENERATOR}
             -DCMAKE_CXX_FLAGS=${mockcpp_CXXFLAGS}

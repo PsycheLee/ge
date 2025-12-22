@@ -1,5 +1,5 @@
 set(BOOST_NAME "boost")
-set(BOOST_PATH ${CMAKE_INSTALL_PREFIX}/third_party/boost_src)
+set(BOOST_PATH ${ASCEND_3RD_LIB_PATH}/boost/boost_src)
 
 # 默认配置的boost不存在则下载
 if (NOT EXISTS "${ASCEND_3RD_LIB_PATH}/boost/include/boost/config.hpp")
