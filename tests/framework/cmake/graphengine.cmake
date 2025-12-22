@@ -246,6 +246,7 @@ target_include_directories(metadef_graph PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${AIR_CODE_DIR}/inc/framework
     ${METADEF_DIR}/inc/external/exe_graph
+    ${AIR_CODE_DIR}/dflow/inc/data_flow
     )
 
 target_link_libraries(metadef_graph PUBLIC
