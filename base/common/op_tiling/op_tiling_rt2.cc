@@ -312,13 +312,14 @@ ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slic
     tensor_ptr = op_desc->MutableInputDesc(index);
     GE_CHECK_NOTNULL(tensor_ptr);
     ge::GeShape &shape = tensor_ptr->MutableShape();
-    auto &tmp_dim = slice_info_ptr->input_tensor_slice[static_cast<size_t>(thread_id)][index];
+    auto &tmp_dim = slice_info_ptr->input_tensor_slice[static_cast<size_t>(thread_id)][static_cast<size_t>(index)];
     if (tmp_dim.empty()) {
       return ge::GRAPH_FAILED;
     }
     if (thread_id == 0U) {
       (void)ori_shape.emplace_back(shape.GetDim(0));
-      auto &tail_dim = slice_info_ptr->input_tensor_slice[slice_info_ptr->slice_instance_num - 1][index];
+      auto &tail_dim = slice_info_ptr->input_tensor_slice[static_cast<size_t>(slice_info_ptr->slice_instance_num - 1)]
+                                                         [static_cast<size_t>(index)];
       if (tail_dim.empty()) {
         return ge::GRAPH_FAILED;
       }
@@ -335,7 +336,7 @@ ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slic
     if (thread_id == 0U) {
       (void)ori_shape.emplace_back(shape.GetDim(0));
     }
-    auto &tmp_dim = slice_info_ptr->output_tensor_slice[static_cast<size_t>(thread_id)][index];
+    auto &tmp_dim = slice_info_ptr->output_tensor_slice[static_cast<size_t>(thread_id)][static_cast<size_t>(index)];
     if (tmp_dim.empty()) {
       return ge::GRAPH_FAILED;
     }

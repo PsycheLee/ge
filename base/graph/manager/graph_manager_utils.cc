@@ -38,7 +38,7 @@ Status IsDigitStrings(const std::vector<std::string> &input_vec) {
   return SUCCESS;
 }
 }
-const char_t *GetRunGraphModeStr(const RunGraphMode &mode) {
+const char_t *GetRunGraphModeStr(RunGraphMode mode) {
   static constexpr const char_t *run_graph_mode_str[] = {"RunGraph", "RunGraphAsync", "RunGraphWithStreamAsync",
     "InitRunGraphMode"};
 

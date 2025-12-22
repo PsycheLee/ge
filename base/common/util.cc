@@ -110,8 +110,8 @@ bool ReadBytesFromBinaryFile(const char_t *const file_name, char_t **const buffe
   }
 
   (void)file.seekg(0, std::ios::beg);
-
-  *buffer = new (std::nothrow) char[length]();
+  
+  *buffer = new (std::nothrow) char[static_cast<size_t>(length)]();
   if (*buffer == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "new an object failed.");
     GELOGE(FAILED, "new an object failed.");
