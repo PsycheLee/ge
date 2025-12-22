@@ -68,6 +68,7 @@ target_link_libraries(autofuse_test PRIVATE
         json
         ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
+        ascendcl_stub
 )
 
 target_link_options(autofuse_test PRIVATE

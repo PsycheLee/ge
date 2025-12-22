@@ -52,6 +52,8 @@ public:
   virtual aclError aclrtResetDevice(int32_t deviceId);
   virtual aclError aclrtGetDevice(int32_t *deviceId);
   virtual aclError aclrtGetThreadLastTaskId(uint32_t *taskId);
+  virtual aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId);
+  virtual aclError aclrtDestroyContext(aclrtContext context);
   virtual aclError aclrtSetCurrentContext(aclrtContext context);
   virtual aclError aclrtGetCurrentContext(aclrtContext *context);
   virtual aclError aclrtCreateEvent(aclrtEvent *event);
@@ -83,10 +85,31 @@ public:
                           aclrtMemcpyKind kind,
                           aclrtStream stream);
   virtual aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free_size, size_t *total);
-  virtual aclError aclrtGetSocVersion(char *version, const uint32_t maxLen);
+  virtual const char* aclrtGetSocName();
   virtual aclError aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr, int64_t *value);
-  virtual aclError aclrtGetDevicePhyIdByIndex(uint32_t devIndex, uint32_t *phyId);
+  virtual aclError aclrtGetPhyDevIdByLogicDevId(const int32_t logicDevId, int32_t *const phyDevId);
+  virtual aclError aclrtMemcpyBatch(void **dsts, size_t *destMax, void **srcs, size_t *sizes, size_t numBatches,
+                                    aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexex, size_t numAttrs, size_t *failIndex);
 
+  virtual aclError aclrtSetOpWaitTimeout(uint32_t timeout);
+  virtual aclError aclrtSetOpExecuteTimeOut(uint32_t timeout);
+  virtual aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode);
+  virtual aclError aclrtDeviceGetBareTgid(int32_t *pid);
+  virtual aclError aclrtGetDeviceCount(uint32_t *count);
+  virtual aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatureType, int32_t *value);
+
+  virtual aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback);
+  virtual uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info);
+  virtual uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info);
+
+  virtual aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const userDevid);
+
+  virtual aclError aclmdlRIDestroy(aclmdlRI modelRI);
+  virtual aclError aclmdlRIBuildBegin(aclmdlRI *modelRI, uint32_t flag);
+  virtual aclError aclmdlRIBuildEnd(aclmdlRI modelRI, void *reserve);
+  virtual aclError aclmdlRIBindStream(aclmdlRI modelRI, aclrtStream stream, uint32_t flag);
+  virtual aclError aclmdlRIUnbindStream(aclmdlRI modelRI, aclrtStream stream);
+  virtual aclError aclmdlRIEndTask(aclmdlRI modelRI, aclrtStream stream);
 private:
   static std::mutex mutex_;
   static std::shared_ptr<AclRuntimeStub> instance_;
