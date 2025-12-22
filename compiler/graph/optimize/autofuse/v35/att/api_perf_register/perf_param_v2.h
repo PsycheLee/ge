@@ -19,11 +19,9 @@
 
 #include <string>
 #include "base/base_types.h"
-// TTODO V2暂时引用V1的参数依赖
 #include "api_perf_register/perf_param.h"
 
 namespace att {
-constexpr ge::char_t kAscendCApiRegKeyName[] = "V2";
 class PerfParamTableV2 : public PerfParamTable {
  public:
   PerfParamTableV2();
@@ -71,5 +69,7 @@ class TilingScheduleConfigTableV2HeavyOp : public TilingScheduleConfigTableV2 {
     return TilingScheduleConfigPriority::kHeavyOpPriority;
   }
 };
-extern const std::string kParamV2Info;}  // namespace att
+extern const std::string kParamV2Info;
+inline const std::string kNddma = "Nddma";
+}       // namespace att
 #endif  // ATT_UTIL_PARAMS_V2_H_

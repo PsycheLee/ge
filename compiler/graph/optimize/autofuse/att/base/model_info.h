@@ -234,7 +234,7 @@ struct ModelInfo {
   std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
   bool enable_group_parallel{false}; // 使能group并行
   std::vector<Expr> sizes{}; // 图原始Sizes信息
-  vector<CacheLineConfig> cache_line_config; // load/store/nddma节点的cache配置信息
+  vector<CacheLineConfig> cache_line_config; // ub->gm/gm->ub节点的cache配置信息
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 

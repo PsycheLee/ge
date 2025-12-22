@@ -15,12 +15,13 @@
 #include <iostream>
 #include "gtest/gtest.h"
 #include "graph/ascendc_ir/ascir_registry.h"
-#include "api_perf_register/v2/perf_param_v2.h"
+#include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/perf_param_v2.h"
 #include "ascir/generator/v2_ascir_att_impl.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "../../../../../ut/att/testcase/gen_model_info/api_perf_register/runtime_stub.h"
 #include "common/platform_context.h"
 #include "api_perf_register/utils/api_perf_utils.h"
+#include "graph_construct_utils.h"
 
 using namespace att;
 using namespace ge::sym;
@@ -105,7 +106,7 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev1) {
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Load", 1, 1), perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -137,7 +138,7 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev2) {
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Load", 1, 1), perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -172,11 +173,10 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
   PerfOutputInfo perf_res;
   std::vector<CacheLineConfig> config;
   perf_res.cache_line_config = &config;
-  ge::AscNodePtr node_ptr;
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Load", 1, 1), perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -211,11 +211,10 @@ TEST_F(UTestAscirPerfV2, TestStoreApiForType) {
   output_shapes[0].data_type_size = 8;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
   auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
   ASSERT_NE(store_v2, nullptr);
   auto perf = store_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Store", 1, 1), perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
   // 存在外抛
@@ -249,7 +248,7 @@ TEST_F(UTestAscirPerfV2, TestNddmaApiForType) {
   auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
   ASSERT_NE(nddma, nullptr);
   auto perf = nddma->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛

@@ -9,6 +9,7 @@
 
 #include "api_perf_utils.h"
 #include "common_utils.h"
+#include "att_utils.h"
 #include "api_perf_register/perf_param.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "api_perf_register/ascendc_api_perf.h"
@@ -183,10 +184,11 @@ void UpdateContinuousIdx(size_t idx, const std::vector<Expr> &strides, const std
   }
 }
 
-void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr> &strides,
-                       std::vector<bool> &is_continuous) {
-  GELOGD("tensor repeats is {%s}.", GetVecString(repeats).c_str());
-  GELOGD("tensor strides is {%s}.", GetVecString(strides).c_str());
+ge::Status UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr> &strides,
+                             std::vector<bool> &is_continuous) {
+  GELOGD("tensor repeats is {%s}, strides is {%s}.", GetVecString(repeats).c_str(), GetVecString(strides).c_str());
+  GE_WARN_ASSERT(repeats.size() == strides.size(), "repeats size %zu != strides size %zu", repeats.size(),
+                 strides.size());
   for (size_t i = (repeats.size() - 1UL); i >= 1UL; --i) {
     // 判断哪些轴是非连续轴
     if (strides[i] == 0) {
@@ -195,9 +197,10 @@ void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr>
     }
     UpdateContinuousIdx(i, strides, repeats, is_continuous);
   }
+  return ge::SUCCESS;
 }
 
-void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_continuous,
+void UpdateTensorDim(ge::AscNode *node, const std::vector<bool> &is_continuous,
                      const std::vector<Expr> &org_dims, TensorShapeInfo &tensor) {
   for (size_t i = 1UL; i <= (tensor.repeats.size() - 1UL); ++i) {
     Expr product = tensor.dims.back();
@@ -214,7 +217,7 @@ void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_con
       while (cur >= 1UL && tensor.strides[cur] == 0) {
         --cur;
       }
-      if (IsLoadStore(op_type)) {
+      if (AttUtils::IsLoadStoreNode(node)) {
         product = org_dims[i];
       } else {
         product = tensor.strides[cur];
@@ -232,15 +235,14 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &swap_outer_
   cur_node.gm_stride = node_info.gm_stride;
   cur_node.ub_stride = node_info.ub_stride;
   GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
+  std::string registered_key_name;
+  GE_ASSERT_SUCCESS(GetApiRegisterVerName(registered_key_name));
+  const auto perf_func = GetAscendCPerfFunc(node_info.optype + registered_key_name);
+  GE_ASSERT_NOTNULL(perf_func);
+  GE_ASSERT_SUCCESS(perf_func(cur_node, perf), "Failed to get perf for node %s", cur_node.ToString().c_str());
   if (cur_node.optype == kMoveUbToGm) {
-    ascendcperf::StorePerf(cur_node, perf);
     perf.pipe_res[PipeType::AIV_MTE3] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE3);
   } else {
-    if (node_info.optype == kMoveNddma) {
-      ascendcperf::NddmaPerf(cur_node, perf);
-    } else {
-      ascendcperf::LoadPerf(cur_node, perf);
-    }
     perf.pipe_res[PipeType::AIV_MTE2] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE2);
   }
   return ge::SUCCESS;
@@ -532,15 +534,6 @@ bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info) {
   return false;
 }
 
-inline bool IsLoadStore(const std::string &op_type) {
-  static const std::set<std::string> kOpType = {
-      kMoveGmToUb,
-      kMoveUbToGm,
-      kMoveNddma
-  };
-  return kOpType.find(op_type) != kOpType.end();
-}
-
 /** 举例:
   repeats为{z0Tb_size, z0t_size, 2, 10,};
   strides为{(20 * z0t_size, 20, 10, 1,};
@@ -555,10 +548,11 @@ inline bool IsLoadStore(const std::string &op_type) {
                                         z0t_size与z1合轴  z1与z2合轴
   reduce场景:reduce轴会断掉连续轴的合并
  **/
-ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::string &tensor_name,
+ge::Status MergeTensorContinuousDims(const ge::AscNodePtr &node, const std::string &tensor_name,
                                      TensorShapeInfo &tensor) {
   Expr axis_size;
   std::vector<Expr> org_dims; // 原始的dim
+  GE_ASSERT_NOTNULL(node);
   GE_ASSERT_TRUE(!tensor.repeats.empty());
   GE_ASSERT_TRUE(tensor.repeats.size() == tensor.strides.size());
   // 使用repeat和stride重新初始化dims
@@ -570,13 +564,13 @@ ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::stri
   }
   if (org_dims.empty()) {
     org_dims.emplace_back(ge::sym::kSymbolOne);
-  } else {
-    UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
-    if (IsLoadStore(op_type)) {
-      UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);
+  } else {  
+    (void)UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
+    if (AttUtils::IsLoadStoreNode(node.get())) {
+      (void)UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);
     }
     tensor.dims.emplace_back(org_dims[0]);
-    UpdateTensorDim(op_type, is_continuous, org_dims, tensor);
+    UpdateTensorDim(node.get(), is_continuous, org_dims, tensor);
   }
   GELOGD("Tensor[%s] shape info: merge dims:%s, org dims:%s, continuous:%s", tensor_name.c_str(),
          tensor.GetDimExpr().c_str(), GetVecString(org_dims).c_str(), ge::ToString(is_continuous).c_str());
