@@ -17,8 +17,7 @@
 #include "graph/ge_context.h"
 #include "framework/common/ge_types.h"
 #include "deploy/deployer/deployer_proxy.h"
-#include "runtime/rt.h"
-#include "rt_error_codes.h"
+#include "acl/acl.h"
 
 namespace ge {
 namespace {
