@@ -2027,7 +2027,7 @@ TEST_F(TestOptimizerV2, LoadCastTransposeCase) {
   EXPECT_EQ(impl_graphs.size(), 1);
   EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_1_0_nil_nddma");
   for (auto node: impl_graphs[0].scheduled_graph.GetAllNodes()) {
-    if (node->GetType() == att::kNddma) {
+    if (node->GetType() == "Nddma") {
       EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(16 * Ceiling((Rational(1 , 16) * z0t_size)))");
     }
     if (node->GetType() == att::kCast) {
@@ -2118,7 +2118,7 @@ TEST_F(TestOptimizerV2, LoadGEWhereTransposeCase) {
   EXPECT_EQ(impl_graphs.size(), 3);
   EXPECT_EQ(impl_graphs[0].scheduled_graph.GetName(), "gen_nddma_general_0_3_0_nil_nddma");
   for (auto node: impl_graphs[0].scheduled_graph.GetAllNodes()) {
-    if (node->GetType() == att::kNddma) {
+    if (node->GetType() == "Nddma") {
       EXPECT_EQ(att::Str(node->outputs[0].attr.vectorized_strides[0]), "(2592 * z3t_size)");
     }
     if (node->GetType() == att::kGe) {

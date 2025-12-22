@@ -19,7 +19,7 @@
 
 #include <string>
 #include <map>
-#include "api_perf_register/perf_param.h"
+#include "gen_model_info/api_perf_register/perf_param.h"
 
 namespace att {
 class PerfParamTableV1 : public PerfParamTable {

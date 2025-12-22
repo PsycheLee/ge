@@ -17,7 +17,7 @@
 #include <string>
 #include <numeric>
 #include "common/checker.h"
-#include "base/att_const_values.h"
+#include "perf_param_v2.h"
 #include "api_perf_register/ascendc_api_perf.h"
 #include "api_perf_register/api_perf_factory.h"
 namespace att {

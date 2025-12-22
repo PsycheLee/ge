@@ -882,16 +882,19 @@ ge::Status PowPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 ===========================================================================
 */
 ge::Status ErfPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  GELOGD("Erf node info is %s.", node_info.ToString().c_str());
   Expr cal_count = node_info.input_dims[kNumZero];
   Expr repeat_elm = kRptSizeFloat;
   Expr repeat_time = ge::sym::Ceiling(cal_count / repeat_elm);
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
-  GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
-  GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
+  GELOGD("Erf node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
+  GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency,
+                                                   all_vf_instruct_cost, repeat_time));
+  GE_ASSERT_SUCCESS(
+      VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   if (node_info.input_dtype[0] == kFloat16) {
     GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kCast, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   }
@@ -941,8 +944,10 @@ ge::Status TanhPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr repeat_time = ge::sym::Ceiling(cal_count / repeat_elm);
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("Tanh node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   if (node_info.input_dtype[0] == kFloat16) {
@@ -993,8 +998,10 @@ ge::Status SigmoidPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr repeat_time = ge::sym::Ceiling(cal_count / repeat_elm);
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("Sigmoid node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   if (node_info.input_dtype[0] == kFloat16) {
@@ -1037,15 +1044,16 @@ ge::Status SigmoidPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 ===========================================================================
 */
 ge::Status GeluPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  GELOGD("Gelu node info is %s.", node_info.ToString().c_str());
   Expr cal_count = node_info.input_dims[kNumZero];
   RepeatParams params = CalculateRepeatParams(node_info.input_dtype[0], cal_count);
   Expr repeat_elm = params.repeat_elm;
   Expr repeat_time = params.repeat_time;
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("Gelu node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kMul, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time * kSymThree));
@@ -1081,15 +1089,16 @@ ge::Status GeluPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 ===========================================================================
 */
 ge::Status SignPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  GELOGD("Sign node info is %s.", node_info.ToString().c_str());
   Expr cal_count = node_info.input_dims[kNumZero];
   RepeatParams params = CalculateRepeatParams(node_info.input_dtype[0], cal_count);
   Expr repeat_elm = params.repeat_elm;
   Expr repeat_time = params.repeat_time;
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("Sign node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kDuplicate, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, kSymThree));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
@@ -1131,8 +1140,10 @@ ge::Status LogicalNotPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr repeat_time = params.repeat_time;
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("LogicalNot node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kDuplicate, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, kSymTwo));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
@@ -1173,15 +1184,16 @@ ge::Status LogicalNotPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 ===========================================================================
 */
 inline ge::Status LogicalAndOrImpl(const std::string &type, const NodeDetail &node_info, PerfOutputInfo &perf) {
-  GELOGD("%s node info is %s.", type.c_str(), node_info.ToString().c_str());
   Expr cal_count = node_info.input_dims[kNumZero];
   RepeatParams params = CalculateRepeatParams(node_info.input_dtype[0], cal_count);
   Expr repeat_elm = params.repeat_elm;
   Expr repeat_time = params.repeat_time;
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("LogicalAndOrImpl node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kDuplicate, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, kSymTwo));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time * kSymTwo));
@@ -1191,14 +1203,16 @@ inline ge::Status LogicalAndOrImpl(const std::string &type, const NodeDetail &no
   } else {
     GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kMaskOr, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   }
-  if (node_info.input_dtype[0] == kFloat16 || node_info.input_dtype[0] == kBfloat16 || node_info.input_dtype[0] == kUInt16
-      || node_info.input_dtype[0] == kInt16) {
+  if (node_info.input_dtype[0] == kFloat16 || node_info.input_dtype[0] == kBfloat16 ||
+      node_info.input_dtype[0] == kUInt16 || node_info.input_dtype[0] == kInt16) {
     GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kMaskPack, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time * kSymTwo));
   } else {
     GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kMaskPack, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time * kSymFour));
   }
-  GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kSelect, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
-  GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kStore, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
+  GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kSelect, node_info.input_dtype[0], max_latency, all_vf_instruct_cost,
+                                                   repeat_time));
+  GE_ASSERT_SUCCESS(
+      VfPerfUtils::AddVfInstructPerf(kStore, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   Expr res = VfPerfUtils::GetVFHeadCost() + max_latency + all_vf_instruct_cost;
   res.Simplify();
   perf.pipe_res[PipeType::AIV_VEC] = res;
@@ -1229,15 +1243,16 @@ ge::Status LogicalAndPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 ===========================================================================
 */
 ge::Status ClipByValuePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  GELOGD("BitwiseAnd node info is %s.", node_info.ToString().c_str());
   Expr cal_count = node_info.input_dims[kNumZero];
   RepeatParams params = CalculateRepeatParams(node_info.input_dtype[0], cal_count);
   Expr repeat_elm = params.repeat_elm;
   Expr repeat_time = params.repeat_time;
   Expr max_latency = CreateExpr(0);
   Expr all_vf_instruct_cost = CreateExpr(0);
-  GELOGD("cal_count is [%s], repeat_elm is [%s], repeat_time is [%s].", ge::SymbolicUtils::ToString(cal_count).c_str(),
-         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str());
+  GELOGD("ClipByValue node[%s], cal_count is [%s], repeat_elm is [%s], repeat_time is [%s], max_latency is [%s].",
+         node_info.ToString().c_str(), ge::SymbolicUtils::ToString(cal_count).c_str(),
+         ge::SymbolicUtils::ToString(repeat_elm).c_str(), ge::SymbolicUtils::ToString(repeat_time).c_str(),
+         ge::SymbolicUtils::ToString(max_latency).c_str());
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kUpdateMask, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kLoad, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time * kSymThree));
   GE_ASSERT_SUCCESS(VfPerfUtils::AddVfInstructPerf(kMax, node_info.input_dtype[0], max_latency, all_vf_instruct_cost, repeat_time));

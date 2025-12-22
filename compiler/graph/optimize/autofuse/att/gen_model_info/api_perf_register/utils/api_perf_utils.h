@@ -39,7 +39,7 @@ ge::Status GetApiRegisterVerName(std::string &registered_key_name);
 // 判断节点是否有小block len且ub stride大于0
 bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info);
 // 合并tensor的连续dim(reduce轴和broadcast轴不会合并)
-ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::string &tensor_name,
+ge::Status MergeTensorContinuousDims(const ge::AscNodePtr &node, const std::string &tensor_name,
                                      TensorShapeInfo &tensor);
 // 指定支持的循环数，获取外派循环轴/使用的轴
 ge::Status GetOuterParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims,
