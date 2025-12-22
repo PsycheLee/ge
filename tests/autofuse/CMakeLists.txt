@@ -326,10 +326,6 @@ target_compile_options(codegen PRIVATE
 target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}
     ${CODEGEN_DIR}/api_call
-    ${CODEGEN_DIR}/reg_api_call
-    ${CODEGEN_DIR}/micro_api_call
-    ${CODEGEN_DIR}/vec_func_call
-    ${CODEGEN_DIR}/cube_api_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     ${CODE_ROOT_DIR}/common
@@ -363,7 +359,6 @@ else ()
         graph
         json
         ascendc_api_extend
-        ascendc_api_regbase_extend
         ascendc_api_cube_extend
     )
 endif ()
