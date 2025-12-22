@@ -20,7 +20,6 @@
 #include "framework/common/types.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "common/model/ge_root_model.h"
-#include "rt_error_codes.h"
 #include "graph/ge_context.h"
 #include "graph/utils/op_type_utils.h"
 #include "proto/task.pb.h"
