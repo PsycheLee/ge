@@ -38,6 +38,7 @@ if (NOT TARGET flow_graph)
             ${AIR_CODE_DIR}/inc/external
             ${AIR_CODE_DIR}/inc/graph_metadef
             ${AIR_CODE_DIR}/dflow/inc
+            ${AIR_CODE_DIR}/dflow/inc/data_flow
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/proto/data_flow_protos
             ${METADEF_DIR}/pkg_inc
@@ -62,6 +63,7 @@ if (NOT TARGET flow_graph)
             -ldl
             PUBLIC
             metadef_headers
+            acl_rt
     )
 
     target_link_libraries(flow_graph PRIVATE ascend_protobuf error_manager)
