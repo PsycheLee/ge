@@ -711,7 +711,7 @@ Status GraphManager::ModifyDataIndex(const Graph &graph, const std::map<std::str
                              " (data node size is " + std::to_string(data_size) +
                              ") when the data shape range is enabled. Current indexes size is " +
                              std::to_string(indexes.size()) + ", first index is " + std::to_string(*first_iter) +
-                             ", last index is " + std::to_string(*end_iter) + ".";
+                             ", last index is " + std::to_string(*end_iter);
         REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char *>({"reason"}),
                            std::vector<const char *>({reason.c_str()}));
         GELOGE(GRAPH_PARAM_INVALID, "[COMP][AddGraph]Input data index is invalid when data shape range enabled.");
@@ -2455,7 +2455,7 @@ Status GraphManager::ParseOption(const std::map<std::string, std::string> &optio
     option = static_cast<int32_t>(std::strtol(iter->second.c_str(), &ptr, kDecimal));
     if (ptr != nullptr && *ptr != '\0') {
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>({key.c_str(), iter->second.c_str(), " is not be int32_t type."}));
+                       std::vector<const char *>({key.c_str(), iter->second.c_str(), "It is not int32_t type."}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Key:%s, its value %s is invalid, must be int32_t type.",
              key.c_str(), iter->second.c_str());
       return GE_GRAPH_OPTIONS_INVALID;
@@ -2501,7 +2501,7 @@ Status GraphManager::ParseOption(const std::map<std::string, std::string> &optio
     if (pos == std::string::npos) {
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                        std::vector<const char *>({key.c_str(), engine_parallel.c_str(),
-                       " engine and num must be connected by :."}));
+                       "Engine and num must be connected by \":\"."}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine and num must be connected by :, "
              "while your input is %s", engine_parallel.c_str());
       return GE_GRAPH_OPTIONS_INVALID;
@@ -2549,7 +2549,7 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
     const auto readable_name = ge::GetContext().GetReadableName(key);
     REPORT_PREDEFINED_ERR_MSG(
         "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-        std::vector<const char *>({readable_name.c_str(), engine_name.c_str(), "param engine_name is repeated."}));
+        std::vector<const char *>({readable_name.c_str(), engine_name.c_str(), "Parameter engine_name is repeated."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine:%s of %s is repeated", engine_name.c_str(), key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
@@ -2561,7 +2561,7 @@ Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std
     const auto readable_name = ge::GetContext().GetReadableName(key);
     REPORT_PREDEFINED_ERR_MSG(
         "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-        std::vector<const char *>({readable_name.c_str(), "parallel num", "param parallel num is empty."}));
+        std::vector<const char *>({readable_name.c_str(), "parallel num", "Parameter parallel num is empty."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num of %s is empty", key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
@@ -2569,7 +2569,7 @@ Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std
     if (!isdigit(c)) {
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                          std::vector<const char *>({key.c_str(), parallel_num.c_str(),
-                         " param parallel num is not digit."}));
+                         "Parameter parallel num is not a digit."}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Option:%s, param parallel num:%s is not digit, check invalid",
              key.c_str(), parallel_num.c_str());
       return GE_GRAPH_OPTIONS_INVALID;
@@ -2580,7 +2580,7 @@ Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std
   if (num < 1) {
     REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                        std::vector<const char *>({key.c_str(), parallel_num.c_str(),
-                       " param parallel num < 1."}));
+                       "Parameter parallel num cannot be smaller than 1."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num:%s of %s must bigger than 0",
            parallel_num.c_str(), key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;

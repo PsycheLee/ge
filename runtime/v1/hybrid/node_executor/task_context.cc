@@ -302,7 +302,7 @@ Status TaskContext::AllocateOutput(const int32_t idx,
       std::string reason = "The memory " + std::to_string(expected_size) + " required by the output " + std::to_string(idx) +
                            " of the node " + node_item_->NodeName().c_str() + "(" +
                            node_item_->NodeType().c_str() + ") is greater than the allocated memory " +
-                           std::to_string(allocated_size) + ".";
+                           std::to_string(allocated_size);
 
       REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"reason"}),
                                 std::vector<const char_t *>({reason.c_str()}));
