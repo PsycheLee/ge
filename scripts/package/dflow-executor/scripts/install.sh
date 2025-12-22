@@ -687,7 +687,7 @@ install_run() {
         new_echo "INFO" "install ${dflow_executor_install_path_param} ${dflow_executor_install_type}"
         log "INFO" "install ${dflow_executor_install_path_paramm} ${dflow_executor_install_type}"
         bash "${curpath}/run_dflow-executor_install.sh" "install" "${dflow_executor_input_install_path}" "${dflow_executor_install_type}" \
-            "${is_quiet}" "${pylocal}" "${input_setenv}" "${docker_root}" "${in_install_for_all}"
+            "${is_quiet}" "${pylocal}" "${input_setenv}" "${docker_root}" "${in_install_for_all}" "$pkg_version_dir"
         if [ $? -eq 0 ]; then
             update_version_info_version
             log "INFO" "dflow-executor package installed successfully! The new version takes effect immediately."
@@ -729,7 +729,7 @@ upgrade_run() {
         new_echo "INFO" "upgrade ${dflow_executor_install_path_param} ${dflow_executor_install_type}"
         log "INFO" "upgrade ${dflow_executor_install_path_param} ${dflow_executor_install_type}"
         bash "${curpath}/run_dflow-executor_upgrade.sh" "upgrade" "${dflow_executor_input_install_path}" "${dflow_executor_install_type}" \
-            "${is_quiet}" "${pylocal}" "${input_setenv}" "${docker_root}" "${in_install_for_all}"
+            "${is_quiet}" "${pylocal}" "${input_setenv}" "${docker_root}" "${in_install_for_all}" "$pkg_version_dir"
         if [ $? -eq 0 ]; then
             update_version_info_version
             log "INFO" "dflow-executor package upgraded successfully! The new version takes effect immediately."
@@ -779,7 +779,7 @@ uninstall_run() {
         new_echo "INFO" "uninstall ${dflow_executor_install_path_param} ${dflow_executor_install_type}"
         log "INFO" "uninstall ${dflow_executor_install_path_param} ${dflow_executor_install_type}"
         bash "$upgrade_default_dir/script/run_dflow-executor_uninstall.sh" "uninstall" "${dflow_executor_input_install_path}" "${dflow_executor_install_type}" "${is_quiet}" \
-            "${is_docker_install}" "${docker_root}" "${is_recreate_softlink}"
+            "${is_docker_install}" "${docker_root}" "${is_recreate_softlink}" "$pkg_version_dir"
         if [ $? -eq 0 ]; then
             if [ "$is_remove_info_files" = "y" ]; then
                 test -f "$upgrade_install_info" && rm -f "$upgrade_install_info"
