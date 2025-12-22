@@ -51,6 +51,7 @@ target_include_directories(npu_sched_model_loader PRIVATE
         ${TOP_DIR}/runtime/include/external
         ${TOP_DIR}/runtime/include/external/acl
         ${TOP_DIR}/runtime/include/external/acl/error_codes
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         )
 
@@ -83,6 +84,7 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         dl
         -Wl,--as-needed
         data_flow_base
+        acl_rt
         )
 
 ########################################## libmodel_deployer #################################
@@ -182,6 +184,7 @@ target_include_directories(model_deployer PRIVATE
         ${TOP_DIR}/runtime/include/external
         ${TOP_DIR}/runtime/include/external/acl
         ${TOP_DIR}/runtime/include/external/acl/error_codes
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         )
 
@@ -208,7 +211,7 @@ target_link_options(model_deployer PRIVATE
 
 target_link_libraries(model_deployer PRIVATE
         intf_pub
-        ascendcl
+        acl_rt
         msprof_headers
         cce_headers
         datagw_headers
@@ -249,6 +252,7 @@ set(DEPLOYER_DAEMON_INC_LIST
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         )
@@ -309,6 +313,8 @@ target_link_libraries(deployer_daemon PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         json
+        acl_rt
+        acl_mdl
         )
 
 ########################################## npu_executor ###############################
@@ -327,6 +333,7 @@ set(NPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
@@ -439,6 +446,7 @@ set(HOST_CPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
