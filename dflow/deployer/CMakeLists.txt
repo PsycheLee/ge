@@ -48,6 +48,7 @@ target_include_directories(npu_sched_model_loader PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         )
 
@@ -80,6 +81,7 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         dl
         -Wl,--as-needed
         data_flow_base
+        acl_rt
         )
 
 ########################################## libmodel_deployer #################################
@@ -189,6 +191,7 @@ target_include_directories(model_deployer PRIVATE
         ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         ${METADEF_DIR}/pkg_inc
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         )
 
@@ -215,7 +218,7 @@ target_link_options(model_deployer PRIVATE
 
 target_link_libraries(model_deployer PRIVATE
         intf_pub
-        ascendcl
+        acl_rt
         msprof_headers
         cce_headers
         datagw_headers
@@ -257,6 +260,7 @@ set(DEPLOYER_DAEMON_INC_LIST
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         )
@@ -314,6 +318,7 @@ target_link_libraries(deployer_daemon PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         json
+        acl_rt
         )
 
 ########################################## npu_executor ###############################
@@ -332,6 +337,7 @@ set(NPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
@@ -419,19 +425,9 @@ target_link_libraries(npu_executor_main PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         data_flow_base
+        acl_mdl 
+        acl_rt
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(npu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                acl_mdl
-                acl_rt)
-else ()
-        target_link_libraries(npu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
-
 
 ########################################## host_cpu_executor ###############################
 set(HOST_CPU_EXECUTOR_INC_LIST
@@ -441,6 +437,7 @@ set(HOST_CPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
@@ -528,19 +525,9 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         data_flow_base
+        acl_rt
+        acl_mdl
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(host_cpu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                acl_rt
-                acl_mdl
-                )
-else ()
-        target_link_libraries(host_cpu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
 install(TARGETS npu_sched_model_loader model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
