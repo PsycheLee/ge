@@ -59,6 +59,7 @@ include_directories(${AIR_CODE_DIR}/base)
 include_directories(${AIR_CODE_DIR}/compiler)
 include_directories(${AIR_CODE_DIR}/runtime/v1)
 include_directories(${AIR_CODE_DIR}/api/session)
+include_directories(${AIR_CODE_DIR}/dflow/inc/data_flow)
 include_directories(${AIR_CODE_DIR}/dflow/compiler/session)
 include_directories(${AIR_CODE_DIR}/inc)
 include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
@@ -1475,6 +1476,8 @@ add_library(ge_davinci_model STATIC ${GRAPH_DAVINCI_MODEL_SRC_FILES} ${PROTO_HDR
 
 target_include_directories(ge_davinci_model PRIVATE
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/dflow/inc
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
 )
 
 target_compile_definitions(ge_davinci_model PRIVATE

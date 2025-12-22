@@ -19,6 +19,8 @@
 #include "runtime/rt_mem_queue.h"
 #include "mmpa/mmpa_api.h"
 #include "common/data_flow/event/proxy_event_manager.h"
+#include "acl/acl.h"
+#include "common/df_chk.h"
 
 namespace ge {
 namespace {

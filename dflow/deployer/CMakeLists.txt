@@ -48,6 +48,7 @@ target_include_directories(npu_sched_model_loader PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         )
 
@@ -80,6 +81,16 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         dl
         -Wl,--as-needed
         )
+
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(npu_sched_model_loader PRIVATE
+                -Wl,--no-as-needed
+                acl_rt)
+else ()
+        target_link_libraries(npu_sched_model_loader PRIVATE
+                -Wl,--no-as-needed
+                ascendcl)
+endif ()
 
 ########################################## libmodel_deployer #################################
 set(HELPER_COMMON_SRC_LIST
@@ -193,6 +204,7 @@ target_include_directories(model_deployer PRIVATE
         ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         ${METADEF_DIR}/pkg_inc
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         )
 
@@ -248,6 +260,16 @@ target_link_libraries(model_deployer PRIVATE
         json
         )
 
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(model_deployer PRIVATE
+                -Wl,--no-as-needed
+                acl_rt)
+else ()
+        target_link_libraries(model_deployer PRIVATE
+                -Wl,--no-as-needed
+                ascendcl)
+endif ()
+
 ########################################## model_deployer_daemon ###############################
 set(DEPLOYER_DAEMON_SRC_FILE
         daemon/daemon_client_manager.cc
@@ -261,6 +283,7 @@ set(DEPLOYER_DAEMON_INC_LIST
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         )
@@ -319,6 +342,16 @@ target_link_libraries(deployer_daemon PRIVATE
         json
         )
 
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(deployer_daemon PRIVATE
+                -Wl,--no-as-needed
+                acl_rt)
+else ()
+        target_link_libraries(deployer_daemon PRIVATE
+                -Wl,--no-as-needed
+                ascendcl)
+endif ()
+
 ########################################## npu_executor ###############################
 set(EXECUTOR_COMMON_SRC_LIST
         common/config/json_parser.cc
@@ -338,6 +371,7 @@ set(NPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
@@ -447,6 +481,7 @@ set(HOST_CPU_EXECUTOR_INC_LIST
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/dflow/inc/data_flow
         .
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto

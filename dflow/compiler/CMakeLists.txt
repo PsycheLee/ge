@@ -87,6 +87,7 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}/pkg_inc
+    ${AIR_CODE_DIR}/dflow/inc/data_flow
     )
 
 target_link_options(dflow_runner PRIVATE
@@ -118,4 +119,15 @@ target_link_libraries(dflow_runner
     PUBLIC
         air_headers
 )
+
+if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
+        target_link_libraries(dflow_runner PRIVATE
+                -Wl,--no-as-needed
+                acl_rt)
+else ()
+        target_link_libraries(dflow_runner PRIVATE
+                -Wl,--no-as-needed
+                ascendcl)
+endif ()
+
 endif()
