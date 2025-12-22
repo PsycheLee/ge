@@ -435,7 +435,8 @@ TEST_F(MultiFlowFuncSTest, register_stream_input_func) {
     executor.WaitForStop();
     executor.Destroy();
   });
-
+  // wait 500us processor init
+  usleep(500);
   auto &processor = executor.func_processors_[0];
   EXPECT_EQ(processor->flow_msg_queues_.size(), 2);
   auto &input_flow_msg_queue = processor->flow_msg_queues_[0];
