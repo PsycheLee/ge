@@ -20,6 +20,7 @@ target_include_directories(df_st_stubs PRIVATE
         ${METADEF_DIR}/pkg_inc
         ${AIR_CODE_DIR}/dflow/base
         ${AIR_CODE_DIR}/dflow/base/exec_runtime
+        ${AIR_CODE_DIR}/tests
 )
 
 target_include_directories(df_st_stubs PUBLIC
