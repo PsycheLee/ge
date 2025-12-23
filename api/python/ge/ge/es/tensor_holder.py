@@ -204,10 +204,10 @@ class TensorHolder:
             RuntimeError: If neither library is available.
         """
         try:
-            return get_generated_lib(MATH_LIB_NAME)
+            return get_generated_lib()
         except RuntimeError:
             try:
-                return get_generated_lib()
+                return get_generated_lib(MATH_LIB_NAME)
             except RuntimeError as exc:
                 raise RuntimeError(
                     f"Math operators (Add/Sub/Mul/Div) not available: neither {MATH_LIB_NAME} "
