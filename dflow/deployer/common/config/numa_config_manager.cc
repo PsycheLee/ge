@@ -177,8 +177,8 @@ Status NumaConfigManager::ParseClusterInfo(const nlohmann::json &json_host,
   } catch (const nlohmann::json::exception &e) {
     GELOGE(FAILED, "[Check][Format]The format of the configuration file is wrong, %s", e.what());
     REPORT_PREDEFINED_ERR_MSG(
-        "E10032", std::vector<const char *>({"file_name", "reason", "optional_info"}),
-        std::vector<const char *>({"", "The format of the configuration file is wrong", e.what()}));
+        "E10032", std::vector<const char *>({"file_name", "reason"}),
+        std::vector<const char *>({"", e.what()}));
     return FAILED;
   }
   cluster_info.cluster_nodes.emplace_back(cluster_node);
@@ -265,8 +265,8 @@ Status NumaConfigManager::ParseNumaConfigFromResConfig(const char_t *res_config,
     json_host = nlohmann::json::parse(res_config);
   } catch (const nlohmann::json::exception &e) {
     GELOGE(FAILED, "Invalid json resource config, exception:%s", e.what());
-    REPORT_PREDEFINED_ERR_MSG("E10032", std::vector<const char *>({"file_name", "reason", "optional_info"}),
-                              std::vector<const char *>({res_config, "Invalid json resource config", e.what()}));
+    REPORT_PREDEFINED_ERR_MSG("E10032", std::vector<const char *>({"file_name", "reason"}),
+                              std::vector<const char *>({res_config, e.what()}));
     return FAILED;
   }
   GE_CHK_STATUS_RET_NOLOG(ParseNumaConfig(json_host, numa_config));

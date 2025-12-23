@@ -24,6 +24,7 @@
 #include "common/util/mem_utils.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
+#include "att_utils.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "base_types_printer.h"
 #include "common_utils.h"
@@ -429,28 +430,6 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
     }
     tensor->stride = new_stride;
   }
-  return;
-}
-
-bool AscendGraphParser::IsLoadNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kLoad) {
-    return true;
-  }
-  return false;
-}
-
-bool AscendGraphParser::IsNddmaNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kNddma) {
-    return true;
-  }
-  return false;
-}
-
-bool AscendGraphParser::IsStoreNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kStore) {
-    return true;
-  }
-  return false;
 }
 
 ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
@@ -473,7 +452,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
     auto vectorized_stride = tensor_attr.vectorized_strides[vec_cur_idx];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(vectorized_stride);
-    if (IsLoadNode(tensor) || IsStoreNode(tensor) || IsNddmaNode(tensor)) {
+    if (AttUtils::IsLoadStoreNode(tensor->owner_node)) {
       tensor->gm_stride.emplace_back(axis_stride);
     }
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id].get());
@@ -630,7 +609,7 @@ ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_nod
     GELOGD("Get node [%s] output[%zu] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
            BaseTypeUtils::DtypeToStr(data_type).c_str(), tensor->name.c_str());
 
-    tensor->owner_node = ge_node->GetName();
+    tensor->owner_node = ge_node.get();
     tensor->data_type = BaseTypeUtils::DtypeToStr(data_type);
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
     if (output_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
@@ -696,7 +675,7 @@ ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node
     GE_ASSERT_NOTNULL(tensor, "Create tensor failed.");
     tensor->name = ge_node->GetName() + kInputNamePrefix + std::to_string(in_id);
     auto data_type = ge_node->inputs[in_id].attr.dtype;
-    tensor->owner_node = ge_node->GetName();
+    tensor->owner_node = ge_node.get();
     tensor->data_type = BaseTypeUtils::DtypeToStr(data_type);
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
     GELOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,

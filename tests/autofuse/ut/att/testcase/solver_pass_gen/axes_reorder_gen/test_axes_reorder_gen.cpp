@@ -3,7 +3,7 @@
 #define private public
 #include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
 #include "gen_model_info/api_perf_register/v1/perf_param_v1.h"
-#include "gen_model_info/api_perf_register/v2/perf_param_v2.h"
+#include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/perf_param_v2.h"
 using namespace att;
 
 class TestAxesReorderSolverGen : public ::testing::Test {

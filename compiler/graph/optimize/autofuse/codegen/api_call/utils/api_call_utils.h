@@ -80,7 +80,7 @@ bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_
 bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t cur_index);
 bool IsInputOutputStrideAllZero(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
                                 int64_t cur_index);
-void GenerateLinkStoreEventCode(const Tensor& ub, const std::string& offset, std::stringstream& ss);
+void GenerateLinkStoreEventCode(const Tensor &ub, const std::string &offset_str, std::stringstream &ss);
 }  // namespace codegen
 
 #endif

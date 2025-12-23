@@ -14,25 +14,13 @@
 #include "common/ge_common/debug/log.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
-#include "../../api_call/utils/api_call_factory.h"
+#include "api_call/utils/api_call_factory.h"
 
 namespace codegen {
 using namespace std;
 using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
-
-Status MatmulApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                               const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                               std::string &result) const {
-  (void)tpipe;
-  (void)current_axis;
-  (void)inputs;
-  (void)outputs;
-  (void)result;
-  return ge::SUCCESS;
-}
 
 Status MatmulApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_ASSERT_SUCCESS(ascgen_utils::ParseMatmulAttr(node, mm_attr_data_));
@@ -82,6 +70,14 @@ Status MatmulApiCall::GenerateMacro(std::string &result) const {
   stringstream ss;
   ss << (HasRelu() ? "#define IS_ENABLE_RELU true" : "#define IS_ENABLE_RELU false") << std::endl;
   result = ss.str();
+
+  // 后面抽取专用基类, 此处先覆盖下
+  Tiler tiler;
+  TPipe t_pipe("tpipe", tiler);
+  GE_ASSERT_SUCCESS(PreProcess(t_pipe, {}, {}, result));
+  GE_ASSERT_SUCCESS(GenerateFuncDefinition(t_pipe, tiler, ss));
+  GE_ASSERT_SUCCESS(Generate(t_pipe, {}, result));
+  GE_ASSERT_SUCCESS(PostProcess(t_pipe, {}, {}, result));
   return ge::SUCCESS;
 }
 

@@ -685,7 +685,7 @@ Status TensorFlowModelParser::CheckoutInputNum(ge::OpDescPtr &op_desc, const dom
              ("input number of tensorflow[" + std::to_string(input_tensor_num) + "]").c_str(),
                                    ("The number of TensorFlow input tensors " + std::to_string(input_tensor_num) +
                                     " is inconsistent with the number of inputs " + std::to_string(factory_input_size) +
-                                    " defined by the operator.").c_str()}));
+                                    " defined by the operator").c_str()}));
     GELOGE(FAILED, "op [%s], type[%s], The input number of tensorflow[%zu] should be equal to factory size[%zu]",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_tensor_num, factory_input_size);
     return FAILED;
@@ -1698,7 +1698,7 @@ Status TensorFlowModelParser::GeStoi(const string &input_node_name, const string
     return INTERNAL_ERROR;
   } catch (...) {
     REPORT_PREDEFINED_ERR_MSG(
-        "E10015", std::vector<const char *>({"parameter", "value"}),
+        "E10014", std::vector<const char *>({"parameter", "value"}),
         std::vector<const char *>({("input_node_name(" + input_node_name + ")").c_str(), index_str.c_str()}));
     GELOGE(INTERNAL_ERROR, "stl[stoi] input_node_name[%s] indexstr[%s] is bad argument!", input_node_name.c_str(),
            index_str.c_str());

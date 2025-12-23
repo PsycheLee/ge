@@ -253,7 +253,7 @@ void ProcessTilingR(std::vector<ModelInfo> &model_info_list, const ModelInfo &mo
 void ProcessGraphOriginalSizeVar(const ge::AscGraph &graph, ModelInfo &model_info) {
   optimize::SizeVarSet var_set;
   model_info.sizes.clear();
-  optimize::AscGraphInfoComplete::AppendOriginalSizeVar(const_cast<ge::AscGraph &>(graph), var_set);
+  optimize::AscGraphInfoComplete::AppendOriginalSizeVar(graph, var_set);
   for (const auto &var : var_set) {
     model_info.sizes.emplace_back(var);
   }

@@ -36,7 +36,7 @@ Status NanoModelSaveHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_mode
     (void)REPORT_PREDEFINED_ERR_MSG(
         "E10055", std::vector<const char *>({"reason"}),
         std::vector<const char *>(
-            {"Dynamic shape is not supported when the ATC tool is used for model conversion on a nano chip."}));
+            {"Dynamic shape is not supported when the ATC tool is used for model conversion on a nano chip"}));
     GELOGE(FAILED, "[Save][Model] Unknown shape not support.");
     return PARAM_INVALID;
   }

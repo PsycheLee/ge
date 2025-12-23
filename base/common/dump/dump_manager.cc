@@ -368,7 +368,7 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
         GELOGE(PARAM_INVALID, "[Check][DumpData]Invalid, dump_data is %s", dump_config.dump_data.c_str());
         (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                                   std::vector<const ge::char_t *>({"--dump_data", dump_config.dump_data.c_str(),
-                                                                   "The value must be tensor or stats"}));
+                                                                   "The value must be tensor or stats."}));
         return PARAM_INVALID;
       }
     }

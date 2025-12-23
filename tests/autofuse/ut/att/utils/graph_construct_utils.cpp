@@ -17,7 +17,51 @@
 #include <string>
 #include <vector>
 #include "gen_model_info.h"
+
+namespace ge {
+namespace ascir {
+namespace cg {
+Status ConstructSimpleLoadStoreOp(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto abs1 = Abs("Abs", load1).TQue(Position::kPositionVecIn, 1, 2);
+      auto store1 = Store("store", abs1);
+      GE_ASSERT_SUCCESS(
+          att::GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt}, {load1, abs1, store1}, 2));
+      auto output1 = Output("output1", store1);
+    }
+  }
+  auto load_asc_node = graph.FindNode("load");
+  GE_ASSERT_NOTNULL(load_asc_node);
+  load_asc_node->inputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  auto store_asc_node = graph.FindNode("store");
+  GE_ASSERT_NOTNULL(store_asc_node);
+  store_asc_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  return ge::SUCCESS;
+}
+}
+}
+}  // namespace ge
 namespace att {
+ge::AscNodePtr GraphConstructUtils::ConstructSingleOp(const std::string &op_type, int32_t in_cnt, int32_t out_cnt) {
+  GraphBuilder graph_builder("test");
+  graph_builder.AddNode("test_node", op_type, in_cnt, out_cnt);
+  ge::AscGraph asc_graph("test");
+  GE_ASSERT_SUCCESS(ge::AscGraphUtils::ConvertComputeGraphToAscGraph(graph_builder.GetGraph(), asc_graph));
+  ge::AscNodePtr node_ptr = asc_graph.FindNode("test_node");
+  return node_ptr;
+}
+
+ge::Status GraphConstructUtils::CreateSimpleLoadStoreOp(ge::AscGraph &graph) {
+  return ge::ascir::cg::ConstructSimpleLoadStoreOp(graph);
+}
+
 void GraphConstructUtils::UpdateVectorizedStride(const std::vector<int64_t> &axis,
                                                  const std::vector<ge::Expression> &strides,
                                                  const std::vector<int64_t> &vectorized_axis,

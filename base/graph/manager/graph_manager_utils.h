@@ -127,7 +127,7 @@ enum class RunGraphMode : uint32_t {
   kRunGraphModeEnd
 };
 
-const char_t *GetRunGraphModeStr(const RunGraphMode &mode);
+const char_t *GetRunGraphModeStr(RunGraphMode mode);
 
 using InputMemoryBaseInfo = std::pair<const void *, size_t>; // <mem_base, mem_size>
 // single graph node info
@@ -160,7 +160,7 @@ class GraphNode {
   void SetBuildFlag(const bool buildFlag) { build_flag_ = buildFlag; }
   bool GetLoadFlag() const { return load_flag_; }
   RunGraphMode GetRunGraphMode() const { return run_graph_mode_; }
-  void SetRunGraphMode(const RunGraphMode &mode) { run_graph_mode_ = mode; }
+  void SetRunGraphMode(RunGraphMode mode) { run_graph_mode_ = mode; }
   // allow repeatively load graph owns same graph id
   void UpdateLoadFlag() { load_flag_ = ((load_count_ == 0U) || (load_record_ >= max_load_record_)); }
   void SetLoadFlag(const bool load_flag) { load_flag_ = load_flag; }

@@ -533,13 +533,11 @@ using namespace optiling;
 
 void PrintResult(graph_normalTilingData &tilingData) {
   std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_graph0_tiling_key();
-  std::cout << "get_tiling_key"
-            << " = " << tiling_key << std::endl;
-  std::cout << "get_at_size"
-            << " = " << tilingData.graph0_result0_g0_tiling_data.get_at_size() << std::endl;
-  std::cout << "get_rt_size"
-            << " = " << tilingData.graph0_result0_g0_tiling_data.get_rt_size() << std::endl;
+  std::cout << "get_tiling_key = " << tilingData.get_graph0_tiling_key() << std::endl;
+  std::cout << "get_at_size = " << tilingData.graph0_result0_g0_tiling_data.get_at_size() << std::endl;
+  std::cout << "get_rt_size = " << tilingData.graph0_result0_g0_tiling_data.get_rt_size() << std::endl;
+  std::cout << "get_rTb_size = " << tilingData.graph0_result0_g0_tiling_data.get_rTb_size() << std::endl;
+  std::cout << "get_block_dim = " << tilingData.graph0_result0_g0_tiling_data.get_block_dim() << std::endl;
   std::cout << "====================================================" << std::endl;
 }
 
@@ -1441,7 +1439,6 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
 }
 
 TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
-  GTEST_SKIP();
   setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=1101_R", 1);
   EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
   // 若优先切R则A为100，R为216，否则切A的话，at为16， rt为1024
