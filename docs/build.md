@@ -56,14 +56,6 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
       # 以gcc 7.5.0版本为例，其他版本请安装对应版本asan，如gcc 9.5.0需要修改为libasan6
       sudo apt-get install libasan4
      ```
-
-   - pybind11 >= 2.13.6
-
-     ```bash
-     # 如果本地存在多个python版本，请保证安装到编译使用的python中
-     pip3 install "pybind11==2.13.6"
-     ```
-
    - graph-easy（可选）
 
      用于绘制简易的ASCII流程图，在日志中输出直观的图结构。
@@ -80,11 +72,11 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt install autoconf automake libtool gperf
      ```
-   - setuptools/wheel
+   - python三方库依赖库
 
      ```bash
-     # python代码生成wheel包依赖
-     pip3 install setuptools wheel
+     # 编译依赖的python三方库在源码根目录下的requirements.txt
+     pip3 install -r requirements.txt
      ```
 
 2. **安装社区版CANN Toolkit包**

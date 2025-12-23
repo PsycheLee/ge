@@ -10,7 +10,7 @@
 │   ├── add_func_multi_control.json  用例中使用的多func的配置文件    
 │   ├── add_func.json  用例中add FunctionPp对应的配置文件  
 │   ├── add_graph.json  用例中add GraphPp对应的配置文件  
-│   ├── deploy_info.json  用例中指定节点部署位置的配置文件  
+│   ├── data_flow_deploy_info.json  用例中指定节点部署位置的配置文件
 │   └── invoke_func.json  用例中udf调用nn对应的配置文件  
 ├── node_builder.h  构造functionPp和GraphPp的公共方法  
 ├── sample_base.cpp  该样例展示了基本的DataFlow API构图，包含UDF，GraphPp和UDF执行NN推理三种类型节点的构造和执行
