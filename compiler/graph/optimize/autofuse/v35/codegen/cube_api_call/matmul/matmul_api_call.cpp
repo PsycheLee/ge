@@ -9,8 +9,10 @@
 #include "matmul_api_call.h"
 
 #include <sstream>
+#include "attr_utils.h"
 #include "ascir_ops.h"
 #include "common/ge_common/debug/log.h"
+#include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
 #include "api_call/utils/api_call_factory.h"
 
@@ -29,6 +31,16 @@ bool MatmulApiCall::HasRelu() const {
   return mm_attr_data_.has_relu != 0;
 }
 
+Status MatmulApiCall::PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                 const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                 std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)outputs;
+  (void)result;
+  return ge::SUCCESS;
+}
+
 Status MatmulApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const {
   (void)tpipe;
   (void)tiler;
@@ -36,10 +48,36 @@ Status MatmulApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &ti
   return ge::SUCCESS;
 }
 
+Status MatmulApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                  std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)outputs;
+  (void)result;
+  return ge::SUCCESS;
+}
+
+Status MatmulApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                               std::string &result) const {
+  (void)tpipe;
+  (void)current_axis;
+  (void)result;
+  return ge::SUCCESS;
+}
+
 Status MatmulApiCall::GenerateMacro(std::string &result) const {
   stringstream ss;
   ss << (HasRelu() ? "#define IS_ENABLE_RELU true" : "#define IS_ENABLE_RELU false") << std::endl;
   result = ss.str();
+
+  // 后面抽取专用基类, 此处先覆盖下
+  Tiler tiler;
+  TPipe t_pipe("tpipe", tiler);
+  GE_ASSERT_SUCCESS(PreProcess(t_pipe, {}, {}, result));
+  GE_ASSERT_SUCCESS(GenerateFuncDefinition(t_pipe, tiler, ss));
+  GE_ASSERT_SUCCESS(Generate(t_pipe, {}, result));
+  GE_ASSERT_SUCCESS(PostProcess(t_pipe, {}, {}, result));
   return ge::SUCCESS;
 }
 
