@@ -28,6 +28,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/helper/model_helper.h"
 #include "framework/common/helper/om_file_helper.h"
+#include "framework/common/ge_types.h"
 #include "graph/model.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/load/model_manager/davinci_model.h"

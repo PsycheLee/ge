@@ -22,6 +22,8 @@
 #include "utils/axis_utils.h"
 #include "utils/node_utils_ex.h"
 #include "utils/dtype_transform_utils.h"
+#include "graph/expression/const_values.h"
+#include "graph/utils/op_desc_utils.h"
 
 namespace ge {
 namespace ascir {
