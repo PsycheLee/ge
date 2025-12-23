@@ -31,12 +31,13 @@ echo "AIR_CODE_DIR=${AIR_CODE_DIR}"
 usage()
 {
   echo "Usage:"
-  echo "sh build.sh [-h] [-n] [-a] [-k] [-e] [-f] [-c] [-p] [-v] [-g] [-o] [-j[n]]"
+  echo "sh build.sh [-h] [-n] [-a] [-k] [-e] [-f] [-c] [-p] [-v] [-g] [r] [-o] [-j[n]]"
   echo ""
   echo "Options:"
   echo "    -h Print usage"
   echo "    -n Build fe ut/st"
   echo "    -f Build ffts ut/st"
+  echo "    -r Build rts ut/st"
   echo "    -a Build aicpu ut/st"
   echo "    -k Build dvpp ut/st"
   echo "    -e Build hcce ut/st"
@@ -59,6 +60,7 @@ checkopts()
   ENABLE_FFTS_LLT="off"
   ENABLE_AICPU_LLT="off"
   ENABLE_DVPP_LLT="off"
+  NABLE_RTS_LLT="off"
   ENABLE_HCCE_LLT="off"
   ENABLE_LLT_COV="off"
   PLATFORM="all"
@@ -71,7 +73,7 @@ checkopts()
   CMAKE_BUILD_TYPE="Release"
 
   # Process the options
-  while getopts 'dnfakechj:vp:guswo' opt
+  while getopts 'dnfakerchj:vp:guswo' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -98,6 +100,13 @@ checkopts()
       e)
         ENGINE_DT="on"
         ENABLE_HCCE_LLT="on"
+        ENABLE_PKG="on"
+        ENABLE_LLT_PKG="on"
+        CMAKE_BUILD_TYPE="Release"
+        ;;
+      r)
+        ENGINE_DT="on"
+        ENABLE_RTS_LLT="on"
         ENABLE_PKG="on"
         ENABLE_LLT_PKG="on"
         CMAKE_BUILD_TYPE="Release"
@@ -282,6 +291,7 @@ build_air()
         -D ENGINE_DT=${ENGINE_DT} \
         -D ENABLE_FE_LLT=${ENABLE_FE_LLT} \
         -D ENABLE_FFTS_LLT=${ENABLE_FFTS_LLT} \
+        -D ENABLE_RTS_LLT=${ENABLE_RTS_LLT} \
         -D ENABLE_AICPU_LLT=${ENABLE_AICPU_LLT} \
         -D ENABLE_DVPP_LLT=${ENABLE_DVPP_LLT} \
         -D ENABLE_HCCE_LLT=${ENABLE_HCCE_LLT} \
@@ -299,7 +309,7 @@ build_air()
         -D ENABLE_PKG=${ENABLE_PKG} \
         -D ENABLE_LLT_PKG=${ENABLE_LLT_PKG} \
         ..
-  if [ "X$ENABLE_AICPU_LLT" = "Xon" ] || [ "X$ENABLE_FE_LLT" = "Xon" ] || [ "X$ENABLE_FFTS_LLT" = "Xon" ] || [ "X$ENABLE_DVPP_LLT" = "Xon" ] || [ "X$ENABLE_HCCE_LLT" = "Xon" ];then
+  if [ "X$ENABLE_AICPU_LLT" = "Xon" ] || [ "X$ENABLE_FE_LLT" = "Xon" ] || [ "X$ENABLE_FFTS_LLT" = "Xon" ] || [ "X$ENABLE_DVPP_LLT" = "Xon" ] || [ "X$ENABLE_RTS_LLT" = "Xon" ] || [ "X$ENABLE_HCCE_LLT" = "Xon" ];then
     make ${VERBOSE} select_targets -j${THREAD_NUM}
   else
     make ${VERBOSE} select_targets -j${THREAD_NUM} && make install
@@ -449,6 +459,57 @@ run_llt_with_cov()
         lcov -c -d build/tests/engines/ffts_engine/st -o cov_ffts_st/tmp.info
         lcov -r cov_ffts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*'  -o cov_ffts_st/coverage.info
         cd "${BASEPATH}/cov_ffts_st/"
+        genhtml coverage.info
+      fi
+    fi
+  fi
+
+  echo "tt===> ready do rts ut : $ENABLE_RTS_LLT : $ENABLE_UT : $ENABLE_LLT_COV, path=${BASEPATH}"
+  if [ "X$ENABLE_RTS_LLT" = "Xon" ]
+  then
+    if [ "X$ENABLE_UT" = "Xon" ]
+    then
+      echo "---------------- Begin to run rts ut ----------------"
+      unset ASCEND_OPP_PATH
+      echo "${BASEPATH}/build/tests/engines/rts_engine/ut/"
+      cd "${BASEPATH}/build/tests/engines/rts_engine/ut/"
+      ./rts_engine_utest
+      export ASCEND_OPP_PATH=$ASCEND_CUSTOM_PATH/opp
+      echo "---------------- Finish run rts ut ------------------"
+      if [ "X$ENABLE_LLT_COV" = "Xon" ]
+      then
+        echo "---------------- Begin to generate coverage of rts ut ----------------"
+        cd "${BASEPATH}"
+        if [ -d "${BASEPATH}/cov_rts_ut/" ];then
+          rm -rf "${BASEPATH}/cov_rts_ut/"
+        fi
+        mk_dir "${BASEPATH}/cov_rts_ut/"
+        lcov -c -d ${BASEPATH}/build/tests/engines/rts_engine/ut -o ${BASEPATH}/cov_rts_ut/tmp.info
+        lcov -r ${BASEPATH}/cov_rts_ut/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' -o ${BASEPATH}/cov_rts_ut/coverage.info
+        cd "${BASEPATH}/cov_rts_ut/"
+        genhtml coverage.info
+        echo "---------------- Finish the generating coverage of rts ut ----------------"
+      fi
+    fi
+
+    if [ "X$ENABLE_ST" = "Xon" ]
+    then
+      echo "---------------- Begin to run rts st ----------------"
+      unset ASCEND_OPP_PATH
+      cd "${BASEPATH}/build/tests/engines/rts_engine/ut/"
+      ./rts_engine_utest
+      export ASCEND_OPP_PATH=$ASCEND_CUSTOM_PATH/opp
+      echo "---------------- Finish run rts st ------------------"
+      if [ "X$ENABLE_LLT_COV" = "Xon" ]
+      then
+        cd "${BASEPATH}"
+        if [ -d "${BASEPATH}/cov_rts_st/" ];then
+          rm -rf "${BASEPATH}/cov_rts_st/"
+        fi
+        mk_dir "${BASEPATH}/cov_rts_st/"
+        lcov -c -d ${BASEPATH}/build/tests/engines/rts_engine/ut -o ${BASEPATH}/cov_rts_st/tmp.info
+        lcov -r ${BASEPATH}/cov_rts_st/tmp.info '*/output/*' '*/build/opensrc/*' '*/build/proto/*' '*/third_party/*' '*/test/*' '/usr/local/*' '/usr/include/*' -o ${BASEPATH}/cov_rts_st/coverage.info
+        cd "${BASEPATH}/cov_rts_st/"
         genhtml coverage.info
       fi
     fi
@@ -681,7 +742,7 @@ main() {
   build_air || { echo "AIR build failed."; exit 1; }
   echo "---------------- AIR build finished ----------------"
 
-  if [[ "X$ENABLE_FE_LLT" = "Xoff" ]] && [[ "X$ENABLE_AICPU_LLT" = "Xoff" ]] && [[ "X$ENABLE_DVPP_LLT" = "Xoff" ]] && [[ "X$ENABLE_FFTS_LLT" = "Xoff" ]] && [[ "X$ENABLE_HCCE_LLT" = "Xoff" ]]; then
+  if [[ "X$ENABLE_FE_LLT" = "Xoff" ]] && [[ "X$ENABLE_AICPU_LLT" = "Xoff" ]] && [[ "X$ENABLE_DVPP_LLT" = "Xoff" ]]  && [[ "X$ENABLE_RTS_LLT" = "Xoff" ]] && [[ "X$ENABLE_FFTS_LLT" = "Xoff" ]] && [[ "X$ENABLE_HCCE_LLT" = "Xoff" ]]; then
     generate_package
   else
     echo "....---> beforerun_llt_with_cov"
