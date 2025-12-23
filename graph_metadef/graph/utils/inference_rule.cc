@@ -735,7 +735,10 @@ std::string InferenceRule::GetInferenceRule(const ge::OpDescPtr &op) {
     return "";
   }
   std::string rule_json;
-  (void) ge::AttrUtils::GetStr(op, ge::ATTR_NAME_INFER_RULE, rule_json);
+  const std::string *rule_json_str = ge::AttrUtils::GetStr(op, ge::ATTR_NAME_INFER_RULE);
+  if (rule_json_str != nullptr) {
+    rule_json = *rule_json_str;
+  }
   return rule_json;
 }
 

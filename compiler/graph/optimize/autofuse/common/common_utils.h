@@ -186,8 +186,8 @@ namespace ascgen_utils {
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
   bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
-  bool IsCubeGroupType(const ascir::ScheduleGroup &sche_group);
-  bool IsSatetyResultType(const ascir::ScheduledResult &sche_result);
+  bool IsCubeGroupType(const ascir::ScheduleGroup &sched_group);
+  bool IsSatetyResultType(const ascir::ScheduledResult &sched_result);
   ge::Status GetMutmulOutputTypeSize(const ascir::NodeView &node, uint32_t &length);
   ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num);
   ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result);
