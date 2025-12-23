@@ -44,6 +44,8 @@
 #include "graph/utils/attr_utils.h"
 #include "base/err_msg.h"
 #include "base/registry/op_impl_space_registry_v2.h"
+#include "runtime/dev.h"
+#include "register/core_num_utils.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -60,16 +62,11 @@ const std::string kMaxAtomicCleanTilingSize = "atomic_op_para_size";
 const std::string kMemSetAttrKey = "tbe_op_atomic_dtypes";
 const std::string kDefaultCoreType = "Aicore";
 const std::string kMemSetOpType = "MemSet";
-const std::string kSocInfo = "SoCInfo";
-const std::string kAicCntKeyIni = "ai_core_cnt";
-const std::string kCubeCntKeyIni = "cube_core_cnt";
-const std::string kAivCntKeyIni = "vector_core_cnt";
-const std::string kAicCntKeyOp = "_op_aicore_num";
-const std::string kAivCntKeyOp = "_op_vectorcore_num";
 const std::string kCompileInfoTmpName = "temp";
 const std::string kMatMulSubgraphName = "matmul_subgraph";
 const std::string kMatMulNodeType = "MatMulV3";
 const std::string kMatMulBatchMatmulNodeType = "BatchMatMulV3";
+constexpr int32_t kSocVersionLen = 50;
 
 gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
     const fe::PlatFormInfos &platform_infos, const gert::OpImplKernelRegistry::OpImplFunctions * const funcs) {
@@ -499,27 +496,6 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
   return ge::GRAPH_SUCCESS;
 }
 
-
-ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
-                     const std::string& key_op, const ge::OpDesc::OpDescPtr &op_desc) {
-  auto it = res.find(key_ini);
-  const int32_t core_num_ini = std::stoi(it->second);
-  if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
-    GELOGI("Attr: %s does not exist in op_desc", key_op.c_str());
-    return ge::GRAPH_SUCCESS;
-  }
-  auto core_num_str = ge::AttrUtils::GetStr(op_desc, key_op);
-  if (core_num_str != nullptr && !core_num_str->empty()) {
-    int32_t core_num = -1;
-    GE_CHK_STATUS_RET(ge::CheckCoreNumValidAndConvertToInt32(key_ini, *core_num_str, core_num));
-    if (core_num > 0 && core_num < core_num_ini) {
-      GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
-      res[key_ini] = *core_num_str;
-    }
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
                                  const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
                                  const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
@@ -535,16 +511,17 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
     max_size = static_cast<int64_t>(kMaxTilingDataSize);
   }
 
-  fe::PlatFormInfos tmp_info = platform_infos;
-  std::map<std::string, std::string> res;
-  (void)tmp_info.GetPlatformResWithLock("SoCInfo", res);
+  char_t soc_version[kSocVersionLen] = {0};
+  GE_CHK_RT_RET(rtGetSocVersion(soc_version, kSocVersionLen));
 
-  GELOGI("Begin to UpdateCoreCount.");
-  GE_CHK_STATUS_RET(UpdateCoreCountWithOpDesc(res, kAicCntKeyIni, kAicCntKeyOp, op_desc));
-  res[kCubeCntKeyIni] = res[kAicCntKeyIni];
-  GE_CHK_STATUS_RET(UpdateCoreCountWithOpDesc(res, kAivCntKeyIni, kAivCntKeyOp, op_desc));
+  fe::PlatformInfo platform_info;
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(soc_version, platform_info));
 
-  tmp_info.SetPlatformResWithLock(kSocInfo, res);
+  fe::PlatFormInfos platform_infos_bak = platform_infos;
+
+  // 如果配置了算子级核数，更新到副本PlatformInfos中，后续用副本，防止影响其他算子
+  bool is_op_core_num_set = false;
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdatePlatformInfosWithOpDesc(platform_info, op_desc, platform_infos_bak, is_op_core_num_set));
 
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
@@ -558,7 +535,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   const gert::KernelContextHolder tiling_context_holder =
       context_builder
           .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
-          .PlatformInfo(&tmp_info)
+          .PlatformInfo(&platform_infos_bak)
           .TilingData(tiling_data.get())
           .Deterministic(deterministic)
           .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))

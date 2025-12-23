@@ -17,7 +17,7 @@ struct TensorFloorDivInputParam {
   uint32_t out_size{0};
 };
 
-class TestApiFloorDiv :public testing::Test {
+class TestRegbaseApiFloorDiv :public testing::Test {
  protected:
   template <typename T>
   static void InvokeKernelWithTwoTensorInput(TensorFloorDivInputParam<T> &param) {
@@ -98,7 +98,7 @@ class TestApiFloorDiv :public testing::Test {
   }
 };
 
-TEST_F(TestApiFloorDiv, FloorDiv_Test) {
+TEST_F(TestRegbaseApiFloorDiv, FloorDiv_Test) {
   FloorDivTest<half>(ONE_BLK_SIZE / sizeof(half));
   FloorDivTest<half>(ONE_REPEAT_BYTE_SIZE / sizeof(half));
   FloorDivTest<half>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(half));

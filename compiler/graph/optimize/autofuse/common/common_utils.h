@@ -119,6 +119,7 @@ namespace ascgen_utils {
   ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &workspace_nodes);
   ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspace_nodes);
   ge::Expression CalcExtraTmpBufForAscGraph(const ascir::ImplGraph &graph);
+  std::vector<ascir::TensorId> GetWorkspaceTensorIdListInOneScheduleResult(const ascir::FusedScheduledResult& fused_schedule_result);
 
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
@@ -146,7 +147,7 @@ namespace ascgen_utils {
                                   const ge::AscTensor &input1, std::vector<uint8_t> &input_idx_2_brc_inline);
   bool IsSupportBlkTensorInput(const ge::AscNodePtr &next_node);
   int32_t GetBrcInlineIndex(const ge::AscNodePtr &node);
-  bool IsLinkToBrdcst(const ascir::NodeView &node);
+  bool IsLinkToBrdcst(const ascir::NodeView &node, const std::set<std::string> &brc_types);
 
   std::string FormatExpression(const std::string &expression);
   template<typename T>
@@ -190,6 +191,7 @@ namespace ascgen_utils {
   ge::Status GetMutmulOutputTypeSize(const ascir::NodeView &node, uint32_t &length);
   ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num);
   ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result);
+  bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type);
 }  // namespace ascgen_utils
 
 #endif

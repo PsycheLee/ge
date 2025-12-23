@@ -25,7 +25,7 @@ using namespace ge::ascir_op;
 ge::Status PassUtils::PruneGraph(ge::AscGraph &graph) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
-  const std::string graph_name = compute_graph->GetName();
+  const std::string &graph_name = compute_graph->GetName();
 
   std::vector<ge::NodePtr> out_nodes;
   auto all_nodes = compute_graph->GetDirectNode();

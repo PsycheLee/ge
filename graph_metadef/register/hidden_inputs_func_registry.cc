@@ -20,7 +20,7 @@ GetHiddenAddrs HiddenInputsFuncRegistry::FindHiddenInputsFunc(const HiddenInputs
   return nullptr;
 }
 
-void HiddenInputsFuncRegistry::Register(const HiddenInputsType input_type, const GetHiddenAddrs func) {
+void HiddenInputsFuncRegistry::Register(HiddenInputsType const input_type, GetHiddenAddrs const func) {
   GELOGD("Hidden input func reg, type:[%d].", static_cast<int32_t>(input_type));
   type_to_funcs_[input_type] = func;
 }

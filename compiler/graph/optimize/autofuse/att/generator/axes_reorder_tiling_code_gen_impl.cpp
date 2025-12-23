@@ -88,6 +88,8 @@ ge::Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
   tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
+  tiling_func_.AddLine("  virtual void SetWorkspaceSize(" + data_type +
+  " &tiling_data, std::unordered_map<int64_t, uint64_t> &workspace_map) {};");
   return ge::SUCCESS;
 }
 }

@@ -42,7 +42,7 @@ uint32_t GetPlatform()
 
 namespace ge {
 
-constexpr uint32_t MAGIC_NUM = 0x5B5B5B5B;
+constexpr uint32_t MAGIC_NUM = 0x5B5B5B5BU;
 
 struct CompatibleSerialV2 {
     uint32_t magic_num;
@@ -52,14 +52,14 @@ struct CompatibleSerialV2 {
     uint32_t ids[0];
 };
 
-std::size_t CompatibleInfoV2::GetSize()
+std::size_t CompatibleInfoV2::GetSize() const
 {
     return sizeof(CompatibleSerialV2);
 }
 
-ge::Status CompatibleInfoV2::GetCompatibleInfo(ge::BaseBuffer& buffer)
+ge::Status CompatibleInfoV2::GetCompatibleInfo(ge::BaseBuffer& buffer) const
 {
-    size_t size = sizeof(CompatibleSerialV2);
+    constexpr size_t size = sizeof(CompatibleSerialV2);
     GE_ASSERT_TRUE(buffer.GetSize() >= size,
         "[Mobile] buffer length = %zu, is not need = %zu", buffer.GetSize(), size);
     GE_ASSERT_NOTNULL(buffer.GetData(), "[Mobile] buffer is null.");

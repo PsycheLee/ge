@@ -10,7 +10,6 @@ file(GLOB_RECURSE ATT_ST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/st/att/*.cpp")
 file(GLOB_RECURSE ATT_UT_FILES "${CMAKE_CURRENT_SOURCE_DIR}/ut/att/*.cpp")
 
 target_sources(optimize_ut PRIVATE
-        ${OPTIMIZE_SRC_FILES}
         ${OPTIMIZE_UTEST_FILES}
 )
 
@@ -20,7 +19,6 @@ target_include_directories(optimize_ut PRIVATE
 )
 
 target_sources(optimize_st PRIVATE
-        ${OPTIMIZE_SRC_FILES}
         ${OPTIMIZE_STEST_FILES}
 )
 
@@ -30,6 +28,7 @@ target_include_directories(optimize_st PRIVATE
 )
 
 target_include_directories(test_codegen PRIVATE
+        ${CODE_ROOT_DIR}/v35/
         ${CODE_ROOT_DIR}/v35/codegen
         ${CODE_ROOT_DIR}/v35/codegen/micro_api_call
         ${CODE_ROOT_DIR}/v35/codegen/reg_api_call
@@ -66,6 +65,10 @@ target_include_directories(att_st PRIVATE
 
 target_sources(optimize PRIVATE
         ${OPTIMIZE_SRC_FILES}
+)
+
+target_include_directories(optimize PRIVATE
+        ${CODE_ROOT_DIR}/v35/optimize
 )
 
 target_sources(codegen PRIVATE

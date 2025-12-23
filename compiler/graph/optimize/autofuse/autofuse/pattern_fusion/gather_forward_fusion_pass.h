@@ -7,22 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "runtime_stub.h"
-#include "platform_context.h"
+#ifndef AUTOFUSE_GATHER_FRONT_FUSION_PASS_H
+#define AUTOFUSE_GATHER_FRONT_FUSION_PASS_H
+
+#include "graph/node.h"
 
 namespace ge {
-    class RuntimeStubV2 : public RuntimeStub {
-     public:
-      rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
-        (void)strcpy_s(version, maxLen, "Ascend910_9591");
-        return RT_ERROR_NONE;
-      }
-    };
+class GatherForwardFusionPass {
+ public:
+  graphStatus Run(const ComputeGraphPtr &graph);
+};
+}
 
-    // 公共函数：设置运行时存根
-    void SetupRuntimeStub() {
-        ge::PlatformContext::GetInstance().Reset();
-        auto stub_v2 = std::make_shared<ge::RuntimeStubV2>();
-        ge::RuntimeStub::SetInstance(stub_v2);
-    }
-}  // namespace ge
+#endif  // AUTOFUSE_GATHER_FRONT_FUSION_PASS_H

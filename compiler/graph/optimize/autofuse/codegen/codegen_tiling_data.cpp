@@ -51,13 +51,20 @@ std::string codegen::TilingData::GenGenTilingDataFieldConstValueFunc() const {
   return ss.str();
 }
 
-
 std::string codegen::TilingData::GetCommonTilingField(bool is_group,
                                                       const ascir::FusedScheduledResult& fused_schedule_result) {
   std::stringstream ss;
+  std::vector<ascir::TensorId> workspace_tensor_id = GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result);
+  std::vector<std::string> common_tiling_fileds = {"block_dim", "corenum", "ub_size", "hbm_size"};
+  for (auto tId : workspace_tensor_id) {
+    common_tiling_fileds.push_back("workspace" + std::to_string(tId));
+  }
   if (!const_mode_) {
     // 非const模式
     ss << common_tiling_filed << std::endl;
+    for (auto tId : workspace_tensor_id) {
+      ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, workspace" << std::to_string(tId) << ");" << std::endl;
+    }
     if (is_group || ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
         (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
         (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {
@@ -74,7 +81,6 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
   }
 
   // const模式
-  std::vector<std::string> common_tiling_fileds = {"block_dim", "corenum", "ub_size", "hbm_size"};
   if (is_group || ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
         (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
         (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {

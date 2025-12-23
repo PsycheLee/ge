@@ -25,24 +25,24 @@
 namespace gert {
 namespace bg {
 
-template<typename T, typename std::enable_if<std::is_fundamental<T>::value, int>::type = 0>
+template<typename T, typename std::enable_if<std::is_fundamental<T>::value, int32_t>::type = 0>
 bool AppendFundAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto val = attr.Get<T>();
   GE_ASSERT_NOTNULL(val);
   std::vector<uint8_t> runtime_attr(sizeof(*val));
   GE_ASSERT_EOK(memcpy_s(runtime_attr.data(), sizeof(*val), val, sizeof(*val)));
-  attrs.emplace_back(std::move(runtime_attr));
+  (void)attrs.emplace_back(std::move(runtime_attr));
   return true;
 }
 inline bool AppendStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto str = attr.Get<std::string>();
   GE_ASSERT_NOTNULL(str);
-  std::vector<uint8_t> runtime_attr(str->size() + 1);
-  GE_ASSERT_EOK(strcpy_s(ge::PtrToPtr<uint8_t, ge::char_t>(runtime_attr.data()), str->size() + 1, str->c_str()));
-  attrs.emplace_back(std::move(runtime_attr));
+  std::vector<uint8_t> runtime_attr(str->size() + static_cast<size_t>(1));
+  GE_ASSERT_EOK(strcpy_s(ge::PtrToPtr<uint8_t, ge::char_t>(runtime_attr.data()), str->size() + static_cast<size_t>(1), str->c_str()));
+  (void)attrs.emplace_back(std::move(runtime_attr));
   return true;
 }
-template<typename T, typename std::enable_if<std::is_fundamental<T>::value, int>::type = 0>
+template<typename T, typename std::enable_if<std::is_fundamental<T>::value, int32_t>::type = 0>
 bool AppendVectorAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto val = attr.Get<std::vector<T>>();
   GE_ASSERT_NOTNULL(val);
@@ -58,13 +58,13 @@ bool AppendVectorAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>
   auto cv = new (buf.data()) ContinuousVector();
   GE_ASSERT_NOTNULL(cv);
   cv->Init(val->size());
-  cv->SetSize(val->size());
+  (void)cv->SetSize(val->size());
 
-  size_t copy_size = val->size() * sizeof(T);
   if (!val->empty()) {
+    const size_t copy_size = val->size() * sizeof(T);
     GE_ASSERT_EOK(memcpy_s(cv->MutableData(), cv->GetCapacity() * sizeof(T), val->data(), copy_size));
   }
-  attrs.emplace_back(std::move(buf));
+  (void)attrs.emplace_back(std::move(buf));
   return true;
 }
 
@@ -73,7 +73,7 @@ inline bool AppendVectorBoolAttr(const ge::AnyValue &attr, std::vector<std::vect
   GE_ASSERT_NOTNULL(val_bool_list);
   std::vector<uint8_t> val_uint8_list;
   for (size_t i = 0U; i < val_bool_list->size(); ++i) {
-    val_uint8_list.emplace_back(static_cast<uint8_t>(val_bool_list->at(i)));
+    (void)val_uint8_list.emplace_back(static_cast<uint8_t>(val_bool_list->at(i)));
   }
   size_t total_size;
   if (ge::MulOverflow(val_uint8_list.size(), sizeof(uint8_t), total_size)) {
@@ -87,17 +87,17 @@ inline bool AppendVectorBoolAttr(const ge::AnyValue &attr, std::vector<std::vect
   auto cv = new (buf.data()) ContinuousVector();
   GE_ASSERT_NOTNULL(cv);
   cv->Init(val_uint8_list.size());
-  cv->SetSize(val_uint8_list.size());
+  (void)cv->SetSize(val_uint8_list.size());
 
-  size_t copy_size = val_uint8_list.size() * sizeof(uint8_t);
   if (!val_uint8_list.empty()) {
+    const size_t copy_size = val_uint8_list.size() * sizeof(uint8_t);
     GE_ASSERT_EOK(memcpy_s(cv->MutableData(), cv->GetCapacity() * sizeof(uint8_t), val_uint8_list.data(), copy_size));
   }
-  attrs.emplace_back(std::move(buf));
+  (void)attrs.emplace_back(std::move(buf));
   return true;
 }
 
-template<typename T, typename std::enable_if<std::is_fundamental<T>::value, int>::type = 0>
+template<typename T, typename std::enable_if<std::is_fundamental<T>::value, int32_t>::type = 0>
 bool AppendVectorVectorAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
   auto vector_vector_list = attr.Get<std::vector<std::vector<T>>>();
   GE_ASSERT_NOTNULL(vector_vector_list);
@@ -129,7 +129,7 @@ bool AppendVectorVectorAttr(const ge::AnyValue &attr, std::vector<std::vector<ui
     }
   }
 
-  attrs.emplace_back(std::move(buf));
+  (void)attrs.emplace_back(std::move(buf));
   return true;
 }
 inline bool AppendDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
@@ -137,7 +137,7 @@ inline bool AppendDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector
   GE_ASSERT_NOTNULL(val);
   std::vector<uint8_t> runtime_attr(sizeof(*val));
   GE_ASSERT_EOK(memcpy_s(runtime_attr.data(), sizeof(*val), val, sizeof(*val)));
-  attrs.emplace_back(std::move(runtime_attr));
+  (void)attrs.emplace_back(std::move(runtime_attr));
   return true;
 }
 inline bool AppendVectorDataTypeAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
@@ -153,13 +153,13 @@ inline bool AppendVectorDataTypeAttr(const ge::AnyValue &attr, std::vector<std::
   auto cv = new (buf.data()) ContinuousVector();
   GE_ASSERT_NOTNULL(cv);
   cv->Init(val->size());
-  cv->SetSize(val->size());
+  (void)cv->SetSize(val->size());
 
-  size_t copy_size = val->size() * sizeof(ge::DataType);
   if (!val->empty()) {
+    const size_t copy_size = val->size() * sizeof(ge::DataType);
     GE_ASSERT_EOK(memcpy_s(cv->MutableData(), cv->GetCapacity() * sizeof(ge::DataType), val->data(), copy_size));
   }
-  attrs.emplace_back(std::move(buf));
+  (void)attrs.emplace_back(std::move(buf));
   return true;
 }
 inline bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vector<uint8_t>> &attrs) {
@@ -168,7 +168,7 @@ inline bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vecto
 
   size_t total_str_size = 0U;
   for (size_t i = 0U; i < (*val).size(); ++i) {
-    const size_t ele_str_size = (*val)[i].size() + 1;
+    const size_t ele_str_size = (*val)[i].size() + static_cast<size_t>(1);
     if (ge::AddOverflow(total_str_size, ele_str_size, total_str_size)) {
       GELOGW("Add over flow ele str size %zu, total_str_size %zu.", ele_str_size, total_str_size);
       return false;
@@ -184,7 +184,7 @@ inline bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vecto
   auto cv = new (buf.data()) ContinuousVector();
   GE_ASSERT_NOTNULL(cv);
   cv->Init(val->size());
-  cv->SetSize(val->size());
+  (void)cv->SetSize(val->size());
   size_t offset = 0U;
   for (size_t i = 0U; i < val->size(); ++i) {
     const size_t ele_str_size = (*val)[i].size() + 1U;
@@ -192,7 +192,7 @@ inline bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vecto
                            total_str_size, (*val)[i].c_str()));
     offset += ele_str_size;
   }
-  attrs.emplace_back(std::move(buf));
+  (void)attrs.emplace_back(std::move(buf));
   return true;
 }
 
@@ -268,7 +268,7 @@ inline std::unique_ptr<uint8_t[]> CreateAttrBuffer(const std::vector<std::vector
 inline std::unique_ptr<uint8_t[]> CreateAttrBufferWithAttrs(const std::vector<ge::AnyValue> &attrs, size_t &size) {
   std::vector<std::vector<uint8_t>> runtime_attrs;
   for (auto &attr : attrs) {
-    AppendAttr(attr, runtime_attrs);
+    (void)AppendAttr(attr, runtime_attrs);
   }
   return CreateAttrBuffer(runtime_attrs, size);
 }

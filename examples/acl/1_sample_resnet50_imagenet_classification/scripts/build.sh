@@ -1,30 +1,30 @@
 #!/bin/bash
-ScriptPath="$( cd "$(dirname "$BASH_SOURCE")" ; pwd -P )"
+script_path="$( cd "$(dirname "$BASH_SOURCE")" ; pwd -P )"
 
 function build()
 {
-  UserKernel=`arch`
-  if [[ ${TargetKernel} = "x86" ]] || [[ ${TargetKernel} = "X86" ]];then
-    TargetCompiler="g++"
-    TargetKernel="x86"
+  user_kernel="$(arch)"
+  if [[ ${target_kernel} = "x86" ]] || [[ ${target_kernel} = "X86" ]];then
+    target_compiler="g++"
+    target_kernel="x86"
   else
-    if [[ ${UserKernel} == "x86_64" ]];then
-      TargetCompiler="aarch64-linux-gnu-g++"
-      TargetKernel="arm"
+    if [[ ${user_kernel} == "x86_64" ]];then
+      target_compiler="aarch64-linux-gnu-g++"
+      target_kernel="arm"
     else
-      TargetCompiler="g++"
-      TargetKernel="arm"
+      target_compiler="g++"
+      target_kernel="arm"
     fi
   fi
-  if [ -d ${ScriptPath}/../build/intermediates/host ];then
-    rm -rf ${ScriptPath}/../build/intermediates/host
+  if [ -d ${script_path}/../build/intermediates/host ];then
+    rm -rf ${script_path}/../build/intermediates/host
   fi
     
-  mkdir -p ${ScriptPath}/../build/intermediates/host
-  cd ${ScriptPath}/../build/intermediates/host
+  mkdir -p ${script_path}/../build/intermediates/host
+  cd ${script_path}/../build/intermediates/host
 
   # Start compiling
-  cmake ../../../src -DCMAKE_CXX_COMPILER=${TargetCompiler} -DCMAKE_SKIP_RPATH=TRUE
+  cmake ../../../src -DCMAKE_CXX_COMPILER=${target_compiler} -DCMAKE_SKIP_RPATH=TRUE
   if [ $? -ne 0 ];then
     echo "[ERROR] cmake error, Please check your environment!"
     return 1
@@ -37,23 +37,23 @@ function build()
   cd - > /dev/null
 }
 
-function target_kernel()
+function target_kernel_func()
 {
   declare -i CHOICE_TIMES=0
-  while [[ ${TargetKernel}"X" = "X" ]]
+  while [[ ${target_kernel}"X" = "X" ]]
   do
     # three times choice 
     [[ ${CHOICE_TIMES} -ge 3 ]] && break || ((CHOICE_TIMES++))
-    read -p "please input TargetKernel? [arm/x86]:" TargetKernel
-    if [ ${TargetKernel}"z" = "armz" ] || [ ${TargetKernel}"z" = "Armz" ] || [ ${TargetKernel}"z" = "x86z" ] || [ ${TargetKernel}"z" = "X86z" ]; then
+    read -p "please input target_kernel? [arm/x86]:" target_kernel
+    if [ ${target_kernel}"z" = "armz" ] || [ ${target_kernel}"z" = "Armz" ] || [ ${target_kernel}"z" = "x86z" ] || [ ${target_kernel}"z" = "X86z" ]; then
       echo "[INFO] input is normal, start preparation."
     else
       echo "[WARNING] The ${CHOICE_TIMES}th parameter input error!"
-      TargetKernel=""
+      target_kernel=""
     fi
   done
-  if [ ${TargetKernel}"z" = "z" ];then
-    echo "[ERROR] TargetKernel entered incorrectly three times, please input arm/x86!"
+  if [ ${target_kernel}"z" = "z" ];then
+    echo "[ERROR] target_kernel entered incorrectly three times, please input arm/x86!"
     return 1
   else
     return 0
@@ -63,7 +63,7 @@ function main()
 {
   echo "[INFO] Sample preparation"
 
-  target_kernel
+  target_kernel_func
   if [ $? -ne 0 ];then
     return 1
   fi

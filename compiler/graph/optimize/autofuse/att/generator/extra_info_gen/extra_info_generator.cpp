@@ -599,27 +599,4 @@ ge::Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, 
   impl_codes.emplace_back(printer.GetOutputStr());
   return ge::SUCCESS;
 }
-
-ge::Status ExtraInfoGenerator::GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code) {
-  Expr workspace_size = model_info.workspace_size;
-  std::set<std::string> arg_names;
-  std::string tiling_case_id = std::to_string(model_info.tiling_case_id);
-  if (!IsValid(workspace_size)) {
-    workspace_size = ge::sym::kSymbolZero;
-  }
-  impl_code += "  void GetWorkSpaceSize(" + config_.tiling_data_type_name + "& tiling_data) {\n";
-  impl_code += "    OP_LOGD(OP_NAME, \"Start setting workspace for case " + tiling_case_id + ".\");\n";
-  for (const auto &arg : workspace_size.FreeSymbols()) {
-    if (arg.GetExprType() == ge::ExprType::kExprVariable) {
-      arg_names.insert(Str(arg));
-    }
-  }
-  for (const auto &arg : arg_names) {
-    impl_code += "    double " + arg + " = static_cast<double>(tiling_data.get_" + arg + "());\n";
-  }
-  impl_code += "    tiling_data.set_workspaceSize(static_cast<uint32_t>(" + Str(workspace_size) + "));\n";
-  impl_code += "    OP_LOGD(OP_NAME, \"Setting workspace to %u for case " + tiling_case_id + ".\", tiling_data.get_workspaceSize());\n";
-  impl_code += "  }\n";
-  return ge::SUCCESS;
-}
 }  // namespace att

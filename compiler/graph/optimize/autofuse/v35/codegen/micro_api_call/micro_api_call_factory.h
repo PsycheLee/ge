@@ -9,6 +9,8 @@
 #include <tuple>
 #include "micro_api_call.h"
 #include "common_utils.h"
+#include "ascir/ascir_codegen_v2.h"
+
 namespace codegen {
 using MicroApiCallCreatorFun = std::function<MicroApiCall*(const std::string&)>;
 
@@ -75,7 +77,8 @@ class MicroApiCallRegister {
 };
 
 inline MicroApiCall *CreateMicroApiCallObject(const ascir::NodeView &node) {
-  auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+  auto ascir_codegen_impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+  auto impl = dynamic_cast<ge::ascir::AscIrCodegenV2 *>(ascir_codegen_impl.get());
   if (impl == nullptr) {
     return nullptr;
   }

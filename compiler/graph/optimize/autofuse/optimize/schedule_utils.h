@@ -48,10 +48,6 @@ class ScheduleUtils {
     return node->attr.api.compute_type == ge::ComputeType::kComputeLoad;
   }
 
-  static bool IsNddma(const ge::AscNodePtr &node) {
-    return IsLoad(node) && node->attr.type == "Nddma";
-  }
-
   static bool IsStore(const ge::AscNodePtr &node) {
     return node->attr.api.compute_type == ge::ComputeType::kComputeStore;
   }

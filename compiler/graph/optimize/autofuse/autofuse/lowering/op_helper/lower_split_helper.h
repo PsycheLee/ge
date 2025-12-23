@@ -13,8 +13,8 @@
 #define AUTOFUSE_LOWER_SPLIT_HELPER_H
 #include "graph/node.h"
 #include "graph/compute_graph.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "lowering/asc_lowerer/loop_api.h"
-#include "ascendc_ir.h"
 
 namespace ge {
 class LowerSplitHelper {

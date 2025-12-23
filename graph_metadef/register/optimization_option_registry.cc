@@ -97,7 +97,7 @@ graphStatus PassOptionRegistry::FindOptionNamesByPassName(const std::string &pas
   }
   for (const auto &opt_name : iter->second) {
     if (!opt_name.empty()) {
-      option_names.emplace_back(opt_name);
+      (void) option_names.emplace_back(opt_name);
     }
   }
   return GRAPH_SUCCESS;

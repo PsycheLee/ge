@@ -174,19 +174,22 @@ build_ascgen-dev() {
     return 1
   fi
   mk_dir "${METADEF_LIB_PATH}"
-  echo "cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
+  echo "$(date '+%F %T') cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
 }
 
 build_test() {
-  echo "create build directory and build ascgen-dev";
+  echo "$(date '+%F %T') create build directory and build ascgen-dev";
   cd "${BUILD_PATH}"
 
   env
 
   MAKE_TEST_TARGET="test_main
-                     test_main_regbase \
-                     test_load_broadcast_store_codegen \
-                     test_load_broadcast_multi_axis_store_codegen"
+                    test_load_broadcast_store_codegen \
+                    test_load_broadcast_multi_axis_store_codegen"
+  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+    MAKE_TEST_TARGET="${MAKE_TEST_TARGET} \
+                      test_ascendc_api_v35"
+  fi
 
   make -j${THREAD_NUM} $MAKE_TEST_TARGET
 
@@ -197,7 +200,7 @@ build_test() {
     return 1
   fi
 
-  echo "run test_main success!"
+  echo "$(date '+%F %T') run test_main success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
@@ -206,11 +209,13 @@ build_test() {
     echo "execute command: test_main  failed."
     return 1
   fi
-  RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main_regbase && ${RUN_TEST_CASE}
-  if [ $? -ne 0 ]
-  then
-    echo "execute command: test_main_regbase  failed."
-    return 1
+  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+    RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/v35/ut/ascendc/test_ascendc_api_v35 && ${RUN_TEST_CASE}
+    if [ $? -ne 0 ]
+    then
+      echo "execute command: test_ascendc_api_v35  failed."
+      return 1
+    fi
   fi
   cd -
 
@@ -235,11 +240,11 @@ build_test() {
   cd -
   unset LD_LIBRARY_PATH
 
-  echo "ascgen-dev test success!"
+  echo "$(date '+%F %T') ascgen-dev test success!"
 }
 
 build_test_ascir_st() {
-  echo "create build directory and build test_ascir_st";
+  echo "$(date '+%F %T') create build directory and build test_ascir_st";
   cd "${BUILD_PATH}"
 
   make -j${THREAD_NUM} test_ascir_st
@@ -262,11 +267,11 @@ build_test_ascir_st() {
     return 1
   fi
 
-  echo "run test_ascir_st success!"
+  echo "$(date '+%F %T') run test_ascir_st success!"
 }
 
 build_ut_optimize() {
-  echo "create build directory and build optimize st";
+  echo "$(date '+%F %T') create build directory and build optimize ut";
   cd "${BUILD_PATH}"
   make -j${THREAD_NUM} optimize_ut
   if [ $? -ne 0 ]
@@ -284,11 +289,11 @@ build_ut_optimize() {
     return 1
   fi
 
-  echo "optimize_st test successfully!"
+  echo "$(date '+%F %T') optimize_st test successfully!"
 }
 
 build_ut_common () {
-  echo "create build directory and build optimize st";
+  echo "$(date '+%F %T') create build directory and build test_common";
   cd "${BUILD_PATH}"
   make -j${THREAD_NUM} test_common
   if [ $? -ne 0 ]
@@ -304,11 +309,11 @@ build_ut_common () {
     echo "execute command: run test_common failed."
     return 1
   fi
-  echo "test_common test successfully!"
+  echo "$(date '+%F %T') test_common test successfully!"
 }
 
 build_st_optimize() {
-  echo "create build directory and build optimize st";
+  echo "$(date '+%F %T') create build directory and build optimiz st";
   cd "${BUILD_PATH}"
   make -j${THREAD_NUM} optimize_st
   if [ $? -ne 0 ]
@@ -325,11 +330,11 @@ build_st_optimize() {
     return 1
   fi
 
-  echo "optimize_st test successfully!"
+  echo "$(date '+%F %T') optimize_st test successfully!"
 }
 
 build_ut_autofusion() {
-  echo "create build directory and build autofusion ut";
+  echo "$(date '+%F %T') create build directory and build autofusion ut";
   cd "${BUILD_PATH}"
   make -j${THREAD_NUM} autofusion_ut
   if [ $? -ne 0 ]
@@ -347,11 +352,11 @@ build_ut_autofusion() {
     return 1
   fi
 
-  echo "autofusion_ut test successfully!"
+  echo "$(date '+%F %T') autofusion_ut test successfully!"
 }
 
 build_st_autofuse() {
-  echo "create build directory and build autofuse st";
+  echo "$(date '+%F %T') create build directory and build autofuse st";
   cd "${BUILD_PATH}"
   make -j${THREAD_NUM} autofusion_st
   if [ $? -ne 0 ]
@@ -367,7 +372,7 @@ build_st_autofuse() {
     echo "execute command: run autofuse_st failed."
     return 1
   fi
-  echo "autofuse_st test successfully!"
+  echo "$(date '+%F %T') autofuse_st test successfully!"
 }
 
 build_pyautofuse() {
@@ -404,7 +409,7 @@ build_st_codegen() {
 }
 
 build_st_common() {
-  echo "create build directory and build common st";
+  echo "$(date '+%F %T') create build directory and build common st";
   cd "${BUILD_PATH}"
   make -j${THREAD_NUM} test_common_st
   if [ $? -ne 0 ]
@@ -420,7 +425,7 @@ build_st_common() {
     echo "execute command: run common_st failed."
     return 1
   fi
-  echo "common_st test successfully!"
+  echo "$(date '+%F %T') common_st test successfully!"
 }
 
 get_coverage() {
@@ -463,7 +468,7 @@ run_backend_one_e2e_st() {
 }
 
 codegen_e2e_st() {
-  echo "create build directory and build ascgen-dev";
+  echo "$(date '+%F %T') create build directory and build ascgen-dev";
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
   g++ -v
@@ -562,6 +567,7 @@ codegen_e2e_st() {
     echo "execute command: make codegen_e2e_st failed."
     return 1
   fi
+  echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   for a_target in $MAKE_TARGET_LIST; do
@@ -573,7 +579,7 @@ codegen_e2e_st() {
     fi
   done
   unset LD_LIBRARY_PATH
-  echo "codegen e2e_st execute success!"
+  echo "$(date '+%F %T') codegen e2e_st execute success!"
 }
 
 build_backend() {
@@ -672,7 +678,9 @@ build_backend() {
                       load_tanh_store_test_e2e_v2 \
                       load_compare_store_test_e2e_v2 \
                       load_compare_cast_sum_store_test_e2e_v2 \
-                      scalar_div_inf_test_e2e_v2"
+                      scalar_div_inf_test_e2e_v2 \
+                      matmul_elemwise_brc_test_e2e_v2 \
+                      matmul_compare_scalar_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
@@ -680,7 +688,7 @@ build_backend() {
     echo "execute command: make backend_e2e_st failed."
     return 1
   fi
-
+  echo "$(date '+%F %T') make backend_e2e_st end"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   for a_target in $MAKE_TARGET_LIST; do
     run_backend_one_e2e_st $a_target
@@ -692,7 +700,7 @@ build_backend() {
   done
   unset LD_LIBRARY_PATH
 
-  echo "backend e2e_st execute success!"
+  echo "$(date '+%F %T') backend e2e_st execute success!"
 }
 
 build_kernel_tool() {
@@ -783,7 +791,7 @@ build_ut_att() {
 }
 
 build_st_att() {
-  echo "create build directory and build att st";
+  echo "$(date '+%F %T') create build directory and build att st";
   cd "${BUILD_PATH}"
 
   CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
@@ -812,7 +820,7 @@ build_st_att() {
     echo "att_st test failed."
     return 1
   fi
-  echo "att_st test successfully!"
+  echo "$(date '+%F %T') att_st test successfully!"
 }
 
 build_ut() {
@@ -842,7 +850,7 @@ build_ut() {
       py_module_ut || { echo "run py module ut failed."; exit 1; }
       ;;
     *)
-      echo "输入无效，输入范围att/autofuse/optimizecodegen/all."
+      echo "输入无效，输入范围att/autofuse/optimize/codegen/all."
       ;;
   esac
 }

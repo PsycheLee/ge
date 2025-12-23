@@ -164,7 +164,7 @@ TEST_F(AclnnNodeConverterUT, TestHgl_Twostages) {
                                                                   {"FreeBatchHbm", 1},
                                                                   {"FreeMemory", 3},
                                                                   {"InferShape", 1},
-                                                                  {"InnerData", 8},
+                                                                  {"InnerData", 9},
                                                                   {"MakeSureTensorAtDevice", 2},
                                                                   {"SelectL1Allocator", 1},
                                                                   {"SelectL2Allocator", 1},

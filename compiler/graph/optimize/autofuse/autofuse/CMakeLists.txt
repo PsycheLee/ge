@@ -39,6 +39,7 @@ target_compile_options(aihac_autofusion PRIVATE
         -fno-common
         -Wextra
         -Wfloat-equal
+        -Wall
 )
 
 target_link_options(aihac_autofusion PRIVATE

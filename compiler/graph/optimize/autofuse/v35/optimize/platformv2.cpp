@@ -8,10 +8,19 @@
  * ===================================================================================================================*/
 
 #include "platformv2.h"
+
+#include "ascgraph_info_complete.h"
 #include "un_alignment_strategy.h"
 #include "pass_runner_v2.h"
 #include "template_generator_v2.h"
 #include "partition/vector_func_partitioner.h"
+#include "task_generator/cube_schedule_case_generator.h"
+#include "task_generator/schedule_task_generator.h"
+#include "task_generator/concat_schedule_case_generator.h"
+#include "task_generator/transpose_schedule_case_generator.h"
+#include "task_generator/reduce_schedule_case_generator.h"
+#include "task_generator/recompute_case_generator.h"
+#include "task_generator/split_schedule_case_generator.h"
 
 namespace optimize {
 constexpr size_t kMaxVecQueNum = 14UL;
@@ -51,7 +60,7 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgGather;
-  ret->gather_spec = {true, true, true, true};
+  ret->gather_spec = {true, true, true, true, true};
   ret->slice_split_spec.split_lowered_to_split = true;
   ret->slice_split_spec.slice_fuse_with_end_dim_1 = true;
   ret->slice_split_spec.enable_split_flatten = true;
@@ -62,18 +71,41 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   GELOGD(
       "platform_v2, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
       "enable_gather_concat_fusion = %d, enable_gather_broadcast_fusion = %d, "
-      "max load_num = %u, max input num = %u",
+      "enable_gather_elementwise_forward_fusion = %d, max load_num = %u, max input num = %u",
       ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
       ret->gather_spec.enable_gather_concat_fusion, ret->gather_spec.enable_gather_broadcast_fusion,
-      ret->max_load_num, ret->max_input_nums_after_fuse);
+      ret->gather_spec.enable_gather_elementwise_forward_fusion, ret->max_load_num, ret->max_input_nums_after_fuse);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_UNNORMAL);
   ret->set_local_memory_size = 256 * 1024 - 8 * 1024 - 32 * 1024;
   ret->pgo_spec = {false};
   return ret;
 }
 
+Status PlatformV2::GenerateTasks(ascir::ImplGraph &optimize_graph, const OptimizerOptions &options,
+                                 std::vector<ScheduleTask> &tasks) const {
+  GE_ASSERT_SUCCESS(SplitFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for split");
+  GE_ASSERT_SUCCESS(CubeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for cube");
+  GE_ASSERT_SUCCESS(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for concat");
+  GE_ASSERT_SUCCESS(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Transpose");
+  GE_ASSERT_SUCCESS(ReducePartitionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Reduce");
+  if (tasks.empty()) {
+    GE_ASSERT_SUCCESS(RecomputeCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                      "Failed to generate recomputation tasks for graph[%s].", optimize_graph.GetName().c_str());
+  }
+  return ge::SUCCESS;
+}
+
 const PlatformConfig &PlatformV2::GetPlatformConfig() const {
   return config_;
+}
+
+std::set<std::string> PlatformV2::BroadcastTypes() const {
+  return {ge::ascir_op::Broadcast::Type, ge::ascir_op::Nddma::Type};
 }
 
 #define REGISTER_PLATFORM_V2(platform_name, suffix) \

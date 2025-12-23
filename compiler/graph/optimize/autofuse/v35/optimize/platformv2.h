@@ -22,8 +22,10 @@ class PlatformV2 : public BasePlatform {
   unique_ptr<BasePassRunner> GetPassRunner() override;
   std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
   std::unique_ptr<BackendSpec> GetBackendSpec() const override;
-
+  Status GenerateTasks(ascir::ImplGraph &optimize_graph, const OptimizerOptions &options,
+                       std::vector<ScheduleTask> &tasks) const override;
   const PlatformConfig &GetPlatformConfig() const override;
+  std::set<std::string> BroadcastTypes() const override;
 
  private:
   PlatformConfig config_;

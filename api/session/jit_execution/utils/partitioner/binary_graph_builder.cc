@@ -86,9 +86,9 @@ Status BinaryGraphBuilder::GetIONodeMapping(BinaryGraphIOLinkage &io_link) const
     std::list<std::pair<std::string, uint32_t>> peer_data;
     for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
       peer_data.clear();
-      const auto &peer_in_anchors = out_data_anchor->GetPeerInDataAnchors();
+      const auto &peer_in_anchors = out_data_anchor->GetPeerInDataAnchorsPtr();
       (void)std::for_each(peer_in_anchors.begin(), peer_in_anchors.end(),
-                          [io_link, &peer_data](const InDataAnchorPtr &peer_in_anchor) {
+                          [io_link, &peer_data](const InDataAnchor *peer_in_anchor) {
                             if (std::count(io_link.infered_nodes.begin(), io_link.infered_nodes.end(),
                                 peer_in_anchor->GetOwnerNode()) == 0) {
                               peer_data.emplace_back(peer_in_anchor->GetOwnerNode()->GetName(), peer_in_anchor->GetIdx());
@@ -114,7 +114,7 @@ Status BinaryGraphBuilder::GetIONodeMapping(BinaryGraphIOLinkage &io_link) const
 Status BinaryGraphBuilder::GetIOIdxMapping(BinaryGraphIOLinkage &io_link) const {
   auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netout_node);
-  for (const auto &in_data_anchor : netout_node->GetAllInDataAnchors()) {
+  for (const auto &in_data_anchor : netout_node->GetAllInDataAnchorsPtr()) {
     const auto out_idx = in_data_anchor->GetIdx();
     auto out_data_anchor = in_data_anchor->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(out_data_anchor, 
@@ -220,7 +220,7 @@ OpDescPtr BinaryGraphBuilder::MakeNetOutputDesc(const BinaryGraphIOLinkage &io_l
   GE_ASSERT_NOTNULL(net_output_desc);
   auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netout_node);
-  for (const auto &in_data_anchor : netout_node->GetAllInDataAnchors()) {
+  for (const auto &in_data_anchor : netout_node->GetAllInDataAnchorsPtr()) {
     auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(peer_out_anchor, "GetPeerOutAnchor failed! out_node_idx:%d does not exist", in_data_anchor->GetIdx());
     auto out_node = peer_out_anchor->GetOwnerNode();
@@ -302,8 +302,8 @@ Status BinaryGraphBuilder::SetInputNodeDesc(const BinaryGraphIOLinkage &io_link)
   auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
   for (const auto &in_data_node : in_data_nodes) {
     GE_ASSERT_NOTNULL(in_data_node->GetOutDataAnchor(0));
-    auto peer_in_anchors = in_data_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
-    auto in_node = peer_in_anchors.at(0)->GetOwnerNode();
+    auto peer_in_anchors = in_data_node->GetOutDataAnchor(0)->GetPeerInDataAnchorsPtr();
+    auto in_node = peer_in_anchors.at(0)->GetOwnerNodeBarePtr();
     auto in_node_desc = in_node->GetOpDesc()->GetInputDesc(static_cast<uint32_t>(peer_in_anchors.at(0)->GetIdx()));
     auto op_desc = in_data_node->GetOpDesc();
     GE_ASSERT_SUCCESS(op_desc->UpdateInputDesc(0U, in_node_desc),

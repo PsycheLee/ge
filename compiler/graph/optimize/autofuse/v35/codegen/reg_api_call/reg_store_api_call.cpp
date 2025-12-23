@@ -41,17 +41,24 @@ Status StoreRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
   std::stringstream ss;
   const auto &gm = outputs[0].get();
   const auto &ub = inputs[0].get();
-  DataCopyParams param;
+  if (this->api_call_context.scene == ApiScene::kCVFuseGMLoadStore) {
+    std::string dtype_name;
+    Tensor::DtypeName(gm.dtype, dtype_name);
+    ss << "DataCopyPadExtend<" << dtype_name << ", AscendC::PaddingMode::Normal>(" << gm << "[offset], " << ub << ", "
+       << "curAivM, curAivN, 0, (shapeN - curAivN));" << std::endl;
+  } else {
+    DataCopyParams param;
 
-  bool status = CalculateDmaParams(tpipe, gm, gm, param, false, true);
-  GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
-  std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
-  CreateEnhanceDmaCall(tpipe, ub, gm, gm_offset, param, offset_, ss, false);
+    bool status = CalculateDmaParams(tpipe, gm, gm, param, false, true);
+    GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
+    std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
+    CreateEnhanceDmaCall(tpipe, ub, gm, gm_offset, param, offset_, ss, false);
 
-  if (IsUnitLastRead(*(this->inputs[0])) && ub.is_load_link_store_and_vec) {
-    std::string offset = offset_.Str().get();
-    offset = GenValidName(offset);
-    GenerateLinkStoreEventCode(ub, offset, ss);
+    if (IsUnitLastRead(*(this->inputs[0])) && ub.is_load_link_store_and_vec) {
+      std::string offset = offset_.Str().get();
+      offset = GenValidName(offset);
+      GenerateLinkStoreEventCode(ub, offset, ss);
+    }
   }
 
   result = ss.str();

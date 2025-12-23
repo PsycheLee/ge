@@ -150,7 +150,7 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
   return ret;
 }
 
-Status FileSaver::SaveWithAlignFill(uint32_t size, uint32_t align_bytes, const int32_t &fd) {
+Status FileSaver::SaveWithAlignFill(uint32_t size, uint32_t align_bytes, const int32_t fd) {
   const size_t padding_size = MemSizeAlign(static_cast<size_t>(size), align_bytes) - static_cast<size_t>(size);
   if (padding_size > 0U) {
     GELOGI("%u bytes need to be padded for alignment, raw size:%u, align bytes:%u", padding_size, size, align_bytes);
@@ -407,16 +407,16 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
     }
     for (size_t index = 0U; index < model_partition_tables.size(); ++index) {
       // Write model partition table
-      auto &cur_tabel = *model_partition_tables[index];
-      const uint64_t table_size = SizeOfModelPartitionTable(cur_tabel);
+      auto &cur_table = *model_partition_tables[index];
+      const uint64_t table_size = SizeOfModelPartitionTable(cur_table);
       GELOGI("table_size[%u]", table_size);
-      for (const auto& part : cur_tabel.partition) {
+      for (const auto& part : cur_table.partition) {
         GELOGI("partition type:%u, offset:%u, size:%u", part.type,
                                                         part.mem_offset,
                                                         part.mem_size);
       }
 
-      if (WriteData(static_cast<const void *>(&cur_tabel), table_size, fd) != SUCCESS ||
+      if (WriteData(static_cast<const void *>(&cur_table), table_size, fd) != SUCCESS ||
           (is_partition_align && (SaveWithAlignFill(table_size, align_bytes, fd) != SUCCESS))) {
         ret = FAILED;
         break;

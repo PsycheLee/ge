@@ -9,6 +9,7 @@
 
 #include "load_to_nddma_template.h"
 #include "graph_utils.h"
+#include "un_alignment_strategy.h"
 #include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {

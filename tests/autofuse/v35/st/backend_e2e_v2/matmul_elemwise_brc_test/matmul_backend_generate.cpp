@@ -1,0 +1,69 @@
+#include <fstream>
+#include <gtest/gtest.h>
+#include <exception>
+#include <filesystem>
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+#include "codegen.h"
+#include "optimize.h"
+#include "share_graph.h"
+#include "backend_common.h"
+#include "ascir_ops.h"
+#include "ascir_ops_utils.h"
+#include "ascgraph_info_complete.h"
+#include "ascgen_log.h"
+#include "common/platform_context.h"
+#include "runtime_stub.h"
+
+class TestBackendMatmulEleBrc : public testing::Test {
+ protected:
+  void SetUp() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    setenv("AUTOFUSE_DISABLE_VF", "1", 1);
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<ge::RuntimeStubV2>();
+    ge::RuntimeStub::SetInstance(stub_v2);
+  }
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    ge::RuntimeStub::Reset();
+    setenv("AUTOFUSE_DISABLE_VF", "1", 0);
+  }
+};
+
+TEST_F(TestBackendMatmulEleBrc, MatmulEleBrcCodegen) {
+  bool gen_success= true;
+  const std::map<std::string, std::string> shape_info;
+  auto graph = ascir::ShareGraph::LoadMatmulElewiseBrcFusedGraph();
+
+  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+  std::string kernel_src_file_name = "matmul_elemwise_brc_test_kernel.cpp";   // matmul_elemwise_brc_test_kernel.cpp
+  std::string tiling_src_file_name = "matmul_elemwise_brc_test_tiling.cpp";   // matmul_elemwise_brc_test_tiling.cpp
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
+
+  try {
+    optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+    codegen::Codegen codegen(codegen::CodegenOptions{});
+
+    std::fstream kernel_file(kernel_src_file_name, std::ios::out);
+    std::fstream tiling_file(tiling_src_file_name, std::ios::out);
+    std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
+
+    std::vector<::ascir::ScheduledResult> schedule_results;
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result),0);
+    kernel_file << result.kernel;
+    tiling_file << result.tiling;
+    tiling_data_file << result.tiling_data;
+  } catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}

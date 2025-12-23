@@ -1,6 +1,7 @@
 #include "codegen_kernel.h"
 
 #include <sstream>
+#include <string>
 #include <functional>
 #include <stack>
 #include "attr_utils.h"
@@ -14,6 +15,7 @@
 #include "backend/backend_spec.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascendc_api_registry.h"
+#include "optimize/platform/platform_factory.h"
 
 using namespace std;
 using namespace ge::ops;
@@ -295,7 +297,7 @@ TQue::TQue(ascir::QueId que_id, ascir::Position src_position, const std::string 
 
 std::string TQue::AllocBuf(const bool with_define) const {
   stringstream ss;
-  if (with_define) {
+  if (with_define && !is_cv_ub_fusion) {
     ss << this->buf.AsArg();
   } else {
     ss << this->buf.Str();
@@ -333,15 +335,24 @@ TBuf::TBuf(ascir::BufId buf_id, const ascir::Position pos, std::string &position
       size(this->name + "_size"),
       buf(Type("LocalTensor<uint8_t>"), name + "_buf") {}
 
-std::string TBuf::AllocBuf() const {
+std::string TBuf::AllocBuf(const bool with_define) const {
   stringstream ss;
-  ss << this->buf.AsArg() << " = " << this->name << ".Get<uint8_t>();";
+  if (with_define) {
+    ss << this->buf.AsArg();
+  } else {
+    ss << this->buf.Str();
+  }
+  ss << " = " << this->name << ".Get<uint8_t>();";
   return ss.str();
 }
 
-std::string TBuf::AllocBuf(std::string buf_name, std::string dtype_name) const {
+std::string TBuf::AllocBuf(std::string buf_name, std::string dtype_name, const bool with_define) const {
   stringstream ss;
-  ss << "LocalTensor<" << dtype_name << "> " << buf_name << " = " << this->name << ".Get<" << dtype_name << ">();";
+  if (with_define) {
+    ss << "LocalTensor<" << dtype_name << "> " << buf_name << " = " << this->name << ".Get<" << dtype_name << ">();";
+  } else {
+    ss << buf_name << " = " << this->name << ".Get<" << dtype_name << ">();";
+  }
   return ss.str();
 }
 
@@ -454,19 +465,19 @@ void codegen::Tiler::AddAxisSplitBAttr() {
   }
 }
 
-static const bool IsOuter(const ascir::Axis &axis) {
+static bool IsOuter(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockOuter || axis.type == ascir::Axis::Type::kAxisTypeTileOuter);
 }
 
-static const bool IsInner(const ascir::Axis &axis) {
+static bool IsInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockInner || axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
-static const bool IsTileInner(const ascir::Axis &axis) {
+static bool IsTileInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
-static const bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
+static bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
   if (axis.from.size() == 0) {
     return IsInner(axis);
   }
@@ -488,7 +499,7 @@ static const bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) 
   return contain_inner;
 }
 
-const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
+bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
   if (src == dst) {
     return true;
   }
@@ -503,7 +514,7 @@ const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
   return false;
 }
 
-const bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
+bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
   std::set<ascir::AxisId> src_origins;
   std::set<ascir::AxisId> dst_origins;
   std::function<void(int, std::set<ascir::AxisId> &)> func = [&](int current_axis_id,
@@ -955,7 +966,7 @@ Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_s
 static bool IsOutputOnlyLink2VFNode(const ascir::TensorView &tensor) {
   for (const auto &peer_input : tensor.anchor.GetPeerInDataAnchors()) {
     auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-    if ((output_node == nullptr) || (!ge::AttrUtils::HasAttr(output_node->GetOpDesc(), "sub_graph_name"))) {
+    if (output_node == nullptr || output_node->GetType() != VectorFunc::Type) {
       return false;
     }
   }
@@ -1011,7 +1022,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::Tenso
   }
   // todo: 解决load多引用场景，被store, vec 同时引用的缺少mte3到mte2的同步的问题,
   // 临时方案，从这里解析下是否该场景
-  if (node->attr.api.compute_type == ascir::ComputeType::kComputeLoad) {
+  if ((node->attr.api.compute_type == ascir::ComputeType::kComputeLoad) && (!IsOps<Gather>(node))) {
     bool link_to_store = false;
     bool link_to_vec = false;
     for (auto &out : node->outputs()) {
@@ -1083,7 +1094,9 @@ Status TPipe::TensorAlloc(const Tensor &tensor, std::string &result) const {
   }
 
   std::stringstream ss;
-  ss << tensor.Define() << std::endl;
+  if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+    ss << tensor.Define() << std::endl;
+  }
 
   const Variable *buf;
   if (tensor.alloc_type == ge::AllocType::kAllocTypeBuffer) {
@@ -1121,7 +1134,9 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
   stringstream ss;
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
-  if (!using_att_calc_qbt_size_) {
+  if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+    ss << this->name << "." << "InitBuffer(" << que << ", " << que.buf_num << ", " << "basen_basem_align);";
+  } else if (!using_att_calc_qbt_size_) {
     ss << this->name << "."
        << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
   } else {
@@ -1139,7 +1154,9 @@ Status TPipe::InitTBufBuffer(const TBuf &buf, std::string &result) const {
   stringstream ss;
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
-  if (!using_att_calc_qbt_size_) {
+  if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+    ss << this->name << "." << "InitBuffer(" << buf << ", " << "basen_basem_align);";
+  } else if (!using_att_calc_qbt_size_) {
     ss << this->name << "."
        << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
   } else {
@@ -1165,7 +1182,6 @@ std::string TPipe::TensorSizeCalc() const {
       ss << t.size.DefineConst(this->tiler.TensorVectorizedSize(t)) << std::endl;
     }
   }
-
   return ss.str();
 }
 
@@ -1174,7 +1190,11 @@ std::string TPipe::TensorActualSizeCalc(const ascir::TensorId id) const {
   auto t_ptr = GetTensor(id);
   GE_CHK_BOOL_EXEC(t_ptr != nullptr, return "", "t_ptr nullptr");
   auto &t = *t_ptr;
-  ss << t.actual_size.DefineConst(this->tiler.TensorActualSize(t));
+  if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+    ss << t.actual_size.DefineConst(this->tiler.TensorActualSize(t));
+  } else {
+    ss << t.actual_size.Str() << " = " << this->tiler.TensorActualSize(t) << ";";
+  }
   ss << std::endl;
 
   return ss.str();
@@ -1237,6 +1257,9 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
   stringstream ss;
 
   for (auto &[id, que] : this->ques) {
+    if (id == this->cube_output_que_id) {
+      continue;
+    }
     stringstream tensor_size_max;
     stringstream tensor_bufnum_max;
 
@@ -1316,11 +1339,12 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
       ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
     }
     ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
-    ss << que.Define() << std::endl;
+    if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+      ss << que.Define() << std::endl;
+    }
     std::string init;
     GE_CHK_STATUS_RET(this->InitTQueBuffers(que, init), "Codegen init tque buffers failed");
     ss << init << std::endl;
-    ss << std::endl;
   }
 
   result = ss.str();
@@ -1500,16 +1524,18 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     } else {
       ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
     }
-    ss << buf.Define() << std::endl;
-    std::string init;
-    GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
-    ss << init << std::endl;
+    if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+      ss << buf.Define() << std::endl;
+      std::string init;
+      GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
+      ss << init << std::endl;
+    }
     if (!is_buf_reuse) {
       ss << buf.AllocBuf() << std::endl;
     } else {
       ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name) << std::endl;
       reuse_buf_tensors[0]->no_need_realloc = true;
-      for (int i = 1; i < reuse_buf_tensors.size(); i++) {
+      for (size_t i = 1UL; i < reuse_buf_tensors.size(); i++) {
         reuse_buf_tensors[i]->no_need_realloc = true;
         ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = "
            << reuse_buf_tensors[0]->name << ";" << std::endl;
@@ -1526,7 +1552,6 @@ Status TPipe::LocalTensorQueBufAlloc(std::string &result) const {
   stringstream ss;
   std::string tmp;
   ss << this->TensorSizeCalc();
-  ss << std::endl;
   GE_CHK_STATUS_RET(this->MergeScopeSizeCalc(tmp), "Codegen merge scope size failed");
   ss << tmp;
   ss << std::endl;
@@ -1615,6 +1640,11 @@ Status TPipe::CollectQues(const ascir::ImplGraph &graph) {
       GE_CHK_BOOL_RET_STATUS(is_insert, ge::FAILED, "Codegen emplace que [%ld] failed", iter.first);
     }
   }
+  for (auto &[id, que] : this->ques) {
+    if (id != this->cube_output_que_id) {
+      que.is_cv_ub_fusion = (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse);
+    }
+  }
   return ge::SUCCESS;
 }
 
@@ -1652,7 +1682,7 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
     return ge::FAILED;
   }
 
-  if (same_axis_num < current_loop.size()) {
+  if (static_cast<size_t>(same_axis_num) < current_loop.size()) {
     if (loop_axis_pos < same_axis_num) {
       distance = -(current_loop.size() - loop_axis_pos);
       return ge::SUCCESS;
@@ -1777,10 +1807,14 @@ Status ApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId>
 }
 
 Status ApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, stringstream &ss) const {
+  (void)tpipe;
+  (void)tiler;
+  (void)ss;
   return ge::SUCCESS;
 }
 
 Status ApiCall::GenerateMacro(std::string &result) const {
+  (void)result;
   return ge::SUCCESS;
 }
 
@@ -1938,7 +1972,9 @@ bool ApiCall::WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Ten
   if (t.position == ge::Position::kPositionVecIn && IsFirstRead(*this, *in)) {
     auto t_que = tpipe.GetQue(t.que_id);
     GE_CHK_BOOL_RET_SPECIAL_STATUS(t_que == nullptr, false, "Codegen que[%ld] not found", t.que_id);
-    ss << t_que->DequeBuf(false);
+    if (t.que_id != tpipe.cube_output_que_id) {
+      ss << t_que->DequeBuf(false);
+    }
   } else if (t.position == ge::Position::kPositionVecCalc && IsFirstRead(*this, *in)) {
     ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
   } else if (t.position == ge::Position::kPositionVecOut && IsUnitFirstRead(*this, *in)) {
@@ -1949,7 +1985,8 @@ bool ApiCall::WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Ten
 
 bool ApiCall::WaitInputMte(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const {
   // 1. load->store 2. load->store store 3. load->vec store store
-  if (this->type == Store::Type && (in->write->compute_type == ascir::ComputeType::kComputeLoad) &&
+  if (this->type == Store::Type &&
+      ((in->write->compute_type == ascir::ComputeType::kComputeLoad) && (in->write->type != Gather::Type)) &&
       IsUnitFirstRead(*this, *in)) {
     ss << tpipe.SyncMte2ToMte3(t) << std::endl;
   }
@@ -1990,7 +2027,7 @@ bool ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
       }
       GE_CHK_BOOL_RET_SPECIAL_STATUS(!this->WaitInputVector(tpipe, in, t, ss), false,
                                      "Func WaitInputVector return false");
-    } else if (this->unit == ge::ComputeUnit::kUnitMTE2) {
+    } else if (this->unit == ge::ComputeUnit::kUnitMTE2 && (t.que_id != tpipe.cube_output_que_id)) {
       GE_CHK_BOOL_RET_SPECIAL_STATUS(!this->WaitInputMte(tpipe, in, t, ss), false, "Func WaitInputMte return false");
     }
   }
@@ -2158,6 +2195,9 @@ bool ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
       continue;
     }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
+      if (t.que_id == tpipe.cube_output_que_id) {
+        continue;
+      }
       auto t_que = tpipe.GetQue(t.que_id);
       if (reuse_next == nullptr) {
         // 1 alloc -> load ..> vec ..> vec ..> vec -> free
@@ -2294,7 +2334,9 @@ static bool IsLoadNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, st
   if (is_link_to_brc) {
     return split_b;
   } else {
-    return split_b && IsLinkToBrdcst(node);
+    const auto platform = optimize::PlatformFactory::GetInstance().GetPlatform();
+    GE_ASSERT_NOTNULL(platform);
+    return split_b && IsLinkToBrdcst(node, platform->BroadcastTypes());
   }
 }
 
@@ -2308,7 +2350,9 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
     return IsLoadNodeSplitB(node, tiler, enable_cache_with_condition, is_ar, is_link_to_brc);
   }
 
-  bool node_link_to_brc = IsLinkToBrdcst(std::dynamic_pointer_cast<ge::AscNode>(node));
+  const auto platform = optimize::PlatformFactory::GetInstance().GetPlatform();
+  GE_ASSERT_NOTNULL(platform);
+  bool node_link_to_brc = IsLinkToBrdcst(std::dynamic_pointer_cast<ge::AscNode>(node), platform->BroadcastTypes());
   bool remove_pad_link_brc = IsRemovePadLinkBroadcast(std::dynamic_pointer_cast<ge::AscNode>(node));
   if (!node_link_to_brc && !remove_pad_link_brc) {
     return false;
@@ -2345,6 +2389,38 @@ static void TraverseGraphForReduceNodes(ascir::NodeViewVisitorConst nodes, bool 
   return;
 }
 
+int64_t GetLifecycleEdge(ascir::NodeViewVisitorConst nodes, TPipe &tpipe) {
+  int64_t lifecycle_edge = 0;
+  if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+    for (const auto &node : nodes) {
+      if (IsOps<Load>(node) && (node->outputs[0].attr.mem.tensor_id == tpipe.cube_output_tensor_id)) {
+        for (const auto &out_node : node->GetOutDataNodesPtr()) {
+          lifecycle_edge = std::max(lifecycle_edge, out_node->GetOpDescBarePtr()->GetId());
+        }
+      }
+    }
+  }
+  return lifecycle_edge;
+}
+ 
+void InitApiCallContext(const ascir::NodeView &node, TPipe &tpipe, ApiCall *call, int64_t lifecycle_edge) {
+  if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+    int64_t node_topo_id = node->GetOpDescBarePtr()->GetId();
+    if (IsOps<Load>(node) && (node->outputs[0].attr.mem.tensor_id == tpipe.cube_output_tensor_id)) {
+      call->api_call_context.scene = ApiScene::kCVFuseUBLoad;
+    } else if (IsOps<Load>(node) || IsOps<Store>(node)) {
+      call->api_call_context.scene = ApiScene::kCVFuseGMLoadStore;
+    } else if (IsOps<Nddma>(node)) {
+      call->api_call_context.scene = ApiScene::kCVFuseNddma;
+    }
+    if (node_topo_id <= lifecycle_edge) {
+      call->api_call_context.stage = ComputeStage::kCVFuseStage1;
+    } else {
+      call->api_call_context.stage = ComputeStage::kCVFuseStage2;
+    }
+  }
+}
+ 
 Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler, TPipe &tpipe) {
   auto current_loop = this;
   std::vector<ascir::AxisId> current_axis;
@@ -2354,6 +2430,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
   map<ascir::QueId, ApiTensor *> que_last_use;
   map<ascir::QueId, map<ascir::ReuseId, ApiTensor *>> que_last_share;
   TraverseGraphForReduceNodes(nodes, current_loop->is_graph_has_reduce_node, current_loop->is_ar);
+  auto lifecycle_edge = GetLifecycleEdge(nodes, tpipe);
   for (auto node : nodes) {
     // Loop enter or create
     GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), static_cast<uint32_t>(node->attr.api.unit));
@@ -2391,6 +2468,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
                               : IsValidCacheCondition(call->exec_condition);
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
+    InitApiCallContext(node, tpipe, call, lifecycle_edge);
     for (auto in : node->inputs()) {
       if (in == nullptr) {
         call->inputs.emplace_back(nullptr);
@@ -2522,7 +2600,8 @@ bool Loop::IsBodyContainLoop() const {
   return loop_count != 0;
 }
 
-static const bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, bool has_reduce_node) {
+static bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, bool has_reduce_node) {
+  (void)tiler;
   size_t tile_inner_size = 0;
   for (const auto &tensor : tpipe.tensors) {
     size_t tile_inner_size = 0;
@@ -2550,11 +2629,16 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
   auto target_calls = api_calls_cross_loop[this->axis_id];
 
   for (const auto &body : this->bodys) {
+    if ((body.type == LoopType::CALL) && (body.call->api_call_context.scene == ApiScene::kCVFuseUBLoad ||
+         body.call->api_call_context.stage != this->compute_stage)) {
+      continue;
+    }
     if (body.type == LoopType::LOOP) {
       for (auto call : target_calls) {
         GE_CHK_STATUS_RET(call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
         used_calls.insert(call);
       }
+      body.loop->compute_stage = this->compute_stage;
       GE_CHK_STATUS_RET(body.loop->GenerateLoop(tiler, tpipe, current_axis, ss), "Generate loop for body failed");
       for (auto call : target_calls) {
         GE_CHK_BOOL_RET_STATUS(call->SyncOutputs(tpipe, ss), ge::FAILED, "Func SyncOutputs return false");
@@ -2713,18 +2797,34 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       auto peer = tiler.GetAxis(axis.split_pair_other_id);
       ss << "int32_t block_dim_offset = " << peer.Str() << " * " << tiler.Size(axis.size) << ";" << std::endl;
     }
+    if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse && axis.type == Axis::Type::kAxisTypeTileOuter) {
+      ss << axis.loop_size.AsArg() << " = 1;" << std::endl;
+    }
     ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
        << "{" << std::endl;
-    ss << tiler.CalcFromAxis(axis.id);
+    if (tpipe.cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+      ss << tiler.CalcFromAxis(axis.id);
+    }
     GenerateEnCacheCondition(tiler, tpipe, axis, ss);
-    std::set<ascir::AxisId> vectorized_axis;
-    for (const auto &tensor : tpipe.tensors) {
-      for (auto axis_id : tensor.second.vectorized_axis) {
-        if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
-          ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, false);
-          vectorized_axis.insert(axis_id);
+    if (tpipe.cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+      std::set<ascir::AxisId> vectorized_axis;
+      for (const auto &tensor : tpipe.tensors) {
+        for (auto axis_id : tensor.second.vectorized_axis) {
+          if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, false);
+            vectorized_axis.insert(axis_id);
+          }
         }
       }
+    } else if (axis.type == Axis::Type::kAxisTypeTileOuter) {
+      const auto &tile_inner = tiler.GetAxis(axis.split_pair_other_id);
+      ge::Expression actual_size = ge::Symbol(tile_inner.actual_size.name.c_str());
+      tpipe.tiler.actual_sizes.emplace_back(std::make_pair(tile_inner.size_expr, actual_size));
+      ss << tile_inner.actual_size.AsArg() << " = curAivM * curAivN;" << std::endl;
+      auto ub_tensor = tpipe.GetTensor(tpipe.cube_output_tensor_id);
+      GE_CHK_BOOL_RET_STATUS(ub_tensor != nullptr, ge::FAILED, "Codegen CV Fusion MatmulOutput UB tensor id[%ld] "
+                             "not found", tpipe.cube_output_tensor_id);
+      ss << ub_tensor->Str() << "_actual_size = " << tile_inner.actual_size.Str() << ";" << std::endl;
     }
     GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
                       "Codegen generate body failed for normal loop");
@@ -2855,8 +2955,9 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
   }
 }
 
-Status Loop::Generate(const Tiler &tiler, const TPipe &tpipe, std::string &result) {
+Status Loop::Generate(const Tiler &tiler, const TPipe &tpipe, std::string &result, ComputeStage stage) {
   std::vector<ascir::AxisId> current_axis;
+  this->compute_stage = stage;
   stringstream ss;
   GE_CHK_STATUS_RET(this->GenerateLoop(tiler, tpipe, current_axis, ss), "Generate loop failed");
   result = ss.str();
@@ -2895,6 +2996,9 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, con
     }
   }
   ss << this->workspace_arg.AsArg() << ", ";
+  for (auto &workspace : this->workspaces) {
+    ss << workspace.AsArg() << ", ";
+  }
   ss << "const "<< tiling_data << " *t";
   ss << ")";
   return ss.str();
@@ -2982,10 +3086,10 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspaces[i], offset_ss.str(), local_result),
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspace_arg, offset_ss.str(), local_result),
                       "Codegen set global buffer failed");
     ss << local_result << std::endl;
-    offset_ss << " + " << "(" << this->tiler.Size(it_ws_tensors->second) << ")";
+    offset_ss << " + " << "(" << this->workspaces[i] << ")";
     it_ws_tensors++;
   }
   result = ss.str();
@@ -3007,10 +3111,8 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
 
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp), "Codegen alloc local tensor que buf failed");
   ss << tmp;
-  ss << std::endl;
 
   ss << this->tpipe.TmpBufAlloc(graph) << std::endl;
-  ss << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;
@@ -3264,17 +3366,13 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
     kernel.outputs.emplace_back(GM_ADDR(GenValidName(value.first)));
     kernel.output_tensors.emplace_back(value.second);
   }
-  for (auto workspace : fused_schedule_result.workspace_nodes) {
-    GE_ASSERT_NOTNULL(workspace, "fused_schedule_result workspace node is null");
-    auto ws_size = CalculateOneWorkspaceSize(workspace);
-    ascir::TensorId t_id = workspace->outputs[0].attr.mem.tensor_id;
-    GELOGI("Process workspace tensor id: %ld", t_id);
-    if (kernel.workspace_tensors.find(t_id) != kernel.workspace_tensors.end()) {
-      kernel.workspace_tensors[t_id] = ge::sym::Max(kernel.workspace_tensors[t_id], ws_size);
-    } else {
-      kernel.workspaces.emplace_back(GM_ADDR("workspace"));
-      kernel.workspace_tensors[t_id] = ws_size;
-    }
+
+  std::vector<ascir::TensorId> workspace_tensor_id = GetWorkspaceTensorIdListInOneScheduleResult(fused_schedule_result);
+  for (auto tId : workspace_tensor_id) {
+    std::string workspaceStr = "workspace";
+    workspaceStr = workspaceStr + std::to_string(tId);
+    kernel.workspaces.emplace_back(Uint32(workspaceStr.c_str()));
+    kernel.workspace_tensors[tId] = "0";
   }
 
   for (auto node : graph.GetAllNodes()) {
@@ -3367,6 +3465,10 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   uint32_t total_blk_num = 0U;
   GetApiExtractDupSet(graph, kernel.pre_api_extract_dup, total_blk_num);
   kernel.SetEnableParallelCompile((!has_gather));
+  if (IsCVFusionUBGraph(graph, kernel.tpipe.cv_fusion_type)) {
+    GE_CHK_STATUS_RET(kernel.tpipe.GetCVFusionCubeOutputUBTensorIdAndQueId(graph),
+                      "get cube output tensor id failed");
+  }
   // Parse for loop
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
@@ -3410,6 +3512,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
 
   ss << this->TilingKeyFuncDeclare(impl_graph_name, tiling_data) << " {" << std::endl;
 
+  std::string tmp;
   for (auto &[id, axis] : tiler.axis_map) {
     if (IsInner(axis) || IsMergeFromInner(tiler, axis)) {
       continue;
@@ -3423,13 +3526,12 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
 
   ss << this->tiler.BlockOutterAxisDefine();
   ss << std::endl;
-
-  std::string tmp;
   GE_CHK_STATUS_RET(this->GlobalTensorInit(tmp), "Codegen global tensor init failed");
   ss << tmp;
   ss << std::endl;
   GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp, graph), "Codegen alloc local tensor que buf failed");
   ss << tmp;
+
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp), "Codegen root loop Generate failed");
   ss << tmp;
 
@@ -3499,7 +3601,7 @@ std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
                                       const ascir::FusedScheduledResult &fused_schedule_result, bool use_list_tensor,
                                       bool is_inductor) {
   std::stringstream ss;
-  if (ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
+  if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result)) {
     ss << "template <int8_t API_LEVEL, int8_t A_TRANS, int8_t B_TRANS, int8_t BATCH_MODEL, int8_t MODEL, int8_t "
           "FULL_LOAD, int8_t L0C2OUT_MODEL>" << std::endl;
     const char *flags[] = {"__global__", "__aicore__"};
@@ -3558,8 +3660,11 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
       ss << output.Str() << ", ";
     }
   }
-  ss << this->workspace_arg.Str() << ", &";
-  ss << tiling_data;
+  ss << this->workspace_arg.Str() << ", ";
+  for (auto &workspace : this->workspaces) {
+    ss << "t." << workspace.Str() << ", ";
+  }
+  ss << "&" << tiling_data;
   ss << ");" << std::endl;
   if (need_sync_all) {
     ss << "      SyncAll();" << std::endl;
@@ -3581,8 +3686,11 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
       string_stream << output.Str() << ", ";
     }
   }
-  string_stream << this->workspace_arg.Str() << ", &";
-  string_stream << tiling_data;
+  string_stream << this->workspace_arg.Str() << ", ";
+  for (auto &workspace : this->workspaces) {
+    string_stream << "t."<< workspace.Str() << ", ";
+  }
+  string_stream << "&" << tiling_data;
   string_stream << ");";
   return string_stream.str();
 }
@@ -3609,8 +3717,7 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
     ss << tmp;
     std::string func_call;
     if (ascgen_utils::IsCubeType(schedule_graphs[i])) {
-      func_call = kernel.GenCubeTilingFuncCall(schedule_graphs[i].GetName(), "&t",
-                                               ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[i]));
+      func_call = kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[i]));
     } else {
       func_call = kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t");
     }
@@ -3636,10 +3743,18 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
       auto schedule_groups = scheduled_results[i].schedule_groups;
       auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
       std::vector<std::vector<TilingFuncCall>> per_group_func_calls;
+      ascir::CubeTemplateType cv_fusion_type = scheduled_results[i].cube_type;
+      if (cv_fusion_type == ascir::CubeTemplateType::kCommon) { // 暂时不处理兜底模板
+        continue;
+      }
       for (size_t j = 0; j < schedule_groups.size(); j++) {
         auto schedule_graphs = schedule_groups[j].impl_graphs;
         std::vector<TilingFuncCall> func_calls;
         for (size_t k = 0; k < schedule_graphs.size(); k++) {
+          if ((cv_fusion_type == ascir::CubeTemplateType::kUBFuse) && (k > 0)) {
+            // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
+            continue;
+          }
           std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
                                     "G" + std::to_string(j) + "TilingData";
           Kernel kernel(schedule_graphs[k].GetName());
@@ -3647,26 +3762,41 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
           kernel.SetUseListTensor(use_list_tensor);
           kernel.tiler.SetTilingCaseId(k);
           kernel.tiler.EnableGroupParallel(enable_group_parallel);
+          kernel.tpipe.cv_fusion_type = cv_fusion_type;
           GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                             "Codegen parse graph failed");
           GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
-          std::string tmp;
-          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
-                            "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
-          ss << tmp;
+          if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
+            GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss), "Gen CV fusion Func failed");
+          } else {
+            std::string tmp;
+            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
+                              "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
+            ss << tmp;
+          }
           std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
                                    std::to_string(j) + "_tiling_data";
           bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
-          auto func_call = kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name);
-          func_calls.emplace_back(func_call, kernel.has_workspace_node, need_sync_all);
+          std::string func_call;
+          if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
+            func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])),
+                                    kernel.has_workspace_node, true);
+          } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+            GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1), "Init CV Fusion Addr failed");
+            continue;
+          } else {
+            func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name),
+                                    kernel.has_workspace_node, need_sync_all);
+          }
         }
-        per_group_func_calls.emplace_back(std::move(func_calls));
+        if (!func_calls.empty()) {
+          per_group_func_calls.emplace_back(std::move(func_calls));
+        }
       }
       std::vector<TilingFuncCall> current;
-      AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
+      AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key, ascgen_utils::IsCubeFusedScheduled(fused_schedule_result));
     }
   }
-
   return ge::SUCCESS;
 }
 
@@ -3699,8 +3829,7 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
     ss << tmp;
     if (ascgen_utils::IsCubeType(schedule_graphs[i])) {
-      ss1 << kernel.GenCubeTilingFuncCall(schedule_graphs[i].GetName(), "&t",
-                                          ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[i]));
+      ss1 << kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[i]));
     } else {
       ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
     }
@@ -3717,14 +3846,24 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
   for (size_t i = 0; i < scheduled_results.size(); i++) {
     auto schedule_groups = scheduled_results[i].schedule_groups;
     auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
-    ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
-        << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
+    ascir::CubeTemplateType cv_fusion_type = scheduled_results[i].cube_type;
+    if (cv_fusion_type == ascir::CubeTemplateType::kCommon) { // 暂时不处理兜底模板
+      continue;
+    }
+    if (cv_fusion_type == ascir::CubeTemplateType::kDefault) {
+      ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
+          << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
+    }
     std::vector<std::vector<std::string>> per_group_func_calls;
     bool enable_parallel_compile = true;
     for (size_t j = 0; j < schedule_groups.size(); j++) {
       std::vector<std::string> func_calls;
       auto schedule_graphs = schedule_groups[j].impl_graphs;
       for (size_t k = 0; k < schedule_graphs.size(); k++) {
+        if ((cv_fusion_type == ascir::CubeTemplateType::kUBFuse) && (k > 0)) {
+          // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
+          continue;
+        }
         std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
                                   "G" + std::to_string(j) + "TilingData";
         Kernel kernel(schedule_graphs[k].GetName());
@@ -3732,24 +3871,38 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
         kernel.SetUseListTensor(use_list_tensor);
         kernel.tiler.SetTilingCaseId(k);
         kernel.tiler.EnableGroupParallel(enable_group_parallel);
+        kernel.tpipe.cv_fusion_type = cv_fusion_type;
         GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                           "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
-        std::string tmp;
-        GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
-                          "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
-        ss << tmp;
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
+        if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
+          GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss), "Gen CV fusion Func failed");
+        } else {
+          std::string tmp;
+          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
+                            "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
+          ss << tmp;
+        }
         std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
                                  std::to_string(j) + "_tiling_data";
         bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
-        func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
-                                                         enable_group_parallel, need_sync_all));
-        enable_parallel_compile = (enable_parallel_compile && kernel.GetEnableParallelCompile());
+        if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
+          func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])));
+        } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+          GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1), "Init CV Fusion Addr failed");
+          continue;
+        } else {
+          func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
+                                                           enable_group_parallel, need_sync_all));
+          enable_parallel_compile = (enable_parallel_compile && kernel.GetEnableParallelCompile());
+        }
       }
-      per_group_func_calls.emplace_back(std::move(func_calls));
+      if (!func_calls.empty()) {
+        per_group_func_calls.emplace_back(std::move(func_calls));
+      }
     }
     auto max_group_per_compile_unit = GetMaxGroupPerCompileUnit(enable_parallel_compile);
-    if (per_group_func_calls.size() <= max_group_per_compile_unit) {
+    if (per_group_func_calls.size() <= static_cast<size_t>(max_group_per_compile_unit)) {
       AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
     } else {
       const auto kernel_args = PackingFuncArgs("AutofuseTilingData", fused_schedule_result, use_list_tensor);
@@ -3757,7 +3910,9 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
           Kernel::GenPackingFunctions(ss, kernel_args, per_group_func_calls, max_group_per_compile_unit, function_id);
       GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
     }
-    ss1 << "  }";
+    if (cv_fusion_type == ascir::CubeTemplateType::kDefault) {
+      ss1 << "  }";
+    }
   }
   FakeTilingIds(ss, function_id);
   return ge::SUCCESS;
@@ -3793,8 +3948,7 @@ int64_t Kernel::GetMaxGroupPerCompileUnit(bool enable_parallel_compile) {
   return max_group_per_compile_unit;
 }
 
-std::string Kernel::GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data,
-                                          bool is_batch) const {
+std::string Kernel::GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) const {
   std::stringstream ss;
   if (is_batch) {
     ss << "  batch_mat_mul_v3<";
@@ -3811,6 +3965,12 @@ std::string Kernel::GenCubeTilingFuncCall(const std::string &impl_graph_name, co
   std::vector<reference_wrapper<const Tensor>> output_tensors;
   for (const auto &out_id : this->output_tensors) {
     auto tensor_ptr = this->tpipe.GetTensor(out_id);
+    GE_ASSERT_NOTNULL(tensor_ptr, "", "Check[Param] tensor_ptr is nullptr");
+    output_tensors.emplace_back(*tensor_ptr);
+  }
+
+  for (const auto &pair : this->workspace_tensors) {
+    auto tensor_ptr = this->tpipe.GetTensor(pair.first);
     GE_ASSERT_NOTNULL(tensor_ptr, "", "Check[Param] tensor_ptr is nullptr");
     output_tensors.emplace_back(*tensor_ptr);
   }
@@ -3837,10 +3997,27 @@ std::string Kernel::GenCubeTilingFuncCall(const std::string &impl_graph_name, co
     for (auto &output : this->outputs) {
       ss << output.Str() << ", ";
     }
+    if (this->outputs.empty()) {
+      ss << "nullptr, ";
+    }
   }
   ss << this->workspace_arg.Str() << ", ";
+  for (auto &workspace : this->workspaces) {
+    ss << "t." << workspace.Str() << ", ";
+  }
   ss << "gm_tiling_data";
+  ss << (is_cv_fuse ? ", &CV_FUSION_ADDR" : "");
   ss << ");" << std::endl;
+  return ss.str();
+}
+
+std::string Kernel::GenCubeTilingFuncCall(bool is_batch) const {
+  std::stringstream ss;
+  ss << "#ifdef CV_UB_FUSION" << std::endl;
+  ss << GenCubeTilingSingleFuncCall(is_batch, true);
+  ss << "#else" << std::endl;
+  ss << GenCubeTilingSingleFuncCall(is_batch, false);
+  ss << "#endif" << std::endl;
   return ss.str();
 }
 
@@ -4052,7 +4229,7 @@ Status Kernel::GenerateMacro(stringstream &ss) {
 
 Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream &ss,
                                     std::unordered_set<const std::string *> &kernel_file_ptr) {
-  GE_CHK_STATUS_RET(GenerateMacro(ss));
+  GE_CHK_STATUS_RET(GenerateMacro(ss), "Generate Macro failed");
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
@@ -4068,4 +4245,448 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   }
   return ge::SUCCESS;
 }
+
+Status Kernel::GlobalTensorDefine(std::string &result) const {
+  std::stringstream ss;
+  for (std::size_t i = 0; i < this->inputs.size(); i++) {
+    const auto &tensor = this->tpipe.tensors.find(this->input_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), "Codegen input tensor id[%ld] not found",
+                   this->input_tensors[i]);
+    ss << "    " << tensor->second.Define() << std::endl;
+  }
+
+  for (std::size_t i = 0; i < this->outputs.size(); i++) {
+    const auto &tensor = this->tpipe.tensors.find(this->output_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), "Codegen output tensor id[%ld] not found",
+                   this->output_tensors[i]);
+    ss << "    " << tensor->second.Define() << std::endl;
+  }
+
+  for (std::size_t i = 0; i < this->constant_tensors.size(); i++) {
+    auto tensor = this->tpipe.tensors.find(this->constant_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), "Codegen concat tensor id[%ld] not found",
+                   this->constant_tensors[i]);
+    GELOGI("const_value_expr: %s", tensor->second.const_value_expr.Str().get());
+
+    string const_value = tensor->second.const_value_expr == 0 ? tensor->second.const_value
+                                                              : tiler.Size(tensor->second.const_value_expr, true);
+    ss << "    " << tensor->second.DefineConst(const_value.c_str()) << std::endl;
+    GELOGI("Define ss value: %s", ss.str().c_str());
+  }
+
+  for (std::size_t i = 0; i < this->ub_scalar_tensors.size(); i++) {
+    auto tensor = this->tpipe.tensors.find(this->ub_scalar_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), "Codegen ub_scalar tensor id[%ld] not found",
+                   this->ub_scalar_tensors[i]);
+
+    std::string def_ub_scalar;
+    GE_CHK_STATUS_RET(tensor->second.DefineUbScalar(def_ub_scalar));
+    ss << "    " << def_ub_scalar;
+    GELOGI("Define ub_scalar var:", def_ub_scalar.c_str());
+  }
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status Kernel::GlobalTensorAssign(std::string &result) const {
+  std::stringstream ss;
+  for (std::size_t i = 0; i < this->inputs.size(); i++) {
+    const auto &tensor = this->tpipe.tensors.find(this->input_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), "Codegen input tensor id[%ld] not found",
+                   this->input_tensors[i]);
+    std::string local_result;
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->inputs[i], "", local_result),
+                      "Codegen set global buffer failed");
+    ss << local_result << std::endl;
+  }
+
+  for (std::size_t i = 0; i < this->outputs.size(); i++) {
+	  const auto &tensor = this->tpipe.tensors.find(this->output_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), "Codegen output tensor id[%ld] not found",
+                   this->output_tensors[i]);
+
+    std::string local_result;
+    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->outputs[i], "", local_result),
+                      "Codegen set global buffer failed");
+    ss << local_result << std::endl;
+  }
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status TPipe::GetCVFusionCubeOutputUBTensorIdAndQueId(const ascir::ImplGraph &graph) {
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Workspace>(node)) {
+      for (auto &peer_input : node->outputs[0].anchor.GetPeerInDataAnchors()) {
+        auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+        GE_ASSERT_NOTNULL(next_node, "Codegen CV Fusion get next node after workspace node failed");
+        if (IsOps<Load>(next_node)) {
+          this->cube_output_tensor_id = next_node->outputs[0].attr.mem.tensor_id;
+          this->cube_output_que_id = next_node->outputs[0].attr.que.id;
+          return ge::SUCCESS;
+        }
+      }
+      GELOGE(ge::FAILED, "Codegen CV Fusion Load node next to Workspace not found");
+      return ge::FAILED;
+    }
+  }
+  GELOGE(ge::FAILED, "Codegen CV Fusion get Workspace node failed");
+  return ge::FAILED;
+}
+
+Status TPipe::ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_buf_reuse,
+                             std::vector<const Tensor *>& reuse_buf_tensors) const {
+  for (auto tid : buf.not_merge_tensors) {
+    auto tensor = this->tensors.find(tid);
+    GE_ASSERT_TRUE((tensor != this->tensors.end()), "Codegen tensor not found:%ld", tid);
+
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(tensor->second.dtype));
+    if (is_buf_reuse) {
+      if (reuse_dtype_name == "") {
+        reuse_dtype_name = dtype_name;
+      } else {
+        if (reuse_dtype_name != dtype_name) {
+          is_buf_reuse = false;
+        }
+      }
+    }
+    reuse_buf_tensors.push_back(&tensor->second);
+  }
+  if (reuse_buf_tensors.size() == 0) {
+    is_buf_reuse = false;
+  }
+  return ge::SUCCESS;
+}
+
+Status TPipe::LocalTensorDefine(std::string &result) const {
+  stringstream ss;
+  for (auto &pair : this->tensors) {
+    auto &t = pair.second;
+    if (t.alloc_type != ge::AllocType::kAllocTypeGlobal) {
+      ss << "    " << t.AsArg() << ";" << std::endl;
+    }
+  }
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status TPipe::LocalTBufAssign(std::string &result) const {
+  stringstream ss;
+  for (auto &pair : this->bufs) {
+    auto &buf = pair.second;
+    std::string reuse_dtype_name = "";
+    std::vector<const Tensor *> reuse_buf_tensors;
+    bool is_buf_reuse = true;
+
+    GE_CHK_STATUS_RET(ParseTBufReuse(buf, reuse_dtype_name, is_buf_reuse, reuse_buf_tensors),
+                      "Codegen parse tbuf reuse failed");
+
+    std::string init;
+    GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
+    ss << init << std::endl;
+
+    if (!is_buf_reuse) {
+      ss << buf.AllocBuf(false) << std::endl;
+    } else {
+      ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name, false) << std::endl;
+      reuse_buf_tensors[0]->no_need_realloc = true;
+      for (size_t i = 1; i < reuse_buf_tensors.size(); i++) {
+        reuse_buf_tensors[i]->no_need_realloc = true;
+        ss << reuse_buf_tensors[i]->name << " = " << reuse_buf_tensors[0]->name << ";" << std::endl;
+      }
+    }
+  }
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+std::string TPipe::TensorSizeDefine() const {
+  stringstream ss;
+
+  for (auto &pair : this->tensors) {
+    auto &t = pair.second;
+    if ((t.alloc_type == ge::AllocType::kAllocTypeQueue) || (t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
+      ss << "    " << t.size.Define() << std::endl;
+      ss << "    " << t.actual_size.Define() << std::endl;
+    }
+  }
+  return ss.str();
+}
+
+std::string TPipe::TensorSizeAssign(std::string dtype_name) const {
+  stringstream ss;
+
+  for (auto &pair : this->tensors) {
+    auto &t = pair.second;
+    if ((t.alloc_type == ge::AllocType::kAllocTypeQueue) || (t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
+      ss << t.size.Str() << " = basen_basem_align / sizeof(" << dtype_name << ");" << std::endl;
+    }
+  }
+  return ss.str();
+}
+
+std::string TPipe::GenDuplicateBufDefine(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const {
+  std::stringstream ss;
+  int32_t i = 1;
+  for (auto [const_val, const_dtype] : pre_api_extract_dup) {
+    const std::string index_str = std::to_string(i);
+    ss << "    TBuf<TPosition::VECCALC> builtin_tmp_buffer_" << index_str << ";" << std::endl;
+    std::string local_tensor_name = "local_blk_tensor_of_" + const_dtype + "_" + const_val;
+    ss << "    LocalTensor<" << const_dtype << "> " << local_tensor_name << ";" << std::endl;
+    i++;
+  }
+  return ss.str();
+}
+
+std::string TPipe::GenDuplicateBufAssign(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const {
+  std::stringstream ss;
+  int32_t i = 1;
+  for (auto [const_val, const_dtype] : pre_api_extract_dup) {
+    const std::string index_str = std::to_string(i);
+    ss << "tpipe.InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    ss << "LocalTensor<uint8_t> builtin_tmp_buf_" << index_str << " = builtin_tmp_buffer_" << index_str
+       << ".Get<uint8_t>();" << std::endl;
+    std::string local_tensor_name = "local_blk_tensor_of_" + const_dtype + "_" + const_val;
+    ss << local_tensor_name << " = builtin_tmp_buf_" << index_str << ".template ReinterpretCast<" << const_dtype
+       << ">();" << std::endl;
+    if (const_dtype == "half" || const_dtype == "float" || const_dtype == "double") {
+      const_val += ".0";
+    }
+    ss << "Duplicate(" << local_tensor_name << "[0], (" << const_dtype << ")" << const_val <<
+        ", ONE_BLK_SIZE / sizeof(" << const_dtype << "));"<< std::endl;
+    i++;
+  }
+  return ss.str();
+}
+
+Status TPipe::BlkTensorDefine(std::string &result) const {
+  // 遍历所有需要生成blk tensor 的 tensor id
+  stringstream ss;
+  for (auto &id : this->need_gen_blk_tensors) {
+    auto tensor_ptr = this->GetTensor(id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_gen_blk_tensors failed");
+    std::string scalar_t_buf_name = tensor_ptr->name + "_tbuf";
+    std::string scalar_local_blk_tensor_name = "local_blk_tensor_of_" + tensor_ptr->name;
+    ss << "    TBuf<TPosition::VECCALC> " << scalar_t_buf_name << ";" << std::endl;
+    ss << "    LocalTensor<" << tensor_ptr->type << "> " << scalar_local_blk_tensor_name << ";" << std::endl;
+  }
+  // 新增 tbuf:xx_tbuf_1，覆盖 load + ubscalar 场景，作为 duplicate 的入参
+  for (auto &id : this->need_alloc_local_blk_tensor_tensors) {
+    auto tensor_ptr = this->GetTensor(id);
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_ptr->dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(tensor_ptr->dtype));
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_alloc_local_blk_tensor_tensors failed");
+    std::string ubscalar_load_tbuf_name = tensor_ptr->name + "_tbuf_1";
+    std::string scalar_local_blk_tensor_name =  tensor_ptr->name + "_1";
+    ss << "    TBuf<TPosition::VECCALC> " << ubscalar_load_tbuf_name << ";" << std::endl;
+    ss << "    " << tensor_ptr->type << " " << scalar_local_blk_tensor_name << ";" << std::endl;
+  }
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status TPipe::BlkTensorAssign(std::string &result) const {
+  // 遍历所有需要生成blk tensor 的 tensor id
+  stringstream ss;
+  for (auto &id : this->need_gen_blk_tensors) {
+    auto tensor_ptr = this->GetTensor(id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_gen_blk_tensors failed");
+    std::string scalar_t_buf_name = tensor_ptr->name + "_tbuf";
+    std::string scalar_local_blk_tensor_name = "local_blk_tensor_of_" + tensor_ptr->name;
+    ss << "tpipe.InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
+    ss << scalar_local_blk_tensor_name << " = " << scalar_t_buf_name << ".Get<" << tensor_ptr->type << ">();" << std::endl;
+
+    ss << "Duplicate(" << scalar_local_blk_tensor_name << "[0], static_cast<" << tensor_ptr->type
+       << ">(" << tensor_ptr->const_value << "), static_cast<uint64_t>(32/"
+       << "sizeof(" << tensor_ptr->type << ")));" << std::endl;
+    ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
+  }
+  // 新增 tbuf:xx_tbuf_1，覆盖 load + ubscalar 场景，作为 duplicate 的入参
+  for (auto &id : this->need_alloc_local_blk_tensor_tensors) {
+    auto tensor_ptr = this->GetTensor(id);
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_ptr->dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(tensor_ptr->dtype));
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_alloc_local_blk_tensor_tensors failed");
+    std::string ubscalar_load_tbuf_name = tensor_ptr->name + "_tbuf_1";
+    std::string scalar_local_blk_tensor_name =  tensor_ptr->name + "_1";
+    ss << "tpipe.InitBuffer(" << ubscalar_load_tbuf_name << ", 32);" << std::endl;
+    ss << scalar_local_blk_tensor_name << " = " << ubscalar_load_tbuf_name << ".Get<" << dtype_name << ">();" << std::endl;
+  }
+  ss << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result) {
+  std::string tiling_data_type = "AutofuseTilingData";
+  result << R"(
+#include "include/matmul/block/block_scheduler_policy.h"
+#include "include/matmul/block/block_scheduler_utils.h"
+#include "include/utils/status_utils.h"
+#include "autofuse_cube_tiling_data.h"
+namespace Act {
+namespace Gemm {
+namespace Block {
+class AutoFusionVector {
+  public:
+    __aicore__ inline AutoFusionVector() {};
+)" << std::endl;
+  result << "    struct Arguments {" << std::endl;
+  for (auto &input : this->inputs) {
+    result << "     " << input.AsArg() << "{nullptr};" << std::endl;
+  }
+  for (auto &output : this->outputs) {
+    result << "     " << output.AsArg() << "{nullptr};" << std::endl;
+  }
+  result << "    };" << std::endl << std::endl;
+
+  result << "    struct Params {" << std::endl;
+  for (auto &input : this->inputs) {
+    result << "     " << input.AsArg() << "{nullptr};" << std::endl;
+  }
+  for (auto &output : this->outputs) {
+    result << "     " << output.AsArg() << "{nullptr};" << std::endl;
+  }
+  result << "    };" << std::endl;
+  for (auto &input : this->inputs) {
+    result << "    " << input.AsArg() << "{nullptr};" << std::endl;
+  }
+  for (auto &output : this->outputs) {
+    result << "    " << output.AsArg() << "{nullptr};" << std::endl;
+  }
+  result << std::endl;
+  auto ub_tensor = this->tpipe.GetTensor(this->tpipe.cube_output_tensor_id);
+  GE_CHK_BOOL_RET_STATUS(ub_tensor != nullptr, ge::FAILED, "Codegen CV Fusion MatmulOutput UB tensor id[%ld] "
+                         "not found", this->tpipe.cube_output_tensor_id);
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(ub_tensor->dtype, dtype_name), "data type:%d failed",
+                    static_cast<int32_t>(ub_tensor->dtype));
+  std::string tmp;
+  GE_CHK_STATUS_RET(this->tpipe.LocalTensorDefine(tmp), "Local tbuf define failed");
+  result << tmp;
+  result << "    TPipe tpipe;" << std::endl << std::endl;
+  for (auto &[id, que] : this->tpipe.ques) {
+    if (id == this->tpipe.cube_output_que_id) {
+      continue;
+    }
+    result << "    " << que.Define() << std::endl;
+    result << "    " << que.buf.AsArg() << ";" << std::endl;
+  }
+  result << std::endl;
+  for (auto &pair : this->tpipe.bufs) {
+    auto &buf = pair.second;
+    result << "    " << buf.Define() << std::endl;
+  }
+  result << "    TBuf<TPosition::VECCALC> tmp_tbuf;" << std::endl;
+  result << "    TBuf<TPosition::VECCALC> buf_cube;" << std::endl;
+
+  result << "    " << this->tpipe.tmp_buf.AsArg() << ";" << std::endl;;
+
+  if (!this->pre_api_extract_dup.empty()) {
+    result << this->tpipe.GenDuplicateBufDefine(this->pre_api_extract_dup) << std::endl;
+  }
+
+  GE_CHK_STATUS_RET(this->tpipe.BlkTensorDefine(tmp), "Block tensor define failed");
+  result << tmp;
+
+  GE_CHK_STATUS_RET(this->GlobalTensorDefine(tmp), "Global tensor define in cv-ub-fuse case failed");
+  result << tmp;
+
+  result << this->tpipe.TensorSizeDefine() << std::endl;
+
+  result << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name << ">& cLocal) {";
+  result << std::endl;
+  result << "GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
+  result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
+  result << "const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) / ub_align_value * ub_align_value;"
+         << std::endl;
+  result << "const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align * sizeof(" << dtype_name
+         << ")) / 2 + basen_align * sizeof(" << dtype_name << ");" << std::endl;
+
+  result << this->tpipe.TensorSizeAssign(dtype_name) << std::endl;
+
+  for (auto &input : this->inputs) {
+    result << input << " = params." << input << ";" << std::endl;
+  }
+  for (auto &output : this->outputs) {
+    result << output << " = params." << output << ";" << std::endl;
+  }
+  GE_CHK_STATUS_RET(this->GlobalTensorAssign(tmp), "Global tensor assign in cv-ub-fuse case failed");
+  result << tmp;
+  result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
+  result << ub_tensor->name << " = buf_cube.Get<" << dtype_name << ">();" << std::endl;
+  result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
+
+  GE_CHK_STATUS_RET(this->tpipe.LocalTBufAssign(tmp), "Local tbuf define failed");
+  result << tmp;
+
+  result << "tpipe.InitBuffer(tmp_tbuf, 0);" << std::endl;
+  result << this->tpipe.tmp_buf.Str() << " = " << "tmp_tbuf.Get<uint8_t>();" << std::endl << std::endl;
+
+  if (!this->pre_api_extract_dup.empty()) {
+    result << this->tpipe.GenDuplicateBufAssign(this->pre_api_extract_dup) << std::endl;
+  }
+
+  GE_CHK_STATUS_RET(this->tpipe.BlkTensorAssign(tmp), "Block tensor assign failed");
+  result << tmp;
+
+  GE_CHK_STATUS_RET(this->tpipe.LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
+  result << tmp;
+  result << "}" << std::endl << std::endl;
+
+  stringstream ss;
+  GE_ASSERT_SUCCESS(this->GenerateSubGraphFuncDef(&(this->root_loop), ss));
+  result << ss.str() << std::endl;
+
+  result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, int64_t input_size) {";
+  result << std::endl;
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1), "Codegen root loop Generate failed");
+  result << tmp;
+  result << "}" << std::endl;
+
+  result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, int64_t input_size) {";
+  result << std::endl;
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2), "Codegen root loop Generate failed");
+  result << tmp;
+  result << "}" << std::endl;
+
+  result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, int64_t input_size, uint8_t stage = 0) {"
+         << std::endl
+         << "if (stage == 1) {" << std::endl
+         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "} else if (stage == 2) {" << std::endl
+         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "} else {" << std::endl
+         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "}" << std::endl
+         << "}" << std::endl;
+
+  result << "};" << std::endl;
+  result << "}  // namespace Act" << std::endl;
+  result << "}  // namespace Gemm" << std::endl;
+  result << "}  // namespace Block" << std::endl;
+  return ge::SUCCESS;
+}
+
+Status Kernel::InitCVFusionAddr(std::stringstream &result) {
+  result << "  Block::AutoFusionVector::Params CV_FUSION_ADDR;\n";
+  for (auto input : this->inputs) {
+    result << "  CV_FUSION_ADDR." << input.Str() << " = " << input.Str() << ";" << std::endl;
+  }
+  for (auto output : this->outputs) {
+    result << "  CV_FUSION_ADDR." << output.Str() << " = " << output.Str() << ";" << std::endl;
+  }
+  return ge::SUCCESS;
+}
+
 static ApiCallRegister<ApiCall> register_api_call("ApiCall");

@@ -22,7 +22,7 @@ class HiddenInputsFuncRegistry {
  public:
   static HiddenInputsFuncRegistry &GetInstance();
   GetHiddenAddrs FindHiddenInputsFunc(const HiddenInputsType input_type);
-  void Register(const HiddenInputsType input_type, const GetHiddenAddrs func);
+  void Register(HiddenInputsType const input_type, GetHiddenAddrs const func);
 
  private:
   std::map<HiddenInputsType, GetHiddenAddrs> type_to_funcs_;

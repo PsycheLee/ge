@@ -5,6 +5,7 @@ target_sources(aihac_codegen PRIVATE
 )
 
 target_include_directories(aihac_codegen PRIVATE
+        ${CODE_ROOT_DIR}/v35/
         ${CODE_ROOT_DIR}/v35/codegen
 )
 

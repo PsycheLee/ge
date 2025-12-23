@@ -614,10 +614,6 @@ TEST_F(CommonUtilsTest, GetAscIrCodegenImplNotNullTest) {
     virtual void *GetApiPerf() const {
       return (void*)(0x123456);
     }
-
-    virtual void *GetMicroApiPerf() const {
-      return nullptr;
-    }
     virtual void *GetAscendCApiPerfTable() const {
       return nullptr;
     }
