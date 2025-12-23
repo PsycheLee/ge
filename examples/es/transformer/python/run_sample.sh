@@ -159,7 +159,7 @@ dump_and_run_python_graph(){
 
 case "${TARGET}" in
   sample_and_run_python)
-    echo "[Info] 开始清理构建目录并准备并编译"
+    echo "[Info] 开始清理构建目录并准备重编译"
     rm -rf "${BUILD_DIR}"
     echo "[Info] 创建构建目录 ${BUILD_DIR}"
     mkdir -p "${BUILD_DIR}"
