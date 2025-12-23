@@ -978,7 +978,7 @@ std::string DavinciModel::FindKernelInPath(const std::string& path, const std::s
   return full_path;
 }
 
-std::string DavinciModel::FindAddrRefreshKernelFile(const std::string& short_soc_version) {
+std::string DavinciModel::FindAddrRefreshKernelFile(const std::string& short_soc_version) const {
   const char_t* lib_path = nullptr;
   MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, lib_path);
 
@@ -1399,7 +1399,10 @@ Status DavinciModel::InitRuntimeResource() {
   GE_ASSERT_NOTNULL(graph);
   std::map<int64_t, int64_t> stream_id_to_logic_stream_id;
   std::string split_stream_2_logical_stream_str;
-  (void)AttrUtils::GetStr(graph, "_split_logic_stream_2_origin_logic_stream", split_stream_2_logical_stream_str);
+  const std::string *split_stream_2_logical_stream_str_ptr = AttrUtils::GetStr(graph, "_split_logic_stream_2_origin_logic_stream");
+  if (split_stream_2_logical_stream_str_ptr != nullptr) {
+    split_stream_2_logical_stream_str = *split_stream_2_logical_stream_str_ptr;
+  }
   GE_ASSERT_SUCCESS(
       TransStrToMap(split_stream_2_logical_stream_str, split_logic_stream_2_origin_logic_stream_));
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());

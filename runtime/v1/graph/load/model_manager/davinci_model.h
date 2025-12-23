@@ -1394,7 +1394,7 @@ class DavinciModel {
   std::string GetWeightsMemId() const;
   Status ParseHostInputIndexOption(const size_t input_num);
 
-  std::string FindAddrRefreshKernelFile(const std::string& short_soc_version);
+  std::string FindAddrRefreshKernelFile(const std::string& short_soc_version) const;
   Status LoadAndRegisterAddrRefreshKernel(const std::string& file_path);
   std::string FindKernelInPath(const std::string& path, const std::string& short_soc_version) const;
 
