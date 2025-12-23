@@ -58,6 +58,7 @@
 #include "nlohmann/json.hpp"
 #include "register/stream_manage_func_registry.h"
 #include "base/err_mgr.h"
+#include "error_manager/error_manager.h"
 
 using namespace ge;
 
@@ -2350,20 +2351,56 @@ namespace gert {
     }
 }
 
-namespace error_message {
-    int FormatErrorMessage(char *str_dst, size_t dst_max, const char *format, ...)
-    {
-        return 1;
-    }
+ErrorManager &ErrorManager::GetInstance() {
+  static ErrorManager instance;
+  return instance;
+}
 
-    std::string TrimPath(const std::string &str) {
-        return "";
-    }
+void ErrorManager::SetStage(const std::string &firstStage, const std::string &secondStage)
+{
+    (void)firstStage;
+    (void)secondStage;
+}
 
-    void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line,
-                                         const std::string error_code, const char_t *format, ...) {
-        return;
-    }
+const string& ErrorManager::GetLogHeader()
+{
+    static const string header = "[Test][Test]";
+    return header;
+}
+
+int ErrorManager::Init()
+{
+    return MockFunctionTest::aclStubInstance().Init();
+}
+
+int ErrorManager::Init(error_message::ErrorMsgMode mode)
+{
+    return MockFunctionTest::aclStubInstance().Init();
+}
+
+void ErrorManager::ATCReportErrMessage(std::string error_code, const std::vector<std::string> &key,
+                                       const std::vector<std::string> &value)
+{
+
+}
+
+int ErrorManager::ReportInterErrMessage(std::string error_code, const std::string &error_msg)
+{
+    return 0;
+}
+
+int error_message::FormatErrorMessage(char *str_dst, size_t dst_max, const char *format, ...)
+{
+    return 1;
+}
+
+std::string error_message::TrimPath(const std::string &str) {
+    return "";
+}
+
+void error_message::ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line,
+                                     const std::string error_code, const char_t *format, ...) {
+    return;
 }
 
 namespace fe {
