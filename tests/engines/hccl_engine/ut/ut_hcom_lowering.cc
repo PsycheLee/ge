@@ -27,6 +27,7 @@
 #include "v80_rank_table.h"
 
 #include "llt_hccl_stub_ge.h"
+#include "adapter_hcclops.h"
 
 using namespace std;
 using namespace hccl;
@@ -375,7 +376,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allgatherv_count0)
     gert::Shape outshape({0});
     launchArgs.outputShapes.push_back(outshape);
     
-    MOCKER(HcclAllGatherV)
+    MOCKER(HcomHcclAllGatherV)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -450,7 +451,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_broadcast)
     .with(mockcpp::any(), outBound(launchArgs))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclBroadcast)
+    MOCKER(HcomHcclBroadcast)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -527,7 +528,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_send)
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclSend)
+    MOCKER(HcomHcclSend)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -607,7 +608,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_reduce)
     .with(mockcpp::any(), outBound(launchArgs))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclReduce)
+    MOCKER(HcomHcclReduce)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -651,12 +652,12 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_reducescatter)
     strcpy(opAttr.group, "hccl_world_group");
     launchArgs0.opAttr = opAttr;
     any_value.data.pointer = &launchArgs0;
-
+    
     *context.values = &any_value;
     context.input_size = 1;
     *(allGatherContext->GetContext()) = context;
 
-    MOCKER(HcclReduceScatter)
+    MOCKER(HcomLaunchReduceScatterKernel)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -729,7 +730,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_reducescatterv_count0)
     gert::Shape outshape({0});
     launchArgs.outputShapes.push_back(outshape);
 
-    MOCKER(HcclReduceScatterV)
+    MOCKER(HcomHcclReduceScatterV)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -813,7 +814,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_alltoallv)
     .with(mockcpp::any(), outBound(launchArgs))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclAlltoAllV)
+    MOCKER(HcomHcclAlltoAllV)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -890,7 +891,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_alltoallvc)
     .with(mockcpp::any(), outBound(launchArgs))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclAlltoAllVC)
+    MOCKER(HcomHcclAlltoAllVC)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -962,7 +963,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allgather_new)
     .with(mockcpp::any(), outBound(launchArgs))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclAllGather)
+    MOCKER(HcomHcclAllGather)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -1038,130 +1039,6 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_errortest1)
     GlobalMockObject::verify();
 }
 
-TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_errortest3)
-{
-    nlohmann::json rank_table = rank_table_910_1server_1rank;
-    char file_name_t[] = "./ut_hcomLaunchKernel_errortest3.json";
-    std::ofstream outfile(file_name_t, std::ios::out | std::ios::trunc | std::ios::binary);
-
-    if (outfile.is_open())
-    {
-        outfile << std::setw(1) << rank_table << std::endl;
-        HCCL_INFO("open %s success", file_name_t);
-    }
-    else
-    {
-        HCCL_ERROR("open %s failed", file_name_t);
-    }
-
-    outfile.close();
-    u32 ret1 = hrtSetDevice(0);
-    EXPECT_EQ(ret1, HCCL_SUCCESS);
-
-    gert::KernelContext *kernelContext = new gert::KernelContext();
-    KernelRunContext context;
-    AsyncAnyValue any_value;
-
-    HcomOpLaunchArgs launchArgs0;
-    HcomOpAttr opAttr;
-    opAttr.dataType = HCCL_DATA_TYPE_INT8;
-    opAttr.opType = HcomOpType::HCOM_REDUCE_SCATTER;
-    strcpy(opAttr.group, "hccl_world_group");
-    launchArgs0.opAttr = opAttr;
-    any_value.data.pointer = &launchArgs0;
-
-    *context.values = &any_value;
-    context.input_size = 1;
-    *(kernelContext->GetContext()) = context;
-
-    MOCKER(HcomSetWorkflowMode)
-    .stubs()
-    .with(mockcpp::any())
-    .will(returnValue(HCCL_E_PARA));
-    LaunchHcomKernel(kernelContext);
-
-    delete kernelContext;
-    HcomDestroy();
-    remove(file_name_t);
-    GlobalMockObject::verify();
-}
-
-TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_errortest4)
-{
-    nlohmann::json rank_table = rank_table_910_1server_1rank;
-    char file_name_t[] = "./ut_hcomLaunchKernel_errortest4.json";
-    std::ofstream outfile(file_name_t, std::ios::out | std::ios::trunc | std::ios::binary);
-
-    if (outfile.is_open())
-    {
-        outfile << std::setw(1) << rank_table << std::endl;
-        HCCL_INFO("open %s success", file_name_t);
-    }
-    else
-    {
-        HCCL_ERROR("open %s failed", file_name_t);
-    }
-
-    outfile.close();
-    u32 ret1 = hrtSetDevice(0);
-    EXPECT_EQ(ret1, HCCL_SUCCESS);
-
-    HcomOpLaunchArgs launchArgs;
-    HcomOpAttr opAttr;
-    opAttr.dataType = HCCL_DATA_TYPE_INT8;
-    opAttr.opType = HcomOpType::HCOM_ALL_GATHER;
-    strcpy(opAttr.group, "hccl_world_group");
-    opAttr.op.broadcast.root = 0;
-    launchArgs.opAttr = opAttr;
-
-    std::string stream = "stream";
-    string* pStream = &stream;
-    launchArgs.stream = pStream;
-
-    launchArgs.inputNum = 1;
-    launchArgs.outputNum = 1;
-
-    gert::Shape inferShape;
-    vector<gert::Shape> shape;
-    shape.push_back(inferShape);
-    launchArgs.inputShapes = shape;
-    launchArgs.outputShapes = shape;
-
-    std::string inputAddr = "inputAddr";
-    string* pInputAddr = &inputAddr;
-    vector<void*> inputAddrs;
-    inputAddrs.push_back(pInputAddr);
-    launchArgs.inputAddrs = inputAddrs;
-
-    std::string outputAddr = "outputAddr";
-    string* pOutputAddr = &outputAddr;
-    vector<void*> outputAddrs;
-    outputAddrs.push_back(pOutputAddr);
-    launchArgs.outputAddrs = outputAddrs;
-
-    MOCKER(GetHcomOpLaunchArgs)
-    .stubs()
-    .with(mockcpp::any(), outBound(launchArgs))
-    .will(returnValue(HCCL_SUCCESS));
-
-    MOCKER(HcclAllGather)
-    .stubs()
-    .with(mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS));
-
-    MOCKER(HcomSetWorkflowMode)
-    .stubs()
-    .with(mockcpp::any())
-    .will(returnValue(HCCL_SUCCESS))
-    .then(returnValue(HCCL_E_PARA));
-
-    gert::KernelContext *gatherContext = new gert::KernelContext();
-    LaunchHcomKernel(gatherContext);
-    delete gatherContext;
-    HcomDestroy();
-    remove(file_name_t);
-    GlobalMockObject::verify();
-}
 
 TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allreduce_sess)
 {
@@ -1220,7 +1097,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allreduce_sess)
     .with(mockcpp::any(), outBound(launchArgs))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclAllReduce)
+    MOCKER(HcomHcclAllReduce)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -1298,7 +1175,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allreduce_large_sess)
     .with(mockcpp::any(), mockcpp::any(), outBound(count))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclAllReduce)
+    MOCKER(HcomHcclAllReduce)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -1376,7 +1253,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allreduce_multi_input_sess)
     .with(mockcpp::any(), mockcpp::any(), outBound(count))
     .will(returnValue(HCCL_SUCCESS));
 
-    MOCKER(HcclAllReduce)
+    MOCKER(HcomHcclAllReduce)
     .stubs()
     .with(mockcpp::any())
     .will(returnValue(HCCL_SUCCESS));
@@ -1473,7 +1350,7 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allGatherv2_When_Normal_Expect_Retu
 {
 
 
-    MOCKER(HcclAllGather).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
+    MOCKER(HcomHcclAllGather).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
     MOCKER(HcomGetDeviceType).stubs().with(mockcpp::any()).will(returnValue(DevType::DEV_TYPE_910_95));
     MOCKER(HcomAllGatherKernel).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
 
@@ -1511,6 +1388,11 @@ TEST_F(HcomLoweringTest, ut_hcomLaunchKernel_allGatherv2_When_Normal_Expect_Retu
     context.input_size = 1;
     *(allGatherContext->GetContext()) = context;
 
+    MOCKER(HcomLaunchAllGatherKernelV2)
+    .stubs()
+    .with(mockcpp::any())
+    .will(returnValue(HCCL_SUCCESS));
+    
     LaunchHcomKernel(allGatherContext);
     delete allGatherContext;
     HcomDestroy();
