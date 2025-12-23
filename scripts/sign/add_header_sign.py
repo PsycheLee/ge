@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+# Copyright Huawei Technologies Co., Ltd 2025. All rights reserved.
+
 """
 #
 #
