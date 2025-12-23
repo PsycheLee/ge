@@ -157,8 +157,8 @@ bool LocateFileDataOffset(std::ifstream &ifs, const uint64_t local_file_header_o
   GE_ASSERT_TRUE(header_magic_num == kLfHeaderMagicNum, "Invalid local file header, magic = %u", header_magic_num);
 
   const int64_t name_len = ReadLE16(header_buff.data() + kLfNameLenOffset);
-  const int64_t header_id = ReadLE16(header_buff.data() + kLfExtraLenOffset);
-  (void)ifs.seekg(name_len + header_id, std::ios::cur);
+  const int64_t extra_len = ReadLE16(header_buff.data() + kLfExtraLenOffset);
+  (void)ifs.seekg(name_len + extra_len, std::ios::cur);
 
   const auto pos = ifs.tellg();
   GE_ASSERT_TRUE(pos != std::streampos(-1), "Invalid file data offset");
@@ -260,7 +260,7 @@ std::unique_ptr<uint8_t[]> RAIIZipArchive::ExtractToMem(const std::string &entry
     return FastReadRawDataToMem(entry_name, file_pos.pos_in_zip_directory, buff_size);
   }
 
-  auto buffer = std::make_unique<uint8_t[]>(buff_size);
+  auto buffer = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[buff_size]);
   GE_ASSERT_NOTNULL(buffer, "Failed to allocate buffer, size = %zu", buff_size);
   size_t total_read = 0;
   int32_t bytes_read = 0;
@@ -296,7 +296,7 @@ std::unique_ptr<uint8_t[]> RAIIZipArchive::FastReadRawDataToMem(const std::strin
   GE_ASSERT_TRUE(LocateFileDataOffset(ifs, entry_info.local_file_header_offset, raw_data_offset));
 
   GE_ASSERT_TRUE(buff_size == entry_info.uncompressed_size);
-  auto buffer = std::make_unique<uint8_t[]>(buff_size);
+  auto buffer = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[buff_size]);
   GE_ASSERT_NOTNULL(buffer, "Failed to allocate buffer, size = %zu", buff_size);
 
   (void)ifs.seekg(static_cast<int64_t>(raw_data_offset), std::ios::beg);
