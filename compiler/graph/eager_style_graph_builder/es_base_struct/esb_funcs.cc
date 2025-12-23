@@ -18,7 +18,6 @@
 #include "graph/utils/type_utils.h"
 #include <fstream>
 #include <iostream>
-#include "base/err_msg.h"
 
 namespace {
 const char *kIrIndexAttrName = "index";
