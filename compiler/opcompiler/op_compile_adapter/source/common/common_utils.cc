@@ -467,5 +467,23 @@ void AssembleJsonPath(const std::string &opsPathNamePrefix, std::string &jsonFil
               opsPathNamePrefix.c_str(), jsonFilePath.c_str(),binFilePath.c_str());
     return;
 }
+
+bool compareStrings(const std::string& a, const std::string& b) {
+    if (a.empty()) {
+        return true;
+    }
+    if (b.empty()) {
+        return false;
+    }
+    bool alsOpsLegacy = a.find("ops_legacy") == 0;
+    bool blsOpsLegacy = b.find("ops_legacy") == 0;
+    if (alsOpsLegacy && !blsOpsLegacy) {
+        return true;
+    }
+    if (!alsOpsLegacy && blsOpsLegacy) {
+        return false;
+    }
+    return a.length() < b.length();
+}
 } // namespace fusion
 } // namespace te
