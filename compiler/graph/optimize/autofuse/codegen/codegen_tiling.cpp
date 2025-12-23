@@ -2297,43 +2297,7 @@ std::string TilingLib::GenGetTilingSizeFunc(const std::string graph_name, const 
 
 std::string TilingLib::ExternFunctionDeclare(const ascir::FusedScheduledResult &fused_schedule_result,
                                              const std::string tiling) const {
-  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
-  std::string extern_c = "extern \"C\"";
   std::stringstream ss;
-
-  ss << extern_c << " uint32_t aclrtlaunch_" << graph_name << "(...);" << std::endl;
-  ss << "void init_" << graph_name << "(void)" << std::endl;
-  ss << "{  aclrtlaunch_" << graph_name << "(0);  }" << std::endl;
-  // 此处Ascend框架适配后放开
-  ss << extern_c << " int64_t AutofuseLaunch(uint32_t blockDim, void* stream, ";
-  ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
-  ss << "void* workspace, AutofuseTilingData* tiling_data)" << std::endl;
-  ss << "{" << std::endl;
-  ss << "  return aclrtlaunch_" << graph_name << "(blockDim, stream, ";
-  ss << PGOSearchFuncInputOutputCall(fused_schedule_result);
-  ss << "workspace, ";
-  ss << "(" << tiling << "*)tiling_data);" << std::endl;
-  ss << "}" << std::endl;
-
-  // 二级指针方式 launch
-  ss << extern_c << " uint32_t AutofuseLaunchV2"
-     << "(uint32_t blockDim, void* stream, void** input_data, int32_t input_num, void** output_data, int32_t output_num"
-     << ", void* workspace, void* tiling_data)" << std::endl;
-  ss << "{" << std::endl;
-  ss << " return aclrtlaunch_" << graph_name << "(blockDim, stream, ";
-  int index = 0;
-  for (auto input : fused_schedule_result.input_nodes) {
-    ss << "input_data[" << index++ << "], ";
-  }
-  index = 0;
-  for (auto node : fused_schedule_result.output_nodes) {
-    if (IsOps<Output>(node)) {
-      ss << "output_data[" << index++ << "], ";
-    }
-  }
-  ss << "workspace, ";
-  ss << "(" << tiling << "*)tiling_data);" << std::endl;
-  ss << "}" << std::endl;
 
   // 生成判断是否为静态shape的接口
   bool is_static = IsStaticSchedResult(fused_schedule_result);

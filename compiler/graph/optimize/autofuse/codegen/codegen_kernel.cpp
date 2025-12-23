@@ -483,7 +483,7 @@ static bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
   }
 
   bool contain_inner = false;
-  std::function<void(int)> func = [&](int current_axis_id) {
+  std::function<void(int32_t)> func = [&](int32_t current_axis_id) {
     const auto &current_axis = tiler.GetAxis(current_axis_id);
     for (const auto &from : current_axis.from) {
       const auto &from_axis = tiler.GetAxis(from);
@@ -517,7 +517,7 @@ bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
 bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
   std::set<ascir::AxisId> src_origins;
   std::set<ascir::AxisId> dst_origins;
-  std::function<void(int, std::set<ascir::AxisId> &)> func = [&](int current_axis_id,
+  std::function<void(int32_t, std::set<ascir::AxisId> &)> func = [&](int32_t current_axis_id,
                                                                  std::set<ascir::AxisId> &origin_ids) {
     const auto &axis = this->GetAxis(current_axis_id);
     for (const auto &from : axis.from) {
@@ -1387,9 +1387,9 @@ Status TPipe::BlkTensorAllocAndInit(std::string &result) const {
 
 std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
   std::stringstream ss;
-  std::unordered_map<int, ge::Expression> max_size;
+  std::unordered_map<int32_t, ge::Expression> max_size;
   for (auto node : graph.GetAllNodes()) {
-    std::unordered_map<int, ge::Expression> sum_size;
+    std::unordered_map<int32_t, ge::Expression> sum_size;
     for (auto tmp_buffer : node->attr.tmp_buffers) {
       auto it = sum_size.find(tmp_buffer.buf_desc.life_time_axis_id);
       if (it == sum_size.end()) {
@@ -1660,7 +1660,7 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
     return ge::SUCCESS;
   }
 
-  int same_axis_num = 0;
+  int32_t same_axis_num = 0;
   for (size_t i = 0; i < node_sched_axis.size() && i < current_loop.size(); ++i) {
     if (node_sched_axis[i] == current_loop[i]) {
       same_axis_num++;
@@ -1669,7 +1669,7 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
     }
   }
 
-  int loop_axis_pos = -1;
+  int32_t loop_axis_pos = -1;
   for (size_t i = 0; i < node_sched_axis.size(); ++i) {
     if (node_loop_axis == node_sched_axis[i]) {
       loop_axis_pos = i;
@@ -2258,7 +2258,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &curren
 }
 
 bool ApiCall::IsUnitLastRead(const ApiTensor &tensor) const {
-  for (int i = tensor.reads.size() - 1; i >= 0; i--) {
+  for (int32_t i = tensor.reads.size() - 1; i >= 0; i--) {
     if (tensor.reads[i]->unit == this->unit) {
       return (tensor.reads[i] == this);
     }
@@ -2749,7 +2749,7 @@ static void CreateInnerLoopSizeAndActualSize(const TPipe &tpipe, const Tiler &ti
   std::set<ascir::AxisId> vectorized_axis;
   for (const auto &tensor : tpipe.tensors) {
     for (auto axis_id : tensor.second.vectorized_axis) {
-      int count = 0;
+      int32_t count = 0;
       for (auto &from : axis.from) {
         if (tiler.HasSameOriginAxis(axis_id, from)) {
           count++;
@@ -2834,7 +2834,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         if (reduce_dst_tensor.axis_strides[i] == 0) {  // 如果目标张量的轴步长为0
           auto axis_id = reduce_dst_tensor.axis[i];    // 获取当前轴ID
           // 定义递归函数用于收集原始轴
-          std::function<void(int)> collect_original_axes = [&](int current_axis_id) {
+          std::function<void(int32_t)> collect_original_axes = [&](int32_t current_axis_id) {
             auto axis = tiler.GetAxis(current_axis_id);  // 获取当前轴对象
             if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
               r_from_axis.insert(current_axis_id);  // 如果是原始轴则加入集合
@@ -4018,7 +4018,7 @@ std::string Kernel::GenCubeTilingFuncCall(bool is_batch) const {
 }
 
 Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss,
-                                        std::string &result, bool use_list_tensor, const CodegenConfig& config) {
+                                        bool use_list_tensor, const CodegenConfig& config) {
   std::stringstream ss1;
   std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
   if (config.is_inductor) {
@@ -4032,7 +4032,6 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
       if (IsEmptyTensorSence(fused_schedule_result)) {
         ss1 << std::endl << "}" << std::endl;
         ss << ss1.str();
-        result = ss.str();
         return ge::SUCCESS;
       } else {
         ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
@@ -4050,7 +4049,6 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
   }
   ss1 << std::endl << "}" << std::endl;
   ss << ss1.str();
-  result = ss.str();
   return ge::SUCCESS;
 }
 
@@ -4683,6 +4681,62 @@ Status Kernel::InitCVFusionAddr(std::stringstream &result) {
     result << "  CV_FUSION_ADDR." << output.Str() << " = " << output.Str() << ";" << std::endl;
   }
   return ge::SUCCESS;
+}
+
+std::string GetScheduledResultInputOutput(const ascir::FusedScheduledResult &fused_schedule_result,
+                                          bool is_kernel_func_call) {
+  std::stringstream ss;
+  for (size_t i = 0U; i < fused_schedule_result.input_nodes.size(); i++) {
+    ss << (is_kernel_func_call ? "(uint8_t*)" : "void* ") << "input" << i << ", ";
+  }
+  int32_t index = 0;
+  for (const auto &node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << (is_kernel_func_call ? "(uint8_t*)" : "void* ") << "output" << index++ << ", ";
+    }
+  }
+  return ss.str();
+}
+
+std::string Kernel::GenKernelFuncCallForInductor(const ascir::FusedScheduledResult &fused_schedule_result) {
+  std::string tiling_data_name = "AutofuseTilingData";
+  std::string graph_name = CamelToLowerSneak(GenValidName(fused_schedule_result.fused_graph_name.GetString()));
+  std::string extern_c = "extern \"C\"";
+  std::stringstream ss;
+
+  // 适配AscendC新的单算子编译工程
+  ss << "void init_" << graph_name << "(void) {}" << std::endl;
+  ss << extern_c << " int64_t AutofuseLaunch(uint32_t blockDim, void* stream, ";
+  ss << GetScheduledResultInputOutput(fused_schedule_result, false);
+  ss << "void* workspace, " << tiling_data_name << "* tiling_data)" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  " << graph_name << "<<<blockDim, nullptr, stream>>>(";
+  ss << GetScheduledResultInputOutput(fused_schedule_result, true);
+  ss << "(uint8_t*)workspace, *tiling_data);" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+
+  // 二级指针方式 launch
+  ss << extern_c << " uint32_t AutofuseLaunchV2"
+     << "(uint32_t blockDim, void* stream, void** input_data, int32_t input_num, void** output_data, int32_t output_num"
+     << ", void* workspace, void* tiling_data)" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  " << graph_name << "<<<blockDim, nullptr, stream>>>(";
+  int32_t index = 0;
+  for (auto input : fused_schedule_result.input_nodes) {
+    ss << "(uint8_t*)input_data[" << index++ << "], ";
+  }
+  index = 0;
+  for (auto node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << "(uint8_t*)output_data[" << index++ << "], ";
+    }
+  }
+  ss << "(uint8_t*)workspace, ";
+  ss << "*(" << tiling_data_name << "*)tiling_data);" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
 }
 
 static ApiCallRegister<ApiCall> register_api_call("ApiCall");

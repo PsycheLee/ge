@@ -165,7 +165,13 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule
   std::stringstream ss;
   std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
   ss << Kernel::IncludeAndDefines(fused_schedule_result, kernel_task_type, use_list_tensor);
-  return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, config);
+  GE_CHK_STATUS_RET(Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, use_list_tensor, config),
+                    "Generate kernel func by tiling_key failed.");
+  if (is_inductor) {
+    ss << Kernel::GenKernelFuncCallForInductor(fused_schedule_result);
+  }
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string &kernel_path, const std::string &json_path) const {
