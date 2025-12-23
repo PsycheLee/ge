@@ -3295,6 +3295,36 @@ TEST_F(LoopNodeLoweringUT, BNInferenceLowering2) {
 "tmp13 = ops.Store(\"BNInferenceD_0:0\", tmp12)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, SimpleClipByValueConstScalar) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"28", "28"});
+    auto min = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{1.0});
+    min.SetSymbolShape({});
+    auto max = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{2.0});
+    max.SetSymbolShape({});
+    auto expanddims = es::ClipByValue(data0, min, max);
+    expanddims.SetSymbolShape({"28", "28"});
+    es_graph_->SetOutput(expanddims, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ClipByValue_2");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+
+EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(2.00000000000000000000e+00)\")\n"
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Minimum(tmp1, tmp0)\n"
+            "tmp3 = ops.Scalar(\"DT_FLOAT(1.00000000000000000000e+00)\")\n"
+            "tmp4 = ops.Maximum(tmp2, tmp3)\n"
+            "tmp5 = ops.Store(\"ClipByValue_2:0\", tmp4)\n");
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \
@@ -3442,8 +3472,6 @@ TEST_F_LOWER_INST2(Pow, Pow)
 TEST_F_LOWER_INST2(Sub, Sub)
 TEST_F_LOWER_INST2(TrueDiv, RealDiv)
 TEST_F_LOWER_INST2(FloorDiv, FloorDiv)
-
-TEST_F_LOWER_INST3(ClipByValue, ClipByValue)
 
 TEST_F_LOWER_REDUCE(Sum, ReduceSumD)
 TEST_F_LOWER_REDUCE(Max, ReduceMaxD)
