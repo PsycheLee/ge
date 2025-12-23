@@ -65,7 +65,9 @@ set(hccl_engine_src_file
     ${PROTO_HDRS}
 )
 
-set(hcce_llt_stub
+add_library(hcce_st_llt SHARED ${hccl_engine_src_file})
+
+set(hcce_st_llt_stub
     ${CMAKE_CURRENT_SOURCE_DIR}/../stub/hccl_stub.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/../stub/llt_hccl_stub.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/../stub/llt_hccl_stub_gert.cc
@@ -88,16 +90,16 @@ set(hccl_engine_src_test_file
     ${CMAKE_CURRENT_SOURCE_DIR}/st_gradient_split.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/st_hccl_kernel_info.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/st_superFastKernel.cc
-    ${hcce_llt_stub}
+    ${hcce_st_llt_stub}
 )
 
 add_executable(hccl_engine_stest
-    ${hccl_engine_src_file}
     ${hccl_engine_src_test_file}
 )
 
-target_include_directories(hccl_engine_stest PRIVATE
+set(src_path
     ${AIR_CODE_DIR}
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/framework
@@ -106,6 +108,7 @@ target_include_directories(hccl_engine_stest PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef/exe_graph
     ${AIR_CODE_DIR}/inc/graph_metadef/exe_graph/lowering
     ${AIR_CODE_DIR}/inc/graph_metadef/external/hcom
+    ${AIR_CODE_DIR}/inc/graph_metadef/external
     ${CMAKE_BINARY_DIR}/proto/hcom_graph_adaptor_proto
 
     ${AIR_CODE_DIR}/compiler/engines/hccl_engine/inc
@@ -119,7 +122,10 @@ target_include_directories(hccl_engine_stest PRIVATE
     ${AIR_CODE_DIR}/compiler/engines/hccl_engine/hcom_graph_adaptor/ge_plugin
     ${AIR_CODE_DIR}/compiler/engines/hccl_engine/hcom_graph_adaptor/ge_plugin/calculation_tool
 
+    ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/external
+    ${ASCEND_INSTALL_PATH}/include/mmpa
     ${ASCEND_INSTALL_PATH}/include/hccl
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/pkg_inc/hccl
@@ -127,17 +133,43 @@ target_include_directories(hccl_engine_stest PRIVATE
     ${ASCEND_INSTALL_PATH}/pkg_inc/profiling
     ${ASCEND_INSTALL_PATH}/pkg_inc/aicpu
     ${ASCEND_INSTALL_PATH}/pkg_inc/dump
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
     ${ASCEND_INSTALL_PATH}/include/msprof
     ${ASCEND_INSTALL_PATH}/include/adump/external
     ${ASCEND_INSTALL_PATH}/include/slog/toolchain
 
     ${ASCEND_3RD_LIB_PATH}/json/include
 
+    ${ASCEND_3RD_LIB_PATH}/protoc/include
+
     ${CMAKE_BINARY_DIR}/proto/hcce
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../stub
     ${AIR_CODE_DIR}/tests/engines/hccl_engine/third_party/mockcpp/mockcpp-2.7/3rdparty
     ${AIR_CODE_DIR}/tests/engines/hccl_engine/third_party/mockcpp/mockcpp-2.7/include
+
+    ${CMAKE_BINARY_DIR}/proto/metadef_protos
+)
+
+target_include_directories(hcce_st_llt PRIVATE ${src_path})
+
+target_compile_definitions(hcce_st_llt PRIVATE
+    _GLIBCXX_USE_CXX11_ABI=0
+    HALF_T=float
+    RUN_TEST
+    google=ascend_private
+    -DCCL_LLT
+    $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_include_directories(hccl_engine_stest PRIVATE ${src_path})
+target_compile_definitions(hccl_engine_stest PRIVATE
+    _GLIBCXX_USE_CXX11_ABI=0
+    HALF_T=float
+    RUN_TEST
+    google=ascend_private
+    -DCCL_LLT
+    $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
 target_link_options(hccl_engine_stest PRIVATE
@@ -145,7 +177,6 @@ target_link_options(hccl_engine_stest PRIVATE
     -Wl,-rpath,${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64
     -Wl,-rpath,${AIR_CODE_DIR}/build/graph_metadef/register
     -Wl,-rpath,${AIR_CODE_DIR}/build/graph_metadef/graph
-    #-fsanitize=address    #ddd
 )
 
 target_link_directories(hccl_engine_stest PRIVATE
@@ -153,6 +184,31 @@ target_link_directories(hccl_engine_stest PRIVATE
 )
 
 find_library(LIBRARY_MOCKCPP libmockcpp.a ${AIR_CODE_DIR}/tests/engines/hccl_engine/third_party/mockcpp/mockcpp-2.7/build)
+
+target_link_libraries(hcce_st_llt PRIVATE
+    intf_pub
+    runtime
+    msprof_headers
+    -Wl,--as-needed
+    GTest::gtest GTest::gtest_main GTest::gmock
+    ${LIBRARY_MOCKCPP}
+    error_manager
+    graph
+    graph_base
+    metadef
+    ascend_protobuf
+    opp_registry
+    register
+    c_sec
+    platform
+    mmpa
+    json
+    -Wl,--no-as-needed
+    -ldl
+    -lrt
+    -lpthread
+    -lgcov
+)
 
 target_link_libraries(hccl_engine_stest PRIVATE
     intf_pub
@@ -168,6 +224,7 @@ target_link_libraries(hccl_engine_stest PRIVATE
     ascend_protobuf
     register
     opp_registry
+    hcce_st_llt
     c_sec
     platform
     ascendcl
@@ -179,3 +236,5 @@ target_link_libraries(hccl_engine_stest PRIVATE
     -lpthread
     -lgcov
 )
+
+add_dependencies(hccl_engine_stest hcce_st_llt)
