@@ -75,7 +75,7 @@ Status SetRole(LlmRole role, const std::map<AscendString, AscendString> &options
 </thead>
 <tbody><tr id="row79878211049"><td class="cellrowborder" valign="top" width="33.33333333333333%" headers="mcps1.2.4.1.1 "><p id="p134383568918"><a name="p134383568918"></a><a name="p134383568918"></a>OPTION_LISTEN_IP_INFO</p>
 </td>
-<td class="cellrowborder" valign="top" width="33.33333333333333%" headers="mcps1.2.4.1.2 "><p id="p16438125619917"><a name="p16438125619917"></a><a name="p16438125619917"></a>切换至Pormpt必选</p>
+<td class="cellrowborder" valign="top" width="33.33333333333333%" headers="mcps1.2.4.1.2 "><p id="p16438125619917"><a name="p16438125619917"></a><a name="p16438125619917"></a>切换至Prompt必选</p>
 </td>
 <td class="cellrowborder" valign="top" width="33.33333333333333%" headers="mcps1.2.4.1.3 "><p id="p184381561398"><a name="p184381561398"></a><a name="p184381561398"></a>设置为Device的IP地址和端口，如"192.168.1.1:26000"</p>
 </td>
