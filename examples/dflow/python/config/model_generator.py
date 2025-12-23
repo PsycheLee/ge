@@ -20,6 +20,8 @@ def generate_tensorflow_graph():
     graph_path = os.path.join(current_dir, "add.pb")
     try:
         os.remove(graph_path)
+    except FileNotFoundError:
+        pass
     except Exception as e:
         print(f"delete {graph_path} occurred exception: {e}", flush=True)
 
@@ -42,6 +44,8 @@ def generate_onnx_model():
     onnx_path = os.path.join(current_dir, "simple_model.onnx")
     try:
         os.remove(onnx_path)
+    except FileNotFoundError:
+        pass
     except Exception as e:
         print(f"delete {onnx_path} occurred exception: {e}", flush=True)
 
