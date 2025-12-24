@@ -2121,16 +2121,17 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Mul(Mul_0, [tmp1, tmp1])
-tmp3 = ascir.Sub(Sub_0, [tmp1, tmp2])
-tmp4 = ascir.Data(Data_1, [])
-tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Load(Load_1, [tmp4])
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Sub(Sub_0, [tmp2, tmp1])
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Data(Data_1, [])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Mul(Mul_1, [tmp3, tmp5])
-tmp7 = ascir.Store(Store_0, [tmp6])
-tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp8 = ascir.Output(Output_0, [tmp7])
+tmp6 = ascir.Load(Load_1, [tmp5])
+tmp6.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp7 = ascir.Mul(Mul_1, [tmp4, tmp6])
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
