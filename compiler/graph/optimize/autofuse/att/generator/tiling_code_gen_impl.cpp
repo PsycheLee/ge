@@ -3866,7 +3866,6 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
   }
  
  ge::Status TilingCodeGenImpl::GenGetTilingWithOption() {
-   const ge::char_t *cache_define_head = with_reuse_info_ ? (", CacheMap* cache = nullptr") : "";
    const ge::char_t *cache_define_func = with_reuse_info_ ? (", CacheMap* cache") : "";
    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                         " &tiling_data, " + (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") +
