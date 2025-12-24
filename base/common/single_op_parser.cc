@@ -23,6 +23,7 @@
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_factory_impl.h"
+#include "formats/utils/formats_trans_utils.h"
 #include "base/err_msg.h"
 
 using Json = nlohmann::json;
@@ -597,10 +598,9 @@ Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc
     if (current_opdesc_inputs_num < ir_opdesc_inputs_num) {
       const std::string reason = "The number of actual input in operator is less than the required number of inputs";
       (void)REPORT_PREDEFINED_ERR_MSG(
-          "E13014", std::vector<const char *>({"opname", "value", "reason"}),
-          std::vector<const char *>({current_op_desc.GetName().c_str(),
-                                     ("input size " + std::to_string(current_opdesc_inputs_num)).c_str(),
-                                     reason.c_str()}));
+          "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
+          std::vector<const char *>({current_op_desc.GetName().c_str(), "input size",
+                                     std::to_string(current_opdesc_inputs_num).c_str(), reason.c_str()}));
       GELOGE(PARAM_INVALID,
           "[Verify][OpInputOutputSize]This op:%s input size %zu is smaller than the ir needed input size %zu",
           current_op_desc.GetName().c_str(), current_opdesc_inputs_num, ir_opdesc_inputs_num);
@@ -611,10 +611,9 @@ Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc
     if (current_opdesc_outputs_num < ir_opdesc_outputs_num) {
       const std::string reason = "The number of actual output in operator is less than the required number of outputs";
       (void)REPORT_PREDEFINED_ERR_MSG(
-          "E13014", std::vector<const char *>({"opname", "value", "reason"}),
-          std::vector<const char *>({current_op_desc.GetName().c_str(),
-                                     ("output size " + std::to_string(current_opdesc_outputs_num)).c_str(),
-                                     reason.c_str()}));
+          "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
+          std::vector<const char *>({current_op_desc.GetName().c_str(), "output size",
+                                     std::to_string(current_opdesc_outputs_num).c_str(), reason.c_str()}));
       GELOGE(PARAM_INVALID,
           "[Verify][OpInputOutputSize]This op:%s output size %zu is smaller than the ir needed output size %zu",
           current_op_desc.GetName().c_str(), current_opdesc_outputs_num, ir_opdesc_outputs_num);
@@ -633,16 +632,19 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
   if (it != tensor_desc.dims.end()) {
     if (tensor_desc.dims != ge::UNKNOWN_RANK) {
       (void)REPORT_PREDEFINED_ERR_MSG(
-          "E13014", std::vector<const char *>({"opname", "value", "reason"}),
-          std::vector<const char *>({op_name.c_str(), "shape", "The tensor has unknown rank, so its shape must be set to {-2}"}));
+          "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
+          std::vector<const char *>({op_name.c_str(), "shape", formats::JoinToString(tensor_desc.dims).c_str(),
+                                     "The tensor has unknown rank, so its shape must be set to {-2}"}));
       GELOGE(PARAM_INVALID, "[Set][ShapeRange]Invalid tensor shape:%s.",
           ge_tensor_desc.MutableShape().ToString().c_str());
       return PARAM_INVALID;
     }
     if (!tensor_desc.dim_ranges.empty()) {
-      (void)REPORT_PREDEFINED_ERR_MSG("E13014", std::vector<const char *>({"opname", "value", "reason"}),
-                                std::vector<const char *>({op_name.c_str(), "shape range",
-                                                           "The tensor has dynamic dimensions, but the shape range is not empty"}));
+      (void)REPORT_PREDEFINED_ERR_MSG(
+          "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
+          std::vector<const char *>({op_name.c_str(), "shape range size",
+                                     std::to_string(tensor_desc.dim_ranges.size()).c_str(),
+                                     "The tensor has dynamic dimensions, but the shape range is not empty"}));
       GELOGE(PARAM_INVALID, "[Set][ShapeRange]Shape range is not needed while the rank the shape is unknown.");
       return PARAM_INVALID;
     }
@@ -661,10 +663,13 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
       GELOGD("To get shape range by index = %zu", range_index);
       if (range_index >= num_shape_ranges) {
         ++range_index;
-        std::string reason = "The number of dimensions with a configured shape range is inconsistent with the actual number of dynamic dimensions";
-        (void)REPORT_PREDEFINED_ERR_MSG("E13014", std::vector<const char *>({"opname", "value", "reason"}),
+        std::string reason =
+            "The number of dimensions with a configured shape range is inconsistent with the actual number of dynamic "
+            "dimensions";
+        (void)REPORT_PREDEFINED_ERR_MSG(
+            "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
             std::vector<const char *>(
-                {op_name.c_str(), ("shape range size " + std::to_string(num_shape_ranges)).c_str(), reason.c_str()}));
+                {op_name.c_str(), "shape range num", std::to_string(num_shape_ranges).c_str(), reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Set][ShapeRange]The number of shape_range mismatches that of unknown dims.");
         return PARAM_INVALID;
       }
@@ -675,9 +680,10 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
                              " is invalid. The expected number of shape ranges is 2, but actual number is " +
                              std::to_string(range.size());
         (void)REPORT_PREDEFINED_ERR_MSG(
-            "E13014", std::vector<const char *>({"opname", "value", "reason"}),
-            std::vector<const char *>(
-                {op_name.c_str(), ("shape range " + std::to_string(range_index)).c_str(), reason.c_str()}));
+            "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
+            std::vector<const char *>({op_name.c_str(),
+                                       ("shape range " + std::to_string(range_index) + " size").c_str(),
+                                       std::to_string(range.size()).c_str(), reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Set][ShapeRange]Invalid shape range entry. index = %zu, size = %zu",
             range_index, range.size());
         return PARAM_INVALID;
@@ -692,9 +698,9 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
   if (num_shape_ranges != range_index) {
     std::string reason = "The number of dimensions with a configured shape range is inconsistent with the actual number of dynamic dimensions";
     (void)REPORT_PREDEFINED_ERR_MSG(
-        "E13014", std::vector<const char *>({"opname", "value", "reason"}),
+        "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
         std::vector<const char *>(
-            {op_name.c_str(), ("shape range size " + std::to_string(num_shape_ranges)).c_str(), reason.c_str()}));
+            {op_name.c_str(), "shape range num", std::to_string(num_shape_ranges).c_str(), reason.c_str()}));
     GELOGE(PARAM_INVALID,
         "[Set][ShapeRange]The number of shape_range(%zu) mismatches that of unknown dims(%zu).",
         num_shape_ranges, range_index);
