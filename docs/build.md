@@ -72,7 +72,7 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt install autoconf automake libtool gperf
      ```
-   - python三方库依赖库
+   - python三方库依赖。
 
      ```bash
      # 编译依赖的python三方库在源码根目录下的requirements.txt
