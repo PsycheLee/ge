@@ -162,9 +162,18 @@ namespace att {
     void GetLocalBufferTilingVars();
     void GetRelatedArgs(const Expr &expr, std::vector<Expr> &related_args) const;
     bool NeedUBMultiCoreBalance();
+    std::string GenGetStaticInputParam(const HardwareDef &hardware_def, bool no_type = false) const;
+    std::string GenGetObjStaticInputParam(bool no_type = false);
+    std::string GenGetObjStaticFunc();
+    std::string GenGetTilingDataObjStaticFunc();
     std::string GenObjFunc();
+    std::string GenGetUbSizeStaticFunc();
+    std::string GenGetTilingDataUbSizeStaticFunc();
+    std::string GenGetBlockDimStatic(Expr &corenum_cons);
+    std::string GenGetTilingDataBlockDimStatic(Expr &corenum_cons);
     std::string GenUBThresholdFunc();
     std::string GenUBSizeCacheLineFunc();
+    std::string GenCoreNumFunc();
     std::string GenPgoSolverClassImpl(const std::string& className) const;
     std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
@@ -172,6 +181,8 @@ namespace att {
     std::string InitiateArgs();
     std::string InitiateBufferConsArgs(uint32_t cons_idx, HardwareDef hardware, const Expr &cons);
     std::string InitiateCutConsArgs(uint32_t cons_idx, const Expr &cons, bool &is_mc_mixed);
+    std::string GenConsUbFunc(uint32_t cons_idx, const std::vector<Expr> &rel_tiling_vars,
+                              const std::vector<Expr> &rel_cons_vars) const;
     std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons,
                             const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const;
     std::string SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons) const;

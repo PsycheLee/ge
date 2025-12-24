@@ -35,6 +35,10 @@ class AxesReorderTilingCodeGenImpl : public TilingCodeGenImpl {
   ge::Status GenSolverTiling(const ModelInfo &model_info) override;
   ge::Status GenDoTiling(const ModelInfo &model_info) override;
   ge::Status GenToolFuncs() override;
+  ge::Status GenHardwareCons(const ModelInfo &model_info);
+  ge::Status GenPipeTypeObj(const ModelInfo &model_info);
+  ge::Status GenGetObj(const ModelInfo &model_info);
+  ge::Status GenExtraSummaryInfo(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &case_info_str);
 };
 }
 #endif
