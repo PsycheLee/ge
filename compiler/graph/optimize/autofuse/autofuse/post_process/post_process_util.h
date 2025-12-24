@@ -102,21 +102,6 @@ inline std::vector<std::string> ReadListStrEnv(const char *env_name, const char 
   return result;
 }
 
-inline Status DumpCacheGraphByConfigEnv() {
-  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
-    return SUCCESS;
-  }
-  const static std::vector<std::string> dump_cache_graphs = ReadListStrEnv("EXPERIMENTAL_DUMP_CACHE_GRAPHS");
-  if (dump_cache_graphs.empty()) {
-    return SUCCESS;
-  }
-  for (const auto& node_name : dump_cache_graphs) {
-    GE_ASSERT_SUCCESS(BackendUtils::DumpGraph(node_name, kPostProcessDir, ""));
-    GE_ASSERT_SUCCESS(BackendUtils::DumpGraphAndSubgraphs({node_name}, kPostProcessDir));
-  }
-  return SUCCESS;
-}
-
 // 后处理异常流程dump正在处理的dump图
 inline Status CacheGraphBeforePostProcess(const NodePtr &node, const std::string &proc_name, const ComputeGraphPtr &graph) {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {

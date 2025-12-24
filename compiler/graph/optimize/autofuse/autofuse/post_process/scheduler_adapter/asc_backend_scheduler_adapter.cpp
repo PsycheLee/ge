@@ -56,8 +56,6 @@ Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) con
   if (asc_adapt::IsGeType()) {
     GE_ASSERT_SUCCESS(asc_adapt::SerilizeAscBackendNode(graph));
   }
-
-  GE_ASSERT_SUCCESS(asc_adapt::DumpCacheGraphByConfigEnv());
   return SUCCESS;
 }
 }  // namespace ge
