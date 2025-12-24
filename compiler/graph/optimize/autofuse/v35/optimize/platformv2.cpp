@@ -66,6 +66,7 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   ret->slice_split_spec.enable_split_flatten = true;
   ret->max_load_num = kMaxLoadNum;
   ret->max_input_nums_after_fuse = kMaxInputNum;
+  // 10代表unit单元大小
   ret->max_group_num_per_compile_unit = 10;
   ret->enable_matmul_lowering_to_matmul = true;
   GELOGD(
@@ -76,6 +77,7 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
       ret->gather_spec.enable_gather_concat_fusion, ret->gather_spec.enable_gather_broadcast_fusion,
       ret->gather_spec.enable_gather_elementwise_forward_fusion, ret->max_load_num, ret->max_input_nums_after_fuse);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_UNNORMAL);
+  // 256*1024是UB size
   ret->set_local_memory_size = 256 * 1024 - 8 * 1024 - 32 * 1024;
   ret->pgo_spec = {false};
   return ret;

@@ -1,3 +1,13 @@
+/**
+ * This program is free software, you can redistribute it and/or modify it.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 #include <acl.h>
 #include <acl_rt.h>
 #include <sstream>
@@ -83,24 +93,28 @@ ge::Status GenRandomDataForHostTensor(gert::Tensor &tensor) {
   switch (tensor.GetDataType()) {
     case ge::DT_INT8: {
       auto *ptr = reinterpret_cast<int8_t *>(host_buf);
+      // INT8随机数分布
       std::uniform_int_distribution<int> dist(0, 127);
       for (uint32_t i = 0; i < elem_count; ++i) ptr[i] = static_cast<int8_t>(dist(rng));
       break;
     }
     case ge::DT_INT16: {
       auto *ptr = reinterpret_cast<int16_t *>(host_buf);
+      // INT16随机数分布
       std::uniform_int_distribution<int> dist(0, 32767);
       for (uint32_t i = 0; i < elem_count; ++i) ptr[i] = static_cast<int16_t>(dist(rng));
       break;
     }
     case ge::DT_INT32: {
       auto *ptr = reinterpret_cast<int32_t *>(host_buf);
+      // INT32随机数分布
       std::uniform_int_distribution<int32_t> dist(0, 1000);
       for (uint32_t i = 0; i < elem_count; ++i) ptr[i] = dist(rng);
       break;
     }
     case ge::DT_INT64: {
       auto *ptr = reinterpret_cast<int64_t *>(host_buf);
+      // INT64随机数分布
       std::uniform_int_distribution<int64_t> dist(0, 1000000);
       for (uint32_t i = 0; i < elem_count; ++i) ptr[i] = dist(rng);
       break;

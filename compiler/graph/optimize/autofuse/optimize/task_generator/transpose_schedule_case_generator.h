@@ -28,7 +28,7 @@ class TransposeFusionCaseGenerator : public FusionCaseGenerator {
   void UpdateAxisByPath(::ascir::ImplGraph &owner_graph, const ge::NodePtr &input_node,
                         std::set<ge::Node *> &visited_nodes, const std::vector<int64_t> &reordered_axis,
                         const std::vector<int64_t> &reordered_sched_axis) const;
-  void UpdateAxis(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node);
+  void UpdateAxis(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node) const;
   Status TransposeConvertProcess(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node);
   static Status GenerateScoreFuncForUbReorder(const ascir::HintGraph &graph,
                                       const ge::AscNodePtr &transpose_node,

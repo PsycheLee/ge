@@ -79,7 +79,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateHcomWaitTask(const gert::Exe
 std::vector<uint8_t> KernelLaunchInfoImpl::Serialize() const {
   const auto buffer_size = task_def_.ByteSizeLong();
   std::vector<uint8_t> buffer(buffer_size, 0);
-  GE_ASSERT_TRUE(task_def_.SerializeToArray(buffer.data(), buffer_size));
+  GE_ASSERT_TRUE(task_def_.SerializeToArray(buffer.data(), static_cast<int32_t>(buffer_size)));
   return buffer;
 }
 uint32_t KernelLaunchInfoImpl::GetStreamId() const {
@@ -120,7 +120,6 @@ graphStatus KernelLaunchInfoImpl::SetBlockDim(uint32_t block_dim) {
 }
 
 const char *KernelLaunchInfoImpl::GetArgsFormat() const {
-  domi::KernelContext kernel_context;
   if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     return task_def_.kernel().context().args_format().c_str();
   }

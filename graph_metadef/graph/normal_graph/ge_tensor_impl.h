@@ -11,10 +11,8 @@
 #define GRAPH_GE_TENSOR_IMPL_H_
 
 
-#include <deque>
 #include <string>
 #include <vector>
-#include "graph/ge_tensor.h"
 
 namespace ge {
 class GeTensorDescImpl {
