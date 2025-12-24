@@ -30,7 +30,7 @@ usage() {
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
-  echo "    -v, --verbose     Display build command"
+  echo "    -v, --verbose     Show detailed build commands during the build process"
   echo "    -j<N>             Set the number of threads used for building AIR, default is 8"
   echo "    --pkg             Build run package with kernel bin"
   echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
@@ -151,14 +151,6 @@ checkopts() {
         ;;
       --dflow)
         ENABLE_DFLOW_EXECUTOR_PKG="on"
-        shift
-        ;;
-      --asan)
-        ENABLE_ASAN="on"
-        shift
-        ;;
-      --cov)
-        ENABLE_GCOV="on"
         shift
         ;;
       --asan)
