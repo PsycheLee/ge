@@ -483,7 +483,7 @@ static bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
   }
 
   bool contain_inner = false;
-  std::function<void(int32_t)> func = [&](int32_t current_axis_id) {
+  std::function<void(int32_t)> func = [&tiler, &contain_inner, &func](int32_t current_axis_id) {
     const auto &current_axis = tiler.GetAxis(current_axis_id);
     for (const auto &from : current_axis.from) {
       const auto &from_axis = tiler.GetAxis(from);
@@ -517,7 +517,7 @@ bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
 bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
   std::set<ascir::AxisId> src_origins;
   std::set<ascir::AxisId> dst_origins;
-  std::function<void(int32_t, std::set<ascir::AxisId> &)> func = [&](int32_t current_axis_id,
+  std::function<void(int32_t, std::set<ascir::AxisId> &)> func = [this, &func](int32_t current_axis_id,
                                                                  std::set<ascir::AxisId> &origin_ids) {
     const auto &axis = this->GetAxis(current_axis_id);
     for (const auto &from : axis.from) {
@@ -2395,7 +2395,7 @@ static void TraverseGraphForReduceNodes(ascir::NodeViewVisitorConst nodes, bool 
   return;
 }
 
-int64_t GetLifecycleEdge(ascir::NodeViewVisitorConst nodes, TPipe &tpipe) {
+static int64_t GetLifecycleEdge(ascir::NodeViewVisitorConst nodes, const TPipe &tpipe) {
   int64_t lifecycle_edge = 0;
   if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
     for (const auto &node : nodes) {
@@ -2409,7 +2409,7 @@ int64_t GetLifecycleEdge(ascir::NodeViewVisitorConst nodes, TPipe &tpipe) {
   return lifecycle_edge;
 }
  
-void InitApiCallContext(const ascir::NodeView &node, TPipe &tpipe, ApiCall *call, int64_t lifecycle_edge) {
+static void InitApiCallContext(const ascir::NodeView &node, const TPipe &tpipe, ApiCall *call, int64_t lifecycle_edge) {
   if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
     int64_t node_topo_id = node->GetOpDescBarePtr()->GetId();
     if (IsOps<Load>(node) && (node->outputs[0].attr.mem.tensor_id == tpipe.cube_output_tensor_id)) {

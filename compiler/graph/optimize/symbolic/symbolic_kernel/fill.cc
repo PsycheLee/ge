@@ -23,7 +23,7 @@ constexpr size_t kMaxSupportDim = 25UL;
 constexpr int64_t kMaxSupportOutputSize = 1024L;
 
 bool GetElementNum(const std::vector<ge::Expression> &dims_symbols, int64_t &element_num,
-                   gert::InferSymbolComputeContext *context) {
+                   const gert::InferSymbolComputeContext *context) {
   for (const auto &dim_sym : dims_symbols) {
     int64_t dim_value = 0L;
     if (!dim_sym.GetConstValue(dim_value)) {
