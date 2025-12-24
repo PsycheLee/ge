@@ -62,7 +62,6 @@ class OptimizerStV2 : public ::testing::Test {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     RuntimeStub::Reset();
     ge::PlatformContext::GetInstance().Reset();
-    unsetenv("AUTOFUSE_DISABLE_VF");
   }
 
   optimize::Optimizer optimizer;
@@ -4801,7 +4800,6 @@ TEST_F(OptimizerStV2, MatmulAddExpAddAdd) {
 }
 
 TEST_F(OptimizerStV2, MatmulAndCastAdd) {
-  setenv("AUTOFUSE_DISABLE_VF", "1", 1);
   ge::AscGraph graph("matmul");
 
   auto s0 = graph.CreateSizeVar(64);
@@ -4925,7 +4923,7 @@ TEST_F(OptimizerStV2, MatmulAndCastAdd) {
   }
   for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 5) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "VectorFunc");
     }
   }
 }
@@ -5043,7 +5041,6 @@ TEST_F(OptimizerStV2, MatmulAndCastMultiRefsAdd) {
 }
 
 TEST_F(OptimizerStV2, MatmulAndBrcLoadMultiRefsAdd) {
-  setenv("AUTOFUSE_DISABLE_VF", "1", 1);
   ge::AscGraph graph("matmul");
 
   auto s0 = graph.CreateSizeVar(64);
@@ -5180,7 +5177,7 @@ TEST_F(OptimizerStV2, MatmulAndBrcLoadMultiRefsAdd) {
   }
   for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Nddma");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "VectorFunc");
     }
   }
 }
