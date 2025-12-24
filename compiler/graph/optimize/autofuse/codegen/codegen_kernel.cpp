@@ -1724,6 +1724,7 @@ Status ApiCall::Init(const ascir::NodeView &node) {
 }
 
 Status ApiCall::ParseAttr(const ascir::NodeView &node) {
+  (void) node;
   return ge::SUCCESS;
 }
 
@@ -2254,6 +2255,11 @@ bool ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const
 Status ApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis,
                          const vector<std::reference_wrapper<const Tensor>> &input,
                          const vector<std::reference_wrapper<const Tensor>> &output, string &result) const {
+  (void) tpipe;
+  (void) current_axis;
+  (void) input;
+  (void) output;
+  (void) result;
   return ge::SUCCESS;
 }
 
@@ -3114,17 +3120,6 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
   return ge::SUCCESS;
 }
 
-static bool IsWorkspaceTensor(ascir::TensorView &output) {
-  for (auto &peer_input : output.anchor.GetPeerInDataAnchors()) {
-    auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-    if (IsOps<Workspace>(next_node)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor,
                                     const ascir::FusedScheduledResult &fused_schedule_result,
                                     std::set<int64_t> &output_indices,
@@ -3734,7 +3729,6 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
   uint32_t tiling_key = 0U;
   for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
     auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
-    uint32_t function_id = kFuncIdBegin;
     for (size_t i = 0; i < scheduled_results.size(); i++) {
       auto schedule_groups = scheduled_results[i].schedule_groups;
       auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
