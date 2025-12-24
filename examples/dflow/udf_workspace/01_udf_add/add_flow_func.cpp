@@ -21,7 +21,7 @@ class AddFlowFunc : public MetaFlowFunc {
   int32_t Init() override {
     const auto get_ret = context_->GetAttr("out_type", out_data_type_);
     if (get_ret != FLOW_FUNC_SUCCESS) {
-      FLOW_FUNC_LOG_ERROR("Attr out_type is not exist.");
+      FLOW_FUNC_LOG_WARN("Attr out_type is not exist, use default DT_INT32.");
       out_data_type_ = TensorDataType::DT_INT32;
     }
     (void)context_->GetAttr("enableExceptionCatch", enable_catch_exception_);

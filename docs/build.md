@@ -56,14 +56,6 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
       # 以gcc 7.5.0版本为例，其他版本请安装对应版本asan，如gcc 9.5.0需要修改为libasan6
       sudo apt-get install libasan4
      ```
-
-   - pybind11 >= 2.13.6
-
-     ```bash
-     # 如果本地存在多个python版本，请保证安装到编译使用的python中
-     pip3 install "pybind11==2.13.6"
-     ```
-
    - graph-easy（可选）
 
      用于绘制简易的ASCII流程图，在日志中输出直观的图结构。
@@ -80,11 +72,11 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      sudo apt install autoconf automake libtool gperf
      ```
-   - setuptools/wheel
+   - python三方库依赖库
 
      ```bash
-     # python代码生成wheel包依赖
-     pip3 install setuptools wheel
+     # 编译依赖的python三方库在源码根目录下的requirements.txt
+     pip3 install -r requirements.txt
      ```
 
 2. **安装社区版CANN Toolkit包**
@@ -200,3 +192,23 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/
   执行时需要将上述命令中的软件包名称替换为实际的自定义`cann-<component>_<version>`软件包名称。
 
 安装完成后，可以参考[样例执行](../examples/README.md)运行样例。
+
+
+## 附录
+
+### CLion配置
+
+若开发者使用IDE CLion编译源码并执行测试用例，编译执行前需要进行如配置：
+1. 在菜单栏选择“File -> Settings”，进入“Settings”配置页面。
+2. 在“Settings”窗口左侧选择“Build,Execution,Deployment -> CMake”，进入“CMake”配置界面。
+3. 在“CMake”配置界面进行如下配置。
+    - Build type，设置为“GCOV”。
+    - CMake options，设置为如下值：
+      ```bash
+      -DENABLE_OPEN_SRC=True
+      -DENABLE_METADEF_UT=True
+      -DENABLE_PKG=ON
+      -DASCEND_INSTALL_PATH=<CANN开发套件包安装目录>
+      -DASCEND_3RD_LIB_PATH=<指定的三方库路径>
+      ```
+      关于`CANN开发套件包安装目录`的取值说明请参见[环境准备](#环境准备)。

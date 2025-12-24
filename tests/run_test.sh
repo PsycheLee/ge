@@ -42,6 +42,7 @@ usage() {
   echo "            =dvpp         Build dvpp engine ut"
   echo "            =aicpu        Build aicpu engine ut"
   echo "            =ffts         Build ffts engine ut"
+  echo "            =rts          Build rts engine ut"
   echo "            =hcce         Build hcce engine ut"
   echo "        =executor_c       Build executor_c ut"
   echo "        =autofuse         Build autofuse ut"
@@ -65,7 +66,7 @@ usage() {
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
   echo "                   and the version matched gcc/g++."
-  echo "    -v, --verbose  Display build command"
+  echo "    -v, --verbose  Show detailed build commands during the build process"
   echo "    -j<N>          Set the number of threads used for building Parser, default 8"
   echo "    --cann_3rd_lib_path=<PATH>"
   echo "                   Set third_party package install path, default ./output/third_party"
@@ -110,6 +111,7 @@ checkopts() {
   ENABLE_ENGINES="off"
   ENABLE_FE="off"
   ENABLE_FFTS="off"
+  ENABLE_RTS="off"
   ENABLE_HCCE="off"
   ENABLE_AICPU="off"
   ENABLE_DVPP="off"
@@ -164,6 +166,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_RTS="on"
             ENABLE_HCCE="on"
             shift 2
             ;;
@@ -207,6 +210,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_RTS="on"
             ENABLE_HCCE="on"
             shift 2
             ;;
@@ -241,6 +245,12 @@ checkopts() {
             ENABLE_GE_C="on"
             shift 2
             ;;
+          "rts")
+            ENABLE_ENGINES="on"
+            ENABLE_RTS="on"
+            BUILD_METADEF="on"
+            shift 2
+            ;;
           "autofuse")
             ENABLE_GE_AUTOFUSE="on"
             shift 2
@@ -267,6 +277,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_RTS="on"
             ENABLE_HCCE="on"
             shift 2
             ;;
@@ -316,6 +327,7 @@ checkopts() {
             ENABLE_DVPP="on"
             ENABLE_AICPU="on"
             ENABLE_FFTS="on"
+            ENABLE_RTS="on"
             ENABLE_HCCE="on"
             shift 2
             ;;
@@ -347,6 +359,11 @@ checkopts() {
             ;;
           "executor_c")
             ENABLE_GE_C="on"
+            shift 2
+            ;;
+          "rts")
+            ENABLE_ENGINES="on"
+            ENABLE_RTS="on"
             shift 2
             ;;
           "autofuse")
@@ -527,6 +544,7 @@ main() {
     ENABLE_DVPP="on"
     ENABLE_AICPU="on"
     ENABLE_FFTS="on"
+    ENABLE_RTS="on"
     ENABLE_HCCE="on"
   fi
 
@@ -599,6 +617,10 @@ main() {
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -u -j $THREAD_NUM $VERBOSE $COVERAGE
+      fi
+      if [ "X$ENABLE_RTS" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
+        bash scripts/build.sh -u -r -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH

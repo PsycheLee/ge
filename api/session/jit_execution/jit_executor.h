@@ -26,8 +26,8 @@
 namespace ge {
 struct UserGraphExecution {
   UserGraphExecution(uint32_t graph_id, const std::vector<Tensor> &inputs, const RunAsyncCallback &callback_func,
-    uint64_t session_id)
-      : user_graph_id(graph_id), external_inputs(inputs), callback(callback_func), session_id(session_id) {
+    uint64_t session_id_param)
+      : user_graph_id(graph_id), external_inputs(inputs), callback(callback_func), session_id(session_id_param) {
     rt_inputs.resize(external_inputs.size());
     inputs_memblocks.resize(external_inputs.size());
   }

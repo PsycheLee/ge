@@ -2408,10 +2408,6 @@ void InitApiCallContext(const ascir::NodeView &node, TPipe &tpipe, ApiCall *call
     int64_t node_topo_id = node->GetOpDescBarePtr()->GetId();
     if (IsOps<Load>(node) && (node->outputs[0].attr.mem.tensor_id == tpipe.cube_output_tensor_id)) {
       call->api_call_context.scene = ApiScene::kCVFuseUBLoad;
-    } else if (IsOps<Load>(node) || IsOps<Store>(node)) {
-      call->api_call_context.scene = ApiScene::kCVFuseGMLoadStore;
-    } else if (IsOps<Nddma>(node)) {
-      call->api_call_context.scene = ApiScene::kCVFuseNddma;
     }
     if (node_topo_id <= lifecycle_edge) {
       call->api_call_context.stage = ComputeStage::kCVFuseStage1;

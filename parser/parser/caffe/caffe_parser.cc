@@ -402,7 +402,7 @@ Status CaffeModelParser::ParseNetModelByCustomProto(const char *model_path, cons
     delete message;
     REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
                        std::vector<const char *>({"model", "LayerParameter",
-                           "Does not find domi.caffe.LayerParameter in google::protobuf::Descriptor"}));
+                           "Cannot find domi.caffe.LayerParameter in google::protobuf::Descriptor"}));
     GELOGE(FAILED, "[Invoke][FindMessageTypeByName]Does not find domi.caffe.LayerParameter"
            "in google::protobuf::Descriptor");
     return FAILED;
@@ -1800,7 +1800,7 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
   if (descriptor == nullptr) {
     REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
                        std::vector<const char *>({"weight", "NetParameter",
-                           "Does not find domi.caffe.NetParameter in google::protobuf::Descriptor."}));
+                           "Cannot find domi.caffe.NetParameter in google::protobuf::Descriptor"}));
     GELOGE(FAILED, "[Invoke][FindMessageTypeByName]Does not find domi.caffe.NetParameter in "
            "google::protobuf::Descriptor, which may be caused by problematic fusion proto.");
     return FAILED;
@@ -1827,7 +1827,7 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
     message = nullptr;
     REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
                        std::vector<const char *>({"weight", "NetParameter",
-                           "Does not find domi.caffe.LayerParameter in google::protobuf::Descriptor"}));
+                           "Cannot find domi.caffe.LayerParameter in google::protobuf::Descriptor"}));
     GELOGE(FAILED,
            "[Invoke][FindMessageTypeByName]Does not find domi.caffe.LayerParameter in google::protobuf::Descriptor");
     return FAILED;
@@ -1875,8 +1875,9 @@ Status CaffeWeightsParser::ParseLayerParameter(const google::protobuf::Descripto
       continue;
     }
     if (!field->is_repeated()) {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"weight", field->name().c_str(), "LayerParameter should be repeated"}));
+      REPORT_PREDEFINED_ERR_MSG(
+          "E11032", std::vector<const char *>({"message_type", "name", "reason"}),
+          std::vector<const char *>({"weight", field->name().c_str(), "LayerParameter should be repeated"}));
       GELOGE(FAILED, "[Check][Param] LayerParameter should be repeated, field:%s.", field->name().c_str());
       return FAILED;
     }
@@ -2105,8 +2106,9 @@ Status CaffeWeightsParser::CheckLayersSize(const google::protobuf::Message &mess
       continue;
     }
     if (!field->is_repeated()) {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"weight", field->name().c_str(), "LayerParameter should be repeated"}));
+      REPORT_PREDEFINED_ERR_MSG(
+          "E11032", std::vector<const char *>({"message_type", "name", "reason"}),
+          std::vector<const char *>({"weight", field->name().c_str(), "LayerParameter should be repeated"}));
       GELOGE(FAILED, "[Check][Param] LayerParameter should be repeated. field:%s", field->name().c_str());
       return FAILED;
     }

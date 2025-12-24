@@ -26,7 +26,7 @@ Status NddmaApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
   std::stringstream ss;
   const auto &gm = inputs[0].get();
   const auto &ub = outputs[0].get();
-  if (this->api_call_context.scene == ApiScene::kCVFuseNddma) {
+  if (tpipe.cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
     GE_ASSERT_TRUE(gm.axis_size.size() >= 2U, "Nddma src axis-size less than 2 is invalid in CV-Fusion case");
     auto last_index = gm.axis_size.size() - 1U;
     auto second_to_last_index = gm.axis_size.size() - 2U;

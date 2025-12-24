@@ -17,7 +17,7 @@
 #include "optimize/schedule_utils.h"
 #include "platform/platform_factory.h"
 #include "util/mem_utils.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace optimize {
 namespace {
@@ -234,15 +234,26 @@ Status TopoSortByCubePriority(ge::AscGraph &graph) {
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
   return ge::SUCCESS;
 }
+bool HasBroadCastNode(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == ge::ComputeType::kComputeBroadcast &&
+        !ScheduleUtils::IsScalarBroadcastNode(node)) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
-Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, 
-                                                    std::vector<ascir::ImplGraph> &graphs) const {
+Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs) {
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);
 
   for (const auto &node : optimize_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
+    if (node->GetOutDataNodes().empty()) {
+      node_order_.emplace_back(node);
+    }
     if (!ScheduleUtils::IsCube(node)) {
       continue;
     }
@@ -250,6 +261,8 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph,
       GELOGI("graph %s is fixpip, generate fixpip task.", optimize_graph.GetName().c_str());
       break;
     }
+    node_order_.emplace_back(node);
+    partition_ = true;
     bool first = true;
     ge::AscNodePtr workspace_pre_node;
     ge::AscNodePtr workspace_post_node;
@@ -279,13 +292,13 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph,
       }
       for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
         GE_CHK_BOOL_EXEC(out_anchor != nullptr,
-                         REPORT_INNER_ERR_MSG("E18888", "out data anchor is null, node:%s.", node->GetName().c_str());
+                         REPORT_INNER_ERROR("E18888", "out data anchor is null, node:%s.", node->GetName().c_str());
                          return ge::GRAPH_FAILED, "[Check][Param] Out data anchor is null, node:%s",
                                 node->GetName().c_str());
         for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
           GE_CHECK_NOTNULL(peer_in_anchor);
           GE_CHK_BOOL_EXEC(peer_in_anchor->GetOwnerNodeBarePtr() != nullptr,
-                           REPORT_INNER_ERR_MSG("E18888", "Peer in node:%s is null", node->GetName().c_str());
+                           REPORT_INNER_ERROR("E18888", "Peer in node:%s is null", node->GetName().c_str());
                            return ge::GRAPH_FAILED, "Peer in node:%s is null", node->GetName().c_str());
           if (peer_in_anchor->GetOwnerNodeBarePtr()->GetName() == cube_node->GetName()) {
             // remove src->dst
@@ -377,7 +390,7 @@ ge::Status CubeFusionCaseGenerator::SwapCastBrcAndGenNddma(const ge::AscNodePtr 
 }
 
 Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplGraph> &grouped_graphs,
-                                                ScheduleTask &ub_task) {
+                                                ScheduleTask &ub_task, std::vector<ScheduleTask> &tasks) {
   std::vector<::ascir::ImplGraph> tmp_grouped_graphs;
   for (auto &grouped_graph : grouped_graphs) {
     ascir::ImplGraph optimize_graph((grouped_graph.GetName() + "_ub").c_str());
@@ -422,7 +435,7 @@ Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplG
       }
     }
     tmp_grouped_graphs.emplace_back(optimize_graph);
-    if (ScheduleUtils::HasComputeType(optimize_graph, ge::ComputeType::kComputeBroadcast)) {
+    if (HasBroadCastNode(optimize_graph)) {
       GELOGW("The graph %s still contains broadcast nodes and not support generating ub task.",
              grouped_graph.GetName().c_str());
       return ge::GRAPH_SUCCESS;
@@ -431,6 +444,7 @@ Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplG
   for (const auto &tmp_graph : tmp_grouped_graphs) {
     ub_task.grouped_graphs.emplace_back(tmp_graph);
   }
+  tasks.push_back(std::move(ub_task));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -444,12 +458,19 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
   }
   GE_CHK_STATUS_RET(GenerateGeneralCase(optimize_graph, optimize_graphs), "GenerateScheduleCases failed");
   score_funcs.resize(optimize_graphs.size());
+  if (partition_) {
+    std::sort(node_order_.begin(), node_order_.end(), [](const ge::AscNodePtr &lhs, ge::AscNodePtr &rhs) {
+      return lhs->GetOpDescBarePtr()->GetId() < rhs->GetOpDescBarePtr()->GetId();
+    });
+  } else {
+    node_order_.clear();
+  }
   for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
     const auto &graph = optimize_graphs[i];
     ScheduleTask task{graph, {}, score_funcs[i], {},
                       ReduceTemplateType::kDefault, ascir::CubeTemplateType::kFixpip};
-    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
-                      "Failed to partition graph");
+    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs,
+                      node_order_), "Failed to partition graph");
     if (task.grouped_graphs.size() > 1U) {
       task.cube_type = ascir::CubeTemplateType::kCommon;
       for (auto grouped_graph : task.grouped_graphs) {
@@ -461,8 +482,7 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
       }
       ScheduleTask ub_task{graph, {}, score_funcs[i], {},
                            ReduceTemplateType::kDefault, ascir::CubeTemplateType::kUBFuse};
-      GE_ASSERT_SUCCESS(GeneratorUbTask(task.grouped_graphs, ub_task), "Generator ub task failed.");
-      tasks.emplace_back(std::move(ub_task));
+      GE_ASSERT_SUCCESS(GeneratorUbTask(task.grouped_graphs, ub_task, tasks), "Generator ub task failed.");
     }
     tasks.emplace_back(std::move(task));
   }

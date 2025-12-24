@@ -26,7 +26,7 @@
 namespace ge {
 class TbeHandleInfo {
  public:
-  TbeHandleInfo(void *const handle, const OpKernelBinPtr &kernel) : handle_(handle), kernel_(kernel) {}
+  TbeHandleInfo(void *const handle, const OpKernelBinPtr &kernel) : used_(0U), handle_(handle), kernel_(kernel) {}
 
   ~TbeHandleInfo();
 
@@ -37,7 +37,7 @@ class TbeHandleInfo {
   void *handle() const;
 
  private:
-  uint32_t used_ = 0U;
+  uint32_t used_;
   void *handle_;
   // After registering bin, the rts will hold a raw pointer to the kernelbin until rtDevBinUnRegister is called.
   // Therefore, it is necessary to hold a shared_ptr to the bin to ensure its lifecycle is consistent with the

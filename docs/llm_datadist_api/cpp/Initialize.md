@@ -68,7 +68,7 @@ Status Initialize(const std::map<AscendString, AscendString> &options)
 </thead>
 <tbody><tr id="row24374561993"><td class="cellrowborder" valign="top" width="27.54%" headers="mcps1.2.4.1.1 "><p id="p134383568918"><a name="p134383568918"></a><a name="p134383568918"></a>OPTION_LISTEN_IP_INFO</p>
 </td>
-<td class="cellrowborder" valign="top" width="13.100000000000001%" headers="mcps1.2.4.1.2 "><p id="p16438125619917"><a name="p16438125619917"></a><a name="p16438125619917"></a>Pormpt必选</p>
+<td class="cellrowborder" valign="top" width="13.100000000000001%" headers="mcps1.2.4.1.2 "><p id="p16438125619917"><a name="p16438125619917"></a><a name="p16438125619917"></a>Prompt必选</p>
 </td>
 <td class="cellrowborder" valign="top" width="59.36%" headers="mcps1.2.4.1.3 "><p id="p6767144812213"><a name="p6767144812213"></a><a name="p6767144812213"></a>表示Device侧的IP地址和端口。</p>
 <p id="p4913155192718"><a name="p4913155192718"></a><a name="p4913155192718"></a>配置示例：如"192.168.1.1:26000"，单进程多卡场景，传入多个时使用英文分号分割。</p>

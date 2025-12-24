@@ -104,7 +104,9 @@ class ApiPerf {
 
 inline ge::Status DefaultGetPerf([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                                 [[maybe_unused]] const ge::AscNodePtr &node, [[maybe_unused]] PerfOutputInfo &res) {
+                                 [[maybe_unused]] const ge::AscNodePtr &node,
+                                 [[maybe_unused]] PerfOutputInfo &res) {
+  (void) res;
   return ge::SUCCESS;
 }
 }  // namespace att

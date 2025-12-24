@@ -4,9 +4,6 @@
  */
 
 #include "common/common_utils.h"
-#include <chrono>
-#include <vector>
-#include <map>
 #include <climits>
 #include <unistd.h>
 #include <fstream>
@@ -22,7 +19,6 @@
 #include <cerrno>
 #include "inc/te_fusion_check.h"
 #include "inc/te_fusion_util_constants.h"
-#include "base/err_msg.h"
 
 namespace te {
 namespace fusion {
@@ -374,14 +370,7 @@ std::string ShapeToString(const std::vector<int64_t> &shapes)
  */
 void TeErrMessageReport(const std::string &errorCode, std::map<std::string, std::string> &mapArgs)
 {
-    std::vector<const char *> keyVec;
-    std::vector<const char *> valueVec;
-    for (const auto &pair : mapArgs) {
-      keyVec.push_back(pair.first.c_str());
-      valueVec.push_back(pair.second.c_str());
-    }
-
-    int reportRes = REPORT_PREDEFINED_ERR_MSG(errorCode.c_str(), keyVec, valueVec);
+    int reportRes = ErrorManager::GetInstance().ReportErrMessage(errorCode, mapArgs);
     TE_FUSION_CHECK(reportRes == -1,
                     {TE_FUSION_LOG_EXEC(TE_FUSION_LOG_WARNING, "Report warning message failed.");
                     });
@@ -389,7 +378,7 @@ void TeErrMessageReport(const std::string &errorCode, std::map<std::string, std:
 
 void TeInnerErrMessageReport(const std::string &errorCode, const std::string &errorMsg)
 {
-    int reportRes = error_message::ReportUserDefinedErrMsg(errorCode.c_str(), errorMsg.c_str());
+    int reportRes = ErrorManager::GetInstance().ReportInterErrMessage(errorCode, errorMsg);
     TE_FUSION_CHECK(reportRes == -1,
                     {TE_FUSION_LOG_EXEC(TE_FUSION_LOG_WARNING, "Report warning message failed.");
                     });

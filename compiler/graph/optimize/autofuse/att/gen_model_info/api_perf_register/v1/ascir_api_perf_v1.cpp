@@ -200,9 +200,9 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   std::string node_name = node != nullptr ? node->GetName() : "LoadNode";
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kMoveGmToUb, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
   NodeDetail dma_info =
-      NodeDetail{node_name, kMoveGmToUb, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+      NodeDetail{node_name, node->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen, true));
   return ge::SUCCESS;
@@ -225,9 +225,9 @@ ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   std::string node_name = node != nullptr ? node->GetName() : "StoreNode";
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kMoveUbToGm, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
   NodeDetail dma_info =
-      NodeDetail{node_name, kMoveUbToGm, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+      NodeDetail{node_name, node->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen, true));
   return ge::SUCCESS;
@@ -260,7 +260,7 @@ ge::Status CastApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   Expr outer_repeat;
   vector<Expr> used_dims;
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kCast, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
   GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims));
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(SetDims(used_dims, node_info));
@@ -1251,7 +1251,7 @@ ge::Status WhereApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_sh
                     PerfOutputInfo &perf_res) {
   GE_ASSERT_TRUE(input_shapes.size() >= 3U && !output_shapes.empty());
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kWhere, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
   NodeDetail node_info;
   Expr outer_repeat;
   vector<Expr> used_dims;

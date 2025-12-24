@@ -259,7 +259,7 @@ Status AutoSchedule::DoAutoSchedule() {
       output_non_db.score_func = schd_output.score_func;
       schd_outputs_non_db.emplace_back(output_non_db);
     }
-    schd_outputs_.insert(schd_outputs_.end(), schd_outputs_non_db.begin(), schd_outputs_non_db.end());
+    schd_outputs_.insert(schd_outputs_.begin(), schd_outputs_non_db.begin(), schd_outputs_non_db.end());
   }
   return ge::SUCCESS;
 }

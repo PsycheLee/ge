@@ -410,7 +410,7 @@ Status UpdateForParallelGroupPass::UpdateStreamIdFromPreNode(
   //      (2) 输入算子的streamid != -1
   GELOGD("cur_node:%s.", cur_node->GetName().c_str());
   const OpDescPtr &cur_op_desc = cur_node->GetOpDesc();
-  if (cur_node->GetInDataNodes().size() == 1UL) {
+  if (cur_node->GetInDataNodesSize() == 1UL) {
     auto pre_node = cur_node->GetInDataNodes().at(0UL);
     GE_CHECK_NOTNULL(pre_node);
     if (pre_node->GetType() == PLACEHOLDER) {

@@ -18,9 +18,10 @@
 #include "api_perf_register/api_perf_factory.h"
 #include "../../../../st/att/testcase/gen_model_info/runtime_stub.h"
 #include "common/platform_context.h"
-#include "api_perf_register/v2/ascir_api_perf_v2.h"
-#include "api_perf_register/v2/perf_param_v2.h"
+#include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/ascir_api_perf_v2.h"
+#include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/perf_param_v2.h"
 #include "ascir/generator/v2_ascir_att_impl.h"
+#include "graph_construct_utils.h"
 
 using namespace att;
 using namespace ge::sym;
@@ -51,67 +52,63 @@ ge::RuntimeStubV2 STestAscirPerfV2::stub_v_2;
 
 // 测试 Load/Store API - 不同数据类型大小
 TEST_F(STestAscirPerfV2, TestLoadStoreDataTypeSizes) {
-std::vector<att::TensorShapeInfo> input_shapes;
-std::vector<att::TensorShapeInfo> output_shapes;
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::vector<std::pair<std::string, int>> type_sizes = {
+      {"float16", 2},
+      {"float32", 4},
+      {"int8", 1},
+      {"int32", 4},
+      {"bfloat16", 2}
+  };
 
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  for (const auto &type_size : type_sizes) {
+    input_shapes.clear();
+    output_shapes.clear();
+    // 构造输入形状
+    att::TensorShapeInfo input;
+    input.data_type = type_size.first;
+    input.data_type_size = type_size.second;
+    input.dims = {CreateExpr(64), CreateExpr(128)};
+    input.repeats = {CreateExpr(64), CreateExpr(128)};
+    input.strides = {CreateExpr(128), CreateExpr(1)};
+    input.gm_strides = {CreateExpr(128), CreateExpr(1)};
+    input.loc = att::HardwareDef::GM;
+    input_shapes.push_back(input);
 
-std::vector<std::pair<std::string, int>> type_sizes = {
-    {"float16", 2},
-    {"float32", 4},
-    {"int8", 1},
-    {"int32", 4},
-    {"bfloat16", 2}
-};
-
-PerfOutputInfo perf_res;
-ge::AscNodePtr node_ptr;
-for (const auto& type_size : type_sizes) {
-input_shapes.clear();
-output_shapes.clear();
-
-// 构造输入形状
-att::TensorShapeInfo input;
-input.data_type = type_size.first;
-input.data_type_size = type_size.second;
-input.dims = {CreateExpr(64), CreateExpr(128)};
-input.repeats = {CreateExpr(64), CreateExpr(128)};
-input.strides = {CreateExpr(128), CreateExpr(1)};
-input.gm_strides = {CreateExpr(128), CreateExpr(1)};
-input.loc = att::HardwareDef::GM;
-input_shapes.push_back(input);
-
-// 构造输出形状
-att::TensorShapeInfo output;
-output.data_type = type_size.first;
-output.data_type_size = type_size.second;
-output.dims = {CreateExpr(64), CreateExpr(128)};
-output.repeats = {CreateExpr(64), CreateExpr(128)};
-output.strides = {CreateExpr(128), CreateExpr(1)};
-output.gm_strides = {CreateExpr(128), CreateExpr(1)};
-output.loc = att::HardwareDef::UB;
-output_shapes.push_back(output);
-
-// 测试Load
-ge::AscNodePtr node_ptr;
-auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
-ASSERT_NE(load_v2, nullptr);
-auto perf = load_v2->GetPerfFunc();
-auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
-
-EXPECT_EQ(result, ge::SUCCESS);
-
-// 测试Store
-input.loc = att::HardwareDef::UB;
-output.loc = att::HardwareDef::GM;
-
-ge::AscNodePtr node1_ptr;
-auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
-ASSERT_NE(store_v2, nullptr);
-auto perf1 = store_v2->GetPerfFunc();
-auto result1 = perf1(input_shapes, output_shapes, node1_ptr, perf_res);
-
-EXPECT_EQ(result1, ge::SUCCESS);
-}
+    // 构造输出形状
+    att::TensorShapeInfo output;
+    output.data_type = type_size.first;
+    output.data_type_size = type_size.second;
+    output.dims = {CreateExpr(64), CreateExpr(128)};
+    output.repeats = {CreateExpr(64), CreateExpr(128)};
+    output.strides = {CreateExpr(128), CreateExpr(1)};
+    output.gm_strides = {CreateExpr(128), CreateExpr(1)};
+    output.loc = att::HardwareDef::UB;
+    output_shapes.push_back(output);
+    // 测试Load
+    ge::AscGraph asc_graph("test");
+    EXPECT_EQ(ge::SUCCESS, GraphConstructUtils::CreateSimpleLoadStoreOp(asc_graph));
+    node_ptr = asc_graph.FindNode("load");
+    EXPECT_FALSE(node_ptr == nullptr);
+    auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
+    ASSERT_NE(load_v2, nullptr);
+    auto perf = load_v2->GetPerfFunc();
+    auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+    EXPECT_EQ(result, ge::SUCCESS);
+    // 测试Store
+    input.loc = att::HardwareDef::UB;
+    output.loc = att::HardwareDef::GM;
+    ge::AscNodePtr node1_ptr = asc_graph.FindNode("store");
+    EXPECT_FALSE(node1_ptr == nullptr);
+    auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
+    ASSERT_NE(store_v2, nullptr);
+    auto perf1 = store_v2->GetPerfFunc();
+    auto result1 = perf1(input_shapes, output_shapes, node1_ptr, perf_res);
+    EXPECT_EQ(result1, ge::SUCCESS);
+  }
 }
 
 
@@ -133,7 +130,10 @@ TEST_F(STestAscirPerfV2, TestLoadApiForTypev1) {
   output_shapes[0].data_type_size = 2;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  ge::AscGraph asc_graph("test");
+  EXPECT_EQ(ge::SUCCESS, GraphConstructUtils::CreateSimpleLoadStoreOp(asc_graph));
+  auto node_ptr = asc_graph.FindNode("load");
+  EXPECT_FALSE(node_ptr == nullptr);
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
@@ -144,10 +144,10 @@ TEST_F(STestAscirPerfV2, TestLoadApiForTypev1) {
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
   EXPECT_EQ(Str(res.Replace(ret)),
-  "((256 * z0t_size * z1t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 160.0)");
-  }
+            "((256 * z0t_size * z1t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 160.0)");
+}
 
-  TEST_F(STestAscirPerfV2, TestLoadApiForTypev2) {
+TEST_F(STestAscirPerfV2, TestLoadApiForTypev2) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
   Expr z0z1t_size = CreateExpr("z0z1t_size");
@@ -172,7 +172,10 @@ TEST_F(STestAscirPerfV2, TestLoadApiForTypev1) {
   output_shapes[0].data_type_size = 8;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  ge::AscGraph asc_graph("test");
+  EXPECT_EQ(ge::SUCCESS, GraphConstructUtils::CreateSimpleLoadStoreOp(asc_graph));
+  auto node_ptr = asc_graph.FindNode("load");
+  EXPECT_FALSE(node_ptr == nullptr);
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
@@ -190,40 +193,45 @@ TEST_F(STestAscirPerfV2, TestLoadApiForTypev1) {
       "(((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 160.0))");
   }
 
-  TEST_F(STestAscirPerfV2, TestStoreApiForType) {
-std::vector<att::TensorShapeInfo> input_shapes(1);
-std::vector<att::TensorShapeInfo> output_shapes(1);
-Expr z0z1t_size = CreateExpr("z0z1t_size");
-Expr z6t_size = CreateExpr("z6t_size");
+TEST_F(STestAscirPerfV2, TestStoreApiForType) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  Expr z0z1t_size = CreateExpr("z0z1t_size");
+  Expr z6t_size = CreateExpr("z6t_size");
 
-input_shapes[0].data_type = "int64";
-input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-// 连续 {true, false, true, true}
-input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-output_shapes[0].data_type = "int64";
-output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-// 连续 {true, false, true, true}
-output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-input_shapes[0].data_type_size = 8;
-output_shapes[0].data_type_size = 8;
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  // 连续 {true, false, true, true}
+  input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  // 连续 {true, false, true, true}
+  output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
 
-PerfOutputInfo perf_res;
-ge::AscNodePtr node_ptr;
-auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
-ASSERT_NE(store_v2, nullptr);
-auto perf = store_v2->GetPerfFunc();
-auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
-EXPECT_EQ(result, ge::SUCCESS);
-Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
-// 存在外抛
-auto tenary_ops = perf_res.tenary_ops;
-auto ret = ConcursiveReplaceVars(tenary_ops);
-EXPECT_EQ(Str(res.Replace(ret)),
-"((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + (63.8714996539056 * z0z1t_size * z6t_size) + 160.0)");
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
+  ASSERT_NE(store_v2, nullptr);
+  auto perf = store_v2->GetPerfFunc();
+  ge::AscGraph asc_graph("test");
+  EXPECT_EQ(ge::SUCCESS, GraphConstructUtils::CreateSimpleLoadStoreOp(asc_graph));
+  node_ptr = asc_graph.FindNode("store");
+  EXPECT_FALSE(node_ptr == nullptr);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
+  // 存在外抛
+  auto tenary_ops = perf_res.tenary_ops;
+  auto ret = ConcursiveReplaceVars(tenary_ops);
+  EXPECT_EQ(Str(res.Replace(ret)),
+            "((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + "
+            "(63.8714996539056 * z0z1t_size * z6t_size) + 160.0)");
 }
 
 TEST_F(STestAscirPerfV2, TestNddmaApiForType) {
@@ -248,10 +256,11 @@ TEST_F(STestAscirPerfV2, TestNddmaApiForType) {
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
+  ge::AscGraph asc_graph("test");
   auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
   ASSERT_NE(nddma, nullptr);
   auto perf = nddma->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
