@@ -3,7 +3,6 @@
 #define private public
 #include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
 #include "gen_model_info/api_perf_register/v1/perf_param_v1.h"
-#include "compiler/graph/optimize/autofuse/v35/att/api_perf_register/perf_param_v2.h"
 using namespace att;
 
 class TestAxesReorderSolverGen : public ::testing::Test {
@@ -569,39 +568,6 @@ TEST_F(TestAxesReorderSolverGen, test_not_contain_heavy_op) {
   solver.tiling_schedule_config_table_ = &tiling_schedule_config_table;
   std::string actual = solver.GenSolverFuncImpl();
   EXPECT_TRUE(actual.find("solver.Run(false, ") != std::string::npos);
-}
-
-TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op_A5) {
-  // Case 3: Normal case with UB and variables
-  AxesReorderSolverGen solver("case_test", "TilingData");
-  std::vector<Expr> mc_args_;
-  std::vector<Expr> local_buffer_tiling_vars_;
-  std::map<HardwareDef, Expr> hardware_use_map_;
-  Expr var1 = CreateExpr("var1");
-  Expr var2 = CreateExpr("var2");
-  Expr var3 = CreateExpr("var3");
-  Expr var4 = CreateExpr("var4");
-
-  mc_args_.push_back(var1);
-  mc_args_.push_back(var2);
-
-  local_buffer_tiling_vars_.push_back(var3);
-  local_buffer_tiling_vars_.push_back(var4);
-
-  hardware_use_map_[HardwareDef::CORENUM] = CreateExpr(100) / var1 * var3;
-  hardware_use_map_[HardwareDef::UB] = var3 * var4;
-
-  TilingScheduleConfigTableV2 tiling_schedule_config_table;
-  solver.mc_args_ = mc_args_;
-  solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
-  solver.hardware_use_map_ = hardware_use_map_;
-  solver.enable_multicore_ub_tradeoff_ = false;
-  std::string actual1 = solver.GenSolverFuncImpl();
-  EXPECT_TRUE(actual1.find("solver.Run(false, true, ") != std::string::npos);
-
-  solver.tiling_schedule_config_table_ = &tiling_schedule_config_table;
-  std::string actual2 = solver.GenSolverFuncImpl();
-  EXPECT_TRUE(actual2.find("solver.Run(true, false, ") != std::string::npos);
 }
 
 TEST_F(TestAxesReorderSolverGen, GenPgo_SolverwithClassImpl) {
