@@ -96,7 +96,10 @@ void GetCMOAttrs(const ge::OpDesc *const op_desc, std::vector<std::vector<uint32
     std::string cmo_context_name_tmp;
     uint32_t cmo_context_type_tmp;
     (void)ge::AttrUtils::GetListInt(op_desc, ctx_id_attr, cmo_context_ids_tmp);
-    (void)ge::AttrUtils::GetStr(op_desc, name_attr, cmo_context_name_tmp);
+    const auto *cmo_name_ptr = ge::AttrUtils::GetStr(op_desc, name_attr);
+    if (cmo_name_ptr != nullptr) {
+      cmo_context_name_tmp = *cmo_name_ptr;
+    }
     (void)ge::AttrUtils::GetInt(op_desc, type_attr, cmo_context_type_tmp);
 
     cmo_context_ids.push_back(cmo_context_ids_tmp);
