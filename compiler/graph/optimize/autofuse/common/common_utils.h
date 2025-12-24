@@ -58,7 +58,7 @@ namespace ascgen_utils {
     std::string k;
   };
 
-#define GET_MATMUL_ATTRS(AttrType, AttrData) \
+#define GET_MATMUL_ATTRS(Node, AttrType, AttrData) \
     auto mm_attr = node->attr.ir_attr->DownCastTo<ge::ascir_op::AttrType::Asc##AttrType##IrAttrDef>(); \
     GE_ASSERT_NOTNULL(mm_attr); \
     GE_ASSERT_SUCCESS(mm_attr->GetHas_relu(AttrData.has_relu)); \
@@ -67,7 +67,7 @@ namespace ascgen_utils {
     GE_ASSERT_SUCCESS(mm_attr->GetTranspose_x1(AttrData.transpose_x1)); \
     GE_ASSERT_SUCCESS(mm_attr->GetTranspose_x2(AttrData.transpose_x2));
 
-#define GET_BATCH_MATMUL_ATTRS(AttrType, AttrData) \
+#define GET_BATCH_MATMUL_ATTRS(Node, AttrType, AttrData) \
     auto mm_attr = node->attr.ir_attr->DownCastTo<ge::ascir_op::AttrType::Asc##AttrType##IrAttrDef>(); \
     GE_ASSERT_NOTNULL(mm_attr); \
     GE_ASSERT_SUCCESS(mm_attr->GetHas_relu(AttrData.has_relu)); \
