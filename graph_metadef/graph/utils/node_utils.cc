@@ -1125,10 +1125,10 @@ graphStatus NodeUtils::SetNodeParallelGroup(Node &node, const char_t *const grou
     REPORT_INNER_ERR_MSG("E18888", "Get nullptr when set parallel group on node:%s", node.GetName().c_str());
     return GRAPH_FAILED;
   }
-  std::string current_group;
+  const std::string *current_group = AttrUtils::GetStr(node.GetOpDesc(), ATTR_NAME_PARALLEL_GROUP);
   const std::string new_group(group_name);
-  if (AttrUtils::GetStr(node.GetOpDesc(), ATTR_NAME_PARALLEL_GROUP, current_group)) {
-    if (new_group != current_group) {
+  if (current_group != nullptr) {
+    if (new_group != *current_group) {
       GE_LOGE("[Compare][Attr]Failed to set parallel group name %s on node %s, group conflict with existing %s",
               new_group.c_str(), node.GetName().c_str(), group_name);
       REPORT_INNER_ERR_MSG("E18888", "Failed to set parallel group name %s on node %s, group conflict with existing %s",
