@@ -97,6 +97,7 @@
   } while (false)
 
 
+namespace ge {
 class FuncPerfScope {
  public:
   FuncPerfScope(const char *const message1, const char *const message2)
@@ -114,5 +115,6 @@ class FuncPerfScope {
   const char *const message1_;
   const char *const message2_;
 };
+}
 
 #endif  // GE_GE_CALL_WRAPPER_H_

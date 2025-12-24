@@ -241,7 +241,7 @@ namespace att {
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
     const vector<CacheLineConfig> *cache_line_config_ {nullptr};
     bool enable_group_parallel_{false};
-    TilingCaseIdent tiling_case_ident_;
+    TilingCaseIdent tiling_case_ident_{ScheduleGroupIdent{}, 0U, ""};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);
