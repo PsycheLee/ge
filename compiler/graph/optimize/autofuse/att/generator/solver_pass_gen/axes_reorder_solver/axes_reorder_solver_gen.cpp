@@ -1200,8 +1200,6 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   const ge::char_t *high_perf_val = (enable_high_perf_ && (!enable_group_parallel_)) ? "true" : "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
   // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能
-  // 使能PGO时再修改对应代码
-  // 仅显式指定为0时为剪枝算法，默认为控核
   if (enable_autofuse_pgo_) {
     codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
     codes += "      input.ub_threshold = PgoConfig::Instance().pgo_ub_threshold_list[PgoConfig::Instance().pgo_threshold_index];\n";

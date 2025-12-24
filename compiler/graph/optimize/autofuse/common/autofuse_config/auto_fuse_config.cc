@@ -142,12 +142,21 @@ Status AttStrategyConfig::Reset() {
 }
 
 Status PgoStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs) {
+  constexpr int64_t kMaxPgoStepVal = 1024;
   AutoFuseConfigValue<std::string> enable_autofuse_pgo_val(
       std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
+  AutoFuseConfigValue<std::string> autofuse_pgo_algo_val(
+      std::string("core_select"), std::vector<std::string>({std::string("core_select"), std::string("pruning")}));
+  AutoFuseConfigValue<int64_t> autofuse_pgo_algo_step_max_val( 16L, std::vector<int64_t>({1L, kMaxPgoStepVal}));
 
   // 解析具体的配置
-  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttEnablePGO,
-      enable_autofuse_pgo_val, enable_autofuse_pgo, set_env_enable_autofuse_pgo));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionEnablePGO,
+                    enable_autofuse_pgo_val, enable_autofuse_pgo, set_env_enable_autofuse_pgo));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionEnablePgoOptAlgo,
+                    autofuse_pgo_algo_val, autofuse_pgo_algo_select, set_env_autofuse_pgo_algo_select));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionEnablePgoStepMax,
+                    autofuse_pgo_algo_step_max_val, autofuse_pgo_algo_step_max, set_env_autofuse_pgo_algo_step_max));
+
   return ge::SUCCESS;
 }
 
@@ -155,17 +164,22 @@ Status PgoStrategyConfig::Init() {
   if (!is_first_init) {
     return ge::SUCCESS;
   }
-  ge::AutoFuseEnvConfigParser env_config_parser({kExperimentalAutofusionAttEnablePGO},
-                                                {});
+  ge::AutoFuseEnvConfigParser env_config_parser({kExperimentalAutofusionEnablePGO},
+                                                {kExperimentalAutofusionEnablePgoOptAlgo,
+                                                 kExperimentalAutofusionEnablePgoStepMax});
   std::unordered_map<std::string, std::string> merged_configs;
   auto env_configs = env_config_parser.Parse();
   if (env_configs.empty()) {
     GELOGI("No configs found, use default configs");
     return ge::NOT_CHANGED;
   }
+  // pgo 相关环境变量配置
   GE_ASSERT_SUCCESS(AutofuseEnvParaParse(merged_configs, env_configs));
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
-  GELOGI("Init config [%s=%s]", kExperimentalAutofusionAttEnablePGO, enable_autofuse_pgo.c_str());
+  GELOGI("Init config [%s=%s] [%s=%s] [%s=%ld]", 
+         kExperimentalAutofusionEnablePGO, enable_autofuse_pgo.c_str(),
+         kExperimentalAutofusionEnablePgoOptAlgo, autofuse_pgo_algo_select.c_str(),
+         kExperimentalAutofusionEnablePgoStepMax, autofuse_pgo_algo_step_max);
   is_first_init = false;
   return ge::SUCCESS;
 }
