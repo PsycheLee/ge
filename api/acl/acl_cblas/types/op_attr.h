@@ -14,7 +14,7 @@
 #include "graph/op_desc.h"
 #include "graph/utils/attr_utils.h"
 #include "common/log_inner.h"
-#include "utils/array_utils.h"
+#include "utils/acl_cblas_array_utils.h"
 
 struct ACL_FUNC_VISIBILITY aclopAttr {
     aclopAttr() = default;
