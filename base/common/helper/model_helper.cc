@@ -1675,7 +1675,7 @@ Status ModelHelper::UpdatePlatfromInfoWithOption(std::map<std::string, std::stri
   // 用从option/context获取到的核数刷新platform info
   GE_CHK_STATUS_RET(UpdateCoreCountWithOption(AICORE_NUM, AICORE_NUM, ai_core_cnt_ini,
     platform_info.soc_info.ai_core_cnt, options));
-  GE_CHK_STATUS_RET(UpdateCoreCountWithOption(kVectorcoreNum, kVectorcoreNum, vector_core_cnt_ini,
+  GE_CHK_STATUS_RET(UpdateCoreCountWithOption(kVectorCoreNum, kVectorCoreNum, vector_core_cnt_ini,
     platform_info.soc_info.vector_core_cnt, options));
   return SUCCESS;
 }
@@ -1720,7 +1720,7 @@ Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const
   // 用从rts获取到的核数刷新platform info
   UpdateCoreCountWithRuntime(AICORE_NUM, ai_core_cnt_ini, aic_core_cnt,
     platform_info.soc_info.ai_core_cnt);
-  UpdateCoreCountWithRuntime(kVectorcoreNum, vector_core_cnt_ini, vector_core_cnt,
+  UpdateCoreCountWithRuntime(kVectorCoreNum, vector_core_cnt_ini, vector_core_cnt,
     platform_info.soc_info.vector_core_cnt);
 
    size_t free_mem = 0U;

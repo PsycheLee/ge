@@ -7,23 +7,23 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef INC_REGISTER_PLATFORM_INFOS_UTILS_H
-#define INC_REGISTER_PLATFORM_INFOS_UTILS_H
+#ifndef INC_REGISTER_CORE_NUM_UTILS_H
+#define INC_REGISTER_CORE_NUM_UTILS_H
 
 #include "graph/ge_error_codes.h"
 #include "platform/platform_info_def.h"
 #include "platform/platform_infos_def.h"
 #include "graph/op_desc.h"
 
-constexpr ge::char_t const *kAiCoreCntIni = "ai_core_cnt";
-constexpr ge::char_t const *kCubeCoreCntIni = "cube_core_cnt";
-constexpr ge::char_t const *kVectorCoreCntIni = "vector_core_cnt";
-constexpr ge::char_t const *kVectorcoreNum = "ge.vectorcoreNum";
-constexpr ge::char_t const *kAiCoreNumOp = "_op_aicore_num";
-constexpr ge::char_t const *kVectorCoreNumOp = "_op_vectorcore_num";
-constexpr ge::char_t const *kSocInfo = "SoCInfo";
-
 namespace ge {
+const std::string kAiCoreCntIni = "ai_core_cnt";
+const std::string kCubeCoreCntIni = "cube_core_cnt";
+const std::string kVectorCoreCntIni = "vector_core_cnt";
+const std::string kVectorCoreNum = "ge.vectorcoreNum";
+const std::string kAiCoreNumOp = "_op_aicore_num";
+const std::string kVectorCoreNumOp = "_op_vectorcore_num";
+const std::string kSocInfo = "SoCInfo";
+
 class CoreNumUtils {
  public:
   static graphStatus ParseAicoreNumFromOption(std::map<std::string, std::string> &options);
@@ -41,4 +41,4 @@ class CoreNumUtils {
 };
 }  // namespace ge
 
-#endif  // INC_REGISTER_PLATFORM_INFOS_UTILS_H
+#endif  // INC_REGISTER_CORE_NUM_UTILS_H
