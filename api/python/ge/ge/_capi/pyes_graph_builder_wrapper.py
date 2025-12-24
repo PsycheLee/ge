@@ -97,6 +97,7 @@ try:
     _default_lib_available = True
 except OSError as e:
     _default_lib = None
+    print(f"Warning: Failed to load {DEFAULT_GENERATED_LIB_NAME}: {e}")
 
 
 def is_generated_lib_available():

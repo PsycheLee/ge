@@ -26,17 +26,18 @@ usage() {
   echo "              [--output_path=<PATH>] [--cann_3rd_lib_path=<PATH>]"
   echo "              [--python_path=<PATH>]"
   echo "              [--enable-sign] [--sign-script=<PATH>]"
-  echo "              [--asan]"
+  echo "              [--asan] [--cov]"
   echo ""
   echo "Options:"
   echo "    -h, --help        Print usage"
-  echo "    -v, --verbose     Show detailed build commands during the build process"
+  echo "    -v, --verbose     Display build command"
   echo "    -j<N>             Set the number of threads used for building AIR, default is 8"
   echo "    --pkg             Build run package with kernel bin"
   echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
   echo "      --ge_executor   Build ge-executor run package with kernel bin"
   echo "      --dflow         Build dflow-executor run package with kernel bin"
   echo "    --asan            Enable AddressSanitizer"
+  echo "    --cov             Enable Coverage"
   echo "    --build_type=<TYPE>, --build-type=<TYPE>"
   echo "                      Specify build type (TYPE option: Release/Debug), Default: Release"
   echo "    --output_path=<PATH>"
@@ -95,7 +96,7 @@ checkopts() {
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script:,version: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script:,version: -- "$@") || {
     usage
     exit 1 
   }
@@ -154,6 +155,18 @@ checkopts() {
         ;;
       --asan)
         ENABLE_ASAN="on"
+        shift
+        ;;
+      --cov)
+        ENABLE_GCOV="on"
+        shift
+        ;;
+      --asan)
+        ENABLE_ASAN="on"
+        shift
+        ;;
+      --cov)
+        ENABLE_GCOV="on"
         shift
         ;;
       --cann_3rd_lib_path)
@@ -237,6 +250,7 @@ make_package() {
         -D ENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
         -D ENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
         -D ENABLE_ASAN=${ENABLE_ASAN} \
+        -D ENABLE_GCOV=${ENABLE_GCOV} \
         -D BUILD_METADEF=${BUILD_METADEF} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
