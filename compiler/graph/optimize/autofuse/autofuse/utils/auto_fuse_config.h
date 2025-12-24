@@ -199,9 +199,6 @@ class AutoFuseConfig {
     if (precision_blacklist != all_flags.end()) {
       improve_precision_blacklist = ReadImprovePrecisionBlacklist(precision_blacklist->second);
     }
-    // remove old env soon
-    this->fusion_strategy_solver_.improve_precision_blacklist =
-        ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
     this->fusion_strategy_solver_.improve_precision_blacklist.insert(improve_precision_blacklist.begin(),
                                                                      improve_precision_blacklist.end());
   }
