@@ -247,7 +247,7 @@ std::string Optimizer::RebuildExpr(const ASTNode &node, int iter) {
       return node.expr;
   }
 }
-std::string Optimizer::GenerateCode() {
+std::string Optimizer::GenerateCode(const std::string &indent) {
   std::stringstream ss;
   if (temp_order_.empty()) {
     return "";
@@ -257,7 +257,7 @@ std::string Optimizer::GenerateCode() {
     if (visited_.find(node.hash) != visited_.end()) {
       continue;
     }
-    ss << "    auto " << node.temp_var << " = " << RebuildExpr(node, 0) << ";\n";
+    ss << indent << "auto " << node.temp_var << " = " << RebuildExpr(node, 0) << ";\n";
     visited_.insert(node.hash);
   }
   return ss.str();

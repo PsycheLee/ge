@@ -1342,9 +1342,19 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
  ge::Status TilingCodeGenImpl::GenCommonStruct() {
    const std::string kPipeType = R"(
 enum class PipeType : uint8_t {
-  AIV_VEC,
+  AIC_MTE1 = 0,
+  AIC_MTE2,
+  AIC_FIXPIPE,
+  AIC_MAC,
   AIV_MTE2,
   AIV_MTE3,
+  AIV_VEC,
+  AICORE_MTE1,
+  AICORE_MTE2,
+  AICORE_MTE3,
+  AICORE_CUBE,
+  AICORE_VEC,
+  ALL,
 };
 )";
    const std::string kTilingOption = R"(
@@ -1530,7 +1540,7 @@ static TilingOption tiling_option_default{};
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"[PROF]The value of " + var.first + " is %u" + case_info_str + ".\", tiling_data.get_" + var.first +
                           "());");
    }
-   GE_ASSERT_SUCCESS(GenExtraSummaryInfo(args_manager, case_info_str), "Generate summary info failed.");
+   GE_ASSERT_SUCCESS(GenExtraSummaryInfo(model_info, args_manager, case_info_str), "Generate summary info failed.");
    if (hardware_has_ub_) {
      tiling_func_.AddLine(
          "    cur_ub_ratio = static_cast<double>(Getub_size(tiling_data) - " + Str(model_info.reserved_ub_size) + ") / tiling_data.get_ub_size();");
@@ -2047,7 +2057,7 @@ static TilingOption tiling_option_default{};
    tiling_func_.AddLine("}");
    return ge::SUCCESS;
  }
- 
+
  ge::Status TilingCodeGenImpl::GenMemoryParamCode(const ModelInfo &model_info) {
    std::string func_call_code;
    std::string func_define_code;
@@ -2170,7 +2180,8 @@ static TilingOption tiling_option_default{};
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager, std::string &case_info_str) {
+ ge::Status TilingCodeGenImpl::GenExtraSummaryInfo(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &case_info_str) {
+   (void)model_info;
    for (const auto &pair : args_manager.GetObjectFunc()) {
      auto iter = kPipetypeNameMap.find(pair.first);
      if (iter != kPipetypeNameMap.end()) {

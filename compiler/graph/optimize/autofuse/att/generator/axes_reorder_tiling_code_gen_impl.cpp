@@ -92,4 +92,64 @@ ge::Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
   " &tiling_data, std::unordered_map<int64_t, uint64_t> &workspace_map) {};");
   return ge::SUCCESS;
 }
+
+ge::Status AxesReorderTilingCodeGenImpl::GenHardwareCons(const ModelInfo &model_info) {
+  ArgsManager args_manager(model_info);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  for (const auto &pair : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
+    auto iter = kHardwareNameMap.find(pair.first);
+    if (iter == kHardwareNameMap.end()) {
+      continue;
+    }
+    tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
+    if (iter->second == "ub_size") {
+      tiling_func_.AddLine(std::string("    return AxesReorderSolvercase") + model_info.sub_case_tag +
+          std::to_string(model_info.tiling_case_id) + "::GetTilingDataUbSizeStatic(tiling_data);");
+    } else if (iter->second == "block_dim") {
+      tiling_func_.AddLine(std::string("    return AxesReorderSolvercase") + model_info.sub_case_tag +
+          std::to_string(model_info.tiling_case_id) + "::GetTilingDataBlockDimStatic(tiling_data);");
+    } else {
+      tiling_func_.AddLine(GenBufRelatedVars(pair.second, args_manager.GetContainerMap()));
+    }
+    tiling_func_.AddLine("  }");
+    tiling_func_.AddLine("");
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status AxesReorderTilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
+  (void)model_info;
+  return ge::SUCCESS;
+}
+
+ge::Status AxesReorderTilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
+  Expr expression;
+  std::vector<Expr> funcs;
+  Expr expr;
+  std::string codes;
+  ArgsManager args_manager(model_info);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  Expr head_cost = args_manager.GetHeadCost();
+  tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
+  tiling_func_.AddLine("    return AxesReorderSolvercase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
+      "::GetTilingDataPerfStatic(PipeType::ALL, tiling_data);");
+  tiling_func_.AddLine("  }");
+  tiling_func_.AddLine("");
+  return ge::SUCCESS;
+}
+
+ge::Status AxesReorderTilingCodeGenImpl::GenExtraSummaryInfo(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &case_info_str) {
+  for (const auto &pair : args_manager.GetObjectFunc()) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter != kPipetypeNameMap.end()) {
+      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"[PROF]The value of " + iter->second + " is %f" + case_info_str +
+          ".\", AxesReorderSolvercase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
+          "::GetTilingDataPerfStatic(PipeType::" + iter->second + ", tiling_data));");
+    }
+  }
+  tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"[PROF]The objective value of the tiling data is %f" + case_info_str +
+      ".\", AxesReorderSolvercase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
+      "::GetTilingDataPerfStatic(PipeType::ALL, tiling_data));");
+  return ge::SUCCESS;
+}
 }
