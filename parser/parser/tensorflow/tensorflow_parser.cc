@@ -679,13 +679,12 @@ Status TensorFlowModelParser::CheckoutInputNum(ge::OpDescPtr &op_desc, const dom
   size_t factory_input_size = op_desc->GetInputsSize();
   if (input_tensor_num != factory_input_size) {
     REPORT_PREDEFINED_ERR_MSG(
-        "E13014", std::vector<const char *>({"opname", "value", "reason"}),
-        std::vector<const char *>(
-            {op_desc->GetName().c_str(),
-             ("input number of tensorflow[" + std::to_string(input_tensor_num) + "]").c_str(),
+        "E13014", std::vector<const char *>({"opname", "parameter", "value", "reason"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), "input number", std::to_string(input_tensor_num).c_str(),
                                    ("The number of TensorFlow input tensors " + std::to_string(input_tensor_num) +
                                     " is inconsistent with the number of inputs " + std::to_string(factory_input_size) +
-                                    " defined by the operator").c_str()}));
+                                    " defined by the operator")
+                                       .c_str()}));
     GELOGE(FAILED, "op [%s], type[%s], The input number of tensorflow[%zu] should be equal to factory size[%zu]",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_tensor_num, factory_input_size);
     return FAILED;
