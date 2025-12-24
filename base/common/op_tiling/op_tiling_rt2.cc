@@ -692,6 +692,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
           .Inputs({reinterpret_cast<void*>(input_data_size)})
           .Inputs(inputs_holder)
           .Inputs({tiling_parse_data})
+          .Inputs({reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos))})
           .Outputs(outputs_holder)
           .Build(node->GetOpDesc());
   GE_ASSERT_NOTNULL(autofuse_tiling_context_holder.context_);
