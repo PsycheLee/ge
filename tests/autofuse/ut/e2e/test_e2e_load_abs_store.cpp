@@ -1281,10 +1281,15 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_LambdaWithPGO)
   std::vector<ScheduledResult> schedule_results;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_pgo_algo=pgo_algo_invalid;--autofuse_pgo_step_max=32", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
-  ASSERT_EQ(att::AutoFuseConfig::MutablePgoStrategyConfig().Init(), ge::SUCCESS);
+  codegen::Codegen codegen(codegen::CodegenOptions{.tiling_lib_path="asdf",.tiling_lib_codegen_symbol="as"});
+  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "", "1");
   EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo, "true");
-  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "", "0");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_select, "core_select");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max, 32);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+
   for (const auto&[key,value] : tiling_codes) {
     std::cout << key <<std::endl;
     std::cout << value <<std::endl;
@@ -1515,12 +1520,9 @@ extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file
   const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   double best_perf = DBL_MAX;
   uint32_t max_block_dim = limit->aiv_num;
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM");
-  if (var != nullptr) {
-    auto max_core_num = std::stoi(var);
-    tiling->set_block_dim(max_core_num);
-    max_block_dim = max_core_num;
-  }
+  auto max_core_num = 1;
+  tiling->set_block_dim(max_core_num);
+  max_block_dim = max_core_num;
   using namespace optiling;
   std::vector<AutofuseTilingData> tiling_data_list;
   std::vector<AutofuseTilingDataPerf> tiling_data_perf_list;
@@ -1568,12 +1570,9 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
   tiling->set_block_dim(limit->aiv_num);
   double best_perf = DBL_MAX;
   uint32_t max_block_dim = limit->aiv_num;
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM");
-  if (var != nullptr) {
-    auto max_core_num = std::stoi(var);
-    tiling->set_block_dim(max_core_num);
-    max_block_dim = max_core_num;
-  }
+  auto max_core_num = 1;
+  tiling->set_block_dim(max_core_num);
+  max_block_dim = max_core_num;
   AutofuseTiling(tiling, workspaceSize, blockDim, limit->aiv_num, limit->ub_size - 256);
   PgoConfig::Instance().single_callback = prof_callback;
   PgoConfig::Instance().batch_callback = prof_batch_callback;
@@ -1602,9 +1601,11 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
 }
 extern "C" int64_t PgoTilingSearch(char* search_file, char* config_file, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)
 {
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
-  if (var != nullptr) {
-    PgoConfig::Instance().pgo_algorithm = std::stoi(var);
+  const char* var = std::getenv("AUTOFUSE_DFX_FLAGS");
+  if ((var != nullptr) && (std::string(var).find("autofuse_pgo_algo=pruning") != std::string::npos)) {
+    PgoConfig::Instance().pgo_algorithm = 0;
+  } else {
+    PgoConfig::Instance().pgo_algorithm = 1;
   }
   PgoConfig::Instance().single_callback = prof_callback;
   PgoConfig::Instance().batch_callback = prof_batch_callback;
@@ -1662,7 +1663,7 @@ extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) 
  uint32_t platform_core_num = ascendc_platform.GetCoreNumAiv();
  uint32_t aiv_num = 0;
  uint64_t ub_size = (184 * 1024);
- aiv_num = platform_core_num;
+ aiv_num = std::min(platform_core_num, static_cast<uint32_t>(1));
  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
  auto tiling_parse_data_av = extend_context->GetOutput(0);
