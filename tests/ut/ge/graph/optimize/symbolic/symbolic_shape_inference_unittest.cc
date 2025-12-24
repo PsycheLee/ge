@@ -517,7 +517,6 @@ TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-  MM_SYS_SET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, "1", true, ret_);
   MM_SYS_SET_ENV(MM_ENV_AUTOFUSE_FLAGS, "1", true, ret_);
 
   auto reshape = OP_CFG(RESHAPE).InCnt(1).OutCnt(1).OutNames({"y"}).Build("reshape1");
@@ -559,7 +558,6 @@ TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(1), Symbol(24)}));
-  MM_SYS_UNSET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, ret_);
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
 }
