@@ -2178,6 +2178,80 @@ static void GetTilingParse(std::string &tiling_parse, int &vector_core_num) {
   tiling_parse = ss.str();
 }
 
+static void FillShapeDimInfo(
+  const ascir::FusedScheduledResult &fused_schedule_result,
+  const std::map<std::string, std::string> &shape_info,
+  std::stringstream &shape_dim_def,
+  std::stringstream &shape_dim_param) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
+    if (!vars.IsConstExpr()) {
+      std::string var_define = std::string(vars.Str().get());
+      auto it = shape_info.find(var_define);
+      if (it != shape_info.end()) {
+        shape_dim_def << "  auto " << it->first << " = " << it->second << ";" << std::endl;
+        shape_dim_param << it->first << ", ";
+      }
+    }
+  }
+}
+
+static bool HasWorkspaceInNonLastGroup(const ascir::ScheduledResult &schedule_result) {
+  const auto &schedule_groups = schedule_result.schedule_groups;
+  for (size_t j = 0; j < schedule_groups.size() - 1; j++) {
+    for (const auto &impl_graph : schedule_groups[j].impl_graphs) {
+      for (const auto &node : impl_graph.GetAllNodes()) {
+        if (IsOps<Workspace>(node)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+static std::set<size_t> GetWorkspaceNodeResultSet(const ascir::FusedScheduledResult &fused_schedule_result) {
+  std::set<size_t> result;
+  for (const auto &schedule_result_list : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (size_t i = 0; i < schedule_result_list.size(); i++) {
+      if (HasWorkspaceInNonLastGroup(schedule_result_list[i])) {
+        result.insert(i);
+      }
+    }
+  }
+  return result;
+}
+
+static std::string GenWorkspaceNodeCheckCode(const ascir::FusedScheduledResult &fused_schedule_result) {
+  std::stringstream ss;
+  std::set<size_t> schedule_result_has_workspace_node = GetWorkspaceNodeResultSet(fused_schedule_result);
+
+  if (schedule_result_has_workspace_node.empty()) {
+    return ss.str();
+  }
+  ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_data_num + 2);" << std::endl;
+  ss << "  if (platform == nullptr) {" << std::endl;
+  ss << "    return ge::GRAPH_FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
+  ss << "  std::set<size_t> schedule_result_has_workspace_node = {";
+  bool first = true;
+  for (const auto &result_idx : schedule_result_has_workspace_node) {
+    if (!first) {
+      ss << ", ";
+    }
+    ss << result_idx;
+    first = false;
+  }
+  ss << "};" << std::endl;
+
+  ss << "  if (ascendc_platform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95 && ";
+  ss << "schedule_result_has_workspace_node.count(tiling_data->graph0_tiling_key) > 0) {" << std::endl;
+  ss << "    context->SetScheduleMode(1);" << std::endl;
+  ss << "  }" << std::endl;
+  
+  return ss.str();
+}
+
 std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult &fused_schedule_result,
                                                const std::map<std::string, std::string> &shape_info,
                                                const std::string &tiling, const std::string &pgo_dir) const {
@@ -2185,17 +2259,7 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   std::stringstream shape_dim_def;
   std::stringstream shape_dim_param;
 
-  for (auto vars : fused_schedule_result.origin_vars) {
-    if (!(vars.IsConstExpr())) {
-      std::string var_define = std::string(vars.Str().get());
-      auto it = shape_info.find(var_define);
-      if (it != shape_info.end()) {
-        // shape dim 定义赋值和传参匹配
-        shape_dim_def << "  auto " << it->first << " = " << it->second << ";" << std::endl;
-        shape_dim_param << it->first << ", ";
-      }
-    }
-  }
+  FillShapeDimInfo(fused_schedule_result, shape_info, shape_dim_def, shape_dim_param);
   std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
   ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
   ss << "  auto input_data_num =  extend_context->GetInputValue<size_t>(0U);" << std::endl;
@@ -2222,6 +2286,9 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   if (backend_spec->set_local_memory_size > 0) {
     ss << "  context->SetLocalMemorySize(" << backend_spec->set_local_memory_size << ");" << std::endl;
   }
+
+  ss << GenWorkspaceNodeCheckCode(fused_schedule_result);
+
   if (ascgen_utils::CanUseTilingKey(fused_schedule_result)) {
     ss << R"(
   auto tiling_key = FindBestTilingKey(*tiling_data);
