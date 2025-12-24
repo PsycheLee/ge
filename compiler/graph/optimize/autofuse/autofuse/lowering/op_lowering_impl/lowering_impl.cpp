@@ -1165,9 +1165,15 @@ REGISTER_LOWERING(SigmoidGrad) {
   GE_ASSERT_NOTNULL(x);
   auto y = node->GetInDataAnchor(1);
   GE_ASSERT_NOTNULL(y);
-  auto mul_x = loop::Mul(loop::Load(x), loop::Load(x));
-  auto sub_x = loop::Sub(loop::Load(x), mul_x);
-  loop::Store(node->GetOutDataAnchor(0), loop::Mul(sub_x, loop::Load(y)));
+  auto src = x->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  auto dtype = desc->GetDataType();
+  auto sub_x = loop::Sub(loop::Scalar("1", dtype), loop::Load(x));
+  auto mul_x = loop::Mul(loop::Load(x), sub_x);
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Mul(mul_x, loop::Load(y)));
   return GRAPH_SUCCESS;
 }
 

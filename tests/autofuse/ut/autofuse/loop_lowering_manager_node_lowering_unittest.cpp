@@ -1669,10 +1669,10 @@ TEST_F(LoopNodeLoweringUT, LoweringSigmoidGrad) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"y:0\")\n"
-            "tmp1 = ops.Load(\"y:0\")\n"
-            "tmp2 = ops.Mul(tmp1, tmp0)\n"
+            "tmp1 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+            "tmp2 = ops.Sub(tmp1, tmp0)\n"
             "tmp3 = ops.Load(\"y:0\")\n"
-            "tmp4 = ops.Sub(tmp3, tmp2)\n"
+            "tmp4 = ops.Mul(tmp3, tmp2)\n"
             "tmp5 = ops.Load(\"dy:0\")\n"
             "tmp6 = ops.Mul(tmp4, tmp5)\n"
             "tmp7 = ops.Store(\"SigmoidGrad_0:0\", tmp6)\n");
