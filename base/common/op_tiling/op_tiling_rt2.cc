@@ -112,7 +112,8 @@ ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context,
   auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
   GE_ASSERT_NOTNULL(ws);
   std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
-                                  reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
+                                  ge::PtrAdd(reinterpret_cast<const size_t *>(ws->GetData()), std::numeric_limits<size_t>::max(), ws->GetSize()));
+  
   run_info.SetWorkspaces(workspaces);
   run_info.SetTilingCond(tiling_context->GetTilingCond());
   run_info.SetScheduleMode(tiling_context->GetScheduleMode());
@@ -318,7 +319,7 @@ ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slic
     }
     if (thread_id == 0U) {
       (void)ori_shape.emplace_back(shape.GetDim(0));
-      auto &tail_dim = slice_info_ptr->input_tensor_slice[static_cast<size_t>(slice_info_ptr->slice_instance_num - 1)]
+      auto &tail_dim = slice_info_ptr->input_tensor_slice[static_cast<size_t>(slice_info_ptr->slice_instance_num - 1U)]
                                                          [static_cast<size_t>(index)];
       if (tail_dim.empty()) {
         return ge::GRAPH_FAILED;
@@ -512,11 +513,11 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
     max_size = static_cast<int64_t>(kMaxTilingDataSize);
   }
 
-  char_t soc_version[kSocVersionLen] = {0};
-  GE_CHK_RT_RET(rtGetSocVersion(soc_version, kSocVersionLen));
+  std::array<char_t, kSocVersionLen> soc_version{};
+  GE_CHK_RT_RET(rtGetSocVersion(soc_version.data(), static_cast<uint32_t>(kSocVersionLen)));
 
   fe::PlatformInfo platform_info;
-  GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(soc_version, platform_info));
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(soc_version.data(), platform_info));
 
   fe::PlatFormInfos platform_infos_bak = platform_infos;
 
@@ -622,10 +623,10 @@ static gert::KernelContextHolder DoTilingParse(
 static void *DlopenAutofuseSo(const ge::OpDescPtr &op_desc) {
   auto tiling_so_path = ge::AttrUtils::GetStr(op_desc, "bin_file_path");
   GE_ASSERT_NOTNULL(tiling_so_path);
-  char_t real_path[MMPA_MAX_PATH] = {};
+  std::array<char_t, MMPA_MAX_PATH> real_path{};
   GELOGI("Get autofuse tiling so path: %s", tiling_so_path->c_str());
-  GE_ASSERT_TRUE(mmRealPath(tiling_so_path->c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
-  return mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+  GE_ASSERT_TRUE(mmRealPath(tiling_so_path->c_str(), real_path.data(), MMPA_MAX_PATH) == EN_OK);
+  return mmDlopen(real_path.data(), static_cast<int32_t>(MMPA_RTLD_NOW));
 }
 
 static void *GetTilingData(gert::KernelContextHolder &tiling_parse_holder) {
@@ -726,7 +727,7 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
     run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
     return ge::GRAPH_SUCCESS;
   };
-  RtParseAndTiling(matmul_op, kCompileInfoTmpName.c_str(), ge_platform_infos, callback1, space_registry);
+  (void)RtParseAndTiling(matmul_op, kCompileInfoTmpName.c_str(), ge_platform_infos, callback1, space_registry);
 
   const auto callback2 = [&run_info, &wk_size](gert::KernelContext *kernel_context) -> ge::graphStatus {
     auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
@@ -737,7 +738,7 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
     auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
     GE_ASSERT_NOTNULL(ws);
     std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
-                                    reinterpret_cast<const size_t *>(ws->GetData()) + ws->GetSize());
+                                    ge::PtrAdd(reinterpret_cast<const size_t *>(ws->GetData()), std::numeric_limits<size_t>::max(), ws->GetSize()));
     run_info.SetWorkspaces(workspaces);
     run_info.SetTilingCond(tiling_context->GetTilingCond());
     run_info.SetScheduleMode(tiling_context->GetScheduleMode());
