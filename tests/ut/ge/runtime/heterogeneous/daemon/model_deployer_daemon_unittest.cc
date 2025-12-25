@@ -96,8 +96,6 @@ class MockMmpaDeployer : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     if (std::string(func_name) == "TsdCapabilityGet") {
       return get_tsd_capability_func_;
-    } else if (std::string(func_name) == "NotifyPmToStartTsdaemon") {
-      return (void *) &NotifyPmToStartTsdaemon;
     }
     std::cout << "func name:" << func_name << " not stub\n";
     return (void *) 0xFFFFFFFF;

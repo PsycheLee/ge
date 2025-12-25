@@ -45,23 +45,10 @@ using namespace ::testing;
 namespace ge {
 namespace {
 void *mock_handle = nullptr;
-
-HcclResult HcomSetRankTable(const string &rankTable) {
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcomInitByStringStub(const char *a, const char *b) {
-  return HCCL_SUCCESS;
-}
-
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcomSetRankTable") {
-      return (void *) &HcomSetRankTable;
-    } else if (std::string(func_name) == "HcomInitByString") {
-      return (void *) &HcomInitByStringStub;
-    } else if (std::string(func_name) == "TsdFileLoad") {
+    if (std::string(func_name) == "TsdFileLoad") {
       return (void *) &TsdFileLoad;
     } else if (std::string(func_name) == "TsdFileUnLoad") {
       return (void *) &TsdFileUnLoad;
@@ -75,8 +62,6 @@ class MockMmpa : public MmpaStubApiGe {
       return (void *) &TsdCapabilityGet;
     } else if (std::string(func_name) == "TsdInitFlowGw") {
       return (void *) &TsdInitFlowGw;
-    } else if (std::string(func_name) == "NotifyPmToStartTsdaemon") {
-      return (void *) &NotifyPmToStartTsdaemon;
     }
     std::cout << "func name:" << func_name << " not stub\n";
     return dlsym(handle, func_name);
@@ -88,10 +73,16 @@ class MockMmpa : public MmpaStubApiGe {
   }
 
   void *DlOpen(const char *file_name, int32_t mode) override {
-    return (void *) mock_handle;
+    if (std::string("libtsdclient.so") == file_name) {
+      return mock_handle;
+    }
+    return dlopen(file_name, mode);
   }
   int32_t DlClose(void *handle) override {
-    return 0L;
+    if (mock_handle == handle) {
+      return 0L;
+    }
+    return dlclose(handle);
   }
 };
 

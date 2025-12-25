@@ -47,7 +47,3 @@ uint32_t TsdCapabilityGet(const uint32_t device_id, const int32_t type, const ui
   *value = 1;
   return 0U;
 }
-
-uint32_t NotifyPmToStartTsdaemon(const uint32_t device_id) {
-  return 0U;
-}

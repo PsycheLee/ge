@@ -1863,8 +1863,6 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
       return (void *) &TsdCapabilityGet;
     } else if (std::string(func_name) == "TsdInitFlowGw") {
       return (void *) &TsdInitFlowGw;
-    } else if (std::string(func_name) == "NotifyPmToStartTsdaemon") {
-      return (void *) &NotifyPmToStartTsdaemon;
     } else if (std::string(func_name) == "NewSignResult") {
       return (void *) &NewSignResult;
     } else if (std::string(func_name) == "DeleteSignResult") {
