@@ -1956,6 +1956,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase1) {
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.tenary_ops))), "TenaryOp(16320 <= 2048, -9260586.41082808, 689197.283277584)");
 }
 
 // 测试 Select API
@@ -1999,6 +2000,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase2) {
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.tenary_ops))), "TenaryOp(16320 <= 65536, 16926703.4515522, 22081696.3273777)");
 }
 
 // 测试 SetVectorMask API
@@ -2416,6 +2418,7 @@ TEST_F(UTestAscendcApiPerf, TestWhereBase) {
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.tenary_ops))), "TenaryOp(16320 <= 2048, -9273412.97818479, 690200.90328796)");
 }
 
 // 测试Where API的WhereExtend分支
@@ -4247,6 +4250,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectFloat32) {
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "where_base_node");
+  EXPECT_EQ(Str(res.Replace(ConcursiveReplaceVars(perf_res.tenary_ops))), "TenaryOp(16320 <= 8192, -7731.84273529891, 4450.97347860783)");
 }
 
 // 测试 WholeReduceMax API - float32类型
