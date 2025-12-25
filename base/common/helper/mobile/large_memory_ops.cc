@@ -55,7 +55,7 @@ bool LargeMemoryOps::Copy(std::uint8_t* dst_buffer, const size_t dst_size,
         return false;
     }
     auto memcpy_func =
-        [&dst_buffer, &dst_size, &src_buffer](const size_t src_offset, const size_t block_size) mutable {
+        [&dst_buffer, &dst_size, &src_buffer](const size_t src_offset, const size_t block_size) {
             std::uint8_t* dst_buffer_start_addr = dst_buffer + src_offset;
             const size_t dst_rest_size = dst_size - src_offset;
             if (dst_rest_size < block_size) {

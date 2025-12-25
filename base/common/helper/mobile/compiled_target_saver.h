@@ -22,7 +22,7 @@ public:
     CompiledTargetSaver() = default;
     ~CompiledTargetSaver() = default;
 
-    ge::Status SaveToBuffer(
+    static ge::Status SaveToBuffer(
         const ge::CompiledTargetPtr compiled_target,
         ge::BaseBuffer& buffer);
 };

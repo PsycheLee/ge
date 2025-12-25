@@ -35,7 +35,7 @@ public:
 
     Status SaveWeightBufferToFile(
         const char* output_weight_dir,
-        std::map<std::string, ge::BaseBuffer>& weights_list_external) const;
+        const std::map<std::string, ge::BaseBuffer>& weights_list_external) const;
 };
 
 } // namespace ge

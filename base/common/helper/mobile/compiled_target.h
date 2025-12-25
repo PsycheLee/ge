@@ -63,10 +63,10 @@ public:
 
     uint32_t SerializeModelTask(uint8_t* addr, uint32_t space_size, uint32_t section_type);
 
-    void UpdateModelModelTaskDef(ge::GeModelPtr& ge_model, ge::mobile::proto::ModelDef& mobile_model_def);
+    ge::Status UpdateModelModelTaskDef(ge::mobile::proto::ModelDef& mobile_model_def);
 
 private:
-    void UpdateGraphOpTaskSize(ge::mobile::proto::ModelDef& mobile_model_def);
+    void UpdateGraphOpTaskSize(ge::mobile::proto::ModelDef& mobile_model_def) const;
 
 private:
     std::vector<SectionHolder> sections_;
