@@ -40,7 +40,7 @@ void CountFilesAndDirs(const fs::path &path, int &max_cnt) {
 }  // namespace
 namespace SC {
 /*
- * 线上SC非拦截项里面会要求每个目录的直属子目录和文件之和不超过50
+ * SC要求每个目录的直属子目录和文件之和不超过50
  * 因此添加这个ut来看护代码仓目录
  */
 TEST(FileCount, CheckFileCount) {

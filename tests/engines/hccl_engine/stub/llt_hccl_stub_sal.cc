@@ -930,7 +930,6 @@ s32 sal_thread_is_running(sal_thread_t thread)
     thread_info_t *ti;
     pthread_t id = (pthread_t)(uintptr_t)thread;
 
-    /* begin l00218090 2017/12/26 DTS2017122611186 多线程时，出现段错误 */
     s32 threadIsRunning = SAL_FALSE;
 
     /* 先搜索SAL维护的线程列表, 针对找到的线程进行确认 */
@@ -953,8 +952,6 @@ s32 sal_thread_is_running(sal_thread_t thread)
     }
 
     SAL_UNLOCK();
-
-    /* end l00218090 2017/12/26 DTS2017122611186 多线程时，出现段错误 */
     return threadIsRunning;
 }
 
