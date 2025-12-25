@@ -14,13 +14,11 @@
 #include "flatten_concat_pass.h"
 #include "flatten_split_pass.h"
 #include "gather_forward_fusion_pass.h"
-#include "pad_slice_optimize_pass.h"
 #include "pattern_fusion.h"
 
 namespace ge {
 
 graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) const {
-  GE_ASSERT_GRAPH_SUCCESS(PadSliceOptimizePass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(FlattenConcatPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(FlattenSplitPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(GatherForwardFusionPass().Run(graph));
