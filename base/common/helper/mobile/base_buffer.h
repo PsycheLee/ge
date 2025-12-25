@@ -24,7 +24,7 @@ public:
     }
 
     BaseBuffer(void* data, std::size_t size)
-        : data_(static_cast<uint8_t*>(data)), size_(size)
+        : data_(data), size_(size)
     {
     }
 
@@ -54,12 +54,12 @@ public:
 
     inline const std::uint8_t* GetData() const
     {
-        return data_;
+        return static_cast<const uint8_t*>(data_);
     }
 
     inline std::uint8_t* GetData()
     {
-        return data_;
+        return static_cast<uint8_t*>(data_);
     }
 
     inline std::size_t GetSize() const
@@ -74,7 +74,7 @@ public:
 
     inline void SetData(void* data)
     {
-        data_ = static_cast<uint8_t*>(data);
+        data_ = data;
     }
 
     inline void SetSize(std::size_t size)
@@ -83,7 +83,7 @@ public:
     }
 
 private:
-    std::uint8_t* data_;
+    void* data_;
     std::size_t size_;
 };
 

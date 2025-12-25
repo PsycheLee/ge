@@ -34,7 +34,8 @@ namespace {
 template<typename T>
 auto MemSizeCeil(T size) -> T
 {
-    return ((size + 511UL) / 512UL) * 512UL;
+    constexpr uint32_t align_bytes = 512;
+    return ((size + static_cast<T>(align_bytes - 1U)) / static_cast<T>(align_bytes)) * static_cast<T>(align_bytes);
 }
 
 const std::string GRAPH_OP_TYPE = "GraphOp";
@@ -49,15 +50,15 @@ ge::Status SetGraphOpAttrs(
     // only support one graph op node dispatch to npucl
     // align attr to mobile
     const std::string attr_flush_output_cache_str = "attr_flush_output_cache";
-    const bool attr_flush_output_cache_value = false;
+    constexpr bool attr_flush_output_cache_value = false;
     (void)ge::AttrUtils::SetBool(graph_op_desc, attr_flush_output_cache_str, attr_flush_output_cache_value);
 
     const std::string attr_invalid_feature_map_cache_str = "attr_invalid_feature_map_cache";
-    const bool attr_invalid_feature_map_cache_value = false;
+    constexpr bool attr_invalid_feature_map_cache_value = false;
     (void)ge::AttrUtils::SetBool(graph_op_desc, attr_invalid_feature_map_cache_str, attr_invalid_feature_map_cache_value);
 
     const std::string attr_invalid_input_cache_str = "attr_invalid_input_cache";
-    const bool attr_invalid_input_cache_value = false;
+    constexpr bool attr_invalid_input_cache_value = false;
     (void)ge::AttrUtils::SetBool(graph_op_desc, attr_invalid_input_cache_str, attr_invalid_input_cache_value);
 
     const std::string cl_name_str = "cl_name";
@@ -71,7 +72,7 @@ ge::Status SetGraphOpAttrs(
 
     const std::string graphop_task_size_str = "graphop_task_size";
     GE_ASSERT_NOTNULL(compiled_targets[0], "[Mobile] compiled_targets[0] is nullptr.");
-    const int64_t graphop_task_size_value = compiled_targets[0]->GetSize();
+    int64_t graphop_task_size_value = static_cast<int64_t>(compiled_targets[0]->GetSize());
     (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_task_size_str, graphop_task_size_value);
 
     // weight info
@@ -80,17 +81,15 @@ ge::Status SetGraphOpAttrs(
     (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_weight_offset_str, graphop_weight_offset_value);
 
     const std::string graphop_weight_size_str = "graphop_weight_size";
-    const int64_t graphop_weight_size_value = weights_list[0].GetSize();
+    int64_t graphop_weight_size_value = static_cast<int64_t>(weights_list[0].GetSize());
     (void)ge::AttrUtils::SetInt(graph_op_desc, graphop_weight_size_str, graphop_weight_size_value);
 
     // in and out and fm info
     const std::string input_output_size_str = "input_output_size";
-    const int64_t input_output_size_value = input_output_size;
-    (void)ge::AttrUtils::SetInt(graph_op_desc, input_output_size_str, input_output_size_value);
+    (void)ge::AttrUtils::SetInt(graph_op_desc, input_output_size_str, input_output_size);
 
     const std::string memory_size_str = "memory_size";
-    const int64_t memory_size_value = memory_size;
-    (void)ge::AttrUtils::SetInt(graph_op_desc, memory_size_str, memory_size_value);
+    (void)ge::AttrUtils::SetInt(graph_op_desc, memory_size_str, memory_size);
 
     // sc info
     const std::string model_cache_offset_str = "model_cache_offset";
@@ -142,7 +141,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         std::vector<int64_t> input_data_size;
         for (size_t i = 0; i < input_offset.size(); i++) {
             int64_t size_of_byte = 0;
-            (void)ge::TensorUtils::GetSize(node->GetOpDesc()->GetInputDesc(i), size_of_byte);
+            (void)ge::TensorUtils::GetSize(node->GetOpDesc()->GetInputDesc(static_cast<uint32_t>(i)), size_of_byte);
             (void)input_data_size.emplace_back(size_of_byte);
         }
         // acquire op output meminfo
@@ -150,7 +149,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         std::vector<int64_t> output_data_size;
         for (size_t i = 0; i < output_offset.size(); i++) {
             int64_t size_of_byte = 0;
-            (void)ge::TensorUtils::GetSize(node->GetOpDesc()->GetOutputDesc(i), size_of_byte);
+            (void)ge::TensorUtils::GetSize(node->GetOpDesc()->GetOutputDesc(static_cast<uint32_t>(i)), size_of_byte);
             (void)output_data_size.emplace_back(size_of_byte);
         }
         // debug info
@@ -210,7 +209,7 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
         (void)graph_op_desc->AddInputDesc(data_op_desc->GetOutputDesc(0));
     }
     GE_ASSERT_NOTNULL(netoutput_op_desc, "netoutput op des is nullptr");
-    for (size_t i = 0; i < netoutput_op_desc->GetInputsSize(); i++) {
+    for (uint32_t i = 0; i < netoutput_op_desc->GetInputsSize(); i++) {
         (void)graph_op_desc->AddOutputDesc(netoutput_op_desc->GetInputDesc(i));
         if (netoutput_op_desc->GetOutputsSize() < netoutput_op_desc->GetInputsSize()) {
             GELOGI("[Mobile] netoutput op output size is smaller than input size, use input desc as output desc");
@@ -244,8 +243,8 @@ ge::ComputeGraphPtr ConvertComputeGraphToMobile(
     }
     for (size_t i = 0; i < netoutput_op_desc->GetInputsSize(); i++) {
         (void)ge::GraphUtils::AddEdge(
-            graph_op_node->GetOutDataAnchor(i),
-            netoutput_node->GetInDataAnchor(i));
+            graph_op_node->GetOutDataAnchor(static_cast<int32_t>(i)),
+            netoutput_node->GetInDataAnchor(static_cast<int32_t>(i)));
     }
     return mobile_main_graph;
 }
@@ -258,10 +257,11 @@ Status CompiledModel::GetCompiledTargetsBuffer(std::vector<ge::BaseBuffer>& all_
     CompiledTargetSaver saver;
     for (size_t i = 0; i < compiled_targets_.size(); i++) {
         GE_ASSERT_NOTNULL(compiled_targets_[i], "[Mobile] compiled_targets_[%d] is nullptr.", i);
-        compiled_targets_[i]->UpdateModelModelTaskDef(ge_model_, mobile_model_def_);
+        GE_ASSERT_TRUE(compiled_targets_[i]->UpdateModelModelTaskDef(mobile_model_def_) == ge::SUCCESS,
+            "[Mobile] update model task def failed.");
         const size_t task_size = compiled_targets_[i]->GetSize();
         GELOGI("[Mobile] task size: %u", task_size);
-        auto* base_ptr = new (std::nothrow) uint8_t[task_size];
+        uint8_t* base_ptr = new (std::nothrow) uint8_t[task_size];
         GE_ASSERT_NOTNULL(base_ptr, "[Mobile] base ptr is nullptr.");
         ge::ScopeGuard guard([&base_ptr]() {
             delete[] base_ptr;

@@ -9,6 +9,9 @@
  */
 
 #include "kernelbin_info.h"
+
+#include <climits>
+
 #include "common/checker.h"
 
 namespace {
@@ -25,7 +28,7 @@ struct Tlv {
 namespace ge {
 namespace mobile {
 
-void KernelBinManager::AddKernelBin(KernelBin kernelbin)
+void KernelBinManager::AddKernelBin(const KernelBin& kernelbin)
 {
     kernelbin_list_.push_back(kernelbin);
 }
@@ -37,7 +40,16 @@ uint32_t KernelBinManager::GetBinSectionSize()
     for (auto kernelbin: kernelbin_list_) {
         uint32_t charLen = kernelbin.stub_name.size() + 1;
         size += sizeof(Tlv) + sizeof(KernelInfo) + charLen;
-        kernel_binary_total_size += ((kernelbin.kernel_info.kernel_size - 1) / MEM_ALIGN_SIZE + 1) * MEM_ALIGN_SIZE;
+        uint32_t div_value = (kernelbin.kernel_info.kernel_size - 1) / MEM_ALIGN_SIZE + 1;
+        if (div_value > (UINT32_MAX / MEM_ALIGN_SIZE)) {
+            GE_ASSERT_TRUE("[Mobile] div_value is overflow(>UINT32_MAX), failed.");
+            return UINT32_MAX;
+        }
+        kernel_binary_total_size += div_value * MEM_ALIGN_SIZE;
+    }
+    if (sizeof(Tlv) > UINT32_MAX) {
+        GE_ASSERT_TRUE("[Mobile] tlv size is overflow(>UINT32_MAX), failed.");
+        return UINT32_MAX;
     }
     size = size + static_cast<uint32_t>(sizeof(Tlv)) + kernel_binary_total_size;
     return size;
@@ -53,44 +65,57 @@ uint32_t KernelBinManager::GetKernelInfoTlvSize()
     return size;
 }
 
-ge::Status KernelBinManager::SerializeKernelInfo(uint8_t* start_addr)
+ge::Status KernelBinManager::SerializeKernelInfo(uint8_t* start_addr, size_t len)
 {
     uint32_t accumulated_len = 0;
     GE_ASSERT_NOTNULL(start_addr, "[Mobile] start_addr is empty.");
     for (auto kernelbin: kernelbin_list_) {
-        Tlv* tlv = reinterpret_cast<Tlv*>(start_addr + accumulated_len);
+        GE_ASSERT_TRUE(accumulated_len < len,
+            "[Mobile] accumulated_len is overflow, failed. accumulated_len: %lu, len: %lu", accumulated_len, len);
+        Tlv* tlv = reinterpret_cast<Tlv*>(&start_addr[accumulated_len]);
         uint32_t charLen = kernelbin.stub_name.size() + 1;
         uint32_t len = sizeof(Tlv) + sizeof(KernelInfo) + charLen;
-        tlv->type = BIN_SECTION_TYPE_KERNEL_INFO;
+        tlv->type = static_cast<uint32_t>(BinSectionType::BIN_SECTION_TYPE_KERNEL_INFO);
         tlv->len = len;
-        KernelInfo* kernel_info = reinterpret_cast<KernelInfo*>(start_addr + accumulated_len + sizeof(Tlv));
+        size_t kernel_info_start_index = accumulated_len + sizeof(Tlv);
+        GE_ASSERT_TRUE(kernel_info_start_index < len,
+            "[Mobile] kernel_info_start_index is overflow, failed. kernel_info_start_index: %lu, len: %lu", kernel_info_start_index, len);
+        KernelInfo* kernel_info = reinterpret_cast<KernelInfo*>(&start_addr[kernel_info_start_index]);
         kernel_info->func_mode = kernelbin.kernel_info.func_mode;
         kernel_info->magic = kernelbin.kernel_info.magic;
-        kernel_info->kernel_size = ((kernelbin.kernel_info.kernel_size - 1) / MEM_ALIGN_SIZE + 1) * MEM_ALIGN_SIZE;
+        uint32_t div_value = (kernelbin.kernel_info.kernel_size - 1) / MEM_ALIGN_SIZE + 1;
+        GE_ASSERT_TRUE(div_value <= (UINT32_MAX / MEM_ALIGN_SIZE), "[Mobile] div_value is overflow(>UINT32_MAX), failed.");
+        kernel_info->kernel_size = div_value * MEM_ALIGN_SIZE;
         kernel_info->kernel_offset = kernelbin.kernel_info.kernel_offset;
-        void* stub_name = reinterpret_cast<void*>(start_addr + accumulated_len + sizeof(Tlv) + sizeof(KernelInfo));
-        auto ret = memcpy_s(stub_name, kernelbin.stub_name.size(), kernelbin.stub_name.c_str(),
+        size_t stub_name_start_index = accumulated_len + sizeof(Tlv) + sizeof(KernelInfo);
+        GE_ASSERT_TRUE(stub_name_start_index < len,
+            "[Mobile] stub_name_start_index is overflow, failed. stub_name_start_index: %lu, len: %lu", stub_name_start_index, len);
+        auto ret = memcpy_s(&start_addr[stub_name_start_index], len - stub_name_start_index, kernelbin.stub_name.c_str(),
             kernelbin.stub_name.size());
         GE_ASSERT_TRUE(ret == EOK, "[Mobile] memcpy_s failed.");
         accumulated_len += len;
-        start_addr[accumulated_len - 1] = '\0';
+        *(start_addr + accumulated_len - 1) = 0;
     }
     return ge::SUCCESS;
 }
 
-ge::Status KernelBinManager::SerializeBinary(uint8_t* start_addr)
+ge::Status KernelBinManager::SerializeBinary(uint8_t* start_addr, size_t len)
 {
     uint32_t accumulated_len = 0;
     Tlv* tlv = reinterpret_cast<Tlv*>(start_addr);
-    tlv->type = BIN_SECTION_TYPE_BINARY;
+    tlv->type = static_cast<uint32_t>(BinSectionType::BIN_SECTION_TYPE_BINARY);
     accumulated_len += sizeof(Tlv);
     for (auto kernelbin: kernelbin_list_) {
         GE_ASSERT_NOTNULL(kernelbin.stub_func, "[Mobile] kernel bin stub func is null.");
-        void* binary = reinterpret_cast<void*>(start_addr + accumulated_len);
+        GE_ASSERT_TRUE(accumulated_len < len,
+            "[Mobile] accumulated_len is overflow, failed. accumulated_len: %lu, len: %lu", accumulated_len, len);
+        void* binary = reinterpret_cast<void*>(&start_addr[accumulated_len]);
         size_t size = kernelbin.kernel_info.kernel_size;
-        auto ret = memmove_s(binary, size, kernelbin.stub_func, size);
+        auto ret = memmove_s(binary, len - accumulated_len, kernelbin.stub_func, size);
         GE_ASSERT_TRUE(ret == EOK, "[Mobile] memcpy_s failed.");
-        accumulated_len += ((kernelbin.kernel_info.kernel_size - 1) / MEM_ALIGN_SIZE + 1) * MEM_ALIGN_SIZE;
+        uint32_t div_value = (kernelbin.kernel_info.kernel_size - 1) / MEM_ALIGN_SIZE + 1;
+        GE_ASSERT_TRUE(div_value <= (UINT32_MAX / MEM_ALIGN_SIZE), "[Mobile] div_value is overflow(>UINT32_MAX), failed.");
+        accumulated_len += div_value * MEM_ALIGN_SIZE;
     }
     tlv->len = accumulated_len;
     return ge::SUCCESS;
@@ -100,12 +125,12 @@ ge::Status KernelBinManager::SaveKernelBinToBuffer(ge::BaseBuffer& buffer)
 {
     GE_ASSERT_NOTNULL(buffer.GetData(), "[Mobile] buffer is nullptr.");
     uint32_t size = GetBinSectionSize();
-    GE_ASSERT_TRUE(buffer.GetSize() >= size,
+    GE_ASSERT_TRUE((buffer.GetSize() >= size) && (buffer.GetSize() >= GetKernelInfoTlvSize()),
         "[Mobile] buffer length = %zu, not enough for size = %u", buffer.GetSize(), size);
     std::uint8_t* data = buffer.GetData();
-    auto ret = SerializeKernelInfo(data);
+    auto ret = SerializeKernelInfo(data, buffer.GetSize());
     GE_ASSERT_TRUE(ret == ge::SUCCESS, "[Mobile] SerializeKernelInfo failed.");
-    ret = SerializeBinary(data + GetKernelInfoTlvSize());
+    ret = SerializeBinary(&data[GetKernelInfoTlvSize()], buffer.GetSize() - GetKernelInfoTlvSize());
     GE_ASSERT_TRUE(ret == ge::SUCCESS, "[Mobile] SerializeBinary failed.");
     return ge::SUCCESS;
 }

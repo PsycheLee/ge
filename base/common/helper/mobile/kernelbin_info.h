@@ -20,11 +20,11 @@
 namespace ge {
 namespace mobile {
 
-enum BinSectionType {
+enum class BinSectionType : std::uint8_t {
     BIN_SECTION_TYPE_INVAILD = 0,
     BIN_SECTION_TYPE_KERNEL_INFO = 1,
     BIN_SECTION_TYPE_BINARY = 2,
-    BIN_SECTION_TYPE_MAX,
+    BIN_SECTION_TYPE_MAX = 255,
 };
 
 struct KernelInfo {
@@ -56,14 +56,14 @@ public:
 
     uint32_t GetBinSectionSize();
 
-    void AddKernelBin(KernelBin kernelbin);
+    void AddKernelBin(const KernelBin& kernelbin);
 
 private:
     uint32_t GetKernelInfoTlvSize();
 
-    ge::Status SerializeKernelInfo(uint8_t* start_addr);
+    ge::Status SerializeKernelInfo(uint8_t* start_addr, size_t len);
 
-    ge::Status SerializeBinary(uint8_t* start_addr);
+    ge::Status SerializeBinary(uint8_t* start_addr, size_t len);
 
 private:
     std::vector<KernelBin> kernelbin_list_;

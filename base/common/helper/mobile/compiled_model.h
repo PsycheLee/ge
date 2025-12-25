@@ -47,7 +47,7 @@ public:
         ge_model_ = ge_model;
     }
 
-    inline void SetWeightsList(std::vector<ge::BaseBuffer>& weights_list)
+    inline void SetWeightsList(const std::vector<ge::BaseBuffer>& weights_list)
     {
         weights_list_ = weights_list;
     }
@@ -57,7 +57,7 @@ public:
         weights_list_.push_back(weight_buffer);
     }
 
-    inline void SetCompiledTargets(std::vector<ge::CompiledTargetPtr>& compiled_targets)
+    inline void SetCompiledTargets(const std::vector<ge::CompiledTargetPtr>& compiled_targets)
     {
         compiled_targets_ = compiled_targets;
     }

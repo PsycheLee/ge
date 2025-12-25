@@ -114,7 +114,7 @@ ge::Status ConvertToMobileTensorDescriptor(
         ge::mobile::proto::AttrDef mobile_attr_def;
         GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
             "[Mobile] convert to mobile attr def failed.");
-        mobile_td->mutable_attr()->insert({attr.first, mobile_attr_def});
+        (void)mobile_td->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
     return ge::SUCCESS;
 }
@@ -195,7 +195,7 @@ ge::Status ConvertToMobileOpDef(
         ge::mobile::proto::AttrDef mobile_attr_def;
         GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
             "[Mobile] convert to mobile attr def failed.");
-        mobile_op->mutable_attr()->insert({attr.first, mobile_attr_def});
+        (void)mobile_op->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
 
     mobile_op->set_has_out_attr(op.has_out_attr());
@@ -243,7 +243,7 @@ ge::Status ConvertToMobileGraphDef(
         ge::mobile::proto::AttrDef mobile_attr_def;
         GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
             "[Mobile] convert to mobile attr def failed.");
-        mobile_g->mutable_attr()->insert({attr.first, mobile_attr_def});
+        (void)mobile_g->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
     return ge::SUCCESS;
 }
@@ -256,7 +256,7 @@ ge::Status ConvertToMobileNamedAttrs(
         ge::mobile::proto::AttrDef mobile_attr_def;
         GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
             "[Mobile] convert to mobile attr def failed.");
-        mobile_na->mutable_attr()->insert({attr.first, mobile_attr_def});
+        (void)mobile_na->mutable_attr()->insert({attr.first, mobile_attr_def});
     }
     return ge::SUCCESS;
 }
@@ -430,7 +430,7 @@ ge::Status ConvertToMobileAttrDef(
 namespace ge {
 
 ge::Status MobileModel::ConvertToMobileModelDef(
-    ge::proto::ModelDef& model_def,
+    const ge::proto::ModelDef& model_def,
     ge::mobile::proto::ModelDef& mobile_model_def)
 {
     // name/version/custom_version
@@ -455,7 +455,7 @@ ge::Status MobileModel::ConvertToMobileModelDef(
         ge::mobile::proto::AttrDef mobile_attr_def;
         GE_ASSERT_TRUE(ConvertToMobileAttrDef(attr.second, mobile_attr_def) == ge::SUCCESS,
             "[Mobile] convert to mobile attr def failed.");
-        mobile_model_def.mutable_attr()->insert({attr.first, mobile_attr_def});
+        (void)mobile_model_def.mutable_attr()->insert({attr.first, mobile_attr_def});
     }
     return ge::SUCCESS;
 }

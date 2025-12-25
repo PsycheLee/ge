@@ -153,6 +153,10 @@ ge::GeRootModelPtr GenGeRootModel(bool is_invaild_data_type = false)
   ge::AttrUtils::SetListListInt(add_op_desc,
     dynamic_outputs_indexes_str, dynamic_outputs_indexes);
 
+  const std::string kernel_name = "test";
+  std::string kernel_name_str = "_kernelname";
+  ge::AttrUtils::SetStr(add_op_desc, kernel_name_str, kernel_name);
+
   ge::NodePtr netoutput_node = CreateNode(*graph, "output0", "NetOutput", 1, 1);
   ge::OpDescPtr netoutput_op_desc = netoutput_node->GetOpDesc();
   EXPECT_NE(netoutput_op_desc, nullptr);
@@ -160,13 +164,12 @@ ge::GeRootModelPtr GenGeRootModel(bool is_invaild_data_type = false)
   ge::GeModelPtr ge_model = std::make_shared<ge::GeModel>();
   ge_model->SetGraph(graph);
   ge_model->SetName("test_model");
-
+  
   ge::TBEKernelStore tbe_kernel_store;
-  const auto kernel = ge::MakeShared<ge::OpKernelBin>("test", CreateStubBin());
+  const auto kernel = ge::MakeShared<ge::OpKernelBin>(kernel_name, CreateStubBin());
   tbe_kernel_store.AddTBEKernel(kernel);
-  tbe_kernel_store.PreBuild();
   ge_model->SetTBEKernelStore(tbe_kernel_store);
-
+  
   std::shared_ptr<domi::ModelTaskDef> model_task = std::make_shared<domi::ModelTaskDef>();
   ge_model->SetModelTaskDef(model_task);
   

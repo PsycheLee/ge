@@ -16,7 +16,7 @@ namespace ge {
 
 Status ModelFileSaver::SaveWeightBufferToFile(
     const char* output_weight_dir,
-    std::map<std::string, ge::BaseBuffer>& weights_list_external) const
+    const std::map<std::string, ge::BaseBuffer>& weights_list_external) const
 {
     GE_ASSERT_NOTNULL(output_weight_dir, "[Mobile] output_weight_dir is nullptr");
 
