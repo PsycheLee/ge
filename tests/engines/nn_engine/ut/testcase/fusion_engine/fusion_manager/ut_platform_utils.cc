@@ -138,7 +138,7 @@ TEST_F(PlatFormUtilsUT, init_success_case_mini)
   EXPECT_EQ(optional_info.l1_fusion_flag, "true");
 }
 
-TEST_F(PlatFormUtilsUT, init_success_case_1951)
+TEST_F(PlatFormUtilsUT, init_success_case_ascend310p)
 {
   PlatformUtils instance;
   std::map<std::string, std::string> options;
@@ -188,7 +188,7 @@ TEST_F(PlatFormUtilsUT, init_success_case_1951)
   EXPECT_EQ(optional_info.l1_fusion_flag, "true");
 }
 
-TEST_F(PlatFormUtilsUT, init_success_case_1971)
+TEST_F(PlatFormUtilsUT, init_success_case_ascend910b)
 {
   PlatformUtils instance;
   std::map<std::string, std::string> options;
@@ -237,7 +237,7 @@ TEST_F(PlatFormUtilsUT, init_success_case_1971)
   EXPECT_EQ(optional_info.l1_fusion_flag, "true");
 }
 
-TEST_F(PlatFormUtilsUT, init_success_case_1911)
+TEST_F(PlatFormUtilsUT, init_success_case_ascend310b)
 {
   PlatformUtils instance;
   std::map<std::string, std::string> options;
