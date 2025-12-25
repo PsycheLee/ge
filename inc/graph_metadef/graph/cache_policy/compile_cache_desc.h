@@ -20,6 +20,7 @@
 #include "graph/utils/hash_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/debug/log.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 class CompileCacheDesc;

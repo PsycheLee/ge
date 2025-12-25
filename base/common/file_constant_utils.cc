@@ -32,6 +32,7 @@
 #include "runtime/mem.h"
 #include "mmpa/mmpa_api.h"
 #include "base/err_mgr.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {

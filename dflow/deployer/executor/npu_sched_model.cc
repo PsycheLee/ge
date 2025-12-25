@@ -12,6 +12,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "executor/npu_sched_model_loader.h"
+#include "common/ge_common/util.h"
 
 namespace {
 constexpr uint32_t kDummyQId = UINT32_MAX;
