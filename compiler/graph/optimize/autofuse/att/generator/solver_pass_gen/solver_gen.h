@@ -16,6 +16,7 @@
 #ifndef ATT_SOLVER_GEN_H_
 #define ATT_SOLVER_GEN_H_
 #include <string>
+#include <cstdint>
 
 namespace att {
 constexpr char kSolverGenError[] = "Solver Gen Error";

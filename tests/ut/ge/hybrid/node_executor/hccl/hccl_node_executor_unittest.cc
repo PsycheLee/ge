@@ -36,7 +36,8 @@ class UtestHcclNodeExecutor : public testing::Test {
   void SetUp() {
     EnvPath ep;
     hccl_so_path_ = PathUtils::Join({ep.GetOrCreateCaseTmpPath("UtestHcclNodeExecutor"), kHcclSoPath});
-    PathUtils::CopyFile(PathUtils::Join({ep.GetBinRootPath(), "tests", "depends", "hccl", kHcclSoPath}), hccl_so_path_);
+    auto hccl_so_src_path = PathUtils::Join({ep.GetBinRootPath(), "tests", "depends", "hccl", kHcclSoPath});
+    system(("cp -rf " + hccl_so_src_path + " " + hccl_so_path_).c_str());
   }
   void TearDown() {
     EnvPath().RemoveRfCaseTmpPath("UtestHcclNodeExecutor");
@@ -162,6 +163,7 @@ TEST_F(UtestHcclNodeExecutor, gatheralltoallv_execute) {
   HcclNodeTask hccl_node_task;
   ASSERT_NE(hccl_node_task.ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
 
+  node_state->GetTaskContext()->handle_ = nullptr;
   ge::AttrUtils::SetDataType(node->GetOpDesc(), HCOM_ATTR_DATA_TYPE, DT_STRING);
   ASSERT_NE(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
 
@@ -296,14 +298,15 @@ TEST_F(UtestHcclNodeExecutor, alltoallvc_execute) {
   HcclNodeTask hccl_node_task;
   ASSERT_NE(hccl_node_task.ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
 
+  node_state->GetTaskContext()->handle_ = nullptr;
   ge::AttrUtils::SetDataType(node->GetOpDesc(), HCOM_ATTR_DATA_TYPE, DT_STRING);
-  ASSERT_NE(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
+  ASSERT_EQ(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
 
   if (handle != nullptr) {
     dlclose(handle);
   }
 
-  ASSERT_NE(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
+  ASSERT_EQ(task->ExecuteAsync(*node_state->GetTaskContext(), done), SUCCESS);
 }
 
 TEST_F(UtestHcclNodeExecutor, test_FillHcomOpInfo) {

@@ -36,7 +36,7 @@ const char *const kAddYes = "CseAddYes";
 class TestKernel : public Kernel {
  public:
   Status Compute(const ge::NodePtr &node,
-                 std::vector<ge::GeTensorPtr> &v_output) {
+                 std::vector<ge::GeTensorPtr> &v_output) const {
     return SUCCESS;
   }
 };

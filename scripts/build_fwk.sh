@@ -488,6 +488,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
     cp -f ${BUILD_PATH}/tests/framework/*engine*.so ${OUTPUT_PATH}/plugin/nnengine
     #execute ut testcase
     export ASAN_OPTIONS=detect_leaks=0
+    export LD_PRELOAD=${USE_ASAN}
     echo "Begin to run tests WITHOUT leaks check"
     RUN_TEST_CASE="${OUTPUT_PATH}/ge_manual_test --gtest_output=xml:${report_dir}/ut/ge_manual_test.xml" && ${RUN_TEST_CASE} &&
     if [[ "$?" -ne 0 ]]; then

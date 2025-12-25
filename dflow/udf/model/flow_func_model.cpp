@@ -424,7 +424,7 @@ std::vector<std::unique_ptr<FlowFuncModel>> FlowFuncModel::ParseModels(const std
     flow_func_models.reserve(model_num);
     for (int32_t idx = 0; idx < model_num; ++idx) {
         const auto &model = batch_load_model_req.models(idx);
-        std::unique_ptr<FlowFuncModel> flow_func_model(std::move(ParseSingleModel(model)));
+        std::unique_ptr<FlowFuncModel> flow_func_model(ParseSingleModel(model));
         if (flow_func_model == nullptr) {
             UDF_LOG_ERROR("Parse model idx[%d] failed.", idx);
             return {};

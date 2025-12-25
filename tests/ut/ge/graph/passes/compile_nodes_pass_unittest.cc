@@ -81,6 +81,7 @@ class UtestCompileNodesPass : public testing::Test {
   void SetUp() {
     std::map<AscendString, AscendString> options;
     GEInitialize(options);
+    ge::GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
   }
   void TearDown() {
     GEFinalize();
