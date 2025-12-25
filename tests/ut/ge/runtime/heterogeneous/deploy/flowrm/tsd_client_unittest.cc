@@ -33,8 +33,6 @@ class MockMmpa : public MmpaStubApiGe {
       return (void *) &TsdCapabilityGet;
     } else if (std::string(func_name) == "TsdInitFlowGw") {
       return (void *) &TsdInitFlowGw;
-    } else if (std::string(func_name) == "NotifyPmToStartTsdaemon") {
-      return (void *) &NotifyPmToStartTsdaemon;
     }
     std::cout << "func name:" << func_name << " not stub\n";
     return (void *) 0xFFFFFFFF;
