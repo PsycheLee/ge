@@ -382,7 +382,10 @@ SKIP_METHODS = [
     "FeedStreamCtrlMap",
     "GenerateStreamCtrlMap",
     "ConvertPartitionCalledOp",
-    "StridedOptimize"
+    "StridedOptimize",
+    "GetAllCustomOpApiSoPaths",
+    "CallInitFunc",
+    "UpdateFormatImpl"
 ]
 
 """
