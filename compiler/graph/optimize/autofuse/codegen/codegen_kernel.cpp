@@ -3280,7 +3280,7 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
          std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())) {
       continue;
     }
-    if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes) == ge::FAILED) {
+    if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes) != ge::SUCCESS) {
       GELOGE(ge::FAILED, "ASCIR(%s) not support dtypes(input dtype:%s, output dtype:%s), node:%s", node->GetTypePtr(),
              VectorToStr(input_dtypes).c_str(), VectorToStr(output_dtypes).c_str(), node->GetNamePtr());
       return ge::FAILED;
