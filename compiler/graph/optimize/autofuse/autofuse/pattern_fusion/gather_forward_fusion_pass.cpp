@@ -38,7 +38,6 @@ ge::SymbolicDescAttr* GetNodeMutableOutputAttr(const NodePtr &node) {
   auto node_output_desc = node_op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(node_output_desc);
   auto node_output_attr = node_output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
-  GE_ASSERT_NOTNULL(node_output_attr);
   return node_output_attr;
 }
 
@@ -66,8 +65,8 @@ graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) {
     return GRAPH_SUCCESS;
   }
   for (auto node:graph->GetAllNodes()) {
-    if (node->GetType() != "GatherV2" && node->GetType() != "Gather" && node->GetType() != "GatherV2D")
-      {
+    if ((node->GetType() != "GatherV2" && node->GetType() != "Gather" && node->GetType() != "GatherV2D") || GetNodeMutableOutputAttr(node) == nullptr)
+    {
       continue;
     }
     auto gather_origin_symbolic_shape = GetNodeSymbolShape(node);
