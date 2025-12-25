@@ -61,5 +61,7 @@ constexpr static AscendC::MicroAPI::CastTrait cast_trait_int64_2_float = {
   AscendC::RoundMode::CAST_RINT,
 };
 
+static constexpr MicroAPI::DivSpecificMode high_precision_div_mode = {MicroAPI::MaskMergeMode::ZEROING, true};
+
 }
 #endif  // __ASCENDC_REGBASE_API_UTILS_H__
