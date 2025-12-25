@@ -5968,7 +5968,7 @@ TEST_F(UtestDavinciModel, InitSpaceRegistry_SUCCESS_HasSoBin) {
   DavinciModel model(0, nullptr);
   model.SetSpaceRegistries(nullptr);
   Status ret = model.InitSpaceRegistry(root_model);
-  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, GetRealOutputSizeOfCaseTest) {
