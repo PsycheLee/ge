@@ -1070,33 +1070,33 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase1) {
-  [this]() {
-    auto data = es_graph_->CreateInput(0, "data0", nullptr);
-    data.SetSymbolShape({"s0", "s1", "s2"});
-    auto abs1 = es::Abs(data);  // 3 inputs
-    abs1.SetSymbolShape({"s0", "s1", "s2"});
+[this]() {
+auto data = es_graph_->CreateInput(0, "data0", nullptr);
+data.SetSymbolShape({"s0", "s1", "s2"});
+auto abs1 = es::Abs(data);  // 3 inputs
+abs1.SetSymbolShape({"s0", "s1", "s2"});
 
-    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
-    auto reduce = es::ReduceSum(abs1, axis, false);
-    reduce.SetSymbolShape({"s0", "s2"});
+auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+auto reduce = es::ReduceSum(abs1, axis, false);
+reduce.SetSymbolShape({"s0", "s2"});
 
-    auto abs2 = es::Abs(reduce);  // 5 inputs after lowering fuse
-    abs2.SetSymbolShape({"s0", "s2"});
-    es_graph_->SetOutput(abs2, 0);
-  }();
+auto abs2 = es::Abs(reduce);  // 5 inputs after lowering fuse
+abs2.SetSymbolShape({"s0", "s2"});
+es_graph_->SetOutput(abs2, 0);
+}();
 
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto cons1 = cg->FindNode("FileConstant_1");
-  ASSERT_NE(cons1, nullptr);
-  (void) AttrUtils::SetBool(cons1->GetOpDesc(), "_is_from_constant_folding", true);
+auto graph = es_graph_->Build();
+auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+auto cons1 = cg->FindNode("FileConstant_1");
+ASSERT_NE(cons1, nullptr);
+(void) AttrUtils::SetBool(cons1->GetOpDesc(), "_is_from_constant_folding", true);
 
-  GraphUtils::AddEdge(cg->FindNode("Abs_0")->GetOutControlAnchor(), cg->FindNode("FileConstant_1")->GetInControlAnchor());
-  GraphUtils::AddEdge(cg->FindNode("FileConstant_1")->GetOutControlAnchor(), cg->FindNode("Abs_3")->GetInControlAnchor());
-  LoweringConfig config;
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
-  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
+GraphUtils::AddEdge(cg->FindNode("Abs_0")->GetOutControlAnchor(), cg->FindNode("FileConstant_1")->GetInControlAnchor());
+GraphUtils::AddEdge(cg->FindNode("FileConstant_1")->GetOutControlAnchor(), cg->FindNode("Abs_3")->GetInControlAnchor());
+LoweringConfig config;
+ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, SkipRealizeAsControlEdgesFromCFCase2) {
