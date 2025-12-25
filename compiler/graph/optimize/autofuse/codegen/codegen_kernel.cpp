@@ -3547,7 +3547,7 @@ std::string Kernel::GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &
             GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(),
                               node->GetNamePtr());
             for (auto header_str : impl->IncludeApiHeaderFiles()) {
-              if (!api_header_list.count(header_str)) {
+              if (api_header_list.count(header_str) == 0) {
                 api_header_list.insert(header_str);
                 ss << "#include \"" << header_str << "\"" << std::endl;
               }

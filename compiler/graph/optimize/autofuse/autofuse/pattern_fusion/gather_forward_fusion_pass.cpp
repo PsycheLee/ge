@@ -54,7 +54,7 @@ Status SetNodeSymbolShape(const NodePtr &node, gert::SymbolShape &gather_symboli
   return SUCCESS;
 }
 
-graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) {
+graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
   GE_CHECK_NOTNULL(graph);
   GELOGD("Begin gather's forward fusion with elementwise");
 

@@ -15,7 +15,7 @@
 namespace ge {
 class GatherForwardFusionPass {
  public:
-  graphStatus Run(const ComputeGraphPtr &graph);
+  graphStatus Run(const ComputeGraphPtr &graph) const;
 };
 }
 
