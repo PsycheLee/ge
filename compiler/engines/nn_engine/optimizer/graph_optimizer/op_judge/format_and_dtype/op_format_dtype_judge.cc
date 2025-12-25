@@ -661,7 +661,7 @@ void OpFormatDtypeJudge::FilterDtypeIndexByCustom(const ge::NodePtr &node,
       continue;
     }
     if (filter_index_vec.empty()) {
-      filter_index_vec.insert(filter_index_vec.begin(), dtype_vec.size(), true);
+      filter_index_vec.assign(dtype_vec.size(), true);
     }
     for (size_t j = 0; j < dtype_vec.size(); j++) {
       if (dtype_vec[j] != cust_dtype && j < filter_index_vec.size()) {

@@ -46,7 +46,9 @@ void RegistOpToInfoStore(OpsKernelInfoStorePtr& info_store, const std::string& o
     return;
   }
   auto holder = dynamic_cast<InfoStoreHolder*>(info_store.get());
-  holder->RegistOp(op_type);
+  if (holder != nullptr) {
+    holder->RegistOp(op_type);
+  }
 }
 
 struct FakeOperator : Operator {

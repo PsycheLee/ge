@@ -37,6 +37,7 @@ class JitExecutorUT : public testing::Test {
     auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(&rts_stub);
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   }
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
@@ -122,7 +123,6 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
  *    netoutput
  */
 TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
-  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   // 1 准备构造jit executor的入参
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);

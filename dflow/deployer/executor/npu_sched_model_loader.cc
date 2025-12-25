@@ -409,7 +409,7 @@ Status NpuSchedModelLoader::CreateModelBatchEnqueueTask(const rtStream_t stream,
 Status NpuSchedModelLoader::CreateMarkStepTask(const rtStream_t stream) {
   const auto task = MakeShared<SchedTaskMarkStep>(stream);
   GE_CHECK_NOTNULL(task);
-  const auto &dump_step = DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetDumpStep();
+  const auto dump_step = DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetDumpStep();
   GE_CHK_STATUS_RET_NOLOG(task->Init(model_queue_param_.group_total_count, model_queue_param_.group_index,
                                      model_queue_param_.group_policy, dump_step, global_step_));
   sched_tasks_.push_back(task);

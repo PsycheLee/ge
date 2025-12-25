@@ -22,6 +22,12 @@ class PARSER_FUNC_VISIBILITY OnnxCustomParserAdapter : public OnnxOpParser {
   /// @return FAILED parse failed
   Status ParseParams(const Message *op_src, ge::Operator &op_dest) override;
 
+  Status ParseParams(const Message *op_src, ge::OpDescPtr &op_dest) override {
+    (void)op_src;
+    (void)op_dest;
+    return domi::SUCCESS;
+  }
+
   Status ParseParams(const Operator &op_src, Operator &op_dest) const;
 };
 }  // namespace ge
