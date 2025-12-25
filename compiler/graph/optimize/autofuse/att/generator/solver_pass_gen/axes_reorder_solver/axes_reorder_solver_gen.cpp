@@ -1092,30 +1092,12 @@ std::string AxesReorderSolverGen::GenSetTiling() {
   return strs;
 }
 
-std::string AxesReorderSolverGen::GenPgoBatchCallback() const {
-  std::string code;
-  code +=
-  "    PgoConfig::Instance().batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
-  code += "    for (auto tiling_perf : sub_tiling_data_list) {\n";
-  code += "      tiling_data_list.push_back(tiling_perf);\n";
-  code += "      if (costValue > tiling_perf.best_perf) {\n";
-  code += "        best_tiling_data = tiling_perf.tiling_data;\n";
-  code += "        costValue = tiling_perf.best_perf;\n";
-  code += "      }\n";
-  code += "    }\n";
-  code += "    *autofuse_tiling_data = best_tiling_data;\n";
-  return code;
-}
-
 std::string AxesReorderSolverGen::GenPgoSetTiling() {
   std::string code;
   std::string filed_name = tiling_data_sub_group_item_name_;
   code += "    auto tiling_data_tmp = solver.GetTilingDataList();\n";
-  code += "    double costValue = DBL_MAX;\n";
-  code += "    AutofuseTilingData best_tiling_data = *autofuse_tiling_data;\n";
-  code += "    std::cerr << \" solver num: \" << tiling_data_tmp.size() << std::endl;\n";
-  code += "    std::vector<AutofuseTilingDataPerf> sub_tiling_data_list;\n";
   code += "    OP_LOGD(OP_NAME, \"[PGO]before filter solver: %u\", tiling_data_tmp.size());\n";
+  code += "    uint32_t solver_count = 0;\n";
   code += "    for (const auto &item : tiling_data_tmp) {\n";
   code += "      " + type_name_ + " new_auto_tiling = tiling_data;\n";
   for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
@@ -1125,9 +1107,10 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
     code += "      new_auto_tiling.set_" + Str(mc_args_[i]) + "(item[" +
             std::to_string(i + local_buffer_tiling_vars_.size()) + "]);\n";
   }
+  code += "      SetWorkspaceSize(new_auto_tiling, workspace_map);\n";
+  code += "      DoApiTiling(new_auto_tiling);\n";
   code += "      GeneralTiling(new_auto_tiling);\n";
   code += GenPgoSetMaxBlockDim();
-  code += "      double costValueTmp = DBL_MAX;\n";
   code += "      if (!is_filter(new_auto_tiling)) { \n";
   code += "          continue;\n";
   code += "      }\n";
@@ -1136,28 +1119,20 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   } else {
     code += "      *autofuse_tiling_data = new_auto_tiling;\n";
   }
-  code += arrange_code_;
-  code += "      uint32_t workspaceTmpSize = GetWorkspaceSize(*autofuse_tiling_data);\n";
-  code += "      workspaceTmpSize += 16 * 1024 * 1024;\n";
-  code += "      if (workspaceTmpSize > workspaceSize) {\n";
-  code += "        workspaceSize = workspaceTmpSize;\n";
-  code += "      }\n";
   code += "      AutofuseTilingDataPerf tiling_perf;\n";
   code += "      tiling_perf.tiling_data = *autofuse_tiling_data;\n";
-  code += "      tiling_perf.best_perf = costValueTmp;\n";
-  code += "      sub_tiling_data_list.push_back(tiling_perf);\n";
+  code += "      tiling_perf.best_perf = DBL_MAX;\n";
+  code += "      tiling_data_list.push_back(tiling_perf);\n";
+  code += "      solver_count++;\n";
   code += "    }\n";
-  code += "    OP_LOGD(OP_NAME, \"[PGO]after filter solver: %u\", sub_tiling_data_list.size());\n";
-  code += GenPgoBatchCallback();
-  code += "    OP_LOGI(OP_NAME, \"Get best tiling data, cost time: %f\", costValue);\n";
-  code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());\n";
+  code += "    OP_LOGD(OP_NAME, \"[PGO]after filter solver: %u\", solver_count);\n";
   return code;
 }
 
 std::string AxesReorderSolverGen::GenPgoSetMaxBlockDim() const {
   std::string code;
   code += "      if (!block_dim_vec.empty()) {\n";
-  code += "        uint32_t temp_block_dim = 0;\n";
+  code += "        uint32_t temp_block_dim = new_auto_tiling.get_block_dim();\n";
   code += "        for (auto block_dim : block_dim_vec) {\n";
   code += "          if (block_dim != nullptr) {\n";
   code += "            if (*block_dim > temp_block_dim) {\n";
@@ -1288,8 +1263,9 @@ std::string AxesReorderSolverGen::GenPGOSolverFuncImpl() {
   std::string class_name = "PGOSolver" + tiling_case_id_;
   codes += "  bool ExecutePGOSolver(" + type_name_ +
            "& tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
-           "autofuse_tiling_data, " +
-           input_output_def_ + "void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) {\n";
+           "autofuse_tiling_data, " + input_output_def_ +
+           "void* stream, std::unordered_map<int64_t, uint64_t> &workspace_map, " +
+           "std::vector<uint32_t*> block_dim_vec={}) {\n";
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
   codes += GenInput(TradeOffConfig(), all_cons);

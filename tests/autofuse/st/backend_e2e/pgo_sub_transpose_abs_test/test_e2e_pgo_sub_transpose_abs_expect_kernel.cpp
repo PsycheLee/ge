@@ -140,6 +140,18 @@ TEST_P(E2E_BackendSubTransposeAbs_Code, PgoByCoreNum) {
   EXPECT_EQ(result, 0);
 }
 
+TEST_P(E2E_BackendSubTransposeAbs_Code, PgoByFilter) {
+  uint32_t ws_size = 0;
+  setenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM", "0", 1);
+  int result = PgoTilingSearch("./tests/autofuse/st/backend_e2e/pgo_sub_transpose_abs_test/search.txt",
+                               "./tests/autofuse/st/backend_e2e/pgo_sub_transpose_abs_test/config.txt", &tiling_data, &ws_size, &block_dim,
+                               &g_no_limit_res, (void *)input1, (void *)input2, (void *)y, nullptr, StubPgoGetProfiling,
+                               StubPgoGetProfilingBatch);
+  unsetenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+  EXPECT_EQ(result, 0);
+}
+
+
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendSubTransposeAbs_Code,
     ::testing::Values(std::vector<int>{32, 64, 128} // 用例输入的维度需要与构图接口的dims_size及hint值匹配
                       ));
