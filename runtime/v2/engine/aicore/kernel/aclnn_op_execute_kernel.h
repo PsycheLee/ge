@@ -25,13 +25,13 @@ enum class AclnnOpFwkDataInput {
   kCoreNumInfos
 };
 enum class InnerOpExecuteInputExtendIndex : size_t {
-  kCoreNumInfos = static_cast<size_t>(OpExecuteInputExtendIndex::kNum),
+  kCoreNumInfos = static_cast<size_t>(OpExecuteInputExtendIndex::kExecuteFunc) + 1U,
   // add new extend input here
   kNum
 };
 
 enum class InnerOpExecutePrepareInputExtendIndex : size_t {
-  kStream = static_cast<size_t>(OpExecutePrepareInputExtendIndex::kNum),
+  kStream = static_cast<size_t>(OpExecutePrepareInputExtendIndex::kFwkData) + 1U,
   // add new extend input here
   kNum
 };
