@@ -68,8 +68,7 @@ else()
         )
     endif()
     
-    set(protobuf_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2 -Dgoogle=ascend_private")
-    set(protobuf_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
+    set(protobuf_CXXFLAGS "-Wno-maybe-uninitialized -Wno-unused-parameter -fPIC -fstack-protector-all -D_FORTIFY_SOURCE=2 -D_GLIBCXX_USE_CXX11_ABI=0 -O2")
 
     ExternalProject_Add(protobuf_static_build
                         URL ${REQ_URL}
@@ -83,7 +82,6 @@ else()
                             -Dprotobuf_BUILD_TESTS=OFF
                             -DCMAKE_CXX_STANDARD=14
                             -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
-                            -DCMAKE_CXX_LDFLAGS=${protobuf_LDFLAGS}
                             -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                             -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
                             -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
