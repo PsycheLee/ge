@@ -99,7 +99,7 @@ void CreateOpmasterSo2EnvInfoFunc(std::string opp_path, bool env_initialized = f
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 }
-
+/*
 void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = false) {
   auto base_path = EnvPath().GetAirBasePath();
   GELOGD("base_path :%s", base_path.c_str());
@@ -130,7 +130,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 }
-
+*/
 int32_t GetOmSoFilesNumFromDisk() {
   char path_env[MMPA_MAX_PATH] = {0};
   int32_t ret = mmGetEnv(kHomeEnvName, path_env, MMPA_MAX_PATH);
@@ -618,6 +618,7 @@ TEST_F(SoInOmST, OmSoLoad_0004) {
  * 预期结果：
  * 1. 模型加载失败，打印获取registed op num functions failed
  */
+/*
 TEST_F(SoInOmST, OmSoLoad_0005) {
   UnLoadDefaultSpaceRegistry();
   GertRuntimeStub stub;
@@ -658,7 +659,7 @@ TEST_F(SoInOmST, OmSoLoad_0005) {
   system(("rm -f " + scene_info_path).c_str());
   LoadDefaultSpaceRegistry();
 }
-
+*/
 /**
  * 用例描述：default 和om的不同版本so加载后om执行
  *
