@@ -44,7 +44,7 @@ fi
 
 get_version "pkg_version" "$pkg_version_path"
 is_multi_version_pkg "pkg_is_multi_version" "$pkg_version_path"
-if [ "$pkg_is_multi_version" = "true" ] && [ "$hetero_arch" != "y" ]; then
+if [ "$pkg_is_multi_version" = "true" ]; then
     common_parse_dir="$common_parse_dir/$pkg_version_dir"
 fi
 
@@ -103,7 +103,7 @@ new_uninstall() {
     chmod +w -R "${SOURCE_INSTALL_COMMON_PARSER_FILE}"
 
     # 执行卸载
-    custom_options="--custom-options=--common-parse-dir=$common_parse_dir,--logfile=$logfile,--stage=uninstall,--quiet=$is_quiet,--hetero-arch=$hetero_arch"
+    custom_options="--custom-options=--common-parse-dir=$common_parse_dir,--logfile=$logfile,--stage=uninstall,--quiet=$is_quiet"
     sh "$SOURCE_INSTALL_COMMON_PARSER_FILE" --package="ge-compiler" --uninstall --username="$username" --usergroup="$usergroup" ${recreate_softlink_option} \
         --version=$pkg_version --version-dir=$pkg_version_dir --use-share-info \
         --docker-root="$docker_root" $custom_options "$common_parse_type" "$input_install_dir" "$SOURCE_FILELIST_FILE"
