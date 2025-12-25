@@ -16,7 +16,10 @@
 #include <vector>
 #include <thread>
 
+#include "ascendc_ir.h"
 #include "common/checker.h"
+#include "graph/ascendc_ir/ascendc_ir_check.h"
+#include "graph/expression/const_values.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
