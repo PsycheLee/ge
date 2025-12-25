@@ -280,7 +280,7 @@ std::vector<std::pair<GNodePtr, int32_t>> GNode::GetOutDataNodesAndPortIndexs(co
   }
 
   std::vector<std::pair<GNodePtr, int32_t>> gnode_index;
-  const auto in_data_anchors = out_anchor->GetPeerInDataAnchors();
+  const auto in_data_anchors = out_anchor->GetPeerInDataAnchorsPtr();
   for (auto &in_data_anchor : in_data_anchors) {
     if (in_data_anchor == nullptr) {
       REPORT_INNER_ERR_MSG("E18888", "In data anchor of node[%s] is nullptr.", node_ptr->GetName().c_str());

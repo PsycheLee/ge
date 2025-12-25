@@ -41,7 +41,7 @@ std::string GetUbAddrOffset(const TPipe &tpipe, const MicroApiTensor *&reg_tenso
 }
 
 std::string GetOriginPregName(const std::vector<ascir::AxisId> &current_axis, int32_t depth) {
-  if (current_axis.empty() || current_axis.size() < depth) {
+  if (current_axis.empty() || static_cast<int32_t>(current_axis.size()) < depth) {
     return "preg_main";
   }
   return "preg_" + std::to_string(depth);
@@ -49,6 +49,7 @@ std::string GetOriginPregName(const std::vector<ascir::AxisId> &current_axis, in
 
 void GetUbStorePreg(const Tensor *&ub_tensor, std::string &preg_name) {
   bool all_zero = true;
+  (void)all_zero;
   for (size_t i = 0; i < ub_tensor->vectorized_strides.size(); i++) {
     bool stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(ub_tensor->vectorized_strides[i], ge::sym::kSymbolZero) ==
                            ge::TriBool::kTrue);

@@ -49,7 +49,7 @@ Status StoreRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
   } else {
     DataCopyParams param;
 
-    bool status = CalculateDmaParams(tpipe, gm, gm, param, false, true);
+    bool status = CalculateDmaParams(tpipe, gm, gm, param);
     GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
     std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
     CreateEnhanceDmaCall(tpipe, ub, gm, gm_offset, param, offset_, ss, false);

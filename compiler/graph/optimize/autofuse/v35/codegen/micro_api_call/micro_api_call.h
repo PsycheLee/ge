@@ -69,7 +69,7 @@ class MicroApiCall {
   virtual Status Generate(const TensorManager& tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result);
 
   // 生成outputs;
-  virtual Status Init(const ascir::NodeView &node) {
+  virtual Status Init([[maybe_unused]] const ascir::NodeView &node) {
     // todo:待实现
     return ge::SUCCESS;
   }

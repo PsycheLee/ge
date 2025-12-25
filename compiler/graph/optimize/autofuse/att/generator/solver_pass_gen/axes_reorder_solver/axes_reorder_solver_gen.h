@@ -24,6 +24,7 @@
 #include "util/base_types_printer.h"
 #include "generator/solver_pass_gen/solver_gen.h"
 #include "gen_model_info/api_perf_register/perf_param.h"
+#include "autofuse_config/auto_fuse_config.h"
 namespace att {
   enum class ConsType
   {
@@ -122,6 +123,9 @@ namespace att {
     void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
       enable_autofuse_pgo_ = enable_autofuse_pgo;
     }
+    void SetAutofusePGOStepMax(int64_t pgo_step_max) {
+      pgo_step_max_ = pgo_step_max;
+    }
     void SetHighPerfTiling(const bool enable_high_perf) {
       enable_high_perf_ = enable_high_perf;
     }
@@ -162,9 +166,18 @@ namespace att {
     void GetLocalBufferTilingVars();
     void GetRelatedArgs(const Expr &expr, std::vector<Expr> &related_args) const;
     bool NeedUBMultiCoreBalance();
+    std::string GenGetStaticInputParam(const HardwareDef &hardware_def, bool no_type = false) const;
+    std::string GenGetObjStaticInputParam(bool no_type = false);
+    std::string GenGetObjStaticFunc();
+    std::string GenGetTilingDataObjStaticFunc();
     std::string GenObjFunc();
+    std::string GenGetUbSizeStaticFunc();
+    std::string GenGetTilingDataUbSizeStaticFunc();
+    std::string GenGetBlockDimStatic(Expr &corenum_cons);
+    std::string GenGetTilingDataBlockDimStatic(Expr &corenum_cons);
     std::string GenUBThresholdFunc();
     std::string GenUBSizeCacheLineFunc();
+    std::string GenCoreNumFunc();
     std::string GenPgoSolverClassImpl(const std::string& className) const;
     std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
@@ -172,6 +185,8 @@ namespace att {
     std::string InitiateArgs();
     std::string InitiateBufferConsArgs(uint32_t cons_idx, HardwareDef hardware, const Expr &cons);
     std::string InitiateCutConsArgs(uint32_t cons_idx, const Expr &cons, bool &is_mc_mixed);
+    std::string GenConsUbFunc(uint32_t cons_idx, const std::vector<Expr> &rel_tiling_vars,
+                              const std::vector<Expr> &rel_cons_vars) const;
     std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons,
                             const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const;
     std::string SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
@@ -221,6 +236,7 @@ namespace att {
     bool enable_multicore_ub_tradeoff_{false};
     bool model_enable_multicore_ub_tradeoff_{false};
     bool enable_autofuse_pgo_{false};
+    int64_t pgo_step_max_{16};
     bool enable_high_perf_{false};
     std::string input_output_def_;
     std::string input_output_call_;
@@ -230,7 +246,7 @@ namespace att {
     const TilingScheduleConfigTable *tiling_schedule_config_table_{nullptr};
     const vector<CacheLineConfig> *cache_line_config_ {nullptr};
     bool enable_group_parallel_{false};
-    TilingCaseIdent tiling_case_ident_;
+    TilingCaseIdent tiling_case_ident_{ScheduleGroupIdent{}, 0U, ""};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

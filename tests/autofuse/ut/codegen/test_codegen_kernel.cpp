@@ -4261,7 +4261,8 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
 
   std::stringstream ss;
   std::string string;
-  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
+  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss);
+  string = ss.str();
 
   EXPECT_EQ(string, std::string{
     "\n"
@@ -4505,7 +4506,8 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   fused_schedule_result.node_idx_to_scheduled_results[0][0].enable_group_parallel = true;
   std::stringstream ss1;
   std::string kernel_txt;
-  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss1, kernel_txt);
+  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss1);
+  kernel_txt = ss1.str();
   std::string expect_found = "const uint32_t block_offset = t->ub_size;  // resue as block_offset\n"
                              "block_dim = block_dim >= block_offset ? "
                              "block_dim - block_offset : block_dim + GetBlockNum() - block_offset;\n";
@@ -4577,7 +4579,8 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
 
   std::stringstream ss;
   std::string string;
-  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
+  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss);
+  string = ss.str();
 
   EXPECT_EQ(string, std::string{
     "\n"
@@ -5035,7 +5038,8 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss);
+  string = ss.str();
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -5240,7 +5244,8 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss);
+  string = ss.str();
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -5601,7 +5606,8 @@ TEST(CodegenKernel, EmptyTensorKernel) {
 
   std::stringstream ss;
   std::string result;
-  auto ret = codegen::Kernel::GenKernelFuncByTilingKey({fused_schedule_result}, ss, result, true);
+  auto ret = codegen::Kernel::GenKernelFuncByTilingKey({fused_schedule_result}, ss, true);
+  result = ss.str();
   EXPECT_EQ(ret, ge::SUCCESS);
 
   EXPECT_TRUE(result.find("test_graph") == result.rfind("test_graph"));
@@ -5613,7 +5619,8 @@ TEST(CodegenKernel, EmptyTensorKernel) {
   fused_schedule_result.node_idx_to_scheduled_results[0].push_back(schedule_result0);
   std::stringstream ss1;
   std::string result1;
-  ret = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss1, result1, true);
+  ret = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss1, true);
+  result1 = ss1.str();
   EXPECT_EQ(ret, ge::SUCCESS);
 
   EXPECT_TRUE(result.find("test_graph") == result.rfind("test_graph"));

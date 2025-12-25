@@ -2173,7 +2173,7 @@ KernelBinPtr ModelManager::GetCustTilingDeviceSoBin(const std::string &unique_so
   return MakeShared<OpKernelBin>(unique_so_name, std::vector<char_t>(data, data + op_so_bin->GetBinDataSize()));
 }
 
-std::string ModelManager::GetBuiltinTilingDeviceSoName(const std::string &so_name) {
+std::string ModelManager::GetBuiltinTilingDeviceSoName(const std::string &so_name) const {
   const auto &pos = so_name.find_last_of("/");
   GE_ASSERT_TRUE(pos != std::string::npos);
   return so_name.substr(pos + 1UL);

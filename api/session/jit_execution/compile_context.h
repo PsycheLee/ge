@@ -26,9 +26,9 @@ public:
   Status Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<ge::Tensor> &inputs,
     uint64_t session_id);
   Status Fork(uint32_t origin_graph_id, uint32_t forked_graph_id);
-  Status Load(uint32_t graph_id,  rtStream_t stream);
+  Status Load(uint32_t graph_id,  const rtStream_t stream);
   Status Load(uint32_t graph_id, const std::map<AscendString, AscendString> &options,
-              rtStream_t stream);
+              const rtStream_t stream);
   bool IsGraphNeedRebuild(uint32_t graph_id);
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) const;
 

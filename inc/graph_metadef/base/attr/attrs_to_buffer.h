@@ -188,7 +188,8 @@ inline bool AppendVectorStrAttr(const ge::AnyValue &attr, std::vector<std::vecto
   size_t offset = 0U;
   for (size_t i = 0U; i < val->size(); ++i) {
     const size_t ele_str_size = (*val)[i].size() + 1U;
-    GE_ASSERT_EOK(strcpy_s(ge::PtrToPtr<uint8_t, char>(ge::PtrToPtr<void, uint8_t>(cv->MutableData()) + offset),
+    GE_ASSERT_EOK(strcpy_s(ge::PtrToPtr<uint8_t, char>(ge::PtrAdd(ge::PtrToPtr<void, uint8_t>(cv->MutableData()), 
+                          std::numeric_limits<size_t>::max(), offset)),
                            total_str_size, (*val)[i].c_str()));
     offset += ele_str_size;
   }
@@ -257,7 +258,8 @@ inline std::unique_ptr<uint8_t[]> CreateAttrBuffer(const std::vector<std::vector
   for (size_t i = 0; i < attrs.size(); ++i) {
     attr_def->offset[i] = current_offset;
     const auto ret =
-        ge::GeMemcpy(attr_pos + current_offset, total_size - current_offset, attrs[i].data(), attrs[i].size());
+        ge::GeMemcpy(ge::PtrAdd(attr_pos, std::numeric_limits<size_t>::max(), current_offset), 
+        total_size - current_offset, attrs[i].data(), attrs[i].size());
     GE_ASSERT_TRUE((ret == ge::SUCCESS), "memcpy_s failed, copy size is %zu, dst size is %zu", attrs[i].size(),
                    total_size - current_offset);
     current_offset += attrs[i].size();

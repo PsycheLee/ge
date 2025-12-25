@@ -278,7 +278,7 @@ std::pair<std::string, std::string> AxesReorderSolverGen::GenOriginBufExpr(const
       ast_expr_map.emplace(Str(arg), *ast.get());
     }
   }
-  std::string tmp_vars = ast_optimizer.GenerateCode();
+  std::string tmp_vars = ast_optimizer.GenerateCode(indent);
   tmp_def += tmp_vars;
   for (const auto &pair : ast_expr_map) {
     std::string return_expr = ast_optimizer.RebuildExpr(pair.second, 1);
@@ -287,15 +287,13 @@ std::pair<std::string, std::string> AxesReorderSolverGen::GenOriginBufExpr(const
   Parser parser(Str(expr));
   ASTPtr ast = parser.Parse();
   ast_optimizer.Optimize(ast);
-  std::string func_tmp_vars = ast_optimizer.GenerateCode();
+  std::string func_tmp_vars = ast_optimizer.GenerateCode(indent);
   tmp_def += func_tmp_vars;
   std::string func_return_expr = ast_optimizer.RebuildExpr(*ast.get(), 1);
   return std::make_pair(tmp_def, func_return_expr);
 }
 
 std::string AxesReorderSolverGen::GenObjFunc() {
-  Expr expr;
-  Expr expression;
   std::string codes;
   std::string pipe_obj;
   std::vector<Expr> funcs;
@@ -320,24 +318,7 @@ std::string AxesReorderSolverGen::GenObjFunc() {
     codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(input_.local_buffer_vars["
         + std::to_string(i) + "]->value);\n";
   }
-  for (const auto &pair : pipe_2_obj_map_) {
-    auto iter = kPipetypeNameMap.find(pair.first);
-    if (iter != kPipetypeNameMap.end()) {
-      funcs.emplace_back(pair.second);
-      expression = CreateExpr(iter->second.c_str());
-      pipe_obj += "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
-      expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
-    }
-  }
-  funcs.emplace_back(head_cost_);
-  codes += GenOriginExpr(funcs, "  ");
-  codes += pipe_obj;
-  if (!IsValid(expr)) {
-    codes += "  return 0;\n";
-  } else {
-    expr = ge::sym::Add(expr, head_cost_);
-    codes += "  return " + GetSmoothString(Str(expr)) + ";\n";
-  }
+  codes += "  return GetPerfStatic(PipeType::ALL, " + GenGetObjStaticInputParam(true) + ");\n";
   codes += "}\n";
   codes += "\n";
   return codes;
@@ -377,12 +358,206 @@ bool AxesReorderSolverGen::NeedUBMultiCoreBalance() {
   return need_ub_mc_balance;
 }
 
+inline void GetExprFromParamList(const std::set<std::string> &param_set, std::string &codes) {
+  size_t index = 0UL;
+  for (const auto &param : param_set) {
+    if (index > 0UL) {
+      codes += ", ";
+    }
+    codes += param;
+    ++index;
+  }
+}
+
+std::string AxesReorderSolverGen::GenGetStaticInputParam(const HardwareDef &hardware_type, bool no_type) const {
+  std::string codes;
+  std::set<std::string> param_set;
+  std::string type_prefix = "double ";
+  if (no_type) {
+    type_prefix = "";
+  }
+  auto iter = hardware_use_map_.find(hardware_type);
+  if (iter != hardware_use_map_.end()){
+    std::vector<Expr> all_args;
+    GetRelatedArgs(iter->second, all_args);
+    for (const auto& arg : all_args) {
+      if (arg.IsConstExpr()) {
+        continue;
+      }
+      param_set.insert(type_prefix + Str(arg));
+    }
+  }
+  GetExprFromParamList(param_set, codes);
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetUbSizeStaticFunc() {
+  std::string codes;
+  codes += "uint32_t AxesReorderSolver" + tiling_case_id_ + "::GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB) + ") {\n";
+  bool ub_exist = false;
+  auto ub_iter = hardware_use_map_.find(HardwareDef::UB);
+  if (ub_iter != hardware_use_map_.end()) {
+    auto tmp_func_pair = GenOriginBufExpr(ub_iter->second, "  ");
+    std::string tmp_def = tmp_func_pair.first;
+    std::string func_return_expr = tmp_func_pair.second;
+    codes += tmp_def;
+    codes += "  uint32_t ub_size = " + func_return_expr + ";\n";
+    ub_exist = true;
+  }
+  if (!ub_exist) {
+    codes += "  return 0;\n";
+  } else {
+    codes += "  return ub_size;\n";
+  }
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetTilingDataUbSizeStaticFunc() {
+  std::string codes;
+  codes += "int AxesReorderSolver" + tiling_case_id_ + "::GetTilingDataUbSizeStatic(" + type_name_ + "& tiling_data) {\n";
+  for (size_t i = 0UL; i < input_args_.size(); ++i) {
+    codes += "  double " + Str(input_args_[i]) + " = tiling_data.get_" + Str(input_args_[i]) + "();\n";
+  }
+  for (size_t i = 0UL; i < local_buffer_tiling_vars_.size(); ++i) {
+    codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = tiling_data.get_" + Str(local_buffer_tiling_vars_[i]) + "();\n";
+  }
+  codes += "  return GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB, true) + ");\n";
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetBlockDimStatic(Expr &corenum_cons) {
+  std::string codes;
+  codes += "int AxesReorderSolver" + tiling_case_id_ + "::GetBlockDimStatic(" + GenGetStaticInputParam(HardwareDef::CORENUM) + ") {\n";
+  codes += "  return " + Str(corenum_cons) + ";\n";
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetTilingDataBlockDimStatic(Expr &corenum_cons) {
+  std::string codes;
+  codes += "int AxesReorderSolver" + tiling_case_id_ + "::GetTilingDataBlockDimStatic(" + type_name_ + "& tiling_data) {\n";
+  std::vector<Expr> all_args;
+  GetRelatedArgs(corenum_cons, all_args);
+  for (size_t i = 0UL; i < input_args_.size(); ++i) {
+    if (CheckExist(all_args, input_args_[i])) {
+      codes += "  double " + Str(input_args_[i]) + " = tiling_data.get_" + Str(input_args_[i]) + "();\n";
+    }
+  }
+  for (size_t i = 0UL; i < mc_args_.size(); ++i) {
+    if (CheckExist(all_args, mc_args_[i])) {
+      codes += "  double " + Str(mc_args_[i]) + " = tiling_data.get_" + Str(mc_args_[i]) + "();\n";
+    }
+  }
+  for (size_t i = 0UL; i < local_buffer_tiling_vars_.size(); ++i) {
+    if (CheckExist(all_args, local_buffer_tiling_vars_[i])) {
+      codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = tiling_data.get_" + Str(local_buffer_tiling_vars_[i]) + "();\n";
+    }
+  }
+  codes += "  return GetBlockDimStatic(" + GenGetStaticInputParam(HardwareDef::CORENUM, true) + ");\n";
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetObjStaticInputParam(bool no_type) {
+  std::string codes;
+  std::set<std::string> param_set;
+  if (no_type) {
+    param_set.insert("block_dim");
+  } else {
+    param_set.insert("double block_dim");
+  }
+  std::string type_prefix = "double ";
+  if (no_type) {
+    type_prefix = "";
+  }
+  for (const auto& arg : input_args_) {
+    std::string arg_str = Str(arg);
+    if (arg_str == "block_dim") {
+      continue;
+    }
+    std::string param = type_prefix + arg_str;
+    param_set.insert(param);
+  }
+  for (const auto& arg : mc_args_) {
+    std::string param = type_prefix + Str(arg);
+    param_set.insert(param);
+  }
+  for (const auto& var : local_buffer_tiling_vars_) {
+    std::string param = type_prefix + Str(var);
+    param_set.insert(param);
+  }
+  GetExprFromParamList(param_set, codes);
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
+  Expr expr;
+  Expr expression;
+  std::string codes;
+  std::string pipe_obj;
+  std::vector<Expr> funcs;
+  codes += "double AxesReorderSolver" + tiling_case_id_ + "::GetPerfStatic(const PipeType &pipe_type, " + GenGetObjStaticInputParam() + ") {\n";
+  for (const auto &pair : pipe_2_obj_map_) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter != kPipetypeNameMap.end()) {
+      funcs.emplace_back(pair.second);
+      expression = CreateExpr(iter->second.c_str());
+      pipe_obj += "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
+      expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
+      pipe_obj += "  if (pipe_type == PipeType::" + Str(expression) + ") {\n    return " + Str(expression) + ";\n  }\n";
+    }
+  }
+  funcs.emplace_back(head_cost_);
+  codes += GenOriginExpr(funcs, "  ");
+  codes += pipe_obj;
+  if (!IsValid(expr)) {
+    codes += "  return 0;\n";
+  } else {
+    expr = ge::sym::Add(expr, head_cost_);
+    codes += "  return " + GetSmoothString(Str(expr)) + ";\n";
+  }
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenGetTilingDataObjStaticFunc() {
+  std::string codes;
+  codes += "double AxesReorderSolver" + tiling_case_id_ + "::GetTilingDataPerfStatic(const PipeType &pipe_type, " + type_name_ + "& tiling_data) {\n";
+  bool input_contain_block_dim = false;
+  for (size_t i = 0UL; i < input_args_.size(); ++i) {
+    if (Str(input_args_[i]) == "block_dim") {
+      input_contain_block_dim = true;
+    }
+    codes += "  double " + Str(input_args_[i]) + " = tiling_data.get_" + Str(input_args_[i]) + "();\n";
+  }
+  if (!input_contain_block_dim) {
+    codes += "  double block_dim = tiling_data.get_block_dim();\n";
+  }
+  for (size_t i = 0UL; i < mc_args_.size(); ++i) {
+    codes += "  double " + Str(mc_args_[i]) + " = tiling_data.get_" + Str(mc_args_[i]) + "();\n";
+  }
+  for (size_t i = 0UL; i < local_buffer_tiling_vars_.size(); ++i) {
+    codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = tiling_data.get_" + Str(local_buffer_tiling_vars_[i]) + "();\n";
+  }
+  codes += "  return GetPerfStatic(pipe_type, " + GenGetObjStaticInputParam(true) + ");\n";
+  codes += "}\n";
+  codes += "\n";
+  return codes;
+}
+
 std::string AxesReorderSolverGen::GenUBThresholdFunc() {
   std::string codes;
-  codes += "  bool AxesReorderSolver" + tiling_case_id_ + "::SatisfyThresholdUBSize() {\n";
+  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::SatisfyThresholdUBSize() {\n";
   if (!NeedUBMultiCoreBalance()) {
-    codes += "    return false;\n";
-    codes += "  }\n";
+    codes += "  return false;\n";
+    codes += "}\n";
     return codes;
   }
   for (uint32_t i = 0u; i < input_args_.size(); ++i) {
@@ -393,25 +568,9 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
     codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(input_.local_buffer_vars["
         + std::to_string(i) + "]->value);\n";
   }
-  bool ub_exist = false;
-  for (const auto &pair : hardware_use_map_) {
-    if (pair.first != HardwareDef::UB) {
-      continue;
-    }
-    auto tmp_func_pair = GenOriginBufExpr(pair.second, "  ");
-    std::string tmp_def = tmp_func_pair.first;
-    std::string func_return_expr = tmp_func_pair.second;
-    codes += tmp_def;
-    codes += "  uint32_t ub_size = " + func_return_expr + ";\n";
-    ub_exist = true; 
-    break;
-  }
-  if (!ub_exist) {
-    codes += "    return false;\n";
-  } else {
-    codes += "    return (ub_size - " + Str(reserved_ub_size_) + ") > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);\n";
-  }
-  codes += "  }\n";
+  codes += "  uint32_t ub_size = GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB, true) + ");\n";
+  codes += "  return (ub_size - " + Str(reserved_ub_size_) + ") > static_cast<uint32_t>(input_.ub_threshold * input_.ub_size);\n";
+  codes += "}\n";
   codes += "\n";
   return codes;
 }
@@ -454,6 +613,41 @@ std::string AxesReorderSolverGen::GenUBSizeCacheLineFunc() {
   return codes;
 }
 
+std::string AxesReorderSolverGen::GenCoreNumFunc() {
+  std::string codes;
+  const std::string solver_class_name = "AxesReorderSolver" + tiling_case_id_;
+  const bool has_core_num = (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end());
+  Expr corenum_cons;
+  std::string related_vars_code;
+  if (has_core_num) {
+    corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
+    related_vars_code = ObtainRelatedVars(corenum_cons);
+  }
+  codes += "bool " + solver_class_name + "::CalUsedCoreNum(double &used_core_num) {\n";
+  if (has_core_num) {
+    codes += related_vars_code;
+    codes += "  used_core_num = " + GetSmoothString(Str(corenum_cons)) + ";\n";
+  }
+  codes += "  return true;\n";
+  codes += "}\n";
+  codes += "\n";
+  codes += "bool " + solver_class_name + "::CalRealUsedCoreNum(int64_t &used_core_num) {\n";
+  if (has_core_num) {
+    codes += related_vars_code;
+    codes += "  used_core_num = GetBlockDimStatic(" + GenGetStaticInputParam(HardwareDef::CORENUM, true) + ");\n";
+    codes += "  return true;\n";
+    codes += "};\n";
+    codes += "\n";
+    codes += GenGetBlockDimStatic(corenum_cons);
+    codes += GenGetTilingDataBlockDimStatic(corenum_cons);
+  } else {
+    codes += "  return true;\n";
+    codes += "};\n";
+    codes += "\n";
+  }
+  return codes;
+}
+
 std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& className) const {
   std::string codes;
   codes += "class " + className +" : public AxesReorderSolver(input) {\n" ;
@@ -491,27 +685,25 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   codes += "  bool SatisfyThresholdUBSize() override;\n";
   codes += "  bool SatisfyUBSizeCacheLine(uint32_t idx) override;\n";
   codes += "  double GetPerf() override;\n";
+  if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
+    Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
+    codes += "  static int GetBlockDimStatic(" + GenGetStaticInputParam(HardwareDef::CORENUM) + ");\n";
+    codes += "  static int GetTilingDataBlockDimStatic(" + type_name_ + "& tiling_data);\n";
+  }
+  codes += "  static double GetPerfStatic(const PipeType &pipe_type, " + GenGetObjStaticInputParam() + ");\n";
+  codes += "  static double GetTilingDataPerfStatic(const PipeType &pipe_type, " + type_name_ + "& tiling_data);\n";
+  codes += "  static uint32_t GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB) + ");\n";
+  codes += "  static int GetTilingDataUbSizeStatic(" + type_name_ + "& tiling_data);\n";
   codes += "};\n";
   codes += "\n";
+  codes += GenGetObjStaticFunc();
+  codes += GenGetTilingDataObjStaticFunc();
   codes += GenObjFunc();
+  codes += GenGetUbSizeStaticFunc();
+  codes += GenGetTilingDataUbSizeStaticFunc();
   codes += GenUBThresholdFunc();
   codes += GenUBSizeCacheLineFunc();
-  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalUsedCoreNum(double &used_core_num) {\n";
-  if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
-    Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
-    codes += ObtainRelatedVars(corenum_cons);
-    codes += "  used_core_num = " + GetSmoothString(Str(corenum_cons)) + ";\n";
-  }
-  codes += "  return true;\n";
-  codes += "}\n";
-  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int64_t &used_core_num) {\n";
-  if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
-    Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
-    codes += ObtainRelatedVars(corenum_cons);
-    codes += "  used_core_num = " + Str(corenum_cons) + ";\n";
-  }
-  codes += "  return true;\n";
-  codes += "};\n";
+  codes += GenCoreNumFunc();
   if (enable_autofuse_pgo_) {
     codes += GenPGOSolverClassImpl();
   }
@@ -575,6 +767,19 @@ std::string AxesReorderSolverGen::InitiateArgs() {
   return strs;
 }
 
+std::string AxesReorderSolverGen::GenConsUbFunc(uint32_t cons_idx, const std::vector<Expr> &rel_tiling_vars,
+                                                const std::vector<Expr> &rel_cons_vars) const {
+  std::string strs = "";
+  strs += "    auto cons" + std::to_string(cons_idx) + "Eval = [](TilingVariable **rel_tiling_vars, "
+                                                       "Variable **rel_in_shapes, int64_t rel_hw_spec) {\n";
+  strs += SetRelatedVars(rel_tiling_vars, rel_cons_vars);
+  strs += "      int64_t value = AxesReorderSolver" + tiling_case_id_ + "::GetUbSizeStatic(" +
+      GenGetStaticInputParam(HardwareDef::UB, true) + ") - rel_hw_spec;\n";
+  strs += "      return value;\n";
+  strs += "    };\n";
+  return strs;
+}
+
 std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons,
                                               const std::vector<Expr> &rel_tiling_vars,
                                               const std::vector<Expr> &rel_cons_vars) const {
@@ -591,7 +796,7 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
     strs += "      int64_t value = " + func_return_expr + "- rel_hw_spec;\n";
   } else if (cons_type == ConsType::CUT) {
     strs += GenOriginExpr({cons}, "      ");
-    strs += "      int64_t value = " + Str(cons) + ";\n"; 
+    strs += "      int64_t value = " + Str(cons) + ";\n";
   }
   strs += "      return value;\n";  
   strs += "    };\n"; 
@@ -605,7 +810,11 @@ std::string AxesReorderSolverGen::InitiateBufferConsArgs(uint32_t cons_idx, Hard
   auto rel_vars = SortConsArgs(cons, is_mc_mixed);
   strs += "    int64_t " + hardware_name + " = tiling_data.get_" + hardware_name + "();\n";
   strs += "    Constraint cons" + std::to_string(cons_idx) + ";\n";
-  strs += GenConsFunc(cons_idx, ConsType::BUFFER, cons, rel_vars.first, rel_vars.second);
+  if (hardware == HardwareDef::UB) {
+    strs += GenConsUbFunc(cons_idx, rel_vars.first, rel_vars.second);
+  } else {
+    strs += GenConsFunc(cons_idx, ConsType::BUFFER, cons, rel_vars.first, rel_vars.second);
+  }
   strs += GenRelatedVars(cons_idx, rel_vars.first, rel_vars.second);
   strs += "    cons" + std::to_string(cons_idx) + ".rel_hw_spec = " + hardware_name + ";\n";
   strs += "    cons" + std::to_string(cons_idx) + ".type = ConstraintType::LOCAL_BUFFER;\n";
@@ -991,8 +1200,6 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   const ge::char_t *high_perf_val = (enable_high_perf_ && (!enable_group_parallel_)) ? "true" : "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
   // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能
-  // 使能PGO时再修改对应代码
-  // 仅显式指定为0时为剪枝算法，默认为控核
   if (enable_autofuse_pgo_) {
     codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
     codes += "      input.ub_threshold = PgoConfig::Instance().pgo_ub_threshold_list[PgoConfig::Instance().pgo_threshold_index];\n";

@@ -213,7 +213,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param node2 第二个节点指针
    * @return 如果可以融合返回 true，否则返回 false
    */
-  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const;
+  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const override;
 
   /**
    * 该函数创建一个新的AscBackendNode子图，并将指定的 AscBackend 节点移动到该子图中,
@@ -359,7 +359,7 @@ class AscBackendSubGraphFusionDecider : public AscBackendFusionDecider {
   }
 
  private:
-  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const;
+  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const override;
 };
 }  // namespace ge
 

@@ -52,7 +52,7 @@ public:
         weights_list_ = weights_list;
     }
 
-    inline void AddWeight(ge::BaseBuffer weight_buffer)
+    inline void AddWeight(ge::BaseBuffer &weight_buffer)
     {
         weights_list_.push_back(weight_buffer);
     }

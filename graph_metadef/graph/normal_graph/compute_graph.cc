@@ -2564,16 +2564,16 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus ComputeGraph::InsertG
 }
 
 graphStatus ComputeGraph::DFSTopologicalSorting(std::vector<NodePtr> &node_vec,
-                                                std::map<NodePtr, uint32_t> &map_in_edge_num,
-                                                std::vector<NodePtr> &stack, const bool reverse) {
+                                                const std::map<NodePtr, uint32_t> &map_in_edge_num,
+                                                const std::vector<NodePtr> &stack, const bool reverse) {
   (void) map_in_edge_num;
   (void) stack;
   return impl_->DFSTopologicalSorting(node_vec, reverse, shared_from_this());
 }
 
 graphStatus ComputeGraph::BFSTopologicalSorting(std::vector<NodePtr> &node_vec,
-                                                std::map<NodePtr, uint32_t> &map_in_edge_num,
-                                                std::deque<NodePtr> &stack) {
+                                                const std::map<NodePtr, uint32_t> &map_in_edge_num,
+                                                const std::deque<NodePtr> &stack) {
   (void) map_in_edge_num;
   (void) stack;
   return impl_->BFSTopologicalSorting(node_vec, false, shared_from_this());

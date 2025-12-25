@@ -120,7 +120,7 @@ class Optimizer {
  public:
   Optimizer() = default;
   ~Optimizer() = default;
-  std::string GenerateCode();
+  std::string GenerateCode(const std::string &indent = "    ");
   void Optimize(ASTPtr &root);
   std::string RebuildExpr(const ASTNode &node, int iter);
 

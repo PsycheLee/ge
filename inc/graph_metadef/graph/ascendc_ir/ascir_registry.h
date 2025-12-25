@@ -106,6 +106,7 @@ struct CalcTmpBufSizeFunc {
 
 class AscIrCodegen {
  public:
+  virtual ~AscIrCodegen() = default;
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     (void) node;
     return std::vector<std::unique_ptr<ge::TmpBufDesc>>();
@@ -164,6 +165,7 @@ class AscIrCodegen {
 
 class AscIrAtt {
  public:
+  virtual ~AscIrAtt() = default;
   // 最内轴建议对齐值（默认32B对齐）
   virtual uint32_t GetInnerDimPromptAlignSize() const {
     return 32U;

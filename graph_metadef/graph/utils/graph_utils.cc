@@ -87,10 +87,10 @@ const std::vector<std::string> kNecessaryStrAttrWhitelist = {
 Status InheritAttr(const OpDescPtr &node_op_desc, const OpDescPtr &insert_op_desc) {
   GE_ASSERT_NOTNULL(node_op_desc);
   for (const auto &attr : kNecessaryStrAttrWhitelist) {
-    std::string attr_val;
-    if (AttrUtils::GetStr(node_op_desc, attr, attr_val)) {
+    const std::string* attr_val = AttrUtils::GetStr(node_op_desc, attr);
+    if (attr_val != nullptr) {
       GE_ASSERT_NOTNULL(insert_op_desc);
-      GE_ASSERT_TRUE(AttrUtils::SetStr(insert_op_desc, attr, attr_val));
+      GE_ASSERT_TRUE(AttrUtils::SetStr(insert_op_desc, attr, *attr_val));
     }
   }
   return SUCCESS;
@@ -925,7 +925,7 @@ bool IsDumpFormatMatch(DumpFormat input_format, const char_t *env_dump_format) {
 
 unique_ptr<char[]> ToLowerCase(const char_t *str) {
   auto lower_case_str = ComGraphMakeUnique<char_t[]>(strlen(str) + 1);
-  for (int i = 0; str[i]; i++) {
+  for (int i = 0; str[i] != '\0'; i++) {
     lower_case_str[i] = std::tolower(static_cast<unsigned char>(str[i]));
   }
   lower_case_str[strlen(str)] = str[strlen(str)];

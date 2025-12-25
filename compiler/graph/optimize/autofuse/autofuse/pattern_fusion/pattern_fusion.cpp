@@ -9,8 +9,8 @@
 
 #include "utils/auto_fuse_config.h"
 #include "utils/autofuse_attrs.h"
-#include "utils/auto_fuse_config.h"
 
+#include "decompose_large_const_pass.h"
 #include "flatten_concat_pass.h"
 #include "flatten_split_pass.h"
 #include "gather_forward_fusion_pass.h"
@@ -19,12 +19,10 @@
 namespace ge {
 
 graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) const {
-  FlattenConcatPass multiConcatConnect;
-  GE_ASSERT_GRAPH_SUCCESS(multiConcatConnect.Run(graph));
-  FlattenSplitPass multiSplitConnect;
-  GE_ASSERT_GRAPH_SUCCESS(multiSplitConnect.Run(graph));
-  GatherForwardFusionPass gatherForwardFuseElementwise;
-  GE_ASSERT_GRAPH_SUCCESS(gatherForwardFuseElementwise.Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(FlattenConcatPass().Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(FlattenSplitPass().Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(GatherForwardFusionPass().Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(DecomposeLargeConstPass::Run(graph));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

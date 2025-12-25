@@ -67,7 +67,7 @@ void TransposeFusionCaseGenerator::UpdateAxisByPath(::ascir::ImplGraph &owner_gr
   }
 }
 
-void TransposeFusionCaseGenerator::UpdateAxis(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node) {
+void TransposeFusionCaseGenerator::UpdateAxis(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node) const {
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
   const auto &reordered_axis = transpose_node->outputs[0].attr.axis;
   const auto &reordered_sched_axis = transpose_node->attr.sched.axis;

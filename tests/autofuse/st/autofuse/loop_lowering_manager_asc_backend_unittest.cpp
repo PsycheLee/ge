@@ -2121,16 +2121,17 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Mul(Mul_0, [tmp1, tmp1])
-tmp3 = ascir.Sub(Sub_0, [tmp1, tmp2])
-tmp4 = ascir.Data(Data_1, [])
-tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Load(Load_1, [tmp4])
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Sub(Sub_0, [tmp2, tmp1])
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Data(Data_1, [])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Mul(Mul_1, [tmp3, tmp5])
-tmp7 = ascir.Store(Store_0, [tmp6])
-tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp8 = ascir.Output(Output_0, [tmp7])
+tmp6 = ascir.Load(Load_1, [tmp5])
+tmp6.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp7 = ascir.Mul(Mul_1, [tmp4, tmp6])
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
@@ -4805,16 +4806,17 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleClipByValueConstScalar) {
   auto asc_graph = kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph, nullptr);
   EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:28, 1:28])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
-tmp1 = ascir.Load(Load_0, [tmp0])
+tmp0 = ascir.Scalar(Scalar_0, [])
+tmp1 = ascir.Data(Data_0, [])
 tmp1.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
-tmp2 = ascir.Scalar(Scalar_0, [])
-tmp3 = ascir.Scalar(Scalar_1, [])
-tmp4 = ascir.ClipByValue(ClipByValue_0, [tmp1, tmp2, tmp3])
-tmp5 = ascir.Store(Store_0, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
-tmp6 = ascir.Output(Output_0, [tmp5])
+tmp2 = ascir.Load(Load_0, [tmp1])
+tmp2.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
+tmp3 = ascir.Minimum(Minimum_0, [tmp2, tmp0])
+tmp4 = ascir.Scalar(Scalar_1, [])
+tmp5 = ascir.Maximum(Maximum_0, [tmp3, tmp4])
+tmp6 = ascir.Store(Store_0, [tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
+tmp7 = ascir.Output(Output_0, [tmp6])
 )");
 }
 
@@ -5288,8 +5290,6 @@ TEST_F_LOWER_ASCBACKEND_INST2(Pow, Pow)
 TEST_F_LOWER_ASCBACKEND_INST2(Sub, Sub)
 TEST_F_LOWER_ASCBACKEND_INST2(TrueDiv, RealDiv)
 TEST_F_LOWER_ASCBACKEND_INST2(FloorDiv, FloorDiv)
-
-TEST_F_LOWER_ASCBACKEND_INST3(ClipByValue, ClipByValue)
 
 TEST_F_NOTIMPLEMENT_INST1(Acos, Acos)
 TEST_F_NOTIMPLEMENT_INST1(Acosh, Acosh)

@@ -2978,69 +2978,6 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
-TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf", 1);
-  std::ofstream config_file("att_config.ini");
-  if (config_file.is_open()) {
-    config_file << "att_accuracy_level = 1" << std::endl;
-    config_file.close();
-    std::cout << "Configuration information has been written to config.txt." << std::endl;
-  } else {
-    std::cerr << "Unable to open file." << std::endl;
-  }
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduledResult schedule_result1;
-  ascir::ScheduledResult schedule_result2;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-  // 1101
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
-  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
-  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
-  schedule_group1.impl_graphs.emplace_back(graph_normal);
-  // 1111
-  ascir::AscGraph graph_slice("graph_slice");
-  graph_slice.SetTilingKey(1111u);
-  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
-  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
-  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
-  schedule_group2.impl_graphs.emplace_back(graph_slice);
-  // 1151
-  ascir::AscGraph graph_welford("graph_welford");
-  graph_welford.SetTilingKey(1151u);
-  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
-  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
-  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
-  schedule_group3.impl_graphs.emplace_back(graph_welford);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  ascir::FusedScheduledResult scheduled_results;
-  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
-  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
-  std::map<std::string, std::string> options;
-  std::map<std::string, std::string>tiling_funcs;
-  std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
-  std::string tiling_func;
-  CombineTilings(tiling_funcs, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-}
-
 TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
 {
   setenv("AUTOFUSE_DFX_FLAGS",

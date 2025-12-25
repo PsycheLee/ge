@@ -1447,6 +1447,21 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
+
+TEST_F(TestApiTilingGen, gen_schedule_pgo_env) {
+  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_pgo_algo=pgo_algo_invalid;--autofuse_pgo_step_max=32", 1);
+  att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
+  EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
+  ASSERT_EQ(att::AutoFuseConfig::MutablePgoStrategyConfig().Init(), ge::SUCCESS);
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo, "true");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_select, "core_select");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max, 32);
+  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_tiling_key = 0"), true);
+  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
