@@ -9,6 +9,7 @@
 
 #include "execution_runtime.h"
 #include "mmpa/mmpa_api.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {

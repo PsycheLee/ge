@@ -29,6 +29,7 @@
 #include "graph/utils/math_util.h"
 #include "hcom/hcom_topo_info.h"
 #include "register/core_num_utils.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {

@@ -12,6 +12,7 @@
 #include "aicpu_task_struct.h"
 #include "graph/def_types.h"
 #include "framework/common/debug/log.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {
