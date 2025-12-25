@@ -97,7 +97,6 @@ Status NddmaTemplate::AddTransposeNodeAfter(ge::AscGraph &graph, const ge::AscNo
                                             const ge::AscNodePtr &old_transpose_node){
   GE_ASSERT_NOTNULL(node);
   const auto &dtype = node->outputs[0].attr.dtype;
-  GE_WARN_ASSERT(ScheduleUtils::IsNodeSupportDataType<ge::ascir_op::Transpose>(dtype));
 
   const std::string node_name = node->GetName() + "_transpose_tmp";
   ge::ascir_op::Transpose transpose_op(node_name.c_str());
