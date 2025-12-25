@@ -69,14 +69,6 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string GenGetResLimitStru(void) const;
     bool IsMixKernelTaskType(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
    private:
-    void GenTqueTbufTmpBufFuncSingleGroup(const std::set<int64_t>& q_ids, const std::set<int64_t>& b_ids, 
-                                      const std::set<std::string>& tmp_tbuf_names, std::stringstream& ss) const;
-    void GenTqueTbufTmpBufFuncMultiGroup(const std::set<int64_t>& q_ids, const std::set<int64_t>& b_ids, 
-                                      const std::set<std::string>& tmp_tbuf_names, const std::string& filed_name,
-                                      std::stringstream& ss) const;
-    void GenApiTilingDataFuncSingleGroup(const ge::AscGraph &graph, size_t tiling_key_id, std::stringstream &ss) const;
-    void GenApiTilingDataFuncMultiGroup(const ge::AscGraph &graph, const std::string &filed_name,
-                                               size_t tiling_key_id, std::stringstream &ss) const;
     std::string GenGetTilingSizeFunc(const std::string graph_name, const std::string tiling) const;
     std::string GenTilingFunc(const std::map<std::string, std::string> &shape_info,
                               const ::ascir::FusedScheduledResult& fused_schedule_result, const std::string func,
@@ -113,11 +105,6 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     void GenPgoAppendSearchTilingData(const ::ascir::FusedScheduledResult& fused_schedule_result,
                                       std::stringstream& ss) const;
     void GenPgoKernelLaunchOpArgs(const ::ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
-    void GenSavePGOSingleGroup(const ::ascir::ScheduleGroup& schedule_group, std::stringstream& ss) const;
-    void GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_id, const std::vector<::ascir::ScheduleGroup> &schedule_groups,
-                                     std::stringstream &ss) const;
-    void GenSavePGOSingleAndMultiGroup(const ::ascir::FusedScheduledResult &fused_schedule_result,
-                                       std::stringstream &ss) const;
     void GenDynamicLibraryLoaderCode(std::stringstream &ss) const;
     void GenPgoHeaders(std::stringstream &ss) const;
     void GenPgoMain(const ::ascir::FusedScheduledResult &fused_schedule_result, const std::string &vector_core_num,

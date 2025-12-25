@@ -59,7 +59,7 @@ class TilingCodeGenerator {
                                               const EnableGroupParallels &enable_group_parallels);
   ge::Status GenTilingBody(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
                            const bool is_uniq_group, uint32_t cache_capacity,
-                                              const EnableGroupParallels &enable_group_parallels);
+                           const EnableGroupParallels &enable_group_parallels);
   ge::Status GenTilingTail(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
                            const GenTilingTailExtParams &ext_params);
 };

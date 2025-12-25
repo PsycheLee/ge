@@ -79,8 +79,6 @@ TEST_F(ConcatMultipuleInputsUT, ConcatMultipuleInputsCodegen) {
 }
 
 TEST_F(ConcatMultipuleInputsUT, GensavePGOProcessMultiGroupCodegen) {
-
-  bool gen_success = true;
   ge::AscGraph test_graph("concat_mult_inputs");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
@@ -117,36 +115,7 @@ TEST_F(ConcatMultipuleInputsUT, GensavePGOProcessMultiGroupCodegen) {
   InitScheduleResultsByImplGraphs(test_impl_graphs, fused_schedule_result);
   codegen::CodegenResult result;
   EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
-  try {
-    vector<ascir::ScheduleGroup> schedule_groups;
-    schedule_groups = schedule_result.schedule_groups;
-    std::stringstream ss;
-    std::string tiling_data_name = "AutofuseTilingData";
-    // SavePGOSearchTilingData
-    ss << "void SavePGOSearchTilingData(char* search_file, ";
-    ss << "std::vector<" << tiling_data_name <<">& tiling_data_list, std::ios::openmode mode = std::ios::out) {" << std::endl;
-    ss << "  OP_LOGI(OP_NAME, \"SavePGOSearchTilingData to file:%s.\", search_file);" << std::endl;
-    ss << "  std::ofstream out_file(search_file, mode);" << std::endl;
-    ss << "  if (!out_file.is_open()) {" << std::endl;
-    ss << "    OP_LOGE(OP_NAME, \"Failed to open file:%s.\", search_file);" << std::endl;
-    ss << "    return;" << std::endl;
-    ss << "  }" << std::endl;
-    ss << "  for (auto it = tiling_data_list.rbegin(); it != tiling_data_list.rend(); ++it) {" << std::endl;
-    ss << "    out_file << sizeof(it->block_dim) << \" \" << it->block_dim << \";\";" << std::endl;
-    ss << "    out_file << sizeof(it->corenum) << \" \" << it->corenum << \";\";" << std::endl;
-    ss << "    out_file << sizeof(it->ub_size) << \" \" << it->ub_size << \";\";" << std::endl;
-    ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
-    ss << "    out_file << sizeof(it->hbm_size) << \" \" << it->hbm_size << \";\";" << std::endl;
-    std::string ss_origin = ss.str();
-    this->GenSavePGOProcessMultiGroup(0, 0, schedule_groups, ss);
-    
-    kernel_file << tilig_stub << result.kernel;
-    tiling_file << result.tiling;
-    tiling_data_file << result.tiling_data;
-  }
-  catch (...) {
-      gen_success = false;
-    }
-  EXPECT_EQ(gen_success, true);
-  
+  kernel_file << tilig_stub << result.kernel;
+  tiling_file << result.tiling;
+  tiling_data_file << result.tiling_data;
 }
