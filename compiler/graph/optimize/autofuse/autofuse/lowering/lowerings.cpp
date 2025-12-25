@@ -612,27 +612,6 @@ std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
   return kernel_boxes;
 }
 
-std::set<std::string> ReadListStrEnv(const char *env_name, const char sep = ',') {
-  std::set<std::string> result;
-  const char *env_value = std::getenv(env_name);
-
-  if (env_value == nullptr || env_value[0] == '\0') {
-    return result;
-  }
-
-  std::string env_str(env_value);
-  std::istringstream iss(env_str);
-  std::string token;
-
-  while (std::getline(iss, token, sep)) {
-    if (!token.empty()) {
-      result.insert(token);
-    }
-  }
-
-  return result;
-}
-
 bool IsNodeShouldLowering(const NodePtr &node) {
   std::string super_kernel_scope;
   if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
@@ -644,12 +623,6 @@ bool IsNodeShouldLowering(const NodePtr &node) {
   if ((AttrUtils::GetBool(node->GetOpDesc(), "_disable_autofuse_scope", disable_autofuse_scope))
       && disable_autofuse_scope) {
     GELOGI("Skip lowering node %s, because it is in disable autofuse scope", node->GetName().c_str());
-    return false;
-  }
-
-  const static std::set<std::string> kManulSkipLoweringNodes = ReadListStrEnv("EXPERIMENTAL_SKIP_LOWERING_NODES");
-  if (kManulSkipLoweringNodes.count(node->GetName()) > 0U) {
-    GELOGI("Skip lowering node %s, because it is in skip lowering nodes list", node->GetName().c_str());
     return false;
   }
 
