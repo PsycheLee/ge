@@ -533,7 +533,7 @@ bool Tiler::HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const {
   func(dst, dst_origins);
 
   for (auto id : src_origins) {
-    if (dst_origins.count(id)) {
+    if (dst_origins.count(id) != 0) {
       return true;
     }
   }
@@ -3280,7 +3280,7 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
          std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())) {
       continue;
     }
-    if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes)) {
+    if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes) != ge::SUCCESS) {
       GELOGE(ge::FAILED, "ASCIR(%s) not support dtypes(input dtype:%s, output dtype:%s), node:%s", node->GetTypePtr(),
              VectorToStr(input_dtypes).c_str(), VectorToStr(output_dtypes).c_str(), node->GetNamePtr());
       return ge::FAILED;
@@ -3547,7 +3547,7 @@ std::string Kernel::GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &
             GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(),
                               node->GetNamePtr());
             for (auto header_str : impl->IncludeApiHeaderFiles()) {
-              if (!api_header_list.count(header_str)) {
+              if (api_header_list.count(header_str) == 0) {
                 api_header_list.insert(header_str);
                 ss << "#include \"" << header_str << "\"" << std::endl;
               }
