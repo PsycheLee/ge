@@ -765,6 +765,19 @@ class DivAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return {"div_reg_base.h"};
   }
 
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroDivApiCall";
+  }
+
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Div";
+  }
+
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
+
   [[nodiscard]] bool IsBrcInlineSupported(const ge::AscNode &node) const override {
     (void)node;
     return true;
