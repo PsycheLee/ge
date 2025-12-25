@@ -642,6 +642,10 @@ graphStatus LowerSplit(const NodePtr &node) {
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
   const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (split_dim < 0) {
+    split_dim += static_cast<int64_t>(x_dims.size());
+  }
+
   if (!backend_spec->slice_split_spec.split_lowered_to_split) {
     vector<Expression> start;
     vector<Expression> stride;
@@ -675,7 +679,9 @@ graphStatus LowerSplit(const NodePtr &node) {
   } else {
     vector<OutDataAnchorPtr> outputs;
     GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
-    if (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput) {
+    if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
+        || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
+            && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
       GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
              node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
              loop::StoreSplitOp::kSplitCanFuseMaxOutput);

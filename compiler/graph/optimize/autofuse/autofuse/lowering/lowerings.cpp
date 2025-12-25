@@ -999,9 +999,10 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   }
   auto origin_nodes = fuse_attrs->GetOriginNodes();
   vector<const Node*> compute_ops = GetComputeOps(origin_nodes);
-  if (compute_ops.size() >= min_compute_nodes) {
-    GELOGD("Skip lifting node %s as num fused nodes num %zu >= %zu", node->GetName().c_str(),
-           compute_ops.size(), min_compute_nodes);
+  if ((compute_ops.size() >= min_compute_nodes)
+       || ((origin_nodes.size() > 1U) && ((fuse_attrs->HasFuseType(loop::FuseType::kSliceSplit))))) {
+    GELOGD("Skip lifting node %s as num fused nodes num %zu >= %zu or slice fuse other node %zu", node->GetName().c_str(),
+           compute_ops.size(), min_compute_nodes, origin_nodes.size());
     return true;
   }
 
