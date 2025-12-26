@@ -132,7 +132,7 @@ case "${TARGET}" in
   sample_and_run)
     echo "[Info] 开始准备并编译目标: sample_and_run"
     bash "$0" -t sample
-    echo "[Info] 设置NPU设备下的环境变量 ${ASCEND_HOME_PATH}/${ASCEND_ARCH}/bin/setenv.bash"
+    echo "[Info] 设置NPU设备下的环境变量 ${ASCEND_HOME_PATH}/set_env.sh"
     echo "[Info] 检查环境变量和文件"
     if [ -z "${ASCEND_HOME_PATH:-}" ]; then
       echo "[Error] ASCEND_HOME_PATH 未设置"
@@ -144,9 +144,9 @@ case "${TARGET}" in
       exit 1
     fi
 
-    SETENV_FILE="${ASCEND_HOME_PATH}/${ASCEND_ARCH}/bin/setenv.bash"
+    SETENV_FILE="${ASCEND_HOME_PATH}/set_env.sh"
     if [ ! -f "$SETENV_FILE" ]; then
-      echo "[Error] setenv.bash 不存在: $SETENV_FILE"
+      echo "[Error] set_env.sh 不存在: $SETENV_FILE"
       exit 1
     fi
     # 临时禁用错误退出进行 source

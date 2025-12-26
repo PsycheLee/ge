@@ -28,6 +28,7 @@ es::EsTensorHolder MakeMatMulGraph(es::EsTensorHolder input, EsGraphBuilder &gra
     .OP_END_FACTORY_REG(MatMul)
   */
   // 矩阵乘法: [2, 3]^T × [2, 3] = [3, 2] × [2, 3] = [3, 3]
+  // transpose_x1 和 transpose_x2 为 MatMul 的属性
   auto matmul = MatMul(weight, input, nullptr, true);
   return matmul;
 }

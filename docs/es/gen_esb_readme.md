@@ -1,7 +1,7 @@
 # ES (Eager Style) Graph Builder Code Generator
 ## 前置要求:
 1. 通过[安装指导](../../README.md)正确安装`toolkit`包, 并正确配置环境变量
-2. 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
+2. 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/zh/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
 
 ## 环境变量要求
 注: 环境变量在前置要求中已经被配置, 仅列出gen_esb所需环境变量列表

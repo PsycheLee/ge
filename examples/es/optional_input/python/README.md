@@ -19,9 +19,9 @@ python/
 ```
 source /usr/local/Ascend/cann/set_env.sh
 ```
-- 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
+- 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/zh/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
 ### 3.2、编译和执行
-- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
+- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式)
 ```bash
 bash run_sample.sh -t sample_and_run_python
 ```
@@ -40,24 +40,19 @@ bash run_sample.sh -t sample_and_run_python
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
 
 ### 3.3、日志打印
-可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
+可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh -t sample_and_run_python之前设置如下环境变量来让日志打印到屏幕
 ```bash
 export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
 export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
-```
-### 3.4、图编译流程中DUMP图
-可执行程序执行过程中，如果需要DUMP图来辅助定位图编译流程，可以在bash run_sample.sh之前设置如下环境变量来DUMP图到执行路径下
-```bash
-export DUMP_GE_GRAPH=2 
 ```
 
 ## 4、核心概念介绍
 
 ### 4.1、构图步骤如下：
-- 创建图构建器（用于提供构图所需的上下文、工作空间及构建相关方法）
-- 添加起始节点（起始节点指无输入依赖的节点，通常包括图的输入（如 Data 节点）和权重常量（如 Const 节点））
-- 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
-- 设置图输出（明确图的输出节点，作为计算结果的终点）
+- 创建图构建器(用于提供构图所需的上下文、工作空间及构建相关方法)
+- 添加起始节点(起始节点指无输入依赖的节点，通常包括图的输入(如 Data 节点)和权重常量(如 Const 节点))
+- 添加中间节点(中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接)
+- 设置图输出(明确图的输出节点，作为计算结果的终点)
 
 ### 4.2、概念说明：
 可选输入是指算子的某些输入是非必选输入。
@@ -87,7 +82,7 @@ export DUMP_GE_GRAPH=2
 ```
 其对应的函数原型为：
 - 函数名：BatchNorm
-- 参数：共 9 个，依次为 x， scale， offset， transpose_x1， transpose_x2， mean(可选输入)， variance(可选输入)， epsilon， data_format， is_training， exponential_avg_factor
+- 参数：共 9 个，依次为 x， scale， offset， mean(可选输入)， variance(可选输入)， epsilon， data_format， is_training， exponential_avg_factor
 - 返回值：输出 y， batch_mean， batch_variance， reserve_space_1， reserve_space_2， reserve_space_3
 
 **Python API中：**
@@ -118,7 +113,7 @@ from ge.es.graph_builder import GraphBuilder, TensorHolder
 from ge.graph import Tensor
 from ge.graph.types import DataType, Format
 from ge.graph import Graph
-from ge.es.all import es_BatchNorm
+from ge.es.all import BatchNorm
 
 # 1. 创建图构建器
 builder = GraphBuilder("control_dep_example")
@@ -129,10 +124,16 @@ input_tensor_holder = builder.create_input(
     data_type=DataType.DT_FLOAT,
     shape=[2, 3]
 )
+variance = builder.create_input(
+    index=1,
+    name="variance",
+    data_type=DataType.DT_FLOAT,
+    shape=[2, 3]
+)
 scale = builder.create_vector_int64([3, 1])
 offset = builder.create_vector_int64([3, 0])
-# 3. 可选输入 mean 和 variance 都无输入，则默认为None
-batchNorm_tensor_holder = es_BatchNorm.BatchNorm(input_tensor_holder, scale, offset)
+# 3. 可选输入 mean 为None, variance 有输入
+batchNorm_tensor_holder = BatchNorm(input_tensor_holder, scale, offset, None, variance)
 # 4. 设置输出并构建
 builder.set_graph_output(batchNorm_tensor_holder.y, 0)
 graph = builder.build_and_reset()
