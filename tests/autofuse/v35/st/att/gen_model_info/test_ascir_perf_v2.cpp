@@ -159,15 +159,13 @@ TEST_F(STestAscirPerfV2, TestLoadApiForTypev2) {
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
-                                ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = input_shapes[0].strides;
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                               ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
-                                 ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = output_shapes[0].strides;
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -185,12 +183,12 @@ TEST_F(STestAscirPerfV2, TestLoadApiForTypev2) {
   // 外抛for循环
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(
-      Str(res.Replace(ret)),
-      "TenaryOp(((7 * z4t_size) + -256) < 0, ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * "
-      "z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 160.0), "
-      "((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / "
-      "(((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 160.0))");
+  const std::string is_cache_line = "(7 * z4t_size) + -256) < 0";
+  const std::string perf1 =
+      "((13328 * z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 160.0)";
+  const std::string perf2 =
+      "((13328 * z0z1t_size * z4t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 160.0))";
+  EXPECT_EQ(Str(res.Replace(ret)), "TenaryOp((" + is_cache_line + ", " + perf1 + ", " + perf2);
   }
 
 TEST_F(STestAscirPerfV2, TestStoreApiForType) {
@@ -203,14 +201,16 @@ TEST_F(STestAscirPerfV2, TestStoreApiForType) {
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   // 连续 {true, false, true, true}
-  input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size * CreateExpr(2),
+                             ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = input_shapes[0].strides;
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   // 连续 {true, false, true, true}
-  output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size * CreateExpr(2),
+                              ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = output_shapes[0].strides;
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -229,9 +229,10 @@ TEST_F(STestAscirPerfV2, TestStoreApiForType) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
+  const std::string expect_stride = "(9.16299995034933 * z0z1t_size * z6t_size)";
   EXPECT_EQ(Str(res.Replace(ret)),
-            "((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + "
-            "(63.8714996539056 * z0z1t_size * z6t_size) + 160.0)");
+            "((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + " +
+            expect_stride + " + 160.0)");
 }
 
 TEST_F(STestAscirPerfV2, TestNddmaApiForType) {

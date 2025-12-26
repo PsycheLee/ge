@@ -44,7 +44,7 @@ struct NodeDetail {
     }
     res += "], dim_info[";
     res += GetVecString(input_dims);
-    res += "], gm_stride[" + std::string(gm_stride.Str().get()) + "]";
+    res += "], gm_stride[" + std::string(gm_stride.Str().get());
     res += "], ub_stride[" + std::string(ub_stride.Str().get()) + "]";
     return res;
   }
