@@ -216,51 +216,6 @@ static void ConstructVVAscGraphAxisInfo(ge::AscGraph &graph, size_t dims_size, v
   }
 }
 
-static void ConstructVVAscGraphAxisInfo(ge::AscGraph &graph,
-                                        const std::vector<std::string> &dim_sizes,
-                                        bool align) {
-  std::vector<int64_t> axis;
-  std::vector<ge::Expression> repeats;
-  std::vector<ge::Expression> strides;
-  auto ONE = ge::Symbol(1);
-
-  // 构造符号、轴信息
-  for (size_t i = 0; i < dim_sizes.size(); i++) {
-    ge::Symbol sym_s;
-    if (dim_sizes[i][0] == 's') {
-      sym_s = ge::Symbol(dim_sizes[i].c_str());
-      graph.CreateSizeVar(dim_sizes[i]);
-    } else {
-      sym_s = ge::Symbol(std::atoi(dim_sizes[i].c_str()));
-    }
-    std::string sym_str = "s" + std::to_string(i);
-    std::string axis_str = "z" + std::to_string(i);
-    auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
-    axis.push_back(aixs_z.id);
-    repeats.push_back(sym_s);
-    strides.push_back(ONE);
-  }
-  // 计算每个轴的stride
-  // s0, s1
-  if (align) {
-    strides[dim_sizes.size() - 2] = ge::sym::Align(repeats[dim_sizes.size() - 1], 32 / sizeof(int32_t));
-  } else {
-    strides[dim_sizes.size() - 2] = repeats[dim_sizes.size() - 1];
-  }
-  for (int32_t i = static_cast<int32_t>(dim_sizes.size()) - 3; i >= 0; i--) {
-    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
-  }
-  // 将原始轴信息设置到图中所有节点上
-  for (auto node : graph.GetAllNodes()) {
-    node->attr.sched.axis = axis;
-    for (auto output_attr : node->outputs()) {
-      output_attr->attr.axis = axis;
-      output_attr->attr.repeats = repeats;
-      output_attr->attr.strides = strides;
-    }
-  }
-}
-
 static void ConstructVVConstAscGraphAxisInfo(ge::AscGraph &graph, size_t dims_size, vector<size_t> perms, vector<int> dims) {
   // 原始轴信息
   std::vector<int64_t> axis;
@@ -4993,6 +4948,51 @@ ge::ComputeGraphPtr ShareGraph::AddAbsFusedConstGraph(size_t dims_size, std::vec
   return compute_graph;
 }
 
+static void ConstructVVAscGraphAxisInfo(ge::AscGraph &graph,
+                                        const std::vector<std::string> &dim_sizes,
+                                        bool align) {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  auto ONE = ge::Symbol(1);
+
+  // 构造符号、轴信息
+  for (size_t i = 0; i < dim_sizes.size(); i++) {
+    ge::Symbol sym_s;
+    if (dim_sizes[i][0] == 's') {
+      sym_s = ge::Symbol(dim_sizes[i].c_str());
+      graph.CreateSizeVar(dim_sizes[i]);
+    } else {
+      sym_s = ge::Symbol(std::atoi(dim_sizes[i].c_str()));
+    }
+    std::string sym_str = "s" + std::to_string(i);
+    std::string axis_str = "z" + std::to_string(i);
+    auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
+    axis.push_back(aixs_z.id);
+    repeats.push_back(sym_s);
+    strides.push_back(ONE);
+  }
+  // 计算每个轴的stride
+  // s0, s1
+  if (align) {
+    strides[dim_sizes.size() - 2] = ge::sym::Align(repeats[dim_sizes.size() - 1], 32 / sizeof(int32_t));
+  } else {
+    strides[dim_sizes.size() - 2] = repeats[dim_sizes.size() - 1];
+  }
+  for (int32_t i = static_cast<int32_t>(dim_sizes.size()) - 3; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+  }
+  // 将原始轴信息设置到图中所有节点上
+  for (auto node : graph.GetAllNodes()) {
+    node->attr.sched.axis = axis;
+    for (auto output_attr : node->outputs()) {
+      output_attr->attr.axis = axis;
+      output_attr->attr.repeats = repeats;
+      output_attr->attr.strides = strides;
+    }
+  }
+}
+
 void ShareGraph::ConcatAscGraph(AscGraph &graph, const vector<std::string> &dim_sizes, bool align) {
   ge::ascir_op::Data x1("concat_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -5957,76 +5957,6 @@ ge::ComputeGraphPtr ShareGraph::LoadMatmulCompareScalarFusedGraph() {
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("load_matmul_elewise_brc_store");
   CreateMatmulCompareScalarGraph(sub_graph);
-
-  std::string sub_graph_str;
-  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
-  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
-  return compute_graph;
-}
-
-/**
- *      output
- *         |
- *       store
- *         |
- *        abs
- *         |
- *        div
- *       /   \
- *   load0  load1
- *      |     |
- *   data0  data1
- */
-static void CreateDivAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
-  ge::ascir_op::Data x1("data0", graph);
-  x1.ir_attr.SetIndex(0);
-
-  ge::ascir_op::Load x1Local("load0");
-  x1Local.x = x1.y;
-
-  ge::ascir_op::Data x2("data1", graph);
-  x2.ir_attr.SetIndex(1);
-
-  ge::ascir_op::Load x2Local("load1");
-  x2Local.x = x2.y;
-
-  ge::ascir_op::Div div("div");
-  div.x1 = x1Local.y;
-  div.x2 = x2Local.y;
-
-  ge::ascir_op::Abs abs("abs");
-  abs.x = div.y;
-
-  ge::ascir_op::Store x_out("store");
-  x_out.x = abs.y;
-
-  ge::ascir_op::Output y("output");
-  y.x = x_out.y;
-  y.ir_attr.SetIndex(0);
-
-  ConstructVVAscGraphAxisInfo(graph, dims_size);
-}
-
-ge::ComputeGraphPtr ShareGraph::DivAbsFusedGraph(size_t dims_size) {
-  auto builder = GraphBuilder("div_abs_test");
-  auto data0 = builder.AddNode("data0", "Data", 0, 1);
-  auto data1 = builder.AddNode("data1", "Data", 0, 1);
-  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
-  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
-
-  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
-  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
-
-  builder.AddDataEdge(data0, 0, ascbc, 0);
-  builder.AddDataEdge(data1, 0, ascbc, 1);
-  builder.AddDataEdge(ascbc, 0, netoutput, 0);
-  ComputeGraphPtr compute_graph = builder.GetGraph();
-  if (compute_graph == nullptr) {
-    return nullptr;
-  }
-  auto ascbc_node = compute_graph->FindNode("ascbc");
-  ge::AscGraph sub_graph("div_abs");
-  CreateDivAbsAscGraph(sub_graph, dims_size);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
