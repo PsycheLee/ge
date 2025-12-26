@@ -27,6 +27,7 @@ const string CONCATD = "ConcatD";
 const string CONCATV2D = "ConcatV2D";
 const string CONCATV2 = "ConcatV2";
 
+namespace {
 ge::NodePtr CreateNewConcatD(const ComputeGraphPtr &graph, uint32_t inputcnt_per_concat, NodePtr &concat_end_node,
                                int64_t original_concatdim) {
   std::string new_concatnode_name = "Fusion_" + concat_end_node->GetName();
@@ -247,6 +248,37 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   return result;
 }
 
+bool CheckApproxFieldNum(const std::vector<Expression> &output_shape, size_t concat_dim, size_t num_inputs) {
+  // 过多的symbol会导致TilingData大小膨胀，导致编译失败。在有需求削减前，先限制
+  constexpr size_t kMaxFieldNum = 24UL * 1024UL / sizeof(uint32_t);
+  bool can_group_concat = true;
+  for (size_t i = concat_dim; i < output_shape.size(); ++i) {
+    if (!output_shape[i].IsConstExpr()) {
+      can_group_concat = false;
+      GELOGD("dim[%zu] is dynamic, can not group concat to sub concats", i);
+      break;
+    }
+  }
+  bool check_ret = true;
+  if (!can_group_concat) {
+    constexpr size_t kSharedFieldNum = 10;
+    std::set<std::string> free_symbols;
+    for (const auto &output_dim : output_shape) {
+      auto symbols = output_dim.FreeSymbols();
+      for (const auto &symbol : symbols) {
+        free_symbols.insert(SymbolicUtils::ToString(symbol));
+      }
+    }
+    const auto num_free_symbols = free_symbols.size();
+    const auto approx_filed_num = (num_free_symbols + kSharedFieldNum) * num_inputs;
+    check_ret = approx_filed_num <= kMaxFieldNum;
+    GELOGD("num_free_symbols = %zu, concat_output_shape = %s, num_inputs = %zu, check_ret = %d", num_free_symbols,
+           ToString(output_shape).c_str(), num_inputs, static_cast<int32_t>(check_ret));
+  }
+  return check_ret;
+}
+}  // namespace
+
 graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) const {
   if (!autofuse::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
     GELOGI("You can enable concat by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=concat\" and unsetting AUTOFUS_FLAGS=\"--autofuse_disable_pass=concat\"");
@@ -289,6 +321,8 @@ graphStatus FlattenConcatPass::CanFlatten(const NodePtr &node, size_t concat_dim
   std::vector<Expression> output_shape;
   GE_WARN_ASSERT(ge::loop::GetBufferShape(node->GetOutDataAnchor(0), output_shape) == ge::GRAPH_SUCCESS);
   GE_WARN_ASSERT(concat_dim < output_shape.size());
+  GE_WARN_ASSERT(CheckApproxFieldNum(output_shape, concat_dim, num_inputs),
+                 "flatten concat will cause too many free symbols, do not flatten concat");
   const auto &concat_dim_size = output_shape[concat_dim];
   // 如果FreeSymbols多，但融合完不超过单算子能处理的上限，也可以融，只是后续不Lowering
   GE_WARN_ASSERT((num_inputs <= max_single_op_input_num) ||
