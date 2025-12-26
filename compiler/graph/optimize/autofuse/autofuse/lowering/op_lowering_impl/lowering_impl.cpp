@@ -406,10 +406,11 @@ graphStatus ComputeSplitSplits(const NodePtr &node, const Expression &x_dim, vec
     GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits"),
                    "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
     GE_ASSERT(!size_splits_list.empty());
-    for (size_t i = 0; i < size_splits_list.size(); ++i) {
+    for (size_t i = 0U; i < size_splits_list.size(); ++i) {
       size_splits.push_back(Symbol(size_splits_list[i]));
     }
   } else {
+    GE_ASSERT_TRUE(num_split_list[0] > 0L);
     size_splits.assign(num_split_list[0], x_dim / Symbol(num_split_list[0]));
   }
   return GRAPH_SUCCESS;
@@ -443,6 +444,7 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
   if (split_dim < 0) {
     split_dim += static_cast<int64_t>(x_dims.size());
   }
+  GE_ASSERT_TRUE(split_dim >= 0L);
   GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
 
   if (CheckEndDimHasOne(node)) {
