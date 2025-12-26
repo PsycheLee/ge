@@ -16,6 +16,7 @@
 #include "common/debug/log.h"
 #include "common/checker.h"
 #include "graph/utils/file_utils.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {

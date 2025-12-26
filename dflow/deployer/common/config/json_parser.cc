@@ -17,6 +17,7 @@
 #include "common/utils/process_utils.h"
 #include "common/utils/deploy_location.h"
 #include "base/err_msg.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {

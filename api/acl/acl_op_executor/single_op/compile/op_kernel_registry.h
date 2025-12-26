@@ -16,6 +16,7 @@
 #include <mutex>
 #include <set>
 #include <vector>
+#include <string>
 
 #include "acl/acl_op.h"
 

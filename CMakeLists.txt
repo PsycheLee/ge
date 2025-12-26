@@ -297,54 +297,47 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
 
     if (ENABLE_GE_BENCHMARK)
         add_dependencies(select_targets ge_runtime_benchmark)
-    elseif(ENABLE_GE_ST)
-        if(ENABLE_RT2_ST AND ENABLE_RT3_ST AND ENABLE_PYTHON_ST)
+
+    elseif (ENABLE_GE_ST OR ENABLE_RT2_ST OR ENABLE_RT3_ST OR ENABLE_PYTHON_ST OR ENABLE_PARSER_ST OR ENABLE_DFLOW_ST)
+        if (ENABLE_RT2_ST)
+            add_dependencies(select_targets hybrid_model_async_exec_test
+                    graphtuner_executor
+                    st_fast_runtime2_test
+                    st_dvpp_runtime2_test)
+        endif ()
+
+        if (ENABLE_RT3_ST)
             add_dependencies(select_targets ge_graph_dsl_test
-                                            ge_running_env_test
-                                            graph_engine_test
-                                            hybrid_model_async_exec_test
-                                            helper_runtime_test
-                                            llm_engine_test
-                                            autofuse_test
-                                            llm_wrapper
-                                            ut_libge_kernel_utest
-                                            ut_jit_execution
-                                            ut_eager_style_builder
-                                            ut_libge_common_utest
-                                            graphtuner_executor
-                                            st_fast_runtime2_test
-                                            graphtuner_executor
-                                            st_parser
-                                            st_dvpp_runtime2_test)
-        else()
+                    ge_running_env_test
+                    helper_runtime_test
+                    llm_engine_test
+                    autofuse_test
+                    ut_libge_kernel_utest
+                    ut_jit_execution
+                    ut_eager_style_builder
+                    ut_libge_common_utest
+                    ut_graph_construction
+                    graphtuner_executor)
+        endif ()
+
+        if (ENABLE_PYTHON_ST)
+            add_dependencies(select_targets llm_wrapper
+                    graphtuner_executor
+                    install_ge_py_for_tests)
+        endif ()
+
+        if (ENABLE_GE_ST)
             add_dependencies(select_targets graph_engine_test
-                                            graphtuner_executor)
-        endif()
-    elseif(ENABLE_RT2_ST)
-        add_dependencies(select_targets hybrid_model_async_exec_test
-                                        graphtuner_executor
-                                        st_fast_runtime2_test
-                                        st_dvpp_runtime2_test)
-    elseif(ENABLE_RT3_ST)
-        add_dependencies(select_targets ge_graph_dsl_test
-                                        ge_running_env_test
-                                        helper_runtime_test
-                                        llm_engine_test
-                                        autofuse_test
-                                        ut_libge_kernel_utest
-                                        ut_jit_execution
-                                        ut_eager_style_builder
-                                        ut_libge_common_utest
-                                        ut_graph_construction
-                                        graphtuner_executor)
-    elseif(ENABLE_PYTHON_ST)
-        add_dependencies(select_targets llm_wrapper
-                                        graphtuner_executor
-                                        install_ge_py_for_tests)
-    elseif(ENABLE_PARSER_ST)
-        add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
-    elseif(ENABLE_DFLOW_ST)
-        add_dependencies(select_targets graphtuner_executor st_built_in_flow_func st_flow_func_executor)
+                    graphtuner_executor)
+        endif ()
+
+        if (ENABLE_PARSER_ST)
+            add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
+        endif ()
+
+        if(ENABLE_DFLOW_ST)
+            add_dependencies(select_targets graphtuner_executor st_built_in_flow_func st_flow_func_executor)
+        endif ()
 
     elseif (ENABLE_GE_UT OR ENABLE_RT2_UT OR ENABLE_PYTHON_UT OR ENABLE_PARSER_UT OR ENABLE_DFLOW_UT)
         if (ENABLE_GE_UT)

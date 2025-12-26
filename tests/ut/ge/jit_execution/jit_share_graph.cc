@@ -287,6 +287,12 @@ UniqueGraphPtr JitShareGraph::OneAddNode() {
   data1.SetShape({-1, -1, -1, -1});
   auto add = es::Add(data0, data1);
   es_graph.SetOutput(add, 0);
+  AddCompileResult(add.GetEsbTensor()->GetProducer(), true,
+                   "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
+                   "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
+  AddCompileResult(add.GetEsbTensor()->GetProducer(), true,
+                   "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
+                   "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
 }
 

@@ -26,6 +26,7 @@
 #include "common/plugin/plugin_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/env_path.h"
+#include "common/ge_common/util.h"
 
 using namespace ge;
 

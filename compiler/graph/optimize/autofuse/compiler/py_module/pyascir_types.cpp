@@ -499,7 +499,7 @@ void UpdateEquivalentAxes(const std::map<ge::AxisId, vector<ge::AxisId>> &axis_m
       vector<ge::AxisId> updated_tensor_axis;
       vector<ge::Expression> updated_strides;
       vector<ge::Expression> updated_repeats;
-      for (int i = 0; i < tensor_axis.size(); i++) {
+      for (size_t i = 0U; i < tensor_axis.size(); i++) {
         auto axis = tensor_axis[i];
         auto stride = strides[i];
         auto repeat = repeats[i];
@@ -508,7 +508,7 @@ void UpdateEquivalentAxes(const std::map<ge::AxisId, vector<ge::AxisId>> &axis_m
           if (axis_map.at(axis).size() == 1) {
             updated_repeats.emplace_back(repeat);
           }
-          for (int j = 0; j < axis_map.at(axis).size(); j++) {
+          for (size_t j = 0U; j < axis_map.at(axis).size(); j++) {
             auto map_axis_id = axis_map.at(axis)[j];
             updated_tensor_axis.emplace_back(map_axis_id);
             if (axis_map.at(axis).size() > 1) {
@@ -516,7 +516,7 @@ void UpdateEquivalentAxes(const std::map<ge::AxisId, vector<ge::AxisId>> &axis_m
             }
 
             auto new_stride = stride;
-            for (int n = j + 1; n < axis_map.at(axis).size(); n++) {
+            for (size_t n = j + 1U; n < axis_map.at(axis).size(); n++) {
               auto axis_id = axis_map.at(axis)[n];
               new_stride = new_stride * GetAxisSize(all_axis, axis_id);
             }
@@ -856,7 +856,6 @@ PyObject *FusedScheduledResult::IsCubeType(PyObject *self_pyobject) {
   if (self == nullptr) {
     return Py_False;
   }
-  int64_t output_num = self->fused_schedule_result.output_nodes.size();
   for (auto scheduled_results : self->fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto scheduled_result : scheduled_results) {
       if (scheduled_result.cube_type != ascir::CubeTemplateType::kDefault) {

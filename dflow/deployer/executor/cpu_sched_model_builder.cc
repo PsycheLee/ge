@@ -109,7 +109,7 @@ Status CpuSchedModelBuilder::AddMarkStepTask(uint32_t stream_id, bool is_head) {
   task_param->group_total_count = model_queue_param_.group_total_count;
   task_param->group_index = model_queue_param_.group_index;
   task_param->group_policy = model_queue_param_.group_policy;
-  const auto &dump_step = DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetDumpStep();
+  const auto dump_step = DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetDumpStep();
   const auto ret = strcpy_s(task_param->dump_step, sizeof(task_param->dump_step), dump_step.c_str());
   if (ret != EOK) {
     REPORT_INNER_ERR_MSG("E19999", "Call strcpy failed, dump_step: %s is too long", dump_step.c_str());

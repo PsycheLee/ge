@@ -20,6 +20,16 @@ class ArgumentError(ExtractError):
     """Argument error."""
 
 
+def get_soc_type(args):
+    """根据 soc_version 返回对应的类型"""
+    if args.soc_version.startswith("Ascend910B"):
+        return "dav-2201"
+    elif args.soc_version.startswith("Ascend910_95"):
+        return "dav-3101"
+    else:
+        raise ValueError(f"Unsupported soc_version: {args.soc_version}")
+
+
 def generate_cmake_base_config(args: argparse.Namespace) -> str:
     """生成CMake的基础配置部分"""
     # 包含SOC版本设置、路径配置等基础设置
@@ -28,7 +38,6 @@ def generate_cmake_base_config(args: argparse.Namespace) -> str:
     source += "project(Ascend_C LANGUAGES ASC CXX)\n"
     source += "set(CMAKE_CXX_STANDARD 17)\n"
     source += "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
-    source += f"set(SOC_VERSION ascend910b1 CACHE STRING \"system on chip type\")\n"
 
     # 获取特定环境变量的值
     home_dir = os.environ.get('ASCEND_OPP_PATH')
@@ -64,6 +73,7 @@ def generate_target_configurations(args: argparse.Namespace) -> str:
     base_file = os.path.basename(args.output_file)
     base_host_files = os.path.basename(args.host_files)
     base_device_files = os.path.basename(args.device_files)
+    soc_version = get_soc_type(args)
 
     print("base_file:", base_file)
     if base_file.endswith('.so'):
@@ -92,7 +102,7 @@ def generate_target_configurations(args: argparse.Namespace) -> str:
     source += f"set_target_properties({base_file} PROPERTIES\n"
     source += f"    OUTPUT_NAME {base_file}.so\n"
     source += f"    PREFIX \"\"\n"
-    source += f"    SUFFIX \"\")\n"
+    source += f"    SUFFIX \"\")\n\n"
 
     source += f"target_link_libraries({base_file} PRIVATE -Wl,--whole-archive {base_file}_kernel"
     source += f"    -Wl,--no-whole-archive c_sec ascendalog platform tiling_api)\n"
@@ -105,13 +115,13 @@ def generate_target_configurations(args: argparse.Namespace) -> str:
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
     source += "    )\n\n"
     source += f"target_compile_options({base_file} PRIVATE\n"
-    source += ("    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201> -O2 -fno-common -Wextra -Wfloat-equal"
-               "    -fvisibility=default -DLOG_CPP -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
+    source += f"    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={soc_version}> -O2 -fno-common -Wextra -Wfloat-equal"
+    source += " -fvisibility=default -DLOG_CPP -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n"
     source += ")\n\n"
     source += f"target_compile_options({base_file}_kernel PRIVATE\n"
-    source += "  -DHAVE_TILING\n"
-    source += "  -DAUTO_FUSE_DEVICE=1\n"
-    source += "  $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>\n"
+    source += "    -DHAVE_TILING\n"
+    source += "    -DAUTO_FUSE_DEVICE=1\n"
+    source += f"    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={soc_version}>\n"
 
     if args.compile_options is not None:
         source += f"  {args.compile_options}\n"
@@ -150,6 +160,7 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--output_path', default='', type=str, help='Output directory.')
     parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
     parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
+    parser.add_argument('--soc_version', default='Ascend910B', type=str, help='chip soc version.')
 
     return parser.parse_args(argv)
 

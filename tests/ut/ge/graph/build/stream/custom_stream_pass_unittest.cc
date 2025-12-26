@@ -71,6 +71,7 @@ class CustomStreamPassUT : public testing::Test {
    // mock ge engine
    std::map<string, string> options;
    EXPECT_EQ(GELib::Initialize(options), SUCCESS);
+   ge::GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
    GeRunningEnvFaker().Reset()
      .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))

@@ -69,8 +69,8 @@ else()
         set(OPENSSL_HOST_LOCAL_ARCH linux-armv4)
     endif ()
 
-    set(SAFE_SP_OPTIONS -fstack-protector-strong)
-    set(COMPILE_OPTIONE -D_FORFIFY_SOURCE=2 -O2 -Wl,-z,relro,-z,now,-z,noexecstack$<$<CONFIG:Release>:,--build-id=none>)
+    set(SAFE_SP_OPTIONS -fstack-protector-all)
+    set(COMPILE_OPTIONE -D_FORFIFY_SOURCE=2 -fvisibility=hidden -O2 -Wl,-z,relro,-z,now,-z,noexecstack$<$<CONFIG:Release>:,--build-id=none> -s)
 
     # 初始化可选参数列表
     set(OPENSSL_EXTRA_ARGS "")

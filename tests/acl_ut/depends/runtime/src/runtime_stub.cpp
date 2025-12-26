@@ -50,6 +50,14 @@ rtError_t aclStub::rtDevBinaryUnRegister(void *handle)
     return RT_ERROR_NONE;
 }
 
+rtError_t aclStub::rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen)
+{
+    if ((strcmp(label, "version") == 0) && (strcmp(key, "NpuArch") == 0)) {
+        (void)strcpy_s(value, maxLen, "2201");
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t rtFunctionRegister(void *binHandle,
                             const void *stubFunc,
                             const char *stubName,
@@ -77,4 +85,12 @@ rtError_t rtKernelLaunch(const void *stubFunc,
 rtError_t rtDevBinaryRegister(const rtDevBinary_t *bin, void **handle)
 {
     return MockFunctionTest::aclStubInstance().rtDevBinaryRegister(bin, handle);
+}
+
+rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen)
+{
+    if ((strcmp(label, "version") == 0) && (strcmp(key, "NpuArch") == 0)) {
+        (void)strcpy_s(value, maxLen, "2201");
+    }
+    return MockFunctionTest::aclStubInstance().rtGetSocSpec(label, key, value, maxLen);
 }

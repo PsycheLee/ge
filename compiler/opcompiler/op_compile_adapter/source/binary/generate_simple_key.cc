@@ -459,8 +459,7 @@ bool GenerateSimpleKey::GenerateCustomizeSimplifiedKey(std::string &simpleKeystr
     }
     simpleKeystr.append("/");
     char simplifiedKeyRes[MAX_CUSTOMIZED_SIMPLIFIED_KEY_LEN] = {0};
-    if (simplifiedKeyRes == nullptr ||
-        strcpy_s(simplifiedKeyRes, strlen(simpleKeystr.c_str()) + 1, simpleKeystr.c_str()) != 0) {
+    if (strcpy_s(simplifiedKeyRes, strlen(simpleKeystr.c_str()) + 1, simpleKeystr.c_str()) != 0) {
         TE_WARNLOG("Nullptr or bad copy is unexpected.");
         return false;
     }
