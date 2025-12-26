@@ -2693,6 +2693,76 @@ bool BackendUtils::CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t
   return false;
 }
 
+bool BackendUtils::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const InDataAnchorPtr &in_anchor,
+                                              std::vector<ViewOpAttrInfo> &attr_infos) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
+  GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, peer_node));
+  NodePtr asc_store_node;
+  GE_ASSERT_SUCCESS(BackendUtils::GetPreAscNode(peer_node, in_anchor, asc_store_node));
+  std::vector<NodePtr> load_nodes;
+  auto store_in_anchor = asc_store_node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(store_in_anchor);
+  auto in_anchor_peer = store_in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(in_anchor_peer);
+  auto store_peer_node = in_anchor_peer->GetOwnerNode();
+  GE_ASSERT_SUCCESS(BackendUtils::FindPrefaceLoadNodes(store_peer_node->GetOutDataAnchor(0), load_nodes));
+  for (const auto &pre_load_node : load_nodes) {
+    const auto &load_in_anchor = pre_load_node->GetInDataAnchor(0);
+    GE_ASSERT_NOTNULL(load_in_anchor);
+    const auto node_out_anchor = load_in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(node_out_anchor);
+    const auto pre_data_node = node_out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(pre_data_node);
+    if (!IsSimplestLoad(peer_node, pre_load_node, pre_data_node, attr_infos)) {
+      GELOGD("cur node %s(%s) ascgraph date node %s(%s) have view op.", peer_node->GetNamePtr(),
+                peer_node->GetType().c_str(), pre_data_node->GetNamePtr(), pre_data_node->GetType().c_str());
+      return false;
+    }
+  }
+  return true;
+}
+
+Status BackendUtils::GetPreAscBackendNodeAndAnchor(const NodePtr &node, const NodePtr &peer_node,
+                                                   const InDataAnchorPtr &fused_in_anchor, NodePtr &asc_node,
+                                                   InDataAnchorPtr &netoutput_in_anchor) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
+  auto anchor_index = 0U;
+  auto node_index = 0U;
+  GE_ASSERT_SUCCESS(BackendUtils::GetSubgraphOutputIndex(peer_node, fused_in_anchor, anchor_index, node_index));
+  const auto netoutput = graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netoutput);
+  netoutput_in_anchor = netoutput->GetInDataAnchor(static_cast<int32_t>(anchor_index));
+  GE_ASSERT_NOTNULL(netoutput_in_anchor);
+  const auto &netoutput_peer_out_anchor = netoutput_in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(netoutput_peer_out_anchor);
+  asc_node = netoutput_peer_out_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(asc_node);
+  GELOGD("get node %s(%s) pre ascbackend node %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
+            asc_node->GetNamePtr(), asc_node->GetType().c_str());
+  return SUCCESS;
+}
+
+bool BackendUtils::PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index,
+                                              std::vector<ViewOpAttrInfo> &attr_infos) {
+  NodePtr peer_node;
+  InDataAnchorPtr in_anchor;
+  GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
+  if (peer_node->GetType() == kAscBackendType) {
+    return BackendUtils::AscNodeInputIsSimplestLoad(peer_node, in_anchor, attr_infos);
+  } else if (peer_node->GetType() == kFusedAscBackendType) {
+    NodePtr asc_node;
+    InDataAnchorPtr netoutput_in_anchor;
+    GE_ASSERT_SUCCESS(BackendUtils::GetPreAscBackendNodeAndAnchor(node, peer_node, in_anchor, asc_node, netoutput_in_anchor));
+    ComputeGraphPtr graph;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(asc_node, graph));
+    GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, asc_node));
+    return BackendUtils::AscNodeInputIsSimplestLoad(asc_node, netoutput_in_anchor, attr_infos);
+  }
+  return false;
+}
+
 Status BackendUtils::BackupNodeAscTensorAttrAndAscNodeAttr(const NodePtr &origin_node,
                                                            NodeAttrPair &backup_node_attr_and_tensor_attr) {
   auto origin_op_desc = origin_node->GetOpDesc();

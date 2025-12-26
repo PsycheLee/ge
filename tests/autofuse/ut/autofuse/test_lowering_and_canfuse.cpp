@@ -816,4 +816,88 @@ TEST_F(LoweringAndCanfuseUT, ControlEdgeProcess3) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
 }
+REG_OP(SplitV)
+    .INPUT(x, TensorType({DT_COMPLEX128, DT_COMPLEX64, DT_DOUBLE, DT_FLOAT, DT_FLOAT16, DT_INT16,
+                          DT_INT32, DT_INT64, DT_INT8, DT_QINT16, DT_QINT32, DT_QINT8,
+                          DT_QUINT16, DT_QUINT8, DT_UINT16, DT_UINT32, DT_UINT64, DT_UINT8,
+                          DT_BF16, DT_BOOL, DT_STRING}))
+    .INPUT(size_splits, TensorType::IndexNumberType())
+    .INPUT(split_dim, TensorType({DT_INT32, DT_INT64}))
+    .DYNAMIC_OUTPUT(y, TensorType({DT_COMPLEX128, DT_COMPLEX64, DT_DOUBLE, DT_FLOAT, DT_FLOAT16, DT_INT16,
+                                   DT_INT32, DT_INT64, DT_INT8, DT_QINT16, DT_QINT32, DT_QINT8,
+                                   DT_QUINT16, DT_QUINT8, DT_UINT16, DT_UINT32, DT_UINT64, DT_UINT8,
+                                   DT_BF16, DT_BOOL, DT_STRING}))
+    .REQUIRED_ATTR(num_split, Int)
+    .OP_END_FACTORY_REG(SplitV)
+
+TEST_F(LoweringAndCanfuseUT, SplitVLoweringCanfuseStatic) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "96", "16"});
+    auto size_splits = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{32, 32, 32});
+    size_splits.SetSymbolShape({"3"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    split_dim.SetSymbolShape({"1"});
+    auto split_outputs = es::SplitV(data0,size_splits,split_dim,3);
+    int index = 0 ;
+    for (auto output: split_outputs) {
+      auto esb_out = output.GetEsbTensor();
+      // 上边这种写法产生的不是ConstExpr
+      // esb_out->SetSymbolShape({Symbol("64"), Symbol("32"), Symbol("16")});
+      output.SetSymbolShape({"64", "32", "16"});
+      es_graph_->SetOutput(esb_out,index++);
+    }
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg),GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
+TEST_F(LoweringAndCanfuseUT, TestFusedAscBackendBranchOfFunctionPreNodeInputIsSimplestLoad) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"64", "96", "16"});
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"64", "96", "16"});
+    auto abs1 = es::Abs(abs0);
+    abs1.SetSymbolShape({"64", "96", "16"});
+    auto abs2 = es::Abs(abs0);
+    abs2.SetSymbolShape({"64", "96", "16"});
+    // auto data1 = es_graph_->CreateInput(0, "data1", nullptr);
+    // data1.SetSymbolShape({"64", "96", "16"});
+    auto concat = es::ConcatD({abs1}, 2, 1);
+    concat.SetSymbolShape({"64", "96", "32"});
+    es_graph_->SetOutput(concat, 0);
+    es_graph_->SetOutput(abs2, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::PatternFusion patter_fusion;
+  ASSERT_EQ(patter_fusion.RunAllPatternFusion(cg),GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
 }  // namespace ge
