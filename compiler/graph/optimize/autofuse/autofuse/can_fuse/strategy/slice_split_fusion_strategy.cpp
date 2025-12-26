@@ -119,7 +119,7 @@ bool CheckIfSliceEndDimIsOne(const NodePtr &node1) {
   return false;
 }
 
-bool CheckIfSliceFollowedByBroadcast(const NodePtr &node) {
+bool CheckIfSliceNodeContainsBroadcast(const NodePtr &node) {
   const auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(autofuse_attr);
   ComputeGraphPtr graph;
@@ -133,15 +133,14 @@ bool CheckIfSliceFollowedByBroadcast(const NodePtr &node) {
       GE_ASSERT_NOTNULL(load_node);
       ViewOpAttrInfo attr_info;
       GE_ASSERT_SUCCESS(BackendUtils::FusedBackSteppingViewOp(data_node, load_node, attr_info, true));
-      if (!attr_info.slice_info.two_slice_node_flag) {
-        continue;
-      }
-      GELOGD("data node %s(%s) and load node %s(%s) involves view op slice.", data_node->GetNamePtr(),
-             data_node->GetType().c_str(), load_node->GetNamePtr(), load_node->GetType().c_str());
       NodePtr found_node = nullptr;
       GE_ASSERT_SUCCESS(BackendUtils::GetViewOpNextNodeByLoad(load_node, found_node));
       if (found_node != nullptr) {
-        GELOGD("slice node %s(%s) is followed by broadcast op.", load_node->GetNamePtr(), load_node->GetType().c_str());
+        GELOGD("slice node %s(%s) is followed by broadcast op.", node->GetNamePtr(), node->GetType().c_str());
+        return true;
+      }
+      if (!attr_info.broadcast_info.empty()) {
+        GELOGD("slice node %s(%s) contains broadcast.", node->GetNamePtr(), node->GetType().c_str());
         return true;
       }
     }
@@ -156,8 +155,8 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   // 同一个AscBackend内同时含slice与broadcast时，如果CanFuse进行了融合，会产生反推导致错误
-  if ((attr1->HasFuseType(loop::FuseType::kSliceSplit) && CheckIfSliceFollowedByBroadcast(node1)) ||
-      (attr2->HasFuseType(loop::FuseType::kSliceSplit) && CheckIfSliceFollowedByBroadcast(node2))) {
+  if ((attr1->HasFuseType(loop::FuseType::kSliceSplit) && CheckIfSliceNodeContainsBroadcast(node1)) ||
+      (attr2->HasFuseType(loop::FuseType::kSliceSplit) && CheckIfSliceNodeContainsBroadcast(node2))) {
     GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][This fusion introduces slice node with view op]",
            node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
            ge::NotFuseReasonCode(ge::NotFuseReason::kFusedSliceHasViewOp));
@@ -194,13 +193,6 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
     std::set post_load_types = {LoadViewType::ViewLoadBroadcast, LoadViewType::ViewLoadTranspose};
     if (attr1->HasFuseType(loop::FuseType::kSliceSplit) &&
         CheckIfSubGraphLinksHaveSpecifiedLoadTypePairs(node1, node2, prev_load_types, post_load_types)) {
-      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][This fusion introduces slice node with view op]",
-             node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-             ge::NotFuseReasonCode(ge::NotFuseReason::kFusedSliceHasViewOp));
-      return false;
-    }
-    // reduce处理逻辑和其它view基本一致，但是使用IsSimplestLoad遇到reduce仍返回true，需要单独判断，此时不融合的原因仍是fusion introduces slice node with view op
-    if (attr1->HasFuseType(loop::FuseType::kSliceSplit) && attr2->HasFuseType(loop::FuseType::kReduction)) {
       GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][This fusion introduces slice node with view op]",
              node1->GetName().c_str(), node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
              ge::NotFuseReasonCode(ge::NotFuseReason::kFusedSliceHasViewOp));
