@@ -48,7 +48,7 @@ else()
                         TLS_VERIFY OFF
                         ${GRPC_EXTRA_ARGS}
                         PATCH_COMMAND ${CMAKE_COMMAND} -E make_directory <SOURCE_DIR>/third_party/opencensus-proto/src
-                            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/zlib_bin_build-prefix/src/zlib_bin_build <SOURCE_DIR>/third_party/zlib
+                            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/zlib_build-prefix/src/zlib_build <SOURCE_DIR>/third_party/zlib
                             COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build/re2 <SOURCE_DIR>/re2
                             COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/grpc-fix-compile-bug-in-device.patch
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}
@@ -91,5 +91,5 @@ else()
                         EXCLUDE_FROM_ALL TRUE
     )
 
-    add_dependencies(grpc_build openssl_build re2_build zlib_bin_build cares_build abseil_build protobuf_static_build)
+    add_dependencies(grpc_build openssl_build re2_build zlib_build zlib_bin_build cares_build abseil_build protobuf_static_build)
 endif()
