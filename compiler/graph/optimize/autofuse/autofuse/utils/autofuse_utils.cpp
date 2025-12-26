@@ -534,11 +534,30 @@ Status AutofuseUtils::DelOneNodeInGraph(const ComputeGraphPtr &graph, const Node
   return SUCCESS;
 }
 
-Status AutofuseUtils::RemoveUnusefulCastPattern(const ComputeGraphPtr &graph) {
 /**
-
 找到图中级联的无意义的cast节点，删除
+1.dtype无变化
+2.级联cast
 */
+Status AutofuseUtils::RemoveUnusefulCastPattern(const ComputeGraphPtr &graph) {
+  auto direct_nodes = graph->GetDirectNode();
+  for (auto it = direct_nodes.rbegin(); it != direct_nodes.rend(); ++it) {
+    ge::NodePtr &node = *it;
+    GE_ASSERT_NOTNULL(node);
+    auto op_type = node->GetOpDescBarePtr()->GetType();
+    if (op_type != "Cast") {
+      continue;
+    }
+    const auto &input_desc = node->GetOpDescBarePtr()->GetInputDesc(0U);
+    const auto &output_desc = node->GetOpDescBarePtr()->GetOutputDesc(0U);
+    if (input_desc.GetDataType() == output_desc.GetDataType()) {
+      GE_ASSERT_SUCCESS(GraphUtils::IsolateNode(node, {0}), "Failed to delete single useless Reshape node: %s",
+                        node->GetNamePtr());
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(graph, node), "[Remove][JustNode] failed, graph:%s, node:%s.",
+                              graph->GetName().c_str(), node->GetNamePtr());
+      GELOGD("Success to delete single useless Cast node: %s", node->GetName().c_str());
+    }
+  }
   for (ge::NodePtr &node : graph->GetDirectNode()) {
     auto op_type = node->GetOpDesc()->GetType();
     if ((op_type == "Cast") && (node->GetOutNodesSize() == 1U)) {
