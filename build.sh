@@ -17,7 +17,7 @@ OUTPUT_PATH="${BASEPATH}/output"
 BUILD_RELATIVE_PATH="build"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
 PYTHON_PATH=python3
-
+ 
 # print usage message
 usage() {
   echo "Usage:"
