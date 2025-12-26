@@ -113,11 +113,12 @@ bool CheckIfSliceEndDimIsOne(const NodePtr &node1) {
   GE_ASSERT_TRUE(!output_dims.empty(), "node [%s] output end dim is 0.", node1->GetName().c_str());
   auto index = output_dims.size() - 1UL;
   GELOGI("slice op output end dim is %s.", output_dims[index].Serialize().get());
-  if (output_dims[index] == Symbol(1)) {
+  if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
     return true;
   }
   return false;
 }
+
 bool CheckIfSliceFollowedByBroadcast(const NodePtr &node) {
   const auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(autofuse_attr);
@@ -148,6 +149,7 @@ bool CheckIfSliceFollowedByBroadcast(const NodePtr &node) {
   return false;
 }
 }
+
 bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr1);
