@@ -89,6 +89,7 @@ elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
         set(FORCE_REBUILD_CANN_3RD false)
     endif()
     find_package(zlib_bin MODULE REQUIRED)
+    find_package(zlib MODULE REQUIRED)
     find_package(openssl MODULE REQUIRED)
     # 以下独立判断是否重新编译
     find_package(ascend_protobuf_shared MODULE REQUIRED)
@@ -106,6 +107,7 @@ elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
             protoc_build
             protoc_grpc_build
             zlib_bin_build
+            zlib_build
             boost_build
             symengine_build
     )
@@ -127,6 +129,7 @@ else()
         set(FORCE_REBUILD_CANN_3RD false)
     endif()
     find_package(zlib_bin MODULE REQUIRED)
+    find_package(zlib MODULE REQUIRED)
     find_package(openssl MODULE REQUIRED)
     # 以下独立判断是否重新编译
     find_package(boost MODULE REQUIRED)
@@ -147,6 +150,7 @@ else()
             protoc_build
             protoc_grpc_build
             zlib_bin_build
+            zlib_build
             boost_build
             symengine_build
     )
