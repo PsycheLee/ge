@@ -86,6 +86,7 @@ class LoweringAndCanfuseUT : public testing::Test {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_split = true;
+    AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_slice = true;
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
@@ -709,6 +710,54 @@ TEST_F(LoweringAndCanfuseUT, AbsAndSliceAndConcat) {
   SetCurShapeEnvContext(nullptr);
 }
 
+TEST_F(LoweringAndCanfuseUT, AbsAndConcatAndSlice) {
+  dlog_setlevel(0, 0, 1);
+  setenv("DUMP_GE_GRAPH", "1", 1);
+  setenv("DUMP_GRAPH_LEVEL", "1", 1);
+  setenv("DUMP_GRAPH_PATH", "./", 1);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"32", "32", "6", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"32", "32", "16", "64"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"32", "32", "11", "64"});
+    auto data3 = es_graph_->CreateInput(3, "data3", nullptr);
+    data3.SetSymbolShape({"32", "32", "20", "64"});
+
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"32", "32", "6", "64"});
+    auto abs1 = es::Abs(data1);
+    abs1.SetSymbolShape({"32", "32", "16", "64"});
+    auto abs2 = es::Abs(data2);
+    abs2.SetSymbolShape({"32", "32", "11", "64"});
+    auto abs3 = es::Abs(data3);
+    abs3.SetSymbolShape({"32", "32", "20", "64"});
+
+    const std::vector<int64_t> begin = {0, 0, 0, 0};
+    const std::vector<int64_t> end = {32, 32, 10, 64};
+    const std::vector<int64_t> strides = {1, 1, 1, 1};
+    auto concat = es::ConcatD({abs0, abs1, abs2, abs3}, 2);
+    concat.SetSymbolShape({"32", "32", "53", "64"});
+    auto slice = es::SliceD(concat, begin, end);
+    slice.SetSymbolShape({"32", "32", "10", "64"});
+    es_graph_->SetOutput(slice, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+}
+
 TEST_F(LoweringAndCanfuseUT, ControlEdgeProcess1) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);
@@ -816,6 +865,7 @@ TEST_F(LoweringAndCanfuseUT, ControlEdgeProcess3) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
 }
+
 REG_OP(SplitV)
     .INPUT(x, TensorType({DT_COMPLEX128, DT_COMPLEX64, DT_DOUBLE, DT_FLOAT, DT_FLOAT16, DT_INT16,
                           DT_INT32, DT_INT64, DT_INT8, DT_QINT16, DT_QINT32, DT_QINT8,
