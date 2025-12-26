@@ -15,6 +15,7 @@ using namespace ge;
 using namespace ge::es;
 namespace {
 es::EsTensorHolder MakeAddGraph(es::EsTensorHolder input1, es::EsTensorHolder input2) {
+  // 操作符重载
   return input1 + input2;
 }
 }

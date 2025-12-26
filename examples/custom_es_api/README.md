@@ -4,7 +4,7 @@
 **注:** Conv2D等算子在默认生成API中, 直接使用会有Format问题, 需要自行添加逻辑并生成自定义ES API(见 [Sample 1](#sample1))
 ## 快速开始
 1. 通过[安装指导](../../README.md)正确安装`toolkit`包, 并正确配置环境变量
-2. 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
+2. 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/zh/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
 3. 通过命令`bash run_sample.sh` 运行脚本 [run_sample.sh](run_sample.sh)
 
 ## 预期结果

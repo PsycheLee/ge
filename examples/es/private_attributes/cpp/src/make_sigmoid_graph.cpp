@@ -24,6 +24,7 @@ namespace {
     auto sigmoid0 = Sigmoid(input);
     sigmoid0.SetAttrForNode("_stream_label", "label_0");
     auto sigmoid1 = Sigmoid(input);
+    // 添加私有属性
     sigmoid1.SetAttrForNode("node_rank", static_cast<int64_t>(1));
     sigmoid1.SetAttrForNode("execution_priority", static_cast<int64_t>(2));
     sigmoid1.SetAttrForNode("memory_optimization", true);
@@ -48,5 +49,6 @@ namespace es_showcase {
   void MakeSigmoidAddGraphByEsAndDump() {
     std::unique_ptr<ge::Graph> graph = MakeSigmoidAddGraphByEs();
     graph->DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString("make_sigmoid_add_graph"));
+    graph->DumpToFile(ge::Graph::DumpFormat::kTxt, ge::AscendString("make_sigmoid_add_graph"));
   }
 }

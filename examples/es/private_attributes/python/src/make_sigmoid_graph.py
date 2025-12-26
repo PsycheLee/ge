@@ -27,6 +27,7 @@ def build_sigmoid_add_graph():
         "_stream_label": "label_0"
     }):
         sigmoid0 = Sigmoid(input_tensor_holder1)
+    # 添加私有属性
     with attr_scope({
         "node_rank": 1,
         "execution_priority": 2,

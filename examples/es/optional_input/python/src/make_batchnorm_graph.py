@@ -23,9 +23,15 @@ def build_batch_norm_graph():
         data_type=DataType.DT_FLOAT,
         shape=[2, 3]
     )
+    variance = builder.create_input(
+        index=1,
+        name="variance",
+        data_type=DataType.DT_FLOAT,
+        shape=[2, 3]
+    )
     scale = builder.create_vector_int64([3, 1])
     offset = builder.create_vector_int64([3, 0])
-    batchNorm_tensor_holder = BatchNorm(input_tensor_holder1, scale, offset)
+    batchNorm_tensor_holder = BatchNorm(input_tensor_holder1, scale, offset, None, variance)
     # 3、设置图输出节点
     builder.set_graph_output(batchNorm_tensor_holder.y, 0)
     # 4、构建图
