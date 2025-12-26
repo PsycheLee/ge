@@ -354,7 +354,7 @@ HcclResult HcomPlugin::HcomSetGroupToTopoInfo(const char *group, uint32_t rankSi
     }
 
     u32 gRankSize;
-    uint32_t topoType;
+    CommTopo topoType;
     u32 netLayerNum = 0;
     u32 *netLayer = nullptr;
     
@@ -363,7 +363,7 @@ HcclResult HcomPlugin::HcomSetGroupToTopoInfo(const char *group, uint32_t rankSi
     for (u32 i=0; i<netLayerNum; i++) {
         ret = HcclGetInstSizeByNetLayer(commHandle, netLayer[i], &gRankSize);
         if (ret != HCCL_SUCCESS) return ret;
-        ret = CommGetInstTopoTypeByNetLayer(commHandle, netLayer[i], &topoType);
+        ret = HcclGetInstTopoTypeByNetLayer(commHandle, netLayer[i], &topoType);
         if (ret != HCCL_SUCCESS) return ret;
         topoInfo.topo_level_descs[netLayer[i]].comm_sets = static_cast<uint32_t>(topoType);
         topoInfo.topo_level_descs[netLayer[i]].rank_size = gRankSize;

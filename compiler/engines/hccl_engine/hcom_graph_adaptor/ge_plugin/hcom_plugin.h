@@ -16,15 +16,6 @@
 #include "hcom_fusion_optimizer.h"
 #include "hcom_ops_stores.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif // __cplusplus
-HcclResult __attribute__((weak)) CommGetInstTopoTypeByNetLayer(HcclComm comm, uint32_t netLayer, uint32_t *topoType);
-#ifdef __cplusplus
-}
-#endif // __cplusplus
-
-
 using HcomOpsKernelInfoStorePtr = std::shared_ptr<hccl::HcomOpsKernelInfoStore>;
 using HcomGraphOptimizerPtr = std::shared_ptr<hccl::HcomGraphOptimizer>;
 using HcomFusionOptimizerPtr = std::shared_ptr<hccl::HcomFusionOptimizer>;
