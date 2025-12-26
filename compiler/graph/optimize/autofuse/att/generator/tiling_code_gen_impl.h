@@ -166,7 +166,8 @@ class TilingCodeGenImpl {
   // 生成score计算相关变量
   void GenCalcScoreVarsDefine();
   // 生成所有tiling case的score计算逻辑
-  ge::Status GenAllSameScoreTilingCases(std::map<std::string, std::vector<const ModelInfo *>> &same_args_name_to_graphs);
+  ge::Status GenAllSameScoreTilingCases(std::map<std::string, std::vector<const ModelInfo *>> &same_args_name_to_graphs,
+                                        const std::vector<std::string> &ordered_assemble_args_name);
   // 生成ub/corenum相关的tiling的上限值
   void InitTilingUpperBound(const std::vector<Expr> &hardware_args, const ArgsManager &args_manager, 
     const HardwareDef &hardware_def, std::map<std::string, bool> &visited);
