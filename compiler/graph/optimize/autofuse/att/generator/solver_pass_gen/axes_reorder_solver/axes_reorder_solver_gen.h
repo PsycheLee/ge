@@ -166,7 +166,7 @@ namespace att {
     void GetLocalBufferTilingVars();
     void GetRelatedArgs(const Expr &expr, std::vector<Expr> &related_args) const;
     bool NeedUBMultiCoreBalance();
-    std::string GenGetStaticInputParam(const HardwareDef &hardware_def, bool no_type = false) const;
+    std::string GenGetStaticInputParam(const HardwareDef &hardware_type, bool no_type = false) const;
     std::string GenGetObjStaticInputParam(bool no_type = false);
     std::string GenGetObjStaticFunc();
     std::string GenGetTilingDataObjStaticFunc();

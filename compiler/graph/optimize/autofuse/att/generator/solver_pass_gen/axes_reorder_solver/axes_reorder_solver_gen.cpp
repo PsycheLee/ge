@@ -393,7 +393,7 @@ std::string AxesReorderSolverGen::GenGetStaticInputParam(const HardwareDef &hard
 
 std::string AxesReorderSolverGen::GenGetUbSizeStaticFunc() {
   std::string codes;
-  codes += "uint32_t AxesReorderSolver" + tiling_case_id_ + "::GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB) + ") {\n";
+  codes += "int64_t AxesReorderSolver" + tiling_case_id_ + "::GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB) + ") {\n";
   bool ub_exist = false;
   auto ub_iter = hardware_use_map_.find(HardwareDef::UB);
   if (ub_iter != hardware_use_map_.end()) {
@@ -401,7 +401,7 @@ std::string AxesReorderSolverGen::GenGetUbSizeStaticFunc() {
     std::string tmp_def = tmp_func_pair.first;
     std::string func_return_expr = tmp_func_pair.second;
     codes += tmp_def;
-    codes += "  uint32_t ub_size = " + func_return_expr + ";\n";
+    codes += "  int64_t ub_size = " + func_return_expr + ";\n";
     ub_exist = true;
   }
   if (!ub_exist) {
@@ -692,7 +692,7 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   }
   codes += "  static double GetPerfStatic(const PipeType &pipe_type, " + GenGetObjStaticInputParam() + ");\n";
   codes += "  static double GetTilingDataPerfStatic(const PipeType &pipe_type, " + type_name_ + "& tiling_data);\n";
-  codes += "  static uint32_t GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB) + ");\n";
+  codes += "  static int64_t GetUbSizeStatic(" + GenGetStaticInputParam(HardwareDef::UB) + ");\n";
   codes += "  static int GetTilingDataUbSizeStatic(" + type_name_ + "& tiling_data);\n";
   codes += "};\n";
   codes += "\n";
