@@ -74,9 +74,9 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
           (void)args_size_list.emplace_back(0);
           break;
         }
-
         size_t begin_idx = range_pair.first;
-        for (size_t i = 0UL; i < range_pair.second; ++i) {
+        size_t loop_times = range_pair.second;
+        while (loop_times-- > 0UL) {
           ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, args_size_list.size(), begin_idx};
           (void)args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
           (void)args_size_list.emplace_back(0);
@@ -91,7 +91,8 @@ ge::Status TilingDfx::GetArgsSizeWithArgsFormat(const ge::OpDescPtr &op_desc,
 
         const auto &range_pair = iter->second;
         size_t begin_idx = range_pair.first;
-        for (size_t i = 0UL; i < range_pair.second; ++i) {
+        size_t loop_times = range_pair.second;
+        while (loop_times-- > 0UL) {
           ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kOutput, args_size_list.size(), begin_idx};
           (void)args_index_to_io_index.emplace_back(std::move(args_idx_to_io_idx));
           (void)args_size_list.emplace_back(0);

@@ -34,7 +34,7 @@ constexpr int32_t kFileSizeOutLimitedOrOpenFailed = -1;
 /// The maximum length of the file.
 constexpr int32_t kMaxBuffSize = 256;
 constexpr size_t kMaxErrorStrLength = 128U;
-const char_t *const kPathValidReason =
+const std::string kPathValidReason =
     "The path can only contain 'a-z' 'A-Z' '0-9' '-' '.' '_' and Chinese characters.";
 
 void PathValidErrReport(const std::string &file_path, const std::string &atc_param, const std::string &reason) {
@@ -214,7 +214,7 @@ bool CheckInputPathValid(const std::string &file_path, const std::string &atc_pa
 
   if (!ValidateStr(real_path, mode)) {
     PathValidErrReport(file_path, atc_param, kPathValidReason);
-    GELOGE(FAILED, "Invalid value for %s[%s], %s.", atc_param.c_str(), real_path.c_str(), kPathValidReason);
+    GELOGE(FAILED, "Invalid value for %s[%s], %s.", atc_param.c_str(), real_path.c_str(), kPathValidReason.c_str());
     return false;
   }
 
@@ -263,7 +263,7 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
 
   if (!ValidateStr(file_path, mode)) {
     PathValidErrReport(file_path, atc_param, kPathValidReason);
-    GELOGE(FAILED, "Invalid value for %s[%s], %s.", atc_param.c_str(), file_path.c_str(), kPathValidReason);
+    GELOGE(FAILED, "Invalid value for %s[%s], %s.", atc_param.c_str(), file_path.c_str(), kPathValidReason.c_str());
     return false;
   }
 
