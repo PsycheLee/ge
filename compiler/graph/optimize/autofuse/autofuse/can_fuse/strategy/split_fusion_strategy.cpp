@@ -93,8 +93,7 @@ uint32_t SplitFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const 
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   uint32_t fusion_priority = kDefaultFusionPriority;
-  // 首轮融合才要处理，只有AscBackend场景
-  if ((attr1->GetFuseType() == loop::FuseType::kSplit) || (attr2->GetFuseType() == loop::FuseType::kSplit)) {
+  if ((attr1->GetFuseType() == loop::FuseType::kSplit) && (attr2->GetFuseType() == loop::FuseType::kSplit)) {
     fusion_priority = kHighFusionPriority;
     GELOGI("node1 %s(%s) and node2 %s(%s) priority:%u.", node1->GetName().c_str(), node1->GetType().c_str(),
       node2->GetName().c_str(), node2->GetType().c_str(), fusion_priority);
