@@ -76,6 +76,151 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateHcomWaitTask(const gert::Exe
   return impl_ptr;
 }
 
+KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateCcuTask(const gert::ExeResGenerationContext *context,
+    const std::vector<std::string>& groups) {
+  GE_ASSERT_NOTNULL(context);
+  auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
+  GE_ASSERT_NOTNULL(impl_ptr);
+  impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
+  impl_ptr->task_def_.set_id(static_cast<uint32_t>(context->GetOpId()));
+  impl_ptr->task_def_.set_notify_id(UINT32_MAX);
+  impl_ptr->task_def_.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CCU_KERNEL));
+
+  auto *fusion_task_def = impl_ptr->task_def_.mutable_fusion_task();
+  GE_ASSERT_NOTNULL(fusion_task_def);
+  fusion_task_def->set_op_index(static_cast<uint32_t>(context->GetOpId()));
+
+  auto *sub_task_info = fusion_task_def->add_fusion_sub_task_info();
+  GE_ASSERT_NOTNULL(sub_task_info);
+  sub_task_info->set_type(domi::FusionSubTaskInfo::CCU);
+
+  auto* task = sub_task_info->mutable_task();
+  GE_ASSERT_NOTNULL(task);
+  auto *ccu_task_group = task->mutable_ccu_task_group();
+  GE_ASSERT_NOTNULL(ccu_task_group);
+
+  auto *ccu_task_info = ccu_task_group->add_ccu_task_info();
+  GE_ASSERT_NOTNULL(ccu_task_info);
+
+  for (const auto& group : groups) {
+    ccu_task_group->add_group(group);
+  }
+  return impl_ptr;
+}
+
+KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateFusionTask(const gert::ExeResGenerationContext *context,
+    const std::vector<const KernelLaunchInfoImpl*>& sub_tasks) {
+  GE_ASSERT_NOTNULL(context);
+
+  auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
+  GE_ASSERT_NOTNULL(impl_ptr);
+
+  impl_ptr->context_ = const_cast<gert::ExeResGenerationContext*>(context);
+  impl_ptr->task_def_.set_id(static_cast<uint32_t>(context->GetOpId()));
+  impl_ptr->task_def_.set_notify_id(UINT32_MAX);
+  impl_ptr->task_def_.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_KERNEL));
+
+  if (!ProcessFusionTask(context, sub_tasks, impl_ptr.get())) {
+      return impl_ptr;
+  }
+
+  return impl_ptr;
+}
+
+bool KernelLaunchInfoImpl::ProcessFusionTask(const gert::ExeResGenerationContext* context,
+    const std::vector<const KernelLaunchInfoImpl*>& sub_tasks,
+    KernelLaunchInfoImpl* impl_ptr) {
+  auto* fusion_task_def = impl_ptr->task_def_.mutable_fusion_task();
+  GE_ASSERT_NOTNULL(fusion_task_def);
+
+  fusion_task_def->set_op_index(static_cast<uint32_t>(context->GetOpId()));
+
+  for (const auto& sub_task : sub_tasks) {
+    if (!ProcessFusionSubTask(sub_task, fusion_task_def)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool KernelLaunchInfoImpl::ProcessFusionSubTask(const KernelLaunchInfoImpl* sub_task,
+    domi::FusionTaskDef* fusion_task_def) {
+  auto* sub_task_info = fusion_task_def->add_fusion_sub_task_info();
+
+  auto task_type = static_cast<ModelTaskType>(sub_task->task_def_.type());
+  if ((task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
+      (task_type == ModelTaskType::MODEL_TASK_KERNEL)) {
+    return ProcessAicoreFusionSubTask(sub_task, sub_task_info);
+  } else if (task_type == ModelTaskType::MODEL_TASK_CCU_KERNEL) {
+    return ProcessCcuFusionSubTask(sub_task, sub_task_info);
+  } else {
+    GELOGE(FAILED, "Unsupported task type in fusion sub task: %d", task_type);
+    return false;
+  }
+
+  return false;
+}
+
+bool KernelLaunchInfoImpl::ProcessCcuFusionSubTask(const KernelLaunchInfoImpl* sub_task,
+    domi::FusionSubTaskInfo* sub_task_info) {
+  sub_task_info->set_type(domi::FusionSubTaskInfo::CCU);
+
+  auto* task = sub_task_info->mutable_task();
+  GE_ASSERT_NOTNULL(task);
+
+  auto* ccu_task_group = task->mutable_ccu_task_group();
+  GE_ASSERT_NOTNULL(ccu_task_group);
+
+  GE_ASSERT_TRUE(sub_task->task_def_.has_fusion_task());
+
+  const auto& old_fusion_task = sub_task->task_def_.fusion_task();
+  GE_ASSERT_TRUE((old_fusion_task.fusion_sub_task_info_size() > 0));
+
+  const auto& old_sub_task = old_fusion_task.fusion_sub_task_info(0);
+  GE_ASSERT_TRUE(old_sub_task.task().has_ccu_task_group());
+
+  const auto& old_ccu_task_group = old_sub_task.task().ccu_task_group();
+  ccu_task_group->CopyFrom(old_ccu_task_group);
+  return true;
+}
+
+bool KernelLaunchInfoImpl::ProcessAicoreFusionSubTask(const KernelLaunchInfoImpl* sub_task, domi::FusionSubTaskInfo* sub_task_info) {
+  auto* task = sub_task_info->mutable_task();
+  GE_ASSERT_NOTNULL(task);
+  auto* aicore_task_info = task->mutable_aicore_fusion_task_info();
+  GE_ASSERT_NOTNULL(aicore_task_info);
+  auto aicore_context = aicore_task_info->mutable_context();
+  GE_ASSERT_NOTNULL(aicore_context);
+  aicore_context->set_kernel_type(static_cast<uint32_t>(ccKernelType::MIX_AICORE));
+  sub_task_info->set_type(domi::FusionSubTaskInfo::AICORE);
+  aicore_task_info->set_is_all_kernel(IsAllKernel(sub_task->task_def_));
+
+  SetBlockDimForAicoreFusionSubTask(sub_task, sub_task_info);
+  return true;
+}
+
+void KernelLaunchInfoImpl::SetBlockDimForAicoreFusionSubTask(const KernelLaunchInfoImpl* sub_task,
+    domi::FusionSubTaskInfo* sub_task_info) {
+  const auto blockdim_value = sub_task->GetBlockDim();
+  auto* aicore_task_info = sub_task_info->mutable_task()->mutable_aicore_fusion_task_info();
+  auto* config = aicore_task_info->mutable_config();
+
+  for (int j = 0; j < config->launch_attribute_size(); ++j) {
+    auto* attr = config->mutable_launch_attribute(j);
+    if (attr->id() == domi::LaunchAttribute::BLOCKDIM) {
+      attr->mutable_value()->set_block_dim(blockdim_value);
+      return;
+    }
+  }
+
+  domi::LaunchAttribute new_attr;
+  new_attr.set_id(domi::LaunchAttribute::BLOCKDIM);
+  new_attr.mutable_value()->set_block_dim(blockdim_value);
+  *config->add_launch_attribute() = new_attr;
+}
+
+
 std::vector<uint8_t> KernelLaunchInfoImpl::Serialize() const {
   const auto buffer_size = task_def_.ByteSizeLong();
   std::vector<uint8_t> buffer(buffer_size, 0);
@@ -126,12 +271,19 @@ const char *KernelLaunchInfoImpl::GetArgsFormat() const {
   if (IsAllKernel(task_def_)) {
     return task_def_.kernel_with_handle().context().args_format().c_str();
   }
-  GELOGE(FAILED, "Only aicpu and aicore task has args format, but get[%d]",
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_FUSION_KERNEL) {
+    return task_def_.fusion_task().args_format().c_str();
+  }
+  GELOGE(FAILED, "Only aicpu, aicore and fusion task has args format, but get[%d]",
       task_def_.type());
   return nullptr;
 }
 graphStatus KernelLaunchInfoImpl::SetArgsFormat(const char *args_format) {
   GE_ASSERT_NOTNULL(args_format);
+  if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_FUSION_KERNEL) {
+    task_def_.mutable_fusion_task()->set_args_format(args_format);
+    return SUCCESS;
+  }
   domi::KernelContext *kernel_context = nullptr;
   if (static_cast<ModelTaskType>(task_def_.type()) == ModelTaskType::MODEL_TASK_KERNEL) {
     auto kernel_def = task_def_.mutable_kernel();
