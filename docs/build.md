@@ -176,7 +176,7 @@ rm -rf build_ut/ build_st/ output/ build/ build_out/
   本地验证完成后，可执行如下命令安装编译生成的`GE`软件包，执行安装命令时，请确保安装用户对软件包具有可执行权限。
 
   ```shell
-  ./cann-<component>_<version>_<arch>.run --full
+  ./cann-<component>_<version>_<arch>.run --full --install-path=${install_path}
   ```
 
   请注意：此处的安装路径（无论默认还是指定）需与前面安装toolkit包时的路径保持一致。安装完成后，用户编译生成的`GE`软件包会替换已安装CANN开发套件包中的`GE`相关软件。
