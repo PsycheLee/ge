@@ -19,6 +19,7 @@
 
 #include <cstdint>
 
+#include "ge_common/ge_api_types.h"
 #include "graph/gnode.h"
 
 namespace ge {
