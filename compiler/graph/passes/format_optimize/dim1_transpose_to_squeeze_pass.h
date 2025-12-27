@@ -12,7 +12,6 @@
 
 #include "framework/common/debug/log.h"
 #include "graph/passes/base_pass.h"
-#include "graph/utils/attr_utils.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 
 namespace ge {

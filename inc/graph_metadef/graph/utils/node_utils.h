@@ -11,10 +11,8 @@
 #define INC_GRAPH_UTILS_NODE_UTILS_H_
 
 #include <set>
-#include <map>
 #include <vector>
 #include <cstring>
-#include "graph/operator.h"
 #include "graph/types.h"
 #include "graph/anchor.h"
 #include "graph/node.h"
