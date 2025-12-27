@@ -34,14 +34,6 @@ const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "Concat";
 const std::string kGatherType = "Gather";
 const std::string kReluType = "Relu";
-const std::string kMatMul = "MatMul";
-const std::string kMatMulBias = "MatMulBias";
-const std::string kMatMulOffset = "MatMulOffset";
-const std::string kMatMulOffsetBias = "MatMulOffsetBias";
-const std::string kBatchMatMul = "BatchMatMul";
-const std::string kBatchMatMulBias = "BatchMatMulBias";
-const std::string kBatchMatMulOffset = "BatchMatMulOffset";
-const std::string kBatchMatMulOffsetBias = "BatchMatMulOffsetBias";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
 
@@ -767,8 +759,6 @@ class BackendUtils {
 
   // Dump当前图及子图
   static Status DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs, const std::string &path);
-
-  static bool IsCubeNodeType(const NodePtr &node);
 
   static bool IsCubeAscNode(const NodePtr &asc_node);
 

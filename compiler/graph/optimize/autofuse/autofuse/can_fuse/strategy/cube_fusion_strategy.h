@@ -27,6 +27,8 @@ class CubeFusionStrategy : public FusionStrategy {
 
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
+
+  uint64_t GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2) override;
 };
 }  // namespace ge
 

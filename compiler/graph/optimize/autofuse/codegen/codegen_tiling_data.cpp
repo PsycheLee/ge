@@ -139,6 +139,8 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
               "Cube Fixpip scheduled_results just one.");
     GE_ASSERT(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U,
               "Cube Fixpip schedule groups just one.");
+    ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
+    ss1 << GetCommonTilingField(false, fused_schedule_result) << std::endl;
     this->ProcessSingleGroup(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0], ss1);
     GELOGI("TilingCaseId:ProcessSingleGroup\n");
     generate_footer();
@@ -467,6 +469,35 @@ void codegen::TilingData::ConstTilingDataFieldPopBack() {
   }
 }
 
+std::string codegen::TilingData::GenCVConstTilingData(const std::string &tiling_data_struct_name,
+    bool is_inductor_scene) {
+  std::stringstream ss;
+  ss << "  set_g_basen_basem_align(basen_basem_align);" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d\", ";
+  ss << "basen_align, basen_basem_align, get_g_basen_basem_align());" << std::endl;
+  ss << "  auto ret = PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+  if (is_inductor_scene) {
+    ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+  } else {
+    ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
+  }
+  ss << "  if (ret == -1) {" << std::endl;
+  ss << "    uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;" << std::endl;
+  ss << "    // ub_size必大于 basen_basem_align_tmp" << std::endl;
+  ss << "    limit.ub_size = limit.ub_size - basen_basem_align_tmp * cube_output_type_size;" << std::endl;
+  ss << "    set_g_basen_basem_align(1);" << std::endl;
+  ss << "    OP_LOGI(OP_NAME, \"set_g_basen_basem_align=%d, ub_size=%u\", get_g_basen_basem_align(), ub_size);"
+      << std::endl;
+  ss << "    (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+  if (is_inductor_scene) {
+    ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+  } else {
+    ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
+  }
+  ss << "  }" << std::endl;
+  return ss.str();
+}
+
 // GenerateConst生成的信息放在tiling func .cpp中
 std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result,
                                                bool is_inductor_scene) {
@@ -486,17 +517,23 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
   global_pre_def_ss << "AutofuseTilingData " << tiling_data_struct_name << ";" << std::endl << std::endl;;
   global_pre_def_ss << GenStringReplaceFunc() << std::endl;  // 生成一个字符串替换接口
 
-  const_gen_ss << "extern \"C\" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {" << std::endl;
+  const_gen_ss << "extern \"C\" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {"
+      << std::endl;
   const_gen_ss << "  uint32_t workspace_size;" << std::endl;
   const_gen_ss << "  uint32_t block_dim;" << std::endl;
   const_gen_ss << "  ResLimit limit;" << std::endl;
   const_gen_ss << "  limit.aiv_num = aiv_num;" << std::endl;
   const_gen_ss << "  limit.ub_size = ub_size - 256;" << std::endl;
-  const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
-  if (is_inductor_scene) {
-    const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+
+  if (IsCubeFusedScheduled(fused_schedule_result)) {
+    const_gen_ss << GenCVConstTilingData(tiling_data_struct_name, is_inductor_scene);
   } else {
-    const_gen_ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
+    const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+    if (is_inductor_scene) {
+      const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+    } else {
+      const_gen_ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
+    }
   }
 
   pre_func_ss << GenGenTilingDataFieldConstDefFunc() << std::endl;

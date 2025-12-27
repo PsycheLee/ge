@@ -16,11 +16,10 @@
 #ifndef BATCH_MAT_MUL_V3_ITERBATCH_BASICAPI_BLOCK_SCHEDULER_H
 #define BATCH_MAT_MUL_V3_ITERBATCH_BASICAPI_BLOCK_SCHEDULER_H
 
-#include "include/matmul/block/block_scheduler_utils.h"
-#include "include/matmul/block/block_scheduler_policy.h"
-#include "include/utils/status_utils.h"
+#include "cmct/block/block_scheduler_utils.h"
+#include "cmct/block/block_scheduler_policy.h"
 
-namespace Act {
+namespace Cmct {
 namespace Gemm {
 namespace Block {
 
@@ -41,6 +40,7 @@ public:
     int64_t baseN_{16};
     int64_t baseK_{16};
     int64_t isHf32_{0};
+    int64_t innerBatch_{0};
 
     using BlockShape = Shape<int64_t, int64_t, int64_t, int64_t>;
     using BlockCoord = Coord<int64_t, int64_t, int64_t, int64_t>;
@@ -64,11 +64,17 @@ public:
         baseN_ = params.tilingData->baseN;
         baseK_ = params.tilingData->baseK;
         isHf32_ = params.tilingData->isHf32;
+        innerBatch_ = params.tilingData->innerBatch;
     }
 
     __aicore__ inline int64_t GetTileNum()
     {
         return MMV3DivCeil(b_, iterBatchL1_);
+    }
+
+    __aicore__ inline int64_t GetInnerBatch()
+    {
+        return innerBatch_;
     }
 
     __aicore__ inline Shape<int64_t, int64_t, int64_t, int64_t> GetIterBatchTuple()
@@ -118,7 +124,7 @@ struct BlockSchedulerSelector<
     ProblemShape_,
     L1TileShape_,
     L0TileShape_,
-    Act::Gemm::BuiltInIterBatchScheduler,
+    Cmct::Gemm::BuiltInIterBatchScheduler,
     TransA_,
     TransB_
 > {
@@ -127,5 +133,5 @@ struct BlockSchedulerSelector<
 
 } // namespace Block
 } // namespace Gemm
-} // namespace Act
+} // namespace Cmct
 #endif

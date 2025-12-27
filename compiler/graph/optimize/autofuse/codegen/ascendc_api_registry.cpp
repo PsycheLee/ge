@@ -219,6 +219,14 @@ Register::Register() {
 #include "batch_mat_mul_v3_matmul2mul_block_scheduler_str.h"
 
   };
+  const std::string kAscendcbatch_mat_mul_v3_mergebatch_basicapi_block_scheduler = {
+#include "batch_mat_mul_v3_mergebatch_basicapi_block_scheduler_str.h"
+
+  };
+  const std::string kAscendcbatch_mat_mul_v3_mergebatch_basicapi_act = {
+#include "batch_mat_mul_v3_mergebatch_basicapi_act_str.h"
+
+  };
   const std::string kAscendcbatch_mat_mul_v3_matmul2mul_act = {
 #include "batch_mat_mul_v3_matmul2mul_act_str.h"
 
@@ -326,6 +334,8 @@ Register::Register() {
       {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
       {"mat_mul_fixpipe_opti_basic_act.h", kAscendcmat_mul_fixpipe_opti_basic_act},
       {"batch_mat_mul_v3_matmul2mul_block_scheduler.h", kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler},
+      {"batch_mat_mul_v3_mergebatch_basicapi_block_scheduler.h", kAscendcbatch_mat_mul_v3_mergebatch_basicapi_block_scheduler},
+      {"batch_mat_mul_v3_mergebatch_basicapi_act.h", kAscendcbatch_mat_mul_v3_mergebatch_basicapi_act},
       {"batch_mat_mul_v3_matmul2mul_act.h", kAscendcbatch_mat_mul_v3_matmul2mul_act},
       {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
       {"mat_mul_input_k_eq_zero_clear_output.h", kAscendcmat_mul_input_k_eq_zero_clear_output},

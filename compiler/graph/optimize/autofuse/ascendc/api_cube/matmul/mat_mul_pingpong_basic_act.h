@@ -14,18 +14,27 @@
  */
 #ifndef MAT_MUL_PINGPONG_BASIC_ACT_H
 #define MAT_MUL_PINGPONG_BASIC_ACT_H
-#include "include/matmul/block/block_scheduler_policy.h"
-#include "include/matmul/block/block_scheduler_utils.h"
-#include "include/epilogue/block_epilogue_empty.h"
-#include "include/matmul/block/block_mmad_builder.h"
-#include "include/matmul/kernel/kernel_matmul_without_que.h"
+#include "cmct/block/block_scheduler_policy.h"
+#include "cmct/block/block_scheduler_utils.h"
+#include "cmct/epilogue/block_epilogue_empty.h"
+#include "cmct/block/block_mmad_builder.h"
+#include "cmct/kernel/kernel_matmul_without_que.h"
+#ifdef CV_UB_FUSION
+#include "cmct/kernel/kernel_matmul_mix_without_que.h"
+#include "cmct/epilogue/block_epilogue_cv.h"
+#endif
 namespace MatmulV3Advanced {
-using namespace Act;
-using namespace Act::Gemm;
+using namespace Cmct;
+using namespace Cmct::Gemm;
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class A_LAYOUT,
           class B_LAYOUT, class C_LAYOUT, uint64_t FULL_LOAD_MODE = 0, bool ENABLE_RELU = false>
 __aicore__ inline void MatMulActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
+#ifdef CV_UB_FUSION
+    GM_ADDR cGM, GM_ADDR workspaceGM, const MatMulV3BasicTilingData& tilingData,
+    Block::AutoFusionVector::Params *param, int64_t batch = 0)
+#else
     GM_ADDR cGM, GM_ADDR workspaceGM, const MatMulV3BasicTilingData& tilingData, int64_t batch = 0)
+#endif
 {
     // 定义L1和L0的TileShape
     using L1TileShape = AscendC::Shape<_0, _0, _0>;
@@ -45,6 +54,32 @@ __aicore__ inline void MatMulActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
     using BlockScheduler = BuiltInAswtScheduler<FULL_LOAD_MODE>;
 
     // 定义MMAD类型
+#ifdef CV_UB_FUSION
+    using DispatchPolicy = MatmulMultiBlockWithOutQue<AscendC::Shape<_0, _0, _0, _0>, FULL_LOAD_MODE, ENABLE_RELU>;
+    using BlockMmad = Block::BlockMmadBuilder<
+        AType, LayoutA, BType, LayoutB, OutType, LayoutC, BiasType, LayoutC, L1TileShape, L0TileShape, BlockScheduler,
+        DispatchPolicy>;
+
+    // 定义Fusion类型
+    using FusionOp = Block::AutoFusionVector;
+
+    // 定义BlockEpilogue类型
+    using BlockEpilogue = Block::BlockEpilogueCV<L0TileShape, OutType, OutType, FusionOp>;
+
+    // 定义shape的形状，tuple保存 m n k batch
+    using ProblemShape = MatmulShape;
+
+    // 定义Kernel类型
+    using MatmulKernel = Kernel::KernelMatmulMixWithoutQue<ProblemShape, BlockMmad, BlockEpilogue, BlockScheduler>;
+    using Params = typename MatmulKernel::Params;
+    Params params = {
+        {tilingData.m, tilingData.n, tilingData.k, batch}, // shape
+        {aGM, bGM, cGM, biasGM},                           // gm addr
+        {cGM, *param},                                                // epilogue args
+        {&tilingData}};
+    MatmulKernel mm;
+    mm(params);
+#else
     using DispatchPolicy = MatmulMultiBlockWithOutQue<AscendC::Shape<_0, _0, _0, _0>, FULL_LOAD_MODE, ENABLE_RELU>;
     using BlockMmad = Block::BlockMmadBuilder<
         AType, LayoutA, BType, LayoutB, OutType, LayoutC, BiasType, LayoutC, L1TileShape, L0TileShape, BlockScheduler,
@@ -69,6 +104,7 @@ __aicore__ inline void MatMulActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,
         {&tilingData}};
     MatmulKernel mm;
     mm(params);
+#endif
 }
 }
 #endif

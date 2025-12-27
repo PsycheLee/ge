@@ -1215,11 +1215,11 @@ tmp9 = ascir.Output(Output_0, [tmp8])
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsSymbolicK) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "k"});
+    data0.SetSymbolShape({"4", "4", "4"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "k", "1"});
+    data1.SetSymbolShape({"4", "4", "1"});
     auto mm = es::BatchMatMulV2(data0, data1);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1238,11 +1238,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsSymbolicK) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "1024"});
+    data0.SetSymbolShape({"4", "4", "1024"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "1024", "1"});
+    data1.SetSymbolShape({"4", "1024", "1"});
     auto mm = es::BatchMatMulV2(data0, data1);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1261,11 +1261,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, nullptr, nullptr, true, false);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1284,11 +1284,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, data0);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1307,11 +1307,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, nullptr, data0);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1330,11 +1330,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffset) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, nullptr, nullptr, false, false, 2);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2626,10 +2626,10 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul_extern) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data0.SetSymbolShape({"s1", "s0"});
-    data1.SetSymbolShape({"s0", "s2"});
+    data0.SetSymbolShape({"4", "5"});
+    data1.SetSymbolShape({"5", "6"});
     auto mm = es::MatMul(data0, data1);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "6"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2662,10 +2662,10 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data0.SetSymbolShape({"s1", "s0"});
-    data1.SetSymbolShape({"s0", "s2"});
+    data0.SetSymbolShape({"4", "5"});
+    data1.SetSymbolShape({"5", "6"});
     auto mm = es::MatMul(data0, data1);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "6"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2680,12 +2680,12 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul) {
 
   auto data0 = cg->FindNode("data0");
   auto tmp_desc0 = data0->GetOpDesc()->MutableOutputDesc(0);
-  tmp_desc0->SetDataType(DT_FLOAT16);
-  tmp_desc0->SetOriginDataType(DT_FLOAT16);
+  tmp_desc0->SetShape(GeShape({4, 5}));
+  tmp_desc0->SetOriginShape(GeShape({4, 5}));
   auto data1 = cg->FindNode("data1");
   auto tmp_desc1 = data1->GetOpDesc()->MutableOutputDesc(0);
-  tmp_desc1->SetDataType(DT_FLOAT16);
-  tmp_desc1->SetOriginDataType(DT_FLOAT16);
+  tmp_desc1->SetShape(GeShape({5, 6}));
+  tmp_desc1->SetOriginShape(GeShape({5, 6}));
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
@@ -2698,19 +2698,19 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul) {
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
   EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
 
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:s1, 1:s2])
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:4, 1:6])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s1, s0], strides = [s0, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [4, 5], strides = [5, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s1, s0], strides = [s0, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [4, 5], strides = [5, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [5, 6], strides = [6, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [5, 6], strides = [6, 1]}
 tmp4 = ascir.MatMul(MatMul_0, [tmp1, tmp3])
-tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4.attr = {axis = [0, 1], repeats = [4, 6], strides = [6, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5.attr = {axis = [0, 1], repeats = [4, 6], strides = [6, 1]}
 tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
@@ -2720,11 +2720,11 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulBias) {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     auto bias = es_graph_->CreateInput(2, "bias", nullptr);
-    data0.SetSymbolShape({"s1", "s2"});
-    data1.SetSymbolShape({"s1", "s2"});
-    bias.SetSymbolShape({"s1", "s2"});
+    data0.SetSymbolShape({"4", "4"});
+    data1.SetSymbolShape({"4", "4"});
+    bias.SetSymbolShape({"4", "4"});
     auto mm = es::MatMul(data0, data1, bias);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2757,23 +2757,23 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulBias) {
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
   EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
 
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:s1, 1:s2])
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:4, 1:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp4 = ascir.Data(Data_2, [])
-tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp6 = ascir.MatMulBias(MatMulBias_0, [tmp1, tmp3, tmp5])
-tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp7 = ascir.Store(Store_0, [tmp6])
-tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp8 = ascir.Output(Output_0, [tmp7])
 )");
 }
@@ -2783,13 +2783,13 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulOffset) {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
-    data0.SetSymbolShape({"s1", "s2"});
-    data1.SetSymbolShape({"s1", "s2"});
-    offset_w.SetSymbolShape({"s1", "s2"});
+    data0.SetSymbolShape({"4", "4"});
+    data1.SetSymbolShape({"4", "4"});
+    offset_w.SetSymbolShape({"4", "4"});
     auto mm = es::MatMulV2(data0, data1, nullptr, offset_w);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(mm, 0);
-  }();
+}();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
@@ -2824,23 +2824,23 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulOffset) {
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
   EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
 
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMulV2_0_out0_graph, axis=[0:s1, 1:s2])
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMulV2_0_out0_graph, axis=[0:4, 1:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp4 = ascir.Data(Data_2, [])
-tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp6 = ascir.MatMulOffset(MatMulOffset_0, [tmp1, tmp3, tmp5])
-tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp7 = ascir.Store(Store_0, [tmp6])
-tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp8 = ascir.Output(Output_0, [tmp7])
 )");
 }
@@ -2851,12 +2851,12 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulBiasOffset) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     auto bias = es_graph_->CreateInput(2, "bias", nullptr);
     auto offset_w = es_graph_->CreateInput(3, "offset_w", nullptr);
-    data0.SetSymbolShape({"s1", "s2"});
-    data1.SetSymbolShape({"s1", "s2"});
-    bias.SetSymbolShape({"s1", "s2"});
-    offset_w.SetSymbolShape({"s1", "s2"});
+    data0.SetSymbolShape({"4", "4"});
+    data1.SetSymbolShape({"4", "4"});
+    bias.SetSymbolShape({"4", "4"});
+    offset_w.SetSymbolShape({"4", "4"});
     auto mm = es::MatMulV2(data0, data1, bias, offset_w);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2898,27 +2898,27 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulBiasOffset) {
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
   EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
 
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMulV2_0_out0_graph, axis=[0:s1, 1:s2])
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMulV2_0_out0_graph, axis=[0:4, 1:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp4 = ascir.Data(Data_2, [])
-tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp6 = ascir.Data(Data_3, [])
-tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp7 = ascir.Load(Load_3, [tmp6])
-tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp8 = ascir.MatMulOffsetBias(MatMulOffsetBias_0, [tmp1, tmp3, tmp5, tmp7])
-tmp8.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp8.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp9 = ascir.Store(Store_0, [tmp8])
-tmp9.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp9.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp10 = ascir.Output(Output_0, [tmp9])
 )");
 }
@@ -2929,12 +2929,12 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringBatchMatmulBiasOffset) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     auto bias = es_graph_->CreateInput(2, "bias", nullptr);
     auto offset_w = es_graph_->CreateInput(3, "offset_w", nullptr);
-    data0.SetSymbolShape({"s1", "s2"});
-    data1.SetSymbolShape({"s1", "s2"});
-    bias.SetSymbolShape({"s1", "s2"});
-    offset_w.SetSymbolShape({"s1", "s2"});
+    data0.SetSymbolShape({"4", "4"});
+    data1.SetSymbolShape({"4", "4"});
+    bias.SetSymbolShape({"4", "4"});
+    offset_w.SetSymbolShape({"4", "4"});
     auto mm = es::BatchMatMulV2(data0, data1, bias, offset_w);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2976,27 +2976,27 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringBatchMatmulBiasOffset) {
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
   EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
 
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(BatchMatMulV2_0_out0_graph, axis=[0:s1, 1:s2])
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(BatchMatMulV2_0_out0_graph, axis=[0:4, 1:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp4 = ascir.Data(Data_2, [])
-tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp6 = ascir.Data(Data_3, [])
-tmp6.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp6.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp7 = ascir.Load(Load_3, [tmp6])
-tmp7.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp7.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp8 = ascir.BatchMatMulOffsetBias(BatchMatMulOffsetBias_0, [tmp1, tmp3, tmp5, tmp7])
-tmp8.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp8.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp9 = ascir.Store(Store_0, [tmp8])
-tmp9.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp9.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp10 = ascir.Output(Output_0, [tmp9])
 )");
 }
@@ -3005,10 +3005,10 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulAxisNotAlign) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data0.SetSymbolShape({"s0"});
-    data1.SetSymbolShape({"s0", "s2"});
+    data0.SetSymbolShape({"4"});
+    data1.SetSymbolShape({"4", "4"});
     auto mm = es::MatMul(data0, data1);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -3041,19 +3041,19 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmulAxisNotAlign) {
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
   EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kCube);
 
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:s1, 1:s2])
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(MatMul_0_out0_graph, axis=[0:4, 1:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [1, s0], strides = [0, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [1, 4], strides = [0, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [1, s0], strides = [0, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [1, 4], strides = [0, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp4 = ascir.MatMul(MatMul_0, [tmp1, tmp3])
-tmp4.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp4.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp5 = ascir.Store(Store_0, [tmp4])
-tmp5.attr = {axis = [0, 1], repeats = [s1, s2], strides = [s2, 1]}
+tmp5.attr = {axis = [0, 1], repeats = [4, 4], strides = [4, 1]}
 tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
@@ -3268,11 +3268,11 @@ tmp9 = ascir.Output(Output_0, [tmp8])
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsSymbolicK) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"m", "k"});
+    data0.SetSymbolShape({"4", "4"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"k", "1"});
+    data1.SetSymbolShape({"4", "1"});
     auto mm = es::MatMulV2(data0, data1);
-    mm.SetSymbolShape({"m", "1"});
+    mm.SetSymbolShape({"4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -3291,11 +3291,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsSymbolicK) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsOversizeK) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"m", "1024"});
+    data0.SetSymbolShape({"4", "1024"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"1024", "1"});
     auto mm = es::MatMulV2(data0, data1);
-    mm.SetSymbolShape({"m", "1"});
+    mm.SetSymbolShape({"4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -3314,11 +3314,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsOversizeK) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsTransposeA) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"m", "128"});
+    data0.SetSymbolShape({"4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"128", "1"});
     auto mm = es::MatMulV2(data0, data1, nullptr, nullptr, true, false);
-    mm.SetSymbolShape({"m", "1"});
+    mm.SetSymbolShape({"4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -3337,11 +3337,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsTransposeA) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithBias) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"m", "128"});
+    data0.SetSymbolShape({"4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"128", "1"});
     auto mm = es::MatMulV2(data0, data1, data0);
-    mm.SetSymbolShape({"m", "1"});
+    mm.SetSymbolShape({"4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -3360,11 +3360,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithBias) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithOffsetW) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"m", "128"});
+    data0.SetSymbolShape({"4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"128", "1"});
     auto mm = es::MatMulV2(data0, data1, nullptr, data0);
-    mm.SetSymbolShape({"m", "1"});
+    mm.SetSymbolShape({"4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -3383,11 +3383,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithOffsetW) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithOffset) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"m", "128"});
+    data0.SetSymbolShape({"4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"128", "1"});
     auto mm = es::MatMulV2(data0, data1, nullptr, nullptr, false, false, 2);
-    mm.SetSymbolShape({"m", "1"});
+    mm.SetSymbolShape({"4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 

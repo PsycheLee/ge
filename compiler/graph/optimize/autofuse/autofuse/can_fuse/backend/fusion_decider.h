@@ -16,6 +16,7 @@
 namespace ge {
 constexpr uint32_t kHighFusionPriority = 0U;
 constexpr uint32_t kDefaultFusionPriority = 1U;
+constexpr uint32_t kLowFusionPriority = 2U;
 
 class FusionDecider {
  public:
