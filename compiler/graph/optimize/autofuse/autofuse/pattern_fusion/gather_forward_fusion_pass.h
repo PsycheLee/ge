@@ -10,7 +10,7 @@
 #ifndef AUTOFUSE_GATHER_FRONT_FUSION_PASS_H
 #define AUTOFUSE_GATHER_FRONT_FUSION_PASS_H
 
-#include "graph/node.h"
+#include "graph/any_value.h"
 
 namespace ge {
 class GatherForwardFusionPass {
