@@ -59,7 +59,7 @@ struct SizeVar {
   Type type;
 
   // [HI] TODO 这里只能使用Symbol创建，不允许使用Expression
-  explicit SizeVar(ge::Expression expr_other) : expr(std::move(expr_other)) {}
+  explicit SizeVar(ge::Expression expr_other) : type(kSizeTypeVar), expr(std::move(expr_other)) {}
 
   // [HI] 符号，expr中的符号名图内唯一，符号名被用于全图的表达式
   ge::Expression expr;

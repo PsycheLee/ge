@@ -191,8 +191,8 @@ bool ConstantUtils::GetWeightFromFile(const OpDescPtr &op_desc, ConstGeTensorPtr
       file_path = *path_ptr;
     }
     if (file_path.empty()) {
-    GELOGW("Failed to get file constant weight path, node:%s", op_desc->GetName().c_str());
-    return false;
+      GELOGW("Failed to get file constant weight path, node:%s", op_desc->GetName().c_str());
+      return false;
     }
   }
   const size_t file_length = (length == 0U ? static_cast<size_t>(weight_size) : length);
