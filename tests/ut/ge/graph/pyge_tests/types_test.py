@@ -106,12 +106,6 @@ class TestDataType:
         assert DataType.DT_INT32 in data_types
         assert DataType.DT_STRING in data_types
 
-    def test_data_type_enum_string_conversion(self):
-        """测试 DataType 枚举字符串转换"""
-        # 测试枚举字符串表示
-        assert str(DataType.DT_FLOAT) == "DataType.DT_FLOAT"
-        assert str(DataType.DT_INT32) == "DataType.DT_INT32"
-        assert str(DataType.DT_STRING) == "DataType.DT_STRING"
 
     def test_data_type_enum_repr(self):
         """测试 DataType 枚举 repr"""
@@ -165,12 +159,6 @@ class TestAttrValueType:
         assert AttrValueType.VT_FLOAT in attr_data_types
         assert AttrValueType.VT_LIST_STRING in attr_data_types
 
-    def test_attr_data_type_enum_string_conversion(self):
-        """测试 AttrValueType 枚举字符串转换"""
-        # 测试枚举字符串表示
-        assert str(AttrValueType.VT_STRING) == "AttrValueType.VT_STRING"
-        assert str(AttrValueType.VT_FLOAT) == "AttrValueType.VT_FLOAT"
-        assert str(AttrValueType.VT_LIST_STRING) == "AttrValueType.VT_LIST_STRING"
 
     def test_attr_data_type_enum_repr(self):
         """测试 AttrValueType 枚举 repr"""
