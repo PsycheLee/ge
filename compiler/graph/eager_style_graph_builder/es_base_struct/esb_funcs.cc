@@ -13,6 +13,7 @@
 #include "compliant_node_builder.h"
 #include "graph/graph.h"
 #include "graph/gnode.h"
+#include "graph/types.h"
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/utils/type_utils.h"
@@ -183,7 +184,23 @@ EsCTensor *EsCreateEsCTensorFromFile(const char *data_file_path, const int64_t *
   (void)ifs.seekg(0, std::ifstream::end);
   const size_t act_file_len = ifs.tellg();
   ifs.clear();
+  // 校验文件长度大于0
+  GE_ASSERT_TRUE(act_file_len > 0U, "File length should be greater than 0, path: %s.", data_file_path);
+  int64_t total_elements = 1;  // dims为空代表标量，默认值使用1
+  // 如果dim非空，校验文件长度是否足够
+  if (dim != nullptr) {
+    for (int64_t i = 0; i < dim_num; ++i) {
+      total_elements *= dim[i];
+    }
+  }
 
+  const size_t data_type_size = ge::GetSizeByDataType(static_cast<ge::DataType>(data_type));
+  GE_ASSERT_TRUE(data_type_size > 0, "Unsupported data type: %s.",
+                 ge::TypeUtils::DataTypeToAscendString(static_cast<ge::DataType>(data_type)).GetString());
+  const size_t expected_size = static_cast<size_t>(total_elements) * data_type_size;
+  GE_ASSERT_TRUE(act_file_len >= expected_size,
+                 "File length %zu is less than expected size %zu (dim product %ld * data_type_size %zu), path: %s.",
+                 act_file_len, expected_size, total_elements, data_type_size, data_file_path);
   auto bin_buff = std::make_unique<char[]>(act_file_len);
   (void)ifs.seekg(0, std::ifstream::beg);
   (void)ifs.read(bin_buff.get(), static_cast<std::streamsize>(act_file_len));
