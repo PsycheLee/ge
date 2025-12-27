@@ -197,23 +197,13 @@ Status NodeFuseInfo::GetNodeOutputMap(const NodePtr &node1, const NodePtr &node2
     const auto node1_out_anchor = node1->GetOutDataAnchor(static_cast<int32_t>(node1_output));
     GE_ASSERT_NOTNULL(node1_out_anchor);
     const auto &node1_peer_anchors = node1_out_anchor->GetPeerInDataAnchors();
-    bool all_match = true;
     for (const auto &node1_peer_anchor : node1_peer_anchors) {
       const auto &node1_peer_node = node1_peer_anchor->GetOwnerNode();
-      if (node1_peer_node != node2) {
-        all_match = false;
-        GELOGI("node1 %s(%s) output %zu peer in anchor %s is not one of in anchors of node2 %s(%s), "
-               "map node1 output %zu to fused node outputs list.", node1->GetName().c_str(), node1->GetType().c_str(), node1_output,
-               loop::BufferName(node1_peer_anchor).c_str(), node2->GetName().c_str(), node2->GetType().c_str(),
-               node1_output);
-        break;
+      if (node1_peer_node == node2) {
+        if (node1_peer_anchors.size() == 1U) {
+          node_output_map[node1_output] = -1;
+        }
       }
-    }
-    if (all_match) {
-      GELOGI("All of peer in anchors of out anchor %zu of node1 %s(%s) are in anchors of node2 %s(%s), "
-             "do not map node1 output %zu to fused node outputs list.", node1_output, node1->GetName().c_str(),
-             node1->GetType().c_str(), node2->GetName().c_str(), node2->GetType().c_str(), node1_output);
-      node_output_map[node1_output] = -1;
     }
   }
   return SUCCESS;
