@@ -2840,7 +2840,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         if (reduce_dst_tensor.axis_strides[i] == 0) {  // 如果目标张量的轴步长为0
           auto axis_id = reduce_dst_tensor.axis[i];    // 获取当前轴ID
           // 定义递归函数用于收集原始轴
-          std::function<void(int32_t)> collect_original_axes = [&](int32_t current_axis_id) {
+          std::function<void(int32_t)> collect_original_axes = [&tiler, &r_from_axis, &collect_original_axes](int32_t current_axis_id) {
             auto axis = tiler.GetAxis(current_axis_id);  // 获取当前轴对象
             if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
               r_from_axis.insert(current_axis_id);  // 如果是原始轴则加入集合
@@ -4677,7 +4677,7 @@ Status Kernel::InitCVFusionAddr(std::stringstream &result) {
   return ge::SUCCESS;
 }
 
-std::string GetScheduledResultInputOutput(const ascir::FusedScheduledResult &fused_schedule_result,
+static std::string GetScheduledResultInputOutput(const ascir::FusedScheduledResult &fused_schedule_result,
                                           bool is_kernel_func_call) {
   std::stringstream ss;
   for (size_t i = 0U; i < fused_schedule_result.input_nodes.size(); i++) {
