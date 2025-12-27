@@ -434,6 +434,8 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/ge/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
       echo "Begin to run tests with leaks check"
 
+      # fix asan may be deadlock when fork
+      export ASAN_OPTIONS=fork_sanitizer=1:replace_intrin=0
       # 创建临时文件保存每个测试的输出
       temp_output_ascendc_ir="${OUTPUT_PATH}/.test_output_ut_ascendc_ir_$$.tmp"
       temp_output_exe_graph="${OUTPUT_PATH}/.test_output_ut_exe_graph_$$.tmp"
@@ -470,6 +472,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1;
       fi
+      unset ASAN_OPTIONS
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD
@@ -694,6 +697,8 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
 
+      # fix asan may be deadlock when fork
+      export ASAN_OPTIONS=fork_sanitizer=1:replace_intrin=0
       # 创建临时文件保存每个测试的输出
       temp_output_running_env="${OUTPUT_PATH}/.test_output_ge_running_env_test_$$.tmp"
       temp_output_graph_dsl="${OUTPUT_PATH}/.test_output_ge_graph_dsl_test_$$.tmp"
@@ -734,6 +739,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
           exit 1;
       fi
+      unset ASAN_OPTIONS
     fi
 
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then

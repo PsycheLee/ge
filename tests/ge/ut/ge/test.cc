@@ -19,10 +19,23 @@
 using namespace std;
 using namespace ge;
 
+namespace {
+void EnvBuffFill() {
+  std::string test_name = "ut_test_env_";
+  int32_t i = 0;
+  while (i++ < 500) {
+    setenv((test_name + std::to_string(i)).c_str(), "1", 0);
+  }
+  while (i++ < 500) {
+    unsetenv((test_name + std::to_string(i)).c_str());
+  }
+}
+}
 int main(int argc, char **argv) {
   // init the logging
   testing::InitGoogleTest(&argc, argv);
   setenv("GE_PROFILING_TO_STD_OUT", "1", true);
+  EnvBuffFill();
   GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   CheckUtils::init();
   int ret = RUN_ALL_TESTS();
