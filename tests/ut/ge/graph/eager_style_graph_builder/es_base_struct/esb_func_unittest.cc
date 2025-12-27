@@ -133,6 +133,44 @@ TEST_F(EsbFuncsLLT, EsCreateEsCTensorFromFile_success) {
   CleanTmpFileDir();
 }
 
+TEST_F(EsbFuncsLLT, EsCreateEsCTensorFromFile_success_scalar) {
+  std::vector<int64_t> test_data = {1};
+  CleanTmpFileDir();
+  CreateTmpFileDir();
+  CreateBinaryFile(test_data);
+  EXPECT_TRUE(fs::exists(file_path));
+  auto es_tensor = EsCreateEsCTensorFromFile(file_path.c_str(), nullptr, 0, C_DT_INT64, C_FORMAT_ALL);
+  ASSERT_NE(es_tensor, nullptr);
+  auto inner_tensor = static_cast<const ge::Tensor *>(static_cast<void *>(es_tensor));
+  EXPECT_NE(inner_tensor, nullptr);
+  EXPECT_EQ((reinterpret_cast<const int64_t *>(inner_tensor->GetData()))[0], 1);
+  delete inner_tensor;
+  CleanTmpFileDir();
+}
+
+TEST_F(EsbFuncsLLT, EsCreateEsCTensorFromFile_fail_of_file_size_wrong) {
+  std::vector<int64_t> test_data = {1, 2, 3};
+  CleanTmpFileDir();
+  CreateTmpFileDir();
+  CreateBinaryFile(test_data);
+  EXPECT_TRUE(fs::exists(file_path));
+  int64_t dims[] = {5};
+  auto es_tensor = EsCreateEsCTensorFromFile(file_path.c_str(), dims, 1, C_DT_INT64, C_FORMAT_ALL);
+  EXPECT_EQ(es_tensor, nullptr);
+  CleanTmpFileDir();
+}
+
+TEST_F(EsbFuncsLLT, EsCreateEsCTensorFromFile_fail_of_file_size_wrong_scalar) {
+  std::vector<int32_t> test_data = {1};
+  CleanTmpFileDir();
+  CreateTmpFileDir();
+  CreateBinaryFile(test_data);
+  EXPECT_TRUE(fs::exists(file_path));
+  auto es_tensor = EsCreateEsCTensorFromFile(file_path.c_str(), nullptr, 0, C_DT_INT64, C_FORMAT_ALL);
+  EXPECT_EQ(es_tensor, nullptr);
+  CleanTmpFileDir();
+}
+
 TEST_F(EsbFuncsLLT, EsCreateEsCTensor_float) {
   std::vector<float> data = {5.0, 6.1};
   int64_t dims[] = {2};
