@@ -1597,12 +1597,12 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_Node1ToNode2LinkMap) {
       // 校验abs节点后面是store
       std::vector<NodePtr> next_node;
       asc_adapt::GetPeerInNodes(node, next_node, 0);
-      ASSERT_EQ(next_node[0]->GetName(), "add_broadcast_add");
+      ASSERT_EQ(next_node[0]->GetName(), "store");
     } else if (node->GetName() == "add_add") {
       // 校验add节点后面是add
       std::vector<NodePtr> next_node;
       asc_adapt::GetPeerInNodes(node, next_node, 0);
-      ASSERT_EQ(next_node[0]->GetName(), "store");
+      ASSERT_EQ(next_node[0]->GetName(), "add_broadcast_add");
     }
   }
 }
