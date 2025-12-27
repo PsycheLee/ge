@@ -387,7 +387,7 @@ Status JitExecutor::Compile(const std::vector<ge::Tensor> &inputs, GuardedExecut
 }
 
 Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep,
-    uint32_t &instance_id, rtStream_t stream, const std::map<AscendString, AscendString> &load_options,
+    uint32_t &instance_id, const rtStream_t stream, const std::map<AscendString, AscendString> &load_options,
     uint64_t session_id) {
   /*
    * | epm status    | instance exists | instance does not exist |
