@@ -1492,11 +1492,11 @@ tmp9 = ascir.Output(Output_0, [tmp8])
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsSymbolicK) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "k"});
+    data0.SetSymbolShape({"4", "4", "4"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "k", "1"});
+    data1.SetSymbolShape({"4", "4", "1"});
     auto mm = es::BatchMatMulV2(data0, data1);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1515,11 +1515,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsSymbolicK) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "1024"});
+    data0.SetSymbolShape({"4", "4", "1024"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "1024", "1"});
+    data1.SetSymbolShape({"4", "1024", "1"});
     auto mm = es::BatchMatMulV2(data0, data1);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1538,11 +1538,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsOversizeK) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, nullptr, nullptr, true, false);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1561,11 +1561,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsTransposeA) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, data0);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1584,11 +1584,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithBias) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, nullptr, data0);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -1607,11 +1607,11 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffsetW) {
 TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeBmmV2AsWithOffset) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"bs", "m", "128"});
+    data0.SetSymbolShape({"4", "4", "128"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"bs", "128", "1"});
+    data1.SetSymbolShape({"4", "128", "1"});
     auto mm = es::BatchMatMulV2(data0, data1, nullptr, nullptr, false, false, 2);
-    mm.SetSymbolShape({"bs", "m", "1"});
+    mm.SetSymbolShape({"4", "4", "1"});
     es_graph_->SetOutput(mm, 0);
   }();
 
@@ -2236,10 +2236,10 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringMatmul_extern) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data0.SetSymbolShape({"s1", "s0"});
-    data1.SetSymbolShape({"s0", "s2"});
+    data0.SetSymbolShape({"4", "5"});
+    data1.SetSymbolShape({"5", "6"});
     auto mm = es::MatMul(data0, data1);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "6"});
     es_graph_->SetOutput(mm, 0);
   }();
 

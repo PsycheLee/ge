@@ -51,6 +51,7 @@ struct TilingCodeGenConfig {
     bool enable_score_func{false};
     bool is_autofuse{false};
     bool is_inductor_scene{false};
+    bool is_cube{false};
     // ub多核权衡策略里ub和多核的阈值
     bool do_variable_replace{true};
     // 临时配置，用于控制变量替换是否开关

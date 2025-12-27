@@ -13,16 +13,10 @@
  * \brief
  */
 
-#include "include/matmul/block/block_scheduler_policy.h"
-#include "include/matmul/block/block_scheduler_utils.h"
-#include "include/epilogue/block_epilogue_empty.h"
-#include "include/matmul/block/block_mmad_builder.h"
-#include "include/matmul/kernel/kernel_matmul_without_que.h"
-#include "include/matmul/kernel/kernel_matmul_streamk.h"
 #include "autofuse_cube_tiling_data.h"
 
-using namespace Act;
-using namespace Act::Gemm;
+using namespace Cmct;
+using namespace Cmct::Gemm;
 
 using namespace AscendC;
 using namespace matmul;
@@ -66,7 +60,12 @@ template <class DTYPE_X1, class DTYPE_X2, class DTYPE_Y, class DTYPE_BIAS, // æ­
     int8_t API_LEVEL, int8_t A_TRANS, int8_t B_TRANS, int8_t BATCH_MODEL, int8_t MODEL, int8_t FULL_LOAD,
     int8_t L0C2OUT_MODEL>
 __global__ __aicore__ void mat_mul_v3(
+#ifdef CV_UB_FUSION
+    GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM,
+    Block::AutoFusionVector::Params *param)
+#else
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR offsetWGM, GM_ADDR cGM, GM_ADDR workspaceGM, GM_ADDR tilingGM)
+#endif
 {
     constexpr bool aTran = (A_TRANS == 1);
     constexpr bool bTran = (B_TRANS == 1);
@@ -77,7 +76,10 @@ __global__ __aicore__ void mat_mul_v3(
 #endif
 
     REGISTER_TILING_DEFAULT(MatMulV3TilingDataCopy);
+#ifdef CV_UB_FUSION
+#else
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIC_ONLY);
+#endif
 
     if constexpr (
         API_LEVEL == MAT_MUL_HIGH_LEVEL && FULL_LOAD == MAT_MUL_NO_FULL_LOAD && MODEL == MAT_MUL_BASIC &&
@@ -98,7 +100,11 @@ __global__ __aicore__ void mat_mul_v3(
         GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tilingData, tilingGM);
         MatmulV3Advanced::MatMulActKernel<DTYPE_X1, DTYPE_X2, DTYPE_Y, DTYPE_BIAS, aLayout, bLayout, layout::RowMajor,
             0, IS_ENABLE_RELU>(
+#ifdef CV_UB_FUSION
+            aGM, bGM, biasGM, cGM, nullptr, tilingData, param);
+#else
             aGM, bGM, biasGM, cGM, nullptr, tilingData);
+#endif
     } else if constexpr (
         API_LEVEL == MAT_MUL_BASIC_LEVEL && FULL_LOAD == MAT_MUL_B_FULL_LOAD && MODEL == MAT_MUL_BASIC &&
         L0C2OUT_MODEL == MAT_MUL_ON_THE_FLY) {
@@ -106,7 +112,11 @@ __global__ __aicore__ void mat_mul_v3(
         MatmulV3Advanced::MatMulActKernel<
             DTYPE_X1, DTYPE_X2, DTYPE_Y, DTYPE_BIAS, aLayout, bLayout, layout::RowMajor, B_FULL_LOAD_MODE,
             IS_ENABLE_RELU>(
+#ifdef CV_UB_FUSION
+            aGM, bGM, biasGM, cGM, nullptr, tilingData, param);
+#else
             aGM, bGM, biasGM, cGM, nullptr, tilingData);
+#endif
     } else if constexpr (
         API_LEVEL == MAT_MUL_BASIC_LEVEL && FULL_LOAD == MAT_MUL_NO_FULL_LOAD && MODEL == MAT_MUL_STREAM_K &&
         L0C2OUT_MODEL == MAT_MUL_ON_THE_FLY) {
@@ -158,7 +168,11 @@ __global__ __aicore__ void mat_mul_v3(
         MatmulV3Advanced::MatMulActKernel<
             DTYPE_X1, DTYPE_X2, DTYPE_Y, DTYPE_BIAS, aLayout, bLayout, layout::RowMajor, A_FULL_LOAD_MODE,
             IS_ENABLE_RELU>(
+#ifdef CV_UB_FUSION
+            aGM, bGM, biasGM, cGM, nullptr, tilingData, param);
+#else
             aGM, bGM, biasGM, cGM, nullptr, tilingData);
+#endif
     } else if constexpr (
         API_LEVEL == MAT_MUL_HIGH_LEVEL && FULL_LOAD == MAT_MUL_B_FULL_LOAD && MODEL == MAT_MUL_BASIC &&
         L0C2OUT_MODEL == MAT_MUL_ON_THE_FLY) {

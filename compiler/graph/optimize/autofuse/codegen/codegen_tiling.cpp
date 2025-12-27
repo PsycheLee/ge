@@ -1069,6 +1069,45 @@ void TilingLib::GenPgoDeinit(const ascir::FusedScheduledResult &fused_schedule_r
   ss << "  DeInit();" << std::endl;
 }
 
+std::string TilingLib::GenCVTilingFunc() const {
+  std::string find_cv_tiling_func = R"(
+static int32_t g_basen_basem_align = 0;
+
+int32_t get_g_basen_basem_align() {
+  return g_basen_basem_align;
+}
+
+void set_g_basen_basem_align(int32_t value) {
+  g_basen_basem_align = value;
+}
+
+extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_size) {
+  uint32_t workspace_size;
+  uint32_t block_dim;
+  ResLimit limit;
+  limit.aiv_num = aiv_num;
+  limit.ub_size = ub_size - 256;
+  set_g_basen_basem_align(basen_basem_align);
+  OP_LOGI(OP_NAME, "basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d", basen_align, basen_basem_align, get_g_basen_basem_align());
+  auto ret = PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+  if (ret == -1) {
+    uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;
+    // ub_size必大于 basen_basem_align_tmp
+    limit.ub_size = limit.ub_size - basen_basem_align_tmp * cube_output_type_size; // 元素个数 * type_size
+    set_g_basen_basem_align(1);
+    OP_LOGI(OP_NAME, "set_g_basen_basem_align=%d, ub_size=%u", get_g_basen_basem_align(), ub_size);
+    ret = PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+    if (ret == -1) {
+      return -1;
+    }
+  }
+  // need compute tile inner / basen * basem
+  return 0;
+}
+)";
+  return find_cv_tiling_func;
+}
+
 std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
                                                                const std::map<std::string, std::string> &shape_info,
                                                                const std::string &pgo_dir,
@@ -1093,23 +1132,25 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
 
   bool is_static = IsStaticSchedResult(elemwise_schedule_result);
   if (is_static) {
-    std::string find_cv_tiling_func = R"(
-extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_size) {
-  uint32_t workspace_size;
-  uint32_t block_dim;
-  ResLimit limit;
-  limit.aiv_num = aiv_num;
-  limit.ub_size = ub_size - 256;
-  auto ret = PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
-  if (ret == -1) {
-    return -1;
-  } else {
-    // need compute tile inner / basen * basem
-    return 0;
-  }
-}
-)";
-    ss << find_cv_tiling_func;
+    ss << GenCVTilingFunc();
+    // 还得增加判断是ub复用模板
+    std::stringstream get_cv_ub_stage_size_name;
+    get_cv_ub_stage_size_name << std::endl;
+    get_cv_ub_stage_size_name << "extern \"C\" const char* GetCVUBFusionStageSizeName() {" << std::endl;
+    if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
+        (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
+        (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U) &&
+        (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size() == 1U)) {
+      auto graph = elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+      for (auto axis : graph.GetAllAxis()) {
+        if (axis->type == ascir::Axis::Type::kAxisTypeTileInner) {
+          get_cv_ub_stage_size_name << "  return \"" << axis->name << "_size\";" <<std::endl;
+          GELOGD("gen GetCVUBFusionStageSizeName axis name:%s", axis->name.c_str());
+        }
+      }
+    }
+    get_cv_ub_stage_size_name << "}" << std::endl;
+    ss << get_cv_ub_stage_size_name.str();
   }
 
   ss << kTilingHeadCceKtTestGuard << std::endl;
@@ -1145,7 +1186,8 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
 
   ss << kTilingHeadCceKtTestGuard << std::endl;
-  if (CanUseTilingKey(fused_schedule_result) && IsStaticSchedResult(fused_schedule_result)) {
+  if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result) && CanUseTilingKey(fused_schedule_result) &&
+      IsStaticSchedResult(fused_schedule_result)) {
     ss << GenGetTilingKeyForStatic();
     ss << GenGetTilingKeyKernelTypeForStatic(fused_schedule_result);
   }

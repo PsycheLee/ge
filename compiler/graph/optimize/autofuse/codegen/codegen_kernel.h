@@ -583,8 +583,8 @@ class Kernel {
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
   void SetEnableParallelCompile(bool enable_parallel_compile);
   bool GetEnableParallelCompile() const;
-  Status GenerateVecFuncOfCVFusion(std::stringstream &result);
-  Status InitCVFusionAddr(std::stringstream &result);
+  Status GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag);
+  Status InitCVFusionAddr(std::stringstream &result, bool vector_no_db_flag);
   static std::string GenKernelFuncCallForInductor(const ascir::FusedScheduledResult &fused_schedule_result);
  private:
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
