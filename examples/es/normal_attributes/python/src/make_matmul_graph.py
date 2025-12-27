@@ -29,6 +29,7 @@ def build_matmul_graph():
         data_type=DataType.DT_INT64,
         shape=[2, 3]
     )
+    # transpose_x1 和 transpose_x2 为 MatMul 的属性
     matmul_tensor_holder = MatMul(input_tensor_holder1, input_tensor_holder2, None, transpose_x1=True,
                                             transpose_x2=False)
     # 3、设置图输出节点

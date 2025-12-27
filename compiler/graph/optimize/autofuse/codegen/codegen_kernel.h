@@ -568,8 +568,8 @@ class Kernel {
   Status GlobalTensorDefine(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
   static Status GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
-                                         std::stringstream &ss, std::string &result,
-                                         bool use_list_tensor = false, const CodegenConfig& config = {false, true});
+                                         std::stringstream &ss, bool use_list_tensor = false,
+                                         const CodegenConfig& config = {false, true});
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, const ascir::TensorView &tensor);
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
@@ -585,6 +585,7 @@ class Kernel {
   bool GetEnableParallelCompile() const;
   Status GenerateVecFuncOfCVFusion(std::stringstream &result);
   Status InitCVFusionAddr(std::stringstream &result);
+  static std::string GenKernelFuncCallForInductor(const ascir::FusedScheduledResult &fused_schedule_result);
  private:
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,

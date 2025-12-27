@@ -19,9 +19,9 @@ python/
 ```
 source /usr/local/Ascend/cann/set_env.sh
 ```
-- 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
+- 通过[安装指导](https://gitcode.com/cann/ops-math/blob/master/docs/zh/context/quick_install.md)正确安装算子`ops`包 (ES依赖算子原型进行API生成), 并正确配置环境变量
 ### 3.2、编译和执行
-- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式))
+- 注：和 C/C++构图对比，Python构图需要额外添加 LD_LIBRARY_PATH 和 PYTHONPATH(参考sample中的配置方式)
 ```bash
 bash run_sample.sh -t sample_and_run_python
 ```
@@ -40,28 +40,23 @@ bash run_sample.sh -t sample_and_run_python
 - `ge_onnx_*.pbtxt` - 图结构的protobuf文本格式，可用netron查看
 
 ### 3.3、日志打印
-可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
+可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh -t sample_and_run_python之前设置如下环境变量来让日志打印到屏幕
 ```bash
 export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
 export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
-```
-### 3.4、图编译流程中DUMP图
-可执行程序执行过程中，如果需要DUMP图来辅助定位图编译流程，可以在bash run_sample.sh之前设置如下环境变量来DUMP图到执行路径下
-```bash
-export DUMP_GE_GRAPH=2 
 ```
 
 ## 4、核心概念介绍
 
 ### 4.1、构图步骤如下：
-- 创建图构建器（用于提供构图所需的上下文、工作空间及构建相关方法）
-- 添加起始节点（起始节点指无输入依赖的节点，通常包括图的输入（如 Data 节点）和权重常量（如 Const 节点））
-- 添加中间节点（中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接）
-- 设置图输出（明确图的输出节点，作为计算结果的终点）
+- 创建图构建器(用于提供构图所需的上下文、工作空间及构建相关方法)
+- 添加起始节点(起始节点指无输入依赖的节点，通常包括图的输入(如 Data 节点)和权重常量(如 Const 节点))
+- 添加中间节点(中间节点为具有输入依赖的计算节点，通常由用户构图逻辑生成，并通过已有节点作为输入连接)
+- 设置图输出(明确图的输出节点，作为计算结果的终点)
 
 ### 4.2、普通属性（Normal Attributes）
 **概念说明：**
-普通属性是算子的配置参数，用于控制算子的行为;属性值在构图时确定，不会在运行时改变。
+普通属性是算子的配置参数，用于控制算子的行为；属性值在构图时确定，不会在运行时改变。
 
 **构图 API 特点：**
 - 属性值必须在构图时确定，不能是运行时变量

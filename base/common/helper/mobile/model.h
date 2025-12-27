@@ -24,7 +24,7 @@ namespace ge {
 class MobileModel {
 public:
     static ge::Status ConvertToMobileModelDef(
-        ge::proto::ModelDef& model_def,
+        const ge::proto::ModelDef& model_def,
         ge::mobile::proto::ModelDef& mobile_model_def);
 };
 

@@ -48,6 +48,8 @@ constexpr int help_min_precision = 50;
 constexpr double pow_base_two = 2.0;
 constexpr size_t kMaxConcatDynInputNum = 32UL;
 constexpr size_t kTileToConcatMaxMultiple = 6UL;
+const std::vector<std::string> reduce_types = {"ReduceMean", "ReduceMax", "ReduceMin", "ReduceSum", "ReduceProd",
+                                               "ReduceMeanD", "ReduceMaxD", "ReduceMinD", "ReduceSumD", "ReduceProdD"};
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -640,6 +642,10 @@ graphStatus LowerSplit(const NodePtr &node) {
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
   const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (split_dim < 0) {
+    split_dim += static_cast<int64_t>(x_dims.size());
+  }
+
   if (!backend_spec->slice_split_spec.split_lowered_to_split) {
     vector<Expression> start;
     vector<Expression> stride;
@@ -673,7 +679,9 @@ graphStatus LowerSplit(const NodePtr &node) {
   } else {
     vector<OutDataAnchorPtr> outputs;
     GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
-    if (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput) {
+    if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
+        || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
+            && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
       GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
              node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
              loop::StoreSplitOp::kSplitCanFuseMaxOutput);
@@ -1015,7 +1023,6 @@ REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
 REGISTER_POINTWISE_LOWER(BitwiseAnd, loop::BitwiseAnd);
-REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
 REGISTER_POINTWISE_LOWER(Erf, loop::Erf);
@@ -1088,6 +1095,18 @@ REGISTER_LOWERING_WITH_EXISTED(BatchMatMul, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
 
+REGISTER_LOWERING(ClipByValue) {
+  auto x = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x);
+  auto y = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(y);
+  auto z = node->GetInDataAnchor(2);
+  GE_ASSERT_NOTNULL(z);
+  auto minimum = loop::Minimum(loop::Load(x), loop::Load(z));
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Maximum(minimum, loop::Load(y)));
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
@@ -1120,6 +1139,14 @@ REGISTER_LOWERING(BiasAdd) {
 }
 
 REGISTER_LOWERING(ZerosLike) {
+  GE_WARN_ASSERT(node->GetOutNodesSize() == 1U,
+                 "Skip lowering node:%s, as: node single out anchor has multi-reference",
+                 node->GetName().c_str());
+  auto after_node = node->GetOutNodes().at(0);
+  GE_ASSERT_NOTNULL(after_node);
+  GE_WARN_ASSERT(find(reduce_types.begin(), reduce_types.end(), after_node->GetType()) == reduce_types.end(),
+                 "Skip lowering node:%s, as: After node is reduce type, fuse them is meaningless",
+                 node->GetName().c_str());
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
@@ -1144,9 +1171,15 @@ REGISTER_LOWERING(SigmoidGrad) {
   GE_ASSERT_NOTNULL(x);
   auto y = node->GetInDataAnchor(1);
   GE_ASSERT_NOTNULL(y);
-  auto mul_x = loop::Mul(loop::Load(x), loop::Load(x));
-  auto sub_x = loop::Sub(loop::Load(x), mul_x);
-  loop::Store(node->GetOutDataAnchor(0), loop::Mul(sub_x, loop::Load(y)));
+  auto src = x->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  auto dtype = desc->GetDataType();
+  auto sub_x = loop::Sub(loop::Scalar("1", dtype), loop::Load(x));
+  auto mul_x = loop::Mul(loop::Load(x), sub_x);
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Mul(mul_x, loop::Load(y)));
   return GRAPH_SUCCESS;
 }
 

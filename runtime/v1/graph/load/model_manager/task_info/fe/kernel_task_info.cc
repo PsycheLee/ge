@@ -976,7 +976,7 @@ Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynami
 }
 
 Status KernelTaskInfo::GetTilingSinkAtomicIndex(bool &is_args_exception_enable, uint64_t &atomic_index) {
-  if (!(Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION))) {
+  if (Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION) == 0) {
     GELOGI("args exception is not enable");
     return SUCCESS;
   }

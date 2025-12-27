@@ -746,6 +746,35 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
+TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithPGOByEnv) {
+  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS",
+         "--autofuse_att_algorithm=HighPerf;--att_accuracy_level=0;--att_ub_threshold=20;--force_template_op_name="
+         "Concat;--force_tiling_case=0;--force_schedule_result=0;--autofuse_pgo_algo=algo_invalid;--autofuse_pgo_step_max=32",
+         1);
+  ge::AscGraph graph("graph");
+  FusedParsedScheduleResult all_model_infos;
+  std::map<std::string, std::string> options;
+  options[kTilingDataTypeName] = "graphTilingData";
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph, all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0][0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
+  schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo, "true");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_select, "core_select");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max, 32);
+  CombineTilings(tiling_funcs, tiling_func);
+  EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
+  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
 TEST_F(TestGenModelInfo, ModelInfoParser) {
   std::string json_info;
   std::vector<ge::AscGraph> graphs;

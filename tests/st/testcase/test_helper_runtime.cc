@@ -511,15 +511,6 @@ class MockPneExecutorClient : public BuiltinExecutorClient {
  protected:
   Status ForAndInit(int32_t device_id, std::unique_ptr<ExecutorMessageClient> &executor_process) override {
     executor_process = MakeUnique<MockExecutorMessageClient>();
-    std::map<std::string, std::string> options {
-        {"ge.exec.placement", "HOST"},
-    };
-    options[OPTION_EXEC_RANK_ID] = "1";
-    options[OPTION_EXEC_RANK_TABLE_LEN] = "10";
-    options[OPTION_EXEC_RANK_TABLE_ADDR] = "0x1234";
-    options[OPTION_EXEC_ROLE_TABLE_LEN] = "10";
-    options[OPTION_EXEC_ROLE_TABLE_ADDR] = "0x1235";
-    ge::GetThreadLocalContext().SetGlobalOption(options);
     return SUCCESS;
   }
 };
@@ -1863,8 +1854,6 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
       return (void *) &TsdCapabilityGet;
     } else if (std::string(func_name) == "TsdInitFlowGw") {
       return (void *) &TsdInitFlowGw;
-    } else if (std::string(func_name) == "NotifyPmToStartTsdaemon") {
-      return (void *) &NotifyPmToStartTsdaemon;
     } else if (std::string(func_name) == "NewSignResult") {
       return (void *) &NewSignResult;
     } else if (std::string(func_name) == "DeleteSignResult") {
@@ -4376,28 +4365,8 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousProfiler) {
   unsetenv("GE_PROFILING_TO_STD_OUT");
 }
 
-class MockPneExecutorClientDevice : public BuiltinExecutorClient {
- public:
-  explicit MockPneExecutorClientDevice(int32_t device_id) : BuiltinExecutorClient(device_id) {}
-
- protected:
-  Status ForAndInit(int32_t device_id, std::unique_ptr<ExecutorMessageClient> &executor_process) override {
-    executor_process = MakeUnique<MockExecutorMessageClient>();
-    std::map<std::string, std::string> options {
-        {"ge.exec.placement", "DEVICE"},
-    };
-    options[OPTION_EXEC_RANK_ID] = "1";
-    options[OPTION_EXEC_RANK_TABLE_LEN] = "10";
-    options[OPTION_EXEC_RANK_TABLE_ADDR] = "0x1234";
-    options[OPTION_EXEC_ROLE_TABLE_LEN] = "10";
-    options[OPTION_EXEC_ROLE_TABLE_ADDR] = "0x1235";
-    ge::GetThreadLocalContext().SetGlobalOption(options);
-    return SUCCESS;
-  }
-};
-
 TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServerWithSharedContent) {
-  PneExecutorClientCreatorRegistrar<MockPneExecutorClientDevice> npu_thread_registrar(PNE_ID_NPU, DeployProcessMode::kThread);
+  PneExecutorClientCreatorRegistrar<MockPneExecutorClient> npu_thread_registrar(PNE_ID_NPU, DeployProcessMode::kThread);
   VarManager::Instance(0)->Destory();
   ge::GetContext().SetSessionId(0);
   setenv("GE_PROFILING_TO_STD_OUT", "2", true);

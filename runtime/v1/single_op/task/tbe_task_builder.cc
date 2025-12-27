@@ -527,7 +527,7 @@ Status MixL2TaskBuilder::InitTilingDataAddrToArgs(MixL2OpTask &task) const {
     return SUCCESS;
   }
 
-  const size_t tiling_data_idx = op_desc_->GetAllInputsDesc().size() + op_desc_->GetWorkspaceBytes().size() +
+  const size_t tiling_data_idx = op_desc_->GetAllInputsDescPtr().size() + op_desc_->GetWorkspaceBytes().size() +
                                  static_cast<size_t>(op_desc_->GetAllOutputsDescSize());
   GE_CHECK_GE(task.host_args_.size(), (task.args_addr_base_idx_ + tiling_data_idx + 1U));
   GE_CHK_RT_RET(rtMemcpy(&task.host_args_[task.args_addr_base_idx_ + tiling_data_idx], sizeof(uintptr_t),

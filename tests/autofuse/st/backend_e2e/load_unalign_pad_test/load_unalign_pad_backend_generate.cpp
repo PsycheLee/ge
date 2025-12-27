@@ -61,7 +61,6 @@ class TestBackendLoadUnalignPadE2e : public testing::Test {
     auto pad_node = graph.FindNode("add");
     auto size = pad_node->attr.sched.axis.size();
     auto repeats = pad_node->outputs()[0]->attr.repeats;
-    repeats[size - 1] = repeats[size - 1] + repeats[size - 1];
     auto strides = pad_node->outputs()[0]->attr.strides;
     for (int i = dim_sizes.size() - 2; i >= 0; i--) {
       strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
@@ -69,6 +68,10 @@ class TestBackendLoadUnalignPadE2e : public testing::Test {
     pad_node->outputs()[0]->attr.strides = strides;
     pad_node->outputs()[0]->attr.repeats = repeats;
     auto store_node = graph.FindNode("store");
+    strides[dim_sizes.size() - 1] = ge::Symbol(1);
+    for (int i = dim_sizes.size() - 2; i >= 0; i--) {
+      strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+    }
     store_node->outputs()[0]->attr.strides = strides;
     store_node->outputs()[0]->attr.repeats = repeats;
   }

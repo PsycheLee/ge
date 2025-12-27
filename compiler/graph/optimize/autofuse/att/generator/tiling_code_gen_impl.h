@@ -92,7 +92,7 @@ class TilingCodeGenImpl {
   ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelInvoke(size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_namespace_map);
-  ge::Status GenEnableGroupParallelPgoInvoke(const std::string &tiling_name, const std::string &access,
+  ge::Status GenEnableGroupParallelPgoInvoke(const std::string &tiling_name, bool is_pointer,
                                              const std::string &indent, std::string &invoke_code);
   ge::Status GenPGOFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
@@ -120,12 +120,14 @@ class TilingCodeGenImpl {
   void ProcessGroupInfo(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map,
                             std::string &check_cond, std::string &cal_perf, std::vector<std::string> &block_num);
-  void GenPGOGetScheduleResult(const size_t impl_graph_id,
-                            const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
-                            const std::map<std::string, std::set<std::string>> &hardware_map);
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
-  void GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
+  void GenPGOUpdateTilingInfo(const size_t asc_graph_id, const size_t impl_graph_id);
+  ge::Status GenPGOGetScheduleResultPerGroup(const size_t asc_graph_id, const size_t impl_graph_id,
+                                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                                             const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
+                                             const std::map<std::string, std::set<std::string>> &hardware_map);
+  ge::Status GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
   void GenPGOGetAllSchedulesResults(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
@@ -159,8 +161,6 @@ class TilingCodeGenImpl {
   ge::Status GenHardwareJudge(const ModelInfo &model_info);
   // 生成输入信息的日志语句
   ge::Status GenInputSummary(const ModelInfo &model_info);
-  // 生成目标函数
-  ge::Status GenGetObj(const ModelInfo &model_info);
   // 生成score函数
   ge::Status GenCalcScore(const ModelInfo &model_info);
   // 生成score计算相关变量
@@ -200,8 +200,6 @@ class TilingCodeGenImpl {
   virtual ge::Status GenGetTilingbyCaseId();
   virtual ge::Status GenPGODefaultTiling();
   virtual ge::Status GenPGOTilingCase(const ModelInfo& model_info);
-  virtual ge::Status GenPGOEvaluatePerf();
-  virtual ge::Status GenPGOFinalize();
   virtual ge::Status GenPGOGetTilingbyCaseId();
   virtual ge::Status GenerateInputParamsAndTiling();
   virtual ge::Status GenPGOByCoreNumSearchTilingKeySingleGroup();
@@ -232,13 +230,17 @@ class TilingCodeGenImpl {
   // 生成基于基本tiling参数计算其他参数的逻辑，如外轴大小等
   virtual ge::Status GenExtraTilingData(const ModelInfo &model_info);
   // 生成tiling评估打印
-  virtual ge::Status GenExtraSummaryInfo(const ArgsManager &args_manager, std::string &case_info_str);
+  virtual ge::Status GenExtraSummaryInfo(const ModelInfo &model_info, const ArgsManager &args_manager, std::string &case_info_str);
   // 生成不同pipe的obj
   virtual ge::Status GenPipeTypeObj(const ModelInfo &model_info);
   //该函数用于生成memory tiling的相关参数
   virtual ge::Status GenMemoryParamCode(const ModelInfo &model_info);
   virtual ge::Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
   virtual ge::Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
+  // 生成硬件占用的评估函数
+  virtual ge::Status GenHardwareCons(const ModelInfo &model_info);
+  // 生成目标函数
+  virtual ge::Status GenGetObj(const ModelInfo &model_info);
 
   ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;
@@ -304,8 +306,6 @@ class TilingCodeGenImpl {
   // 由tilingcontext获取硬件参数
   ge::Status GenGetPlatformInfo();
 
-  // 生成硬件只占用的评估函数
-  ge::Status GenHardwareCons(const ModelInfo &model_info);
   // 生成性能评估函数
   ge::Status GenEvalFunc(const ModelInfo &model_info);
   // 生成TilingSummary函数

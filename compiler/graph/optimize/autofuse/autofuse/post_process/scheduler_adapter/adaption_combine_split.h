@@ -143,7 +143,7 @@ inline Status CreateNewSplitNodeAndModifyEdge(AscGraph &asc_graph, const NodePtr
   const auto load_node_attr = load_node_opdesc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(load_node_attr);
   new_nodes_lists.push_back(b_node);
-  auto load_outdata_anchor = load_node->GetAllOutDataAnchors().at(0);
+  auto load_outdata_anchor = load_node->GetAllOutDataAnchorsPtr().at(0);
   for (auto peer_in_data_anchor : load_outdata_anchor->GetPeerInDataAnchors()) {
     TensorAttrInfo current_node_attr;
     auto const peer_node = peer_in_data_anchor->GetOwnerNode();

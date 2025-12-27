@@ -639,6 +639,7 @@ TEST_F(UtestInnerGeSession, ForkGraph_GraphIdExists_Failed) {
 }
 
 TEST_F(UtestInnerGeSession, ForkAndLoadGraph_SUCCESS) {
+  ge::GELib::GetInstance()->OpsKernelManagerObj().ops_kernel_store_.clear();
   GeRunningEnvFaker().InstallDefault();
   GeRunningEnvFaker ge_env;
   ge_env.Reset()

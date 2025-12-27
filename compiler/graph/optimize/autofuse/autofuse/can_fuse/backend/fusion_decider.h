@@ -42,6 +42,12 @@ class FusionDecider {
     (void)counter;
     return nullptr;
   }
+
+  virtual bool CanFuse(const NodePtr &node1, const NodePtr &node2) const {
+    (void)node1;
+    (void)node2;
+    return true;
+  }
 };
 }  // namespace ge
 

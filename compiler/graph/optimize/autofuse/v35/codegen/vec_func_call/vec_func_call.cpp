@@ -214,7 +214,7 @@ size_t GeOriginLastAxisPos(const Tiler &tiler, const std::vector<ascir::AxisId> 
       }
       size_t match_count = 0;
       for (size_t j = 0; j < origin_last_axis.size(); j++) {
-        match_count = current_ids.count(origin_last_axis[j]) ? match_count + 1 : match_count;
+        match_count = (current_ids.count(origin_last_axis[j]) != 0) ? match_count + 1 : match_count;
       }
       if (match_count == origin_last_axis.size()) {
         return i;
@@ -373,9 +373,9 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   return ge::SUCCESS;
 }
 
-Status VfCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+Status VfCall::Generate(const TPipe &tpipe, [[maybe_unused]] const std::vector<ascir::AxisId> &current_axis,
+                        [[maybe_unused]] const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                        [[maybe_unused]] const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
   // 合轴信息只会在子图内部体现，不会在原图上体现
   // 对于broadcast inline场景, 需要再合轴后对ApiParams中的repeats和strides做排序
   VectorizedAxisLoopMergeStatus merge_info;

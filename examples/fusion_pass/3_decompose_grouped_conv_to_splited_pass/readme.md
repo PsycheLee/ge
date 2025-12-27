@@ -25,7 +25,7 @@
 - 编译器：gcc7及以上
 - 芯片：all
 - 使用python及其依赖库版本：python>=3.8 、pytorch>=2.1
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/cann)
+- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
 
 ## 实现步骤
 

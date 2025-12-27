@@ -3342,16 +3342,14 @@ TEST_F(UtestFusionStrategySolver, Concat_Fuse_For_CacheGraph) {
   auto pre_nodes_size = graph->GetAllNodesSize();
   FusionStrategySolver fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt,Sum;", 0);
-  (void)setenv("EXPERIMENTAL_DUMP_CACHE_GRAPHS", "F_complete_asc_io_index_before,F,fused_graph_1444,fused_graph_1454;", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sum");
   auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   ASSERT_EQ(post_processor.Do(graph), SUCCESS);
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_DUMP_CACHE_GRAPHS");
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size - 7U, post_nodes_size);
@@ -4411,7 +4409,7 @@ TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Has_More_
   FusionStrategySolver fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   const auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 1, post_nodes_size);
 }
 
 TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Has_Scalar) {
@@ -4445,7 +4443,7 @@ TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Has_Scala
   FusionStrategySolver fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   const auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 1, post_nodes_size);
 }
 
 } // namespace ge

@@ -1,3 +1,4 @@
+# -*- coding:utf-8 -*-
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
@@ -6,7 +7,6 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # 
-# -*- coding:utf-8 -*-
 
 import numpy as np
 
@@ -134,10 +134,9 @@ def run_graph(graph) -> int:
         inputs = [tensor1, tensor2, tensor3]
         # 5. 运行图
         ret = session.run_graph(graph_id, inputs)
-        if not isinstance(ret, list):
-            print(f"运行图失败，返回码: {ret}")
-            return ret
-        print("图运行成功！")
+        print("[Info] 图运行成功！")
+        for idx, tensor in enumerate(ret, start=1):
+            print(f"Tensor{idx}详情：", {tensor})
         return 0
 
     except Exception as e:

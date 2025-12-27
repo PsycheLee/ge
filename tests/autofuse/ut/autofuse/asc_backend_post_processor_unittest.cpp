@@ -14688,10 +14688,7 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList1) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList0(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
@@ -14741,10 +14738,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList2) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Abs") !=
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
@@ -14798,10 +14793,9 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList3) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Abs") !=
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
@@ -14857,10 +14851,9 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList4) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt.", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
@@ -14910,10 +14903,9 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList5) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt;", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
@@ -14963,10 +14955,10 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList6) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionWhiteList(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt,Sum;", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sum");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_NE(post_processor.Do(compute_graph), SUCCESS);

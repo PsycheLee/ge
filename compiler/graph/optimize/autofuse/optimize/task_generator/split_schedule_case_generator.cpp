@@ -252,7 +252,7 @@ void SplitFusionCaseGenerator::IsBroadcastNode(const ge::NodePtr &origin_node, g
 
 ge::Status SplitFusionCaseGenerator::CollectBackwardNodes(const ge::AscNodePtr &load_node,
                                                            std::vector<ge::AscNodePtr> &nodes,
-                                                          ge::AscNodePtr &broadcast_node) {
+                                                          ge::AscNodePtr &broadcast_node) const {
   std::set<ge::Node *> visited_nodes{load_node.get()};
   std::queue<ge::NodePtr> next_nodes;
   bool has_broadcast_node = false;

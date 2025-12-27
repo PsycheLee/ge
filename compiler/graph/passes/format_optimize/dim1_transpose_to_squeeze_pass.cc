@@ -247,7 +247,7 @@ bool IsAllMinusOne(const std::vector<int64_t> &dims) {
   });
 }
 
-bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
+bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) const {
   // 非transpose/transposeD算子，不作处理 或
   // nano芯片上会拦截消除transpose后输入直接送给输出（无task）的场景，因此对于nano芯片暂时不做该PASS
   int64_t block_size = GetBlockSize();

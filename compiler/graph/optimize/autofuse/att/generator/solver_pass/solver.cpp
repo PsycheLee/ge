@@ -43,8 +43,8 @@ std::string GetSolverFunc(SolverType type) {
   return "";
 }
 
-std::string GetAxesReorderSolverHead() {
-  return AXES_SOLVER_CODE_HEAD;
+std::string GetAxesReorderSolverHead(int64_t pgo_step_max) {
+  return GetAxesSolverSolverHead(pgo_step_max);
 }
 
 std::string GetAxesReorderSolverFunc() {

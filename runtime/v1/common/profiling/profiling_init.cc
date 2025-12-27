@@ -136,7 +136,7 @@ ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::strin
   iter = options.find(ge::OPTION_EXEC_JOB_ID);
   if (iter != options.end()) {
     std::string job_id = iter->second;
-    GE_ASSERT_EQ(strncpy_s(prof_conf.jobId, sizeof(prof_conf.options), job_id.c_str(), job_id.length()), EN_OK);
+    GE_ASSERT_EQ(strncpy_s(prof_conf.jobId, sizeof(prof_conf.jobId), job_id.c_str(), job_id.length()), EN_OK);
     GELOGI("Job id: %s, original job id: %s.", prof_conf.jobId, job_id.c_str());
   }
 

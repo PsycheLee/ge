@@ -71,10 +71,9 @@ def run_graph(graph) -> int:
         input_tensor = [tensor1]
         # 5. 运行图
         ret = session.run_graph(graph_id, input_tensor)
-        if not ret:
-            print(f"运行图失败，返回码: {ret}")
-            return ret
-        print("图运行成功！")
+        print("[Info] 图运行成功！")
+        for idx, tensor in enumerate(ret, start=1):
+            print(f"Tensor{idx}详情：", {tensor})
         return 0
 
     except Exception as e:

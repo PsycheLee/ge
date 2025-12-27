@@ -482,7 +482,10 @@ std::string NodeUtils::GetNodeType(const Node &node) {
   }
 
   std::string type;
-  (void) AttrUtils::GetStr(node.GetOpDesc(), ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, type);
+  const std::string *type_str = AttrUtils::GetStr(node.GetOpDesc(), ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE);
+  if (type_str != nullptr) {
+    type = *type_str;
+  }
   return type;
 }
 
@@ -687,7 +690,7 @@ NodePtr NodeUtils::GetParentInput(const Node &node) {
   const ComputeGraphPtr &graph = node.GetOwnerComputeGraph();
   GE_CHECK_NOTNULL_EXEC(graph, return nullptr);
 
-  const NodePtr &parent_node = graph->GetParentNode();
+  const Node *parent_node = graph->GetParentNodeBarePtr();
   if (parent_node == nullptr) {
     GELOGW("Node {%s %s} has attr %s but has no parent node.",
            node.GetNamePtr(),
@@ -729,7 +732,7 @@ NodeToOutAnchor NodeUtils::GetParentInputAndAnchor(const NodePtr &node) {
     return {nullptr, nullptr};
   }
 
-  const NodePtr &parent_node = graph->GetParentNode();
+  const Node *parent_node = graph->GetParentNodeBarePtr();
   if (parent_node == nullptr) {
     return {nullptr, nullptr};
   }
@@ -796,7 +799,7 @@ bool NodeUtils::IsWhileVaryingInput(const ge::NodePtr &node) {
     return false;  // not input_node for subgraph
   }
 
-  const NodePtr &parent_node = node->GetOwnerComputeGraph()->GetParentNode();
+  const Node *parent_node = node->GetOwnerComputeGraph()->GetParentNodeBarePtr();
   if (parent_node == nullptr) {
     return false;  // root graph
   }
@@ -1003,7 +1006,7 @@ NodePtr NodeUtils::GetInNodeCrossSubgraph(const NodePtr &node) {
     }
 
     const auto owner_graph = input_node->GetOwnerComputeGraph();
-    const auto parent_node = owner_graph->GetParentNode();
+    const auto parent_node = owner_graph->GetParentNodeBarePtr();
     if ((parent_node == nullptr) || (kWhileOpTypes.count(parent_node->GetType()) > 0UL)) {
       return input_node;  // not in subgraph or while subgraph.
     }
@@ -1093,7 +1096,7 @@ graphStatus NodeUtils::GetInNodeCrossPartionedCallNode(const NodePtr &node, uint
     const auto sub_graph_netoutput = sub_graph->GetOrUpdateNetOutputNode();
     GE_CHECK_NOTNULL(sub_graph_netoutput);
 
-    for (const auto &in_data_anchor : sub_graph_netoutput->GetAllInDataAnchors()) {
+    for (const auto &in_data_anchor : sub_graph_netoutput->GetAllInDataAnchorsPtr()) {
       const auto in_desc =
           sub_graph_netoutput->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(in_data_anchor->GetIdx()));
       GE_CHECK_NOTNULL(in_desc);
@@ -1122,10 +1125,10 @@ graphStatus NodeUtils::SetNodeParallelGroup(Node &node, const char_t *const grou
     REPORT_INNER_ERR_MSG("E18888", "Get nullptr when set parallel group on node:%s", node.GetName().c_str());
     return GRAPH_FAILED;
   }
-  std::string current_group;
+  const std::string *current_group = AttrUtils::GetStr(node.GetOpDesc(), ATTR_NAME_PARALLEL_GROUP);
   const std::string new_group(group_name);
-  if (AttrUtils::GetStr(node.GetOpDesc(), ATTR_NAME_PARALLEL_GROUP, current_group)) {
-    if (new_group != current_group) {
+  if (current_group != nullptr) {
+    if (new_group != *current_group) {
       GE_LOGE("[Compare][Attr]Failed to set parallel group name %s on node %s, group conflict with existing %s",
               new_group.c_str(), node.GetName().c_str(), group_name);
       REPORT_INNER_ERR_MSG("E18888", "Failed to set parallel group name %s on node %s, group conflict with existing %s",
@@ -1275,7 +1278,7 @@ std::vector<NodePtr> NodeUtils::GetOutDataNodes(const Node &node, const NodeFilt
   std::vector<NodePtr> out_data_nodes;
   for (const auto &out_anchor : node.impl_->out_data_anchors_) {
     GE_ASSERT_NOTNULL(out_anchor);
-    for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    for (const auto &in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
       GE_ASSERT_NOTNULL(in_anchor);
       const auto out_data_node = in_anchor->GetOwnerNode();
       if ((node_filter == nullptr) || node_filter(*out_data_node)) {

@@ -18,6 +18,7 @@
 #define __V1_ASCIR_CODEGEN_IMPL__
 
 #include "ascendc_ir.h"
+#include "graph/ascendc_ir/ascir_registry.h"
 #include "../reg_func/defalut_reg_func.h"
 
 namespace ge {

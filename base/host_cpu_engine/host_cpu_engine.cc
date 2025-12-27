@@ -7,16 +7,17 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "host_cpu_engine/host_cpu_engine.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "register/host_cpu_context.h"
+#include "common/ge_common/util.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/math/math_util.h"
 #include "base/err_msg.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 
 namespace ge {
 namespace {

@@ -828,7 +828,6 @@ REG_OP(ConcatD)
  }
 
  TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_env_not_enabled) {
-   unsetenv("EXPERIMENTAL_LOWERING_CONCAT");
    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test1");
    OpDescPtr op_desc_switch1 = std::make_shared<OpDesc>("switch1", "switch");
    OpDescPtr op_desc_cast1 = std::make_shared<OpDesc>("cast1", "Relu");

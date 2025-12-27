@@ -29,6 +29,7 @@ REG_OP(Add)
                        DT_COMPLEX64, DT_STRING, DT_COMPLEX32}))
 .OP_END_FACTORY_REG(Add)
 */
+  // 操作符重载
   auto add_result = input1 + input2;
   /*
 Sub原型注释：
@@ -45,6 +46,7 @@ REG_OP(Sub)
   .OP_END_FACTORY_REG(Sub)
 
 */
+  // 操作符重载
   auto sub_result = input1 - input2;
   /*
 Mul原型注释：
@@ -61,6 +63,7 @@ REG_OP(Mul)
   .DATATYPE(T3, Promote({"T1", "T2"}))
   .OP_END_FACTORY_REG(Mul)
 */
+  // 操作符重载
   auto mul_result = input1 * input2;
   /*
 Div原型注释：

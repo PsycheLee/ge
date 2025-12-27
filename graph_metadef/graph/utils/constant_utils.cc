@@ -186,10 +186,13 @@ bool ConstantUtils::GetWeightFromFile(const OpDescPtr &op_desc, ConstGeTensorPtr
   (void)AttrUtils::GetInt(op_desc, ATTR_NAME_LENGTH, attr_length);
   const auto length = static_cast<size_t>(attr_length);
   if (file_path.empty()) {
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH, file_path);
+    const std::string *path_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_FILE_PATH);
+    if (path_ptr != nullptr) {
+      file_path = *path_ptr;
+    }
     if (file_path.empty()) {
-      GELOGW("Failed to get file constant weight path, node:%s", op_desc->GetName().c_str());
-      return false;
+    GELOGW("Failed to get file constant weight path, node:%s", op_desc->GetName().c_str());
+    return false;
     }
   }
   const size_t file_length = (length == 0U ? static_cast<size_t>(weight_size) : length);

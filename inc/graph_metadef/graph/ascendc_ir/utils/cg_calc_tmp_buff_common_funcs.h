@@ -11,6 +11,7 @@
 #define METADEF_CXX_CG_CALC_TMP_BUFF_COMMON_FUNCS_H
 
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 #include "graph/symbolizer/symbolic.h"
 
 inline std::vector<std::unique_ptr<ge::TmpBufDesc>> SameTmpBufSizeWithFirstInput(const ge::AscNode &node) {

@@ -418,7 +418,9 @@ TEST(GeneratorUT, TilingCodeGenImplPGO) {
   virtual double GetPerf(TilingData &tiling_data) { return 0.0; }
   virtual std::string GetScheduleName() { return ""; }
   virtual void TilingSummary(TilingData &tiling_data) = 0;
-  virtual bool ExecutePGOSolver(TilingData &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* autofuse_tiling_data, void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) { return false; }
+  virtual bool ExecutePGOSolver(TilingData &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* autofuse_tiling_data, void* stream, std::unordered_map<int64_t, uint64_t> &workspace_map, std::vector<uint32_t*> block_dim_vec={}) {
+    return false;
+  }
   virtual int32_t CalcScore(const TilingData &tiling_data) { return 0;}
   virtual void GetTilingData(TilingDataCopy &from_tiling, TilingData &to_tiling) {};
   virtual void SetTilingData(TilingData &from_tiling, TilingDataCopy &to_tiling) {};
@@ -449,7 +451,6 @@ namespace optiling {
 } // namespace optiling
 )rawliteral";
   EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
-
 }
 
 TEST(GeneratorUT, GenScheduleGroupTilingTailPGOSuccess) {
@@ -499,6 +500,110 @@ TEST(GeneratorUT, GenTilingPGOSuccess) {
   EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
 }
 
+TEST(GeneratorUT, GenGetScheduleResultPGOSuccess) {
+  TilingCodeGenConfig config;
+  config.tiling_data_type_name = "AutofuseTilingData";
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  TilingModelInfo tiling_model_info;
+  ModelInfo group0_info;
+  group0_info.schedule_group_ident.asc_graph_id = 0;
+  group0_info.schedule_group_ident.impl_graph_id = 0;
+  group0_info.schedule_group_ident.group_id = 0;
+  tiling_model_info.push_back(group0_info);
+  ModelInfo group1_info;
+  group1_info.schedule_group_ident.asc_graph_id = 0;
+  group1_info.schedule_group_ident.impl_graph_id = 0;
+  group1_info.schedule_group_ident.group_id = 1;
+  tiling_model_info.push_back(group1_info);
+
+  ScoreFuncs score_funcs;
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
+
+  std::map<size_t, std::pair<std::string, std::string>> graph_info;
+  graph_info[0] = std::make_pair("ScheduleResult0", "group0");
+  graph_info[1] = std::make_pair("ScheduleResult0", "group1");
+
+  std::map<std::string, std::set<std::string>> hardware_map;
+  hardware_map["group0"].insert("block_dim");
+  hardware_map["group1"].insert("block_dim");
+
+  genImpl.tiling_func_.Reset();
+  EXPECT_EQ(genImpl.GenPGOGetScheduleResult(0, 0, graph_info, hardware_map), ge::SUCCESS);
+
+  std::string expectCode = R"rawliteral(inline bool GetScheduleResult0PGO(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id,AutofuseTilingData &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim,void* stream, uint32_t workspaceSize, std::vector<uint32_t*> multi_group_block_dim_list = {}) {
+  std::vector<AutofuseTilingDataPerf> tiling_data_list_tmp{};
+  workspaceSize = 0;
+  std::unordered_map<int64_t, uint64_t> workspace_map_filter_use{};
+  tiling_data.set_graph0_tiling_key(0);
+  auto &group0_tiling_data = tiling_data.group0_tiling_data;
+  group0_tiling_data.set_block_dim(ori_block_dim);
+  auto result0 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group0_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list);
+  if (result0) {
+    bool has_solution = true;
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      auto &tiling_data = tiling_data_perf.tiling_data;
+      std::unordered_map<int64_t, uint64_t> workspace_map;
+      workspace_map.reserve(workspace_map_filter_use.size());
+      workspace_map.insert(workspace_map_filter_use.begin(), workspace_map_filter_use.end());
+      tiling_data.group1_tiling_data.set_block_dim(ori_block_dim);
+      has_solution = ScheduleResult0::GetTiling(tiling_data.group1_tiling_data, workspace_map, -1);
+      if (!has_solution) {
+        OP_LOGI(OP_NAME, "No solution for group0 at group1");
+        continue;
+      }
+      auto workspaceSizeTmp = GetWorkspaceSize(tiling_data);
+      if (workspaceSizeTmp > workspaceSize) {
+        workspaceSize = workspaceSizeTmp;
+      }
+    }
+    workspaceSize += 16 * 1024 * 1024;
+    PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      tiling_data_list.push_back(tiling_data_perf);
+      if (tiling_data_perf.best_perf < best_perf) {
+        tiling_data = tiling_data_perf.tiling_data;
+        best_perf = tiling_data_perf.best_perf;
+      }
+    }
+  }
+  auto &group1_tiling_data = tiling_data.group1_tiling_data;
+  group1_tiling_data.set_block_dim(ori_block_dim);
+  auto result1 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group1_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list);
+  if (result1) {
+    bool has_solution = true;
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      auto &tiling_data = tiling_data_perf.tiling_data;
+      std::unordered_map<int64_t, uint64_t> workspace_map;
+      workspace_map.reserve(workspace_map_filter_use.size());
+      workspace_map.insert(workspace_map_filter_use.begin(), workspace_map_filter_use.end());
+      auto workspaceSizeTmp = GetWorkspaceSize(tiling_data);
+      if (workspaceSizeTmp > workspaceSize) {
+        workspaceSize = workspaceSizeTmp;
+      }
+    }
+    workspaceSize += 16 * 1024 * 1024;
+    PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      tiling_data_list.push_back(tiling_data_perf);
+      if (tiling_data_perf.best_perf < best_perf) {
+        tiling_data = tiling_data_perf.tiling_data;
+        best_perf = tiling_data_perf.best_perf;
+      }
+    }
+  }
+  return true;
+}
+)rawliteral";
+  EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
+
+  EnableGroupParallels enable_group_parallels;
+  enable_group_parallels[0][0] = true;
+  genImpl.tiling_func_.Reset();
+  genImpl.enable_group_parallels_ = enable_group_parallels;
+  EXPECT_EQ(genImpl.GenPGOGetScheduleResult(0, 0, graph_info, hardware_map), ge::SUCCESS);
+  EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
 }
 
-
+}

@@ -22,7 +22,7 @@ ge::graphStatus GetStr(const std::tuple<const uint8_t*, const uint8_t*> &input, 
     return ge::GRAPH_PARAM_INVALID;
   }
   const size_t len = static_cast<size_t>(end - start);
-  str = std::string(start, start + len);
+  str = std::string(start, end);
   GELOGD("Parse str addr is %p, len is %zu, %s.", start, len, str.c_str());
   return ge::GRAPH_SUCCESS;
 }
@@ -48,7 +48,12 @@ ge::graphStatus ParseBinary(const std::tuple<const uint8_t*, const uint8_t*> &in
     GELOGE(ge::GRAPH_PARAM_INVALID, "Parse json failed, end is %p, start is %p!", end, start);
     return ge::GRAPH_PARAM_INVALID;
   }
-  binaryInfo.len = static_cast<uint32_t>(end - start);
+  const size_t len = static_cast<size_t>(end - start);
+  if (len > static_cast<size_t>(UINT32_MAX)) {
+    GELOGE(ge::GRAPH_PARAM_INVALID, "Parse json failed, binary len %zu is larger than uint32_max.", len);
+    return ge::GRAPH_PARAM_INVALID;
+  }
+  binaryInfo.len = static_cast<uint32_t>(len);
   binaryInfo.content = start;
   GELOGD("Parse binary info, addr is %p, len is %us.", binaryInfo.content, binaryInfo.len);
   return ge::GRAPH_SUCCESS;

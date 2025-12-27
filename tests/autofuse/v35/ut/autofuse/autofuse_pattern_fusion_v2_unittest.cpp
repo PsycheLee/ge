@@ -53,7 +53,6 @@ class PatternFusionBeforeAutoFuseV2UT : public testing::Test {
     }
     void TearDown() override {
        dlog_setlevel(0, 3, 0);
-       unsetenv("EXPERIMENTAL_LOWERING_CONCAT");
     }
     std::unique_ptr<es::Graph> es_graph_;
 };

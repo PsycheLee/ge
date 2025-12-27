@@ -922,6 +922,7 @@ PYBIND11_MODULE(flowfunc_wrapper, m) {
              return std::make_tuple(ret, exp_code, usr_context_id);
            })
       .def("__repr__", [](FlowFunc::MetaRunContext &self) {
+        (void)self;
         std::stringstream repr;
         repr << "MetaRunContext()";
         return repr.str();

@@ -15,10 +15,10 @@
 using namespace ge;
 using namespace ge::es;
 namespace {
-es::EsTensorHolder MakeBatchNormGraph(es::EsTensorHolder input, EsGraphBuilder &graph_builder) {
+es::EsTensorHolder MakeBatchNormGraph(es::EsTensorHolder input, es::EsTensorHolder variance, EsGraphBuilder &graph_builder) {
   auto scale = graph_builder.CreateVector(std::vector<int64_t>(3, 1));
   auto offset = graph_builder.CreateVector(std::vector<int64_t>(3, 0));
-  auto batchnorm = BatchNorm(input, scale, offset);      
+  auto batchnorm = BatchNorm(input, scale, offset, nullptr, variance);
   return batchnorm.y;  
 }
 }
@@ -33,7 +33,9 @@ std::unique_ptr<ge::Graph> MakeBatchNormGraphByEs() {
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeBatchNormGarph");
   // 2、创建输入节点
   auto input = graph_builder->CreateInput(0, "input", ge::DT_INT64, ge::FORMAT_ND, {2, 3});
-  auto result = MakeBatchNormGraph(input, *graph_builder);
+  // 可选输入
+  auto variance = graph_builder->CreateInput(1, "variance", ge::DT_INT64, ge::FORMAT_ND, {2, 3});
+  auto result = MakeBatchNormGraph(input, variance, *graph_builder);
   // 3、设置输出
   (void) graph_builder->SetOutput(result, 0);
   // 4、构建图

@@ -37,7 +37,7 @@ graphStatus ConvertStrToInt32(const std::string &str, int32_t &val) {
 }
 
 graphStatus ReportParamError(const std::string &param_name, const std::string &param_value_str, const std::string &reason) {
-  REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+  (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
                             std::vector<const char *>({param_name.c_str(), param_value_str.c_str(), reason.c_str()}));
   GELOGE(PARAM_INVALID, "Value %s for parameter %s is invalid. Reason: %s", param_name.c_str(), param_value_str.c_str(), reason.c_str());
   return PARAM_INVALID;
@@ -57,12 +57,12 @@ graphStatus CoreNumUtils::ParseAicoreNumFromOption(std::map<std::string, std::st
     return GRAPH_SUCCESS;
   }
   GELOGI("origin ge.aicoreNum in options, value: %s.", aicore_num_option_str.c_str());
-  size_t delimiter_pos = aicore_num_option_str.find('|');
-  std::string aicore_num_str = aicore_num_option_str.substr(0, delimiter_pos);
-  std::string vectorcore_num_str = aicore_num_option_str.substr(delimiter_pos + 1);
+  const auto delimiter_pos = aicore_num_option_str.find('|');
+  std::string aicore_num_str = aicore_num_option_str.substr(0U, delimiter_pos);
+  std::string vectorcore_num_str = aicore_num_option_str.substr(delimiter_pos + 1U);
 
   options[AICORE_NUM] = aicore_num_str;
-  options[kVectorcoreNum] = vectorcore_num_str;
+  options[kVectorCoreNum] = vectorcore_num_str;
   return GRAPH_SUCCESS;
 }
 
@@ -116,18 +116,18 @@ graphStatus CoreNumUtils::UpdatePlatformInfosWithOpDesc(const fe::PlatformInfo &
 
   std::string aicore_num_str;
   if (ge::AttrUtils::GetStr(op_desc, kAiCoreNumOp, aicore_num_str)) {
-    GELOGD("Attr: %s exists in op_desc, opName: %s", kAiCoreNumOp, op_desc->GetName().c_str());
+    GELOGD("Attr: %s exists in op_desc, opName: %s", kAiCoreNumOp.c_str(), op_desc->GetName().c_str());
     GE_ASSERT_SUCCESS(UpdateCoreCountWithOpDesc(
-        kAiCoreNumOp, aicore_num_str, platform_info.soc_info.ai_core_cnt, kAiCoreCntIni, res));
+        kAiCoreNumOp, aicore_num_str, static_cast<int32_t>(platform_info.soc_info.ai_core_cnt), kAiCoreCntIni, res));
     res[kCubeCoreCntIni] = res[kAiCoreCntIni];
     is_op_core_num_set = true;
   }
 
   std::string vector_core_num_str;
   if (ge::AttrUtils::GetStr(op_desc, kVectorCoreNumOp, vector_core_num_str)) {
-    GELOGD("Attr: %s exists in op_desc, opName: %s", kVectorCoreNumOp, op_desc->GetName().c_str());
+    GELOGD("Attr: %s exists in op_desc, opName: %s", kVectorCoreNumOp.c_str(), op_desc->GetName().c_str());
     GE_ASSERT_SUCCESS(UpdateCoreCountWithOpDesc(
-        kVectorCoreNumOp, vector_core_num_str, platform_info.soc_info.vector_core_cnt, kVectorCoreCntIni, res));
+        kVectorCoreNumOp, vector_core_num_str, static_cast<int32_t>(platform_info.soc_info.vector_core_cnt), kVectorCoreCntIni, res));
     is_op_core_num_set = true;
   }
 

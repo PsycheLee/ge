@@ -1423,7 +1423,9 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
       const bool is_shared_mem =
           (GetVarMallocSize(var_mgr->tensor_desc, variable_size) == SUCCESS) && (it == mem_statistic.dev_addrs.cend());
       if (is_shared_mem) {
-        mem_statistic.shared_size += static_cast<uint64_t>(variable_size);
+        const uint64_t add_size = static_cast<uint64_t>(variable_size);
+        GE_ASSERT_TRUE(mem_statistic.shared_size <= (UINT64_MAX - add_size), "Var shared_size overflow.");
+        mem_statistic.shared_size += add_size;
       }
     }
 
@@ -1463,10 +1465,15 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
     (void)graph_var_mem_statistic_[graph_name].dev_addrs.emplace(var_dev_addr);
   }
 
-  uint8_t *var_dev_addr_tmp = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(var_dev_addr) + inner_offset_tmp + kSessionMemAlignSize));
+  const uint64_t addr_val = PtrToValue(var_dev_addr);
+  GE_ASSERT_TRUE(addr_val <= (UINT64_MAX - inner_offset_tmp), "var_dev_addr_tmp overflow.");
+  const uint64_t temp_addr = addr_val + inner_offset_tmp;
+  GE_ASSERT_TRUE(temp_addr <= (UINT64_MAX - kSessionMemAlignSize), "var_dev_addr_tmp overflow.");
+  uint8_t *var_dev_addr_tmp = PtrToPtr<void, uint8_t>(ValueToPtr(temp_addr + kSessionMemAlignSize));
+
   GE_ASSERT_SUCCESS(InitVarIfHasInitValue(var_mgr, reinterpret_cast<void*>(var_dev_addr_tmp)));
   GELOGI("[Variable][Addr] Malloc var addr success.");
-  return PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(var_dev_addr) + inner_offset_tmp + kSessionMemAlignSize));
+  return var_dev_addr_tmp;
 }
 
 void VarManager::LogGraphVarMemInfo() const {

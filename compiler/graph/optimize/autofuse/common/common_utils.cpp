@@ -751,27 +751,27 @@ ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num) {
 
 ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data) {
   if (node->GetType() == kMatMul) {
-    GET_MATMUL_ATTRS(MatMul, mm_attr_data);
+    GET_MATMUL_ATTRS(node, MatMul, mm_attr_data);
   } else if (node->GetType() == kMatMulBias) {
-    GET_MATMUL_ATTRS(MatMulBias, mm_attr_data);
+    GET_MATMUL_ATTRS(node, MatMulBias, mm_attr_data);
     mm_attr_data.is_bias = true;
   } else if (node->GetType() == kMatMulOffset) {
-    GET_MATMUL_ATTRS(MatMulOffset, mm_attr_data);
+    GET_MATMUL_ATTRS(node, MatMulOffset, mm_attr_data);
   } else if (node->GetType() == kMatMulOffsetBias) {
-    GET_MATMUL_ATTRS(MatMulOffsetBias, mm_attr_data);
+    GET_MATMUL_ATTRS(node, MatMulOffsetBias, mm_attr_data);
     mm_attr_data.is_bias = true;
   } else if (node->GetType() == kBatchMatMul) {
-    GET_BATCH_MATMUL_ATTRS(BatchMatMul, mm_attr_data);
+    GET_BATCH_MATMUL_ATTRS(node, BatchMatMul, mm_attr_data);
     mm_attr_data.is_batch = true;
   } else if (node->GetType() == kBatchMatMulBias) {
-    GET_BATCH_MATMUL_ATTRS(BatchMatMulBias, mm_attr_data);
+    GET_BATCH_MATMUL_ATTRS(node, BatchMatMulBias, mm_attr_data);
     mm_attr_data.is_batch = true;
     mm_attr_data.is_bias = true;
   } else if (node->GetType() == kBatchMatMulOffset) {
-    GET_BATCH_MATMUL_ATTRS(BatchMatMulOffset, mm_attr_data);
+    GET_BATCH_MATMUL_ATTRS(node, BatchMatMulOffset, mm_attr_data);
     mm_attr_data.is_batch = true;
   } else if (node->GetType() == kBatchMatMulOffsetBias) {
-    GET_BATCH_MATMUL_ATTRS(BatchMatMulOffsetBias, mm_attr_data);
+    GET_BATCH_MATMUL_ATTRS(node, BatchMatMulOffsetBias, mm_attr_data);
     mm_attr_data.is_batch = true;
     mm_attr_data.is_bias = true;
   } else {

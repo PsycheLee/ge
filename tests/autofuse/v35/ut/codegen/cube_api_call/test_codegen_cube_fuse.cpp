@@ -421,14 +421,12 @@ class CubeFuseTest : public ::testing::Test {
 protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    setenv("AUTOFUSE_DISABLE_VF", "1", 1);
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<ge::RuntimeStubV2>();
     ge::RuntimeStub::SetInstance(stub_v2);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    setenv("AUTOFUSE_DISABLE_VF", "1", 0);
     ge::RuntimeStub::Reset();
   }
 };

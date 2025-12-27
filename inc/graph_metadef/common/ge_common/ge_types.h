@@ -58,11 +58,16 @@ enum OpEngineType {
   ENGINE_AIVECTOR = 4  // not support
 };
 
-enum InputAippType { DATA_WITHOUT_AIPP = 0, DATA_WITH_STATIC_AIPP, DATA_WITH_DYNAMIC_AIPP, DYNAMIC_AIPP_NODE };
+enum InputAippType : int32_t {
+  DATA_WITHOUT_AIPP = 0,
+  DATA_WITH_STATIC_AIPP,
+  DATA_WITH_DYNAMIC_AIPP,
+  DYNAMIC_AIPP_NODE
+};
 
-enum class OfflineModelFormat { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
+enum class OfflineModelFormat : int32_t { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
 
-const char_t *const GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
+constexpr const char_t *GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
 const char_t *const GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";
 
 // profiling data

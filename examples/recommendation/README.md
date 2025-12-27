@@ -12,15 +12,13 @@
 │   ├──model_inference.h                 // 模型推理头文件
 │   ├──recomand_random_input.cpp         // 推理客户端，构造随机数据，调用模型推理
 ├── CMakeLists.txt                       // 编译脚本
-├── data                                 // 模型存放目录，需创建         
-|   ├──DCN_v2.pb                         // 推荐网络模型文件
 ```
 
 ## 环境要求
 
 - 操作系统及架构：CentOS x86系统、CentOS aarch64系统、Euleros x86系统、Euleros aarch64系统
 - 编译器：gcc7及以上
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/cann)
+- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
 
 ## 实现步骤
 1. 图构建：使用aclgrphParseTensorFlow解析模型文件，构建GE计算图。
@@ -55,8 +53,17 @@
    ```shell
    ./recomand_exec
    ```
-5. 测试开启4个多实例、开启批量H2D、[控核](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/API/ascendgraphapi/atlasgeapi_07_0150.html)时的网络推理性能，其中[aiCoreNum](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/API/ascendgraphapi/atlasgeapi_07_0150.html)可根据实际硬件信息调整。
+5. 测试开启4个多实例、开启批量H2D、控核时的网络推理性能，其中aiCoreNum参考[GE图引擎接口 -> 数据类型 -> options参数说明](https://www.hiascend.com/document/redirect/CannCommunityAscendGraphApi)按照实际硬件信息调整。
    ```shell
    ./recomand_exec --multiInstanceNum=4 --enableBatchH2D=true --aiCoreNum="16|16"
    ```
+## 性能差异对比
+在Ascend 910C平台测试不同配置下的吞吐量（TPS）与时延（ms）表现：
 
+| 配置方案                    | 吞吐 / 时延               |
+ | --------------------------- |-----------------------|
+| 单实例                      | 745,55 TPS / 1.471ms  |
+| 单实例 + 批量H2D             | 131,191 TPS / 0.792ms |
+| 多实例（4）                  | 155,104 TPS / 2.089ms |
+| 多实例（4）+ 控核（16\|16）    | 185,415 TPS / 1.797ms |
+| 多实例（4）+ 控核（16\|16）+ 批量H2D | 251,877 TPS / 1.285ms |

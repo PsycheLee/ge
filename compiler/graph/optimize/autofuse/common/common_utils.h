@@ -58,7 +58,7 @@ namespace ascgen_utils {
     std::string k;
   };
 
-#define GET_MATMUL_ATTRS(AttrType, AttrData) \
+#define GET_MATMUL_ATTRS(Node, AttrType, AttrData) \
     auto mm_attr = node->attr.ir_attr->DownCastTo<ge::ascir_op::AttrType::Asc##AttrType##IrAttrDef>(); \
     GE_ASSERT_NOTNULL(mm_attr); \
     GE_ASSERT_SUCCESS(mm_attr->GetHas_relu(AttrData.has_relu)); \
@@ -67,7 +67,7 @@ namespace ascgen_utils {
     GE_ASSERT_SUCCESS(mm_attr->GetTranspose_x1(AttrData.transpose_x1)); \
     GE_ASSERT_SUCCESS(mm_attr->GetTranspose_x2(AttrData.transpose_x2));
 
-#define GET_BATCH_MATMUL_ATTRS(AttrType, AttrData) \
+#define GET_BATCH_MATMUL_ATTRS(Node, AttrType, AttrData) \
     auto mm_attr = node->attr.ir_attr->DownCastTo<ge::ascir_op::AttrType::Asc##AttrType##IrAttrDef>(); \
     GE_ASSERT_NOTNULL(mm_attr); \
     GE_ASSERT_SUCCESS(mm_attr->GetHas_relu(AttrData.has_relu)); \
@@ -186,8 +186,8 @@ namespace ascgen_utils {
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
   bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
-  bool IsCubeGroupType(const ascir::ScheduleGroup &sche_group);
-  bool IsSatetyResultType(const ascir::ScheduledResult &sche_result);
+  bool IsCubeGroupType(const ascir::ScheduleGroup &sched_group);
+  bool IsSatetyResultType(const ascir::ScheduledResult &sched_result);
   ge::Status GetMutmulOutputTypeSize(const ascir::NodeView &node, uint32_t &length);
   ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num);
   ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result);

@@ -3701,7 +3701,7 @@ bool GraphManager::GetCompiledFlag(uint32_t graph_id) const {
   return graph_node == nullptr ? false : graph_node->GetCompiledFlag();
 }
 
-void GraphManager::SetCompiledFlag(uint32_t graph_id, bool flag) {
+void GraphManager::SetCompiledFlag(uint32_t graph_id, bool flag) const {
   GraphNodePtr graph_node = nullptr;
   (void)GetGraphNode(graph_id, graph_node);
   if (graph_node != nullptr) {

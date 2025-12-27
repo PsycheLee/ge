@@ -4873,7 +4873,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
 // 兼容用户，待原环境变量删除后，删除
 TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph_With_old_env) {
   InitGeLib();
-  setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4895,7 +4894,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph_With_old_env) {
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
 
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
 }

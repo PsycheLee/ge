@@ -13,8 +13,8 @@
 
 #include "ascir.h"
 #include "ascgen_log.h"
+#include "ascir_ops.h"
 #include "task_generator/schedule_case_generator.h"
-#include "ascir_ops_utils.h"
 
 namespace optimize {
 

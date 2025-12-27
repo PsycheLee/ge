@@ -14,7 +14,6 @@ class TestBackendConcatE2e : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    unsetenv("AUTOFUSE_ENABLE_VF");
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<ge::RuntimeStubV2>();
     ge::RuntimeStub::SetInstance(stub_v2);

@@ -108,11 +108,12 @@ bg::ValueHolderPtr BuildAtomCompileInfo(const ge::NodePtr &node, const std::stri
                                         LoweringGlobalData &global_data) {
   const auto op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(op_desc);
-  std::string op_compile_info_json;
-  if (!ge::AttrUtils::GetStr(op_desc, json_key, op_compile_info_json)) {
+  const std::string *json_ptr = ge::AttrUtils::GetStr(op_desc, json_key);
+  if (json_ptr == nullptr) {
     GELOGE(ge::FAILED, "Op[%s] does not have attr[%s].", op_desc->GetName().c_str(), json_key.c_str());
     return nullptr;
   }
+  std::string op_compile_info_json = *json_ptr;
   if (AssembleCompileInfoJson(op_desc, op_compile_info_json) != ge::SUCCESS) {
     GELOGE(ge::FAILED, "Failed to assemble compile info json for op[%s, %s].", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
