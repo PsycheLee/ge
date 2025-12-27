@@ -1,12 +1,12 @@
 /**
-* @file acl_op_executor_impl.h
-*
-* Copyright (c) Huawei Technologies Co., Ltd. 2019-2025. All rights reserved.
-*
-* This program is distributed in the hope that it will be useful,
-* but WITHOUT ANY WARRANTY; without even the implied warranty of
-* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-*/
+ * @file acl_op_executor_impl.h
+ *
+ * Copyright (c) Huawei Technologies Co., Ltd. 2019-2025. All rights reserved.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
 
 #include "acl_base.h"
 #include "acl_rt.h"

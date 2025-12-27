@@ -485,7 +485,7 @@ static bool GetInputData(const aclDataBuffer *const dataBuffer, const aclDataTyp
         case ACL_FLOAT16:
             for (size_t i = 0U; i < (dataBuffer->length / sizeof(aclFloat16)); ++i) {
                 inputFloatData.push_back(
-                    Fp16ToFloat(*(reinterpret_cast<const aclFloat16 *>(dataBuffer->data) + i)));
+                    Fp16ToFloat(*(static_cast<const aclFloat16 *>(dataBuffer->data) + i)));
             }
             break;
         case ACL_INT8:

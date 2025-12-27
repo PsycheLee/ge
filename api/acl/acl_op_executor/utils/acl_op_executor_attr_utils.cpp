@@ -280,7 +280,7 @@ template<typename T1, typename T2>
 void SetInputValue(const aclDataBuffer *const dataBuffer, std::vector<T1> &inputData)
 {
     for (size_t i = 0U; i < (dataBuffer->length / sizeof(T2)); ++i) {
-        inputData.push_back(static_cast<T1>(*(reinterpret_cast<const T2 *>(dataBuffer->data) + i)));
+        inputData.push_back(static_cast<T1>(*(static_cast<const T2 *>(dataBuffer->data) + i)));
     }
     return;
 }
@@ -484,7 +484,7 @@ static bool GetInputData(const aclDataBuffer *const dataBuffer, const aclDataTyp
         case ACL_FLOAT16:
             for (size_t i = 0U; i < (dataBuffer->length / sizeof(aclFloat16)); ++i) {
                 inputFloatData.push_back(
-                    Fp16ToFloat(*(reinterpret_cast<const aclFloat16 *>(dataBuffer->data) + i)));
+                    Fp16ToFloat(*(static_cast<const aclFloat16 *>(dataBuffer->data) + i)));
             }
             break;
         case ACL_INT8:
@@ -572,7 +572,7 @@ static bool CheckGeTensorValue(const std::map<AttrRangeType, ge::GeAttrValue> &v
     }
     const auto geTensor = const_cast<ge::GeAttrValue *>(&(it->second))->MutableGet<ge::GeTensor>();
     if (geTensor != nullptr) {
-        void *const geDataPtr = reinterpret_cast<void *>(geTensor->MutableData().data());
+        void *const geDataPtr = static_cast<void *>(geTensor->MutableData().data());
         const size_t dataSize = geTensor->MutableData().size();
         auto *const inputDataPtr = dataBuffer->data;
         if ((dataSize >= dataBuffer->length) && (memcmp(geDataPtr, inputDataPtr, dataBuffer->length) == 0)) {
@@ -614,8 +614,8 @@ static bool IsSameValue(const std::map<AttrRangeType, ge::GeAttrValue> &value1,
         const auto geTensor1 = const_cast<ge::GeAttrValue *>(&(it1->second))->MutableGet<ge::GeTensor>();
         const auto geTensor2 = const_cast<ge::GeAttrValue *>(&(it2->second))->MutableGet<ge::GeTensor>();
         if ((geTensor1 != nullptr) && (geTensor2 != nullptr)) {
-            void *const geDataPtr1 = reinterpret_cast<void *>(geTensor1->MutableData().data());
-            void *const geDataPtr2 = reinterpret_cast<void *>(geTensor2->MutableData().data());
+            void *const geDataPtr1 = static_cast<void *>(geTensor1->MutableData().data());
+            void *const geDataPtr2 = static_cast<void *>(geTensor2->MutableData().data());
             const size_t dataSize1 = geTensor1->MutableData().size();
             const size_t dataSize2 = geTensor2->MutableData().size();
             if ((dataSize1 == dataSize2) && (memcmp(geDataPtr1, geDataPtr2, dataSize1) == 0)) {
@@ -730,7 +730,7 @@ static bool ConstToAttr(const vector<aclTensorDesc> &tensorDesc,
                 return false;
             }
             std::string constBufStr;
-            (void)constBufStr.assign(reinterpret_cast<const char_t *>(desc.constDataBuf.get()), desc.constDataLen);
+            (void)constBufStr.assign(static_cast<const char_t *>(desc.constDataBuf.get()), desc.constDataLen);
             constStr.emplace_back(constBufStr);
         }
     }
@@ -773,7 +773,7 @@ static bool ConstToAttr(const int32_t tensorNum,
                 return false;
             }
             std::string constBufStr =
-                std::string(reinterpret_cast<const char_t *>(desc->constDataBuf.get()), desc->constDataLen);
+                std::string(static_cast<const char_t *>(desc->constDataBuf.get()), desc->constDataLen);
             constStr.emplace_back(constBufStr);
         }
     }
