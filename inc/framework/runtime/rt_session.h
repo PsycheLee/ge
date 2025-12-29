@@ -57,6 +57,8 @@ class RtSession {
     external_var_size = external_var_size_;
   }
 
+  void DestroyResources();
+
  private:
   uint64_t session_id_;
   RtVarManager *var_manager_{nullptr};
