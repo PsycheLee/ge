@@ -821,7 +821,6 @@ class ModelDeployerMock2 : public ModelDeployer {
     return SUCCESS;
   }
 
-
   Status Undeploy(uint32_t model_id) override {
     return SUCCESS;
   }
