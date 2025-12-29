@@ -612,23 +612,17 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
   }
   // do symbol tiling
   if (NeedSymbolTiling(node)) {
-    GELOGD("Node %s type %s only support symbol tiling. Try turns to tiling on symbol.",
-           node->GetNamePtr(), node->GetTypePtr());
+    GELOGD("Node %s type %s only support symbol tiling. Try turns to tiling on symbol.", node->GetNamePtr(),
+           node->GetTypePtr());
     auto inputs_holders = BuildCommonSymbolTilingInputs(node, lower_inputs, input_shapes);
     GE_ASSERT_TRUE(!inputs_holders.empty());
-    if (TilingCacheUtils::IsTilingCacheEnabled()) {
-      auto get_tiling_cache_key_holder = BuildSymbolTilingCacheKey(input_shapes, node, lower_inputs);
-      GE_ASSERT_NOTNULL(get_tiling_cache_key_holder);
-      inputs_holders.emplace_back(get_tiling_cache_key_holder);
-      GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
-          node, lower_inputs, 0U, "BuildSymbolTilingCacheKey", inputs_holders));
-      GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, inputs_holders));
-      return bg::ValueHolder::CreateDataOutput("CacheableTiling", inputs_holders, tiling_output_num);
-    } else {
-      GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, inputs_holders));
-      GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, inputs_holders));
-      return ValueHolder::CreateDataOutput("Tiling", inputs_holders, tiling_output_num);
-    }
+    auto get_tiling_cache_key_holder = BuildSymbolTilingCacheKey(input_shapes, node, lower_inputs);
+    GE_ASSERT_NOTNULL(get_tiling_cache_key_holder);
+    inputs_holders.emplace_back(get_tiling_cache_key_holder);
+    GE_ASSERT_SUCCESS(
+        BuildCacheableTilingFwkDataInputs(node, lower_inputs, 0U, "BuildSymbolTilingCacheKey", inputs_holders));
+    GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, inputs_holders));
+    return bg::ValueHolder::CreateDataOutput("CacheableTiling", inputs_holders, tiling_output_num);
   }
   GE_ASSERT_NOTNULL(node);
   GE_ASSERT_NOTNULL(node->GetOpDesc());
