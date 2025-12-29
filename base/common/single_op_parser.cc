@@ -145,11 +145,11 @@ bool CheckFileNameIsValid(const std::string &file_name) {
 
 std::string GenerateFileName(const SingleOpDesc &single_op_desc, const int32_t index) {
   std::string file_name = single_op_desc.name;
+  if (file_name.length() > kMaxFileNameLen) {
+    GELOGW("[GenerateFileName]Trim file name for it is too long, origin file name = %s", file_name.c_str());
+    file_name = file_name.substr(0, kMaxFileNameLen);
+  }
   if (CheckFileNameIsValid(file_name)) {
-    if (file_name.length() > kMaxFileNameLen) {
-      GELOGW("[GenerateFileName]Trim file name for it is too long, origin file name = %s", file_name.c_str());
-      file_name = file_name.substr(0, kMaxFileNameLen);
-    }
     file_name += kFileSuffix;
     GELOGI("Output om file name is from name field in json file, which is: %s", file_name.c_str());
     return file_name;
