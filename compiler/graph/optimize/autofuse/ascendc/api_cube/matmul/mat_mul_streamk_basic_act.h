@@ -14,12 +14,12 @@
  */
 #ifndef MAT_MUL_STREAMK_BASIC_ACT_H
 #define MAT_MUL_STREAMK_BASIC_ACT_H
-#include "cmct/block/block_scheduler_policy.h"
-#include "cmct/block/block_scheduler_utils.h"
-#include "cmct/block/block_mmad_builder.h"
-#include "cmct/kernel/kernel_matmul_streamk.h"
-using namespace Cmct;
-using namespace Cmct::Gemm;
+#include "include/matmul/block/block_scheduler_policy.h"
+#include "include/matmul/block/block_scheduler_utils.h"
+#include "include/matmul/block/block_mmad_builder.h"
+#include "include/matmul/kernel/kernel_matmul_streamk.h"
+using namespace Act;
+using namespace Act::Gemm;
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class A_LAYOUT, class B_LAYOUT, class C_LAYOUT,
           MatMulL0C2Out MATMUL_L0C2OUT, bool ENABLE_RELU = false>
 __aicore__ inline void MatMulStreamKActKernel(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM,

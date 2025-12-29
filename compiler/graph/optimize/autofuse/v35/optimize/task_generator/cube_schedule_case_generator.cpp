@@ -307,7 +307,6 @@ Status CubeFusionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph, std
             // load->dst
             GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(out_anchor->GetIdx()),
                                                       cube_node->GetInAnchor(peer_in_anchor->GetIdx())));
-            break; // 这里加的break可能会导致add两个输入都来自cube时切图只切了一半
           }
         }
       }
@@ -449,18 +448,6 @@ Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplG
   return ge::GRAPH_SUCCESS;
 }
 
-void MoveCubeGraphsToEnd(std::vector<::ascir::ImplGraph> &grouped_graphs) {
-  (void)std::stable_partition(
-    grouped_graphs.begin(),
-    grouped_graphs.end(),
-    [](const ::ascir::ImplGraph& graph) {
-        // 返回true表示保留在前面，false表示移动到后面
-        return !ScheduleUtils::HasComputeType(graph, ge::ComputeType::kComputeCube);
-    }
-  );
-  // it现在指向第一个Cube类型元素的位置
-}
-
 Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                               const OptimizerOptions &options) {
   (void)options;
@@ -486,7 +473,6 @@ Status CubeFusionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_graph, 
                       node_order_), "Failed to partition graph");
     if (task.grouped_graphs.size() > 1U) {
       task.cube_type = ascir::CubeTemplateType::kCommon;
-      MoveCubeGraphsToEnd(task.grouped_graphs);
       for (auto grouped_graph : task.grouped_graphs) {
         if (ScheduleUtils::HasComputeType(grouped_graph, ge::ComputeType::kComputeCube)) {
           GE_CHK_STATUS_RET(UpdateHintGraphAttr(grouped_graph), "UpdateHintGraphAttr failed");

@@ -108,10 +108,8 @@ def _build_options(temp_build_dir, impl_mode):
     options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc"))
     options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "include"))
     options.append("-I" + os.path.join(tikcpp_path, "..", "asc", "include", "tiling"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                       "ascendc", "common"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                       "ascendc", "common", "cmct"))
+    options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "act"))
+    options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "act", "include"))
     options.append("-I" + os.path.join(temp_build_dir))
     if impl_mode == "high_performance":
         options.append("-DHIGH_PERFORMANCE=1")
@@ -207,7 +205,7 @@ def ascbc_kernel_compile(
 
     if tiling_key > -1:
         if is_cube:
-            extend_option["customized_tiling_key_list"] = [str(tiling_key)]
+            op_context.get_context().add_addition("tiling_key", [str(tiling_key)])
             compile_op(src, origin_func_name, op_info, _options_, code_channel, '{}', extend_option)
         else:
             compile_op_with_customized_config(src, origin_func_name, op_info, _options_, code_channel, '{}',

@@ -267,11 +267,6 @@ def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None
                                     ctypes.c_int(int(get_soc_spec('ub_size'))))
 
     const_tiling_data = result.decode('utf-8')
-    if hasattr(lib, 'GetCVUBFusionStageSizeName'):
-        stage_size_name = get_cv_ub_fusion_stage_size_name(kernel_name=kernel_name, temp_dir=temp_dir,
-                                                            graph_name=graph_name)
-        const_tiling_data = const_tiling_data + f"\n#define STAGE_SIZE_NAME " + stage_size_name + "\n"
-
     tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
     tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
     # 备份原tilingdata文件
@@ -312,30 +307,10 @@ def static_shape_cv_compile(kernel_name, temp_dir, graph_name):
     lib = ctypes.CDLL(host_so)
     CommonUtility.print_compile_log("", f"static shape cv compile", AscendCLogLevel.LOG_INFO)
     ascendc_clean(temp_dir)
-    result = -1
-    if hasattr(lib, 'GenCVFusionTilingKey'):
-        result = lib.GenCVFusionTilingKey(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
-                                        ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
-                                        ctypes.c_int(int(get_soc_spec('ub_size'))))
+    result = lib.GenCVFusionTilingKey(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
+                                      ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
+                                      ctypes.c_int(int(get_soc_spec('ub_size'))))
     return result
-
-
-def get_cv_ub_fusion_stage_size_name(kernel_name, temp_dir, graph_name):
-    host_build_dir = os.path.join(temp_dir, "host")
-    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
-    pgo_config_path = os.path.abspath(
-        os.path.join(temp_dir, "..", "..", "pgo", f"{graph_name}_config.txt")
-    )
-
-    import ctypes
-    lib = ctypes.CDLL(host_so)
-    CommonUtility.print_compile_log("", f"get cv ub fusion stage size", AscendCLogLevel.LOG_INFO)
-    ascendc_clean(temp_dir)
-    lib.GetCVUBFusionStageSizeName.argtypes = []
-    lib.GetCVUBFusionStageSizeName.restype = ctypes.c_char_p
-    result = lib.GetCVUBFusionStageSizeName()
-    stage_size_name = result.decode('utf-8')
-    return stage_size_name
 
 
 def is_static_compile(params, tiling_func_srcs):
@@ -783,7 +758,6 @@ struct BatchMatMulV3TilingData {
     uint32_t cBatchDim3 = 1;
     uint32_t iterBatch = 1;
     uint32_t batchOutNum = 1;
-    uint32_t batchSplitFactor = 1;
 };
 #pragma pack(pop)
 
@@ -809,10 +783,8 @@ struct MatMulV3BasicTilingData {
     uint8_t isHf32 = 0;
     uint8_t l1BufferNum = 0;
     uint8_t l0cDB = 1; // 默认不开db为1
-    uint8_t ubDB = 1; // ub默认不开db为1
-    L2CacheMode l2CacheDisable = L2CacheMode::L2_CACHE_DEFAULT; // L2Cache默认使能
-    uint32_t sliceM;  // 非连续场景m轴
-    uint32_t srcNdStride; // 非连续场景m轴stride
+    uint8_t ubDB = 1; //ub默认不开db为1
+    L2CacheMode l2CacheDisable = L2CacheMode::L2_CACHE_DEFAULT;
 };
 #pragma pack(pop)
 
@@ -836,22 +808,6 @@ struct BatchMatMulV3IterBatchBasicTilingData {
     uint32_t baseM = 16;
     uint32_t baseN = 16;
     uint32_t baseK = 16;
-    uint32_t innerBatch = 0; // 非连续场景B2内轴
-};
-#pragma pack(pop)
-
-#pragma pack(push, 8)
-struct BatchMatMulV3MergeBatchBasicTilingData {
-    uint32_t m = 1;
-    uint32_t n = 1;
-    uint32_t k = 1;
-    uint32_t b = 1;
-    uint32_t batchAL1 = 1;
-    uint32_t batchBL1 = 1;
-    uint32_t batchL0 = 1;
-    uint32_t kL1 = 1;
-    uint32_t baseK = 16;
-    uint32_t isHf32 = 0;
 };
 #pragma pack(pop)
 
@@ -886,34 +842,16 @@ struct MatMulV3KEqZeroBasicTilingData {
         file.write(class_body)
 
 
-def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
-    cube_output_type_size, is_batch = cube_info[:2]
+def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_output_type_size):
     generate_matmul_tiling(temp_dir)
-    if is_batch:
-        host_tiling_data = """
-#include "matmul_tiling_data.h"
-GET_TILING_DATA_WITH_STRUCT(BatchMatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);
-"""
-        class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
-        class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
-        class_body += f"const int32_t basen_align = (tmpTilingData.matMulTilingData.baseN + ub_align_value - 1) " \
-                      f"/ ub_align_value * ub_align_value;\n"
-        class_body += f"const int32_t basen_basem_align = (tmpTilingData.matMulTilingData.baseM * basen_align) / 2 " \
-                      f"+ basen_align;\n"
-        class_body += f"int32_t get_g_basen_basem_align();\n"
-        class_body += f"void set_g_basen_basem_align(int32_t value);\n"
-    else:
-        host_tiling_data = """
+    host_tiling_data = """
 #include "matmul_tiling_data.h"
 GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);
-"""
-        class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
-        class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
-        class_body += f"const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) " \
-                      f"/ ub_align_value * ub_align_value;\n"
-        class_body += f"const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align) / 2 + basen_align;\n"
-        class_body += f"int32_t get_g_basen_basem_align();\n"
-        class_body += f"void set_g_basen_basem_align(int32_t value);\n"
+    """
+    class_body = f"const int32_t ub_align_value = 32 / {cube_output_type_size};\n"
+    class_body += f"const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) " \
+                  f"/ ub_align_value * ub_align_value;\n"
+    class_body += f"const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align) / 2 + basen_align;\n"
     tiling_data = os.path.join(temp_dir, "host", "autofuse_cube_tiling_data.h")
     with open(tiling_data, "w") as file:
         host_tiling = tiling_info.file_content
@@ -930,10 +868,6 @@ GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM)
         tiling_info.file_content += "\n#define CV_SAFETY_FUSION 1\n"
     else:
         tiling_info.file_content += "\n#define CV_UB_FUSION 1\n"
-        if (tiling_key == 0):
-            tiling_info.file_content += "\n#define CV_UB_NO_DB 1\n"
-        else: # tiling_key 为1表示UB复用循环模板
-            tiling_info.file_content += "\n#define CV_UB_DB 1\n"
     tiling_info.file_content += device_tiling_data
     tiling_data = os.path.join(temp_dir, "device", "autofuse_cube_tiling_data.h")
     with open(tiling_data, "w") as file:
@@ -984,8 +918,7 @@ def ascbc_cube_kernel_tiling_pro(
     compile_info = context.get_compile_info()
     tiling_config = {"name" : "ascendc_op_para_size", "dtype" : "int", "value" : 2 * 1024 * 1024}
     attrs.append(tiling_config)
-    is_batch = cube_attributes.get("is_batch", False)
-    if is_batch:
+    if cube_attributes.get("is_batch", False):
         run_info = do_op_tiling("BatchMatMulV3", compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
         tiling_info.tiling_data = run_info["tiling_data"]
         tiling_info.tiling_key = run_info['tiling_key']
@@ -1003,8 +936,7 @@ def ascbc_cube_kernel_tiling_pro(
     logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
         tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
     cube_output_type_size = cube_attributes.get("type_size", 4)
-    cube_info = [cube_output_type_size, is_batch]
-    create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
+    create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_output_type_size)
 
 
 def asc_graph_compile_post(

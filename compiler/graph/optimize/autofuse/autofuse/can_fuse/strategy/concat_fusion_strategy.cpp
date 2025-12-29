@@ -21,7 +21,7 @@ namespace ge {
 namespace {
 constexpr int32_t kConcatAlgTranspose = 0;
 }  // namespace
-using namespace autofuse;
+using namespace autofuse;;
 bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr1);

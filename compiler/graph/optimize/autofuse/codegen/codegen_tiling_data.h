@@ -11,7 +11,6 @@ class TilingData {
  public:
   explicit TilingData(const std::string &kernel, const std::string &name_class = "TilingData");
   std::string Generate(const ascir::FusedScheduledResult& fused_schedule_result);
-  std::string GenCVConstTilingData(const std::string &tiling_data_struct_name, bool is_inductor_scene);
   std::string GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result, bool is_inductor_scene = true);
   static void GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids);
   static void GetTmpBufName(const ge::AscGraph& graph, std::set<std::string>& tmp_tbuf_names);

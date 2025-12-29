@@ -98,7 +98,7 @@ inline Status OptimizedFallbackPro(AscGraph &asc_graph, [[maybe_unused]] const N
   for (const auto &node : asc_graph.GetAllNodes()) {
     // 1、前面不需要插broadcast的节点类型
     if (node->GetType() == kDataType || node->GetType() == kScalarType || node->GetType() == kLoadType ||
-        node->GetType() == kGatherType || node->GetType() == kOutputType || AutofuseUtils::IsCubeNodeType(node)) {
+        node->GetType() == kGatherType || node->GetType() == kOutputType || BackendUtils::IsCubeNodeType(node)) {
       continue;
     }
     // 2、找到前序节点repeat是1，当前节点repeat不是1的节点（依赖前面broadcast删除；依赖canfuse融合前的补轴）

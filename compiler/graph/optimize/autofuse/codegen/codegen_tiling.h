@@ -159,7 +159,6 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                          const std::string &tiling_data_name) const;
     std::string GenGetTilingKeyForStatic() const;
     std::string GenGetTilingKeyKernelTypeForStatic(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
-    std::string GenCVTilingFunc() const;
     std::map<std::string, std::string> GenerateCVFusion(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                                         const std::map<std::string, std::string> &shape_info,
                                                         const std::string &pgo_dir, const std::string &core_num) const;

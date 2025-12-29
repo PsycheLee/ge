@@ -806,7 +806,7 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
       }
       if (ax->type == ascir::Axis::kAxisTypeTileInner) {
         GELOGI("Add tile inner axis(%s) symbol align for graph(%s)", ax->name.c_str(), graph.GetName().c_str());
-        ax->align = ge::Symbol("get_g_basen_basem_align()");
+        ax->align = ge::Symbol("basen_basem_align");
       }
     }
   };
