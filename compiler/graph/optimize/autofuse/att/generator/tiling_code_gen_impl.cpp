@@ -368,7 +368,7 @@ struct ScoreTilingCase {
     for (const auto &tiling: s.second) {
       OP_LOGD(OP_NAME, "Calculating the tiling data for tilingCaseId %s%d of score[%d]", tiling.sub_case_tag,
               tiling.tiling_case_id, s.first);
-      ret = (FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data)";
+      ret |= (FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data)";
 
    std::string part2 = R"(, tiling.tiling_case_id, tiling.sub_case_tag[0] != 0 , sub_case_flag) || ret);
       OP_LOGD(OP_NAME, "Finish calculating the tiling data for tilingCaseId %s%d", tiling.sub_case_tag,
@@ -2414,21 +2414,26 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
 }
 
 ge::Status TilingCodeGenImpl::GenAllSameScoreTilingCases(
-    std::map<std::string, std::vector<const ModelInfo *>> &same_args_name_to_graphs) {
+    std::map<std::string, std::vector<const ModelInfo *>> &same_args_name_to_graphs,
+    const std::vector<std::string> &ordered_assemble_args_name) {
   bool is_first_same_args_graph = true;
-  for (const auto &same_args_graphs : same_args_name_to_graphs) {
+  for (const auto &assemble_args_name : ordered_assemble_args_name) {
+    auto &same_args_graphs = same_args_name_to_graphs[assemble_args_name];
+    std::sort(same_args_graphs.begin(), same_args_graphs.end(), [](const ModelInfo *a, const ModelInfo *b) -> bool {
+      return (a->tiling_case_id < b->tiling_case_id) || (a->sub_case_tag < b->sub_case_tag);
+    });
     if (is_first_same_args_graph) {
       std::string kInitVar = R"(    TilingCaseImpl *tilingCaseImplPtr;
-      TilingDataCopy tmp_tiling;
-      int32_t score = 0;
-      std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> score_map;)";
+    TilingDataCopy tmp_tiling;
+    int32_t score = 0;
+    std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> score_map;)";
       tiling_func_.AddLine(kInitVar);
       is_first_same_args_graph = false;
     } else {
       tiling_func_.AddLine("    score = 0;");
       tiling_func_.AddLine("    score_map.clear();");
     }
-    for (const auto &models : same_args_graphs.second) {
+    for (const auto &models : same_args_graphs) {
       auto model_info = models;
       std::string case_id_str = model_info->sub_case_tag + std::to_string(model_info->tiling_case_id);
       tiling_func_.AddLine(std::string("    TilingCase")
@@ -2444,7 +2449,7 @@ ge::Status TilingCodeGenImpl::GenAllSameScoreTilingCases(
                            std::to_string(model_info->tiling_case_id) + ", tilingCaseImplPtr);");
     }
     std::string call_str =
-        "    ret = GetTilingCaseScoreFunc(score_map, obj, ub_ratio, tmp_tiling, sub_case_flag, tiling_data";
+        "    ret |= GetTilingCaseScoreFunc(score_map, obj, ub_ratio, tmp_tiling, sub_case_flag, tiling_data";
     std::string workspace_str = is_uniq_group_ ? "" : ", workspace_map";
     std::string cache_str = with_reuse_info_ ? ", input_shapes, cache" : "";
     tiling_func_.AddLine(call_str.append(workspace_str).append(cache_str).append(");"));
@@ -2471,6 +2476,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   }
   // 2.取所有model info判断切分轴名字是否一致
   std::map<std::string, std::vector<const ModelInfo *>> same_args_name_to_graphs;
+  std::vector<std::string> ordered_assemble_args_name;
   for (const auto &i : tiling_model_info_) {
     auto args_name = graph_name_to_arg_list[i.graph_name];
     std::string assemble_args_name;
@@ -2479,10 +2485,14 @@ ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
         assemble_args_name.append(arg).append(",");
       }
     }
-    same_args_name_to_graphs[assemble_args_name].emplace_back(&i);
+    auto &same_args_name_to_graph = same_args_name_to_graphs[assemble_args_name];
+    if (same_args_name_to_graph.empty()) {
+      ordered_assemble_args_name.emplace_back(assemble_args_name);
+    }
+    same_args_name_to_graph.emplace_back(&i);
   }
-  // 3.若切分轴一致，则将所有model info的切分轴加入同一个score_map
-  GenAllSameScoreTilingCases(same_args_name_to_graphs);
+  // 3.若切分轴一致，则将所有model info的切分轴加入同一个score_map，保证顺序为model info的顺序为tiling case id的顺序
+  GE_ASSERT_SUCCESS(GenAllSameScoreTilingCases(same_args_name_to_graphs, ordered_assemble_args_name));
   tiling_func_.AddLine("    if (ret) {");
   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %s%u of " +
                        tiling_model_info_[0].schedule_group_ident.GetItemPrefix() +

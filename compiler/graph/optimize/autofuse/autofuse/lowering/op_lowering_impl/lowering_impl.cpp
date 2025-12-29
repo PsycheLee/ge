@@ -1904,7 +1904,7 @@ graphStatus CalculateApplyAdamDScalarStr(const NodePtr &node, string &sub_beta1,
             return "";
           }
           tensor_type result =
-              lr * (std::sqrt(static_cast<tensor_type>(1) - beta2_power)) / (static_cast<tensor_type>(1) - beta1_power);
+              static_cast<tensor_type>(lr * (std::sqrt(static_cast<tensor_type>(1) - beta2_power)) / (static_cast<tensor_type>(1) - beta1_power));
           return std::to_string(result);
         },
         scalar_tensors[0], scalar_tensors[1], scalar_tensors[beta2_power_idx]);

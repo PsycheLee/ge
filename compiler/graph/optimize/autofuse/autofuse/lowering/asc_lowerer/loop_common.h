@@ -16,6 +16,7 @@
 
 #include "common/checker.h"
 #include "graph/node.h"
+#include "graph/ge_tensor.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/utils/type_utils.h"

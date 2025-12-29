@@ -9931,6 +9931,60 @@ ge::ComputeGraphPtr ShareGraph::AutoFuseNodeGraph() {
 }
 
 /*
+ * main_graph
+ *                   data1
+ *                     |
+ *      Data0 -- Partitioncall -- Output
+ *
+ * sub_graph
+ *
+ *                  Data1
+ *                   |
+ *      Data0 -- ReduceProd -- Output
+ */
+ComputeGraphPtr ShareGraph::AutofusePartitioncallGraph() {
+  auto main_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("data0", DATA)->NODE("partitioncall", PARTITIONEDCALL)->NODE("output", NETOUTPUT));
+      CHAIN(NODE("data1", DATA)->EDGE(0, 1)->NODE("partitioncall", PARTITIONEDCALL));
+    };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  auto data0 = main_graph->FindNode("data0");
+  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_INT32, {3, 4});
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+
+  auto data1 = main_graph->FindNode("data1");
+  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_INT32, {1});
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+
+  auto sub_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("data0", DATA)->EDGE(0, 0)->NODE("reduceprod", REDUCEPROD)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE("data1", DATA)->EDGE(0, 1)->NODE("reduceprod", REDUCEPROD));
+    };
+    return ToComputeGraph(g);
+  }();
+  sub_graph->SetName("sub_graph");
+  ge::AttrUtils::SetInt(sub_graph->FindNode("data0")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(sub_graph->FindNode("data0")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+  ge::AttrUtils::SetInt(sub_graph->FindNode("data1")->GetOpDesc(), "index", 1);
+  ge::AttrUtils::SetInt(sub_graph->FindNode("data1")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  SetConstValue<int32_t, ge::DT_INT32>(sub_graph->FindNode("data1"), {0});
+
+  auto partitioncall_node = main_graph->FindNode("partitioncall");
+  sub_graph->SetParentGraph(main_graph);
+  sub_graph->SetParentNode(partitioncall_node);;
+
+  main_graph->AddSubgraph(sub_graph);
+  partitioncall_node->GetOpDesc()->AddSubgraphName("sub_graph");
+  partitioncall_node->GetOpDesc()->SetSubgraphInstanceName(0, "sub_graph");
+  main_graph->TopologicalSorting();
+  return main_graph;
+}
+
+/*
  *
  * cast
  *   |

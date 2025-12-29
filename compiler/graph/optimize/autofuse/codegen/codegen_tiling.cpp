@@ -293,6 +293,7 @@ private:
 
 void TilingLib::GenPgoAppendSearchTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
                                              std::stringstream &ss) const {
+  (void)fused_schedule_result;
   ss << "void AppendPgoSearchTilingData(AutofuseTilingData& tiling_data, double best_perf, std::ios::openmode mode = std::ios::app) {" << std::endl;
   ss << "  DLOG() << \"AppendPgoSearchTilingData to file: \" << search_file << std::endl;" << std::endl;
   ss << "  std::ofstream out_file(search_file, mode);" << std::endl;
@@ -1812,8 +1813,9 @@ std::string TilingLib::GenPGOGetTilingKey(const std::string tiling) const {
 
 std::string TilingLib::GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult &fused_schedule_result,
                                                       const std::string tiling) const {
+  (void)fused_schedule_result;
   std::stringstream ss;
-
+  
   // SavePGOSearchTilingData
   ss << "void SavePGOSearchTilingData(char* search_file, ";
   ss << "std::vector<" << tiling << "Perf>& tiling_data_list, std::ios::openmode mode = std::ios::out) {" << std::endl;
@@ -1844,6 +1846,7 @@ std::string TilingLib::GenSavePGOSearchTilingDataFunc(const ascir::FusedSchedule
 }
 
 std::string TilingLib::GenSavePGOConfigTilingDataFunc(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  (void)fused_schedule_result;
   std::stringstream ss;
 
   // SavePGOConfigTilingData
@@ -2176,6 +2179,7 @@ std::string TilingLib::GenGetTilingSizeFunc(const std::string graph_name, const 
 
 std::string TilingLib::ExternFunctionDeclare(const ascir::FusedScheduledResult &fused_schedule_result,
                                              const std::string tiling) const {
+  (void)tiling;
   std::stringstream ss;
 
   // 生成判断是否为静态shape的接口

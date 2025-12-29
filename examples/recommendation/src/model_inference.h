@@ -25,10 +25,20 @@
 #include <atomic>
 
 namespace gerec {
+struct InferenceParams {
+  std::string model_path_;
+  std::string model_type_;
+  int32_t multi_instance_num_{1};
+  std::string ai_core_num_;
+  std::map<ge::AscendString, ge::AscendString> parser_params_;
+  bool enable_input_batch_cpy_{false};
+  size_t global_max_queue_size_{50000};
+};
+
 class ModelInference {
 public:
   class Builder;
-  explicit ModelInference(const Builder &builder);
+  explicit ModelInference(const InferenceParams &inference_params);
   ~ModelInference();
 
   ge::Status Init();
@@ -45,7 +55,7 @@ public:
 
   class Builder {
   public:
-    explicit Builder(std::string modelPath, std::string modelType);
+    explicit Builder(const std::string& modelPath, const std::string& modelType);
     Builder &AiCoreNum(const std::string &aiCoreNum);
     Builder &InputBatchCopy(bool enableBatchH2D);
     Builder &MultiInstanceNum(int32_t multiInstanceNum);
@@ -54,14 +64,7 @@ public:
     std::unique_ptr<ModelInference> Build();
 
   private:
-    friend class ModelInference;
-    std::string model_path_;
-    std::string model_type_;
-    int32_t multi_instance_num_{1};
-    std::string ai_core_num_;
-    std::map<ge::AscendString, ge::AscendString> parser_params_;
-    bool enable_input_batch_cpy_{false};
-    size_t global_max_queue_size_{50000};
+    InferenceParams infer_params_;
   };
 
 private:

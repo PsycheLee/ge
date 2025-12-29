@@ -76,7 +76,7 @@ class JitExecutor {
   JitExecutor(GraphManager &graph_manager, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, CompiledModelCache &cmc, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
-      rtStream_t stream, const std::map<AscendString, AscendString> &load_options, uint64_t session_id);
+      const rtStream_t stream, const std::map<AscendString, AscendString> &load_options, uint64_t session_id);
   Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep, uint64_t session_id);
   Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, rtStream_t const stream,
                                      const std::vector<gert::Tensor> &inputs,

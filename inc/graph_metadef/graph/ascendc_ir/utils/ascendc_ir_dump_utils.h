@@ -7,6 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#ifndef METADEF_CXX_ASCENDC_IR_DUMP_UTILS_H
+#define METADEF_CXX_ASCENDC_IR_DUMP_UTILS_H
+
 #include <string>
 #include <iostream>
 #include <fstream>
@@ -36,3 +39,5 @@ class DumpAscirGraph {
   static std::string HardwareToString(ge::MemHardware hardware);
 };
 } // namespace ge
+
+#endif  // METADEF_CXX_ASCENDC_IR_DUMP_UTILS_H

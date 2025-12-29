@@ -10,6 +10,7 @@
 #ifndef EXECUTION_ORDER_H
 #define EXECUTION_ORDER_H
 #include <vector>
+#include <mutex>
 #include "graph/compute_graph.h"
 #include "execution_point.h"
 #include "exe_graph/runtime/tensor.h"

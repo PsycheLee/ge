@@ -11,6 +11,7 @@
 #define GE_COMMON_MEMORY__EXTERNAL_WEIGHT_DESC_IMPL_H
 
 #include "ge/ge_external_weight_desc.h"
+#include "graph/ascend_string.h"
 
 namespace ge {
 class ExternalWeightDesc::ExternalWeightDescData {

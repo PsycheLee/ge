@@ -15,49 +15,49 @@
 #include <tensorflow_parser.h>
 
 namespace gerec {
-ModelInference::Builder::Builder(std::string modelPath, std::string modelType)
-  : model_path_(std::move(modelPath)),
-    model_type_(std::move(modelType)) {
+ModelInference::Builder::Builder(const std::string& modelPath, const std::string& modelType) {
+  infer_params_.model_path_ = modelPath;
+  infer_params_.model_type_ = modelType;
 }
 
 ModelInference::Builder &ModelInference::Builder::AiCoreNum(const std::string &aiCoreNum) {
-  ai_core_num_ = aiCoreNum;
+  infer_params_.ai_core_num_ = aiCoreNum;
   return *this;
 }
 
 ModelInference::Builder &ModelInference::Builder::InputBatchCopy(bool enableBatchH2D) {
-  enable_input_batch_cpy_ = enableBatchH2D;
+  infer_params_.enable_input_batch_cpy_ = enableBatchH2D;
   return *this;
 }
 
 ModelInference::Builder &ModelInference::Builder::MultiInstanceNum(int32_t multiInstanceNum) {
-  multi_instance_num_ = multiInstanceNum;
+  infer_params_.multi_instance_num_ = multiInstanceNum;
   return *this;
 }
 
 ModelInference::Builder &ModelInference::Builder::MaxQueueSize(size_t maxSize) {
-  global_max_queue_size_ = maxSize;
+  infer_params_.global_max_queue_size_ = maxSize;
   return *this;
 }
 
 ModelInference::Builder &ModelInference::Builder::GraphParserParams(
     const std::map<ge::AscendString, ge::AscendString> &parserParams) {
-  parser_params_ = parserParams;
+  infer_params_.parser_params_ = parserParams;
   return *this;
 }
 
 std::unique_ptr<ModelInference> ModelInference::Builder::Build() {
-  return std::make_unique<ModelInference>(*this);
+  return std::make_unique<ModelInference>(infer_params_);
 }
 
-ModelInference::ModelInference(const Builder &builder)
-  : model_path_(builder.model_path_),
-    model_type_(builder.model_type_),
-    multi_instance_num_(builder.multi_instance_num_),
-    ai_core_num_(builder.ai_core_num_),
-    parser_params_(builder.parser_params_),
-    enable_input_batch_cpy_(builder.enable_input_batch_cpy_),
-    global_max_queue_size_(builder.global_max_queue_size_) {
+ModelInference::ModelInference(const InferenceParams &inference_params)
+  : model_path_(inference_params.model_path_),
+    model_type_(inference_params.model_type_),
+    multi_instance_num_(inference_params.multi_instance_num_),
+    ai_core_num_(inference_params.ai_core_num_),
+    parser_params_(inference_params.parser_params_),
+    enable_input_batch_cpy_(inference_params.enable_input_batch_cpy_),
+    global_max_queue_size_(inference_params.global_max_queue_size_) {
 }
 
 void ModelInference::GraphWorker::Run(const std::shared_ptr<ge::Session> &session) {
@@ -126,9 +126,7 @@ inline void FreeDevice(std::vector<gert::Tensor> &device_tensors) {
   }
 }
 
-inline bool CopyBatch(
-    const std::vector<gert::Tensor> &src,
-    std::vector<gert::Tensor> &dst, MemcpyBatchParam &memcpy_batch_param) {
+inline bool CopyBatch(MemcpyBatchParam &memcpy_batch_param) {
   size_t failIndex = SIZE_MAX;
   aclError aerr = aclrtMemcpyBatch(
       memcpy_batch_param.dsts.data(),
@@ -201,7 +199,7 @@ inline bool CopyH2D(const std::vector<gert::Tensor> &host, std::vector<gert::Ten
     BuildMemcpyBatchParams(host, dev, memcpy_batch_params, ACL_MEM_LOCATION_TYPE_HOST,
                            ACL_MEM_LOCATION_TYPE_DEVICE,
                            deviceId);
-    return CopyBatch(host, dev, memcpy_batch_params);
+    return CopyBatch(memcpy_batch_params);
   }
   return CopySingle(host, dev, ACL_MEMCPY_HOST_TO_DEVICE);
 }
@@ -217,7 +215,7 @@ inline bool CopyD2H(const std::vector<gert::Tensor> &dev, std::vector<gert::Tens
     MemcpyBatchParam memcpy_batch_params;
     BuildMemcpyBatchParams(dev, host, memcpy_batch_params, ACL_MEM_LOCATION_TYPE_DEVICE, ACL_MEM_LOCATION_TYPE_HOST,
                            deviceId);
-    return CopyBatch(dev, host, memcpy_batch_params);
+    return CopyBatch(memcpy_batch_params);
   }
   return CopySingle(dev, host, ACL_MEMCPY_DEVICE_TO_HOST);
 }

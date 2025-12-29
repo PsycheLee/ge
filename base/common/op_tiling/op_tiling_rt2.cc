@@ -513,7 +513,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
     max_size = static_cast<int64_t>(kMaxTilingDataSize);
   }
 
-  std::array<char_t, kSocVersionLen> soc_version{};
+  std::array<char_t, static_cast<size_t>(kSocVersionLen)> soc_version{};
   GE_CHK_RT_RET(rtGetSocVersion(soc_version.data(), static_cast<uint32_t>(kSocVersionLen)));
 
   fe::PlatformInfo platform_info;
