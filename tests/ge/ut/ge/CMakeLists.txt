@@ -1877,7 +1877,7 @@ target_link_libraries(ut_libge_multiparts_utest
 set_target_properties(ut_libge_multiparts_utest PROPERTIES CXX_STANDARD 17)
 
 add_test(NAME ut_libge_multiparts_utest COMMAND ut_libge_multiparts_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_multiparts_utest.xml)
-set_tests_properties(ut_libge_multiparts_utest PROPERTIES LABELS "ut;ge_common;ut_libge_multiparts_utest" DEPENDS ut_libge_others_utest)
+set_tests_properties(ut_libge_multiparts_utest PROPERTIES LABELS "ut;ge_common;ut_libge_multiparts_utest")
 
 # ut_libge_symbol_infer_utest
 add_executable(ut_libge_symbol_infer_utest
@@ -2008,7 +2008,7 @@ target_link_libraries(ut_libge_others_utest
 )
 
 add_test(NAME ut_libge_others_utest COMMAND ut_libge_others_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_others_utest.xml)
-set_tests_properties(ut_libge_others_utest PROPERTIES LABELS "ut;ge_common;ut_libge_others_utest" DEPENDS ut_libge_distinct_load_utest)
+set_tests_properties(ut_libge_others_utest PROPERTIES LABELS "ut;ge_common;ut_libge_others_utest")
 
 # libge_label_maker_utest
 add_executable(ut_libge_label_maker_utest
