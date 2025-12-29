@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.16)
 project(CANN-GRAPH-ENGINE)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
+set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR}) 
 
 # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
 # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
