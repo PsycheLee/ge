@@ -10,7 +10,7 @@
 
 cmake_minimum_required(VERSION 3.14)
 project (ThirdPartyPkg[CXX])
-
+message("1111111111111111111111111111111111111")
 set(CMAKE_VERBOSE_MAKEFILE True)
 set(CMAKE_MODULE_PATH
     ${CMAKE_CURRENT_LIST_DIR}/build/modules
