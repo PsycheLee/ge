@@ -363,58 +363,15 @@ export LD_LIBRARY_PATH=${BUILD_PATH}/tests/depends/aoe/:$LD_LIBRARY_PATH
 if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$ENABLE_PYTHON_UT" = "Xon" ]] || [[ "X$ENABLE_PARSER_UT" = "Xon" ]] || [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
     #execute ut testcase with mem leaks by default
     if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
-      echo "Begin to run tests with leaks check"
+      echo "[TEST GE COMMON] Begin to run tests with leaks check"
       ASAN_OPTIONS=detect_container_overflow=0 \
       ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ge_common --test-dir ${BUILD_PATH} --no-tests=error \
             -O ${BUILD_PATH}/ctest_ut_ge_common.log
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
-      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/ascendc_ir/ut_ascendc_ir ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/exe_graph/ut_exe_graph ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/expression/ut_expression ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ge/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ge/ut/dflow/ut_flow_graph ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ge/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ge/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
-      echo "Begin to run tests with leaks check"
-      
-      # 创建临时文件保存每个测试的输出
-      temp_output_ascendc_ir="${OUTPUT_PATH}/.test_output_ut_ascendc_ir_$$.tmp"
-      temp_output_exe_graph="${OUTPUT_PATH}/.test_output_ut_exe_graph_$$.tmp"
-      temp_output_register="${OUTPUT_PATH}/.test_output_ut_register_$$.tmp"
-      temp_output_expression="${OUTPUT_PATH}/.test_output_ut_expression_$$.tmp"
-      temp_output_llm_engine="${OUTPUT_PATH}/.test_output_ut_llm_engine_utest_$$.tmp"
-      temp_output_helper="${OUTPUT_PATH}/.test_output_ut_libge_helper_utest_$$.tmp"
-      temp_output_flow_graph="${OUTPUT_PATH}/.test_output_ut_flow_graph_$$.tmp"
-      temp_output_fast_runtime2="${OUTPUT_PATH}/.test_output_ut_fast_runtime2_test_$$.tmp"
-      
-      set -o pipefail
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_ascendc_ir --gtest_output=xml:${report_dir}/ut/ut_ascendc_ir.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_ascendc_ir}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_exe_graph --gtest_output=xml:${report_dir}/ut/ut_exe_graph.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_exe_graph}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_register --gtest_output=xml:${report_dir}/ut/ut_register.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_register}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_expression --gtest_output=xml:${report_dir}/ut/ut_expression.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_expression}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_engine_utest --gtest_output=xml:${report_dir}/ut/ut_llm_engine_utest.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_llm_engine}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_helper}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_graph --gtest_output=xml:${report_dir}/ut/ut_flow_graph.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_flow_graph}" &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_fast_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_fast_runtime2_test.xml" && ${RUN_TEST_CASE} 2>&1 | tee "${temp_output_fast_runtime2}"
-      test_status=$?
-      set +o pipefail
-      
-      # 给tee一点时间刷新缓冲区（段错误时可能需要）
-      sleep 0.1
-      
-      # 保存测试信息到文件
-      test_names=("ut_ascendc_ir" "ut_exe_graph" "ut_register" "ut_expression" "ut_llm_engine_utest" "ut_libge_helper_utest" "ut_flow_graph" "ut_fast_runtime2_test")
-      temp_files=("${temp_output_ascendc_ir}" "${temp_output_exe_graph}" "${temp_output_register}" "${temp_output_expression}" "${temp_output_llm_engine}" "${temp_output_helper}" "${temp_output_flow_graph}" "${temp_output_fast_runtime2}")
-      save_test_summary_to_file "test_names" "temp_files"
-      
-      # 检查测试是否失败（保持原来的逻辑）
-      if [[ "${test_status}" -ne 0 ]]; then
-        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
-        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
-        exit 1;
-      fi
+      echo "[TEST GE RT] Begin to run tests with leaks check"
+      ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ge_rt --test-dir ${BUILD_PATH} --no-tests=error \
+            -O ${BUILD_PATH}/ctest_ut_rt.log
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD

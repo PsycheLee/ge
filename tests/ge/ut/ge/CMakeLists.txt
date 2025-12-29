@@ -2195,6 +2195,9 @@ target_link_libraries(ut_libge_helper_utest
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
+add_test(NAME ut_libge_helper_utest COMMAND ut_libge_helper_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_helper_utest.xml)
+set_tests_properties(ut_libge_helper_utest PROPERTIES LABELS "ut;ge_rt;ut_libge_helper_utest")
+
 # ge_manual_test
 add_executable(ge_manual_test
         ${MANUAL_TEST_FILES}
@@ -2294,6 +2297,9 @@ target_link_libraries(ut_llm_engine_utest
         -lrt -ldl -lpthread -lgcov
         -Wl,--no-as-needed unified_dlog GTest::gmock -Wl,--as-needed
         )
+
+add_test(NAME ut_llm_engine_utest COMMAND ut_llm_engine_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_llm_engine_utest.xml)
+set_tests_properties(ut_llm_engine_utest PROPERTIES LABELS "ut;ge_rt;ut_llm_engine_utest")
 
 file(GLOB_RECURSE JIT_EXECUTION_TEST_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/tests/ge/ut/ge/jit_execution/*.cc")
 file(GLOB_RECURSE JIT_EXECUTION_UTIL_SRC_FILES CONFIGURE_DEPENDS "graph/passes/graph_builder_utils.cc")
