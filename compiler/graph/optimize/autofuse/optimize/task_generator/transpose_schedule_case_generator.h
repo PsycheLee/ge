@@ -18,10 +18,6 @@ class TransposeFusionCaseGenerator : public FusionCaseGenerator {
  public:
   Status Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
                   std::vector<std::string> &score_functions) override;
-  bool ShouldSkipScoreFunc() const override {
-    return true;
-  }
-
  private:
   static std::vector<ge::AscNodePtr> FindTransposeNodes(const ascir::HintGraph &owner_graph);
   Status TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node) const;

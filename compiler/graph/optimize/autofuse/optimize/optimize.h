@@ -39,7 +39,6 @@ struct ScheduleTask {
   std::map<size_t, std::vector<size_t>> groups_relations_in{};
   ReduceTemplateType reduce_type{ReduceTemplateType::kDefault};
   ::ascir::CubeTemplateType cube_type{::ascir::CubeTemplateType::kDefault};
-  bool skip_score_func_registry{false};
 };
 
 class Optimizer {
