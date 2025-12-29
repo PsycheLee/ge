@@ -35,8 +35,6 @@
 
 ## 环境要求
 
-- 操作系统及架构：CentOS x86系统、CentOS aarch64系统、Euleros x86系统、Euleros aarch64系统
-- 编译器：gcc7及以上
 - 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
 
 ## 实现步骤
