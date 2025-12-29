@@ -1776,4 +1776,125 @@ TEST_F(UTestLoweringAndCanfuseV2, GatherAddSqueezeFuse) {
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
+
+// Gather + Broc + Concat, 不可以融合
+TEST_F(UTestLoweringAndCanfuseV2, GatherBrocConcatFuse) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"10", "6"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"1", "1"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"128", "1", "6"});
+    auto multiples = es_graph_->CreateVector({128, 1, 1});
+    multiples.SetSymbolShape({"3"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"1", "1", "6"});
+    auto tile = es::Tile(gather, multiples);
+    tile.SetSymbolShape({"128", "1", "6"});
+    auto concat = es::ConcatD({tile, data2}, 1);
+    concat.SetSymbolShape({"128", "2", "6"});
+    es_graph_->SetOutput(concat, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  auto gather_nodeptr = cg->FindNode("GatherV2_2");
+  ASSERT_NE(gather_nodeptr, nullptr);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  gather_nodeptr = cg->FindNode("GatherV2_2");
+  ASSERT_NE(gather_nodeptr, nullptr);
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType || node->GetType() == kFusedAscBackendType) {
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 1); // 存在一个tile + concat的融合算子
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+// Gather + Concat, Concat与Gather直连分支上不包含Broc信息，可以融合
+TEST_F(UTestLoweringAndCanfuseV2, GatherBrocConcatFuse2) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"10", "6"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"128", "1"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"1", "1", "6"});
+    auto multiples = es_graph_->CreateVector({128, 1, 1});
+    multiples.SetSymbolShape({"3"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"128", "1", "6"});
+    auto tile = es::Tile(data2, multiples);
+    tile.SetSymbolShape({"128", "1", "6"});
+    auto concat = es::ConcatD({gather, tile}, 1);
+    concat.SetSymbolShape({"128", "2", "6"});
+    es_graph_->SetOutput(concat, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  auto gather_nodeptr = cg->FindNode("GatherV2_2");
+  ASSERT_NE(gather_nodeptr, nullptr);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  gather_nodeptr = cg->FindNode("GatherV2_2");
+  ASSERT_EQ(gather_nodeptr, nullptr);
+  size_t asc_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType || node->GetType() == kFusedAscBackendType) {
+      asc_node_count++;
+    }
+  }
+  ASSERT_EQ(asc_node_count, 1); // 存在一个tile + concat + gather的融合算子
+
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
 }  // namespace ge
