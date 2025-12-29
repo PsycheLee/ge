@@ -537,7 +537,7 @@ inline std::string GenInitLocalMCVars() {
   std::string codes;
   codes += "  if (!InitLocalBufferVars()) {\n";
   codes += "    OP_LOGW(OP_NAME, \"init local buffer failed\");\n";
-  codes += "    return false;\n";  
+  codes += "    return false;\n";
   codes += "  }\n";
   codes += "  if (!InitMulticoreVars()) {\n";
   codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
@@ -1163,18 +1163,11 @@ inline bool AxesReorderSolver::WorkloadBalance() {
   (void)CalUsedCoreNum(tmp_corenum);
   double diff = static_cast<double>(used_corenum) - tmp_corenum;
   double initial_diff = static_cast<double>(used_corenum) - tmp_corenum;
-  double fine_diff = used_corenum;
-  double fine_tile = 0.0;
   constexpr double EPS = 1e-6;
   bool related = false;
   uint32_t num_vars = input_.local_buffer_vars_size;
   auto *vars = input_.local_buffer_vars;
   uint32_t index = num_vars - 1;
-)";
-}
-
-inline std::string GenWorkloadBalance() {
-  std::string kWorkloadBalanceImpl = R"(
   for (uint32_t i = 0; i < num_vars; i++) {
     if (vars[i]->mc_related) {
       related = true;
@@ -1185,28 +1178,44 @@ inline std::string GenWorkloadBalance() {
   if (!related) {
     return true;
   }
+)";
+}
+
+inline std::string GenWorkloadBalance() {
+  std::string kWorkloadBalanceImpl = R"(
   auto &var = vars[index];
   double tmp_vars = var->value;
-  OP_LOGD(OP_NAME, "Used core num is:%d, tmp core num is:%lf tmp_vars %lf Diff is: %lf, input: %s.",
-          used_corenum, tmp_corenum, tmp_vars, diff, input_.DebugString().c_str());
-  while ((used_corenum_updated == used_corenum) && (diff > 0) && (tmp_vars > 0)) {
-    if (fine_diff >= diff) {
-      fine_diff = diff;
-      fine_tile = tmp_vars;
+  OP_LOGD(OP_NAME, "Tmp_vars %f Diff is: %lf, input: %s.", tmp_vars, diff, input_.DebugString().c_str());
+  int64_t left = var->prompt_align;
+  int64_t right = static_cast<double>(tmp_vars);
+  double result = tmp_vars;
+  if (right > left) {
+    int64_t last_mid = -1;
+    while (left <= right) {
+      int64_t mid = left + (right - left) / 2;
+      if (mid == last_mid) break;
+      last_mid = mid;
+      // 对齐到prompt_align的倍数
+      int64_t aligned_mid = mid - Mod(mid, var->prompt_align);
+      if (aligned_mid < var->prompt_align) {
+        left = mid + 1;
+        continue;
+      }
+      // 测试对齐后的值
+      var->SetValue(static_cast<double>(aligned_mid));
+      (void)CalRealUsedCoreNum(used_corenum_updated);
+      if (used_corenum_updated == used_corenum) {
+        result = aligned_mid;   // 满足条件，尝试更小的值
+        right = aligned_mid - 1;
+      } else {
+        left = aligned_mid + 1;  // 不满足条件，尝试更大的值
+      }
     }
-    double step = Mod(static_cast<int64_t>(tmp_vars), var->prompt_align) == 0 ? var->prompt_align : Mod(static_cast<int64_t>(tmp_vars), var->prompt_align);
-    tmp_vars -= step;
-    var->SetValue(tmp_vars);
-    (void)CalUsedCoreNum(tmp_corenum);
-    (void)CalRealUsedCoreNum(used_corenum_updated);
-    diff = double(used_corenum) - tmp_corenum;
-    OP_LOGD(OP_NAME, "Updated used core num is:%ld, tmp core num is:%lf tmp_vars %lf Diff is: %lf, input: %s.",
-            used_corenum, tmp_corenum, tmp_vars, diff, input_.DebugString().c_str());
   }
-  var->SetValue(fine_tile);
-  OP_LOGD(OP_NAME, "Fine Tile is: %lf, Fine Diff is: %lf.", fine_tile, fine_diff);
-  OP_LOGD(OP_NAME, "Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.", initial_diff, fine_diff, initial_diff < EPS ? (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
-  OP_LOGD(OP_NAME, "Balance work flag = %d.", fabs(initial_diff - fine_diff) < EPS);
+  var->SetValue(result);
+  (void)CalUsedCoreNum(tmp_corenum);
+  double fine_diff = static_cast<double>(used_corenum) - tmp_corenum;
+  OP_LOGD(OP_NAME, "Balance work flag = %d, Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.", fabs(initial_diff - fine_diff) < EPS, initial_diff, fine_diff, initial_diff < EPS ? (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
   return true;
 }
 )";
