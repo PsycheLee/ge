@@ -18,6 +18,7 @@
 #include "model/flow_func_model.h"
 #include "flow_func/meta_multi_func.h"
 #include "config/global_config.h"
+#include "flow_func/flow_func_log.h"
 
 namespace FlowFunc {
 namespace {
@@ -30,6 +31,7 @@ class EmptyInputFlowFuncStub : public MetaMultiFunc {
   int32_t EmptyInputProc1(const std::shared_ptr<MetaRunContext> &run_context,
                           const std::vector<std::shared_ptr<FlowMsg>> &input_flow_msgs) {
     ++empty_proc_count;
+    FLOW_FUNC_RUN_LOG_INFO("after add empty_proc_count=%d", empty_proc_count.load());
     usleep(200 * 1000);
     return FLOW_FUNC_SUCCESS;
   }
@@ -40,6 +42,7 @@ class EmptyInputFlowFuncStub : public MetaMultiFunc {
     auto data = static_cast<int32_t *>(input_flow_msgs[0]->GetTensor()->GetData());
     if (data != nullptr) {
       *data = empty_proc_count.load();
+      FLOW_FUNC_RUN_LOG_INFO("proc2 got empty_proc_count value=%d", *data);
     }
     return run_context->SetOutput(0, input_flow_msgs[0]);
   }
@@ -148,5 +151,6 @@ TEST_F(EmptyInputSTest, basic_test) {
 
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 }  // namespace FlowFunc
