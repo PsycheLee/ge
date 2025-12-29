@@ -1036,14 +1036,16 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
 
 Status ModelHelper::GetModelFileHead(const ge::ModelData &model_data, const ModelFileHeader *&file_header) {
   if (model_data.model_data == nullptr) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char*>({"parameter", "value", "reason"}),
-                       std::vector<const char*>({"om", model_data.om_name.c_str(), "model data can not be nullptr"}));
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char*>({"parameter", "value", "reason"}),
+                       std::vector<const char*>({"om", model_data.om_name.c_str(), "Model data cannot be nullptr."}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid model. Model data can not be nullptr.");
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   if (model_data.model_len < sizeof(ModelFileHeader)) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                              std::vector<const char *>({"om", model_data.om_name.c_str(), "invalid om file"}));
+    std::string reason = "Invalid om file. The model data size " + std::to_string(model_data.model_len) +
+                         " is smaller than " + std::to_string(sizeof(ModelFileHeader)) + ".";
+    (void)REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"om", model_data.om_name.c_str(), reason.c_str()}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
            "[Check][Param] Invalid model. Model data size %" PRIu64 " must be greater than or equal to %zu.",
            model_data.model_len, sizeof(ModelFileHeader));
