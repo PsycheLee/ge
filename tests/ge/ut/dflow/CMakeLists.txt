@@ -43,6 +43,11 @@ target_compile_definitions(ut_flow_graph PRIVATE
         FUNC_VISIBILITY
 )
 
+target_link_options(ut_flow_graph PRIVATE
+    -Wl,--disable-new-dtags
+    -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
+)
+
 target_link_libraries(ut_flow_graph PRIVATE
         intf_pub
         -lgcov
