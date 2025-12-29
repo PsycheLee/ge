@@ -32,8 +32,6 @@ class ExecutionRuntime {
 
   static void SetExecutionRuntime(const std::shared_ptr<ExecutionRuntime> &instance);
 
-  static bool IsMbufAllocatorEnabled();
-
   /// Initialize ExecutionRuntime
   /// @param execution_runtime    instance of execution runtime
   /// @param options              options for initialization
