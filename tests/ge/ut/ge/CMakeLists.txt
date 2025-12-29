@@ -1964,6 +1964,8 @@ target_link_options(ut_libge_common_utest PRIVATE
 
 add_test(NAME ut_libge_common_utest COMMAND ut_libge_common_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_common_utest.xml)
 set_tests_properties(ut_libge_common_utest PROPERTIES LABELS "ut;ge_common;ut_libge_common_utest")
+add_test(NAME ut_libge_common_utest_st COMMAND ut_libge_common_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/ut_libge_common_utest.xml)
+set_tests_properties(ut_libge_common_utest_st PROPERTIES LABELS "st;st_hetero;ut_libge_common_utest_st")
 
 # libge_others_utest
 add_executable(ut_libge_others_utest
@@ -2074,6 +2076,8 @@ target_link_libraries(ut_libge_kernel_utest
 
 add_test(NAME ut_libge_kernel_utest COMMAND ut_libge_kernel_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_kernel_utest.xml)
 set_tests_properties(ut_libge_kernel_utest PROPERTIES LABELS "ut;ge_common;ut_libge_kernel_utest")
+add_test(NAME ut_libge_kernel_utest_st COMMAND ut_libge_kernel_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/ut_libge_kernel_utest.xml)
+set_tests_properties(ut_libge_kernel_utest_st PROPERTIES LABELS "st;st_hetero;ut_libge_kernel_utest_st")
 
 # libge_distinct_load_utest
 add_executable(ut_libge_distinct_load_utest
@@ -2353,6 +2357,8 @@ target_link_options(ut_jit_execution PRIVATE
 
 add_test(NAME ut_jit_execution COMMAND ut_jit_execution --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_jit_execution.xml)
 set_tests_properties(ut_jit_execution PROPERTIES LABELS "ut;ge_common;ut_jit_execution")
+add_test(NAME ut_jit_execution_st COMMAND ut_jit_execution --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/ut_jit_execution.xml)
+set_tests_properties(ut_jit_execution_st PROPERTIES LABELS "st;st_hetero;ut_jit_execution_st")
 
 add_executable(ut_eager_style_builder
         ${ES_GRAPH_BUILDER_TEST_SRCS}
@@ -2384,6 +2390,8 @@ target_link_libraries(ut_eager_style_builder
 
 add_test(NAME ut_eager_style_builder COMMAND ut_eager_style_builder --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_eager_style_builder.xml)
 set_tests_properties(ut_eager_style_builder PROPERTIES LABELS "ut;ge_common;ut_eager_style_builder")
+add_test(NAME ut_eager_style_builder_st COMMAND ut_eager_style_builder --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/ut_eager_style_builder.xml)
+set_tests_properties(ut_eager_style_builder_st PROPERTIES LABELS "st;st_hetero;ut_eager_style_builder_st")
 
 add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)
 add_subdirectory(graph/pyge_tests)
