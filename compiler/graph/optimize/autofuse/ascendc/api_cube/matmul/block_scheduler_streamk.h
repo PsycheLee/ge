@@ -16,10 +16,11 @@
 #ifndef ACT_BLOCK_SCHEDULER_STREAMK_BUILTIN_H
 #define ACT_BLOCK_SCHEDULER_STREAMK_BUILTIN_H
 
-#include "cmct/block/block_scheduler_utils.h"
-#include "cmct/block/block_scheduler_policy.h"
+#include "include/matmul/block/block_scheduler_utils.h"
+#include "include/matmul/block/block_scheduler_policy.h"
+#include "include/utils/status_utils.h"
 
-namespace Cmct {
+namespace Act {
 namespace Gemm {
 namespace Block {
 template <
@@ -198,7 +199,7 @@ struct BlockSchedulerSelector<
     ProblemShape_,
     L1TileShape_,
     L0TileShape_,
-    Cmct::Gemm::BuiltInStreamKScheduler,
+    Act::Gemm::BuiltInStreamKScheduler,
     TransA_,
     TransB_
 > {
@@ -207,5 +208,5 @@ using SchedulerOp = BlockSchedulerStreamKBuiltIn<ProblemShape_, L1TileShape_, L0
 
 } // namespace Block
 } // namespace Gemm
-} // namespace Cmct
+} // namespace Act
 #endif

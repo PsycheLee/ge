@@ -619,22 +619,6 @@ bool AutofuseUtils::CheckAndMulDetect(const std::vector<Expression> &long_dims,
   return SymbolicUtils::StaticCheckEq(total, short_dims[sort_idx]) == ge::TriBool::kTrue;
 }
 
-bool AutofuseUtils::IsCubeNodeType(const NodePtr &node) {
-  static const std::unordered_map<std::string, std::string> kCubeTypeList = {
-      {kMatMul, kMatMul},
-      {kMatMulBias, kMatMulBias},
-      {kMatMulOffset, kMatMulOffset},
-      {kMatMulOffsetBias, kMatMulOffsetBias},
-      {kBatchMatMul, kBatchMatMul},
-      {kBatchMatMulBias, kBatchMatMulBias},
-      {kBatchMatMulOffset, kBatchMatMulOffset},
-      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias}};
-
-  auto node_type = node->GetType();
-  auto it = kCubeTypeList.find(node_type);
-  return (it != kCubeTypeList.end());
-}
-
 graphStatus AutofuseUtils::GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec,
                                                const std::string &input) {
   GE_ASSERT_NOTNULL(node);

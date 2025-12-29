@@ -16,12 +16,9 @@
 #ifndef BATCH_MAT_MUL_V3_MATMUL2MUL_ACT_H
 #define BATCH_MAT_MUL_V3_MATMUL2MUL_ACT_H
 
-#include "cmct/block/block_scheduler_policy.h"
-#include "cmct/block/block_scheduler_utils.h"
-#include "cmct/kernel/kernel_batch_matmul_to_mul.h"
-
-using namespace Cmct;
-using namespace Cmct::Gemm;
+#include "include/matmul/kernel/kernel_batch_matmul_to_mul.h"
+using namespace Act;
+using namespace Act::Gemm;
 template <class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class A_LAYOUT, class B_LAYOUT, class C_LAYOUT>
 __aicore__ inline void BatchMatMulToMulActKernel(
     GM_ADDR aGM, GM_ADDR bGM, GM_ADDR biasGM, GM_ADDR cGM, GM_ADDR workspaceGM,

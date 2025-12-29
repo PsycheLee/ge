@@ -15,13 +15,14 @@
 #ifndef MAT_MUL_FIXPIPE_BASIC_ACT_H
 #define MAT_MUL_FIXPIPE_BASIC_ACT_H
 
-#include "cmct/block/block_scheduler_policy.h"
-#include "cmct/block/block_scheduler_utils.h"
-#include "cmct/kernel/kernel_matmul_mix_fixpipe_opti.h"
-#include "cmct/epilogue/block_epilogue_fixpipe.h"
+#include "include/matmul/block/block_scheduler_policy.h"
+#include "include/matmul/block/block_scheduler_utils.h"
+#include "include/epilogue/block_epilogue_fixpipe.h"
+#include "include/matmul/block/block_mmad_builder.h"
+#include "include/matmul/kernel/kernel_matmul_mix_fixpipe_opti.h"
 namespace MatmulV3Advanced {
-using namespace Cmct;
-using namespace Cmct::Gemm;
+using namespace Act;
+using namespace Act::Gemm;
 template <
     class A_TYPE, class B_TYPE, class C_TYPE, class BIAS_TYPE, class A_LAYOUT, class B_LAYOUT, class C_LAYOUT,
     uint64_t FULL_LOAD_MODE = 0>

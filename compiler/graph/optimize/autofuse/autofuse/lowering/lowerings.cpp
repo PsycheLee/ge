@@ -32,7 +32,6 @@
 namespace ge {
 using namespace autofuse;
 const std::string aiv_cnt_key = "_op_vectorcore_num";
-const size_t kMatmulMinInputNum = 2U;
 namespace {
 
 graphStatus FallbackLowering(const NodePtr &node) {
@@ -932,17 +931,6 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
   if (compute_ops.size() < min_compute_nodes) {
     return false;
   }
-
-  size_t cube_real_inputs = kMatmulMinInputNum;
-  const auto asc_graph = fuse_attrs->GetAscGraph();
-  GE_ASSERT_NOTNULL(asc_graph);
-  for (const auto &asc_node : asc_graph->GetAllNodes()) {
-    if (!AutofuseUtils::IsCubeNodeType(asc_node)) {
-      continue;
-    }
-    cube_real_inputs = asc_node->GetInNodes().size();
-  }
-
   const auto &sub_graph = ComGraphMakeShared<ComputeGraph>("matmul_subgraph" + node->GetName());
   GE_ASSERT_NOTNULL(sub_graph);
   for (auto *org_node : compute_ops) {
@@ -952,9 +940,8 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
       op_desc->SetName(org_node->GetName());
       auto mm_node = sub_graph->AddNode(op_desc);
       GE_ASSERT_NOTNULL(mm_node);
-      GE_ASSERT_TRUE(cube_real_inputs <= node->GetAllInDataAnchors().size());
-      for (auto i = 0U; i < cube_real_inputs; i++) {
-        const auto &src_anchor = node->GetInDataAnchor(i); // cube垂直向后融合可以保证cube输入在前
+      for (auto i = 0U; i < node->GetAllInDataAnchors().size(); i++) {
+        const auto &src_anchor = node->GetInDataAnchor(i);
         GE_ASSERT_NOTNULL(src_anchor);
         auto peer_anchor = src_anchor->GetPeerOutAnchor();
         GE_ASSERT_NOTNULL(peer_anchor);
@@ -969,6 +956,20 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
         GE_ASSERT_NOTNULL(peer_node_out_anchor);
         GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(peer_node_out_anchor, mm_node->GetInDataAnchor(i)));
       }
+
+      const auto &src_out_anchor = node->GetOutDataAnchor(0);
+      GE_ASSERT_NOTNULL(src_out_anchor);
+      auto peer_anchor = src_out_anchor->GetPeerAnchors().at(0);
+      GE_ASSERT_NOTNULL(peer_anchor);
+      auto mm_ori_next_node = peer_anchor->GetOwnerNode();
+
+      const auto &next_op_desc = GraphUtils::CopyOpDesc(mm_ori_next_node->GetOpDesc(), nullptr);
+      GE_ASSERT_NOTNULL(next_op_desc);
+      next_op_desc->SetName(mm_ori_next_node->GetName());
+      auto new_next_node = sub_graph->AddNode(next_op_desc);
+      GE_ASSERT_NOTNULL(new_next_node);
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(mm_node->GetOutDataAnchor(0),
+                                                  new_next_node->GetInDataAnchor(peer_anchor->GetIdx())));
       break;
     }
   }
@@ -976,19 +977,19 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   GE_ASSERT_TRUE(op_desc->SetExtAttr("matmul_subgraph", sub_graph));
-  GELOGD("Skip lifting cube node %s, cube_real_inputs %zu", node->GetName().c_str(), cube_real_inputs);
+  GELOGD("Skip lifting cube node %s", node->GetName().c_str());
   return true;
 }
 
 bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
-  if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
-    return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs);
-  }
   if (!GetInterAttrs(fuse_attrs).is_fuse_from_lowering) {
     GELOGI("Skip lifting node:%s, as it is fused from can_fuse.", node->GetName().c_str());
     return true;
+  }
+  if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
+    return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs);
   }
   if (fuse_attrs->HasFuseType(loop::FuseType::kSplit)) {
     bool need_lifting = false;

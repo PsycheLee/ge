@@ -884,7 +884,6 @@ PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject) {
         PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulOutputTypeSize(node, length));
         PyObject *attr_dict = PyDict_New();
         PY_ASSERT_NOTNULL(attr_dict, "attr_dict is not ready");
-        PyDict_SetItemString(attr_dict, "has_relu", (mm_attr_data.has_relu != 0) ? Py_True : Py_False);
         PyDict_SetItemString(attr_dict, "is_batch", mm_attr_data.is_batch ? Py_True : Py_False);
         PyDict_SetItemString(attr_dict, "transpose_x1",
                              ((mm_attr_data.transpose_x1 != 0) || (mm_attr_data.adj_x1 != 0)) ? Py_True : Py_False);

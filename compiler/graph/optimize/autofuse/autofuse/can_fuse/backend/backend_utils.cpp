@@ -2875,6 +2875,22 @@ Status BackendUtils::DumpGraphAndSubgraphs(const std::vector<std::string> &targe
   return SUCCESS;
 }
 
+bool BackendUtils::IsCubeNodeType(const NodePtr &node) {
+  static const std::unordered_map<std::string, std::string> kCubeTypeList = {
+      {kMatMul, kMatMul},
+      {kMatMulBias, kMatMulBias},
+      {kMatMulOffset, kMatMulOffset},
+      {kMatMulOffsetBias, kMatMulOffsetBias},
+      {kBatchMatMul, kBatchMatMul},
+      {kBatchMatMulBias, kBatchMatMulBias},
+      {kBatchMatMulOffset, kBatchMatMulOffset},
+      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias}};
+
+  auto node_type = node->GetType();
+  auto it = kCubeTypeList.find(node_type);
+  return (it != kCubeTypeList.end());
+}
+
 bool BackendUtils::IsCubeAscNode(const NodePtr &asc_node) {
   const auto &op_desc = asc_node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);

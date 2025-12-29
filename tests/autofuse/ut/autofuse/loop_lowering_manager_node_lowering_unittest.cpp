@@ -72,10 +72,10 @@ TEST_F(LoopNodeLoweringUT, MatMulLowering1) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data0.SetSymbolShape({"4", "4", "4"});
-    data1.SetSymbolShape({"4", "4", "4"});
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
     auto mm = es::MatMul(data0, data1);
-    mm.SetSymbolShape({"4", "4", "4"});
+    mm.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(mm, 0);
   }();
 
