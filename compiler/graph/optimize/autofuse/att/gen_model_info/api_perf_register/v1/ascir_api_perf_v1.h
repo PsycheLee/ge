@@ -17,8 +17,6 @@
 #ifndef ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_
 #define ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_
 
-#include "base/att_const_values.h"
-#include "ascir_registry.h"
 namespace att {
 }  // namespace att
 #endif // ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_

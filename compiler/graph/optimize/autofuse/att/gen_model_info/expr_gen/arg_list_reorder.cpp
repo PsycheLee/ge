@@ -104,7 +104,7 @@ void SaveReduceAxisOrig(SubAxis *reduce_axis, std::set<std::string> &reduce_axis
 }
 
 // 查找特殊轴，目前仅支持reduce/broadcast和最内轴，后续如果有其余特殊轴在这里扩展
-void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
+void ArgListReorder::FindSpecialArgs([[maybe_unused]] const vector<AttAxisPtr> &arg_list) {
   for (const auto &node : tuning_space_->node_infos) {
     if (std::find(g_node_white_list.begin(), g_node_white_list.end(), node.node_type) != g_node_white_list.end()) {
       continue;

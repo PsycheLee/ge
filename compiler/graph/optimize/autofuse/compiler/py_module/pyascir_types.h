@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #ifndef __PYASCIR_TYPES_H__
 #define __PYASCIR_TYPES_H__
 
@@ -183,6 +173,13 @@ class FusedScheduledResult {
   static PyObject* IsCubeType(PyObject *self_pyobject);
   static PyObject* GetCubeAttributes(PyObject *self_pyobject);
 };
+
+#define SET_DICT_LONG(dict, key, value) do { \
+    PyObject *tmp = PyLong_FromLong(value); \
+    PY_ASSERT_NOTNULL(tmp, key " is not ready"); \
+    PyDict_SetItemString(dict, key, tmp); \
+    Py_DECREF(tmp); \
+} while(0)
 }
 
 #endif

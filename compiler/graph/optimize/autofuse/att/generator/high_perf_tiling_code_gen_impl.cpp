@@ -41,6 +41,8 @@ ge::Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
   tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
+  tiling_func_.AddLine("  virtual void SetWorkspaceSize(" + data_type +
+      " &tiling_data, std::unordered_map<int64_t, uint64_t> &workspace_map) {};");
   if (config_.open_dt && config_.training_phase) {
     tiling_func_.AddLine("  virtual bool GetDtTiling(std::vector<uint64_t> input_features, "
                     "std::vector<uint64_t> &output_tilings) = 0;");

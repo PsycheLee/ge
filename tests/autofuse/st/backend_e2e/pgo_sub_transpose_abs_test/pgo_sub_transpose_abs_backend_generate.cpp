@@ -1,0 +1,74 @@
+#include <fstream>
+#include <gtest/gtest.h>
+#include <exception>
+#include <filesystem>
+#include "codegen.h"
+#include "optimize.h"
+#include "share_graph.h"
+#include "backend_common.h"
+#include "attribute_group/attr_group_shape_env.h"
+#include "expression/testcase/source_stub.h"
+#include "util/mem_utils.h"
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
+
+class TestBackendPgoSubTransposeAbsE2e : public testing::Test {
+protected:
+  void SetUp() override {
+    setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  }
+  void TearDown() override {
+    unsetenv("AUTOFUSE_FLAGS");
+  }
+};
+
+TEST_F(TestBackendPgoSubTransposeAbsE2e, PgoSubTransposeAbsE2eCodegen) {
+
+  bool gen_success = true;
+  std::string tiling_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
+)";
+
+  // shape_info 和 SubTransposeAbsFusedGraph入参dims_size匹配（个数相同，命名规则为s开头、编号从0开始）
+  std::map<std::string, std::string> shape_info(
+        { {"s0", "32"}, {"s1", "64"}, {"s2", "128"} }
+    );
+  auto graph = ascir::ShareGraph::SubTransposeAbsFusedConstGraph(3, {1, 0, 2}, {32, 64, 128});
+  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+  std::string kernel_src_file_name = parts[0];      // sub_transpose_abs_test_tiling.cpp
+  std::string tiling_src_file_name = parts[1];      // sub_transpose_abs_test_kernel.cpp
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
+
+  try {
+    optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+    codegen::Codegen codegen(codegen::CodegenOptions{});
+
+    std::fstream kernel_file(kernel_src_file_name, std::ios::out);
+    std::fstream tiling_file(tiling_src_file_name, std::ios::out);
+    std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
+
+    std::vector<::ascir::ScheduledResult> schedule_results;
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result), 0);
+    std::string pgo_src;
+    pgo_src = codegen.GeneratorPgo(fused_schedule_result, ".", "48", "196608", "0");
+    EXPECT_EQ(pgo_src.empty(), false);
+
+    kernel_file << tiling_stub << result.kernel;
+    tiling_file << result.tiling;
+    tiling_data_file << result.tiling_data;
+  }
+  catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}

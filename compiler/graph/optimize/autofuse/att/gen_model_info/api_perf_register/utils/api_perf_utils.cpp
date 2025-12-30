@@ -1,15 +1,15 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "api_perf_utils.h"
 #include "common_utils.h"
+#include "att_utils.h"
 #include "api_perf_register/perf_param.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "api_perf_register/ascendc_api_perf.h"
@@ -184,10 +184,11 @@ void UpdateContinuousIdx(size_t idx, const std::vector<Expr> &strides, const std
   }
 }
 
-void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr> &strides,
-                       std::vector<bool> &is_continuous) {
-  GELOGD("tensor repeats is {%s}.", GetVecString(repeats).c_str());
-  GELOGD("tensor strides is {%s}.", GetVecString(strides).c_str());
+ge::Status UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr> &strides,
+                             std::vector<bool> &is_continuous) {
+  GELOGD("tensor repeats is {%s}, strides is {%s}.", GetVecString(repeats).c_str(), GetVecString(strides).c_str());
+  GE_WARN_ASSERT(repeats.size() == strides.size(), "repeats size %zu != strides size %zu", repeats.size(),
+                 strides.size());
   for (size_t i = (repeats.size() - 1UL); i >= 1UL; --i) {
     // 判断哪些轴是非连续轴
     if (strides[i] == 0) {
@@ -196,9 +197,10 @@ void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr>
     }
     UpdateContinuousIdx(i, strides, repeats, is_continuous);
   }
+  return ge::SUCCESS;
 }
 
-void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_continuous,
+void UpdateTensorDim(ge::AscNode *node, const std::vector<bool> &is_continuous,
                      const std::vector<Expr> &org_dims, TensorShapeInfo &tensor) {
   for (size_t i = 1UL; i <= (tensor.repeats.size() - 1UL); ++i) {
     Expr product = tensor.dims.back();
@@ -215,7 +217,7 @@ void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_con
       while (cur >= 1UL && tensor.strides[cur] == 0) {
         --cur;
       }
-      if (IsLoadStore(op_type)) {
+      if (AttUtils::IsLoadStoreNode(node)) {
         product = org_dims[i];
       } else {
         product = tensor.strides[cur];
@@ -233,15 +235,14 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &swap_outer_
   cur_node.gm_stride = node_info.gm_stride;
   cur_node.ub_stride = node_info.ub_stride;
   GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
+  std::string registered_key_name;
+  GE_ASSERT_SUCCESS(GetApiRegisterVerName(registered_key_name));
+  const auto perf_func = GetAscendCPerfFunc(node_info.optype + registered_key_name);
+  GE_ASSERT_NOTNULL(perf_func);
+  GE_ASSERT_SUCCESS(perf_func(cur_node, perf), "Failed to get perf for node %s", cur_node.ToString().c_str());
   if (cur_node.optype == kMoveUbToGm) {
-    ascendcperf::StorePerf(cur_node, perf);
     perf.pipe_res[PipeType::AIV_MTE3] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE3);
   } else {
-    if (node_info.optype == kMoveNddma) {
-      ascendcperf::NddmaPerf(cur_node, perf);
-    } else {
-      ascendcperf::LoadPerf(cur_node, perf);
-    }
     perf.pipe_res[PipeType::AIV_MTE2] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE2);
   }
   return ge::SUCCESS;
@@ -336,7 +337,7 @@ ge::Status GetOpHeadCost(Expr &head_cost) {
 std::unique_ptr<ApiPerf> GetApiPerf(const std::string &node_type) {
   GELOGD("Begin to get api name for node[%s]", node_type.c_str());
   const auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(node_type);
-  GE_ASSERT_NOTNULL(asc_ir_att_impl);
+  GE_ASSERT_NOTNULL(asc_ir_att_impl, "Get ascir att impl failed, node_type[%s]", node_type.c_str());
   const auto api_perf_name = ge::PtrToPtr<void, ge::char_t>(asc_ir_att_impl->GetApiPerf());
   if (api_perf_name != nullptr) {
     GELOGD("Found api name for node[%s]: [%s]", node_type.c_str(), api_perf_name);
@@ -415,7 +416,6 @@ Expr CalculateStride(const std::vector<Expr> &strides, const std::vector<Expr> &
   std::vector<Expr> filtered_repeats;
   FilterStridesAndRepeats(strides, repeats, filtered_strides, filtered_repeats);
   auto filtered_dim_size = static_cast<int32_t>(filtered_repeats.size());
-  int32_t supported_max_dma_idx = filtered_dim_size - supported_max_dma_len - 1;
   if ((filtered_dim_size <= supported_max_dma_len) && need_swap) {
     GELOGW("%s, can't swap stride. filtered_dim_size=%d, supported_max_dma_len=%d", node_info.ToString().c_str(), filtered_dim_size,
            supported_max_dma_len);
@@ -424,33 +424,30 @@ Expr CalculateStride(const std::vector<Expr> &strides, const std::vector<Expr> &
   if (filtered_dim_size == 1 || filtered_strides.empty()) {
     bool is_stride_zero = filtered_strides.empty() || (filtered_strides.back() == 0);
     auto stride = is_stride_zero ? CreateExpr(0) : (filtered_strides.back() - CreateExpr(1)) * filtered_repeats.back();
-    GELOGD("%s, total len is %d, is_stride_zero=%d, stride=%s.", node_info.ToString().c_str(), filtered_dim_size,
+    GELOGD("%s, total len is %d, is_stride_zero=%d, stride=%s", node_info.ToString().c_str(), filtered_dim_size,
            is_stride_zero, Str(stride).c_str());
     return stride;
   }
-  // 比如，repeat = [10, 20, 30]， stride = [20 * 30, 30, 1]，supported_max_dma_len=2
-  // 若交换，repeat = [20, 10, 30]，对应stride需要交换为[30, 20 * 30, 1]
-  int32_t block_count_idx = need_swap ? (filtered_dim_size - supported_max_dma_len - 1) : (filtered_dim_size - supported_max_dma_len);
-  if ((block_count_idx >= static_cast<int32_t>(filtered_strides.size())) || (block_count_idx < 0)) {
-    GELOGW("%s, block_count_idx is %d over size(%zu).", node_info.ToString().c_str(), block_count_idx, filtered_strides.size());
-    return CreateExpr(0);
-  }
-  if (ge::SymbolicUtils::StaticCheckEq(filtered_strides[block_count_idx], ge::sym::kSymbolZero) == ge::TriBool::kTrue ||
-      ge::SymbolicUtils::StaticCheckEq(filtered_strides[block_count_idx], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
-    GELOGW("%s, filtered_strides[%d] is 0 or 1", node_info.ToString().c_str(), block_count_idx, filtered_dim_size);
-    return CreateExpr(0);
-  }
+  const bool actually_swap = need_swap && (filtered_dim_size > supported_max_dma_len);
+  constexpr int32_t kBlockLenCountDim = 2;
+  const int32_t block_count_idx =
+      actually_swap ? (filtered_dim_size - kBlockLenCountDim - 1) : (filtered_dim_size - kBlockLenCountDim);
+  // 一般而言不应该出现下面异常分支
+  GE_WARN_ASSERT((block_count_idx < static_cast<int32_t>(filtered_strides.size())) && (block_count_idx >= 0),
+                 "%s, block_count_idx is %d over size(%zu).", node_info.ToString().c_str(), block_count_idx,
+                 filtered_strides.size());
   auto expr = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
-  GELOGD("%s, block_count_idx=%d, stride=[%s]", node_info.ToString().c_str(), block_count_idx, Str(expr).c_str());
+  GELOGD("%s, block_count_idx=%d, stride=[%s], need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
+         node_info.ToString().c_str(), block_count_idx, Str(expr).c_str(), need_swap, actually_swap, filtered_dim_size);
   return expr;
 }
 
 ge::Status SetStride(const TensorShapeInfo &shape_info, NodeDetail &node_info, const int32_t supported_max_dma_len,
                      bool need_swap) {
-  node_info.gm_stride =
-      CalculateStride(shape_info.gm_strides, shape_info.repeats, node_info, supported_max_dma_len, need_swap);
-  node_info.ub_stride =
-      CalculateStride(shape_info.strides, shape_info.origin_repeats, node_info, supported_max_dma_len, need_swap);
+  auto gm_stride = CalculateStride(shape_info.gm_strides, shape_info.repeats, node_info, supported_max_dma_len, need_swap);
+  auto ub_stride = CalculateStride(shape_info.strides, shape_info.origin_repeats, node_info, supported_max_dma_len, need_swap);
+  node_info.gm_stride = (gm_stride.Serialize() == nullptr) ? CreateExpr(0) : gm_stride;
+  node_info.ub_stride = (ub_stride.Serialize() == nullptr) ? CreateExpr(0) : ub_stride;
   GELOGD("%s: repeats=%s, origin_repeats=%s, need_swap=%d", node_info.ToString().c_str(),
          GetVecString(shape_info.repeats).c_str(), GetVecString(shape_info.origin_repeats).c_str(), need_swap);
   return ge::SUCCESS;
@@ -534,15 +531,6 @@ bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info) {
   return false;
 }
 
-inline bool IsLoadStore(const std::string &op_type) {
-  static const std::set<std::string> kOpType = {
-      kMoveGmToUb,
-      kMoveUbToGm,
-      kMoveNddma
-  };
-  return kOpType.find(op_type) != kOpType.end();
-}
-
 /** 举例:
   repeats为{z0Tb_size, z0t_size, 2, 10,};
   strides为{(20 * z0t_size, 20, 10, 1,};
@@ -557,12 +545,14 @@ inline bool IsLoadStore(const std::string &op_type) {
                                         z0t_size与z1合轴  z1与z2合轴
   reduce场景:reduce轴会断掉连续轴的合并
  **/
-ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::string &tensor_name,
+ge::Status MergeTensorContinuousDims(const ge::AscNodePtr &node, const std::string &tensor_name,
                                      TensorShapeInfo &tensor) {
   Expr axis_size;
   std::vector<Expr> org_dims; // 原始的dim
+  GE_ASSERT_NOTNULL(node);
   GE_ASSERT_TRUE(!tensor.repeats.empty());
-  GE_ASSERT_TRUE(tensor.repeats.size() == tensor.strides.size());
+  GE_ASSERT_TRUE(tensor.repeats.size() == tensor.strides.size(), "repeats size[%zu] not equal strides size[%zu]",
+                 tensor.repeats.size(), tensor.strides.size());
   // 使用repeat和stride重新初始化dims
   tensor.dims.clear();
   size_t vectorized_size = tensor.repeats.size();
@@ -572,13 +562,13 @@ ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::stri
   }
   if (org_dims.empty()) {
     org_dims.emplace_back(ge::sym::kSymbolOne);
-  } else {
-    UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
-    if (IsLoadStore(op_type)) {
-      UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);
+  } else {  
+    (void)UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
+    if (AttUtils::IsLoadStoreNode(node.get())) {
+      (void)UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);
     }
     tensor.dims.emplace_back(org_dims[0]);
-    UpdateTensorDim(op_type, is_continuous, org_dims, tensor);
+    UpdateTensorDim(node.get(), is_continuous, org_dims, tensor);
   }
   GELOGD("Tensor[%s] shape info: merge dims:%s, org dims:%s, continuous:%s", tensor_name.c_str(),
          tensor.GetDimExpr().c_str(), GetVecString(org_dims).c_str(), ge::ToString(is_continuous).c_str());
@@ -631,14 +621,16 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
   PerfOutputInfo swap_perf;
   Expr non_swap_outer_repeat;
   Expr swap_outer_repeat;
-  size_t dim_size = node_info.input_dims.size();
+  non_swap_perf.cache_line_config = perf_res.cache_line_config;
+  swap_perf.cache_line_config = perf_res.cache_line_config;
+  const size_t dim_size = node_info.input_dims.size();
+  GELOGD("Begin to get dma perf, dim size [%zu], node name[%s], supported_max_dma_len[%d].", dim_size,
+         node_info.name.c_str(), supported_max_dma_len);
   if (static_cast<int32_t>(dim_size) <= supported_max_dma_len) {
-    GELOGD("Dim size [%zu] without dma optimize, node name[%s].", dim_size, node_info.name.c_str());
     GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, supported_max_dma_len));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, ge::sym::kSymbolOne, node_info.input_dims, non_swap_perf));
     GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
   } else {
-    GELOGD("Dim size [%zu] with dma optimize, node name[%s].", dim_size, node_info.name.c_str());
     GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, non_swap_outer_repeat, used_dims, supported_max_dma_len));
     GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, supported_max_dma_len));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, non_swap_outer_repeat, used_dims, non_swap_perf));

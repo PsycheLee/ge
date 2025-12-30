@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef ASCGEN_DEV_SRC_OPTIMIZE_TASK_GENERATOR_RECOMPUTE_CASE_GENERATOR_H_
 #define ASCGEN_DEV_SRC_OPTIMIZE_TASK_GENERATOR_RECOMPUTE_CASE_GENERATOR_H_
@@ -19,11 +18,11 @@
 namespace optimize {
 class RecomputeCaseGenerator : public FusionCaseGenerator {
  public:
-  Status Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
-                  std::vector<std::string> &score_functions) override {
-    return ge::GRAPH_SUCCESS;
+  Status Generate( [[maybe_unused]]ascir::HintGraph &graph, [[maybe_unused]]std::vector<ascir::ImplGraph> &graphs,
+                   [[maybe_unused]]std::vector<std::string> &score_functions) override {
+   return ge::GRAPH_SUCCESS;
   }
-  Status GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
+  Status GeneratorTask(ascir::HintGraph &hint_graph, std::vector<ScheduleTask> &tasks,
                        const OptimizerOptions &options) override;
 
  private:
@@ -44,7 +43,7 @@ class RecomputeCaseGenerator : public FusionCaseGenerator {
   bool IsRecomputableAlwaysBetter() const;
   Status AnalyzeSplittablePath(ascir::HintGraph &hint_graph, const ge::AscNodePtr &potential_store);
   void MergeAllPaths();
-  Status DoTaskGenerator(ascir::HintGraph &hint_graph, std::vector<ScheduleTask> &tasks) const;
+  Status DoTaskGenerator(ascir::ImplGraph &impl_graph, std::vector<ScheduleTask> &tasks) const;
   Status DoGraphSplit(ge::AscGraph &graph) const;
 
   bool is_static_graph_{false};

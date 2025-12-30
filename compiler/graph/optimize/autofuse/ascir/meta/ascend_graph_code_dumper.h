@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef AUTOFUSE_ASCEND_GRAPH_CODE_DUMPER_H
 #define AUTOFUSE_ASCEND_GRAPH_CODE_DUMPER_H
@@ -17,7 +16,6 @@
 
 #include "common/checker.h"
 #include "graph/compute_graph.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/ascendc_ir/ascir_register.h"
 namespace ge::ascir {
 // c++中的node name可能有/等python中无法作为对象名的非法字符，所以用这个类来根据type生成全局唯一的名字
@@ -74,7 +72,7 @@ class PythonCodeDumper {
 class PythonCodeDumperFused {
  public:
   static void GenerateHeader(std::ofstream &output_file);
-  void GenerateGraphInstance(const ComputeGraph &compute_graph, std::ofstream &output_file);
+  void GenerateGraphInstance(const ComputeGraph &compute_graph, std::ofstream &output_file) const;
   Status DumpAscGraphNode(const NodePtr &node, std::ofstream &output_file);
   Status Dump(const ComputeGraph &graph, const std::string &out_file_path);
   void GenerateFooter(std::ofstream &output_file) const;

@@ -17,10 +17,8 @@ add_compile_definitions(ST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 file(GLOB SOURCES
         ${TOP_DIR}/tests/autofuse/st/att/testcase/matmul/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/ffn/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/dtree/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/att_st_test/att_test.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/test_expr/*.cpp
-        ${TOP_DIR}/tests/autofuse/st/att/testcase/dtree/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
         ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
@@ -63,7 +61,6 @@ target_include_directories(att_st PRIVATE
         ${TOP_DIR}/common
         ${TOP_DIR}/base
         ${TOP_DIR}/tests/autofuse/st/att/utils
-        ${ATT_DIR}/dtree
         ${ATT_DIR}/util
         ${ATT_DIR}/common_utils
         ${ATT_DIR}/generator

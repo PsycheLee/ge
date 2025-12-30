@@ -47,7 +47,7 @@ using SymInfoPtr = std::shared_ptr<SymInfo>;
 struct SymVarInfo : public SymInfo {
   explicit SymVarInfo(const Expr &e) : SymInfo(e) {}
   ~SymVarInfo() override = default;
-  uint32_t align{1u};
+  Expr align = ge::Symbol(1);
   std::vector<HardwareDef> related_scope;
   Expr max_value;
 };
@@ -166,11 +166,25 @@ struct TradeOffConfig {
   bool default_enable = false;
   double ub_ratio = 0.1;
   double core_num_ratio = 0.8;
+  [[nodiscard]] std::string DebugString() const {
+    return "default_enable: " + std::to_string(default_enable) + ", ub_ratio: " + std::to_string(ub_ratio) +
+           ", core_num_ratio: " + std::to_string(core_num_ratio);
+  }
+};
+
+struct CacheLineConfig {
+  std::string node_name;
+  Expr cache_line_expr;
+  uint32_t cache_line_size;
+  std::string ToString() const {
+    return "node: " + node_name + ", expr: " + Str(cache_line_expr) + ", size: " + std::to_string(cache_line_size);
+  }
 };
 
 class TilingScheduleConfigTable {
  public:
   [[nodiscard]] virtual bool IsEnableBlockLoopAutoTune() const = 0;
+  [[nodiscard]] virtual bool IsEnableCacheLineCheck() const = 0;
   [[nodiscard]] virtual TradeOffConfig GetTradeOffConfig() const = 0;
   [[nodiscard]] virtual TilingScheduleConfigPriority GetConfigPriority() const {
     return TilingScheduleConfigPriority::kDefaultPriority;
@@ -184,12 +198,18 @@ class TilingScheduleConfigTable {
   }
 };
 
+struct TilingCaseIdent {
+  ScheduleGroupIdent schedule_group_ident;
+  uint32_t tiling_case_id;
+  std::string sub_case_tag;
+};
+
 struct ModelInfo {
   uint32_t tiling_case_id;
   std::string graph_name;
   std::string score_func;
   std::string sub_case_tag; // Reduce切R，优先切R轴的模板
-  Expr workspace_size;  // 用于描述workspace占用
+  std::map<int64_t, Expr> workspace_size_map;  // 用于描述每个tensor_id的workspace大小
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
   Expr reserved_ub_size{CreateExpr(0)};
   std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
@@ -212,14 +232,15 @@ struct ModelInfo {
   bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
   std::vector<ge::AscNodePtr> input_nodes; // 获取输入schedule_results[0].input_nodes
   std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
-  bool contains_heavy_op{false}; // 包含重型算子，比如where
   bool enable_group_parallel{false}; // 使能group并行
   std::vector<Expr> sizes{}; // 图原始Sizes信息
+  vector<CacheLineConfig> cache_line_config; // ub->gm/gm->ub节点的cache配置信息
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;
 using GroupsTilingModelInfo = std::map<size_t, TilingModelInfo>;
+using TensorIdSet = std::map<size_t, std::map<size_t, std::set<int64_t>>>;
 // score_funcs: {level, {asc_graph_id, {impl_graph_id, score_func}}
 using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::map<size_t, std::string>>>;
 using EnableGroupParallels = std::map<size_t, std::map<size_t, bool>>;

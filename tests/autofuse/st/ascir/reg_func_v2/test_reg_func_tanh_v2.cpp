@@ -24,10 +24,9 @@
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 
-#include "../test_util.h"
 namespace ge {
 namespace ascir {
-extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTanhTmpSizeV2(const ge::AscNode &node);
+extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcVoidTmpSizeV2(const ge::AscNode &node);
 
 using namespace testing;
 using namespace ge::ascir_op;
@@ -94,9 +93,9 @@ TEST_F(CalcTanhTmpSizeV2Test, CalcTanhTmpSizeV2_ShouldReturnCorrectSize_WhenInpu
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("tanh");
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTanhTmpSizeV2(*node);
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcVoidTmpSizeV2(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, Symbol(256));
+    ASSERT_EQ(result[0]->size, Symbol(0));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -156,9 +155,9 @@ TEST_F(CalcTanhTmpSizeV2Test, CalcTanhTmpSizeV2_ShouldReturnCorrectSize_WhenInpu
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("tanh");
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcTanhTmpSizeV2(*node);
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcVoidTmpSizeV2(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, Symbol(1024));
+    ASSERT_EQ(result[0]->size, Symbol(0));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir

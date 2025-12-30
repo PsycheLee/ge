@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "autoschedule.h"
 #include <algorithm>
@@ -133,7 +132,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
     return;
   }
-  auto append_reduce_case = [&tiling_cases](const TilingCase &base_case, auto reduce_id) {
+  auto append_reduce_case = [&tiling_cases](const TilingCase &base_case) {
     auto reduce_case = base_case;
     reduce_case.block_tiling_id = 1;
     reduce_case.reduce_is_block = true;
@@ -168,7 +167,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
         set_tiling_id(tiling_case.ub_tiling_id_r, r_id);
         tiling_case.block_tiling_id = 0;
         if (is_reduce_first_stage_ && r_id != kDefaultAxisId) {
-          append_reduce_case(tiling_case, r_id);
+          append_reduce_case(tiling_case);
         } else {
           tiling_cases.push_back(tiling_case);
         }
@@ -250,6 +249,18 @@ Status AutoSchedule::DoAutoSchedule() {
   // 多模板
   GE_CHK_STATUS_RET(TemplateGeneratorHandler::GenerateTemplates(graph_, schd_outputs_),
                     "Failed to generate templates for graph: [%s]", graph_.GetName().c_str());
+  if (cube_template_ == ascir::CubeTemplateType::kUBFuse) {
+    std::vector<AutoScheduleOutput> schd_outputs_non_db;
+    for (const auto &schd_output : schd_outputs_) {
+      auto graph_name = schd_output.scheduled_graph.GetName() + "_non_db";
+      AutoScheduleOutput output_non_db(graph_name.c_str());
+      output_non_db.scheduled_graph.CopyFrom(schd_output.scheduled_graph);
+      output_non_db.var_relations_ = schd_output.var_relations_;
+      output_non_db.score_func = schd_output.score_func;
+      schd_outputs_non_db.emplace_back(output_non_db);
+    }
+    schd_outputs_.insert(schd_outputs_.begin(), schd_outputs_non_db.begin(), schd_outputs_non_db.end());
+  }
   return ge::SUCCESS;
 }
 }  // namespace optimize::autoschedule

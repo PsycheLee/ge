@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "flatten_split_pass.h"
 
@@ -16,9 +16,7 @@
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_utils.h"
-#include "graph/utils/op_desc_utils.h"
 #include "register/shape_inference.h"
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
@@ -392,7 +390,7 @@ graphStatus SplitNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &split
 graphStatus SplitNodeCombine(const ComputeGraphPtr &graph, NodePtr &split_node) {
   uint32_t fusion_out_count_total = 0;
   uint32_t cur_fuse_split_cnt = 0;
-  NodePtr out_owner_node = NULL;
+  NodePtr out_owner_node = nullptr;
   uint32_t split_node_flag = 0;
   uint32_t fuse_flag = 0;
   int64_t original_split_dim = 0;
@@ -482,13 +480,8 @@ graphStatus FlattenSplitPass::Run(const ComputeGraphPtr &graph) {
 }
 
 graphStatus FlattenSplitPass::CanFlatten(const NodePtr &node, const size_t split_dim, const size_t num_outputs) {
-  constexpr size_t kMaxFusedOutputNum = 800;
   constexpr size_t kMaxSingleOpOutputNum = 63;
   constexpr size_t kMaxFreeSymbols = 16; // 过多的symbol会导致TilingData大小膨胀，导致编译失败。在有需求削减前，先限制
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(num_outputs > kMaxFusedOutputNum,
-                                 ge::GRAPH_FAILED,
-                                 "number of outputs(%zu) exceeds max output num(%zu), do not flatten split",
-                                 num_outputs, kMaxFusedOutputNum);
   Expression split_dim_size;
   for (auto anchor: node->GetAllOutDataAnchors()) {
     std::vector<Expression> output_shape;
