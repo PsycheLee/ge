@@ -512,7 +512,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
     #execute ut testcase
     export ASAN_OPTIONS=detect_leaks=0
     export LD_PRELOAD=${USE_ASAN}
-    echo "Begin to run tests WITHOUT leaks check"
+    echo "Begin to run ge_manual_test WITHOUT leaks check and WITHOUT coverage"
     
     # 创建临时文件保存测试输出
     temp_output_ge_manual_test="${OUTPUT_PATH}/.test_output_ge_manual_test_$$.tmp"
