@@ -19,6 +19,8 @@ set(ascendc_api_cube_src
     matmul/block_scheduler_streamk.h
     matmul/mat_mul_fixpipe_opti_basic_act.h
     matmul/batch_mat_mul_v3_matmul2mul_block_scheduler.h
+    matmul/batch_mat_mul_v3_mergebatch_basicapi_block_scheduler.h
+    matmul/batch_mat_mul_v3_mergebatch_basicapi_act.h
     matmul/batch_mat_mul_v3_matmul2mul_act.h
     matmul/mat_mul_pingpong_basic_act.h
     matmul/mat_mul_input_k_eq_zero_clear_output.h

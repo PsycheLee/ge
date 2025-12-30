@@ -1086,9 +1086,11 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
 uint32_t AscBackendFusionDecider::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
   for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
-    if ((fusion_strategy != nullptr)
-        && (fusion_strategy->GetFusionPairPriority(node1, node2) == kHighFusionPriority)) {
-      return kHighFusionPriority;
+    if (fusion_strategy != nullptr) {
+      auto priority = fusion_strategy->GetFusionPairPriority(node1, node2);
+      if (priority != kDefaultFusionPriority) {
+        return priority;
+      }
     }
   }
   return kDefaultFusionPriority;

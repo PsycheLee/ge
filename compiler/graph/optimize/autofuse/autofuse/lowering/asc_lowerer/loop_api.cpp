@@ -415,6 +415,15 @@ LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
   return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
 }
 
+bool IsStaticShape(std::vector<Expression> output_dims) {
+  for (const auto &exp : output_dims) {
+    if (!exp.IsConstExpr()) {
+      return false;
+    }
+  }
+  return true;
+}
+
 KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
                       const MatMulAttr &matmul_attr) {
   if ((inputs.size() <= 1U) || (inputs.size() > 4U)) {
@@ -455,6 +464,10 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
         input_dims[i].insert(input_dims[i].begin(), ge::Symbol(1));
       }
     }
+  }
+  if (!IsStaticShape(dims)) {
+    GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
   }
 
   auto loop_var = LoopVar(std::make_shared<StoreMatMulOp>(dst.get(), input_buffers, matmul_attr, dims, input_dims));

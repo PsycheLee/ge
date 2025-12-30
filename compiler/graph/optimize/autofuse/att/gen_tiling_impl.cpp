@@ -24,6 +24,7 @@
 #include "util/option_register.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "common/scope_tracing_recorder.h"
+#include "common_utils.h"
 
 namespace att {
 namespace {
@@ -213,6 +214,7 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   generator_config.gen_extra_infos = false;
   generator_config.is_autofuse = true;
   generator_config.is_inductor_scene = is_inductor_scene;
+  generator_config.is_cube = ascgen_utils::IsCubeFusedScheduled(fused_schedule_result);
   InitializeConfigByEnvOrIni(generator_config);
   TilingCodeGenerator generator;
   FusedParsedScheduleResult fused_parsed_schedule_result;
