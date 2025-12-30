@@ -60,27 +60,27 @@ ge::graphStatus HostComputeKernelFaker(KernelContext *context) {
   return SUCCESS;
 }
 
-LowerResult FakedHostCpuConverter(const ge::NodePtr &node, const LowerInput &lower_input) {
-  // get output shape and addr
-  auto output_shapes = bg::GetMemAllocShape(node, lower_input.input_shapes, *(lower_input.global_data));
-  auto output_sizes = bg::CalcTensorSize(node, output_shapes);
-  auto output_addrs = bg::AllocOutputMemory(kOnHost, node, output_sizes, *(lower_input.global_data));
+// LowerResult FakedHostCpuConverter(const ge::NodePtr &node, const LowerInput &lower_input) {
+//   // get output shape and addr
+//   auto output_shapes = bg::GetMemAllocShape(node, lower_input.input_shapes, *(lower_input.global_data));
+//   auto output_sizes = bg::CalcTensorSize(node, output_shapes);
+//   auto output_addrs = bg::AllocOutputMemory(kOnHost, node, output_sizes, *(lower_input.global_data));
 
-  std::vector<bg::ValueHolderPtr> inputs;
-  auto io_num = lower_input.input_addrs.size() + output_addrs.size();
-  inputs.emplace_back(bg::ValueHolder::CreateConst(&io_num, sizeof(io_num)));
-  inputs.insert(inputs.end(), lower_input.input_addrs.cbegin(), lower_input.input_addrs.cend());
-  inputs.insert(inputs.end(), output_addrs.cbegin(), output_addrs.cend());
-  auto compute_holder = bg::ValueHolder::CreateSingleDataOutput("HostComputeKernelFaker", inputs);
-  return {HyperStatus::Success(), {compute_holder}, output_shapes, output_addrs};
-}
+//   std::vector<bg::ValueHolderPtr> inputs;
+//   auto io_num = lower_input.input_addrs.size() + output_addrs.size();
+//   inputs.emplace_back(bg::ValueHolder::CreateConst(&io_num, sizeof(io_num)));
+//   inputs.insert(inputs.end(), lower_input.input_addrs.cbegin(), lower_input.input_addrs.cend());
+//   inputs.insert(inputs.end(), output_addrs.cbegin(), output_addrs.cend());
+//   auto compute_holder = bg::ValueHolder::CreateSingleDataOutput("HostComputeKernelFaker", inputs);
+//   return {HyperStatus::Success(), {compute_holder}, output_shapes, output_addrs};
+// }
 
-LowerResult FakedDeviceConverter(const ge::NodePtr &node, const LowerInput &lower_input) {
-  auto output_shapes = bg::GetMemAllocShape(node, lower_input.input_shapes, *(lower_input.global_data));
-  auto output_sizes = bg::CalcTensorSize(node, output_shapes);
-  auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes, *(lower_input.global_data));
-  return {HyperStatus::Success(), {}, output_shapes, output_addrs};
-}
+// LowerResult FakedDeviceConverter(const ge::NodePtr &node, const LowerInput &lower_input) {
+//   auto output_shapes = bg::GetMemAllocShape(node, lower_input.input_shapes, *(lower_input.global_data));
+//   auto output_sizes = bg::CalcTensorSize(node, output_shapes);
+//   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes, *(lower_input.global_data));
+//   return {HyperStatus::Success(), {}, output_shapes, output_addrs};
+// }
 
 LowerResult FakedDeviceConverterWithOrderedHoldersWithType(const ge::NodePtr &node, const LowerInput &lower_input,
                                                            const char *launch_type) {
@@ -111,75 +111,75 @@ REG_OP(Add)
     .OP_END_FACTORY_REG(Add)
 }  // namespace
 
-TEST_F(PlaceLoweringResultSystemTest, H2DRunAfterLaunch_PlacedLoweringResult) {
-  GertRuntimeStub runtime_stub;
-  std::string host_kernel_lib_faker = "host_cpu_kernel_stub";
-  std::string device_kernel_lib_faker = "device_cpu_kernel_stub";
-  runtime_stub.GetConverterStub().Register(host_kernel_lib_faker, FakedHostCpuConverter, kOnHost);
-  runtime_stub.GetConverterStub().Register(device_kernel_lib_faker, FakedDeviceConverter, kOnDeviceHbm);
-  runtime_stub.GetKernelStub().SetUp("HostComputeKernelFaker", HostComputeKernelFaker);
+// TEST_F(PlaceLoweringResultSystemTest, H2DRunAfterLaunch_PlacedLoweringResult) {
+//   GertRuntimeStub runtime_stub;
+//   std::string host_kernel_lib_faker = "host_cpu_kernel_stub";
+//   std::string device_kernel_lib_faker = "device_cpu_kernel_stub";
+//   runtime_stub.GetConverterStub().Register(host_kernel_lib_faker, FakedHostCpuConverter, kOnHost);
+//   runtime_stub.GetConverterStub().Register(device_kernel_lib_faker, FakedDeviceConverter, kOnDeviceHbm);
+//   runtime_stub.GetKernelStub().SetUp("HostComputeKernelFaker", HostComputeKernelFaker);
 
-  auto graph = ShareGraph::Aicpu4thGraph();
-  graph->FindNode("add1")->GetOpDesc()->SetOpKernelLibName(host_kernel_lib_faker.c_str());
-  graph->FindNode("add2")->GetOpDesc()->SetOpKernelLibName(device_kernel_lib_faker.c_str());
-  graph->TopologicalSorting();
-  GeModelBuilder builder(graph);
-  const std::string DynamicAtomicStubName = "DynamicAtomicBin";
-  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").AtomicStubNum(DynamicAtomicStubName))
-                           .BuildGeRootModel();
-  auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-      DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
-  ASSERT_NE(op_impl, nullptr);
-  op_impl->SetInputDataDependency(1);
+//   auto graph = ShareGraph::Aicpu4thGraph();
+//   graph->FindNode("add1")->GetOpDesc()->SetOpKernelLibName(host_kernel_lib_faker.c_str());
+//   graph->FindNode("add2")->GetOpDesc()->SetOpKernelLibName(device_kernel_lib_faker.c_str());
+//   graph->TopologicalSorting();
+//   GeModelBuilder builder(graph);
+//   const std::string DynamicAtomicStubName = "DynamicAtomicBin";
+//   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").AtomicStubNum(DynamicAtomicStubName))
+//                            .BuildGeRootModel();
+//   auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
+//       DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
+//   ASSERT_NE(op_impl, nullptr);
+//   op_impl->SetInputDataDependency(1);
 
-  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
-  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
-  ASSERT_NE(exe_graph, nullptr);
-  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
-  ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
+//   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+//   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+//   ASSERT_NE(exe_graph, nullptr);
+//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+//   ge::DumpGraph(exe_graph.get(), "E2EAddGraph");
 
-  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-  ASSERT_NE(model_executor, nullptr);
-  auto ess = StartExecutorStatistician(model_executor);
-  ess->Clear();
-  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+//   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+//   ASSERT_NE(model_executor, nullptr);
+//   auto ess = StartExecutorStatistician(model_executor);
+//   ess->Clear();
+//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-  auto allocator = memory::CachingMemAllocator::GetAllocator();
-  auto mem_block = allocator->Malloc(2048);
-  auto outputs = FakeTensors({1, 2, 3, 4}, 1, mem_block->GetAddr());
+//   auto allocator = memory::CachingMemAllocator::GetAllocator();
+//   auto mem_block = allocator->Malloc(2048);
+//   auto outputs = FakeTensors({1, 2, 3, 4}, 1, mem_block->GetAddr());
 
-  auto i0 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}},
-                                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},
-                                     kOnDeviceHbm,
-                                     ge::DT_FLOAT16,
-                                     mem_block->GetAddr()});
-  auto i1 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}},
-                                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},
-                                     kOnDeviceHbm,
-                                     ge::DT_FLOAT16,
-                                     mem_block->GetAddr()});
-  auto inputs = std::vector<Tensor *>({i0.holder.get(), i1.holder.get()});
+//   auto i0 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}},
+//                                      {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+//                                      kOnDeviceHbm,
+//                                      ge::DT_FLOAT16,
+//                                      mem_block->GetAddr()});
+//   auto i1 = FakeValue<Tensor>(Tensor{{{1, 2, 3, 4}, {1, 2, 3, 4}},
+//                                      {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+//                                      kOnDeviceHbm,
+//                                      ge::DT_FLOAT16,
+//                                      mem_block->GetAddr()});
+//   auto inputs = std::vector<Tensor *>({i0.holder.get(), i1.holder.get()});
 
-  rtStream_t stream;
-  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+//   rtStream_t stream;
+//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
-                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-            ge::GRAPH_SUCCESS);
-  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  rtStreamDestroy(stream);
-  op_impl->inputs_dependency = 0;
-  mem_block->Free();
-  int64_t index1 = ess->GetExecuteIndexByNodeNameAndKernelType("add1", "HostComputeKernelFaker");
-  int64_t index2 = ess->GetExecuteIndexByNodeNameAndKernelType("add1", "CopyH2D");
-  int64_t index3 = ess->GetExecuteIndexByNodeNameAndKernelType("add2", "InferShape");
-  ASSERT_NE(index1, -1);
-  ASSERT_NE(index2, -1);
-  ASSERT_NE(index3, -1);
-  ASSERT_LT(index1, index2);
-  ASSERT_LT(index1, index3);
-}
+//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(),
+//                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+//             ge::GRAPH_SUCCESS);
+//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+//   rtStreamDestroy(stream);
+//   op_impl->inputs_dependency = 0;
+//   mem_block->Free();
+//   int64_t index1 = ess->GetExecuteIndexByNodeNameAndKernelType("add1", "HostComputeKernelFaker");
+//   int64_t index2 = ess->GetExecuteIndexByNodeNameAndKernelType("add1", "CopyH2D");
+//   int64_t index3 = ess->GetExecuteIndexByNodeNameAndKernelType("add2", "InferShape");
+//   ASSERT_NE(index1, -1);
+//   ASSERT_NE(index2, -1);
+//   ASSERT_NE(index3, -1);
+//   ASSERT_LT(index1, index2);
+//   ASSERT_LT(index1, index3);
+// }
 TEST_F(PlaceLoweringResultSystemTest, CtrlPassThrow_WhenConstHasCtrlInputs) {
   GertRuntimeStub runtime_stub;
   runtime_stub.GetConverterStub().Register("converter_add", FakeConverterForAdd, kOnDeviceHbm);

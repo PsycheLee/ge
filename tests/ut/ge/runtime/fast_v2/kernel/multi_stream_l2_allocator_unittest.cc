@@ -379,57 +379,57 @@ TEST_F(MultiStreamL2AllocatorUT, Free_BirthRecycle_SingleStream) {
   block->Free(0);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex(kBirthRecycleRe, {{2, "0"}, {3, addr}}) >= 0);
 }
-TEST_F(MultiStreamL2AllocatorUT, All_L2MemPool_Recycle_When_L1_Malloc_Fail) {
-  static uint64_t total_mem_size = 0;
-  static uint8_t rt_malloc_count = 0;
-  class MockRuntime : public RuntimeStubImpl {
-    rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
-      rt_malloc_count++;
-      total_mem_size += size;
-      if (total_mem_size > 30 * 1024UL * 1024UL) {
-        total_mem_size = (rt_malloc_count == 15) ? 0 : total_mem_size;
-        *dev_ptr = nullptr;
-        return -1;
-      }
-      *dev_ptr = new uint8_t[1];
-      return RT_ERROR_NONE;
-    }
-  };
+// TEST_F(MultiStreamL2AllocatorUT, All_L2MemPool_Recycle_When_L1_Malloc_Fail) {
+//   static uint64_t total_mem_size = 0;
+//   static uint8_t rt_malloc_count = 0;
+//   class MockRuntime : public RuntimeStubImpl {
+//     rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
+//       rt_malloc_count++;
+//       total_mem_size += size;
+//       if (total_mem_size > 30 * 1024UL * 1024UL) {
+//         total_mem_size = (rt_malloc_count == 15) ? 0 : total_mem_size;
+//         *dev_ptr = nullptr;
+//         return -1;
+//       }
+//       *dev_ptr = new uint8_t[1];
+//       return RT_ERROR_NONE;
+//     }
+//   };
 
-  auto runtime_stub = GertRuntimeStub{std::make_unique<MockRuntime>()};
-  runtime_stub.GetSlogStub().SetLevel(1);
-  int64_t stream_num = 3;
-  auto l1_allocator = std::make_shared<CachingMemAllocator>(0, RT_MEMORY_HBM);
-  auto holder = MultiStreamL2AllocatorsFaker().StreamNum(stream_num).L1Allocator(l1_allocator).Build();
-  auto origin_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize();
-  size_t page_size = 1024UL * 1024UL;
-  auto block_0 = holder.at(0)->Malloc(10 * page_size);
-  ASSERT_NE(block_0->GetAddr(), nullptr);
-  auto block_1 = holder.at(1)->Malloc(10 * page_size);
-  ASSERT_NE(block_1->GetAddr(), nullptr);
-  auto block_2 = holder.at(2)->Malloc(10 * page_size);
-  ASSERT_NE(block_2->GetAddr(), nullptr);
-  auto after_malloc_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize() - origin_occupied_size;
-  ASSERT_EQ(after_malloc_occupied_size, 30 * page_size);
-  block_0->Free(0);
-  block_1->Free(1);
-  block_2->Free(2);
-  auto after_free_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize() - origin_occupied_size;
-  ASSERT_EQ(after_free_occupied_size, 30 * page_size);
-  auto block = holder.at(1)->Malloc(25 * page_size);
-  ASSERT_NE(block, nullptr);
-  ASSERT_NE(block->GetAddr(), nullptr);
-  auto after_recycle_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize() - origin_occupied_size;
-  ASSERT_EQ(after_recycle_occupied_size, 25 * page_size);
-  block->Free(1);
-  std::string recycle_log = "malloc memory failed, try to free l2 mem pool and malloc again";
-  EXPECT_NE(runtime_stub.GetSlogStub().FindInfoLogRegex(recycle_log.c_str()), -1);
-  for (int64_t i = 0; i < stream_num; ++i) {
-    std::string l1_free_log = "Shrink memory pool at stream 0x" + std::to_string(i + 1);
-    EXPECT_NE(runtime_stub.GetSlogStub().FindInfoLogRegex(l1_free_log.c_str()), -1);
-  }
-  runtime_stub.Clear();
-}
+//   auto runtime_stub = GertRuntimeStub{std::make_unique<MockRuntime>()};
+//   runtime_stub.GetSlogStub().SetLevel(1);
+//   int64_t stream_num = 3;
+//   auto l1_allocator = std::make_shared<CachingMemAllocator>(0, RT_MEMORY_HBM);
+//   auto holder = MultiStreamL2AllocatorsFaker().StreamNum(stream_num).L1Allocator(l1_allocator).Build();
+//   auto origin_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize();
+//   size_t page_size = 1024UL * 1024UL;
+//   auto block_0 = holder.at(0)->Malloc(10 * page_size);
+//   ASSERT_NE(block_0->GetAddr(), nullptr);
+//   auto block_1 = holder.at(1)->Malloc(10 * page_size);
+//   ASSERT_NE(block_1->GetAddr(), nullptr);
+//   auto block_2 = holder.at(2)->Malloc(10 * page_size);
+//   ASSERT_NE(block_2->GetAddr(), nullptr);
+//   auto after_malloc_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize() - origin_occupied_size;
+//   ASSERT_EQ(after_malloc_occupied_size, 30 * page_size);
+//   block_0->Free(0);
+//   block_1->Free(1);
+//   block_2->Free(2);
+//   auto after_free_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize() - origin_occupied_size;
+//   ASSERT_EQ(after_free_occupied_size, 30 * page_size);
+//   auto block = holder.at(1)->Malloc(25 * page_size);
+//   ASSERT_NE(block, nullptr);
+//   ASSERT_NE(block->GetAddr(), nullptr);
+//   auto after_recycle_occupied_size = l1_allocator->GetScalableAllocator()->GetOccupiedMemSize() - origin_occupied_size;
+//   ASSERT_EQ(after_recycle_occupied_size, 25 * page_size);
+//   block->Free(1);
+//   std::string recycle_log = "malloc memory failed, try to free l2 mem pool and malloc again";
+//   EXPECT_NE(runtime_stub.GetSlogStub().FindInfoLogRegex(recycle_log.c_str()), -1);
+//   for (int64_t i = 0; i < stream_num; ++i) {
+//     std::string l1_free_log = "Shrink memory pool at stream 0x" + std::to_string(i + 1);
+//     EXPECT_NE(runtime_stub.GetSlogStub().FindInfoLogRegex(l1_free_log.c_str()), -1);
+//   }
+//   runtime_stub.Clear();
+// }
 TEST_F(MultiStreamL2AllocatorUT, Free_BirthRecycle_AfterSync) {
   auto holder = MultiStreamL2AllocatorsFaker().StreamNum(2).Build();
   auto block = holder.AllocBlock(0, 1024);

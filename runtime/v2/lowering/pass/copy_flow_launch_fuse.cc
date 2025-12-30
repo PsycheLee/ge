@@ -31,7 +31,8 @@ namespace gert {
 namespace bg {
 namespace {
 const char *kLaunchKernelTypes[] = {"LaunchKernelWithFlag", "LaunchKernelWithHandle", "AtomicLaunchKernelWithFlag",
-                                    "LaunchMixKernelWithHandle", "LaunchMixKernelWithFlag"};
+                                    "LaunchMixKernelWithHandle", "LaunchMixKernelWithFlag", "LaunchMixKernelV2", "LaunchKernelV2", 
+                                    "AtomicLaunchKernelV2"};
 
 bool IsTargetLaunchNode(const ge::FastNode *const node) {
   const auto node_type = node->GetTypePtr();
@@ -81,7 +82,10 @@ const std::unordered_map<std::string, int32_t> kLaunchKernelNamesToIoAddrIndexes
     {"AtomicLaunchKernelWithFlag", static_cast<int32_t>(kernel::WithAtomic::kIoAddrs)},
     {"LaunchKernelWithHandle", static_cast<int32_t>(kernel::WithHandle::kIoAddrs)},
     {"LaunchMixKernelWithHandle", static_cast<int32_t>(kernel::WithHandle::kIoAddrs)},
-    {"LaunchMixKernelWithFlag", static_cast<int32_t>(kernel::WithArgs::kIoAddrs)}};
+    {"LaunchMixKernelWithFlag", static_cast<int32_t>(kernel::WithArgs::kIoAddrs)},
+    {"LaunchMixKernelV2", static_cast<int32_t>(kernel::WithArgs::kIoAddrs)},
+    {"LaunchKernelV2", static_cast<int32_t>(kernel::WithArgs::kIoAddrs)},
+    {"AtomicLaunchKernelV2", static_cast<int32_t>(kernel::WithAtomic::kIoAddrs)}};
 
 struct CopyNode {
   ge::FastNode *copy_node;
