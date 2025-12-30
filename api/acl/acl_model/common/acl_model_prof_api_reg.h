@@ -15,7 +15,7 @@
 #include "aprof_pub.h"
 
 namespace acl {
-        enum AclMdlProfType {
+        enum class AclMdlProfType {
             // start with 0x020000U
             ModelProfTypeStart = MSPROF_REPORT_ACL_MODEL_BASE_TYPE,
             AclmdlExecute,

@@ -17,7 +17,7 @@
 #define CBLAS_PROF_TYPE_START_OFFSET 0x006000U
 
 namespace acl {
-        enum AclCblasProfType {
+        enum class AclCblasProfType {
             // start with 0x046000U
             CblasProfTypeStart = MSPROF_REPORT_ACL_OTHERS_BASE_TYPE + CBLAS_PROF_TYPE_START_OFFSET,
             AclblasGemmEx,
