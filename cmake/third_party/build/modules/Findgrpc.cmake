@@ -18,13 +18,16 @@ set(GRPC_CONFIG "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/lib/cmake/grpc/gRPCConfig.cma
 
 if(EXISTS ${GRPC_CONFIG})
   message(STATUS "[grpc] ${GRPC_CONFIG} found.")
+  message("111111111111111111")
   set(protobuf_grpc_FOUND true)
 else()
   message(STATUS "[grpc] ${GRPC_CONFIG} not found.")
+  message("222222222222222222")
   set(protobuf_grpc_FOUND false)
 endif()
 
 if(protobuf_grpc_FOUND)
+message("33333333333333333333333")
     message(STATUS "[grpc] protobuf_grpc found, skip compiling..")
 else()
     message(STATUS "[grpc] protobuf_grpc not found, finding binary file..")
