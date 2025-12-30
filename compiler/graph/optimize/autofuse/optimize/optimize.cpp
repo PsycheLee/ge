@@ -228,15 +228,16 @@ Status SearchNodesNeedForward(const ge::AscGraph &impl_graph, std::map<int64_t, 
       num_of_load_need_adjust++;
       continue;
     }
-    // 记录需要调序的data和load节点：1. 非首load 2. 未被共复用 3. 和首load有公共计算节点 4. 输出节点为非多输入节点
+    // 记录需要调序的input(data/workspace)和load节点：1. 非首load 2. 未被共复用 3. 和首load有公共计算节点 4. 输出节点为非多输入节点
     if (first_load_id != kInvalidNodeId && ge::ops::IsOps<Load>(node) && node->GetOpDesc()->GetId() > first_load_id &&
         loads_with_same_queid[node->outputs[0].attr.que.id].size() == 1UL &&
         HasSameComputeNode(dir_father_nodes, node->GetOpDesc()->GetId(), first_load_id)) {
       for (const auto &in_node : node->GetInAllNodes()) {
         GE_CHECK_NOTNULL(in_node);
         GE_CHECK_NOTNULL(in_node->GetOpDesc());
-        if (ge::ops::IsOps<Data>(in_node) && in_node->GetOpDesc()->GetId() > first_load_id) {
-          GELOGD("Data node %s is after first load, needs to be advanced.", in_node->GetNamePtr());
+        if (ScheduleUtils::IsBuffer(std::dynamic_pointer_cast<ge::AscNode>(in_node)) &&
+            in_node->GetOpDesc()->GetId() > first_load_id) {
+          GELOGD("Input node %s is after first load, needs to be advanced.", in_node->GetNamePtr());
           need_forward_nodes_id.insert(std::make_pair(in_node->GetOpDesc()->GetId(), index_data_and_load++));
         }
       }
