@@ -79,6 +79,34 @@ uint8_t CountAscSubgraphNode(const NodePtr & AscNode , const string &node_type) 
   return count;
 }
 
+REG_OP(Relu)
+  .INPUT(x, TensorType::UnaryDataType())
+  .OUTPUT(y, TensorType::UnaryDataType())
+  .ATTR(base, Float, -1.0)
+  .ATTR(scale, Float, 1.0)
+  .ATTR(shift, Float, 0.0)
+  .OP_END_FACTORY_REG(Relu)
+REG_OP(Exp)
+  .INPUT(x, TensorType::UnaryDataType())
+  .OUTPUT(y, TensorType::UnaryDataType())
+  .ATTR(base, Float, -1.0)
+  .OP_END_FACTORY_REG(Exp)
+REG_OP(Abs)
+  .INPUT(x, TensorType::UnaryDataType())
+  .OUTPUT(y, TensorType::UnaryDataType())
+  .ATTR(base, Float, -1.0)
+  .ATTR(scale, Float, 1.0)
+  .ATTR(shift, Float, 0.0)
+  .OP_END_FACTORY_REG(Abs)
+
+const auto ReluInfer = [](Operator &op) {
+  return GRAPH_SUCCESS;
+};
+
+INFER_FUNC_REG(Relu, ReluInfer);
+INFER_FUNC_REG(Abs, ReluInfer);
+INFER_FUNC_REG(Exp, ReluInfer);
+
 TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_Tail_A3) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
