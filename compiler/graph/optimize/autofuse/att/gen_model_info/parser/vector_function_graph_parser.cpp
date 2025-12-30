@@ -60,7 +60,7 @@ ge::Status VectorFunctionGraphParser::ParseTensorInfo(const ge::AscTensorAttr &a
                                                       size_t index) {
   GE_ASSERT_SUCCESS(GetVectorizedAxes(tensor, attr), "Get vectorized axis tensor size[%s] failed, graph name[%s].",
                     tensor->name.c_str(), graph_.GetName().c_str());
-  tensor->owner_node = asc_node_->GetName();
+  tensor->owner_node = asc_node_.get();
   tensor->data_type = BaseTypeUtils::DtypeToStr(attr.dtype);
   tensor->data_type_size = ge::GetSizeByDataType(attr.dtype);
   // Vector function默认都放在UB

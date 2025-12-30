@@ -1193,6 +1193,8 @@ class InferDtypeWithNoCheckCodeGenerator {
   Status Generate(std::stringstream &ss) const {
     GenerateFunctionSignature(ss);
     if (is_ordered_dtype_infer_ || is_soc_ordered_dtype_infer_) {
+      ss << "    (void)input_dtypes;" << std::endl;
+      ss << "    (void)expect_output_dtypes;" << std::endl;
       ss << "    // 输入输出存在关联, 无法进行推导" << std::endl;
       ss << "    GELOGW(\"Node type %s is not supported to infernocheck for dtype.\", Type);" << std::endl;
       ss << "    return ge::FAILED;" << std::endl;

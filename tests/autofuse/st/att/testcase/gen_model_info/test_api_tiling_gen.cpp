@@ -322,6 +322,36 @@ Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
+Status BuildWorkSpaceAscendGraph(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Workspace("workspace1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2 = Workspace("workspace2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+      auto [softmax_out1, softmax_out2, softmax_out3] = FlashSoftmax("softmax", broadcast, load2, load2);
+      auto store1 = Workspace("workspace3", softmax_out1);
+      auto store2 = Workspace("workspace4", softmax_out2);
+      auto store3 = Workspace("workspace5", softmax_out3);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*ndB, *ndbT, *ndbt},
+          {load1, load2, broadcast, softmax_out1, softmax_out2, softmax_out3, store1, store2, store3}, 1));
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output2", store3);
+    }
+  }
+  auto softmax = graph.FindNode("softmax");
+  GE_ASSERT_NOTNULL(softmax);
+  softmax->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
 Status BuildTilingReduceAscendGraph(ge::AscGraph &graph) {
   auto R = ge::Symbol("R");
   auto A = ge::Symbol("A");
@@ -503,13 +533,11 @@ using namespace optiling;
 
 void PrintResult(graph_normalTilingData &tilingData) {
   std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_graph0_tiling_key();
-  std::cout << "get_tiling_key"
-            << " = " << tiling_key << std::endl;
-  std::cout << "get_at_size"
-            << " = " << tilingData.graph0_result0_g0_tiling_data.get_at_size() << std::endl;
-  std::cout << "get_rt_size"
-            << " = " << tilingData.graph0_result0_g0_tiling_data.get_rt_size() << std::endl;
+  std::cout << "get_tiling_key = " << tilingData.get_graph0_tiling_key() << std::endl;
+  std::cout << "get_at_size = " << tilingData.graph0_result0_g0_tiling_data.get_at_size() << std::endl;
+  std::cout << "get_rt_size = " << tilingData.graph0_result0_g0_tiling_data.get_rt_size() << std::endl;
+  std::cout << "get_rTb_size = " << tilingData.graph0_result0_g0_tiling_data.get_rTb_size() << std::endl;
+  std::cout << "get_block_dim = " << tilingData.graph0_result0_g0_tiling_data.get_block_dim() << std::endl;
   std::cout << "====================================================" << std::endl;
 }
 
@@ -1419,6 +1447,21 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
+
+TEST_F(TestApiTilingGen, gen_schedule_pgo_env) {
+  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_pgo_algo=pgo_algo_invalid;--autofuse_pgo_step_max=32", 1);
+  att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
+  EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
+  ASSERT_EQ(att::AutoFuseConfig::MutablePgoStrategyConfig().Init(), ge::SUCCESS);
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo, "true");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_select, "core_select");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max, 32);
+  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_tiling_key = 0"), true);
+  unsetenv("AUTOFUSE_FLAGS");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
@@ -1490,6 +1533,38 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   ret = std::system("./tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
   unsetenv("AUTOFUSE_FLAGS");
+  att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
+}
+
+TEST_F(TestApiTilingGen, gen_workspace_with_tensor_id) {
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildWorkSpaceAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
+  EXPECT_NE(tiling_func.find("tiling_data.set_workspace0(it0->second);"), std::string::npos);
 }
 
 TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {

@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 #include "ascir_utils.h"
 
 #include <sstream>
@@ -402,7 +401,7 @@ static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph
       ss << "}";
     }
 
-    ss << ", align: " << axis->align;
+    ss << ", align: " << ge::SymbolicUtils::ToString(axis->align);
     ss << ", allow_oversize_axis: " << axis->allow_oversize_axis;
     ss << ", allow_unaligned_tail: " << axis->allow_unaligned_tail;
 
@@ -456,7 +455,10 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
     const auto &tmp_buffers = node->attr.tmp_buffers;
     for (size_t i = 0UL; i < tmp_buffers.size(); i++) {
       ss << "      .tmp_buf[" << std::to_string(i)
-         << "] = " << ge::SymbolicUtils::ToString(tmp_buffers[i].buf_desc.size) << std::endl;
+         << "] = " << ge::SymbolicUtils::ToString(tmp_buffers[i].buf_desc.size)
+         << "      .tmp_buf[ << std::to_string(i)"
+         << "].id = " << to_string(tmp_buffers[i].id)
+         << std::endl;
     }
   }
 
@@ -684,7 +686,7 @@ bool UseSmallTailConcatApi(const ge::AscNode &node, bool *output_need_align) {
                                  "[%s] only support dtype size = 2 or 4, but = %d", node.GetNamePtr(), dtype_size);
   const int32_t kAlignSize = 32 / dtype_size;
   std::vector<int64_t> src_col_sizes;
-  int64_t dst_col_size;
+  int64_t dst_col_size = 0;
   size_t concat_dim;
   GE_CHK_BOOL_RET_SPECIAL_STATUS(!GetConcatDimAndColSizes(node, concat_dim, src_col_sizes, dst_col_size),
                                  false, "do not use small tail concat api");

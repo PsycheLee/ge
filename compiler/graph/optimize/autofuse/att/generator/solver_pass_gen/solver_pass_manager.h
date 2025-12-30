@@ -27,6 +27,7 @@
 #include "generator/solver_pass_gen/l0_solver/l0_solver_gen.h"
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
 #include "util/base_types_printer.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace att
 {
@@ -39,15 +40,15 @@ namespace att
   public:
     SolverPassManager(ArgsManager args_manager, CaseIdInfo case_id_info, const std::string &type_name,
                     bool open_dt = false, bool training = false)
-        : args_manager_(args_manager), case_id_(case_id_info.case_id), tiling_data_type_(type_name),
-          open_dt_(open_dt), training_(training), sub_case_tag_(case_id_info.sub_case_tag) {}
+        : args_manager_(args_manager), case_id_(case_id_info.case_id), sub_case_tag_(case_id_info.sub_case_tag),
+          tiling_data_type_(type_name), open_dt_(open_dt), training_(training) {}
     static std::string GenCommonBaseClassesHead(std::vector<ArgsManager> args_managers, bool open_dt=false);
     static std::string GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers, bool open_dt=false);
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
     std::pair<std::string, std::string> GenDtPass();
     
-    static std::string GenAxesReorderBaseClassesHead();
+    static std::string GenAxesReorderBaseClassesHead(int64_t pgo_step_max);
     static std::string GenAxesReorderBaseClassesFunc();
     std::string GenAxesReorderClass();
     std::pair<std::string, std::string> GenAxesReorderFunc(const std::string &arrange_code);
@@ -65,6 +66,9 @@ namespace att
     }
     void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
       enable_autofuse_pgo_ = enable_autofuse_pgo;
+    }
+    void SetAutofusePGOStepMax(int64_t pgo_step_max) {
+      pgo_step_max_ = pgo_step_max;
     }
     void SetVariableReplace(bool &do_variable_replace) {
       do_variable_replace_ = do_variable_replace;
@@ -95,7 +99,7 @@ namespace att
                              SolverType type);
     static std::string GenBaseClass(SolverType type);
 
-    ExprUintMap GetInputsAlign(bool do_replace);
+    ExprExprMap GetInputsAlign(bool do_replace);
 
     L0TileSolverGen GenL0TileSolverGen();
     L2TileSolverGen GenL2TileSolverGen();
@@ -128,8 +132,9 @@ namespace att
     std::string tiling_data_type_;
     bool open_dt_{false};
     bool training_{false};
-    bool enable_multicore_ub_tradeoff_{false};
+    bool enable_multicore_ub_tradeoff_{false}; // 表示用户配置是否需要开启多核权衡
     bool enable_autofuse_pgo_{false};
+    int64_t pgo_step_max_{16};
     bool do_variable_replace_{false};
     bool enable_high_perf_{false};
     double ub_threshold_{0.5};

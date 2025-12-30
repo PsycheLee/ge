@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include <iostream>
 #include "matmul/stub_modelinfo.h"
 namespace att {
@@ -29,10 +19,10 @@ ModelInfo GenMatmulModelInfo() {
   Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
-  sym_tilem->align = 16;
+  sym_tilem->align = ge::Symbol(16);
   sym_tilem->related_scope = {HardwareDef::L2};
   SymVarInfoPtr sym_basem = std::make_shared<SymVarInfo>(expr_basem);
-  sym_basem->align = 16;
+  sym_basem->align = ge::Symbol(16);
   sym_basem->related_scope = {HardwareDef::L0A, HardwareDef::L0C, HardwareDef::L1};
   AttAxisPtr m = std::make_shared<AttAxis>();
   AttAxisPtr tilem = std::make_shared<AttAxis>();
@@ -71,10 +61,10 @@ ModelInfo GenMatmulModelInfo() {
   Expr expr_basen = CreateExpr("basen_size");
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(expr_n);
   SymVarInfoPtr sym_tilen = std::make_shared<SymVarInfo>(expr_tilen);
-  sym_tilen->align = 16;
+  sym_tilen->align = ge::Symbol(16);
   sym_tilen->related_scope = {HardwareDef::L2};
   SymVarInfoPtr sym_basen = std::make_shared<SymVarInfo>(expr_basen);
-  sym_basen->align = 16;
+  sym_basen->align = ge::Symbol(16);
   sym_basen->related_scope = {HardwareDef::L0B, HardwareDef::L0C, HardwareDef::L1};
   AttAxisPtr n = std::make_shared<AttAxis>();
   AttAxisPtr tilen = std::make_shared<AttAxis>();
@@ -115,13 +105,13 @@ ModelInfo GenMatmulModelInfo() {
   Expr expr_basek = CreateExpr("basek_size");
   SymVarInfoPtr sym_k = std::make_shared<SymVarInfo>(expr_k);
   SymVarInfoPtr sym_stepka = std::make_shared<SymVarInfo>(expr_stepka);
-  sym_stepka->align = 256;
+  sym_stepka->align = ge::Symbol(256);
   sym_stepka->related_scope = {HardwareDef::L1};
   SymVarInfoPtr sym_stepkb = std::make_shared<SymVarInfo>(expr_stepkb);
-  sym_stepkb->align = 16;
+  sym_stepkb->align = ge::Symbol(16);
   sym_stepkb->related_scope = {HardwareDef::L1};
   SymVarInfoPtr sym_basek = std::make_shared<SymVarInfo>(expr_basek);
-  sym_basek->align = 16;
+  sym_basek->align = ge::Symbol(16);
   sym_basek->related_scope = {HardwareDef::L0A, HardwareDef::L0B};
   AttAxisPtr k = std::make_shared<AttAxis>();
   k->name = "k";

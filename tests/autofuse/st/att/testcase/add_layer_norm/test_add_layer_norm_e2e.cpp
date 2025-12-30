@@ -93,8 +93,8 @@ void Add_Layer_Norm_Normal_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_
   // 切分轴
   auto [aBO, aBI] = graph.BlockSplit(a.id, "nbi", "nbo");      // AB Ab
   auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
-  aBI->align = 1;
-  aBII->align = 1;
+  aBI->align = ge::Symbol(1);
+  aBII->align = ge::Symbol(1);
   /*
   // 是否需要输出x
   if (is_addtional_output) {
@@ -172,8 +172,8 @@ void Add_Layer_Norm_Slice_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad_c
   // 轴变化
   auto [aBO, aBI] = graph.BlockSplit(a.id, "sbi", "sbo");
   auto [rO, rI] = graph.TileSplit(r.id, "sii", "sio");
-  aBI->align = 1;
-  rI->align = 16;
+  aBI->align = ge::Symbol(1);
+  rI->align = ge::Symbol(16);
   /*
   // 是否需要输出x
   if (is_addtional_output) {
@@ -261,8 +261,8 @@ void Add_Layer_Norm_Welford_BeforeAutofuseNewCg(AscGraph &graph, bool bias_broad
   // 轴变化
   auto [aBO, aBI] = graph.BlockSplit(a.id, "wbi", "wbo");
   auto [rO, rI] = graph.TileSplit(r.id, "wii", "wio");
-  aBI->align = 1;
-  rI->align = 1;
+  aBI->align = ge::Symbol(1);
+  rI->align = ge::Symbol(1);
   /*
   // 是否需要输出x
   if (is_addtional_output) {

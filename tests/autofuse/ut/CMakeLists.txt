@@ -40,22 +40,3 @@ target_link_libraries(test_main PRIVATE
 )
 add_dependencies(test_main ascir_ops_headers)
 gtest_discover_tests(test_main)
-
-add_executable(test_main_regbase test_main.cpp)
-target_link_libraries(test_main_regbase PRIVATE
-    # libpem_davinci.so 本来应该有test_e2e对应款型的测试引入
-    # 在修改了att编译后引入找不到的问题，当前先手动增加规避
-    ${ASCEND_ROOT}/tools/simulator/Ascend910_9599/lib/libpem_davinci.so
-)
-
-target_link_libraries(test_main_regbase PRIVATE
-    atrace
-    error_manager
-    aihac_symbolizer
-    test_regbase_ascendc
-    runtime
-    metadef
-    GTest::gtest
-)
-add_dependencies(test_main_regbase ascir_ops_headers)
-gtest_discover_tests(test_main_regbase)

@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "adaption_improve_precision.h"
 #include "common/checker.h"
@@ -47,7 +46,7 @@ bool IsUltraLowToLowPrecision(DataType peer_output_dtype, DataType output_dtype)
   return IsUltraLowPrecisionDataType(peer_output_dtype) && IsLowPrecisionDataType(output_dtype);
 }
 
-bool IsLowToUltraLowPrecision(DataType peer_output_dtype, DataType output_dtype) {
+[[maybe_unused]]bool IsLowToUltraLowPrecision(DataType peer_output_dtype, DataType output_dtype) {
   return IsLowPrecisionDataType(peer_output_dtype) && IsUltraLowPrecisionDataType(output_dtype);
 }
 
@@ -68,6 +67,9 @@ bool IsNodeTypeInPeerInNodes(const std::string &node_type, const std::vector<Nod
 // 判断是否需要删除节点
 bool ShouldDeleteCastNode(const NodePtr &node, const std::vector<NodePtr> &peer_in_nodes, const NodePtr &peer_out_node,
                           DataType peer_output_dtype, DataType output_dtype) {
+  (void)node;
+  (void)peer_in_nodes;
+  (void)peer_out_node;
   // 如果此cast实现的是fp32和fp16或者bf16之间的转换，则需要删除
   return IsFloatDataType(output_dtype) && IsFloatDataType(peer_output_dtype);
 }

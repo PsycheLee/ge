@@ -1,10 +1,14 @@
 set(AUTOFUSION_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
 
-file(GLOB_RECURSE AUTOFUSION_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+file(GLOB_RECURSE AUTOFUSION_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../ut/autofuse/*.cpp")
+list(REMOVE_ITEM AUTOFUSION_TEST_FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../ut/autofuse/loop_lowering_manager_asc_backend_unittest.cpp")
 
 add_executable(autofusion_st
 #        test.cpp
         ${AUTOFUSION_TEST_FILES}
+        fusion_strategy_solver_eagle_graph_test.cpp
+        loop_lowering_manager_asc_backend_unittest.cpp
         )
 
 set(ASCGEN_DT_COMPILE_OPTION
@@ -35,6 +39,7 @@ target_compile_options(autofusion_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 
 target_include_directories(autofusion_st PUBLIC
         ${AUTOFUSION_ROOT_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../ut/autofuse
         ${CODE_ROOT_DIR}/../../../../
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_graph/include
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/ge_graph_dsl/include

@@ -43,7 +43,8 @@ if (ENABLE_OPEN_SRC)
     endif ()
 
     if (NOT EXISTS "${ASCEND_3RD_LIB_PATH}")
-        message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n")
+        message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n"
+                "Please using build_third_party.sh compile first.")
     endif ()
 else ()
     set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
@@ -147,6 +148,9 @@ add_subdirectory(optimize)
 add_subdirectory(att)
 add_subdirectory(codegen)
 add_subdirectory(common)
+if (IS_DIRECTORY "${CODE_ROOT_DIR}/v35")
+    add_subdirectory(v35)
+endif()
 # 判断 RUN_TEST 未定义或值不为 1
 if(NOT DEFINED RUN_TEST OR NOT RUN_TEST EQUAL 1)
 add_subdirectory(compiler)
@@ -163,9 +167,9 @@ target_compile_options(aihac_codegen PRIVATE
     -O2
     -fPIC
     -fno-common
-    #-Wfloat-equal
-    #-Werror
-    #-Wextra
+    -Wfloat-equal
+    -Wextra
+    -Wall
 )
 
 target_link_options(aihac_codegen PRIVATE
@@ -185,7 +189,6 @@ target_link_libraries(aihac_codegen PUBLIC
     aihac_symbolizer
     $<BUILD_INTERFACE:ge_log_utils>
     $<BUILD_INTERFACE:ascendc_api_extend>
-    $<BUILD_INTERFACE:ascendc_api_regbase_extend>
     $<BUILD_INTERFACE:ascendc_api_cube_extend>
     error_manager
     c_sec

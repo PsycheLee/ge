@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include <iostream>
 #include "ffn/stub_modelinfo.h"
 namespace att {
@@ -20,13 +10,13 @@ ModelInfo GenFFNModelInfo() {
   Expr expr_ubm = CreateExpr("ub_m");
   SymVarInfoPtr sym_maxTokens = std::make_shared<SymVarInfo>(expr_maxTokens);
   SymVarInfoPtr sym_basem1 = std::make_shared<SymVarInfo>(expr_basem1);
-  sym_basem1->align = 8;
+  sym_basem1->align = ge::Symbol(8);
   sym_basem1->related_scope = {HardwareDef::L0C};
   SymVarInfoPtr sym_ubm = std::make_shared<SymVarInfo>(expr_ubm);
-  sym_ubm->align = 8;
+  sym_ubm->align = ge::Symbol(8);
   sym_ubm->related_scope = {HardwareDef::UB};
   SymVarInfoPtr sym_basem2 = std::make_shared<SymVarInfo>(expr_basem2);
-  sym_basem2->align = 8;
+  sym_basem2->align = ge::Symbol(8);
   sym_basem2->related_scope = {HardwareDef::L0C};
   AttAxisPtr maxTokens = std::make_shared<AttAxis>();
   AttAxisPtr basem1 = std::make_shared<AttAxis>();
@@ -71,7 +61,7 @@ ModelInfo GenFFNModelInfo() {
   Expr expr_basen1 = CreateExpr("base_n1");
   SymVarInfoPtr sym_n1 = std::make_shared<SymVarInfo>(expr_n1);
   SymVarInfoPtr sym_basen1 = std::make_shared<SymVarInfo>(expr_basen1);
-  sym_basen1->align = 8;
+  sym_basen1->align = ge::Symbol(8);
   sym_basen1->related_scope = {HardwareDef::L0C, HardwareDef::UB, HardwareDef::BTBUF};
   AttAxisPtr n1 = std::make_shared<AttAxis>();
   AttAxisPtr basen1 = std::make_shared<AttAxis>();
@@ -107,7 +97,7 @@ ModelInfo GenFFNModelInfo() {
   Expr expr_basen2 = CreateExpr("base_n2");
   SymVarInfoPtr sym_n2 = std::make_shared<SymVarInfo>(expr_n2);
   SymVarInfoPtr sym_basen2 = std::make_shared<SymVarInfo>(expr_basen2);
-  sym_basen2->align = 8;
+  sym_basen2->align = ge::Symbol(8);
   sym_basen2->related_scope = {HardwareDef::L0C, HardwareDef::BTBUF};
   AttAxisPtr n2 = std::make_shared<AttAxis>();
   AttAxisPtr basen2 = std::make_shared<AttAxis>();

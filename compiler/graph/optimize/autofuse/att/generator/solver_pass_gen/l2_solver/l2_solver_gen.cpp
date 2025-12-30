@@ -219,7 +219,7 @@ namespace att
         GELOGE(ge::FAILED, "Arg align map does not find l2 arg[%s]", l2_arg.Str().get());
         return kSolverGenError;
       }
-      ss << "    " << l2_arg << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
+      ss << "    " << l2_arg << ".align = " << Str(arg_align_map_[l2_arg]) << ";\n";
       auto relate_l0_arg = GetRelateL0Arg(l2_arg);
       GE_ASSERT_TRUE(IsValid(relate_l0_arg), "Get relate l0 arg failed");
       ss << "    " << l2_arg << ".base_val = tiling_data.get_" << relate_l0_arg << "();\n";

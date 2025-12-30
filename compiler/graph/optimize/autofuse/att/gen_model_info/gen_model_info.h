@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <stdint.h>
 
 #include "base/model_info.h"
 #include "parser/tuning_space.h"

@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include "gtest/gtest.h"
 #include "gmock/gmock.h"
 #include "base/base_types.h"
@@ -88,7 +78,7 @@ TEST_F(ArgsManagerUtest, test_set_init_info)
   EXPECT_TRUE(info.init_value == 1);
   info.is_const_var = false;
   info.max_value = CreateExpr("m");
-  info.align = 16u;
+  info.align = ge::Symbol(16u);
   info = ArgsManager::SetInitSize(info, false);
   EXPECT_TRUE(info.init_value == 16);
   info = ArgsManager::SetInitSize(info, true);
@@ -105,13 +95,13 @@ ModelInfo StubModelInfo()
   Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
-  sym_tilem->align = 16;
+  sym_tilem->align = ge::Symbol(16);
   sym_tilem->related_scope = {HardwareDef::L2};
   SymVarInfoPtr sym_stepm = std::make_shared<SymVarInfo>(expr_stepm);
-  sym_stepm->align = 16;
+  sym_stepm->align = ge::Symbol(16);
   sym_stepm->related_scope = {HardwareDef::L1, HardwareDef::CORENUM};
   SymVarInfoPtr sym_basem = std::make_shared<SymVarInfo>(expr_basem);
-  sym_basem->align = 16;
+  sym_basem->align = ge::Symbol(16);
   sym_basem->related_scope = {HardwareDef::L0A, HardwareDef::L0C};
   AttAxisPtr m = std::make_shared<AttAxis>();
   AttAxisPtr tilem = std::make_shared<AttAxis>();
@@ -237,11 +227,11 @@ TEST_F(ArgsManagerUtest, test_update_vars)
   VarInfo stepm_info;
   VarInfo m_info;
   basem_info.do_search = true;
-  basem_info.align = 16u;
+  basem_info.align = ge::Symbol(16u);
   basem_info.init_value = CreateExpr("m");
   basem_info.max_value = CreateExpr("m");
   stepm_info.do_search = true;
-  stepm_info.align = 16u;
+  stepm_info.align = ge::Symbol(16u);
   stepm_info.max_value = CreateExpr("m");
   stepm_info.init_value = CreateExpr("m");
   args_manager.vars_infos_.emplace(CreateExpr("basem"), basem_info);
@@ -632,12 +622,12 @@ TEST_F(ArgsManagerUtest, test_get_align_value)
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
-  info1.align = 16u;
+  info1.align = ge::Symbol(16u);
   args_manager.vars_infos_.emplace(CreateExpr("tilem"), info1);
   auto align_value = args_manager.GetVarAlignValue(CreateExpr("tilem"));
-  EXPECT_EQ(align_value, 16u);
+  EXPECT_EQ(align_value, ge::Symbol(16u));
   align_value = args_manager.GetVarAlignValue(CreateExpr("m"));
-  EXPECT_EQ(align_value, 0);
+  EXPECT_EQ(align_value, ge::Symbol(0));
 }
 
 TEST_F(ArgsManagerUtest, test_set_solved_vars)
@@ -645,7 +635,7 @@ TEST_F(ArgsManagerUtest, test_set_solved_vars)
   ModelInfo info;
   ArgsManager args_manager(info);
   VarInfo info1;
-  info1.align = 16u;
+  info1.align = ge::Symbol(16u);
   info1.do_search = true;
   args_manager.vars_infos_.emplace(CreateExpr("tilem"), info1);
   args_manager.vars_infos_.emplace(CreateExpr("basem"), info1);
