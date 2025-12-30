@@ -34,6 +34,7 @@
 #include "common/topo_checker.h"
 #include "depends/checker/mem_trace_checker.h"
 #include "register/op_impl_registry.h"
+#include "runtime/v2/kernel/tiling_cache.h"
 
 using namespace ge;
 namespace gert {
@@ -82,7 +83,6 @@ IMPL_OP(Relu).InferShape(InferShapeStub);
 class GraphExecutorMultiStreamSystemTest : public bg::BgTest {
  protected:
   void SetUp() override {
-    setenv("ENABLE_TILING_CACHE", "0", 1);
     bg::BgTest::SetUp();
     rtSetDevice(0);
     std::string opp_path = "./";
@@ -98,7 +98,6 @@ class GraphExecutorMultiStreamSystemTest : public bg::BgTest {
     Test::TearDown();
     system("rm -f ./version.info");
     unsetenv("ASCEND_OPP_PATH");
-    unsetenv("ENABLE_TILING_CACHE");
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
   }
 };
@@ -621,16 +620,16 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case05_TwoStream_RefMemAccessCrossStr
   EXPECT_EQ(FastNodeTopoChecker(assign_launch_node.at(0))
                 .StrictConnectFrom({{"SplitRtStreams",1},
                                     {"InnerData",0},
-                                    {"Tiling", 1},
+                                    {"CacheableTiling", 1},
                                     {"AllocBatchHbm",0},
                                     {"InnerData",0},
                                     {"InnerData",0},
                                     {"InnerData",0},
                                     {"InnerData",0},
-                                    {"Tiling",6},
+                                    {"CacheableTiling",6},
                                     {"InnerData",0},
-                                    {"Tiling",9},
-                                    {"Tiling",7},
+                                    {"CacheableTiling",9},
+                                    {"CacheableTiling",7},
                                     {"InnerData",0},
                                     {"InnerData",0},
                                     {"InnerData",0},

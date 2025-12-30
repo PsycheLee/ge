@@ -16,7 +16,7 @@ namespace codegen {
 class MicroCastApiCall final : public MicroApiCall {
  public:
   explicit MicroCastApiCall(const std::string &api_name) : MicroApiCall(api_name) {}
-  ~MicroCastApiCall() = default;
+  ~MicroCastApiCall() override = default;
   Status Init(const ascir::NodeView &node) override;
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
 

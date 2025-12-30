@@ -63,7 +63,7 @@ class MicroApiCall {
  public:
   explicit MicroApiCall(std::string api_name)
       : api_name_(std::move(api_name)) {}
-  ~MicroApiCall() = default;
+  virtual ~MicroApiCall() = default;
 
   // 生成micro api的调用
   virtual Status Generate(const TensorManager& tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result);

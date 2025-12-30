@@ -38,6 +38,7 @@ enum class NotFuseReason : uint32_t {
   kGatherNodeAxisSizeNotEqual,
   kGatherNextNodeIsPointWiseAndInputHasViewOp,
   kGatherNextNodeIsReduceAndInputHasViewOp,
+  kGatherNextNodeIsConcatAndInputHasViewOp,
   kReduceCanNotFuseHorizontal,
   kTransposeCanNotFuseWithNotPointWise,
   kSliceHasOnlyHorizontalLink,
@@ -138,6 +139,8 @@ inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
       return "NF1039";
     case NotFuseReason::kGatherNextNodeIsReduceAndInputHasViewOp:
       return "NF1040";
+    case NotFuseReason::kGatherNextNodeIsConcatAndInputHasViewOp:
+      return "NF1041";
   }
   return "NF9999";  // unknown
 }
