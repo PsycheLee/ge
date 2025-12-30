@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_KERNEL_BOX_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_KERNEL_BOX_H_
@@ -144,7 +143,7 @@ struct KernelBoxMeta {
 
  private:
   std::shared_ptr<ExtraKernelBoxMeta> extra;
-  bool InferDataType(const LoopOp *op, std::map<const LoopOp *, DataType> &op_2_dtype) {
+  bool InferDataType(const LoopOp *op, std::map<const LoopOp *, DataType> &op_2_dtype) const {
     std::vector<DataType> input_dtypes;
     std::vector<DataType> expect_output_dtypes;
     if (LoopOp::GetLoopOpsDataType(op->Inputs(), op_2_dtype, input_dtypes) != SUCCESS) {
@@ -222,6 +221,10 @@ class KernelBox {
   bool IsCube() const {
     return (meta_ != nullptr) && (meta_->type == FuseType::kCube);
   }
+
+  bool IsSlice() const {
+    return (meta_ != nullptr) && (meta_->type == FuseType::kSliceSplit);
+}
 
   bool IsSupport() const {
     return meta_ != nullptr && meta_->is_support;

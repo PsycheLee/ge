@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "concat_fusion_strategy.h"
 
@@ -317,12 +316,12 @@ bool ConcatFusionStrategy::IsConcatOrSplitFirstDim(const AscNodePtr &concat_node
   size_t concat_dim = 0UL;
   bool is_first_dim = false;
   for (size_t i = 0U; i < input_repeats.size(); ++i) {
-    if (SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != kTrue) {
+    if (SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
       concat_dim = i;
       is_first_dim = (non_one_count == 0);
       break;
     }
-    if (SymbolicUtils::StaticCheckEq(input_repeats[i], ge::Symbol(1)) != kTrue) {
+    if (SymbolicUtils::StaticCheckEq(input_repeats[i], ge::Symbol(1)) != ge::TriBool::kTrue) {
       ++non_one_count;
     }
   }

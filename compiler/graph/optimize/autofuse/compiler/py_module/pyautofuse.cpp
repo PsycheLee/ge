@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include <Python.h>
 
 #include "optimize.h"
@@ -450,8 +440,8 @@ class CodeGen {
 
   static PyObject* device_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
   static PyObject* host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
-  static PyObject* get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
-  static PyObject* pgo_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
+  static PyObject* get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds);
+  static PyObject* pgo_code_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds);
 };
 
 PyMethodDef CodeGen::methods[] = {
@@ -524,7 +514,7 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
-  auto fused_schedule_result = (pyascir::FusedScheduledResult::Object *)list_result_result;
+  auto fused_schedule_result = reinterpret_cast<pyascir::FusedScheduledResult::Object *>(list_result_result);
 
   std::string tiling_data, kernel;
   ge::Status ret = ge::FAILED;
@@ -563,7 +553,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     return PyErr_Format(PyExc_ValueError, "host_code_generator shape info type invalid");
   }
 
-  auto fused_schedule_result = (pyascir::FusedScheduledResult::Object *)list_result_result;
+  auto fused_schedule_result = reinterpret_cast<pyascir::FusedScheduledResult::Object *>(list_result_result);
 
   std::vector<std::vector<std::string>> output_shape;
   if (!pyascir::OutputSymbolShapeDeserialize(output_shape_obj, output_shape)) {
@@ -598,7 +588,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   return Py_BuildValue("(NO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()));
 }
 
-PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds) {
   (void)kwds;
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
   std::string get_kernel;
@@ -619,7 +609,7 @@ PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObje
   return Py_BuildValue("s", get_kernel.c_str());
 }
 
-PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, const PyObject *kwds) {
   (void)kwds;
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
@@ -634,7 +624,7 @@ PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, P
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
-  auto fused_schedule_result = (pyascir::FusedScheduledResult::Object *)list_result_result;
+  auto fused_schedule_result = reinterpret_cast<pyascir::FusedScheduledResult::Object *>(list_result_result);
 
   ge::Status ret = ge::SUCCESS;
   pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir, vector_core_num, ub_size, device_id);

@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "asc_ir_lowerer.h"
 #include "lowerings.h"
@@ -92,6 +91,26 @@ graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
   (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, original_types);
   return GRAPH_SUCCESS;
 }
+
+graphStatus RecordControlEdgeRelation(std::map<std::string, std::vector<NodePtr>> &node_to_const,
+                                      const std::string &node_name, const NodePtr &control_node) {
+  auto it = node_to_const.find(node_name);
+  if (it == node_to_const.end()) {
+    node_to_const.insert(std::pair<std::string, std::vector<NodePtr>>(node_name, {control_node}));
+  } else {
+    it->second.emplace_back(control_node);
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus ClearControlEdgeRelation(std::map<std::string, std::vector<NodePtr>> &node_to_const,
+                                     const std::string &node_name) {
+  auto it = node_to_const.find(node_name);
+  if (it != node_to_const.end()) {
+    node_to_const.erase(node_name);
+  }
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
@@ -104,6 +123,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
     do_lowered_ = false;
     return GRAPH_SUCCESS;
   }
+  GE_ASSERT_GRAPH_SUCCESS(ProcessControlEdge(graph));
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   GE_CHECK_NOTNULL(backend_spec);
   LoweringConfig config;
@@ -118,13 +138,13 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
     graphs.insert(graphs.begin(), graph);
   }
   for (const auto &subgraph : graphs) {
-    GE_ASSERT_GRAPH_SUCCESS(RemoveDirectNodeUnusedEdges(graph));
+    GE_ASSERT_GRAPH_SUCCESS(RemoveDirectNodeUnusedEdges(subgraph));
   }
   do_lowered_ = true;
   return GRAPH_SUCCESS;
 }
 
-graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
+graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) {
   TRACING_PERF_SCOPE(TracingModule::kModelCompile, "Lifting", graph->GetName());
   if (!do_lowered_) {
     GELOGI("Skip lifting for graph %s as it is not lowered this time", graph->GetName().c_str());
@@ -139,6 +159,7 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
   GE_ASSERT_GRAPH_SUCCESS(DfxForAscBackendOp(graph));
   GE_ASSERT_SUCCESS(PruneUnusedNodesAfterLifting(graph), "Failed to prune unused nodes in graph %s",
                     graph->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(RecoverInitControlEdge(graph));
   return GRAPH_SUCCESS;
 }
 
@@ -250,6 +271,121 @@ graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const
     if (vector_core_num > 0){
       (void)ge::AttrUtils::SetStr(node->GetOpDesc(), aiv_cnt_key, std::to_string(vector_core_num));
     }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::ProcessNodeInControl(const NodePtr &node) {
+  for (auto &in_control_node : node->GetInControlNodes()) {
+    GE_CHECK_NOTNULL(in_control_node);
+    if (OpTypeUtils::IsConstNode(in_control_node->GetType())) {
+      bool is_from_constant_folding = false;
+      (void)ge::AttrUtils::GetBool(
+          in_control_node->GetOpDesc(), "_is_from_constant_folding", is_from_constant_folding);
+      if (is_from_constant_folding) {
+        GELOGD("node:%s has input control edge const/constant nodes:%s, is from constant folding.",
+               node->GetName().c_str(), in_control_node->GetName().c_str());
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::RemoveEdge(in_control_node->GetOutControlAnchor(),
+                                                           node->GetInControlAnchor()),
+                                "[Remove][ControlEdge] between %s and %s failed",
+                                in_control_node->GetName().c_str(), node->GetName().c_str());
+        GE_ASSERT_GRAPH_SUCCESS(
+            RecordControlEdgeRelation(node_in_control_to_const_, node->GetName(), in_control_node));
+      } else {
+        GE_ASSERT_GRAPH_SUCCESS(ClearControlEdgeRelation(node_in_control_to_const_, node->GetName()));
+        return GRAPH_SUCCESS;
+      }
+    } else {
+      GE_ASSERT_GRAPH_SUCCESS(ClearControlEdgeRelation(node_in_control_to_const_, node->GetName()));
+      return GRAPH_SUCCESS;
+    }
+  }
+  GELOGI("node:%s all input control edges is from constant/const node which is from constant folding",
+         node->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::ProcessNodeOutControl(const NodePtr &node) {
+  for (auto &out_control_node : node->GetOutControlNodes()) {
+    GE_CHECK_NOTNULL(out_control_node);
+    if (OpTypeUtils::IsConstNode(out_control_node->GetType())) {
+      bool is_from_constant_folding = false;
+      (void)ge::AttrUtils::GetBool(
+          out_control_node->GetOpDesc(), "_is_from_constant_folding", is_from_constant_folding);
+      if (is_from_constant_folding) {
+        GELOGD("node:%s has output control edge const/constant nodes:%s, is from constant folding.",
+               node->GetName().c_str(), out_control_node->GetName().c_str());
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::RemoveEdge(node->GetOutControlAnchor(),
+                                                           out_control_node->GetInControlAnchor()),
+                                "[Remove][ControlEdge] between %s and %s failed",
+                                node->GetName().c_str(), out_control_node->GetName().c_str());
+        GE_ASSERT_GRAPH_SUCCESS(
+            RecordControlEdgeRelation(node_out_control_to_const_, node->GetName(), out_control_node));
+      } else {
+        GE_ASSERT_GRAPH_SUCCESS(ClearControlEdgeRelation(node_out_control_to_const_, node->GetName()));
+        return GRAPH_SUCCESS;
+      }
+    } else {
+      GE_ASSERT_GRAPH_SUCCESS(ClearControlEdgeRelation(node_out_control_to_const_, node->GetName()));
+      return GRAPH_SUCCESS;
+    }
+  }
+  GELOGI("node:%s all out control edges is to constant/const node which is from constant folding",
+         node->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::ProcessControlEdge(const ComputeGraphPtr &graph) {
+  /*
+   * if node has input/output control edge, which is from/to const/constant node.
+   * and const/constant node is from constant folding, consider removing control edge for more fuse chance.
+   */
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetOutControlNodes().empty() && node->GetInControlNodes().empty()) {
+      continue;
+    }
+    auto type = node->GetType();
+    if (OpTypeUtils::IsAutofuseNode(type) || OpTypeUtils::IsGraphInputNode(type) ||
+        OpTypeUtils::IsGraphOutputNode(type)) {
+      continue;
+    }
+    GE_ASSERT_GRAPH_SUCCESS(ProcessNodeInControl(node));
+    GE_ASSERT_GRAPH_SUCCESS(ProcessNodeOutControl(node));
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus AscIrLowerer::RecoverInitControlEdge(const ComputeGraphPtr &graph) {
+  for (auto &node : graph->GetAllNodes()) {
+    auto type = node->GetType();
+    if (OpTypeUtils::IsAutofuseNode(type) || OpTypeUtils::IsGraphInputNode(type) ||
+        OpTypeUtils::IsGraphOutputNode(type)) {
+      continue;
+    }
+    auto it = node_in_control_to_const_.find(node->GetName());
+    if (it != node_in_control_to_const_.end()) {
+      for (const auto &const_node : it->second) {
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::AddEdge(const_node->GetOutControlAnchor(),
+                                                        node->GetInControlAnchor()),
+                                "[Add][ControlEdge] between %s and %s failed",
+                                const_node->GetName().c_str(), node->GetName().c_str());
+        GELOGI("Success to recover control edge from node %s to node %s", const_node->GetName().c_str(),
+               node->GetName().c_str());
+      }
+    }
+    it = node_out_control_to_const_.find(node->GetName());
+    if (it != node_out_control_to_const_.end()) {
+      for (const auto &const_node : it->second) {
+        GE_CHK_GRAPH_STATUS_RET(ge::GraphUtils::AddEdge(node->GetOutControlAnchor(),
+                                                        const_node->GetInControlAnchor()),
+                                "[Add][ControlEdge] between %s and %s failed",
+                                node->GetName().c_str(), const_node->GetName().c_str());
+        GELOGI("Success to recover control edge from node %s to node %s", node->GetName().c_str(),
+               const_node->GetName().c_str());
+      }
+    }
+    ClearControlEdgeRelation(node_in_control_to_const_, node->GetName());
+    ClearControlEdgeRelation(node_out_control_to_const_, node->GetName());
   }
   return GRAPH_SUCCESS;
 }

@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -221,6 +220,7 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
 
 bool LoadOp::InferDataType(const std::vector<DataType> &input_dtypes,
                            std::vector<DataType> &expect_output_dtypes) const {
+  (void)input_dtypes;
   DataType data_type;
   if (GetBufferDataType(dst_, data_type) != GRAPH_SUCCESS) {
     return false;
@@ -235,6 +235,7 @@ bool LoadOp::InferDataType(const std::vector<DataType> &input_dtypes,
 }
 
 CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
+  (void)ctx;
   std::vector<Expression> params_repeats = ginputs_[0].input_dim;
   std::vector<Expression> params_strides = ContiguousStrides(params_repeats);
 
@@ -254,6 +255,7 @@ CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
 
 bool LoadGatherOp::InferDataType(const std::vector<DataType> &input_dtypes,
                                  std::vector<DataType> &expect_output_dtypes) const {
+  (void)input_dtypes;
   vector<DataType> data_types;
   for (const auto &input : ginputs_) {
     DataType data_type;

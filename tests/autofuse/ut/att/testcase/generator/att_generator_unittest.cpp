@@ -300,14 +300,17 @@ TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
   model_infos1[0][0].schedule_group_ident.impl_graph_id = 0;
   model_infos1[0][0].schedule_group_ident.group_id = 0;
   model_infos1[0][0].tiling_case_id = 0;
+  model_infos1[0][0].enable_group_parallel = true;
   model_infos1[0][1].schedule_group_ident.impl_graph_id = 0;
   model_infos1[0][1].schedule_group_ident.group_id = 0;
   model_infos1[0][1].tiling_case_id = 1;
+  model_infos1[0][1].enable_group_parallel = true;
 
   model_infos1[1] = {modelInfo};
   model_infos1[1][0].schedule_group_ident.impl_graph_id = 0;
   model_infos1[1][0].schedule_group_ident.group_id = 1;
   model_infos1[1][0].tiling_case_id = 2;
+  model_infos1[1][0].enable_group_parallel = true;
   for (auto &model_info : model_infos1) {
     EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_info.second), ge::SUCCESS);
   }
@@ -324,13 +327,17 @@ TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, fused_schedule_result, config, tiling_res), ge::SUCCESS);
-  bool flag = false;
+  bool flag_arrange = false;
+  bool flag_parallel = false;
   for (const auto &[key, value] : tiling_res) {
     if (value.find("  ArrangeBlockOffsetsAscGraph0Result0(") != std::string::npos) {
-      flag = true;
+      flag_arrange = true;
+    }
+    if (value.find("UpdateCurPerfAndBlockByGroup(") != std::string::npos) {
+      flag_parallel = true;
     }
   }
-  EXPECT_EQ(flag, true);
+  EXPECT_EQ(flag_arrange && flag_parallel, true);
 }
 
 TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {
@@ -411,10 +418,13 @@ TEST(GeneratorUT, TilingCodeGenImplPGO) {
   virtual double GetPerf(TilingData &tiling_data) { return 0.0; }
   virtual std::string GetScheduleName() { return ""; }
   virtual void TilingSummary(TilingData &tiling_data) = 0;
-  virtual bool ExecutePGOSolver(TilingData &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* autofuse_tiling_data, void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) { return false; }
+  virtual bool ExecutePGOSolver(TilingData &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* autofuse_tiling_data, void* stream, std::unordered_map<int64_t, uint64_t> &workspace_map, std::vector<uint32_t*> block_dim_vec={}) {
+    return false;
+  }
   virtual int32_t CalcScore(const TilingData &tiling_data) { return 0;}
   virtual void GetTilingData(TilingDataCopy &from_tiling, TilingData &to_tiling) {};
   virtual void SetTilingData(TilingData &from_tiling, TilingDataCopy &to_tiling) {};
+  virtual void SetWorkspaceSize(TilingData &tiling_data, std::unordered_map<int64_t, uint64_t> &workspace_map) {};
 )rawliteral";
   EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
 }
@@ -441,18 +451,159 @@ namespace optiling {
 } // namespace optiling
 )rawliteral";
   EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
+}
 
-  // 第二个函数测试
-  genImpl.tiling_func_.output_.str("");
+TEST(GeneratorUT, GenScheduleGroupTilingTailPGOSuccess) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  ModelInfo info;
+  ReuseScheduleGroup reuse_schedule_group;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  enable_group_parallels[0][0] = true;
+
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, false);
+  genImpl.config_.enable_autofuse_pgo = true;
   genImpl.config_.gen_tiling_data = false;
-  genImpl.is_uniq_group_ = false;
-  genImpl.GenScheduleGroupTilingTail();
+  genImpl.enable_group_parallels_ = enable_group_parallels;
+  EXPECT_EQ(genImpl.GenScheduleGroupTilingTail(), ge::SUCCESS);
 
-  genImpl.tiling_func_.output_.str("");
-  std::unordered_map<std::string, std::string> cache_reuse_info;
-  genImpl.GenTiling(tiling_res, cache_reuse_info, 0, enable_group_parallels);
+  EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
+}
+
+TEST(GeneratorUT, GenTilingPGOSuccess) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  ModelInfo info;
+  ReuseScheduleGroup reuse_schedule_group;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  enable_group_parallels[0][0] = true;
+
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
+  genImpl.config_.enable_autofuse_pgo = true;
+  genImpl.config_.gen_tiling_data = false;
+  EXPECT_EQ(genImpl.GenTiling(tiling_res, {}, 0, enable_group_parallels), ge::SUCCESS);
+
+  EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
+}
+
+TEST(GeneratorUT, GenGetScheduleResultPGOSuccess) {
+  TilingCodeGenConfig config;
+  config.tiling_data_type_name = "AutofuseTilingData";
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+
+  TilingModelInfo tiling_model_info;
+  ModelInfo group0_info;
+  group0_info.schedule_group_ident.asc_graph_id = 0;
+  group0_info.schedule_group_ident.impl_graph_id = 0;
+  group0_info.schedule_group_ident.group_id = 0;
+  tiling_model_info.push_back(group0_info);
+  ModelInfo group1_info;
+  group1_info.schedule_group_ident.asc_graph_id = 0;
+  group1_info.schedule_group_ident.impl_graph_id = 0;
+  group1_info.schedule_group_ident.group_id = 1;
+  tiling_model_info.push_back(group1_info);
+
+  ScoreFuncs score_funcs;
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, true);
+
+  std::map<size_t, std::pair<std::string, std::string>> graph_info;
+  graph_info[0] = std::make_pair("ScheduleResult0", "group0");
+  graph_info[1] = std::make_pair("ScheduleResult0", "group1");
+
+  std::map<std::string, std::set<std::string>> hardware_map;
+  hardware_map["group0"].insert("block_dim");
+  hardware_map["group1"].insert("block_dim");
+
+  genImpl.tiling_func_.Reset();
+  EXPECT_EQ(genImpl.GenPGOGetScheduleResult(0, 0, graph_info, hardware_map), ge::SUCCESS);
+
+  std::string expectCode = R"rawliteral(inline bool GetScheduleResult0PGO(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id,AutofuseTilingData &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim,void* stream, uint32_t workspaceSize, std::vector<uint32_t*> multi_group_block_dim_list = {}) {
+  std::vector<AutofuseTilingDataPerf> tiling_data_list_tmp{};
+  workspaceSize = 0;
+  std::unordered_map<int64_t, uint64_t> workspace_map_filter_use{};
+  tiling_data.set_graph0_tiling_key(0);
+  auto &group0_tiling_data = tiling_data.group0_tiling_data;
+  group0_tiling_data.set_block_dim(ori_block_dim);
+  auto result0 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group0_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list);
+  if (result0) {
+    bool has_solution = true;
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      auto &tiling_data = tiling_data_perf.tiling_data;
+      std::unordered_map<int64_t, uint64_t> workspace_map;
+      workspace_map.reserve(workspace_map_filter_use.size());
+      workspace_map.insert(workspace_map_filter_use.begin(), workspace_map_filter_use.end());
+      tiling_data.group1_tiling_data.set_block_dim(ori_block_dim);
+      has_solution = ScheduleResult0::GetTiling(tiling_data.group1_tiling_data, workspace_map, -1);
+      if (!has_solution) {
+        OP_LOGI(OP_NAME, "No solution for group0 at group1");
+        continue;
+      }
+      auto workspaceSizeTmp = GetWorkspaceSize(tiling_data);
+      if (workspaceSizeTmp > workspaceSize) {
+        workspaceSize = workspaceSizeTmp;
+      }
+    }
+    workspaceSize += 16 * 1024 * 1024;
+    PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      tiling_data_list.push_back(tiling_data_perf);
+      if (tiling_data_perf.best_perf < best_perf) {
+        tiling_data = tiling_data_perf.tiling_data;
+        best_perf = tiling_data_perf.best_perf;
+      }
+    }
+  }
+  auto &group1_tiling_data = tiling_data.group1_tiling_data;
+  group1_tiling_data.set_block_dim(ori_block_dim);
+  auto result1 = ScheduleResult0::PGOSearchTilingKey(tiling_data_list_tmp, group1_tiling_data, tiling_case_id, &tiling_data, stream, workspaceSize, best_perf, workspace_map_filter_use, multi_group_block_dim_list);
+  if (result1) {
+    bool has_solution = true;
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      auto &tiling_data = tiling_data_perf.tiling_data;
+      std::unordered_map<int64_t, uint64_t> workspace_map;
+      workspace_map.reserve(workspace_map_filter_use.size());
+      workspace_map.insert(workspace_map_filter_use.begin(), workspace_map_filter_use.end());
+      auto workspaceSizeTmp = GetWorkspaceSize(tiling_data);
+      if (workspaceSizeTmp > workspaceSize) {
+        workspaceSize = workspaceSizeTmp;
+      }
+    }
+    workspaceSize += 16 * 1024 * 1024;
+    PgoConfig::Instance().batch_callback(stream, workspaceSize, &tiling_data_list_tmp);
+    for (auto &tiling_data_perf : tiling_data_list_tmp) {
+      tiling_data_list.push_back(tiling_data_perf);
+      if (tiling_data_perf.best_perf < best_perf) {
+        tiling_data = tiling_data_perf.tiling_data;
+        best_perf = tiling_data_perf.best_perf;
+      }
+    }
+  }
+  return true;
+}
+)rawliteral";
+  EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
+
+  EnableGroupParallels enable_group_parallels;
+  enable_group_parallels[0][0] = true;
+  genImpl.tiling_func_.Reset();
+  genImpl.enable_group_parallels_ = enable_group_parallels;
+  EXPECT_EQ(genImpl.GenPGOGetScheduleResult(0, 0, graph_info, hardware_map), ge::SUCCESS);
+  EXPECT_EQ(genImpl.tiling_func_.GetOutputStr().empty(), false);
 }
 
 }
-
-

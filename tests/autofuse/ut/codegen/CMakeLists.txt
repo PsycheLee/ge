@@ -10,7 +10,7 @@ target_include_directories(test_codegen PRIVATE
         ${CODE_ROOT_DIR}
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
 )
-target_link_libraries(test_codegen
+target_link_libraries(test_codegen PRIVATE
     -Wl,--no-as-needed
     optimize
     codegen
@@ -24,6 +24,5 @@ target_link_libraries(test_codegen
     aihac_symbolizer
     json
     ascendc_api_extend
-    ascendc_api_regbase_extend
     ascendc_api_cube_extend
     GTest::gtest)

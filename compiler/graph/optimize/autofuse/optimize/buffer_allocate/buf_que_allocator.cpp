@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "buf_que_allocator.h"
 #include <queue>
@@ -325,7 +324,7 @@ Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
 }
 
 bool BufQueAllocator::IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output) {
-  if (IsOps<Load>(node) || IsOps<Gather>(node) || IsOps<Nddma>(node)) {
+  if (ScheduleUtils::IsLoad(node) || IsOps<Gather>(node)) {
     return true;
   }
   for (const auto &input : output->anchor.GetPeerInDataAnchorsPtr()) {
@@ -349,7 +348,8 @@ void BufQueAllocator::SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tens
 }
 
 void BufQueAllocator::InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node, const ge::AscTensor *output,
-                                                     TensorInfo &tensor_info, bool is_reduce_mem_reuse) const {
+                                                     TensorInfo &tensor_info, bool is_reduce_mem_reuse,
+                                                     bool is_cube_none_db) const {
   bool is_node_cached = ascgen_utils::IsNodeCacheable(node);
   if (output->attr.mem.position == ge::Position::kPositionVecCalc &&
       ascgen_utils::IsScalarInput(output->attr.repeats)) {
@@ -390,6 +390,10 @@ void BufQueAllocator::InitTensorReuseInfoAndLifeTime(const ascir::NodeView &node
     tensor_info.life_end = std::numeric_limits<int64_t>::max();
   }
   // 刷新db信息
+  if (is_cube_none_db) {
+    tensor_info.buf_num = 1;
+    return;
+  }
   if (output->attr.mem.position == ge::Position::kPositionVecIn) {
     tensor_info.buf_num = is_node_cached ? 1 : kDbBufNum;
   } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
@@ -416,10 +420,10 @@ Status BufQueAllocator::InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTens
 
     const int64_t axis_index = std::distance(axis.begin(), axis_tensor_iter);
     const auto &repeat = repeats[axis_index];
-    if (ge::SymbolicUtils::StaticCheckEq(repeat, graph_axis->size) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(repeat, graph_axis->size) == ge::TriBool::kTrue) {
       continue;
     }
-    if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
       tensor_info.size_level = MemorySizeLevel::kMedium;
       return ge::SUCCESS;
     }
@@ -433,6 +437,10 @@ Status BufQueAllocator::InitTensorMemInfo(ge::AscGraph &graph, const ge::AscTens
 Status BufQueAllocator::InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info,
                                        bool is_reduce_mem_reuse) const {
   bool is_reduce_after = false;
+  bool is_cube_none_db = false;
+  if (graph.GetName().find("non_db") != std::string::npos) {
+    is_cube_none_db = true;
+  }
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {
       continue;
@@ -452,7 +460,7 @@ Status BufQueAllocator::InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tenso
         GE_ASSERT_NOTNULL(out_asc_node);
         tensor_info.loop_axes.emplace(out_asc_node->attr.sched.loop_axis);
       }
-      InitTensorReuseInfoAndLifeTime(node, output, tensor_info, !is_reduce_after || is_reduce_mem_reuse);
+      InitTensorReuseInfoAndLifeTime(node, output, tensor_info, !is_reduce_after || is_reduce_mem_reuse, is_cube_none_db);
       GE_ASSERT_SUCCESS(InitTensorMemInfo(graph, output, tensor_info), "Failed to init tensor info for graph [%s].",
                         graph.GetName().c_str());
       GELOGD("[MemReuse] Init node [%s]'s output tensor[%d] [%s].", node->GetNamePtr(), output->anchor.GetIdx(),
@@ -727,7 +735,7 @@ Status BufQueAllocator::TopoSortByLoadPriority(ge::AscGraph &graph) {
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
   std::unordered_set<ge::Node *> priority_sequences;
   for (const auto &node : graph.GetAllNodes()) {
-    if (!ScheduleUtils::IsLoad(node) || node->GetOutDataNodes().size() > 1UL) {
+    if (!ScheduleUtils::IsLoad(node) || node->GetOutDataNodesSize() > 1UL) {
       continue;
     }
     auto load_after = node->GetOutDataNodesPtr()[0];

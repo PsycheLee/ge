@@ -22,8 +22,8 @@
 
 namespace att {
 std::string GetSolverHead(SolverType type, bool open_dt);
-std::string GetSolverFunc(SolverType type, bool open_dt);
-std::string GetAxesReorderSolverHead();
+std::string GetSolverFunc(SolverType type);
+std::string GetAxesReorderSolverHead(int64_t pgo_step_max);
 std::string GetAxesReorderSolverFunc();
 }
 #endif

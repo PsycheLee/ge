@@ -25,6 +25,7 @@
 #include "graph/node.h"
 #include "base/model_info.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
+#include "ascendc_ir.h"
 
 namespace att {
 class TilingScheduleConfigTable;
@@ -103,7 +104,7 @@ struct SubAxis {
   bool is_node_innerest_dim = false; // 是否是某个node的最内轴，用于决定轴的搜索优先级
   bool is_concat_vec_axis = false; // 是否是concat node的vectorized轴
   uint32_t data_type_size = 4; // 轴的数据类型大小，默认为4(fp32)
-  uint32_t align = 1U; // 轴对齐要求
+  Expr align = ge::Symbol(1); // 轴对齐要求
   Expr repeat; // 轴大小
   std::pair<int64_t, int64_t> value_range = {-1, -1};
 
@@ -177,7 +178,7 @@ struct Tensor {
   std::string name; // tensor name = node_name + "_output_" + out_id;
   uint32_t data_type_size; // 数据类型的大小
   int32_t resource_id = -1; // 来源于哪一个container,对应container的containerId
-  std::string owner_node; // 所属的node_name
+  ge::AscNode *owner_node{nullptr}; // 所属的node_name
   std::string node_type; // 就是对应node的type
   std::string data_type; // 数据类型
   std::vector<SubAxis *> dim_info; // 内存大小
@@ -268,12 +269,14 @@ struct TuningSpace {
   std::vector<ContainerPtr> global_containers; // 所有gm上的信息
   std::vector<SubAxisPtr> sub_axes; // 所有轴信息
   std::vector<NodeInfo> node_infos; // 所有ascir api信息
+  std::map<int64_t, Expr> workspace_size_map;
   std::vector<std::vector<SubAxis *>> block_dims; // block outer轴大小
   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
   GraphInputInfo graph_input_infos; // graph输入信息
   std::map<int64_t, Expr> tmp_buffer; // 临时空间
   std::map<std::string, uint32_t> reserve_ub; // 预留空间
   Expr builtin_tmp_buffer; // kernel内部申请的tmp buffer（这部分会在计算UB Size的时候使用，但不需要申请TilingData）
+  vector<CacheLineConfig> *cache_line_config{nullptr};
   const TilingScheduleConfigTable *tiling_schedule_config_table{nullptr};
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;

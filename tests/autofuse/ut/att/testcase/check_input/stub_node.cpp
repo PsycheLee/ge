@@ -1,19 +1,8 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #define private public
 #include "base/registry/op_impl_space_registry_v2.h"
 #undef private
 #include "graph/compute_graph.h"
 #include "check_input/stub_node.h"
-#include "register/op_impl_registry_holder_manager.h"
 ComputeNodeFaker &ComputeNodeFaker::IoNum(size_t input_num, size_t output_num, ge::DataType data_type) {
   inputs_desc_.resize(input_num, ge::GeTensorDesc(ge::GeShape({10, 10, 10, 10}), ge::FORMAT_ND, data_type));
   outputs_desc_.resize(output_num, ge::GeTensorDesc(ge::GeShape({10, 10, 10, 10}), ge::FORMAT_ND, data_type));
@@ -71,8 +60,8 @@ void SetSpaceRegistry(int64_t head_num_val) {
   funcs->tiling_dependency_placements = 1;
   funcs->unique_private_attrs.insert("test");
   ge::AscendString head_num("head_num");
-  funcs.private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
-  funcs.private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
+  funcs->private_attrs.emplace_back("test", ge::AnyValue::CreateFrom<int64_t>(10));
+  funcs->private_attrs.emplace_back(head_num, ge::AnyValue::CreateFrom<int64_t>(head_num_val));
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 

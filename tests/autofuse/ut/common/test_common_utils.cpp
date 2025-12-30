@@ -27,7 +27,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 namespace ascgen_utils
 {
-class CommonUtilsTest: public testing::Test {
+class CommonUtilsTest: public testing::Test{
  public:
   void SetUp() override {
   }
@@ -613,10 +613,6 @@ TEST_F(CommonUtilsTest, GetAscIrCodegenImplNotNullTest) {
   class StubWorkspaceAscIrAtt : public ge::ascir::AscIrAtt {
     virtual void *GetApiPerf() const {
       return (void*)(0x123456);
-    }
-
-    virtual void *GetMicroApiPerf() const {
-      return nullptr;
     }
     virtual void *GetAscendCApiPerfTable() const {
       return nullptr;

@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "asc_graph_axis_mapping.h"
 #include "common/checker.h"
@@ -16,7 +15,6 @@
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_utils.h"
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "backend_utils.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
@@ -1008,10 +1006,10 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
         }
       } else {
         //        node1                         node1                        node1
-        //         /\                            /\                            |
-        //        /  \                          /  \                           |
-        // 原图 node2 node3   -> 场景1：        node2  \             场景2：  FusedAscBackend
-        //       \    /                          \   \
+        //         /  |                          /   |                         |
+        //        /   |                         /    |                         |
+        // 原图 node2 node3   -> 场景1：        node2 |            场景2：  FusedAscBackend
+        //       |    |                         |    |
         //       concat                     FusedAscendBackend
         // 上面原图里node1的输出多引用，连接了node2和node3，此时有两种融合场景：
         // 场景1：node3和concat融合，然后node2不能和concat融合，此时需要判断node1和Fused节点是否能融合。如果node1的输出是多引用，同时Fused

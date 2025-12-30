@@ -15,6 +15,7 @@
  */
 
 #include "generate_tiling_expr.h"
+#include <algorithm>
 #include "arg_list_manager.h"
 #include "buf_occupy_expr.h"
 #include "pipe_perf_expr.h"
@@ -56,20 +57,8 @@ ge::Status GenerateTilingExpr::GetReservedUbSize(Expr &reserved_ub_size) {
   return ge::SUCCESS;
 }
 
-ge::Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons) {
-  Expr block_dim;
-  auto iter = hardware_cons.find(HardwareDef::CORENUM);
-  if (iter != hardware_cons.end()) {
-    block_dim = iter->second;
-  }
-  GE_ASSERT_TRUE(IsValid(block_dim), "Get block dim failed while calc workspace.");
-  BufOccupEvaluatorExprPtr buf_evaluator = ge::MakeShared<BufOccupyExpr>(tuning_space_);
-  GE_ASSERT_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
-  GE_ASSERT_SUCCESS(buf_evaluator->GetTotalGlobalOccup(workspace_size), "Collect buf constraints failed.");
-  if (!IsValid(workspace_size)) {
-    return ge::SUCCESS;
-  }
-  workspace_size = ge::sym::Mul(block_dim, workspace_size);
+ge::Status GenerateTilingExpr::GetWorkSpaceSize(std::map<int64_t, Expr> &workspace_size_map) {
+  workspace_size_map = tuning_space_->workspace_size_map;
   return ge::SUCCESS;
 }
 
@@ -264,19 +253,18 @@ bool NeedUBMCTradeoff(TensorPtr tensor) {
 
 void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
   for (auto &node_info : tuning_space_->node_infos) {
-    for (auto &output_tensor : node_info.outputs) {
-      if (NeedUBMCTradeoff(output_tensor)) {
-        GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);
-        model_info.enable_ub_mc_tradeoff = true;
-        return;
-      }
-    }
-    for (auto &input_tensor : node_info.inputs) {
-      if (NeedUBMCTradeoff(input_tensor)) {
-        GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);
-        model_info.enable_ub_mc_tradeoff = true;
-        return;
-      }
+    const bool need_tradeoff_by_output =
+        std::any_of(node_info.outputs.begin(), node_info.outputs.end(),
+                    [](auto &output_tensor) { return NeedUBMCTradeoff(output_tensor); });
+    const bool need_tradeoff_by_input = std::any_of(node_info.inputs.begin(), node_info.inputs.end(),
+                                                    [](auto &input_tensor) { return NeedUBMCTradeoff(input_tensor); });
+    if (need_tradeoff_by_output || need_tradeoff_by_input) {
+      GELOGI(
+          "model [%s] case [%d] need ub mc tradeoff, output tensor need tradeoff: %d, input tensor need tradeoff: %d",
+          model_info.schedule_group_ident.GetGroupPrefixSnakeCase().c_str(), model_info.tiling_case_id,
+          need_tradeoff_by_output, need_tradeoff_by_input);
+      model_info.enable_ub_mc_tradeoff = true;
+      return;
     }
   }
 }
@@ -302,7 +290,7 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   model_info.tiling_schedule_config_table = tuning_space_->tiling_schedule_config_table;
   GELOGD("Get perf objects success.");
 
-  GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
+  GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size_map),
                      "Get workspace size failed.");
   GELOGD("Get workspace size success.");
 
@@ -315,7 +303,6 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
 
   if (!model_info.enable_group_parallel) {
     UpdateNeedUBMCTradeoff(model_info);
-    GELOGD("Get need ub mc tradeoff success.");
   }
   model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return ge::SUCCESS;

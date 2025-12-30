@@ -275,7 +275,7 @@ class TestAscir():
             "    .axis = {}\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = load\n"
             "    .x = x.y\n"
             "    .y.dtype = int64_t\n"
             "    .y.axis = {}\n",
@@ -317,7 +317,7 @@ class TestAscir():
             "    .axis = {}\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = load\n"
             "    .x = x.y\n"
             "    .y.dtype = float32\n"
             "    .y.axis = {}\n",
@@ -457,7 +457,7 @@ class TestAutofuseLoadAbsStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = load\n"
             "    .x = arg3_1.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -469,7 +469,7 @@ class TestAutofuseLoadAbsStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = elewise\n"
             "    .x = load.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -482,7 +482,7 @@ class TestAutofuseLoadAbsStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = store\n"
             "    .x = abs.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -830,7 +830,7 @@ class TestAutofuseGatherAbsStore():
             "    .axis = {z1, z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n",
-            "      .compute_type = invalid\n",
+            "      .compute_type = elewise\n",
             "    .x = gather_0.y\n",
             "    .y.dtype = float32\n",
             "    .y.axis = {z1, z2, }\n",
@@ -843,7 +843,7 @@ class TestAutofuseGatherAbsStore():
             "    .axis = {z1, z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n",
-            "      .compute_type = invalid\n",
+            "      .compute_type = store\n",
             "    .x = abs_0.y\n",
             "    .y.dtype = float32\n",
             "    .y.axis = {z1, z2, }\n",
@@ -1120,7 +1120,7 @@ class TestCodeGenLoadAbsStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = load\n"
             "    .x = arg3_1.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -1132,7 +1132,7 @@ class TestCodeGenLoadAbsStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = elewise\n"
             "    .x = load.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -1145,7 +1145,7 @@ class TestCodeGenLoadAbsStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n"
-            "      .compute_type = invalid\n"
+            "      .compute_type = store\n"
             "    .x = abs.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -1799,7 +1799,7 @@ class TestAutofuseLoadTransposeStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n",
-            "      .compute_type = invalid\n",
+            "      .compute_type = load\n",
             "    .x = arg3_1.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
@@ -1811,7 +1811,7 @@ class TestAutofuseLoadTransposeStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n",
-            "      .compute_type = invalid\n",
+            "      .compute_type = transpose\n",
             "    .x = load.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
@@ -1825,7 +1825,7 @@ class TestAutofuseLoadTransposeStore():
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .exec_condition = no_cache\n",
             "    .api:\n",
-            "      .compute_type = invalid\n",
+            "      .compute_type = store\n",
             "    .x = Transpose0.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
