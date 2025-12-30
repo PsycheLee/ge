@@ -31,13 +31,11 @@ else()
     set(zlib_FOUND FALSE)
 endif()
 
-if(zlib_FOUND AND NOT FORCE_REBUILD_CANN_3RD)
+if(zlib_FOUND)
     message(STATUS "[zlib] zlib inc found in ${ZLIB_INCLUDE}, zlib lib found in ${ZLIB_LIBRARY}.")
+    ExternalProject_Add(zlib_bin_build DOWNLOAD_COMMAND "" CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 else()
-    message(STATUS "[zlib] zlib_FOUND:${zlib_FOUND}, FORCE_REBUILD_CANN_3RD:${FORCE_REBUILD_CANN_3RD}")
-    if(zlib_FOUND)
-        message(STATUS "[zlib] zlib inc found in ${ZLIB_INCLUDE}, zlib lib found in ${ZLIB_LIBRARY}.")
-    endif()
+    message(STATUS "[zlib] zlib not found.")
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/zlib/zlib-1.2.13.tar.xz")
     set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/zlib/zlib-1.2.13.tar.gz")
     if(EXISTS ${REQ_URL})
@@ -53,7 +51,7 @@ else()
     set(ZLIB_C_FLAGS "-fPIC -fexceptions -O2")
     ExternalProject_Add(zlib_bin_build
                         URL ${REQ_URL}
-                        TLS_VERIFY OFF
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}
                             -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
                             -DCMAKE_C_FLAGS=${ZLIB_C_FLAGS}
@@ -62,5 +60,6 @@ else()
                             <SOURCE_DIR>
                         BUILD_COMMAND $(MAKE)
                         EXCLUDE_FROM_ALL TRUE
+                        TLS_VERIFY OFF
     )
 endif()

@@ -30,7 +30,6 @@ set(INSTALL_RUNTIME_DIR bin)
 set(INSTALL_INCLUDE_DIR include)
 set(INSTALL_CONFIG_DIR cmake)
 set(CMAKE_INSTALL_LIBDIR lib)
-set(FORCE_REBUILD_CANN_3RD false)
 
 find_program(CCACHE_PROGRAM ccache)
 if(CCACHE_PROGRAM)
@@ -55,100 +54,40 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 message(STATUS "[${CMAKE_BUILD_COMPONENT}] third-party process")
-if(CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
-    find_package(json MODULE REQUIRED)
-    find_package(openssl MODULE REQUIRED)
-    find_package(abseil-cpp MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(boost MODULE REQUIRED)
-    find_package(symengine MODULE REQUIRED)
-    set(selected_targets
-            ascend_protobuf_build
-            json_build
-            openssl_build
-            protoc_build
-            boost_build
-            symengine_build
-    )
-elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
-    find_package(grpc MODULE REQUIRED)
-    find_package(protoc_grpc MODULE REQUIRED)
-    # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
-    if(TARGET protoc_grpc_build OR TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    endif()
-    find_package(abseil-cpp MODULE REQUIRED)
-    find_package(protobuf_static MODULE REQUIRED)
-    find_package(cares MODULE REQUIRED)
-    find_package(re2 MODULE REQUIRED)
-    # grpc_build需要编译则强制重新编译zlib,openssl
-    if(TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    else()
-        set(FORCE_REBUILD_CANN_3RD false)
-    endif()
-    find_package(zlib_bin MODULE REQUIRED)
-    find_package(openssl MODULE REQUIRED)
-    # 以下独立判断是否重新编译
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(ascend_protobuf_static MODULE REQUIRED)
-    find_package(json MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
-    find_package(boost MODULE REQUIRED)
-    find_package(symengine MODULE REQUIRED)
-    set(selected_targets
-            ascend_protobuf_build
-            ascend_protobuf_static_build
-            grpc_build
-            json_build
-            protobuf_static_build
-            protoc_build
-            protoc_grpc_build
-            zlib_bin_build
-            boost_build
-            symengine_build
-    )
-else()
-    find_package(grpc MODULE REQUIRED)
-    find_package(protoc_grpc MODULE REQUIRED)
-    # protoc_grpc_build或grpc_build需要编译则强制重新编译abseil-cpp,protobuf_static,cares,re2
-    if(TARGET protoc_grpc_build OR TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    endif()
-    find_package(abseil-cpp MODULE REQUIRED)
-    find_package(protobuf_static MODULE REQUIRED)
-    find_package(cares MODULE REQUIRED)
-    find_package(re2 MODULE REQUIRED)
-    # grpc_build需要编译则强制重新编译zlib,openssl
-    if(TARGET grpc_build)
-        set(FORCE_REBUILD_CANN_3RD true)
-    else()
-        set(FORCE_REBUILD_CANN_3RD false)
-    endif()
-    find_package(zlib_bin MODULE REQUIRED)
-    find_package(openssl MODULE REQUIRED)
-    # 以下独立判断是否重新编译
-    find_package(boost MODULE REQUIRED)
-    find_package(symengine MODULE REQUIRED)
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
-    find_package(ascend_protobuf_static MODULE REQUIRED)
-    find_package(json MODULE REQUIRED)
-    find_package(protoc MODULE REQUIRED)
+# 公共部分编译，ge-compiler全部在内
+find_package(json MODULE REQUIRED)
+find_package(openssl MODULE REQUIRED)
+find_package(abseil-cpp MODULE REQUIRED)
+find_package(protoc MODULE REQUIRED)
+find_package(ascend_protobuf_shared MODULE REQUIRED)
+find_package(boost MODULE REQUIRED)
+find_package(symengine MODULE REQUIRED)
+set(selected_targets
+        ascend_protobuf_build
+        json_build
+        openssl_build
+        protoc_build
+        boost_build
+        symengine_build
+)
 
+if(NOT CMAKE_BUILD_COMPONENT STREQUAL "ge-compiler")
+    # 当前ge-compiler为子集，其它都是全集，非ge-compiler模块都需要以下三方库
+    find_package(grpc MODULE REQUIRED)
+    find_package(protoc_grpc MODULE REQUIRED)
+    find_package(protobuf_static MODULE REQUIRED)
+    find_package(cares MODULE REQUIRED)
+    find_package(re2 MODULE REQUIRED)
+    find_package(zlib_bin MODULE REQUIRED)
+    find_package(ascend_protobuf_static MODULE REQUIRED)
     # abseil_build,cares_build,re2_build只在被依赖时编译,不主动编译
     set(selected_targets
-            ascend_protobuf_build
+            ${selected_targets}
             ascend_protobuf_static_build
             grpc_build
-            json_build
-            openssl_build
             protobuf_static_build
-            protoc_build
             protoc_grpc_build
             zlib_bin_build
-            boost_build
-            symengine_build
     )
 endif()
 

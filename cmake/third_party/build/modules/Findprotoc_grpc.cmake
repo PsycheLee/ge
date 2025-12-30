@@ -55,16 +55,16 @@ else()
                             -DgRPC_ZLIB_PROVIDER=none
                             # cares
                             -DgRPC_CARES_PROVIDER=module
-                            -DCARES_ROOT_DIR=${CMAKE_BINARY_DIR}/cares_build-prefix/src/cares_build
+                            -DCARES_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
                             # re2
                             -DgRPC_RE2_PROVIDER=module
-                            -DRE2_ROOT_DIR=${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build
+                            -DRE2_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/re2
                             # absl
                             -DgRPC_ABSL_PROVIDER=module
-                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                            -DABSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
                             # protobuf
                             -DgRPC_PROTOBUF_PROVIDER=module
-                            -DPROTOBUF_ROOT_DIR=${CMAKE_BINARY_DIR}/protobuf_static_build-prefix/src/protobuf_static_build
+                            -DPROTOBUF_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
                             # ssl
                             -DgRPC_SSL_PROVIDER=none
                             # grpc option

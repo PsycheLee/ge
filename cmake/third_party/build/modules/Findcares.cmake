@@ -14,27 +14,34 @@ endif()
 
 include(ExternalProject)
 
-set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares/c-ares-1.19.1.tar.gz")
+set(CARES_FILECHEAK "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares/include/ares.h")
 
-# 初始化可选参数列表
-set(CARES_EXTRA_ARGS "")
-if(EXISTS ${REQ_URL})
-  message(STATUS "[c-ares] ${REQ_URL} found.")
+if(EXISTS ${CARES_FILECHEAK})
+  message(STATUS "[c-ares] ${CARES_FILECHEAK} found, skip compile.")
+  ExternalProject_Add(cares_build DOWNLOAD_COMMAND "" CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 else()
-  message(STATUS "[c-ares] ${REQ_URL} not found, need download.")
-  set(REQ_URL "https://gitcode.com/cann-src-third-party/c-ares/releases/download/v1.19.1/c-ares-1.19.1.tar.gz")
-  list(APPEND CARES_EXTRA_ARGS
-      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
+  message(STATUS "[c-ares] ${CARES_FILECHEAK} not found.")
+  set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares/c-ares-1.19.1.tar.gz")
+  set(CARES_EXTRA_ARGS "")
+  if(EXISTS ${REQ_URL})
+    message(STATUS "[c-ares] ${REQ_URL} found.")
+  else()
+    message(STATUS "[c-ares] ${REQ_URL} not found, need download.")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/c-ares/releases/download/v1.19.1/c-ares-1.19.1.tar.gz")
+    list(APPEND CARES_EXTRA_ARGS
+        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
+        TLS_VERIFY OFF
+        DWONLOAD_NO_PROGRESS TRUE
+    )
+  endif()
+
+  ExternalProject_Add(cares_build
+                      URL ${REQ_URL}
+                      SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
+                      ${CARES_EXTRA_ARGS}
+                      CONFIGURE_COMMAND ""
+                      BUILD_COMMAND ""
+                      INSTALL_COMMAND ""
+                      EXCLUDE_FROM_ALL TRUE
   )
 endif()
-
-ExternalProject_Add(cares_build
-                    URL ${REQ_URL}
-                    TLS_VERIFY OFF
-                    ${CARES_EXTRA_ARGS}
-                    CONFIGURE_COMMAND ""
-                    BUILD_COMMAND ""
-                    INSTALL_COMMAND ""
-                    EXCLUDE_FROM_ALL TRUE
-                    DWONLOAD_NO_PROGRESS TRUE
-)

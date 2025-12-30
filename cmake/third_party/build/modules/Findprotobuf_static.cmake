@@ -16,8 +16,9 @@ include(ExternalProject)
 
 find_path(PROTOBUF_STATIC_INCLUDE
     NAMES google/protobuf/api.pb.h
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+    PATH_SUFFIXES include
+    PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+    NO_DEFAULT_PATH)
 
 if(WIN32)
     if (${CMAKE_CONFIGURATION_TYPES} STREQUAL "Debug")
@@ -37,8 +38,8 @@ else()
     find_library(PROTOBUF_STATIC_LIBRARY
         NAMES libprotobuf.a
         PATH_SUFFIXES lib lib64
-        NO_CMAKE_SYSTEM_PATH
-        NO_CMAKE_FIND_ROOT_PATH)
+        PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
+        NO_DEFAULT_PATH)
 endif()
 
 if(PROTOBUF_STATIC_INCLUDE AND PROTOBUF_STATIC_LIBRARY)
@@ -47,10 +48,11 @@ else()
     set(protobuf_static_FOUND FALSE)
 endif()
 
-if(protobuf_static_FOUND AND NOT FORCE_REBUILD_CANN_3RD)
+if(protobuf_static_FOUND)
     message(STATUS "[protobuf static] protobuf_static found, skip compiling..")
+    ExternalProject_Add(protobuf_static_build DOWNLOAD_COMMAND "" CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 else()
-    message(STATUS "[protobuf static] protobuf_static_FOUND:${protobuf_static_FOUND}, FORCE_REBUILD_CANN_3RD:${FORCE_REBUILD_CANN_3RD}")
+    message(STATUS "[protobuf static] protobuf_static not found.")
 
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-all-25.1.tar.gz")
     set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf/protobuf-25.1.tar.gz")
@@ -88,7 +90,7 @@ else()
                             -DCMAKE_INSTALL_PREFIX=${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
                             -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
                             -Dprotobuf_ABSL_PROVIDER=module
-                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                            -DABSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
                             <SOURCE_DIR>
                         BUILD_COMMAND $(MAKE)
                         INSTALL_COMMAND $(MAKE) install

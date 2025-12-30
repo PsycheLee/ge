@@ -14,31 +14,40 @@ endif()
 
 include(ExternalProject)
 
-set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/2024-02-01.tar.gz")
-set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/re2-2024-02-01.tar.gz")
-# 初始化可选参数列表
-set(RE2_EXTRA_ARGS "")
-if(EXISTS ${REQ_URL})
-  message(STATUS "[re2] ${REQ_URL} found.")
-elseif(EXISTS ${REQ_URL_BACK})
-  message(STATUS "[re2] ${REQ_URL_BACK} found, start compile.")
-  set(REQ_URL ${REQ_URL_BACK})
+set(RE2_FILECHEAK "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/re2/re2.cc")
+
+if(EXISTS ${RE2_FILECHEAK})
+  message(STATUS "[re2] ${RE2_FILECHEAK} found, skip compile.")
+  ExternalProject_Add(re2_build DOWNLOAD_COMMAND "" CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 else()
-  message(STATUS "[re2] ${REQ_URL} not found, need download.")
-  set(REQ_URL "https://gitcode.com/cann-src-third-party/re2/releases/download/2024-02-01/re2-2024-02-01.tar.gz")
-  list(APPEND RE2_EXTRA_ARGS
-      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/re2
+  message(STATUS "[re2] ${RE2_FILECHEAK} not found.")
+  set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/2024-02-01.tar.gz")
+  set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/re2/re2-2024-02-01.tar.gz")
+  # 初始化可选参数列表
+  set(RE2_EXTRA_ARGS "")
+  if(EXISTS ${REQ_URL})
+    message(STATUS "[re2] ${REQ_URL} found.")
+  elseif(EXISTS ${REQ_URL_BACK})
+    message(STATUS "[re2] ${REQ_URL_BACK} found, start compile.")
+    set(REQ_URL ${REQ_URL_BACK})
+  else()
+    message(STATUS "[re2] ${REQ_URL} not found, need download.")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/re2/releases/download/2024-02-01/re2-2024-02-01.tar.gz")
+    list(APPEND RE2_EXTRA_ARGS
+        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/re2
+        TLS_VERIFY OFF
+        DOWNLOAD_NO_PROGRESS TRUE
+    )
+  endif()
+
+  ExternalProject_Add(re2_build
+                      URL ${REQ_URL}
+                      SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/re2
+                      ${RE2_EXTRA_ARGS}
+                      PATCH_COMMAND patch -N --batch --quiet -r - -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/re2-add_compatible_functions.patch
+                      CONFIGURE_COMMAND ""
+                      BUILD_COMMAND ""
+                      INSTALL_COMMAND ""
+                      EXCLUDE_FROM_ALL TRUE
   )
 endif()
-
-ExternalProject_Add(re2_build
-                    URL ${REQ_URL}
-                    TLS_VERIFY OFF
-                    ${RE2_EXTRA_ARGS}
-                    PATCH_COMMAND patch -N --batch --quiet -r - -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/re2-add_compatible_functions.patch
-                    CONFIGURE_COMMAND ""
-                    BUILD_COMMAND ""
-                    INSTALL_COMMAND ""
-                    EXCLUDE_FROM_ALL TRUE
-                    DWONLOAD_NO_PROGRESS TRUE
-)

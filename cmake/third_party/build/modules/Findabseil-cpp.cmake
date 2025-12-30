@@ -14,28 +14,39 @@ endif ()
 
 include(ExternalProject)
 
-set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp/abseil-cpp-20230802.1.tar.gz")
-# 初始化可选参数列表
-set(ABSEIL_EXTRA_ARGS "")
-if(EXISTS ${REQ_URL})
-  message(STATUS "[abseil-cpp] ${REQ_URL} found.")
+set(ABSL_FILECHEAK "${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp/absl/CMakeLists.txt")
+
+if(EXISTS ${ABSL_FILECHEAK})
+    message(STATUS "[abseil-cpp] ${ABSL_FILECHEAK} found, skip compile.")
+    ExternalProject_Add(abseil_build
+      SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
+      DOWNLOAD_COMMAND "" CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 else()
-  message(STATUS "[abseil-cpp] ${REQ_URL} not found, need download.")
-  set(REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
-  list(APPEND ABSEIL_EXTRA_ARGS
-      DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
-  )
+    message(STATUS "[abseil-cpp] ${ABSL_FILECHEAK} not found.")
+    set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp/abseil-cpp-20230802.1.tar.gz")
+    set(ABSEIL_EXTRA_ARGS "")
+    if(EXISTS ${REQ_URL})
+      message(STATUS "[abseil-cpp] ${REQ_URL} found.")
+    else()
+      message(STATUS "[abseil-cpp] ${REQ_URL} not found, need download.")
+      set(REQ_URL "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz")
+      list(APPEND ABSEIL_EXTRA_ARGS
+          DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
+          TLS_VERIFY OFF
+      )
+    endif()
+
+    ExternalProject_Add(abseil_build
+                        URL ${REQ_URL}
+                        SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
+                        ${ABSEIL_EXTRA_ARGS}
+                        PATCH_COMMAND patch -N --batch --quiet -r - -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf-hide_absl_symbols.patch
+                        CONFIGURE_COMMAND ""
+                        BUILD_COMMAND ""
+                        INSTALL_COMMAND ""
+                        EXCLUDE_FROM_ALL TRUE 
+    )
 endif()
 
-ExternalProject_Add(abseil_build
-                    URL ${REQ_URL}
-                    TLS_VERIFY OFF
-                    ${ABSEIL_EXTRA_ARGS}
-                    PATCH_COMMAND patch -N --batch --quiet -r - -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/protobuf-hide_absl_symbols.patch
-                    CONFIGURE_COMMAND ""
-                    BUILD_COMMAND ""
-                    INSTALL_COMMAND ""
-                    EXCLUDE_FROM_ALL TRUE 
-)
-
-ExternalProject_Get_Property(abseil_build SOURCE_DIR)
+message("yyyyyyyyyyyyyyyyyy${INSTALL_DIR}")
+ExternalProject_Get_Property(abseil_build INSTALL_DIR)

@@ -48,26 +48,23 @@ else()
                         TLS_VERIFY OFF
                         ${GRPC_EXTRA_ARGS}
                         PATCH_COMMAND ${CMAKE_COMMAND} -E make_directory <SOURCE_DIR>/third_party/opencensus-proto/src
-                            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/zlib_bin_build-prefix/src/zlib_bin_build <SOURCE_DIR>/third_party/zlib
-                            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build/re2 <SOURCE_DIR>/re2
                             COMMAND patch -p1 < ${CMAKE_CURRENT_LIST_DIR}/patch/grpc-fix-compile-bug-in-device.patch
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}
                             # zlib
                             -DgRPC_ZLIB_PROVIDER=module
-                            -DZLIB_ROOT=${CMAKE_BINARY_DIR}/zlib_bin_build-prefix/src/zlib_bin_build
                             # cares
                             -DgRPC_CARES_PROVIDER=module
-                            -DCARES_ROOT_DIR=${CMAKE_BINARY_DIR}/cares_build-prefix/src/cares_build
+                            -DCARES_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/c-ares
                             -DCARES_BUILD_TOOLS=OFF
                             # re2
                             -DgRPC_RE2_PROVIDER=module
-                            -DRE2_ROOT_DIR=${CMAKE_BINARY_DIR}/re2_build-prefix/src/re2_build
+                            -DRE2_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/re2
                             # absl
                             -DgRPC_ABSL_PROVIDER=module
-                            -DABSL_ROOT_DIR=${CMAKE_BINARY_DIR}/abseil_build-prefix/src/abseil_build
+                            -DABSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/abseil-cpp
                             # protobuf
                             -DgRPC_PROTOBUF_PROVIDER=module
-                            -DPROTOBUF_ROOT_DIR=${CMAKE_BINARY_DIR}/protobuf_static_build-prefix/src/protobuf_static_build
+                            -DPROTOBUF_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/protobuf_static
                             -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
                             # ssl
                             -DgRPC_SSL_PROVIDER=package
