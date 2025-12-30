@@ -370,8 +370,6 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/exe_graph/ut_exe_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/expression/ut_expression ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ut/dflow/ut_flow_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/engine/dvpp/dvpp_rtkernel/ut_dvpp_runtime2_test ${OUTPUT_PATH}
@@ -381,8 +379,6 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_register --gtest_output=xml:${report_dir}/ut/ut_register.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_expression --gtest_output=xml:${report_dir}/ut/ut_expression.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_engine_utest --gtest_output=xml:${report_dir}/ut/ut_llm_engine_utest.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_graph --gtest_output=xml:${report_dir}/ut/ut_flow_graph.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_fast_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_fast_runtime2_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_dvpp_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_dvpp_runtime2_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
@@ -420,6 +416,15 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     fi
 
     if [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
+      cp -rf ${BUILD_PATH}/tests/dflow/runner/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/dflow/flow_graph/ut/dflow/ut_flow_graph ${OUTPUT_PATH}
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_graph --gtest_output=xml:${report_dir}/ut/ut_flow_graph.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1
+      fi
       echo "---------------- Dflow Python UT Run Start ----------------"
       export PYDFLOW_SRC_PATH=${BASEPATH}/dflow/pydflow
       export PYDFLOW_TEST_PATH=${BUILD_PATH}/tests/dflow/pydflow
@@ -529,7 +534,6 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_running_env/tests/ge_running_env_test --gtest_output=xml:${report_dir}/st/ge_running_env_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_graph_dsl/tests/ge_graph_dsl_test --gtest_output=xml:${report_dir}/st/ge_graph_dsl_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/llm_engine_test --gtest_output=xml:${report_dir}/st/llm_engine_test.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/helper_runtime_test --gtest_output=xml:${report_dir}/st/helper_runtime_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/autofuse/autofuse_test --gtest_output=xml:${report_dir}/st/autofuse_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/st/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest --gtest_output=xml:${report_dir}/st/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
@@ -583,6 +587,13 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     fi
 
     if [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
+      RUN_TEST_CASE="${BUILD_PATH}/tests/dflow/runner/st/testcase/helper_runtime_test --gtest_output=xml:${report_dir}/dflow/runner/st/helper_runtime_test.xml" && ${RUN_TEST_CASE}
+      if [[ "$?" -ne 0 ]]; then
+        echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+        exit 1
+      fi
+
       echo "---------------- Dflow Python ST Run Start ----------------"
       export PYDFLOW_SRC_PATH=${BASEPATH}/dflow/pydflow
       export PYDFLOW_TEST_PATH=${BUILD_PATH}/tests/dflow/pydflow
