@@ -12450,7 +12450,8 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphDynamicAndStaticGraph(int64_t &strea
  * pred(Data)  input(Data)  +-----------+  +-----------+
  */
 ComputeGraphPtr ShareGraph::MultiStreamGraphWithIfGraph(int64_t &stream_num, int64_t &event_num) {
-  return IfGraph3();
+  auto origin_graph = IfGraph3();
+
 }
 
 /*
