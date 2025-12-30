@@ -2875,22 +2875,6 @@ Status BackendUtils::DumpGraphAndSubgraphs(const std::vector<std::string> &targe
   return SUCCESS;
 }
 
-bool BackendUtils::IsCubeNodeType(const NodePtr &node) {
-  static const std::unordered_map<std::string, std::string> kCubeTypeList = {
-      {kMatMul, kMatMul},
-      {kMatMulBias, kMatMulBias},
-      {kMatMulOffset, kMatMulOffset},
-      {kMatMulOffsetBias, kMatMulOffsetBias},
-      {kBatchMatMul, kBatchMatMul},
-      {kBatchMatMulBias, kBatchMatMulBias},
-      {kBatchMatMulOffset, kBatchMatMulOffset},
-      {kBatchMatMulOffsetBias, kBatchMatMulOffsetBias}};
-
-  auto node_type = node->GetType();
-  auto it = kCubeTypeList.find(node_type);
-  return (it != kCubeTypeList.end());
-}
-
 bool BackendUtils::IsCubeAscNode(const NodePtr &asc_node) {
   const auto &op_desc = asc_node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
@@ -2941,5 +2925,41 @@ bool BackendUtils::HasScalarInAscgraph(const NodePtr &node) {
     }
   }
   return false;
+}
+
+bool BackendUtils::HasTypesInAscgraph(const NodePtr &node, const std::vector<std::string> &target_types) {
+  if (!target_types.empty()) {
+    std::unordered_set<std::string> target_type_set(target_types.begin(), target_types.end());
+    ComputeGraphPtr graph;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+    for (const auto &sub_node : graph->GetAllNodes()) {
+      const std::string &node_type = sub_node->GetType();
+      if (target_type_set.count(node_type) > 0) {
+        GELOGD("node %s(%s) ascgraph has target type node: %s", node->GetNamePtr(), node->GetType().c_str(),
+               node_type.c_str());
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool BackendUtils::OnlyHasTypesInAscgraph(const NodePtr &node, const std::vector<std::string> &target_types) {
+  if (!target_types.empty()) {
+    std::vector<std::string> all_types = {kDataType, kLoadType, kStoreType, kOutputType};
+    all_types.insert(all_types.end(), target_types.begin(), target_types.end());
+    std::unordered_set<std::string> target_type_set(all_types.begin(), all_types.end());
+
+    ComputeGraphPtr graph;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+    for (const auto &sub_node : graph->GetAllNodes()) {
+      const std::string &node_type = sub_node->GetType();
+      if (target_type_set.count(node_type) == 0) {
+        GELOGD("node %s(%s) ascgraph has unexpected type: %s", node->GetNamePtr(), node->GetType().c_str(), node_type.c_str());
+        return false;
+      }
+    }
+  }
+  return true;
 }
 }  // namespace ge
