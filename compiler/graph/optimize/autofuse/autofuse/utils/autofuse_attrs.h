@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
@@ -14,12 +13,12 @@
 #include <memory>
 #include <vector>
 
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "lowering/asc_lowerer/loop_common.h"
 #include "can_fuse/backend/fusion_decider.h"
 #include "autoschedule/axis_group.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
+#include "graph/attribute_group/attr_group_base.h"
 
 #include "ascir_ops.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -58,6 +57,7 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
  public:
   AutoFuseAttrs() = default;
   AutoFuseAttrs(const AutoFuseAttrs &other) : fuse_type_(other.fuse_type_), asc_graph_(other.asc_graph_) {}
+  AutoFuseAttrs& operator=(const AutoFuseAttrs &other) = delete;
   [[nodiscard]] const std::shared_ptr<AscGraph> &GetAscGraph() const {
     return asc_graph_;
   }

@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "recompute_case_generator.h"
 #include <unordered_set>
@@ -57,6 +56,7 @@ size_t CountComputeNodes(const std::unordered_set<ge::Node *> &nodes) {
 namespace optimize {
 Status RecomputeCaseGenerator::GeneratorTask(ascir::HintGraph &hint_graph, std::vector<ScheduleTask> &tasks,
                                              const OptimizerOptions &options) {
+  (void)options;                                            
   auto graph_axis = hint_graph.GetAllAxis();
   is_static_graph_ = std::all_of(graph_axis.begin(), graph_axis.end(),
                                  [](const ge::AxisPtr &axis) { return axis->size.IsConstExpr(); });
@@ -158,7 +158,7 @@ void RecomputeCaseGenerator::MergeAllPaths() {
   while (it != result_.merged_recompute_nodes.end()) {
     bool is_all_in_path = true;
     for (const auto &out_node : (*it)->GetOutDataNodes()) {
-      if (!result_.merged_path_nodes.count(out_node.get()) ||
+      if (result_.merged_path_nodes.count(out_node.get()) == 0 ||
           result_.merged_recompute_nodes.count(out_node.get()) > 0UL) {
         is_all_in_path = false;
         break;
@@ -247,7 +247,7 @@ Status RecomputeCaseGenerator::DoGraphSplit(ge::AscGraph &graph) const {
   return ge::SUCCESS;
 }
 
-bool RecomputeCaseGenerator::IsRecomputableNode(ascir::HintGraph &hint_graph, ge::AscNode *const node) const {
+bool RecomputeCaseGenerator::IsRecomputableNode(ascir::HintGraph &hint_graph, ge::AscNode *node) const {
   if (node->attr.api.type == ge::ApiType::kAPITypeBuffer) {
     return true;
   }

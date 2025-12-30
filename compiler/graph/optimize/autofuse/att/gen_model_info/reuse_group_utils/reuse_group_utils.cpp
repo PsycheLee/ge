@@ -136,7 +136,6 @@ ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const ScheduleGroupIdent &gro
   std::set<std::string> input_var_names;
   std::vector<std::string> ordered_var_names;
   // 记录输入轴的顺序，保证输入轴的顺序一致
-  size_t index = 0UL;
   for (const auto &model_info : group_tiling_model_info) {
     att::ArgsManager args_manager(model_info);
     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
@@ -155,7 +154,7 @@ ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const ScheduleGroupIdent &gro
   }
   for (auto &model_info : group_tiling_model_info) {
     for (const auto &arg : model_info.arg_list) {
-      const auto iter = input_var_names.find(arg->size->symbol_expr.Serialize().get());
+      input_var_names.find(arg->size->symbol_expr.Serialize().get());
       if (arg->axis_pos == AxisPosition::INNER) {
         const auto &exp = arg->size->symbol_expr.Serialize();
         GE_ASSERT_NOTNULL(exp.get());

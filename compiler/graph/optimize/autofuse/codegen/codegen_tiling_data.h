@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #ifndef __CODEGEN_TILING_DATA_H__
 #define __CODEGEN_TILING_DATA_H__
 
@@ -24,6 +14,7 @@ class TilingData {
   std::string GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result, bool is_inductor_scene = true);
   static void GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids);
   static void GetTmpBufName(const ge::AscGraph& graph, std::set<std::string>& tmp_tbuf_names);
+  static ge::Status GetApiTilingDataName(const ascir::NodeView& node, std::vector<std::string>& api_tiling_data_names);
  protected:
   std::string class_name;
   std::string kernel_name;
@@ -50,15 +41,15 @@ class TilingData {
                                             const ascir::NodeView& node);
   void ConstTilingDataFieldPopBack();
 
-  std::string GenGenTilingDataFieldConstDefFunc();
-  std::string GenGenTilingDataFieldConstValueFunc();
+  std::string GenGenTilingDataFieldConstDefFunc() const;
+  std::string GenGenTilingDataFieldConstValueFunc() const;
 
    std::string GenTingDataField(std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFunc(const std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFuncSimple(const std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstValueFuncSimple(const std::string field_name);
 
-   std::string GenStringReplaceFunc();
+   std::string GenStringReplaceFunc() const;
    std::string GenConstGenResultReplace();
 
    std::string GenTilingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);

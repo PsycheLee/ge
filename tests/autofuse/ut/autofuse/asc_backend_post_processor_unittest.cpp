@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 #include <gtest/gtest.h>
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/compute_graph.h"
@@ -257,7 +256,7 @@ namespace {
 
     ge::ascir_op::Split split2("x2split");
     split2.InstanceOutputy(1);
-    split1.ir_attr.SetIndex(1);
+    split2.ir_attr.SetIndex(1);
     split2.x = x1Local.y;
     split2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     split2.y[0].dtype = DT_FLOAT16;
@@ -9470,10 +9469,6 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeats_OK) {
 }
 
 TEST_F(AscBackendPostProcessorTest, Split_Pass_OK) {
-  dlog_setlevel(0, 0, 1);
-  setenv("DUMP_GE_GRAPH", "1", 1);
-  setenv("DUMP_GRAPH_LEVEL", "1", 1);
-  setenv("DUMP_GRAPH_PATH", "./", 1);
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
   auto addn1 = compute_graph->FindNode("addn1");
@@ -14693,10 +14688,7 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList1) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList0(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
@@ -14746,10 +14738,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList2) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Abs") !=
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
@@ -14803,10 +14793,9 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList3) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Abs") !=
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
@@ -14862,10 +14851,9 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList4) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt.", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
@@ -14915,10 +14903,9 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList5) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt;", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
@@ -14968,10 +14955,10 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList6) {
   attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionWhiteList(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt,Sum;", 0);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
-      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
-  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Abs");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Rsqrt");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.insert("Sum");
   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_NE(post_processor.Do(compute_graph), SUCCESS);
@@ -15752,6 +15739,10 @@ TEST_F(AscBackendPostProcessorTest, Serialize_GetHashedExtraParamBuilder_Ok) {
   auto serialize_str = (*serialize_function)();
   ASSERT_NE(serialize_str, "");
   ASSERT_NE(*hash_str, "");
+
+  // 验证hash_str不包含symbol_to_value和value_to_symbol字段
+  ASSERT_EQ(hash_str->find("symbol_to_value"), std::string::npos);
+  ASSERT_EQ(hash_str->find("value_to_symbol"), std::string::npos);
 }
 
 TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_Equal) {

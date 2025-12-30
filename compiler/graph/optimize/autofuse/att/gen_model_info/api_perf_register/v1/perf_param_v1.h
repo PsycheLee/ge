@@ -19,7 +19,7 @@
 
 #include <string>
 #include <map>
-#include "api_perf_register/perf_param.h"
+#include "gen_model_info/api_perf_register/perf_param.h"
 
 namespace att {
 class PerfParamTableV1 : public PerfParamTable {
@@ -38,6 +38,9 @@ class PerfParamTableV1 : public PerfParamTable {
 class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
   [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override {
     return true;
+  }
+  [[nodiscard]] bool IsEnableCacheLineCheck() const override {
+    return false;
   }
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
     return TradeOffConfig{false};

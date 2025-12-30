@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include "gtest/gtest.h"
 
 #include "graph/operator_reg.h"
@@ -825,14 +815,14 @@ TEST(Ascir_AxisOperations, AxisUpdate) {
 
   auto s0 = graph.CreateSizeVar("s0");
   auto z0 = graph.CreateAxis("z0", s0);
-  EXPECT_EQ(z0.align, 1);
+  EXPECT_EQ(z0.align, ge::Symbol(1));
   EXPECT_EQ(z0.allow_oversize_axis, false);
   EXPECT_EQ(z0.allow_unaligned_tail, true);
-  graph.UpdateAxisAlign(z0.id, 10);
+  graph.UpdateAxisAlign(z0.id, ge::Symbol(10));
   graph.UpdateAxisAllowOversizeAxis(z0.id, true);
   graph.UpdateAxisAllowUnalignedTail(z0.id, false);
   auto z0_new = graph.axis[z0.id];
-  EXPECT_EQ(z0_new.align, 10);
+  EXPECT_EQ(z0_new.align, ge::Symbol(10));
   EXPECT_EQ(z0_new.allow_oversize_axis, true);
   EXPECT_EQ(z0_new.allow_unaligned_tail, false);
 }

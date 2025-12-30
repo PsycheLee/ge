@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "platform/common/base_alignment_strategy.h"
 #include "alignment_strategy.h"
@@ -129,7 +128,7 @@ ge::Status AlignmentStrategy::EleWiseAlignmentInferFunc(const ge::AscNodePtr &no
 ge::Status AlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &node) {
   const auto &output_attr = node->outputs[0].attr;
   // 尾轴非连续,引入尾轴离散
-  if (IsNeedDiscontinuousAligned(output_attr)) {
+  if (ScheduleUtils::IsNeedDiscontinuousAligned(output_attr)) {
     GELOGD("Node[%s] is last axis discontinuous writing, input tensor needs to be aligned.", node->GetNamePtr());
     tensor_to_align_type_[&output_attr] = {AlignmentType::kDiscontinuous};
   } else if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) || IsLoadNeedAlignForReduce(node)) {
@@ -148,8 +147,12 @@ ge::Status AlignmentStrategy::StoreAlignmentInferFunc(const ge::AscNodePtr &node
   const auto &output_attr = node->outputs[0].attr;
   AlignmentType input_align = tensor_to_align_type_[&node->inputs[0].attr].align_type;
   tensor_to_align_type_[&output_attr] = {input_align};
-  if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) &&
-      (input_align == AlignmentType::kNotAligned || input_align == AlignmentType::kFixedNotAligned)) {
+  if (ScheduleUtils::IsNeedDiscontinuousAligned(output_attr)) {
+    GELOGD("Node[%s] is last axis discontinuous writing, input tensor needs to be aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kDiscontinuous};
+    GE_ASSERT_SUCCESS(BackPropagateAlignment(node, AlignmentType::kDiscontinuous));
+  } else if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) &&
+             (input_align == AlignmentType::kNotAligned || input_align == AlignmentType::kFixedNotAligned)) {
     GELOGD("Node[%s] is discontinuous writing, input tensor needs to be aligned.", node->GetNamePtr());
     tensor_to_align_type_[&output_attr] = {AlignmentType::kAligned};
     GE_ASSERT_SUCCESS(BackPropagateAlignment(node));

@@ -19,7 +19,6 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "node_faker.h"
-#include "register/op_impl_registry_holder_manager.h"
 namespace att {
 namespace {
 void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue>> &private_attrs_) {
@@ -31,7 +30,7 @@ void SetSpaceRegistry(const std::vector<std::pair<ge::AscendString, ge::AnyValue
   funcs->tiling_dependency_placements = 1;
   funcs->unique_private_attrs.insert("test");
   ge::AscendString additional_output("additional_output");
-  funcs.private_attrs = private_attrs_;
+  funcs->private_attrs = private_attrs_;
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 }
 }

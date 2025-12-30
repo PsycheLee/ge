@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "gather_api_call.h"
 #include "gather_api_call_base.h"
@@ -88,11 +87,11 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   size_t pos = dst_offset.rfind('+');
   std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
   x2_offset.erase(0, x2_offset.find_first_not_of(" "));
-  if (this->axis + 1 > x1.axis_size.size()) {
+  if (this->axis + 1 > static_cast<int64_t>(x1.axis_size.size())) {
     GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d)", this->axis, x1.axis_size.size());
     return ge::FAILED;
   }
-  if (this->axis + 1 != x1.axis_size.size()) {
+  if (this->axis + 1 != static_cast<int64_t>(x1.axis_size.size())) {
     ss << GenerateNonLastAxisGather(current_axis, inputs, outputs, this->axis, tpipe);
   } else {
     if (x1.axis_size.size() == 1) {

@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include "e2e_load_abs_store.h"
 #include "gtest/gtest.h"
 #include "nlohmann/json.hpp"
@@ -215,6 +205,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 
 #include <cfloat>
 #include <vector>
+#include <unordered_set>
 
 typedef long int (*ProfilingCallback)(void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
 typedef long int (*ProfilingBatchCallback)(void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
@@ -228,6 +219,10 @@ public:
   ProfilingBatchCallback batch_callback;
   int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
   bool need_change_solver_run = false;
+  size_t pgo_threshold_index = 0;
+  constexpr static size_t pgo_threshold_list_size = 5;
+  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};
+  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};
 private:
   PgoConfig() = default;
   ~PgoConfig() = default;
@@ -351,6 +346,7 @@ namespace gert {
       }
   };
 }
+bool version_is_ASCEND910_95 = false;
 struct AfTilingParseData{
  uint32_t aiv_num;
  uint64_t ub_size;
@@ -378,6 +374,9 @@ extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) 
  tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
  auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
  (*tiling_parse_data)->aiv_num = aiv_num;
+ if (ascendc_platform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95) {
+ version_is_ASCEND910_95 = true;
+ }
  ub_size -= (ascendc_platform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95 && ub_size % 1024 == 0) ? 256 : 0;
  (*tiling_parse_data)->ub_size = ub_size;
  return ge::GRAPH_SUCCESS;
@@ -513,6 +512,10 @@ struct AutofuseTilingDataPerf {
 
 
 #ifndef __CCE_KT_TEST__
+extern "C" int64_t GetTilingKeyForStatic()
+{
+  return FindBestTilingKey(TilingDataValue);
+}
 std::string kernel_type;
 extern "C" const char* GetTilingKeyKernelTypeForStatic()
 {
@@ -679,13 +682,14 @@ void AppendPgoSearchTilingData(AutofuseTilingData& tiling_data, double best_perf
     return;
   }
   auto it = &tiling_data;
-  out_file << sizeof(it->block_dim) << " " << it->block_dim << ";";
-  out_file << sizeof(it->corenum) << " " << it->corenum << ";";
-  out_file << sizeof(it->ub_size) << " " << it->ub_size << ";";
-  out_file << sizeof(it->hbm_size) << " " << it->hbm_size << ";";
-    out_file << sizeof(it->graph0_tiling_key) << " " << it->graph0_tiling_key << ";";
-  out_file << " # " << best_perf;
-  out_file << std::endl;
+  const size_t tiling_bytes = sizeof(*it);
+  const size_t tiling_i32_num = (tiling_bytes + sizeof(int32_t) - 1) / sizeof(int32_t);
+  std::vector<int32_t> tiling_i32(tiling_i32_num, 0);
+  std::memcpy(tiling_i32.data(), it, tiling_bytes);
+  for (size_t idx = 0; idx < tiling_i32.size(); ++idx) {
+    out_file << tiling_i32[idx] << " ";
+  }
+  out_file << "# " << best_perf << std::endl;
   out_file.close();
 
   int fd = ::open(search_file, O_WRONLY);
@@ -1282,17 +1286,21 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_LambdaWithPGO)
   std::vector<ScheduledResult> schedule_results;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_pgo_algo=pgo_algo_invalid;--autofuse_pgo_step_max=32", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
-  ASSERT_EQ(att::AutoFuseConfig::MutablePgoStrategyConfig().Init(), ge::SUCCESS);
+  codegen::Codegen codegen(codegen::CodegenOptions{.tiling_lib_path="asdf",.tiling_lib_codegen_symbol="as"});
+  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "", "1");
   EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo, "true");
-  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "", "0");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_select, "core_select");
+  EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max, 32);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+
   for (const auto&[key,value] : tiling_codes) {
     std::cout << key <<std::endl;
     std::cout << value <<std::endl;
   }
   std::string tiling_code;
   CombineTilings(tiling_codes, tiling_code);
-  unsetenv("AUTOFUSE_FLAGS");
   std::string expect_code = R"rawliteral(#include <stdexcept>
 #include <sstream>
 #include <cmath>
@@ -1307,6 +1315,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_LambdaWithPGO)
 
 #include <cfloat>
 #include <vector>
+#include <unordered_set>
 
 typedef long int (*ProfilingCallback)(void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
 typedef long int (*ProfilingBatchCallback)(void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
@@ -1320,6 +1329,10 @@ public:
   ProfilingBatchCallback batch_callback;
   int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
   bool need_change_solver_run = false;
+  size_t pgo_threshold_index = 0;
+  constexpr static size_t pgo_threshold_list_size = 5;
+  std::array<double, pgo_threshold_list_size> pgo_ub_threshold_list{0.2, 0.1, 0, 0.05, 0.1};
+  std::array<double, pgo_threshold_list_size> pgo_corenum_threshold_list{0.4, 0.4, 1, 1, 0.8};
 private:
   PgoConfig() = default;
   ~PgoConfig() = default;
@@ -1412,20 +1425,21 @@ bool PGOGetTilingKey(const char* config_file, AutofuseTilingData &tiling_data) {
     int flag = -1;
     iss0 >> flag;
     OP_LOGD(OP_NAME, "best_config %d.", flag);
-    // second line: byte_size value;
+    // second line: tiling_data dumped as int32 decimals, space-separated
     std::getline(inFile, line);
     if (line.find('#') != std::string::npos) {
         line = line.substr(0, line.find('#'));
     }
     std::istringstream iss1(line);
-    std::string byte_size, value;
-    char* ptr = (char*)&tiling_data;
-    while (std::getline(iss1, byte_size, ' ') && std::getline(iss1, value, ';')) {
-      int size = std::stoi(byte_size);
-      uint64_t number = std::stoull(value);
-      std::memcpy(ptr, &number, size);
-      ptr += size;
+    std::vector<int32_t> tiling_i32;
+    tiling_i32.reserve((sizeof(tiling_data) + sizeof(int32_t) - 1) / sizeof(int32_t));
+    int64_t tmp = 0;
+    while (iss1 >> tmp) {
+      tiling_i32.push_back(static_cast<int32_t>(tmp));
     }
+    const size_t expect_num = (sizeof(tiling_data) + sizeof(int32_t) - 1) / sizeof(int32_t);
+    tiling_i32.resize(expect_num, 0);
+    std::memcpy(&tiling_data, tiling_i32.data(), sizeof(tiling_data));
     inFile.close();
     if (flag == 1) {
       best_tiling = tiling_data;
@@ -1463,13 +1477,14 @@ void SavePGOSearchTilingData(char* search_file, std::vector<AutofuseTilingDataPe
   }
   for (auto item = tiling_data_list.rbegin(); item != tiling_data_list.rend(); ++item) {
     auto it = &item->tiling_data;
-    out_file << sizeof(it->block_dim) << " " << it->block_dim << ";";
-    out_file << sizeof(it->corenum) << " " << it->corenum << ";";
-    out_file << sizeof(it->ub_size) << " " << it->ub_size << ";";
-    out_file << sizeof(it->hbm_size) << " " << it->hbm_size << ";";
-    out_file << sizeof(it->graph0_tiling_key) << " " << it->graph0_tiling_key << ";";
-    out_file << " # " << item->best_perf;
-    out_file << std::endl;
+    const size_t tiling_bytes = sizeof(*it);
+    const size_t tiling_i32_num = (tiling_bytes + sizeof(int32_t) - 1) / sizeof(int32_t);
+    std::vector<int32_t> tiling_i32(tiling_i32_num, 0);
+    std::memcpy(tiling_i32.data(), it, tiling_bytes);
+    for (size_t idx = 0; idx < tiling_i32.size(); ++idx) {
+      out_file << tiling_i32[idx] << " ";
+    }
+    out_file << "# " << item->best_perf << std::endl;
   }
   out_file.close();
 
@@ -1482,23 +1497,26 @@ void SavePGOConfigTilingData(char* file, std::vector<AutofuseTilingDataPerf>& ti
     OP_LOGE(OP_NAME, "Failed to open file:%s.", file);
     return;
   }
-  for (auto item : tiling_data_list) {
+  if (PgoConfig::Instance().pgo_algorithm == 1) {
+    for (auto item : tiling_data_list) {
       if (item.best_perf < best_perf) { 
         best_perf = item.best_perf;
       }
+    }
   }
   out_file << "1" << std::endl;
   for (auto item = tiling_data_list.rbegin(); item != tiling_data_list.rend(); ++item) {
-     auto it = &item->tiling_data;
-     if (optiling::IsEqual(item->best_perf, best_perf)) { 
-    out_file << sizeof(it->block_dim) << " " << it->block_dim << ";";
-    out_file << sizeof(it->corenum) << " " << it->corenum << ";";
-    out_file << sizeof(it->ub_size) << " " << it->ub_size << ";";
-    out_file << sizeof(it->hbm_size) << " " << it->hbm_size << ";";
-    out_file << sizeof(it->graph0_tiling_key) << " " << it->graph0_tiling_key << ";";
-    out_file << " # " << best_perf;
-    out_file << std::endl;
-    break;
+    auto it = &item->tiling_data;
+    if (optiling::IsEqual(item->best_perf, best_perf)) { 
+      const size_t tiling_bytes = sizeof(*it);
+      const size_t tiling_i32_num = (tiling_bytes + sizeof(int32_t) - 1) / sizeof(int32_t);
+      std::vector<int32_t> tiling_i32(tiling_i32_num, 0);
+      std::memcpy(tiling_i32.data(), it, tiling_bytes);
+      for (size_t idx = 0; idx < tiling_i32.size(); ++idx) {
+        out_file << tiling_i32[idx] << " ";
+      }
+      out_file << "# " << best_perf << std::endl;
+      break;
     }
   }
   out_file.close();
@@ -1507,16 +1525,12 @@ void SavePGOConfigTilingData(char* file, std::vector<AutofuseTilingDataPerf>& ti
 }
 extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)
 {
-  PgoConfig::Instance().single_callback = prof_callback;
   const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   double best_perf = DBL_MAX;
   uint32_t max_block_dim = limit->aiv_num;
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM");
-  if (var != nullptr) {
-    auto max_core_num = std::stoi(var);
-    tiling->set_block_dim(max_core_num);
-    max_block_dim = max_core_num;
-  }
+  auto max_core_num = 1;
+  tiling->set_block_dim(max_core_num);
+  max_block_dim = max_core_num;
   using namespace optiling;
   std::vector<AutofuseTilingData> tiling_data_list;
   std::vector<AutofuseTilingDataPerf> tiling_data_perf_list;
@@ -1528,12 +1542,22 @@ extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file
   tiling_data_axereorder_perf.best_perf = axeorder_cost;
   tiling_data_perf_list.push_back(tiling_data_axereorder_perf);
   PgoConfig::Instance().need_change_solver_run = true;
-  if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {
-    return -1;
+  PgoConfig::Instance().pgo_threshold_index = 0;
+  while (PgoConfig::Instance().pgo_threshold_index < PgoConfig::Instance().pgo_threshold_list_size) {
+    if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {
+      return -1;
+    }
+    PgoConfig::Instance().pgo_threshold_index++;
   }
   double out_cost = DBL_MAX;
   *workspaceSize = 0;
+  std::unordered_set<std::string> solver_filter;
   for (const auto &tiling_data_item : tiling_data_list) {
+    const char *ptr = reinterpret_cast<const char*>(&tiling_data_item);
+    std::string key(ptr, ptr + sizeof(AutofuseTilingData));
+    if (!solver_filter.insert(key).second) {
+      continue;
+    }
     *workspaceSize = std::max(GetWorkspaceSize(tiling_data_item), *workspaceSize);
     AutofuseTilingDataPerf tiling_data_perf;
     tiling_data_perf.tiling_data = tiling_data_item;
@@ -1551,18 +1575,12 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
 {
  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   std::vector<AutofuseTilingDataPerf> tiling_data_list;
-  tiling->set_block_dim(limit->aiv_num);
   double best_perf = DBL_MAX;
   uint32_t max_block_dim = limit->aiv_num;
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM");
-  if (var != nullptr) {
-    auto max_core_num = std::stoi(var);
-    tiling->set_block_dim(max_core_num);
-    max_block_dim = max_core_num;
-  }
+  auto max_core_num = 1;
+  tiling->set_block_dim(max_core_num);
+  max_block_dim = max_core_num;
   AutofuseTiling(tiling, workspaceSize, blockDim, limit->aiv_num, limit->ub_size - 256);
-  PgoConfig::Instance().single_callback = prof_callback;
-  PgoConfig::Instance().batch_callback = prof_batch_callback;
   PgoConfig::Instance().single_callback(stream, *workspaceSize, tiling, &best_perf);
   if (optiling::IsEqual(best_perf, DBL_MAX)) {
     OP_LOGE(OP_NAME, "axesreorder solution get perf failed %lf", best_perf);
@@ -1573,6 +1591,7 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
   tiling_perf.best_perf = best_perf;
   tiling_data_list.push_back(tiling_perf);
   OP_LOGD(OP_NAME, "axesreorder solution base perf is %lf", best_perf);
+  tiling->set_block_dim(max_block_dim);
   if (!optiling::PGOSearchTilingKey(tiling_data_list, *tiling, -1, tiling, stream, *workspaceSize, best_perf)) {
     return -1;
   }
@@ -1588,9 +1607,11 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
 }
 extern "C" int64_t PgoTilingSearch(char* search_file, char* config_file, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)
 {
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
-  if (var != nullptr) {
-    PgoConfig::Instance().pgo_algorithm = std::stoi(var);
+  const char* var = std::getenv("AUTOFUSE_DFX_FLAGS");
+  if ((var != nullptr) && (std::string(var).find("autofuse_pgo_algo=pruning") != std::string::npos)) {
+    PgoConfig::Instance().pgo_algorithm = 0;
+  } else {
+    PgoConfig::Instance().pgo_algorithm = 1;
   }
   PgoConfig::Instance().single_callback = prof_callback;
   PgoConfig::Instance().batch_callback = prof_batch_callback;
@@ -1635,6 +1656,7 @@ namespace gert {
       }
   };
 }
+bool version_is_ASCEND910_95 = false;
 struct AfTilingParseData{
  uint32_t aiv_num;
  uint64_t ub_size;
@@ -1648,7 +1670,7 @@ extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) 
  uint32_t platform_core_num = ascendc_platform.GetCoreNumAiv();
  uint32_t aiv_num = 0;
  uint64_t ub_size = (184 * 1024);
- aiv_num = platform_core_num;
+ aiv_num = std::min(platform_core_num, static_cast<uint32_t>(1));
  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
  auto tiling_parse_data_av = extend_context->GetOutput(0);
@@ -1662,6 +1684,9 @@ extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) 
  tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
  auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
  (*tiling_parse_data)->aiv_num = aiv_num;
+ if (ascendc_platform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95) {
+ version_is_ASCEND910_95 = true;
+ }
  ub_size -= (ascendc_platform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95 && ub_size % 1024 == 0) ? 256 : 0;
  (*tiling_parse_data)->ub_size = ub_size;
  return ge::GRAPH_SUCCESS;
@@ -1797,6 +1822,10 @@ struct AutofuseTilingDataPerf {
 
 
 #ifndef __CCE_KT_TEST__
+extern "C" int64_t GetTilingKeyForStatic()
+{
+  return FindBestTilingKey(TilingDataValue);
+}
 std::string kernel_type;
 extern "C" const char* GetTilingKeyKernelTypeForStatic()
 {
@@ -1812,5 +1841,15 @@ extern "C" const char* GetTilingKeyKernelTypeForStatic()
 }
 #endif
 )rawliteral";
- EXPECT_EQ(tiling_code, expect_code);
+  EXPECT_EQ(tiling_code, expect_code);
+
+  ScheduledResult scheduled_result;
+  ScheduleGroup schedule_group;
+  fused_schedule_result.node_idx_to_scheduled_results[0].push_back(scheduled_result);
+  fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.push_back(schedule_group);
+  tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "", "0");
+  tiling_code;
+  CombineTilings(tiling_codes, tiling_code);
+  EXPECT_NE(tiling_code.find("  std::unordered_map<int64_t, uint64_t> workspace_map;"), std::string::npos);
+  unsetenv("AUTOFUSE_FLAGS");
 }

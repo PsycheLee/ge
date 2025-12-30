@@ -1,19 +1,16 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef AUTOFUSE_POST_PROCESS_UTIL_H
 #define AUTOFUSE_POST_PROCESS_UTIL_H
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "graph/utils/graph_utils.h"
 #include "utils/autofuse_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -105,21 +102,6 @@ inline std::vector<std::string> ReadListStrEnv(const char *env_name, const char 
   return result;
 }
 
-inline Status DumpCacheGraphByConfigEnv() {
-  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
-    return SUCCESS;
-  }
-  const static std::vector<std::string> dump_cache_graphs = ReadListStrEnv("EXPERIMENTAL_DUMP_CACHE_GRAPHS");
-  if (dump_cache_graphs.empty()) {
-    return SUCCESS;
-  }
-  for (const auto& node_name : dump_cache_graphs) {
-    GE_ASSERT_SUCCESS(BackendUtils::DumpGraph(node_name, kPostProcessDir, ""));
-    GE_ASSERT_SUCCESS(BackendUtils::DumpGraphAndSubgraphs({node_name}, kPostProcessDir));
-  }
-  return SUCCESS;
-}
-
 // 后处理异常流程dump正在处理的dump图
 inline Status CacheGraphBeforePostProcess(const NodePtr &node, const std::string &proc_name, const ComputeGraphPtr &graph) {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
@@ -142,7 +124,7 @@ inline Status DumpCacheGraphForExceptionPostProcess(const NodePtr &node, const s
 }
 
 // 后处理异常流程dump正在处理的dump图
-inline Status DumpFusedCacheGraphForExceptionPostProcess(const std::string &fused_graph_name, const std::string &proc_name) {
+inline Status DumpFusedCacheGraphForExceptionPostProcess(const std::string &fused_graph_name) {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
     return SUCCESS;
   }
@@ -196,7 +178,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
         GELOGE(FAILED, "FusedAscBackend node: %s(%s), post process(%s) failed, start to dump cache graphs;",
                node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
         GE_ASSERT_SUCCESS(
-            DumpFusedCacheGraphForExceptionPostProcess((attr->GetFuseComputeGraph())->GetName(), proc_name));
+            DumpFusedCacheGraphForExceptionPostProcess((attr->GetFuseComputeGraph())->GetName()));
         return ret;
       }
     }

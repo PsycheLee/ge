@@ -141,7 +141,7 @@ public:
   /**
    * @brief 获取var的对齐值。
    */
-  uint32_t GetVarAlignValue(const Expr &var) const;
+  Expr GetVarAlignValue(const Expr &var) const;
   /**
    * @brief 获取var的建议对齐值。
    */

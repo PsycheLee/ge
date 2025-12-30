@@ -1,13 +1,3 @@
-# ----------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
-# CANN Open Software License Agreement Version 2.0 (the "License").
-# Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
-# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-# See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------
-
 # 根据自己情况适配
 export ASCEND_CUSTOM_PATH=/home/zgj/Ascend/latest/
 # for model
@@ -22,7 +12,6 @@ export ASCEND_INSTALL_PATH=$ASCEND_CUSTOM_PATH
 export LD_LIBRARY_PATH=$ASCEND_CUSTOM_PATH/tools/simulator/Ascend910B1/lib:$LD_LIBRARY_PATH
 export PATH=$MIND_STUDIO_TOOLKIT_PATH/tools/msopt/bin/:$PATH
 
-export EXPERIMENTAL_ENABLE_AUTOFUSE=1
 export EXPERIMENTAL_LOWERING_REDUCE=1
 export EXPERIMENTAL_LOWERING_CONCAT=1
 

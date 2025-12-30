@@ -24,9 +24,8 @@
  #include "ascir_ops.h"
  #include "ascir_utils.h"
 
-#include "../../compiler/graph/optimize/autofuse/ascir/reg_func/v1/defalut_reg_func.h"
+#include "../../compiler/graph/optimize/autofuse/ascir/reg_func/defalut_reg_func.h"
 
- #include "../test_util.h"
 namespace ge {
 namespace ascir {
 
