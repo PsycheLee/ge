@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #ifndef __CODEGEN_KERNEL_H__
 #define __CODEGEN_KERNEL_H__
 
@@ -197,6 +187,7 @@ class TQue : public Variable {
   Uint32 buf_num;
 
   Variable buf;
+  bool is_cv_ub_fusion{false};
 
   TQue(ascir::QueId que_id, ascir::Position pos, std::string &position_name);
   TQue(ascir::QueId que_id,
@@ -221,8 +212,8 @@ class TBuf : public Variable {
   Variable buf;
 
   TBuf(ascir::BufId buf_id, const ascir::Position pos, std::string &position_name);
-  std::string AllocBuf() const;
-  std::string AllocBuf(std::string buf_name, std::string dtype_name) const;
+  std::string AllocBuf(const bool with_define = true) const;
+  std::string AllocBuf(std::string buf_name, std::string dtype_name, const bool with_define = true) const;
 };
 
 class Tiler : public Code {
@@ -240,8 +231,8 @@ class Tiler : public Code {
   // parse
   void AddSizeVar(ascir::SizeVar size);
   Status AddAxis(const ascir::Axis &axis);
-  const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
-  const bool HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const;
+  bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
+  bool HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const;
   void AddAxisSplitBAttr();
 
   /* TilingCaseId读取 */
@@ -293,6 +284,9 @@ class TPipe : public Variable {
   std::string reuse_dtype_name = "";
   std::vector<ascir::TensorId> need_gen_blk_tensors;
   std::vector<ascir::TensorId> need_alloc_local_blk_tensor_tensors; // 额外从tbuf申请blk的tensor
+  ascir::CubeTemplateType cv_fusion_type{ascir::CubeTemplateType::kDefault};
+  ascir::TensorId cube_output_tensor_id = ge::kIdNone;
+  ascir::TensorId cube_output_que_id = ge::kIdNone;
 
   TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
   Status AddTensor(const Tensor &tensor);
@@ -328,7 +322,18 @@ class TPipe : public Variable {
   }
   Status BlkTensorAllocAndInit(std::string &result) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
+  Status GetCVFusionCubeOutputUBTensorIdAndQueId(const ascir::ImplGraph &graph);
+  Status LocalTensorDefine(std::string &result) const;
+  Status LocalTBufAssign(std::string &result) const;
+  std::string TensorSizeDefine() const;
+  std::string TensorSizeAssign(std::string dtype_name) const;
+  std::string GenDuplicateBufDefine(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
+  std::string GenDuplicateBufAssign(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
+  Status BlkTensorDefine(std::string &result) const;
+  Status BlkTensorAssign(std::string &result) const;
  private:
+  Status ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_buf_reuse,
+                        std::vector<const Tensor *>& reuse_buf_tensors) const;
   bool using_att_calc_qbt_size_ = true;
 };
 
@@ -372,6 +377,26 @@ struct ApiAttr {
   int64_t gather_axis = 0;
 };
 
+enum class ApiScene : int8_t {
+  kDefault = 0,          // 非CV融合场景
+  kCVFuseUBLoad,         // CV融合场景, load节点的输入tensor在UB上(Cube的输出)
+};
+ 
+enum class ComputeStage : int8_t {
+  kDefault = 0,          // 非CV融合场景
+  kCVFuseStage1,         // CV融合场景阶段1, Cube输出Tensor的生命周期之内
+  kCVFuseStage2,         // CV融合场景阶段2, Cube输出Tensor的生命周期之外
+};
+ 
+struct ApiCallContext {
+  ApiScene scene = ApiScene::kDefault;
+  ComputeStage stage = ComputeStage::kDefault;
+ 
+  bool isCVFusion() const {
+    return scene != ApiScene::kDefault;
+  }
+};
+
 class ApiCall {
  public:
   // Constructor and Destructor
@@ -409,6 +434,7 @@ class ApiCall {
   std::string type; // ascir tpye
   int64_t depth;
   ascir::ComputeUnit unit;
+  ascir::ComputeType compute_type;
   std::vector<ApiTensor> outputs;
   std::vector<const ApiTensor *> inputs;
   bool enable_cache{false};
@@ -418,6 +444,7 @@ class ApiCall {
   ge::ExecuteCondition exec_condition;
   // todo: 后面api_attr中属性都要收编到子类中, 收编完成之后, 删除api_attr; 不允许在ApiAttr中新增字段
   ApiAttr api_attr;
+  ApiCallContext api_call_context = {ApiScene::kDefault, ComputeStage::kDefault};
 
  private:
   bool WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const;
@@ -440,6 +467,7 @@ struct Loop {
   bool is_graph_has_reduce_node = false;  // 当前图上是否有reduce节点
   bool is_ar = false;                     // 如果图上有reduce节点  是否为AR
   explicit Loop(const ascir::AxisId axis);
+  ComputeStage compute_stage = ComputeStage::kDefault;
 
   void AddLoop(Loop *loop);
   void AddCall(ApiCall *call);
@@ -448,7 +476,8 @@ struct Loop {
   Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler, TPipe& tpipe);
   void Destruct();
 
-  Status Generate(const Tiler& tiler, const TPipe& tpipe, std::string &result);
+  Status Generate(const Tiler& tiler, const TPipe& tpipe, std::string &result,
+                  ComputeStage stage = ComputeStage::kDefault);
   bool IsReduceAxisNeedDivideSum(const TPipe &tpipe) const;
   const Tensor& GetReduceApiTensor(const TPipe &tpipe, bool is_input = false) const;
   void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
@@ -505,8 +534,8 @@ class Kernel {
   std::vector<ascir::TensorId> output_tensors;
   std::vector<ascir::TensorId> constant_tensors;
   std::vector<ascir::TensorId> ub_scalar_tensors;
-  std::vector<GM_ADDR> workspaces;
-  std::map<ascir::TensorId, ge::Expression> workspace_tensors;
+  std::vector<Uint32> workspaces;
+  std::map<ascir::TensorId, std::string> workspace_tensors;
   std::set<std::pair<std::string, std::string>> pre_api_extract_dup;
 
   std::string name;
@@ -529,16 +558,18 @@ class Kernel {
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
-  std::string GenCubeTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data,
-                                    bool is_batch) const;
+  std::string GenCubeTilingFuncCall(bool is_batch) const;
+  std::string GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) const;
   static std::string KernelFuncDeclare(const std::string &graph_name,
                                        const ascir::FusedScheduledResult &fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);
   Status GlobalTensorInit(std::string &result) const;
+  Status GlobalTensorAssign(std::string &result) const;
+  Status GlobalTensorDefine(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
   static Status GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
-                                         std::stringstream &ss, std::string &result,
-                                         bool use_list_tensor = false, const CodegenConfig& config = {false, true});
+                                         std::stringstream &ss, bool use_list_tensor = false,
+                                         const CodegenConfig& config = {false, true});
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, const ascir::TensorView &tensor);
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
@@ -552,7 +583,9 @@ class Kernel {
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
   void SetEnableParallelCompile(bool enable_parallel_compile);
   bool GetEnableParallelCompile() const;
-
+  Status GenerateVecFuncOfCVFusion(std::stringstream &result);
+  Status InitCVFusionAddr(std::stringstream &result);
+  static std::string GenKernelFuncCallForInductor(const ascir::FusedScheduledResult &fused_schedule_result);
  private:
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,

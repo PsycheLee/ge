@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include "gtest/gtest.h"
 #include "base/base_types.h"
 #define private public
@@ -43,11 +33,11 @@ TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE)
   std::vector<Expr> input_args;
   std::map<HardwareDef, Expr> hardware_cons;
   std::vector<Expr> search_args;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
   std::map<Expr, uint32_t, ExprCmp> const_args;
   std::map<Expr, uint32_t, ExprCmp> axis_priority;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
-  arg_align_map[x0] = 16;
+  arg_align_map[x0] = ge::Symbol(16);
   cut_cons.emplace_back(x0 - x1);
   hardware_cons[HardwareDef::L2] = x0 + x1;
   from_axes_map[x0] = {x1};
@@ -80,11 +70,11 @@ TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE_SIZE_VAR_AS_INPUT)
   std::vector<Expr> input_args;
   std::map<HardwareDef, Expr> hardware_cons;
   std::vector<Expr> search_args;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
   std::map<Expr, uint32_t, ExprCmp> const_args;
   std::map<Expr, uint32_t, ExprCmp> axis_priority;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
-  arg_align_map[x0] = 16;
+  arg_align_map[x0] = ge::Symbol(16);
   cut_cons.emplace_back(x0 - x1);
   hardware_cons[HardwareDef::UB] = x0 + x1 + x2;
   from_axes_map[x0] = {x1};
@@ -116,11 +106,11 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER)
   std::vector<Expr> input_args;
   std::vector<Expr> search_args{x0,x1};
   std::map<HardwareDef, Expr> hardware_cons;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
   std::map<Expr, uint32_t, ExprCmp> const_args;
   std::map<Expr, uint32_t, ExprCmp> axis_priority;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
-  arg_align_map[x0] = 16;
+  arg_align_map[x0] = ge::Symbol(16);
   cut_cons.emplace_back(x0 - x1);
   hardware_cons[HardwareDef::L2] = x0 + x1;
   from_axes_map[x0] = {x1};
@@ -156,11 +146,11 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_case2)
   std::vector<Expr> search_args{x0,x1};
   input_args.emplace_back(x1);
   std::map<HardwareDef, Expr> hardware_cons;
-  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, Expr, ExprCmp> arg_align_map;
   std::map<Expr, uint32_t, ExprCmp> const_args;
   std::map<Expr, uint32_t, ExprCmp> axis_priority;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
-  arg_align_map[x0] = 16;
+  arg_align_map[x0] = ge::Symbol(16);
   cut_cons.emplace_back(x0 - x1);
   hardware_cons[HardwareDef::L2] = x0 + x1;
   from_axes_map[x0] = {x1};
@@ -217,14 +207,14 @@ TEST_F(TestAxesReorderSolverGen, InitiateArgs_MixedValidInvalidArgs) {
     Expr valid = CreateExpr("valid");
     Expr invalid = CreateExpr("invalid");
     solver_.input_args_ = {valid, invalid};
-    solver_.input_align_ = {{valid, 4}, {invalid, 1}}; // One needs alignment
+    solver_.input_align_ = {{valid, ge::Symbol(4)}, {invalid, ge::Symbol(1)}}; // One needs alignment
     solver_.mc_args_ = {};
     solver_.local_buffer_tiling_vars_ = {};
 
     // Expected output
     std::string expected = 
         "    Variable valid;\n"
-        "    valid.value = (tiling_data.get_valid() + 4 - 1) / 4 * 4;\n"
+        "    valid.value = (tiling_data.get_valid() + std::max(1, 4) - 1) / std::max(1, 4) * std::max(1, 4);\n"
         "    Variable invalid;\n"
         "    invalid.value = tiling_data.get_invalid();\n";
 
@@ -254,7 +244,7 @@ TEST_F(TestAxesReorderSolverGen, GenInputInfoTest) {
     std::vector<Expr> total_cut_cons_;
     std::vector<Expr> mc_args_;
     std::vector<Expr> local_buffer_tiling_vars_;
-    ExprUintMap arg_align_map_;
+    ExprExprMap arg_align_map_;
     ExprUintMap arg_prompt_align_map_;
     ExprUintMap is_concat_outer_map_;
     std::vector<Expr> concat_inner_dims_;
@@ -279,8 +269,8 @@ TEST_F(TestAxesReorderSolverGen, GenInputInfoTest) {
     local_buffer_tiling_vars_.push_back(var1);
     local_buffer_tiling_vars_.push_back(var2);
     
-    arg_align_map_[var1] = 64;
-    arg_align_map_[var2] = 32;
+    arg_align_map_[var1] = ge::Symbol(64);
+    arg_align_map_[var2] = ge::Symbol(32);
     
     arg_prompt_align_map_[var1] = 128;
     arg_prompt_align_map_[var3] = 64;
@@ -304,8 +294,8 @@ TEST_F(TestAxesReorderSolverGen, GenInputInfoTest) {
 
     // 4. Check local buffer variables processing
     // Verify alignment strings are generated
-    EXPECT_TRUE(result.find("local_var1.align = 64") != std::string::npos);
-    EXPECT_TRUE(result.find("local_var2.align = 32") != std::string::npos);
+    EXPECT_TRUE(result.find("local_var1.align = std::max(1, 64)") != std::string::npos);
+    EXPECT_TRUE(result.find("local_var2.align = std::max(1, 32)") != std::string::npos);
     
     std::cout<<result<<std::endl;
     // Verify prompt alignment for concat outer case
@@ -326,7 +316,7 @@ TEST_F(TestAxesReorderSolverGen, GenInputInfoCase2Test) {
     std::vector<Expr> total_cut_cons_;
     std::vector<Expr> mc_args_;
     std::vector<Expr> local_buffer_tiling_vars_;
-    ExprUintMap arg_align_map_;
+    ExprExprMap arg_align_map_;
     ExprUintMap arg_prompt_align_map_;
     ExprUintMap is_concat_outer_map_;
     std::vector<Expr> concat_inner_dims_;
@@ -351,8 +341,8 @@ TEST_F(TestAxesReorderSolverGen, GenInputInfoCase2Test) {
     local_buffer_tiling_vars_.push_back(var1);
     local_buffer_tiling_vars_.push_back(var2);
     
-    arg_align_map_[var1] = 64;
-    arg_align_map_[var2] = 32;
+    arg_align_map_[var1] = ge::Symbol(64);
+    arg_align_map_[var2] = ge::Symbol(32);
     
     arg_prompt_align_map_[var1] = 128;
     arg_prompt_align_map_[var3] = 64;
@@ -376,8 +366,8 @@ TEST_F(TestAxesReorderSolverGen, GenInputInfoCase2Test) {
 
     // 4. Check local buffer variables processing
     // Verify alignment strings are generated
-    EXPECT_TRUE(result.find("local_var1.align = 64") != std::string::npos);
-    EXPECT_TRUE(result.find("local_var2.align = 32") != std::string::npos);
+    EXPECT_TRUE(result.find("local_var1.align = std::max(1, 64)") != std::string::npos);
+    EXPECT_TRUE(result.find("local_var2.align = std::max(1, 32)") != std::string::npos);
     
     std::cout<<result<<std::endl;
     // Verify prompt alignment for concat outer case

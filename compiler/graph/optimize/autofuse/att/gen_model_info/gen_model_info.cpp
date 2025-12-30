@@ -114,7 +114,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
     const_value = const_arg->const_value;
   }
 
-  uint32_t align = kDefaultAlignValue;
+  Expr align = ge::Symbol(kDefaultAlignValue);
   std::vector<HardwareDef> related_scope;
   Expr max_value = ge::sym::kSymbolZero;
   auto var_arg = std::dynamic_pointer_cast<SymVarInfo>(arg);
@@ -253,7 +253,7 @@ void ProcessTilingR(std::vector<ModelInfo> &model_info_list, const ModelInfo &mo
 void ProcessGraphOriginalSizeVar(const ge::AscGraph &graph, ModelInfo &model_info) {
   optimize::SizeVarSet var_set;
   model_info.sizes.clear();
-  optimize::AscGraphInfoComplete::AppendOriginalSizeVar(const_cast<ge::AscGraph &>(graph), var_set);
+  optimize::AscGraphInfoComplete::AppendOriginalSizeVar(graph, var_set);
   for (const auto &var : var_set) {
     model_info.sizes.emplace_back(var);
   }
@@ -285,6 +285,7 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
     std::vector<AttAxisPtr> tiling_R_arg_list;
     TuningSpacePtr tuning_space = ge::MakeShared<TuningSpace>();
     GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
+    tuning_space->cache_line_config = &model_info.cache_line_config;
     GetThreadLocalContext().SetOption(options);
     GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     if (IsAxesReorderAlgorithm()) {

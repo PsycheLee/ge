@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "broadcast_backward_pass.h"
 #include "ge_common/ge_api_error_codes.h"
@@ -32,7 +31,7 @@ Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   return SUCCESS;
 }
 
-bool IsNextViewOp(const NodePtr &cur_node, const NodePtr &next_node) {
+bool IsNextViewOp(const NodePtr &next_node) {
   // 通过判断当前节点的类型进行判断
   std::string type = next_node->GetType();
   return std::find(view_op_type.begin(), view_op_type.end(), type) != view_op_type.end();
@@ -291,7 +290,7 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
     // 当前节点是Store节点时不在后移
     return false;
   }
-  if (IsNextViewOp(cur_node, next_node)) {
+  if (IsNextViewOp(next_node)) {
     // 下一节点是View类算子时不在后移
     return false;
   }
@@ -360,7 +359,7 @@ Status ReorderBroadcasts(std::vector<NodePtr> &compute_nodes, std::vector<NodePt
   GE_ASSERT_TRUE(!comp_out_anchor->GetPeerInDataAnchors().empty());
   GE_ASSERT_TRUE(!bro_out_anchor->GetPeerInDataAnchors().empty());
   auto before_bro_out_anchor = bro_in_anchor->GetPeerOutAnchor();
-  auto after_comp_in_anchor = comp_out_anchor->GetPeerInDataAnchors().at(0);
+  auto after_comp_in_anchor = comp_out_anchor->GetPeerInDataAnchors().at(0);	
   auto comp_in_anchor = bro_out_anchor->GetPeerInDataAnchors().at(0);
   GE_ASSERT_NOTNULL(before_bro_out_anchor);
   GE_ASSERT_NOTNULL(after_comp_in_anchor);
@@ -533,7 +532,7 @@ Status RemoveBroadcasts(AscGraph &graph, std::vector<std::vector<NodePtr>> &bro_
     for (auto it = bro_nodes.begin(); it != bro_nodes.end();) {
       int64_t bro_axis;
       GE_ASSERT_SUCCESS(GetBroAxisFromNode(*it, bro_axis));
-      if ((bro_axis != -1) && common_axises.count(bro_axis)) {
+      if ((bro_axis != -1) && common_axises.count(bro_axis) != 0) {
         remove_nodes.push_back(*it);
         it = bro_nodes.erase(it);  // 原brc列表存储剩余需要更新属性的
       } else {
@@ -550,7 +549,7 @@ Status GetBackwardBrcNodes(const std::vector<NodePtr> &origin_bro_nodes,
   for (auto &bro_node : origin_bro_nodes) {
     int64_t bro_axis;
     GE_ASSERT_SUCCESS(GetBroAxisFromNode(bro_node, bro_axis));
-    if ((bro_axis != -1) && common_axises.count(bro_axis)) {
+    if ((bro_axis != -1) && common_axises.count(bro_axis) != 0) {
       origin_need_move_bro_nodes.push_back(bro_node);
     }
   }

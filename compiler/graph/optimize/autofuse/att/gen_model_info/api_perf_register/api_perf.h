@@ -44,7 +44,7 @@ struct NodeDetail {
     }
     res += "], dim_info[";
     res += GetVecString(input_dims);
-    res += "], gm_stride[" + std::string(gm_stride.Str().get()) + "]";
+    res += "], gm_stride[" + std::string(gm_stride.Str().get());
     res += "], ub_stride[" + std::string(ub_stride.Str().get()) + "]";
     return res;
   }
@@ -53,6 +53,7 @@ using TenaryOpMap = std::map<Expr, TenaryOp, ExprCmp>;
 struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
   TenaryOpMap tenary_ops;
+  vector<CacheLineConfig> *cache_line_config{nullptr};
   std::string ToString() {
     std::string res;
     auto replace_vars = ConcursiveReplaceVars(tenary_ops);
@@ -71,11 +72,11 @@ class ApiPerf {
  public:
   ApiPerf(const std::string &api_name, Perf perf_func, MicroPerfFunc micro_perf_func, const PerfParamTable *perf_param,
           const TilingScheduleConfigTable *tiling_schedule_config_table)
-      : api_name_(api_name),
-        api_perf_func_(perf_func),
+      : api_perf_func_(perf_func),
         micro_perf_func_(micro_perf_func),
         perf_param_(perf_param),
-        tiling_schedule_config_table_(tiling_schedule_config_table) {}
+        tiling_schedule_config_table_(tiling_schedule_config_table),
+        api_name_(api_name){}
   virtual ~ApiPerf() = default;
   const std::string &GetApiName() const {
     return api_name_;
@@ -103,7 +104,9 @@ class ApiPerf {
 
 inline ge::Status DefaultGetPerf([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                                 [[maybe_unused]] const ge::AscNodePtr &node, [[maybe_unused]] PerfOutputInfo &res) {
+                                 [[maybe_unused]] const ge::AscNodePtr &node,
+                                 [[maybe_unused]] PerfOutputInfo &res) {
+  (void) res;
   return ge::SUCCESS;
 }
 }  // namespace att

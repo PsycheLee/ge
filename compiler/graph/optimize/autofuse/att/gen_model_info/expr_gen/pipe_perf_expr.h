@@ -40,7 +40,7 @@ private:
                              std::vector<TensorShapeInfo> &output_dims, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
                              bool tail_shape = false) const;
   // 将NodeInfo转换为性能公式使用的NodePerfInfo
-  ge::Status ConvertToPerfInfo(const std::vector<NodeInfo> &node_infos, std::vector<NodePerfInfo> &node_perf_infos);
+  ge::Status ConvertToPerfInfo(const std::vector<NodeInfo> &node_infos, std::vector<NodePerfInfo> &node_perf_infos) const;
 
   // 获取node 性能计算表达式
   ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
@@ -58,6 +58,7 @@ private:
                          const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf,
                          std::map<PipeType, Expr> &pipe_costs) const;
 
+  Perf UpdateTilingScheduleConfigTable(const NodeInfo &node, bool tail_shape, PerfOutputInfo &perf_res) const;
   ge::Status UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
   TuningSpacePtr tuning_space_;
 };

@@ -45,7 +45,7 @@ namespace att
     {
       arg_max_value_map_ = arg_max_value_map;
     }
-    void SetArgAlignMap(const ExprUintMap &arg_align_map)
+    void SetArgAlignMap(const ExprExprMap &arg_align_map)
     {
       arg_align_map_ = arg_align_map;
     }
@@ -63,7 +63,7 @@ namespace att
     std::vector<Expr> input_args_;
     Expr l2_use_;
     ExprExprMap arg_max_value_map_;
-    ExprUintMap arg_align_map_;
+    ExprExprMap arg_align_map_;
   };
 } // namespace att
 #endif

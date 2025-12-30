@@ -35,9 +35,9 @@ std::string IfCase::GetStr() const {
       cond_str = Str(cond_left_) + " < " + Str(cond_right_);
     } else if (cond_type_ == CondType::K_GT) {
       cond_str = Str(cond_left_) + " > " + Str(cond_right_);
-    } else if (cond_type_ == CondType::K_GE) {
-      cond_str = Str(cond_left_) + " <= " + Str(cond_right_);
     } else if (cond_type_ == CondType::K_LE) {
+      cond_str = Str(cond_left_) + " <= " + Str(cond_right_);
+    } else if (cond_type_ == CondType::K_GE) {
       cond_str = Str(cond_left_) + " >= " + Str(cond_right_);
     }
     return "TenaryOp(" + cond_str + ", " + choice_a_->GetStr() + ", " + choice_b_->GetStr() + ")";

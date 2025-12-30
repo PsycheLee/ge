@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "mem_reuse_manager.h"
 
@@ -65,6 +64,7 @@ void MemReuseManager::MergeTensorByGroupId(std::vector<TensorGroup> &copy_in_gro
            group.merged_life_start, group.merged_life_end, static_cast<int32_t>(group.max_size_level));
   }
   for (auto &[key, group] : temp_groups) {
+    (void)key;
     switch (group.mem_position) {
       case ge::Position::kPositionVecIn:
         copy_in_groups.push_back(std::move(group));
@@ -274,7 +274,7 @@ void MemReuseManager::SetQueBufIdToTensorAttr(const MemoryBlock &block) {
       }
       tensor_info->output_tensor_attr->mem.alloc_type = ge::AllocType::kAllocTypeQueue;
       tensor_info->output_tensor_attr->que.id = block.id;
-      tensor_info->output_tensor_attr->que.depth = 2;
+      tensor_info->output_tensor_attr->que.depth = 2; // 队列深度为2
       tensor_info->output_tensor_attr->que.buf_num = tensor_info->buf_num;
     }
   }

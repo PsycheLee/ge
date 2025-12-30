@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "lowering_impl.h"
 #include "common/checker.h"
@@ -49,6 +48,8 @@ constexpr int help_min_precision = 50;
 constexpr double pow_base_two = 2.0;
 constexpr size_t kMaxConcatDynInputNum = 32UL;
 constexpr size_t kTileToConcatMaxMultiple = 6UL;
+const std::vector<std::string> reduce_types = {"ReduceMean", "ReduceMax", "ReduceMin", "ReduceSum", "ReduceProd",
+                                               "ReduceMeanD", "ReduceMaxD", "ReduceMinD", "ReduceSumD", "ReduceProdD"};
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -144,8 +145,10 @@ graphStatus LowerConcat(const NodePtr &node) {
   std::vector<InDataAnchorPtr> inputs;
   size_t dyn_input_num = 0;
   GE_WARN_ASSERT_GRAPH_SUCCESS(CollectConcatInputs(node, concat_dim_tensor_index, concat_dim, inputs, dyn_input_num));
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_WARN_ASSERT(backend_spec != nullptr);
   // 每个动态shape的输入会单独分组，太多会导致编译时间过长，函数栈过大等问题，性能大概率也不好
-  GE_WARN_ASSERT(dyn_input_num <= kMaxConcatDynInputNum,
+  GE_WARN_ASSERT((dyn_input_num <= kMaxConcatDynInputNum) || (inputs.size() > backend_spec->concat_max_input_num),
                  "Skip lowering node %s, as too many dynamic inputs: %zu, exceeds max value: %zu", node->GetNamePtr(),
                  dyn_input_num, kMaxConcatDynInputNum);
   loop::StoreConcat(node->GetOutDataAnchor(0), inputs, static_cast<size_t>(concat_dim));
@@ -639,6 +642,10 @@ graphStatus LowerSplit(const NodePtr &node) {
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
   const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (split_dim < 0) {
+    split_dim += static_cast<int64_t>(x_dims.size());
+  }
+
   if (!backend_spec->slice_split_spec.split_lowered_to_split) {
     vector<Expression> start;
     vector<Expression> stride;
@@ -672,7 +679,9 @@ graphStatus LowerSplit(const NodePtr &node) {
   } else {
     vector<OutDataAnchorPtr> outputs;
     GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
-    if (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput) {
+    if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
+        || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
+            && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
       GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
              node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
              loop::StoreSplitOp::kSplitCanFuseMaxOutput);
@@ -701,7 +710,6 @@ graphStatus LowerGather(const NodePtr &node) {
                  node->GetNamePtr());
   GE_WARN_ASSERT(batch_dims == 0, "Skip lowering node %s, as: Batch dims is not 0", node->GetNamePtr());
   std::vector<Expression> dims;
-  auto indices = node->GetInDataAnchor(1)->GetPeerOutAnchor().get();
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
       continue;
@@ -1015,7 +1023,6 @@ REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
 REGISTER_POINTWISE_LOWER(BitwiseAnd, loop::BitwiseAnd);
-REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
 REGISTER_POINTWISE_LOWER(Erf, loop::Erf);
@@ -1088,6 +1095,18 @@ REGISTER_LOWERING_WITH_EXISTED(BatchMatMul, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV2, BatchLowerMatMul);
 REGISTER_LOWERING_WITH_EXISTED(BatchMatMulV3, BatchLowerMatMul);
 
+REGISTER_LOWERING(ClipByValue) {
+  auto x = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x);
+  auto y = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(y);
+  auto z = node->GetInDataAnchor(2);
+  GE_ASSERT_NOTNULL(z);
+  auto minimum = loop::Minimum(loop::Load(x), loop::Load(z));
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Maximum(minimum, loop::Load(y)));
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
@@ -1120,6 +1139,14 @@ REGISTER_LOWERING(BiasAdd) {
 }
 
 REGISTER_LOWERING(ZerosLike) {
+  GE_WARN_ASSERT(node->GetOutNodesSize() == 1U,
+                 "Skip lowering node:%s, as: node single out anchor has multi-reference",
+                 node->GetName().c_str());
+  auto after_node = node->GetOutNodes().at(0);
+  GE_ASSERT_NOTNULL(after_node);
+  GE_WARN_ASSERT(find(reduce_types.begin(), reduce_types.end(), after_node->GetType()) == reduce_types.end(),
+                 "Skip lowering node:%s, as: After node is reduce type, fuse them is meaningless",
+                 node->GetName().c_str());
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
@@ -1144,9 +1171,15 @@ REGISTER_LOWERING(SigmoidGrad) {
   GE_ASSERT_NOTNULL(x);
   auto y = node->GetInDataAnchor(1);
   GE_ASSERT_NOTNULL(y);
-  auto mul_x = loop::Mul(loop::Load(x), loop::Load(x));
-  auto sub_x = loop::Sub(loop::Load(x), mul_x);
-  loop::Store(node->GetOutDataAnchor(0), loop::Mul(sub_x, loop::Load(y)));
+  auto src = x->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  auto dtype = desc->GetDataType();
+  auto sub_x = loop::Sub(loop::Scalar("1", dtype), loop::Load(x));
+  auto mul_x = loop::Mul(loop::Load(x), sub_x);
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Mul(mul_x, loop::Load(y)));
   return GRAPH_SUCCESS;
 }
 
@@ -1871,7 +1904,7 @@ graphStatus CalculateApplyAdamDScalarStr(const NodePtr &node, string &sub_beta1,
             return "";
           }
           tensor_type result =
-              lr * (std::sqrt(static_cast<tensor_type>(1) - beta2_power)) / (static_cast<tensor_type>(1) - beta1_power);
+              static_cast<tensor_type>(lr * (std::sqrt(static_cast<tensor_type>(1) - beta2_power)) / (static_cast<tensor_type>(1) - beta1_power));
           return std::to_string(result);
         },
         scalar_tensors[0], scalar_tensors[1], scalar_tensors[beta2_power_idx]);

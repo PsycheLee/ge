@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "concat_api_call.h"
 #include "common_utils.h"
@@ -240,7 +239,7 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::refe
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::CalcTiling(size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
+Status ConcatApiCall::CalcTiling([[maybe_unused]] size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
                                  ConcatApiCall::ConcatTiling &tiling) const {
   const uint32_t kScaleToB16 = tiling.data_type_size / sizeof(uint16_t);
   const uint32_t kEltNumPerBlock = kAddrListSize * kDataBlockSize / tiling.data_type_size;
@@ -267,13 +266,13 @@ Status ConcatApiCall::CalcTiling(size_t concat_dim, const vector<std::reference_
   tiling.first_copy_repeat_times = tiling.max_repeat_times * kAddrListSize / kScaleToB16 / tiling.gcd;
   tiling.last_trans_repeat_times = tiling.max_repeat_times * (tiling.dst_col_size / tiling.gcd);
   tiling.per_repeat_size = (tiling.dst_col_size / tiling.gcd) * kEltNumPerBlock;
-  CalcTilingForInputs(concat_dim, inputs, kEltNumPerBlock, tiling);
+  CalcTilingForInputs(inputs, kEltNumPerBlock, tiling);
   GELOGI("ConcatTiling: gcd=%u, tmp_buf_size=%u, max_repeat_times=%u, max_element_num=%u, max_orig_row_num=%u",
          tiling.gcd, tiling.tmp_buf_size, tiling.max_repeat_times, tiling.max_element_num, tiling.max_orig_row_num);
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
+Status ConcatApiCall::CalcTilingForInputs(const vector<std::reference_wrapper<const Tensor>> &inputs,
                                           size_t block_size, ConcatApiCall::ConcatTiling &concat_tiling) {
   uint32_t buffer_offset = 0;
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {

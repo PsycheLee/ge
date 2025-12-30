@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "concat_schedule_case_generator.h"
 
@@ -42,7 +41,7 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   auto &concat_node = concat_nodes.front();
   bool is_first_dim = false;
   GE_CHK_STATUS_RET(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim_, is_first_dim), "ResolveConcatDim failed");
-  GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim_, is_first_dim),
+  GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph),
                     "Failed to split data for graph:[%s].", graph.GetName().c_str());
   const auto backend_spec = BackendSpec::GetInstance();
   GE_ASSERT_NOTNULL(backend_spec);
@@ -265,7 +264,7 @@ Status ConcatFusionCaseGenerator::Prepare(const ge::AscNodePtr &concat_node, siz
 }
 
 Status ConcatFusionCaseGenerator::PropagateAxisChanges(ge::Node *start_node,
-                                                       const std::vector<ascir::AxisId> &new_axis_ids) {
+                                                       const std::vector<ascir::AxisId> &new_axis_ids) const {
   std::set<ge::Node *> visited_nodes;
   std::queue<ge::Node *> node_queue;
 
@@ -406,9 +405,8 @@ Status ConcatFusionCaseGenerator::RemoveUnusedNodes(const ge::AscNodePtr &concat
   return ge::SUCCESS;
 }
 
-Status ConcatFusionCaseGenerator::SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,
-                                                                 size_t concat_dim,
-                                                                 bool is_first_dim_concat) {
+
+Status ConcatFusionCaseGenerator::SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph) {
   for (const auto &node : owner_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (!ge::ops::IsOps<ge::ascir_op::Data>(node)) {

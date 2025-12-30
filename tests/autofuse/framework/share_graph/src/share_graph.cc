@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "share_graph.h"
 #include "graph/utils/graph_utils.h"
@@ -182,6 +181,57 @@ static void ConstructVVAscGraphAxisInfo(ge::AscGraph &graph, size_t dims_size, v
     std::string sym_str = "s" + std::to_string(i);
     std::string axis_str = "z" + std::to_string(i);
     const auto sym_s = Symbol(sym_str.c_str());
+    auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
+    axis.push_back(aixs_z.id);
+    repeats.push_back(sym_s);
+    strides.push_back(ONE);
+  }
+  for (size_t i = 0; i < dims_size; i++) {
+    t_axis.push_back(axis[perms[i]]);
+    t_repeats.push_back(repeats[perms[i]]);
+    t_strides.push_back(ONE);
+  }
+  // 计算每个轴的stride
+  for (int i = dims_size - 2; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+    t_strides[i] = ge::sym::Mul(t_repeats[i + 1], t_strides[i + 1]);
+  }
+  // 将原始轴信息设置到图中所有节点上
+  for (auto node : graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
+      continue;
+    }
+    // transpose及之后的节点需要设置成转置属性
+    if (ge::ops::IsOps<ge::ascir_op::Transpose>(node)) {
+      axis = t_axis;
+      repeats = t_repeats;
+      strides = t_strides;
+    }
+    node->attr.sched.axis = t_axis;
+    for (auto output_attr : node->outputs()) {
+      output_attr->attr.axis = axis;
+      output_attr->attr.repeats = repeats;
+      output_attr->attr.strides = strides;
+    }
+  }
+}
+
+static void ConstructVVConstAscGraphAxisInfo(ge::AscGraph &graph, size_t dims_size, vector<size_t> perms, vector<int> dims) {
+  // 原始轴信息
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  // transpose后的轴信息
+  std::vector<int64_t> t_axis;
+  std::vector<ge::Expression> t_repeats;
+  std::vector<ge::Expression> t_strides;
+  auto ONE = Symbol(1);
+
+  // 构造符号、轴信息
+  for (size_t i = 0; i < dims_size; i++) {
+    std::string sym_str = "s" + std::to_string(i);
+    std::string axis_str = "z" + std::to_string(i);
+    const auto sym_s = Symbol(dims[i], sym_str.c_str());
     auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
     axis.push_back(aixs_z.id);
     repeats.push_back(sym_s);
@@ -2056,6 +2106,37 @@ static void CreateSubTransposeAbsAscGraph(ge::AscGraph &graph, size_t dims_size,
   ConstructVVAscGraphAxisInfo(graph, dims_size, perms);
 }
 
+static void CreateSubTransposeAbsConstAscGraph(ge::AscGraph &graph, size_t dims_size, vector<size_t> perms, std::vector<int> dims) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+
+  ge::ascir_op::Sub sub("subs");
+  sub.x1 = x1Local.y;
+  sub.x2 = x2Local.y;
+
+  ge::ascir_op::Transpose transpose("transpose");
+  transpose.x = sub.y;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = transpose.y;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = abs.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  ConstructVVConstAscGraphAxisInfo(graph, dims_size, perms, dims);
+}
+
 /**
  *     NetOutput
  *         |
@@ -2083,6 +2164,40 @@ ge::ComputeGraphPtr ShareGraph::SubTransposeAbsFusedGraph(size_t dims_size, vect
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("sub_transpose_abs");
   CreateSubTransposeAbsAscGraph(sub_graph, dims_size, perms);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *     NetOutput
+ *         |
+ *       AscBc
+ *      |    |
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::SubTransposeAbsFusedConstGraph(size_t dims_size, vector<size_t> perms, std::vector<int> dims) {
+  auto builder = GraphBuilder("sub_transpose_abs_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("sub_transpose_abs_const");
+  CreateSubTransposeAbsConstAscGraph(sub_graph, dims_size, perms, dims);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
@@ -3020,22 +3135,23 @@ ge::ComputeGraphPtr ShareGraph::LoadWhereX3IsUbscalarStoreFusedGraph(size_t dims
  *           |
  *        ouput0
  */
-static void CreateLoadLogicalNotStoreAscGraph(ge::AscGraph &graph, size_t dims_size, DataType dt = ge::DT_FLOAT) {
+static void CreateLoadLogicalNotStoreAscGraph(ge::AscGraph &graph, size_t dims_size, DataType dt_in = ge::DT_FLOAT,
+                                              DataType dt_out = ge::DT_FLOAT) {
   ge::ascir_op::Data x1("data0", graph);
   x1.ir_attr.SetIndex(0);
-  x1.y.dtype = dt;
+  x1.y.dtype = dt_in;
 
   ge::ascir_op::Load x1Local("load0");
   x1Local.x = x1.y;
-  x1Local.y.dtype = dt;
+  x1Local.y.dtype = dt_in;
 
   ge::ascir_op::LogicalNot logical_not("logical_not");
   logical_not.x = x1Local.y;
-  logical_not.y.dtype = dt;
+  logical_not.y.dtype = dt_out;
 
   ge::ascir_op::Store logical_not_store("store");
   logical_not_store.x = logical_not.y;
-  logical_not_store.y.dtype = dt;
+  logical_not_store.y.dtype = dt_out;
 
   ge::ascir_op::Output y("output");
   y.x = logical_not_store.y;
@@ -3075,7 +3191,7 @@ ge::ComputeGraphPtr ShareGraph::LoadLogicalNotStoreFusedGraph(size_t dims_size) 
   return compute_graph;
 }
 
-ge::ComputeGraphPtr ShareGraph::LoadLogicalNotStoreFusedGraph(size_t dims_size, DataType dt) {
+ge::ComputeGraphPtr ShareGraph::LoadLogicalNotStoreFusedGraph(size_t dims_size, DataType dt_in, DataType dt_out) {
   auto builder = GraphBuilder("load_logical_not_store_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
   ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
@@ -3091,7 +3207,7 @@ ge::ComputeGraphPtr ShareGraph::LoadLogicalNotStoreFusedGraph(size_t dims_size, 
   }
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("load_logical_not_store");
-  CreateLoadLogicalNotStoreAscGraph(sub_graph, dims_size, dt);
+  CreateLoadLogicalNotStoreAscGraph(sub_graph, dims_size, dt_in, dt_out);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
@@ -5323,7 +5439,7 @@ static void CreateLoadCompareCastSumStoreAscGraph(ge::AscGraph &graph, size_t di
   *x1Local.y.strides = {s1*s2, s2, One};
   x1Local.attr.api.unit = ComputeUnit::kUnitMTE2;
   x1Local.y.dtype = ge::DT_FLOAT;
-  
+
   ge::ascir_op::Load x2Local("load1");
   x2Local.x = x2.y;
   x2Local.attr.api.compute_type = ComputeType::kComputeLoad;
@@ -5441,4 +5557,410 @@ ge::ComputeGraphPtr ShareGraph::LoadCompareCastSumStoreFusedGraph(size_t dims_si
   return compute_graph;
 }
 
+/**
+ *                  sub
+ *               mul    \
+ *              /   \    \
+ *           add sigmoid rsqrt
+ *          /   \     \    \
+ *       Matmul brc    brc  brc
+ *      /     \   \     \    \
+ *   data0 data1 data2 data3 data4
+ */
+static void CreateMatmulElewiseBrcGraph(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(32);
+  auto s1 = graph.CreateSizeVar(32);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data0.y.repeats = {s0, s1};
+  *data0.y.strides = {s1, ge::ops::One};
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.attr.sched.axis = {z0.id, z1.id};
+  data1.y.dtype = ge::DT_FLOAT16;
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data1.y.repeats = {s0, s1};
+  *data1.y.strides = {s1, ge::ops::One};
+  data1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::MatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetTranspose_x1(1);
+  matmul.ir_attr.SetTranspose_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  ge::ascir_op::Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT;
+  data2.attr.sched.axis = {z0.id, z1.id};
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data2.y.repeats = {ge::ops::One, ge::ops::One};
+  *data2.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  data2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {ge::ops::One, ge::ops::One};
+  *load2.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  ge::ascir_op::Broadcast broadcast0("broadcast0");
+  broadcast0.x = load2.y;
+  broadcast0.attr.sched.axis = {z0.id, z1.id};
+  *broadcast0.y.axis = {z0.id, z1.id};
+  broadcast0.y.dtype = ge::DT_FLOAT;
+  *broadcast0.y.repeats = {ge::ops::One, s1};
+  *broadcast0.y.strides = {ge::ops::Zero, ge::ops::One};
+
+  ge::ascir_op::Broadcast broadcast1("broadcast1");
+  broadcast1.x = broadcast0.y;
+  broadcast1.attr.sched.axis = {z0.id, z1.id};
+  *broadcast1.y.axis = {z0.id, z1.id};
+  broadcast1.y.dtype = ge::DT_FLOAT;
+  *broadcast1.y.repeats = {s0, s1};
+  *broadcast1.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  add_op.x1 = matmul.y;
+  add_op.x2 = broadcast1.y;
+  add_op.y.dtype = ge::DT_FLOAT;
+  *add_op.y.axis = {z0.id, z1.id};
+  *add_op.y.repeats = {s0, s1};
+  *add_op.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Data data3("data3", graph);
+  data3.y.dtype = ge::DT_FLOAT;
+  data3.attr.sched.axis = {z0.id, z1.id};
+  *data3.y.axis = {z0.id, z1.id};
+  data3.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data3.y.repeats = {s0, ge::ops::One};
+  *data3.y.strides = {ge::ops::One, ge::ops::Zero};
+  data3.ir_attr.SetIndex(3);
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = data3.y;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_FLOAT;
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, ge::ops::One};
+  *load3.y.strides = {ge::ops::One, ge::ops::Zero};
+
+  ge::ascir_op::Broadcast broadcast2("broadcast2");
+  broadcast2.x = load3.y;
+  broadcast2.attr.sched.axis = {z0.id, z1.id};
+  *broadcast2.y.axis = {z0.id, z1.id};
+  broadcast2.y.dtype = ge::DT_FLOAT;
+  *broadcast2.y.repeats = {s0, s1};
+  *broadcast2.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Sigmoid sigmoid0("sigmoid0");
+  sigmoid0.x = broadcast2.y;
+  sigmoid0.attr.sched.axis = {z0.id, z1.id};
+  *sigmoid0.y.axis = {z0.id, z1.id};
+  sigmoid0.y.dtype = ge::DT_FLOAT;
+  *sigmoid0.y.repeats = {s0, s1};
+  *sigmoid0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Mul mul("mul");
+  mul.attr.sched.axis = {z0.id, z1.id};
+  mul.x1 = add_op.y;
+  mul.x2 = sigmoid0.y;
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.axis = {z0.id, z1.id};
+  *mul.y.repeats = {s0, s1};
+  *mul.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Data data4("data4", graph);
+  data4.y.dtype = ge::DT_FLOAT;
+  data4.attr.sched.axis = {z0.id, z1.id};
+  *data4.y.axis = {z0.id, z1.id};
+  data4.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data4.y.repeats = {ge::ops::One, s1};
+  *data4.y.strides = {ge::ops::Zero, ge::ops::One};
+  data4.ir_attr.SetIndex(4);
+
+  ge::ascir_op::Load load4("load4");
+  load4.x = data4.y;
+  load4.attr.sched.axis = {z0.id, z1.id};
+  load4.y.dtype = ge::DT_FLOAT;
+  *load4.y.axis = {z0.id, z1.id};
+  *load4.y.repeats = {ge::ops::One, s1};
+  *load4.y.strides = {ge::ops::Zero, ge::ops::One};
+
+  ge::ascir_op::Broadcast broadcast3("broadcast3");
+  broadcast3.x = load4.y;
+  broadcast3.attr.sched.axis = {z0.id, z1.id};
+  *broadcast3.y.axis = {z0.id, z1.id};
+  broadcast3.y.dtype = ge::DT_FLOAT;
+  *broadcast3.y.repeats = {s0, s1};
+  *broadcast3.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Rsqrt rsqrt0("rsqrt0");
+  rsqrt0.x = broadcast3.y;
+  rsqrt0.attr.sched.axis = {z0.id, z1.id};
+  *rsqrt0.y.axis = {z0.id, z1.id};
+  rsqrt0.y.dtype = ge::DT_FLOAT;
+  *rsqrt0.y.repeats = {s0, s1};
+  *rsqrt0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Sub sub("sub");
+  sub.attr.sched.axis = {z0.id, z1.id};
+  sub.x1 = mul.y;
+  sub.x2 = rsqrt0.y;
+  sub.y.dtype = ge::DT_FLOAT;
+  *sub.y.axis = {z0.id, z1.id};
+  *sub.y.repeats = {s0, s1};
+  *sub.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = sub.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1 ,ge::ops::One};
+
+  ge::ascir_op::Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+ge::ComputeGraphPtr ShareGraph::LoadMatmulElewiseBrcFusedGraph() {
+  auto builder = GraphBuilder("load_matmul_elewise_brc_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+  auto data3 = builder.AddNode("data3", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data3->GetOpDescBarePtr(), "_parent_node_index", 3);
+  auto data4 = builder.AddNode("data4", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data4->GetOpDescBarePtr(), "_parent_node_index", 4);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 5, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(data2, 0, ascbc, 2);
+  builder.AddDataEdge(data3, 0, ascbc, 3);
+  builder.AddDataEdge(data4, 0, ascbc, 4);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_matmul_elewise_brc_store");
+  CreateMatmulElewiseBrcGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *               where
+ *          /        \     \
+ *       Matmul      eq     \
+ *      /    \     /    \    \
+ *   data0 data1 data2 data3 scalar0
+ */
+static void CreateMatmulCompareScalarGraph(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(32);
+  auto s1 = graph.CreateSizeVar(32);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+  data0.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data0.y.repeats = {s0, s1};
+  *data0.y.strides = {s1, ge::ops::One};
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.attr.sched.axis = {z0.id, z1.id};
+  data1.y.dtype = ge::DT_FLOAT16;
+  *data1.y.axis = {z0.id, z1.id};
+  data1.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data1.y.repeats = {s0, s1};
+  *data1.y.strides = {s1, ge::ops::One};
+  data1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::MatMul matmul("matmul");
+  matmul.attr.sched.axis = {z0.id, z1.id};
+  matmul.x1 = load0.y;
+  matmul.x2 = load1.y;
+  matmul.y.dtype = ge::DT_FLOAT;
+  *matmul.y.axis = {z0.id, z1.id};
+  *matmul.y.repeats = {s0, s1};
+  *matmul.y.strides = {s1, ge::ops::One};
+  matmul.ir_attr.SetTranspose_x1(1);
+  matmul.ir_attr.SetTranspose_x2(0);
+  matmul.ir_attr.SetHas_relu(0);
+  matmul.ir_attr.SetEnable_hf32(0);
+  matmul.ir_attr.SetOffset_x(0);
+
+  ge::ascir_op::Data data2("data2", graph);
+  data2.y.dtype = ge::DT_FLOAT;
+  data2.attr.sched.axis = {z0.id, z1.id};
+  *data2.y.axis = {z0.id, z1.id};
+  data2.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data2.y.repeats = {s0, s1};
+  *data2.y.strides = {s1, ge::ops::One};
+  data2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {s0, s1};
+  *load2.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Data data3("data3", graph);
+  data3.y.dtype = ge::DT_FLOAT;
+  data3.attr.sched.axis = {z0.id, z1.id};
+  *data3.y.axis = {z0.id, z1.id};
+  data3.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  *data3.y.repeats = {ge::ops::One, ge::ops::One};
+  *data3.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  data3.ir_attr.SetIndex(3);
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = data3.y;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_FLOAT;
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {ge::ops::One, ge::ops::One};
+  *load3.y.strides = {ge::ops::Zero, ge::ops::Zero};
+
+  ge::ascir_op::Eq eq0("eq0");
+  eq0.x1 = load2.y;
+  eq0.x2 = load3.y;
+  eq0.attr.sched.axis = {z0.id, z1.id};
+  eq0.y.dtype = ge::DT_UINT8;
+  *eq0.y.axis = {z0.id, z1.id};
+  *eq0.y.repeats = {s0, s1};
+  *eq0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  scalar0.ir_attr.SetValue("1");
+
+  ge::ascir_op::Where where0("where");
+  where0.x1 = eq0.y;
+  where0.x2 = matmul.y;
+  where0.x3 = scalar0.y;
+  where0.attr.sched.axis = {z0.id, z1.id};
+  where0.y.dtype = ge::DT_FLOAT;
+  *where0.y.axis = {z0.id, z1.id};
+  *where0.y.repeats = {s0, s1};
+  *where0.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Store store_op("store");
+  store_op.x = where0.y;
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.axis = {z0.id, z1.id};
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1 ,ge::ops::One};
+
+  ge::ascir_op::Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
+ge::ComputeGraphPtr ShareGraph::LoadMatmulCompareScalarFusedGraph() {
+  auto builder = GraphBuilder("load_matmul_compare_scalar_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+  auto data3 = builder.AddNode("data3", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data3->GetOpDescBarePtr(), "_parent_node_index", 3);
+  auto data4 = builder.AddNode("data4", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data4->GetOpDescBarePtr(), "_parent_node_index", 4);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 5, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(data2, 0, ascbc, 2);
+  builder.AddDataEdge(data3, 0, ascbc, 3);
+  builder.AddDataEdge(data4, 0, ascbc, 4);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_matmul_elewise_brc_store");
+  CreateMatmulCompareScalarGraph(sub_graph);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
 }

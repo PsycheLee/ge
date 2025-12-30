@@ -1,13 +1,9 @@
 set(OPTIMIZE_ROOT_DIR ${CODE_ROOT_DIR}/src/optimize)
-file(GLOB_RECURSE OPTIMIZE_SRC_FILES CONFIGURE_DEPENDS
-        "${OPTIMIZE_ROOT_DIR}/*.cpp"
-)
 
 file(GLOB_RECURSE OPTIMIZE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(optimize_st
         test.cpp
-        ${OPTIMIZE_SRC_FILES}
         ${OPTIMIZE_TEST_FILES}
 )
 

@@ -51,6 +51,7 @@ TEST_F(TenaryOpsUtilsUnitTest, TestConcursiveReplaceVars2) {
   Expr res1 = CreateExpr("res1");
   Expr res2 = CreateExpr("res2");
   Expr res3 = CreateExpr("res3");
+  Expr res4 = CreateExpr("res4");
   Expr expr1 = CreateExpr("expr1");
   Expr expr2 = CreateExpr("expr2");
   Expr expr3 = CreateExpr("expr3");
@@ -65,11 +66,15 @@ TEST_F(TenaryOpsUtilsUnitTest, TestConcursiveReplaceVars2) {
   TenaryOp tenary_op3 = TenaryOp(CondType::K_LE, expr4, expr5, expr1, expr3);
   tenary_op3.SetVariable(res3);
   tenary_ops[res3] = tenary_op3;
+  TenaryOp tenary_op4 = TenaryOp(CondType::K_GE, expr4, expr5, expr1, expr3);
+  tenary_op4.SetVariable(res4);
+  tenary_ops[res4] = tenary_op4;
   auto res = ConcursiveReplaceVars(tenary_ops);
   EXPECT_TRUE(!res.empty());
-  EXPECT_EQ(Str(res1.Replace(res)), "(TenaryOp(IsEqual(expr2, TenaryOp(expr4 >= expr5, expr1, expr3)), expr4, expr3) + TenaryOp(expr4 >= expr5, expr1, expr3))");
-  EXPECT_EQ(Str(res2.Replace(res)), "TenaryOp(IsEqual(expr2, TenaryOp(expr4 >= expr5, expr1, expr3)), expr4, expr3)");
-  EXPECT_EQ(Str(res3.Replace(res)), "TenaryOp(expr4 >= expr5, expr1, expr3)");
+  EXPECT_EQ(Str(res1.Replace(res)), "(TenaryOp(IsEqual(expr2, TenaryOp(expr4 <= expr5, expr1, expr3)), expr4, expr3) + TenaryOp(expr4 <= expr5, expr1, expr3))");
+  EXPECT_EQ(Str(res2.Replace(res)), "TenaryOp(IsEqual(expr2, TenaryOp(expr4 <= expr5, expr1, expr3)), expr4, expr3)");
+  EXPECT_EQ(Str(res3.Replace(res)), "TenaryOp(expr4 <= expr5, expr1, expr3)");
+  EXPECT_EQ(Str(res4.Replace(res)), "TenaryOp(expr4 >= expr5, expr1, expr3)");
 }
 
 TEST_F(TenaryOpsUtilsUnitTest, TestConcursiveRelatedVars) {

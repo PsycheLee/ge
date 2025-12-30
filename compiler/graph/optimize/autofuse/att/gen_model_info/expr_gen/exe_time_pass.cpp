@@ -17,12 +17,12 @@
 #include "exe_time_pass.h"
 #include "base/att_const_values.h"
 #include "common/common_utils.h"
-#include "ascir_ops_utils.h"
 #include "ascir_ops.h"
+#include "optimize/platform/platform_factory.h"
 
 namespace att {
 namespace {
-void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
+[[maybe_unused]] void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
   for (const auto &arg : expr.FreeSymbols()) {
     used_args.emplace_back(arg);
   }
@@ -149,7 +149,8 @@ void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
       broadcast_node = true;
     } else if (node.node_type == kLoad) {
       broadcast_node = false;
-      if (ascgen_utils::IsLinkToBrdcst(node.node_ptr)) {
+      const auto platform = optimize::PlatformFactory::GetInstance().GetPlatform();
+      if (platform != nullptr && ascgen_utils::IsLinkToBrdcst(node.node_ptr, platform->BroadcastTypes())) {
         GELOGD("insert brc inline node %s", node.name.c_str());
         brc_buf_node_.insert(node.name);
       }
