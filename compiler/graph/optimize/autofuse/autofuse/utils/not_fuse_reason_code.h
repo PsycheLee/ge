@@ -54,8 +54,7 @@ enum class NotFuseReason : uint32_t {
   kElementwiseOnlyOneInDataAnchorButOtherInputIsScalar,
   kSplitCanNotFuseSplitHorizontal,
   kSplitCanNotFuseReduction,
-  kSplitCanNotFuseHorizontal,
-  kFusedSliceHasViewOp
+  kSplitCanNotFuseHorizontal
 };
 
 inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
@@ -142,8 +141,6 @@ inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
       return "NF1040";
     case NotFuseReason::kGatherNextNodeIsConcatAndInputHasViewOp:
       return "NF1041";
-    case NotFuseReason::kFusedSliceHasViewOp:
-      return "NF1042";
   }
   return "NF9999";  // unknown
 }

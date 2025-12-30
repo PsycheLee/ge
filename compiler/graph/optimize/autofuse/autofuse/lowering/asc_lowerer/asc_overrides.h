@@ -205,10 +205,6 @@ class AscOverrides final : public OpOverrides {
             }));
   }
 
-  [[nodiscard]] bool IsAscAxisEmpty() const {
-    return asc_axis_.empty();
-  }
-
   [[nodiscard]] std::vector<const ge::OutDataAnchor *> GetInputs() const override {
     return inputs_;
   }

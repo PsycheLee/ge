@@ -370,129 +370,6 @@ loop::LoopVar CalculateOneOrZero(const loop::LoopVar &input, DataType dtype, con
   result = loop::Mul(result, help_rec_sec);
   return result;
 }
-
-graphStatus ParseSplitNodeAndValidate(const NodePtr &split_node, InDataAnchorPtr &in_data_anchor, int64_t &split_dim, vector<ge::Expression> &x_dims) {
-  const auto desc = split_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(desc);
-  int32_t input_idx = desc->GetInputIndexByName("x");
-  GE_ASSERT_TRUE(input_idx != -1);
-  in_data_anchor = split_node->GetInDataAnchor(input_idx);
-  GE_ASSERT_NOTNULL(in_data_anchor);
-  GE_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(in_data_anchor, x_dims));
-  GE_ASSERT_TRUE(!x_dims.empty());
-  vector<int64_t> split_dim_list = {};
-  GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(split_node, split_dim_list, "split_dim", "split_dim"),
-                          "Skip lowering node %s, as: Failed to get split_dim.", split_node->GetNamePtr());
-  GE_ASSERT_TRUE(!split_dim_list.empty());
-  split_dim = split_dim_list[0];
-  GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
-                 "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
-  if (split_dim < 0) {
-    split_dim += static_cast<int64_t>(x_dims.size());
-  }
-  GE_ASSERT_NOTNULL(in_data_anchor);
-  GE_ASSERT_TRUE((split_dim >= 0L) && (!x_dims.empty()) && (x_dims.size() > static_cast<size_t>(split_dim)));
-  return GRAPH_SUCCESS;
-}
-
-graphStatus ComputeSplitSplits(const NodePtr &node, const Expression &x_dim, vector<Expression> &size_splits) {
-  vector<int64_t> num_split_list = {};
-  GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split"),
-                 "Skip lowering node %s, as: Failed to get num_split.", node->GetNamePtr());
-  GE_ASSERT(!num_split_list.empty());
-
-  vector<int64_t> size_splits_list = {};
-  if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
-    GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits"),
-                   "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
-    GE_ASSERT(!size_splits_list.empty());
-    for (size_t i = 0U; i < size_splits_list.size(); ++i) {
-      size_splits.push_back(Symbol(size_splits_list[i]));
-    }
-  } else {
-    GE_ASSERT_TRUE(num_split_list[0] > 0L);
-    size_splits.assign(num_split_list[0], x_dim / Symbol(num_split_list[0]));
-  }
-  return GRAPH_SUCCESS;
-}
-
-bool CheckEndDimHasOne(const NodePtr &node) {
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    std::vector<Expression> output_dims;
-    GE_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, output_dims));
-    if (!output_dims.empty()) {
-      auto index = output_dims.size() - 1;
-      if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
-        GELOGI("output end dim has 1, not lowering.");
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expression> &x_dims,
-                                     int64_t &split_dim, const InDataAnchorPtr &x_anchor) {
-  GELOGI("lowering split node %s as StridedSlices", node->GetName().c_str());
-  vector<Expression> start;
-  vector<Expression> stride;
-  vector<Expression> size_splits;
-  for (size_t i = 0; i < x_dims.size(); ++i) {
-    stride.push_back(Symbol(1));
-    start.push_back(Symbol(0));
-  }
-  if (split_dim < 0) {
-    split_dim += static_cast<int64_t>(x_dims.size());
-  }
-  GE_ASSERT_TRUE(split_dim >= 0L);
-  GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
-
-  if (CheckEndDimHasOne(node)) {
-    return GRAPH_FAILED;
-  }
-  Expression offset = Symbol(0);
-  int32_t index = 0;
-  string not_lowering_reason;
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    start[split_dim] = offset;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
-    if (!not_lowering_reason.empty()) {
-      GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-      loop::StoreExtern(out_anchor);
-      continue;
-    }
-    loop::Store(out_anchor, split_lowering);
-    offset = offset + size_splits[index++];
-  }
-  return GRAPH_SUCCESS;
-}
-
-graphStatus LowerSplitToNormalSplit(const NodePtr &node, std::vector<ge::Expression> &x_dims, int64_t split_dim, const InDataAnchorPtr &x_anchor) {
-  GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
-
-  if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
-      || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
-          && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
-    GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
-           node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
-           loop::StoreSplitOp::kSplitCanFuseMaxOutput);
-    return GRAPH_FAILED;
-  }
-
-  vector<OutDataAnchorPtr> outputs;
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    outputs.emplace_back(out_anchor);
-  }
-
-  string not_lowering_reason;
-  auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
-  if (!not_lowering_reason.empty()) {
-    GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-    loop::StoreExtern(node->GetOutDataAnchor(0));
-  }
-
-  return GRAPH_SUCCESS;
-}
 }  // namespace
 
 
@@ -708,22 +585,118 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+bool CheckEndDimHasOne(const NodePtr &node) {
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    std::vector<Expression> output_dims;
+    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, output_dims));
+    if (!output_dims.empty()) {
+      auto index = output_dims.size() - 1;
+      if (SymbolicUtils::StaticCheckEq(output_dims[index], Symbol(1)) == TriBool::kTrue) {
+        GELOGI("output end dim has 1, not lowering.");
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Expression> &size_splits) {
+  vector<int64_t> num_split_list = {};
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get num_split.", node->GetNamePtr());
+  GE_ASSERT(!num_split_list.empty());
+
+  vector<int64_t> size_splits_list = {};
+  if (node->GetType() == AF_SPLITVD || node->GetType() == AF_SPLITV) {
+    GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS,
+                   "Skip lowering node %s, as: Failed to get size_splits .", node->GetNamePtr());
+    GE_ASSERT(!size_splits_list.empty());
+    for (size_t i = 0; i < size_splits_list.size(); ++i) {
+      size_splits.push_back(Symbol(size_splits_list[i]));
+    }
+  } else {
+    size_splits.assign(num_split_list[0], x_dim / Symbol(num_split_list[0]));
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus LowerSplit(const NodePtr &node) {
   GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
   string not_lowering_reason;
-  int64_t split_dim = 0L;
-  InDataAnchorPtr x_anchor;
+  auto lowering_node_type = node->GetType();
+  auto desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(desc);
+  int32_t input_idx = desc->GetInputIndexByName("x");
+  GE_ASSERT_TRUE(input_idx != -1);
+  const auto x_anchor = node->GetInDataAnchor(input_idx);
+  GE_ASSERT_NOTNULL(x_anchor);
   vector<ge::Expression> x_dims;
-  GE_ASSERT_GRAPH_SUCCESS(ParseSplitNodeAndValidate(node, x_anchor, split_dim, x_dims));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_ASSERT(!x_dims.empty());
+  vector<int64_t> split_dim_list = {};
+  GE_WARN_ASSERT(AutofuseUtils::GetListIntByInputOrAttr(node, split_dim_list, "split_dim", "split_dim") == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get split_dim.", node->GetNamePtr());
+  GE_ASSERT(!split_dim_list.empty());
+  auto split_dim = split_dim_list[0];
+  GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
+                 "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
+
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   if (split_dim < 0) {
     split_dim += static_cast<int64_t>(x_dims.size());
   }
 
   if (!backend_spec->slice_split_spec.split_lowered_to_split) {
-    return LowerSplitToStridedSlices(node, x_dims, split_dim, x_anchor);
+    vector<Expression> start;
+    vector<Expression> stride;
+    vector<Expression> size_splits;
+    GELOGI("lowering split node %s as StridedSlices", node->GetName().c_str());
+    for (size_t i = 0; i < x_dims.size(); ++i) {
+      stride.push_back(Symbol(1));
+      start.push_back(Symbol(0));
+    }
+    if (split_dim < 0) {
+      split_dim += static_cast<int64_t>(x_dims.size());
+    }
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
+
+    if (CheckEndDimHasOne(node)) {
+      return GRAPH_FAILED;
+    }
+    Expression offset = Symbol(0);
+    int32_t index = 0;
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      start[split_dim] = offset;
+      auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+      if (!not_lowering_reason.empty()) {
+        GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+        loop::StoreExtern(out_anchor);
+        continue;
+      }
+      loop::Store(out_anchor, split_lowering);
+      offset = offset + size_splits[index++];
+    }
+  } else {
+    vector<OutDataAnchorPtr> outputs;
+    GELOGI("split node %s do normal split lowering.", node->GetName().c_str());
+    if ((node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanFuseMaxOutput)
+        || ((x_dims.size() != 1U) && (static_cast<uint32_t>(split_dim) == (x_dims.size() - 1))
+            && (CheckEndDimHasOne(node) == true) && (node->GetAllOutDataAnchorsSize() > loop::StoreSplitOp::kSplitCanLowerEndDimMaxOutput))) {
+      GELOGI("Skip lowering node %s(%s), as: split node %s has output size %zu > %zu",
+             node->GetName().c_str(), node->GetType().c_str(), node->GetName().c_str(), node->GetAllOutDataAnchorsSize(),
+             loop::StoreSplitOp::kSplitCanFuseMaxOutput);
+      return GRAPH_FAILED;
+    }
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      outputs.emplace_back(out_anchor);
+    }
+    auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
+    if (!not_lowering_reason.empty()) {
+      GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+      loop::StoreExtern(node->GetOutDataAnchor(0));
+    }
   }
-  return LowerSplitToNormalSplit(node, x_dims, split_dim, x_anchor);
+  return GRAPH_SUCCESS;
 }
 
 graphStatus LowerGather(const NodePtr &node) {

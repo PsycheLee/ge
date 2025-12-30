@@ -445,12 +445,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
     GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
                    "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
                    kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
-  } else if (kernel_box.Type() == ge::loop::FuseType::kSliceSplit) {
-    GE_WARN_ASSERT(!asc_graph->IsAscAxisEmpty(),
-                   "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
-                   kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
   }
-
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   Operator asc_op;
