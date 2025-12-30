@@ -1390,6 +1390,67 @@ TEST_F(TestOptimizerV2, LoadBrcToNddmaAlignLowScoreFunc) {
   EXPECT_EQ(score_func, res);
 }
 
+
+TEST_F(TestOptimizerV2, LoadBrcToNddmaAlignLowScoreFunc_NotContinue) {
+  AscGraph graph("gen_nddma");
+
+  auto s0 = graph.CreateSizeVar(32);
+  auto s1 = graph.CreateSizeVar(64);
+  auto s2 = graph.CreateSizeVar(16);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {Symbol(0), Symbol(128), Symbol(1)};
+  *load0.y.repeats = {Symbol(1), s1, s2};
+  *load0.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  *load0.y.vectorized_strides = {Symbol(0), Symbol(128), Symbol(1)};
+
+  Broadcast brc("brc");
+  brc.x = load0.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc.y.axis = {z0.id, z2.id, z1.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.strides = {s1 * Symbol(128), Symbol(128), One};
+  *brc.y.repeats = {s0, s1, s2};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = brc.y;
+  *store_op.y.axis = {z0.id, z2.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1 * Symbol(128), Symbol(128), One};
+  *store_op.y.repeats = {s0, s1, s2};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+
+  EXPECT_EQ(impl_graphs.size(), 5);
+  EXPECT_EQ(impl_graphs[3].scheduled_graph.GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
+
+  const auto nddma_template = ge::ComGraphMakeUnique<NddmaTemplate>();
+  const auto score_func = nddma_template->GetScoreFunc(graph, impl_graphs[3].scheduled_graph);
+  const auto res = "";
+  EXPECT_EQ(score_func, res);
+}
+
 TEST_F(TestOptimizerV2, LoadBrcToNddmaAlignScoreFunc_Dynamic) {
   const auto dtype = ge::DT_FLOAT16;
   AscGraph graph("gen_nddma");

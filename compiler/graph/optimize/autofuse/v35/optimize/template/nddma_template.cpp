@@ -459,8 +459,13 @@ std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const 
   // 从原图判断节点类型，排除transpose转成nddma的场景
   for (const auto &node : origin_graph.GetAllNodes()) {
     if (!IsValidNode(node)) {
-      GELOGD("Graph [%s]: Not elewise + broadcast graph, assigning default score.",
-             origin_graph.GetName().c_str());
+      GELOGD("Graph [%s]: Not elewise + broadcast graph, assigning default score.", origin_graph.GetName().c_str());
+      return "";
+    }
+    // 判断load连续性，排除部分split场景
+    // 无法排除首轴split / split单输出等连续load场景
+    if (ScheduleUtils::IsLoad(node) && !ScheduleUtils::IsContinuesVecStrides(node)) {
+      GELOGD("Graph [%s]: Not contiguous load in graph, assigning default score.", origin_graph.GetName().c_str());
       return "";
     }
   }
