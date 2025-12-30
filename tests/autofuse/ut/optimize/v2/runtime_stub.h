@@ -15,7 +15,7 @@ namespace ge {
 class RuntimeStubV2 : public RuntimeStub {
  public:
   rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
-    (void)strcpy_s(version, maxLen, "Ascend910_9591");
+    (void)strcpy_s(version, maxLen, "Ascend910_v2");
     return RT_ERROR_NONE;
   }
 };
