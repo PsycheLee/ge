@@ -18,14 +18,12 @@
 │   ├── dog2_1024_683.jpg               // 测试数据,需要按指导获取测试图片,放到data目录下
 
 ├── model
-│   ├── resnet50.om                     // Onnx ResNet-50网络的模型文件,需要按指导获取测试图片,放到model目录下
-
-├── script
-│   ├── transferPic.py                  // 将*.jpg转换为*.bin，同时将图片从1024*683的分辨率缩放为224*224
+│   ├── resnet50.om                     // Onnx ResNet-50网络的模型文件,需要按指导获取atc转换后的om文件,放到model目录下
 
 ├── scripts
 │   ├── build.sh                        // sample编译脚本
 │   ├── run.sh                          // sample运行脚本
+│   ├── transferPic.py                  // 将*.jpg转换为*.bin，同时将图片从1024*683的分辨率缩放为224*224
 
 ├── src
 │   ├── acl.json                        // 系统初始化的配置文件
@@ -37,8 +35,6 @@
 
 ## 环境要求
 
-- 操作系统及架构：CentOS x86系统、CentOS aarch64系统、Euleros x86系统、Euleros aarch64系统
-- 编译器：gcc7及以上
 - 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
 
 ## 实现步骤
@@ -66,7 +62,7 @@
 
         -   --model：原始模型文件路径。
         -   --framework：原始框架类型。0：表示Caffe；1：表示MindSpore；3：表示TensorFlow；5：表示ONNX。
-        -   --soc\_version：昇腾AI处理器的版本。
+        -   --soc\_version：昇腾AI处理器的版本。版本获取可参考[Link](https://hiascend.com/document/redirect/CannCommunityAtc)。
         -   --output\_type：指定输出的数据类型为float32。
         -   --output：生成的resnet50.om文件存放在“样例目录/model“目录下。建议使用命令中的默认设置，否则在编译代码前，您还需要修改sample\_process.cpp中的omModelPath参数值。
 

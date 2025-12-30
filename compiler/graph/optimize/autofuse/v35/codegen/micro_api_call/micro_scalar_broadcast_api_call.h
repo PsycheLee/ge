@@ -16,7 +16,7 @@ namespace codegen {
 class MicroScalarBroadcastApiCall final : public MicroApiCall {
  public:
   explicit MicroScalarBroadcastApiCall(const std::string &api_name) : MicroApiCall(api_name) {}
-  ~MicroScalarBroadcastApiCall() = default;
+  ~MicroScalarBroadcastApiCall() override = default;
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
 };
 }  // namespace codegen

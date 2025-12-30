@@ -38,7 +38,7 @@ const std::vector<std::string> v2_soc_versions{
     "Ascend910_95a2", "Ascend910_9592", "Ascend910_9595", "Ascend910_9596", "Ascend910_9582", "Ascend910_9585",
     "Ascend910_9586", "Ascend910_9583", "Ascend910_9584", "Ascend910_9587", "Ascend910_9588", "Ascend910_9571",
     "Ascend910_9572", "Ascend910_9575", "Ascend910_9576", "Ascend910_9573", "Ascend910_9574", "Ascend910_9577",
-    "Ascend910_9578", "MC62CM12AA"};
+    "Ascend910_9578", "Ascend910_950x", "Ascend910_950y", "MC62CM12AA"};
 
 REG_ASC_IR(VectorFunc)
     .DynamicInput("x", "T")

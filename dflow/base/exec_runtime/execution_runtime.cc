@@ -83,18 +83,6 @@ void ExecutionRuntime::FinalizeExecutionRuntime() {
   GEEVENT("Execution runtime finalized.");
 }
 
-bool ExecutionRuntime::IsMbufAllocatorEnabled() {
-  const int32_t base = 10;
-  const char_t *enable_mbuf_allocator = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ENABLE_MBUF_ALLOCATOR, enable_mbuf_allocator);
-  if ((enable_mbuf_allocator != nullptr) &&
-      (static_cast<int32_t>(std::strtol(enable_mbuf_allocator, nullptr, base)) == 1)) {
-    GELOGD("ENABLE_MBUF_ALLOCATOR=[%s].", enable_mbuf_allocator);
-    return true;
-  }
-  return false;
-}
-
 const std::string &ExecutionRuntime::GetCompileHostResourceType() const {
   static std::string empty_string;
   return empty_string;

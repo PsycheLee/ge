@@ -15,7 +15,7 @@ namespace codegen {
 class MicroStoreApiCall final : public MicroApiCall {
  public:
   explicit MicroStoreApiCall(const std::string &api_name) : MicroApiCall(api_name) {}
-  ~MicroStoreApiCall() = default;
+  ~MicroStoreApiCall() override = default;
   Status Init(const ascir::NodeView &node) override;
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
 

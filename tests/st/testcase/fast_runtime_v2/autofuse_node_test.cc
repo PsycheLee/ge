@@ -132,7 +132,6 @@ TEST_F(AutofuseNodeST, CheckAutofuseSoFromBuffer) {
 }
 
 TEST_F(AutofuseNodeST, CheckAutofuseSoNoBinFilePath) {
- setenv("ENABLE_TILING_CACHE", "0", 1);
  auto graph = ShareGraph::AutoFuseNodeGraph();
  (void)ge::AttrUtils::SetInt(graph, "_all_symbol_num", 8);
  auto fused_graph_node = graph->FindNode("fused_graph");
@@ -164,13 +163,11 @@ TEST_F(AutofuseNodeST, CheckAutofuseSoNoBinFilePath) {
  auto autofuse_ret = LoweringAutofuseNode(fused_graph_node, add_input);
  ASSERT_FALSE(autofuse_ret.result.IsSuccess());
 
- unsetenv("ENABLE_TILING_CACHE");
  graph->DelExtAttr("bin_file_buffer");
 }
 
 TEST_F(AutofuseNodeST, CheckAutofuseSoNoBinFileBuffer) {
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
-  setenv("ENABLE_TILING_CACHE", "0", 1);
   auto graph = BuildAutofuseGraph();
   auto fused_graph_node = graph->FindNode("fused_graph");
   auto op_desc = fused_graph_node->GetOpDesc();
@@ -225,7 +222,6 @@ TEST_F(AutofuseNodeST, CheckAutofuseSoNoBinFileBuffer) {
   auto autofuse_ret = LoweringAutofuseNode(fused_graph_node, add_input);
   ASSERT_FALSE(autofuse_ret.result.IsSuccess());
 
-  unsetenv("ENABLE_TILING_CACHE");
   graph->DelExtAttr("bin_file_buffer");
 }
 }
