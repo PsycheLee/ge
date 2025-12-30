@@ -3,8 +3,8 @@
 LLM-DataDist：大模型分布式集群和数据加速组件，提供了集群KV数据管理能力，以支持全量图和增量图分离部署。
 
 -   支持的形态如下：
-    -   Ascend 910B：针对Ascend 910B，仅支持Atlas 800I A2 推理服务器、Atlas 300I A2 推理卡、A200I A2 Box 异构组件。
-    -   Ascend 910C
+    -   Atlas A2 训练系列产品/Atlas A2 推理系列产品：针对Atlas A2 训练系列产品/Atlas A2 推理系列产品，仅支持Atlas 800I A2 推理服务器、Atlas 300I A2 推理卡、A200I A2 Box 异构组件。
+    -   Atlas A3 训练系列产品/Atlas A3 推理系列产品
 
 -   当前支持Python3.9、Python3.11和Python3.12。安装方法请参考Python官网[https://www.python.org/](https://www.python.org/)。
 -   最大注册50GB的Device内存。注册内存越大，占用的OS内存越多。

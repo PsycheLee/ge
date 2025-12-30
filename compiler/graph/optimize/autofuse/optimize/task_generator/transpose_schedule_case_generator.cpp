@@ -76,7 +76,7 @@ void TransposeFusionCaseGenerator::UpdateAxis(ascir::HintGraph &graph, const ge:
 }
 
 Status TransposeFusionCaseGenerator::TransposeConvertProcess(ascir::HintGraph &graph,
-                                                             const ge::AscNodePtr &transpose_node) {
+                                                             const ge::AscNodePtr &transpose_node) const {
   GE_CHK_STATUS_RET(TransposeNodeInputsAndOutputsCheck(transpose_node), "TransposeNode Check failed");
   UpdateAxis(graph, transpose_node);
 

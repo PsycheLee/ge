@@ -13,6 +13,8 @@
 #include "decompose_large_const_pass.h"
 #include "flatten_concat_pass.h"
 #include "flatten_split_pass.h"
+#include "cascade_reshape_remove_pass.h"
+#include "redundant_slice_remove_pass.h"
 #include "gather_forward_fusion_pass.h"
 #include "pattern_fusion.h"
 
@@ -23,6 +25,8 @@ graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) con
   GE_ASSERT_GRAPH_SUCCESS(FlattenSplitPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(GatherForwardFusionPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(DecomposeLargeConstPass::Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(CascadeReshapeRemovePass().Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(RedundantSliceRemovePass().Run(graph));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

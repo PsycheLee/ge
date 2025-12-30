@@ -18,6 +18,7 @@
 #include "autoschedule/axis_group.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
+#include "graph/attribute_group/attr_group_base.h"
 
 #include "ascir_ops.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"

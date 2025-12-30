@@ -65,7 +65,7 @@ class FlowModelBuilder {
   Status BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
                                  const std::vector<GeTensor> &input_tensors,
                                  const std::map<std::string, std::string> &options,
-                                 const FlowModelPtr &flow_model);
+                                 const FlowModelPtr &flow_model) const;
 
   Status DoBuildGraph(ComputeGraphPtr &compute_graph,
                       const std::map<std::string, std::string> &options,
@@ -84,7 +84,7 @@ class FlowModelBuilder {
                             const DataFlowGraphParam &scope_to_deploy);
   static Status RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param);
   Status BuildFlowSubgraph(ComputeGraphPtr &graph, const std::vector<GeTensor> &input_tensors,
-                           const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
+                           const std::map<std::string, std::string> &options, FlowModelPtr &flow_model) const;
   Status BuildFlowSubgraph(ComputeGraphPtr graph, const std::map<std::string, std::string> &options,
                            FlowModelPtr &flow_model);
   Status BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_graph, const std::map<std::string, std::string> &options,

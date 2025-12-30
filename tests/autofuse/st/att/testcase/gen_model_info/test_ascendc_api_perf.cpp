@@ -6223,15 +6223,17 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   std::vector<att::TensorShapeInfo> output_shapes(1);
   Expr z0t_size = CreateExpr("z0t_size");
   Expr z1t_size = CreateExpr("z1t_size");
-
+  // z0,z1,z2轴均不连续，测试外抛场景
   input_shapes[0].data_type = "float32";
   input_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
-  input_shapes[0].gm_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
-  input_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
+  input_shapes[0].dims = input_shapes[0].repeats;
+  input_shapes[0].gm_strides = {z1t_size * CreateExpr(65 * 2), CreateExpr(65), CreateExpr(1)};
+  input_shapes[0].strides = input_shapes[0].gm_strides;
   output_shapes[0].data_type = "float32";
   output_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
-  output_shapes[0].gm_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
-  output_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
+  output_shapes[0].dims = output_shapes[0].repeats;
+  output_shapes[0].gm_strides = {z1t_size * CreateExpr(65 * 2), CreateExpr(65), CreateExpr(1)};
+  output_shapes[0].strides = output_shapes[0].gm_strides;
   input_shapes[0].data_type_size = 2;
   output_shapes[0].data_type_size = 2;
 
@@ -6255,17 +6257,30 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   EXPECT_FALSE(replace_vars.empty());
   auto iter = replace_vars.find(res);
   EXPECT_TRUE(iter != replace_vars.end());
-  EXPECT_EQ(Str(iter->second),
-            "TenaryOp(z1t_size < z0t_size, (TenaryOp((4 * z0t_size * z1t_size) < 25000, TenaryOp(IsEqual(False, 0), "
-            "((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (4 * z0t_size * z1t_size / "
-            "(((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((512 * z0t_size / "
-            "(((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.0700000002980232 * "
-            "Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (4 * z0t_size * z1t_size / (((15.8959999084473 / "
-            "(block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, "
-            "TenaryOp(IsEqual(False, 0), ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + "
-            "27.0100002288818), ((512 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + "
-            "27.0100002288818)), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + "
-            "27.0100002288818)) * z0t_size))");
+  const std::string is_swap = "z1t_size < z0t_size";
+  const std::string is_small_block = "(4 * z0t_size * z1t_size) < 25000";
+  const std::string always_true = "TenaryOp(IsEqual(False, 0)";
+  const std::string stride1 = "((0.0700000002980232 * Mod(((130 * z1t_size) + -64), 256) * z0t_size)";
+  const std::string perf1 =
+      "(4 * z0t_size * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818";
+  const std::string perf2 =
+      "((512 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818))";
+  const std::string perf3 =
+      "(4 * z0t_size * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))";
+  const std::string perf4 =
+      "((0.0700000002980232 * z1t_size) + (256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + "
+      "27.0100002288818)";
+  const std::string is_small_block2 = "TenaryOp((256 * z1t_size) < 25000";
+  const std::string perf5 =
+      "((512 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
+  const std::string perf6 =
+      "((0.0700000002980232 * z1t_size) + (256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + "
+      "27.0100002288818)) * z0t_size)";
+  const std::string expect_perf = "TenaryOp(" + is_swap + ", (TenaryOp(" + is_small_block + ", " + always_true + ", " +
+                                  stride1 + " + " + perf1 + "), " + perf2 + ", " + stride1 + " + " + perf3 +
+                                  " * z1t_size)" + ", (" + is_small_block2 + ", " + always_true + ", " + perf4 + ", " +
+                                  perf5 + "), " + perf6 + ")";
+  EXPECT_EQ(Str(iter->second), expect_perf);
 }
 
 TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {  
@@ -6276,7 +6291,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
-  input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};  
+  input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
@@ -6284,7 +6299,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
                              ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
-  output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};  
+  output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
   output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),

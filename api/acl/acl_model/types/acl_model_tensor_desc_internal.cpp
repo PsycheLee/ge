@@ -39,20 +39,21 @@ namespace acl {
 }
 
 aclTensorDesc::aclTensorDesc(const aclDataType aclTensorDataType,
-    const std::initializer_list<int64_t> shape, const aclFormat aclTensorFormat): dims(shape)
+    const std::initializer_list<int64_t> shape, const aclFormat aclTensorFormat) :
+    dataType(aclTensorDataType),
+    format(aclTensorFormat),
+    dims(shape)
 {
-    this->dataType = aclTensorDataType;
-    this->format = aclTensorFormat;
     if (acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(false)) { // how to deal with it for model?
         this->storageDims = dims;
     }
 }
 
 aclTensorDesc::aclTensorDesc(const aclDataType aclTensorDataType,
-    const size_t numDims, const int64_t *const aclTensorDims, const aclFormat aclTensorFormat)
+    const size_t numDims, const int64_t *const aclTensorDims, const aclFormat aclTensorFormat) :
+    dataType(aclTensorDataType),
+    format(aclTensorFormat)
 {
-    this->dataType = aclTensorDataType;
-    this->format = aclTensorFormat;
     for (size_t i = 0U; i < numDims; ++i) {
         this->dims.push_back(*(aclTensorDims + i));
     }

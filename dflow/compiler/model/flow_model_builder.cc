@@ -339,7 +339,7 @@ Status FlowModelBuilder::MakeInputTensors(const ComputeGraphPtr &graph,
 
 Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::vector<GeTensor> &input_tensors,
                                            const std::map<std::string, std::string> &options,
-                                           FlowModelPtr &flow_model) {
+                                           FlowModelPtr &flow_model) const {
   GELOGD("Begin to build flow subgraph[%s].", graph->GetName().c_str());
   // use subgraph options
   GetThreadLocalContext().SetGraphOption(options);
@@ -680,7 +680,7 @@ Status FlowModelBuilder::RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model,
 Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
                                                  const std::vector<GeTensor> &input_tensors,
                                                  const std::map<std::string, std::string> &options,
-                                                 const FlowModelPtr &flow_model) {
+                                                 const FlowModelPtr &flow_model) const {
   GE_CHK_STATUS_RET(BuildGraph(root_graph, input_tensors, options, false, flow_model), "Failed to build graph[%s].",
                     root_graph->GetName().c_str());
   return BuildModelEschedPriority(flow_model);

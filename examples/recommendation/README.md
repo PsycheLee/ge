@@ -35,7 +35,7 @@
 
 1. 配置环境变量。
    ```bash
-   source ${install_path}/bin/set_env.sh
+   source ${install_path}/set_env.sh
    ```
 2. 执行如下命令，创建data目录，并[下载](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/community/ge/DCN_v2.pb)模型pb文件，放入data目录。
    ```shell

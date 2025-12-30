@@ -40,30 +40,15 @@ else()
         COMMAND python3 ${tiling_script} ${tiling_data_def_path} ${tiling_gen_file}
         DEPENDS ${tiling_script} ${tiling_data_def_path})
     set(INCLUDE_PATHS
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/api/include/
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/impl
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/impl/basic_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/impl/simt_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/impl/micro_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/include
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/include/basic_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/include/simit_api
-        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/include/micro_api
+        -I${TOP_DIR}/asc/asc-devkit/
+        -I${TOP_DIR}/asc/asc-devkit/include/
+        -I${TOP_DIR}/asc/asc-devkit/impl
+        -I${TOP_DIR}/asc/asc-devkit/impl/basic_api
+        -I${TOP_DIR}/asc/asc-devkit/impl/simt_api
+        -I${TOP_DIR}/asc/asc-devkit/impl/micro_api
+        -I${TOP_DIR}/asc/asc-devkit/include/basic_api
+        -I${TOP_DIR}/asc/asc-devkit/include/simit_api
+        -I${TOP_DIR}/asc/asc-devkit/include/micro_api
         -I${TILING_GEN_DIR}
     )
 endif()

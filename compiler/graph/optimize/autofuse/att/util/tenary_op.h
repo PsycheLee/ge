@@ -29,7 +29,7 @@ enum class CondType : int32_t {
 
 class IfCase {
  public:
-  explicit IfCase(const Expr &exp) : expr_(exp), condtype_(CondType::K_EQ) {}
+  explicit IfCase(const Expr &exp) : expr_(exp) {}
   IfCase(const CondType &type_cond, const Expr &left_cond,
         const Expr &right_cond, std::shared_ptr<IfCase> &&if_case_a,
         std::shared_ptr<IfCase> &&if_case_b) : cond_type_(type_cond), cond_left_(left_cond),
@@ -46,7 +46,6 @@ class IfCase {
   Expr cond_left_;
   Expr cond_right_;
   Expr expr_;
-  CondType condtype_{};
   std::shared_ptr<IfCase> choice_a_;
   std::shared_ptr<IfCase> choice_b_;
 };
