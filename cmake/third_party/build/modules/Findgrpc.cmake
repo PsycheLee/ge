@@ -13,7 +13,7 @@ if (TARGET grpc_build)
 endif()
 
 include(ExternalProject)
-
+message( "1111111111111111111111111111111111111111")
 set(GRPC_CONFIG "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/lib/cmake/grpc/gRPCConfig.cmake") # 编译后的GRPC路径
 
 if(EXISTS ${GRPC_CONFIG})
@@ -21,12 +21,16 @@ if(EXISTS ${GRPC_CONFIG})
   set(protobuf_grpc_FOUND true)
 else()
   message(STATUS "[grpc] ${GRPC_CONFIG} not found.")
+  message( "1111111111111111111111111111111111111111000")
   set(protobuf_grpc_FOUND false)
+  message( "11111111111111111111111111111111111111112222")
 endif()
 
 if(protobuf_grpc_FOUND)
+message( "1111111111111111111111111111111111111111333")
     message(STATUS "[grpc] protobuf_grpc found, skip compiling..")
 else()
+message( "1111111111111111111111111111111111111111444")
     message(STATUS "[grpc] protobuf_grpc not found, finding binary file..")
 
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/grpc-1.60.0.tar.gz")
