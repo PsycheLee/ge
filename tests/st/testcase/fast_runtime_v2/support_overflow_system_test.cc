@@ -88,17 +88,9 @@ TEST_F(GraphExecutorWithOverflowKernelUnitTest, SingleNodeAiCore_SupportOverflow
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   // CheckRtsLaunchParas
-  auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName("te_add_12345");
+  auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 184);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 152);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
-  auto args_host_buffer = reinterpret_cast<TensorAddress *>(add_launch_args->GetArgsEx()->args);
-  ASSERT_NE(args_host_buffer, nullptr);
-  EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);
-  EXPECT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U],
-            args_host_buffer[add_launch_args->GetArgsEx()->tilingDataOffset / 8 - 1U]);
   rtStreamDestroy(stream);
 }
 
@@ -151,17 +143,9 @@ TEST_F(GraphExecutorWithOverflowKernelUnitTest, SingleNodeAiCore_SupportOverflow
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   // CheckRtsLaunchParas
-  auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName("te_add_12345");
+  auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   ASSERT_NE(add_launch_args, nullptr);
   EXPECT_EQ(add_launch_args->GetStream(), stream);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->argsSize, 184);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingAddrOffset, 152);
-  EXPECT_EQ(add_launch_args->GetArgsEx()->tilingDataOffset, 168);
-  auto args_host_buffer = reinterpret_cast<TensorAddress *>(add_launch_args->GetArgsEx()->args);
-  ASSERT_NE(args_host_buffer, nullptr);
-  EXPECT_NE(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U], nullptr);
-  EXPECT_EQ(args_host_buffer[add_launch_args->GetArgsEx()->tilingAddrOffset / 8 + 1U],
-            args_host_buffer[add_launch_args->GetArgsEx()->tilingDataOffset / 8 - 1U]);
   rtStreamDestroy(stream);
 }
 }

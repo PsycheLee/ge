@@ -96,6 +96,10 @@ struct GeFakeLaunchArgs {
     return args_addr_;
   }
 
+  void *GetArgBase() const {
+    return args_;
+  }
+
   void SetArgsAddr(void *addr) {
     args_addr_ = addr;
   }
@@ -106,6 +110,7 @@ struct GeFakeLaunchArgs {
 
  private:
   const void *handle_;
+  void *args_;
   uint64_t devFunc_;
   uint32_t blockDim_;
   rtArgsEx_t *args_ex_;
