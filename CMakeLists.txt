@@ -18,7 +18,7 @@ set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
 if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
     set(ENABLE_OPEN_SRC True)
-    set(ENABLE_GE_UT ON)
+    set(ENABLE_GE_UT ON) 
     set(ENABLE_GE_ST ON)
     set(ENABLE_TEST True)
     # Read the file into a list of lines
