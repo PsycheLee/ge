@@ -1001,7 +1001,6 @@ TEST_F(OptimizerStV2, NddmaCaseLargeTailBrcScoreFunc) {
   store_op.y.dtype = ge::DT_FLOAT;
   *store_op.y.strides = {s1, ge::ops::One};
   *store_op.y.repeats = {s0, s1};
-  store_op.attr.api.compute_type = ComputeType::kComputeStore;
 
   Output output_op("output");
   output_op.x = store_op.y;

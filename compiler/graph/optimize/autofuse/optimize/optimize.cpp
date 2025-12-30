@@ -281,9 +281,9 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
 
 void RegisterScoreFuncInScheduleGroup([[maybe_unused]] const autoschedule::AutoScheduleOutput &schedule_output,
                                       [[maybe_unused]] ScheduleGroup &schedule_group,
-                                      const bool should_skip_registry = true) {
+                                      const bool should_skip_registry = false) {
   if (should_skip_registry) {
-    GELOGD("Skip register score func of schedule task [%s].",
+    GELOGD("Skip register score func of transpose schedule task [%s].",
            schedule_output.scheduled_graph.GetName().c_str());
     return;
   }
@@ -772,8 +772,7 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
-    bool skip_template_score_func_registry = schedule_task.grouped_graphs.size() > 1UL && scheduled_results_cur.size() > 1UL;
-    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
+    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, schedule_task.skip_score_func_registry);
   }
   for (auto &res : scheduled_results_cur) {
     res.schedule_groups.emplace_back(schedule_group);

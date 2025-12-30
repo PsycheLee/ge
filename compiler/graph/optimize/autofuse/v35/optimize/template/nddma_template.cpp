@@ -463,13 +463,6 @@ std::string NddmaTemplate::GetScoreFunc(const ge::AscGraph &origin_graph, const 
              origin_graph.GetName().c_str());
       return "";
     }
-    // 判断load连续性，排除部分split场景
-    // 无法排除首轴split / split单输出等连续load场景
-    if(ScheduleUtils::IsLoad(node) && !ScheduleUtils::IsContinuesVecStrides(node)){
-      GELOGD("Graph [%s]: Not elewise + broadcast graph, assigning default score.",
-             origin_graph.GetName().c_str());
-      return "";
-    }
   }
 
   for (const auto &node : nddma_graph.GetAllNodes()) {
