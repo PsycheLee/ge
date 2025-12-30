@@ -485,7 +485,7 @@ inline bool IsNextCubeNode(const NodePtr &node) {
     GE_ASSERT_NOTNULL(peer_in_anchor);
     const auto peer_in_node = peer_in_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(peer_in_node);
-    if (BackendUtils::IsCubeNodeType(peer_in_node)) {
+    if (AutofuseUtils::IsCubeNodeType(peer_in_node)) {
       return true;
     }
   }
@@ -493,7 +493,7 @@ inline bool IsNextCubeNode(const NodePtr &node) {
 }
 
 inline bool IsCubeRelatedAscNode(const NodePtr &node) {
-  if (BackendUtils::IsCubeNodeType(node)) {
+  if (AutofuseUtils::IsCubeNodeType(node)) {
     return true;
   }
   if ((node->GetType() == kLoadType) && IsNextCubeNode(node)) {

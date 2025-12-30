@@ -1610,7 +1610,7 @@ static TilingOption tiling_option_default{};
  }
  
  ge::Status TilingCodeGenImpl::GenOpLog(const std::string &indent, const std::string &log) {
-   if (is_uniq_group_) {
+   if (is_uniq_group_ && !config_.is_cube) {
      tiling_func_.AddLine(indent + "OP_LOGE(OP_NAME, \"" + log + "\");");
    } else {
      tiling_func_.AddLine(indent + "OP_LOGW(OP_NAME, \"" + log + "\");");
@@ -2731,7 +2731,7 @@ ge::Status TilingCodeGenImpl::ValidateSingleResultAndGroup() {
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-    int32_t log_level = is_uniq_group_ ? DLOG_ERROR : DLOG_INFO;
+    int32_t log_level = (is_uniq_group_ && !config_.is_cube) ? DLOG_ERROR : DLOG_INFO;
     tiling_func_.AddLine(
         GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), log_level));
   }

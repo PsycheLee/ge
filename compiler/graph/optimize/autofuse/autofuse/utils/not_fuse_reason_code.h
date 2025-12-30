@@ -54,7 +54,12 @@ enum class NotFuseReason : uint32_t {
   kElementwiseOnlyOneInDataAnchorButOtherInputIsScalar,
   kSplitCanNotFuseSplitHorizontal,
   kSplitCanNotFuseReduction,
-  kSplitCanNotFuseHorizontal
+  kSplitCanNotFuseHorizontal,
+  kCubeCanNotFuseForward,
+  kCubeCanNotFuseWithViewElementwise,
+  kCubeCanNotFuseWithUnsupportedType,
+  kCubeCanNotFuseWithNotComputeNode,
+  kCubeCanNotFuseInThisChip
 };
 
 inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
@@ -141,6 +146,16 @@ inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
       return "NF1040";
     case NotFuseReason::kGatherNextNodeIsConcatAndInputHasViewOp:
       return "NF1041";
+    case NotFuseReason::kCubeCanNotFuseForward:
+      return "NF1042";
+    case NotFuseReason::kCubeCanNotFuseWithViewElementwise:
+      return "NF1043";
+    case NotFuseReason::kCubeCanNotFuseWithUnsupportedType:
+      return "NF1044";
+    case NotFuseReason::kCubeCanNotFuseWithNotComputeNode:
+      return "NF1045";
+    case NotFuseReason::kCubeCanNotFuseInThisChip:
+      return "NF1046";
   }
   return "NF9999";  // unknown
 }
