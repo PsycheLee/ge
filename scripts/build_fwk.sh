@@ -429,16 +429,20 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       unset PYDFLOW_SRC_PATH
       unset PYDFLOW_TEST_PATH
       unset PYDFLOW_BUILD_PATH
-
-      echo "---------------- Dflow Udf UT Run Start ----------------"
-      cp -rf ${BUILD_PATH}/tests/dflow/udf/ut/testcase/built_in/ut_built_in_flow_func ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/dflow/udf/ut/testcase/udf_executor/ut_flow_func_executor ${OUTPUT_PATH}
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_built_in_flow_func --gtest_output=xml:${report_dir}/ut/ut_built_in_flow_func.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_func_executor --gtest_output=xml:${report_dir}/ut/ut_flow_func_executor.xml" && ${RUN_TEST_CASE}
-      if [[ "$?" -ne 0 ]]; then
-        echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
-        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
-        exit 1
+      LOCAL_ARCH=$(uname -m)
+      if [[ "${LOCAL_ARCH}" = "x86_64" ]]; then
+        echo "---------------- Dflow Udf UT Run Start ----------------"
+        cp -rf ${BUILD_PATH}/tests/dflow/udf/ut/testcase/built_in/ut_built_in_flow_func ${OUTPUT_PATH}
+        cp -rf ${BUILD_PATH}/tests/dflow/udf/ut/testcase/udf_executor/ut_flow_func_executor ${OUTPUT_PATH}
+        RUN_TEST_CASE="${OUTPUT_PATH}/ut_built_in_flow_func --gtest_output=xml:${report_dir}/ut/ut_built_in_flow_func.xml" && ${RUN_TEST_CASE} &&
+        RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_func_executor --gtest_output=xml:${report_dir}/ut/ut_flow_func_executor.xml" && ${RUN_TEST_CASE}
+        if [[ "$?" -ne 0 ]]; then
+          echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
+          echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+          exit 1
+        fi
+      else
+        echo "!!! mockcpp is not supported on LOCAL_ARCH=${LOCAL_ARCH}, Dflow udf ut will not be run !!!"
       fi
     fi
 
@@ -589,15 +593,20 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       unset PYDFLOW_TEST_PATH
       unset PYDFLOW_BUILD_PATH
 
-      echo "---------------- Dflow Udf ST Run Start ----------------"
-      cp -rf ${BUILD_PATH}/tests/dflow/udf/st/testcase/built_in/st_built_in_flow_func ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/dflow/udf/st/testcase/udf_executor/st_flow_func_executor ${OUTPUT_PATH}
-      RUN_TEST_CASE="${OUTPUT_PATH}/st_built_in_flow_func --gtest_output=xml:${report_dir}/st/st_built_in_flow_func.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${OUTPUT_PATH}/st_flow_func_executor --gtest_output=xml:${report_dir}/st/st_flow_func_executor.xml" && ${RUN_TEST_CASE}
-      if [[ "$?" -ne 0 ]]; then
-        echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
-        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
-        exit 1
+      LOCAL_ARCH=$(uname -m)
+      if [[ "${LOCAL_ARCH}" = "x86_64" ]]; then
+        echo "---------------- Dflow Udf ST Run Start ----------------"
+        cp -rf ${BUILD_PATH}/tests/dflow/udf/st/testcase/built_in/st_built_in_flow_func ${OUTPUT_PATH}
+        cp -rf ${BUILD_PATH}/tests/dflow/udf/st/testcase/udf_executor/st_flow_func_executor ${OUTPUT_PATH}
+        RUN_TEST_CASE="${OUTPUT_PATH}/st_built_in_flow_func --gtest_output=xml:${report_dir}/st/st_built_in_flow_func.xml" && ${RUN_TEST_CASE} &&
+        RUN_TEST_CASE="${OUTPUT_PATH}/st_flow_func_executor --gtest_output=xml:${report_dir}/st/st_flow_func_executor.xml" && ${RUN_TEST_CASE}
+        if [[ "$?" -ne 0 ]]; then
+          echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
+          echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
+          exit 1
+        fi
+      else
+        echo "!!! mockcpp is not supported on LOCAL_ARCH=${LOCAL_ARCH}, Dflow udf st will not be run !!!"
       fi
     fi
 
