@@ -22,9 +22,6 @@ class FusionCaseGenerator {
   virtual ~FusionCaseGenerator() = default;
   virtual Status Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
                           std::vector<std::string> &score_functions) = 0;
-  virtual bool ShouldSkipScoreFunc() const {
-    return false;
-  }
   virtual Status GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                const OptimizerOptions &options) {
     (void)options;
@@ -35,7 +32,7 @@ class FusionCaseGenerator {
     for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
       const auto &graph = optimize_graphs[i];
       ScheduleTask task{graph, {}, score_funcs[i]};
-      task.skip_score_func_registry = ShouldSkipScoreFunc();
+      task.is_transpose_task = IsTransposeTask();
       GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
                         "Failed to partition graph");
       tasks.emplace_back(std::move(task));
@@ -51,6 +48,10 @@ class FusionCaseGenerator {
         "Failed to partition graph [%s].", impl_graph.GetName().c_str());
     tasks.emplace_back(std::move(new_schedule_task));
     return ge::SUCCESS;
+  }
+
+  virtual bool IsTransposeTask() const {
+    return false;
   }
 };
 }  // namespace optimize

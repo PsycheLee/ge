@@ -281,18 +281,19 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
 
 void RegisterScoreFuncInScheduleGroup([[maybe_unused]] const autoschedule::AutoScheduleOutput &schedule_output,
                                       [[maybe_unused]] ScheduleGroup &schedule_group,
-                                      const bool should_skip_registry = false) {
-  if (should_skip_registry) {
-    GELOGD("Skip register score func of transpose schedule task [%s].",
-           schedule_output.scheduled_graph.GetName().c_str());
+                                      const bool should_skip_registry = true) {
+  if (schedule_output.score_func.empty()) {
     return;
   }
 
-  if (!schedule_output.score_func.empty()) {
-    schedule_group.graph_name_to_score_funcs[schedule_output.scheduled_graph.GetName()] = schedule_output.score_func;
-    GELOGD("The score func of template [%s] is [%s].", schedule_output.scheduled_graph.GetName().c_str(),
-           schedule_output.score_func.c_str());
+  if (should_skip_registry) {
+    GELOGD("Not a valid case, skip register template score func of graph [%s].", schedule_output.scheduled_graph.GetName().c_str());
+    return;
   }
+
+  schedule_group.graph_name_to_score_funcs[schedule_output.scheduled_graph.GetName()] = schedule_output.score_func;
+  GELOGD("The score func of template [%s] is [%s].", schedule_output.scheduled_graph.GetName().c_str(),
+         schedule_output.score_func.c_str());
 }
 
 ge::Status CopyAndReNameImplGraphs(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
@@ -772,7 +773,11 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
-    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, schedule_task.skip_score_func_registry);
+    // 目前仅对elewise+brc/单group/单result开放nddma模板打分
+    // transpose有场景触发转为Load/Store
+    bool skip_template_score_func_registry = schedule_task.grouped_graphs.size() > 1UL ||
+                                             scheduled_results_cur.size() > 1UL || schedule_task.is_transpose_task;
+    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
   }
   for (auto &res : scheduled_results_cur) {
     res.schedule_groups.emplace_back(schedule_group);
