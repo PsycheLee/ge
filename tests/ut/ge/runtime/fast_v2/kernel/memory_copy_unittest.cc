@@ -241,72 +241,72 @@ TEST_F(MemCopyKernelTest, CopyH2D_Zero_Input) {
   context_holder.FreeAll();
 }
 
-// TEST_F(MemCopyKernelTest, MakeSureTensorAtHost) {
-//   auto run_context = BuildKernelRunContext(4, 1);
-//   auto context = run_context.GetContext<KernelContext>();
-//   auto device_data = std::vector<int8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-//   run_context.value_holder[0].Set(reinterpret_cast<void *>(0x11), nullptr);  // stream
+TEST_F(MemCopyKernelTest, MakeSureTensorAtHost) {
+  auto run_context = BuildKernelRunContext(4, 1);
+  auto context = run_context.GetContext<KernelContext>();
+  auto device_data = std::vector<int8_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+  run_context.value_holder[0].Set(reinterpret_cast<void *>(0x11), nullptr);  // stream
 
-//   gert::memory::HostMemAllocator host_mem_allocator;
-//   memory::HostGertMemAllocator host_gert_mem_allocator(&host_mem_allocator);
-//   run_context.value_holder[1].Set((void *)(&host_gert_mem_allocator), nullptr);
+  gert::memory::HostMemAllocator host_mem_allocator;
+  memory::HostGertMemAllocator host_gert_mem_allocator(&host_mem_allocator);
+  run_context.value_holder[1].Set((void *)(&host_gert_mem_allocator), nullptr);
 
-//   GertTensorData tensor_data = {(uint8_t *)device_data.data(), 0U, kTensorPlacementEnd, -1};
+  GertTensorData tensor_data = {(uint8_t *)device_data.data(), 0U, kTensorPlacementEnd, -1};
 
-//   run_context.value_holder[2].Set((void *)(&tensor_data), nullptr);
-//   run_context.value_holder[3].Set((void *)device_data.size(), nullptr);
+  run_context.value_holder[2].Set((void *)(&tensor_data), nullptr);
+  run_context.value_holder[3].Set((void *)device_data.size(), nullptr);
 
-//   auto makeSureTensorAtHost = registry.FindKernelFuncs("MakeSureTensorAtHost");
+  auto makeSureTensorAtHost = registry.FindKernelFuncs("MakeSureTensorAtHost");
 
-//   ASSERT_EQ(makeSureTensorAtHost->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(makeSureTensorAtHost->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
 
-//   tensor_data.SetPlacement(kTensorPlacementEnd);
-//   ASSERT_EQ(makeSureTensorAtHost->run_func(run_context), ge::GRAPH_FAILED);
+  tensor_data.SetPlacement(kTensorPlacementEnd);
+  ASSERT_EQ(makeSureTensorAtHost->run_func(run_context), ge::GRAPH_FAILED);
 
-//   tensor_data.SetPlacement(kOnDeviceHbm);
-//   ASSERT_EQ(makeSureTensorAtHost->run_func(run_context), ge::GRAPH_SUCCESS);
+  tensor_data.SetPlacement(kOnDeviceHbm);
+  ASSERT_EQ(makeSureTensorAtHost->run_func(run_context), ge::GRAPH_SUCCESS);
 
-//   tensor_data.SetPlacement(kOnHost);
-//   ASSERT_EQ(makeSureTensorAtHost->run_func(run_context), ge::GRAPH_SUCCESS);
+  tensor_data.SetPlacement(kOnHost);
+  ASSERT_EQ(makeSureTensorAtHost->run_func(run_context), ge::GRAPH_SUCCESS);
 
-//   auto host_data = context->GetOutputPointer<GertTensorData>(0);
-//   ASSERT_NE(host_data, nullptr);
-//   ASSERT_NE(host_data->GetAddr(), nullptr);
-//   ASSERT_EQ(memcmp(host_data->GetAddr(), device_data.data(), device_data.size() * sizeof(uint8_t)), 0);
-//   EXPECT_EQ(tensor_data.GetPlacement(), kOnHost);
-//   ASSERT_EQ(host_data->Free(), ge::GRAPH_SUCCESS);
-//   run_context.FreeValue(4);
-// }
-// TEST_F(MemCopyKernelTest, MakeSureTensorAtHost_ZeroSizeSkipMemcpy) {
-//   auto input_tensor_holder = TensorFaker().Placement(kOnDeviceHbm).Shape({}).Build();
-//   auto input_tensor = input_tensor_holder.GetTensor();
-//   input_tensor->MutableOriginShape().AppendDim(0U);
-//   input_tensor->MutableStorageShape().AppendDim(0U);
-//   input_tensor->SetSize(0U);
-//   input_tensor->MutableTensorData().SetAddr((void *)0x01, nullptr);
-//   rtStream_t stream = (void *)1;
-//   size_t input_tensor_size = 0;
+  auto host_data = context->GetOutputPointer<GertTensorData>(0);
+  ASSERT_NE(host_data, nullptr);
+  ASSERT_NE(host_data->GetAddr(), nullptr);
+  ASSERT_EQ(memcmp(host_data->GetAddr(), device_data.data(), device_data.size() * sizeof(uint8_t)), 0);
+  EXPECT_EQ(tensor_data.GetPlacement(), kOnHost);
+  ASSERT_EQ(host_data->Free(), ge::GRAPH_SUCCESS);
+  run_context.FreeValue(4);
+}
+TEST_F(MemCopyKernelTest, MakeSureTensorAtHost_ZeroSizeSkipMemcpy) {
+  auto input_tensor_holder = TensorFaker().Placement(kOnDeviceHbm).Shape({}).Build();
+  auto input_tensor = input_tensor_holder.GetTensor();
+  input_tensor->MutableOriginShape().AppendDim(0U);
+  input_tensor->MutableStorageShape().AppendDim(0U);
+  input_tensor->SetSize(0U);
+  input_tensor->MutableTensorData().SetAddr((void *)0x01, nullptr);
+  rtStream_t stream = (void *)1;
+  size_t input_tensor_size = 0;
 
-//   gert::memory::HostMemAllocator host_mem_allocator;
-//   memory::HostGertMemAllocator host_gert_mem_allocator(&host_mem_allocator);
+  gert::memory::HostMemAllocator host_mem_allocator;
+  memory::HostGertMemAllocator host_gert_mem_allocator(&host_mem_allocator);
 
-//   GertTensorData tensor_data;
-//   GertTensorData input_tensor_data;
-//   TensorUtils::RefTdToGtd(input_tensor_holder.GetTensor()->GetTensorData(), -1, input_tensor_data);
-//   auto context_holder = KernelRunContextFaker()
-//                             .KernelIONum(4, 1)
-//                             .Inputs({stream, &host_gert_mem_allocator, &input_tensor_data, (void *)input_tensor_size})
-//                             .Outputs({&tensor_data})
-//                             .Build();
-//   auto run_context = context_holder.GetContext<KernelContext>();
+  GertTensorData tensor_data;
+  GertTensorData input_tensor_data;
+  TensorUtils::RefTdToGtd(input_tensor_holder.GetTensor()->GetTensorData(), -1, input_tensor_data);
+  auto context_holder = KernelRunContextFaker()
+                            .KernelIONum(4, 1)
+                            .Inputs({stream, &host_gert_mem_allocator, &input_tensor_data, (void *)input_tensor_size})
+                            .Outputs({&tensor_data})
+                            .Build();
+  auto run_context = context_holder.GetContext<KernelContext>();
 
-//   auto kernel_func = gert::KernelRegistry::GetInstance().FindKernelFuncs("MakeSureTensorAtHost")->run_func;
-//   ASSERT_NE(kernel_func, nullptr);
-//   ASSERT_EQ(kernel_func(run_context), ge::GRAPH_SUCCESS);
-//   ASSERT_EQ(tensor_data.GetSize(), 0);
-//   ASSERT_EQ(tensor_data.GetPlacement(), kOnHost);
-//   ASSERT_EQ(tensor_data.GetStreamId(), 0);
-// }
+  auto kernel_func = gert::KernelRegistry::GetInstance().FindKernelFuncs("MakeSureTensorAtHost")->run_func;
+  ASSERT_NE(kernel_func, nullptr);
+  ASSERT_EQ(kernel_func(run_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(tensor_data.GetSize(), 0);
+  ASSERT_EQ(tensor_data.GetPlacement(), kOnHost);
+  ASSERT_EQ(tensor_data.GetStreamId(), 0);
+}
 
 TEST_F(MemCopyKernelTest, MakeSureTensorAtDevice) {
   auto tensor_holder1 = TensorFaker().Placement(kOnHost).Shape({10, 20}).Build();
@@ -649,34 +649,34 @@ void ConstructStringTensor(Tensor *input) {
   return;
 }
 
-// TEST_F(MemCopyKernelTest, CalcStringTensorSize_FromDevice) {
-//   // 内存中包含\0，len不包含\0，所以计算内存长度需要额外+1
-//   const size_t tensor_size = 2 * 64 * (16 + 64 + 1);
-//   auto mem_block = single_stream_l2_allocator_.Malloc(tensor_size);
+TEST_F(MemCopyKernelTest, CalcStringTensorSize_FromDevice) {
+  // 内存中包含\0，len不包含\0，所以计算内存长度需要额外+1
+  const size_t tensor_size = 2 * 64 * (16 + 64 + 1);
+  auto mem_block = single_stream_l2_allocator_.Malloc(tensor_size);
 
-//   auto i0 = FakeValue<Tensor>(Tensor{
-//       {{64, 2}, {64, 2}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_STRING, mem_block->GetAddr()});
-//   GertTensorData tensor_data = {tensor_size, kOnDeviceHbm, single_stream_l2_allocator_.GetStreamId(), mem_block};
-//   auto shape = i0.holder.get()->GetShape();
-//   auto data_type = ge::DT_STRING;
-//   ConstructStringTensor(i0.holder.get());
-//   rtStream_t stream = (void *)1;
+  auto i0 = FakeValue<Tensor>(Tensor{
+      {{64, 2}, {64, 2}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_STRING, mem_block->GetAddr()});
+  GertTensorData tensor_data = {tensor_size, kOnDeviceHbm, single_stream_l2_allocator_.GetStreamId(), mem_block};
+  auto shape = i0.holder.get()->GetShape();
+  auto data_type = ge::DT_STRING;
+  ConstructStringTensor(i0.holder.get());
+  rtStream_t stream = (void *)1;
 
-//   auto run_context = BuildKernelRunContext(4, 1);
-//   run_context.value_holder[0].Set(reinterpret_cast<void *>(data_type), nullptr);
-//   run_context.value_holder[1].Set(&shape, nullptr);
-//   run_context.value_holder[2].Set(&tensor_data, nullptr);
-//   run_context.value_holder[3].Set(stream, nullptr);
+  auto run_context = BuildKernelRunContext(4, 1);
+  run_context.value_holder[0].Set(reinterpret_cast<void *>(data_type), nullptr);
+  run_context.value_holder[1].Set(&shape, nullptr);
+  run_context.value_holder[2].Set(&tensor_data, nullptr);
+  run_context.value_holder[3].Set(stream, nullptr);
 
-//   auto funcs = KernelRegistry::GetInstance().FindKernelFuncs("CalcStringTensorSize");
-//   ASSERT_NE(funcs, nullptr);
-//   ASSERT_NE(funcs->outputs_creator, nullptr);
-//   ASSERT_NE(funcs->run_func, nullptr);
+  auto funcs = KernelRegistry::GetInstance().FindKernelFuncs("CalcStringTensorSize");
+  ASSERT_NE(funcs, nullptr);
+  ASSERT_NE(funcs->outputs_creator, nullptr);
+  ASSERT_NE(funcs->run_func, nullptr);
 
-//   EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
-//   auto return_size = run_context.value_holder[4].GetValue<uint64_t>();
-//   ASSERT_EQ(return_size, tensor_size);
-// }
+  EXPECT_EQ(funcs->run_func(run_context), ge::GRAPH_SUCCESS);
+  auto return_size = run_context.value_holder[4].GetValue<uint64_t>();
+  ASSERT_EQ(return_size, tensor_size);
+}
 
 TEST_F(MemCopyKernelTest, CalcStringTensorSize_FromHost) {
   // 内存中包含\0，len不包含\0，所以计算内存长度需要额外+1

@@ -137,9 +137,42 @@ TEST_F(NetworkLstmpST, Lstmp_LaunchArgCorrect) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 
   // CheckRtsLaunchParas
-  auto dynmic_automic_launch_args = runtime_stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
+  auto dynmic_automic_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(DynamicAtomicStubName);// 不需要修改么？
   ASSERT_NE(dynmic_automic_launch_args, nullptr);
   ASSERT_EQ(dynmic_automic_launch_args->GetStream(), stream);
+  ASSERT_EQ(dynmic_automic_launch_args->GetArgsEx()->argsSize, 88);
+  ASSERT_EQ(dynmic_automic_launch_args->GetArgsEx()->tilingAddrOffset, 8);
+  ASSERT_EQ(dynmic_automic_launch_args->GetArgsEx()->tilingDataOffset, 32);
+  auto automic_tiling = dynmic_automic_launch_args->GetArgsTilingData<DynamicAtomicAddrCleanParam>();
+  ASSERT_EQ(automic_tiling->need_core_num_input_scalar, 8);
+
+  auto transdata_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(TransDataStubName);
+  ASSERT_NE(transdata_launch_args, nullptr);
+  ASSERT_EQ(transdata_launch_args->GetStream(), stream);
+  ASSERT_EQ(transdata_launch_args->GetArgsEx()->argsSize, 352);
+  ASSERT_EQ(transdata_launch_args->GetArgsEx()->tilingAddrOffset, 24);
+  ASSERT_EQ(transdata_launch_args->GetArgsEx()->tilingDataOffset, 32);
+  auto transdata_tiling = transdata_launch_args->GetArgsTilingData<kernel::transdata::TransDataMode1010Param>();
+  ASSERT_EQ(transdata_tiling->tiling_mode, 1010);
+
+  auto transdata13_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(TransData13StubName);
+  ASSERT_NE(transdata13_launch_args, nullptr);
+  ASSERT_EQ(transdata13_launch_args->GetStream(), stream);
+  ASSERT_EQ(transdata13_launch_args->GetArgsEx()->argsSize, 408);
+  ASSERT_EQ(transdata13_launch_args->GetArgsEx()->tilingAddrOffset, 24);
+  ASSERT_EQ(transdata13_launch_args->GetArgsEx()->tilingDataOffset, 32);
+  auto transdata13_tiling = transdata_launch_args->GetArgsTilingData<kernel::transdata::TransDataMode1010Param>();
+  ASSERT_EQ(transdata13_tiling->tiling_mode, 1010);
+
+  auto dynamic_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(DynamicRnnv3StubName);
+  ASSERT_NE(dynamic_launch_args, nullptr);
+  EXPECT_EQ(dynamic_launch_args->GetStream(), stream);
+  EXPECT_EQ(dynamic_launch_args->GetArgsEx()->argsSize, 268);
+  EXPECT_EQ(dynamic_launch_args->GetArgsEx()->tilingAddrOffset, 240);
+  EXPECT_EQ(dynamic_launch_args->GetArgsEx()->tilingDataOffset, 248);
+
+  auto dynamic_tiling = dynamic_launch_args->GetArgsTilingData<DynamicRnnV3Param>();
+  ASSERT_EQ(dynamic_tiling->sequenceLength, 8);
   runtime_stub.Clear();
   rtStreamDestroy(stream);
 }

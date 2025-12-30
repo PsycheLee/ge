@@ -171,43 +171,43 @@ class Runtime2GetTensorKernelSystemTest : public bg::BgTest {
  * 2. 算子交付件中从GetInputTensor接口中获取到Tensor对象，且从Tensor对象中获取到的Shape信息，Format信息，DataType信息均为实际值且符合预期
  * 3. 算子交付件中从GetInputTensor接口中获取到Tensor对象，且从Tensor对象中获取到的地址信息，Size信息为空
  */
-// TEST_F(Runtime2GetTensorKernelSystemTest, GetTensorKernelSystemTest) {
-//   auto graph = ShareGraph::BuildFakeGetTensorNodeGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   AiCpuTfTaskDefFaker aicpu_task_def_faker;
-//   auto ge_root_model = builder.AddTaskDef("FakeAicoreNode", AiCoreTaskDefFaker("FakeAicoreNodeStubBin").WithHandle())
-//                        .AddTaskDef("FakeShapeRangeNode", aicpu_task_def_faker.SetNeedMemcpy(true))
-//                        .BuildGeRootModel();
+TEST_F(Runtime2GetTensorKernelSystemTest, GetTensorKernelSystemTest) {
+  auto graph = ShareGraph::BuildFakeGetTensorNodeGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  AiCpuTfTaskDefFaker aicpu_task_def_faker;
+  auto ge_root_model = builder.AddTaskDef("FakeAicoreNode", AiCoreTaskDefFaker("FakeAicoreNodeStubBin").WithHandle())
+                       .AddTaskDef("FakeShapeRangeNode", aicpu_task_def_faker.SetNeedMemcpy(true))
+                       .BuildGeRootModel();
 
-//   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
-//   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
-//   ASSERT_NE(exe_graph, nullptr);
-//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-//   GertRuntimeStub fakeRuntime;
-//   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-//   ASSERT_NE(model_executor, nullptr);
+  GertRuntimeStub fakeRuntime;
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
 
-//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-//   auto outputs = FakeTensors({16, 2, 2, 1}, 1, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
-//   auto inputs = FakeTensors({16, 2, 2, 1}, 4, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
+  auto outputs = FakeTensors({16, 2, 2, 1}, 1, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
+  auto inputs = FakeTensors({16, 2, 2, 1}, 4, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
 
-//   rtStream_t stream;
-//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-//                                     outputs.GetTensorList(), outputs.size()),
-//             ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
 
-//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-//                                     outputs.GetTensorList(), outputs.size()),
-//             ge::GRAPH_SUCCESS);
-//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-//   rtStreamDestroy(stream);
-// }
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
 
 /**
  * 用例描述：验证算子交付件Tiling中调用GetDeterministic接口能正常获取到确定性计算信息
@@ -282,43 +282,43 @@ TEST_F(Runtime2GetTensorKernelSystemTest, DeterministicSystemTest) {
  * 2. 算子交付件中从GetInputTensor接口中获取到Tensor对象，且从Tensor对象中获取到的Shape信息，Format信息，DataType信息均为实际值且符合预期
  * 3. 算子交付件中从GetInputTensor接口中获取到Tensor对象，且从Tensor对象中获取到的地址信息，Size信息为空
  */
-// TEST_F(Runtime2GetTensorKernelSystemTest, GetTensorKernelSystemTestAlwaysZeroCopy) {
-//   auto graph = ShareGraph::BuildFakeGetTensorNodeZeroCopyGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   AiCpuTfTaskDefFaker aicpu_task_def_faker;
-//   auto ge_root_model = builder.AddTaskDef("FakeAicoreNode", AiCoreTaskDefFaker("FakeAicoreNodeStubBin").WithHandle())
-//                        .AddTaskDef("FakeShapeRangeNode", aicpu_task_def_faker.SetNeedMemcpy(true))
-//                        .BuildGeRootModel();
-//   LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
-//   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
-//   ModelConverter::Args args{option, nullptr, nullptr, nullptr, nullptr};
-//   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
-//   ASSERT_NE(exe_graph, nullptr);
-//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+TEST_F(Runtime2GetTensorKernelSystemTest, GetTensorKernelSystemTestAlwaysZeroCopy) {
+  auto graph = ShareGraph::BuildFakeGetTensorNodeZeroCopyGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  AiCpuTfTaskDefFaker aicpu_task_def_faker;
+  auto ge_root_model = builder.AddTaskDef("FakeAicoreNode", AiCoreTaskDefFaker("FakeAicoreNodeStubBin").WithHandle())
+                       .AddTaskDef("FakeShapeRangeNode", aicpu_task_def_faker.SetNeedMemcpy(true))
+                       .BuildGeRootModel();
+  LoweringOption option{.trust_shape_on_out_tensor = false, .always_zero_copy = true};
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  ModelConverter::Args args{option, nullptr, nullptr, nullptr, nullptr};
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model, args);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-//   GertRuntimeStub fakeRuntime;
-//   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-//   ASSERT_NE(model_executor, nullptr);
-//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  GertRuntimeStub fakeRuntime;
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-//   auto output0 = TensorFaker().Shape({16, 2, 2, 1}).Format(ge::FORMAT_NCHW).Placement(kOnDeviceHbm).Build();
-//   auto output1 = TensorFaker().Shape({16, 2, 2, 1}).Format(ge::FORMAT_NCHW).Placement(kOnDeviceHbm).Build();
-//   std::vector<Tensor *> outputs = {output0.GetTensor(), output1.GetTensor()};
-//   auto inputs = FakeTensors({16, 2, 2, 1}, 4, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
+  auto output0 = TensorFaker().Shape({16, 2, 2, 1}).Format(ge::FORMAT_NCHW).Placement(kOnDeviceHbm).Build();
+  auto output1 = TensorFaker().Shape({16, 2, 2, 1}).Format(ge::FORMAT_NCHW).Placement(kOnDeviceHbm).Build();
+  std::vector<Tensor *> outputs = {output0.GetTensor(), output1.GetTensor()};
+  auto inputs = FakeTensors({16, 2, 2, 1}, 4, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
 
-//   rtStream_t stream;
-//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-//                                     outputs.data(), outputs.size()),
-//             ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
 
-//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
-//                                     outputs.data(), outputs.size()),
-//             ge::GRAPH_SUCCESS);
-//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-//   rtStreamDestroy(stream);
-// }
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
 }
