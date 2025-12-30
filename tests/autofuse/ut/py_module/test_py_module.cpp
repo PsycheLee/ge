@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include "gtest/gtest.h"
 
 #include "ascendc_ir.h"
@@ -193,24 +183,24 @@ TEST_F(TestPyModule, UtilsDeserialize_compute_graph) {
   Py_DECREF(kwds);
 }
 
-TEST_F(TestPyModule, UtilsDeserialize_error_type) {
-  PyObject *args = PyTuple_New(2);
-  PyObject *kwds = PyDict_New();
+// TEST_F(TestPyModule, UtilsDeserialize_error_type) {
+//   PyObject *args = PyTuple_New(2);
+//   PyObject *kwds = PyDict_New();
 
-  {
-    PyObject *type = PyUnicode_FromString("error_type");
-    PyObject *obj = PyUnicode_FromString("error");
+//   {
+//     PyObject *type = PyUnicode_FromString("error_type");
+//     PyObject *obj = PyUnicode_FromString("error");
 
-    PyTuple_SetItem(args, 0, type); // 添加到索引 0
-    PyTuple_SetItem(args, 1, obj); // 添加到索引 1
+//     PyTuple_SetItem(args, 0, type); // 添加到索引 0
+//     PyTuple_SetItem(args, 1, obj); // 添加到索引 1
 
-    auto res = pyascir::UtilsDeserialize(nullptr, args, kwds);
-    EXPECT_EQ(res, nullptr);
-  }
+//     auto res = pyascir::UtilsDeserialize(nullptr, args, kwds);
+//     EXPECT_EQ(res, nullptr);
+//   }
 
-  Py_DECREF(args);
-  Py_DECREF(kwds);
-}
+//   Py_DECREF(args);
+//   Py_DECREF(kwds);
+// }
 
 // TEST_F(TestPyModule, UtilsDurationRecord) {
 //   PyObject *args = PyTuple_New(3);

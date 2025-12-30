@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "optimize/task_generator/concat_group_partitioner.h"
 
@@ -91,12 +90,15 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
       GroupEnd(i);
       GroupStart(static_cast<int64_t>(i), new_group_type, size);
     } else {
-      UpdateStatus(i, size);
+      UpdateStatus(size);
     }
   }
   if (index_start_ != -1) {
     GroupEnd(all_in_data_anchors.size());
   }
+  MergeSmallGroups(groups);
+  groups_ = std::move(groups);
+  ConvertToDefaultIfTooSmall();
   MergeSmallGroups(groups);
   GE_ASSERT_SUCCESS(RecomputeNodesCrossGroups(groups, has_recompute_));
   return ge::SUCCESS;
@@ -142,7 +144,7 @@ bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, uint32_t new_gro
   return false;
 }
 
-void ConcatGroupPartitioner::UpdateStatus(size_t index, int64_t size) {
+void ConcatGroupPartitioner::UpdateStatus(int64_t size) {
   cur_size_ += size;
   if ((group_type_ == kGroupTypeSmallTailAndAligned) && (cur_size_ >= GetSizeLimitByGroupType(kGroupTypeSmallTail))) {
     GELOGD("size(%ld) >= size limit(%ld), concat type from [AlignAndSmallTail] to [Aligned]",
@@ -225,7 +227,7 @@ uint32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
   if (is_concat_scalar_) {
     return (size <= (kVectorBlockSize / dtype_size_)) ? kGroupTypeScalar : kGroupTypeNone;
   }
-  if (use_default_group_ > 0) {
+  if (use_default_group_) {
     return kGroupTypeDefault;
   }
   bool aligned = ((size * dtype_size_) % kAlignment) == 0;
@@ -252,7 +254,6 @@ void ConcatGroupPartitioner::MergeGroups(std::vector<ConcatGroup>::value_type &l
 
 void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) {
   // 将过小的group转为default, 供后续合并
-  ConvertToDefaultIfTooSmall();
   for (size_t index = 0UL; index < groups_.size() - 1UL; ++index) {
     auto &lhs_group = groups_[index];
     auto &rhs_group = groups_[index + 1];
@@ -517,7 +518,7 @@ Status ConcatGroupPartitioner::TryOptimizeGroupSize() {
 
 uint32_t ConcatGroupPartitioner::MaxInputNumPerGroup() const {
   constexpr uint32_t kLargeInputNum = 512;
-  constexpr uint32_t kMaxInputNum = 48U;
+  constexpr uint32_t kMaxInputNum = 36U;
   const auto min_group_size = concat_by_transpose_ ? 32U : 16U;
   const uint32_t max_input_num = (concat_dim_sizes_.size() >= kLargeInputNum) ? kMaxInputNum : min_group_size;
   return max_input_num;

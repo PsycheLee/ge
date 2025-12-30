@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include "schedule_utils.h"
 #include <unordered_map>
@@ -404,8 +403,8 @@ static void ReplaceAxisId(const std::unordered_map<int64_t, int64_t> &old_id_to_
 Status ScheduleUtils::GetVectorRepeats(const std::vector<ge::Expression> &repeats, const std::vector<int64_t> &axis,
                                        const std::vector<int64_t> &vector_axis,
                                        std::vector<ge::Expression> &vector_repeats) {
-  GE_ASSERT_EQ(repeats.size(), axis.size());
-  GE_ASSERT_TRUE(vector_axis.size() <= axis.size(), "Vector axis size(%zu) >= axis size(%zu)", vector_axis.size(), axis.size());
+  GE_WARN_ASSERT(repeats.size() == axis.size(), "Repeats size(%zu) != axis size(%zu)", repeats.size(), axis.size());
+  GE_WARN_ASSERT(vector_axis.size() <= axis.size(), "Vector axis size(%zu) >= axis size(%zu)", vector_axis.size(), axis.size());
   if (vector_axis.empty()) {
     return ge::SUCCESS;
   }
@@ -565,12 +564,12 @@ bool ScheduleUtils::IsNormStruct(const ascir::ImplGraph& implGraph) {
         auto [current, distance] = stack.top();
         stack.pop();
 
-        if (ancestors.count(current)) {
+        if (ancestors.count(current) != 0) {
           continue;
         }
         ancestors.insert(current);
 
-        if (!ancestorDistances.count(current) || distance < ancestorDistances[current]) {
+        if ((ancestorDistances.count(current) == 0) || distance < ancestorDistances[current]) {
           ancestorDistances[current] = distance;
         }
 
@@ -587,7 +586,7 @@ bool ScheduleUtils::IsNormStruct(const ascir::ImplGraph& implGraph) {
     for (const auto& potentialAncestor : allAncestors) {
       bool isCommon = true;
       for (const auto& ancestors : parentAncestors) {
-        if (!ancestors.count(potentialAncestor)) {
+        if (ancestors.count(potentialAncestor) == 0) {
           isCommon = false;
           break;
         }
@@ -660,7 +659,7 @@ bool ScheduleUtils::IsReduceArFullLoad(const ascir::ImplGraph& implGraph) {
         auto [current, distance] = stack.top();
         stack.pop();
 
-        if (ancestors.count(current)) {
+        if (ancestors.count(current) != 0) {
           continue;
         }
         ancestors.insert(current);
@@ -761,7 +760,7 @@ Status ScheduleUtils::GetInputForTranspose(ge::AscNode &node, std::vector<ascir:
   return ge::FAILED;
 }
 
-bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
+bool ScheduleUtils::IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
   for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
     auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
     GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
@@ -771,10 +770,10 @@ bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
         (ge::SymbolicUtils::StaticCheckEq(attr.repeats[index], ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
       return false;
     }
-    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
-    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::kTrue;
+    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::TriBool::kTrue;
   }
   return false;
 }

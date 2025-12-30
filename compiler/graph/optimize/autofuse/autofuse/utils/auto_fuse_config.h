@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTO_FUSE_CONFIG_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTO_FUSE_CONFIG_H_
@@ -200,15 +199,12 @@ class AutoFuseConfig {
     if (precision_blacklist != all_flags.end()) {
       improve_precision_blacklist = ReadImprovePrecisionBlacklist(precision_blacklist->second);
     }
-    // remove old env soon
-    this->fusion_strategy_solver_.improve_precision_blacklist =
-        ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
     this->fusion_strategy_solver_.improve_precision_blacklist.insert(improve_precision_blacklist.begin(),
                                                                      improve_precision_blacklist.end());
   }
 
   void LoweringEnableConfigUpdate(bool &enableSwitch, const std::string &nodeName,
-                                  const std::unordered_map<std::string, std::string> &all_flags) {
+                                  const std::unordered_map<std::string, std::string> &all_flags) const {
     auto enable_lowering_node_types = all_flags.find("--autofuse_enable_pass");
     if (enable_lowering_node_types != all_flags.end()) {
       std::vector<std::string> autofuse_lowering_node_types = Split(enable_lowering_node_types->second, ',');
@@ -228,7 +224,7 @@ class AutoFuseConfig {
   }
 
   void LoweringRecomputationThresholdConfigUpdate(size_t &recomputation_threshold,
-    const std::unordered_map<std::string, std::string> &all_flags) {
+    const std::unordered_map<std::string, std::string> &all_flags) const {
     constexpr int64_t recomputation_max = 255L;
     auto recomputation_threshold_flag = all_flags.find("--recomputation_threshold");
     if (recomputation_threshold_flag != all_flags.end()) {
@@ -266,19 +262,13 @@ class AutoFuseConfig {
     LoweringEnableConfigUpdate(enable_lowering_matmul, "matmul", all_flags);
     LoweringRecomputationThresholdConfigUpdate(recomputation_threshold, all_flags);
     // remove old env soon
-    this->lowering_strategy_config_.experimental_lowering_concat =
-        enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
-    this->lowering_strategy_config_.experimental_lowering_split =
-        enable_lowering_split || ReadBoolEnv("EXPERIMENTAL_LOWERING_SPLIT", false);
-    this->lowering_strategy_config_.experimental_lowering_reduce =
-        enable_lowering_reduce || ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
-    this->lowering_strategy_config_.experimental_lowering_slice =
-        enable_lowering_slice || ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
-    this->lowering_strategy_config_.experimental_lowering_transpose =
-        enable_lowering_transpose || (std::getenv("ENABLE_LOWER_TRANSPOSE") != nullptr);
+    this->lowering_strategy_config_.experimental_lowering_concat = enable_lowering_concat;
+    this->lowering_strategy_config_.experimental_lowering_split = enable_lowering_split;
+    this->lowering_strategy_config_.experimental_lowering_reduce = enable_lowering_reduce;
+    this->lowering_strategy_config_.experimental_lowering_slice = enable_lowering_slice;
+    this->lowering_strategy_config_.experimental_lowering_transpose = enable_lowering_transpose;
     this->lowering_strategy_config_.experimental_lowering_gather = enable_lowering_gather;
-    this->lowering_strategy_config_.experimental_lowering_matmul =
-        enable_lowering_matmul || (std::getenv("ENABLE_LOWER_MATMUL") != nullptr);
+    this->lowering_strategy_config_.experimental_lowering_matmul = enable_lowering_matmul;
     this->lowering_strategy_config_.recomputation_threshold = recomputation_threshold;
     UpdateImprovePrecisionBlacklist(all_flags);
     return;

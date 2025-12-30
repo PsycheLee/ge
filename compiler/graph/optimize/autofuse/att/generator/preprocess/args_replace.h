@@ -34,7 +34,7 @@ class ArgsReplacer {
   void GetNewExprInitValue(ExprExprMap &new_expr_init_values);
  private:
   // 按对齐值来做变量替换，如果对齐值为1，那么不需要做变量替换，否则替换为x_div_align*align
-  Expr ReplaceCommonExpr(const Expr &e, uint32_t align, ExprExprMap &new_expr_ori_expr_map,
+  Expr ReplaceCommonExpr(const Expr &e, const Expr &align, ExprExprMap &new_expr_ori_expr_map,
                          ExprExprMap &new_expr_replacements);
 
   bool IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors) const;

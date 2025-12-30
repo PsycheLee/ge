@@ -49,7 +49,7 @@ class L0TileSolverGen : public SolverGen {
   void SetFatherArgsMap(const ExprExprMap &father_args_map) {
     father_args_map_ = father_args_map;
   }
-  void SetArgAlignMap(const ExprUintMap &arg_align_map) {
+  void SetArgAlignMap(const ExprExprMap &arg_align_map) {
     arg_align_map_ = arg_align_map;
   }
   void SetArgtMaxValueMap(const ExprExprMap &arg_max_value_map) {
@@ -60,7 +60,7 @@ class L0TileSolverGen : public SolverGen {
   }
 
  private:
-  ge::Status GetLargestAlign(const Expr &arg, uint32_t &max_align);
+  ge::Status GetLargestAlign(const Expr &arg, Expr &max_align);
   bool IsBindMulticore(const Expr &arg);
   bool IsMulticoreArg(const Expr &arg);
   bool CheckIsInnerMost(const Expr &arg);
@@ -72,7 +72,7 @@ class L0TileSolverGen : public SolverGen {
   ExprUintMap const_vars_;
   std::vector<Expr> mc_args_;
   ExprExprMap father_args_map_;
-  ExprUintMap arg_align_map_;
+  ExprExprMap arg_align_map_;
   ExprExprMap arg_max_value_map_;
   std::vector<Expr> innermost_args_;
 };

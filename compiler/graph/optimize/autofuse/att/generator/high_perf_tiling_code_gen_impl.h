@@ -18,8 +18,6 @@
 #define ATT_HIGH_PERF_TILING_CODE_GEN_IMPL_H_
 
 #include <string>
-#include <set>
-#include <map>
 #include "tiling_code_gen_impl.h"
 
 namespace att {

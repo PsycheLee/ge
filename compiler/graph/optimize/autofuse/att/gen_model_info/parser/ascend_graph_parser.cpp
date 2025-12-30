@@ -24,6 +24,7 @@
 #include "common/util/mem_utils.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
+#include "att_utils.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "base_types_printer.h"
 #include "common_utils.h"
@@ -173,7 +174,7 @@ ge::Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
       GE_ASSERT_SUCCESS(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
       if (axes_info_[axis_id]->type == ge::Axis::kAxisTypeBlockOuter) {
         block_dim.emplace_back(axis_id);
-        loop_inside_flag = (axis_id == node->attr.sched.loop_axis) ? true : loop_inside_flag;
+        loop_inside_flag = (axis_id == node->attr.sched.loop_axis) || loop_inside_flag;
         continue;
       }
       if (!loop_inside_flag) {
@@ -429,28 +430,6 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
     }
     tensor->stride = new_stride;
   }
-  return;
-}
-
-bool AscendGraphParser::IsLoadNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kLoad) {
-    return true;
-  }
-  return false;
-}
-
-bool AscendGraphParser::IsNddmaNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kNddma) {
-    return true;
-  }
-  return false;
-}
-
-bool AscendGraphParser::IsStoreNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kStore) {
-    return true;
-  }
-  return false;
 }
 
 ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
@@ -473,7 +452,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
     auto vectorized_stride = tensor_attr.vectorized_strides[vec_cur_idx];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(vectorized_stride);
-    if (IsLoadNode(tensor) || IsStoreNode(tensor) || IsNddmaNode(tensor)) {
+    if (AttUtils::IsLoadStoreNode(tensor->owner_node)) {
       tensor->gm_stride.emplace_back(axis_stride);
     }
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id].get());
@@ -595,6 +574,20 @@ std::vector<int64_t> GetNodeVectorizedAxis(const ge::AscNodePtr &ge_node, int64_
   return total_vectorized_axis;
 }
 
+ge::Status AscendGraphParser::ParseWorkspaceNode(const ge::AscNodePtr &ge_node) {
+  if (ge_node->GetType() == kWorkspace) {
+    auto ws_size = ascgen_utils::CalculateOneWorkspaceSize(ge_node);
+    int64_t tensor_id = ge_node->outputs[0u].attr.mem.tensor_id;
+    auto &max_workspace_sizes = tuning_space_->workspace_size_map;
+    if (max_workspace_sizes.find(tensor_id) == max_workspace_sizes.end()) {
+      max_workspace_sizes[tensor_id] = ws_size;
+    } else {
+      max_workspace_sizes[tensor_id] = ge::sym::Max(max_workspace_sizes[tensor_id], ws_size);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                                                     NodeInfo &node_info) {
   uint32_t depth = 0U;
@@ -616,7 +609,7 @@ ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_nod
     GELOGD("Get node [%s] output[%zu] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
            BaseTypeUtils::DtypeToStr(data_type).c_str(), tensor->name.c_str());
 
-    tensor->owner_node = ge_node->GetName();
+    tensor->owner_node = ge_node.get();
     tensor->data_type = BaseTypeUtils::DtypeToStr(data_type);
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
     if (output_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
@@ -682,7 +675,7 @@ ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node
     GE_ASSERT_NOTNULL(tensor, "Create tensor failed.");
     tensor->name = ge_node->GetName() + kInputNamePrefix + std::to_string(in_id);
     auto data_type = ge_node->inputs[in_id].attr.dtype;
-    tensor->owner_node = ge_node->GetName();
+    tensor->owner_node = ge_node.get();
     tensor->data_type = BaseTypeUtils::DtypeToStr(data_type);
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
     GELOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
@@ -767,6 +760,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
   }
   node_info.trans_config = "";
   int64_t loop_axis = attrs.loop_axis_id;
+  GE_ASSERT_SUCCESS(ParseWorkspaceNode(ge_node), "Parser workspace node info failed.");
   GE_ASSERT_SUCCESS(ParserNodeOutputInfos(ge_node, graph, node_info), "Parser node output info failed.");
   GE_ASSERT_SUCCESS(ParserNodeInputInfos(ge_node, graph, node_info), "Parser node input info failed.");
   for (const auto &axis_info : attrs.sched_axis_info) {
@@ -1077,8 +1071,10 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) const {
   oss << "is_split: " << std::boolalpha << sub_axis.is_split << ", ";
   oss << "is_node_innerest_dim: " << std::boolalpha << sub_axis.is_node_innerest_dim << ", ";
   oss << "is_last: " << std::boolalpha << sub_axis.is_last << ", ";
-  oss << "align: " << sub_axis.align << ", ";
-  oss << "repeat: " << ((IsValid(sub_axis.repeat)) ? Str(sub_axis.repeat) : "") << ",";
+  auto align = IsValid(sub_axis.align) ? Str(sub_axis.align) : "";
+  oss << "align: " << align << ", ";
+  auto repeat = IsValid(sub_axis.repeat) ? Str(sub_axis.repeat) : "";
+  oss << "repeat: " << repeat << ",";
   oss << ", orig_axis_name: ";
   for (auto &name : sub_axis.orig_axis_name) {
     oss << name << ",";

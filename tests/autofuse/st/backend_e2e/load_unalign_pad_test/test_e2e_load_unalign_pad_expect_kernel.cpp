@@ -28,7 +28,7 @@ TEST_P(E2E_BackendLoadUnalignPad_Code, CalculateCorrect) {
   auto test_shape = GetParam();
 
   uint64_t block_dim = 48;
-  
+
   int test_size = test_shape[0] * test_shape[1];
 
   AutofuseTilingData tiling_data;

@@ -76,6 +76,9 @@ private:
   // 设置遍历轴优先级和默认值
   ge::Status SetAxisPriority(const ge::AscGraph &graph);
 
+  // 解析Workspace大小
+  ge::Status ParseWorkspaceNode(const ge::AscNodePtr &ge_node);
+
   // 解析node output tensors
   ge::Status ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                                NodeInfo &node_info);
@@ -137,9 +140,6 @@ private:
 
   std::string TuningSpacePrint() const;
 
-  static bool IsLoadNode(const TensorPtr &tensor);
-  static bool IsNddmaNode(const TensorPtr &tensor);
-  static bool IsStoreNode(const TensorPtr &tensor);
   // 非正式方案，正式方案需要由Schedule计算预留大小，待正式方案合入后删除
   ge::Status CalculateReservedUbSize(const ge::AscGraph &graph);
 private:

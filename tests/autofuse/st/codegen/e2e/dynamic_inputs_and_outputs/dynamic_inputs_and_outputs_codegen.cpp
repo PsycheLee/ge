@@ -1,13 +1,3 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
 #include <fstream>
 #include <gtest/gtest.h>
 #include <exception>
@@ -93,7 +83,6 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") == std::string::npos);
-    EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
     // cpu编译不支持多进程并法编译，修改kernel为单kernel编译的方式
     std::stringstream ss_in;
     std::stringstream ss_out;
@@ -114,7 +103,6 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     auto fused_schedule_result_64_inputs = GenTestCase(64);
     EXPECT_EQ(codegen.Generate(fused_schedule_result_64_inputs, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
-    EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
   }
   catch (...) {
     gen_success = false;

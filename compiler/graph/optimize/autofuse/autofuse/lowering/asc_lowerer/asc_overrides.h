@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
@@ -17,8 +16,10 @@
 #include <vector>
 #include <thread>
 
+#include "ascendc_ir.h"
 #include "common/checker.h"
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_check.h"
+#include "graph/expression/const_values.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
@@ -45,8 +46,8 @@ namespace loop {
 
 #define SET_MATMUL_ATTRS(OpType, Obj, Attr) \
     GE_WARN_ASSERT(Obj.Src() != nullptr); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetTranspose_x1(static_cast<int64_t>(matmul_attr.transpose_x1)); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetTranspose_x2(static_cast<int64_t>(matmul_attr.transpose_x2)); \
+    GET_IR_ATTR(OpType, (Obj).Src())->SetTranspose_x1(static_cast<int64_t>((Attr).transpose_x1)); \
+    GET_IR_ATTR(OpType, (Obj).Src())->SetTranspose_x2(static_cast<int64_t>((Attr).transpose_x2)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
     GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(static_cast<int64_t>(Attr.enable_hf32)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(0);
@@ -306,7 +307,7 @@ class AscOverrides final : public OpOverrides {
     const auto node = MakeRawNode<ascir_op::Split>(ToVector(src), {},{},{1});
     GET_IR_ATTR(Split, node)->SetIndex(output_idx);
     GET_IR_ATTR(Split, node)->SetGid(global_id);
-    GELOGD("node: %s(%s), output index: %d, global id: %d", node->GetType().c_str(),node->GetName().c_str(), output_idx, global_id);
+    GELOGI("ascir node: %s(%s), output index: %zu, global id: %zu", node->GetType().c_str(),node->GetName().c_str(), output_idx, global_id);
     GE_WARN_ASSERT(node != nullptr);
     CseVar ret;
 
@@ -925,7 +926,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   template <typename T>
-  CseVar AscOp(const std::vector<CseVar> &vars) {
+  CseVar AscOp(const std::vector<CseVar> &vars) const {
     auto cse_key = CseKey<T>(vars);
     auto cached_var = LookUp(cse_key);
     if (cached_var.IsValid()) {
@@ -936,7 +937,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   template <typename T, size_t NUM_OUTPUTS, typename... Args>
-  std::vector<CseVar> MultiOutAscOp(Args... args) {
+  std::vector<CseVar> MultiOutAscOp(Args... args) const {
     auto cse_key = CseKey<T>(args...);
     auto cached_pack_var = LookUpMultiOut<NUM_OUTPUTS>(cse_key);
     if (!cached_pack_var.empty()) {

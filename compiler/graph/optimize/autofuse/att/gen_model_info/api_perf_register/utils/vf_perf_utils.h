@@ -18,7 +18,7 @@
 #define AUTOFUSE_VF_PERF_UTILS_H
 
 #include "base/att_const_values.h"
-#include "api_perf_register/perf_param.h"
+#include "gen_model_info/api_perf_register/perf_param.h"
 namespace att {
 class VfPerfUtils {
  public:

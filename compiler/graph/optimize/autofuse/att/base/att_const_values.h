@@ -189,7 +189,6 @@ inline const std::string kMoveL0cToL2 = "CopyL0CToL2";
 inline const std::string kMoveL0cToGm = "T_FixPipeTrans";
 inline const std::string kMoveGmToUb = "Load"; // ASCIR
 inline const std::string kMoveUbToGm = "Store"; // ASCIR
-inline const std::string kMoveNddma = "Nddma"; // ASCIR
 // cube
 inline const std::string kComputeCube = "T_Mmad";
 inline const std::string kMatMul = "MatMul";
@@ -303,7 +302,6 @@ inline const std::string kGelu = "Gelu";
 inline const std::string kConcat = "Concat";
 inline const std::string kNop = "Nop";
 inline const std::string kTranspose = "Transpose";
-inline const std::string kNddma = "Nddma";
 inline const std::string kSplit = "Split";
 #define JOIN(a, b) a##b
 #define JOIN_A_B_C(a, b, c) a##b##c
