@@ -58,7 +58,7 @@ void LoadConcatStore_BeforeAutofuse(ge::AscGraph &graph) {
     *concat.y.axis = {z0.id, zo.id};
     *concat.y.repeats = {s0, s1 + s2};
     *concat.y.strides = {s1+s2, One};
-    concat.attr.tmp_buffers = {{{ge::Symbol(65536), -1}, MemAttr()}};
+    concat.attr.tmp_buffers = {{{ge::Symbol(65536), -1}, MemAttr(), 0}};
 
     store.x = concat.y;
     store.attr.sched.axis = {z0.id, zo.id};
@@ -127,7 +127,7 @@ void LoadConcatStore_BeforeAutofuseConcatInterAxis(ge::AscGraph &graph) {
     *concat.y.axis = {z0.id, z1.id, z2.id};
     *concat.y.repeats = {s0, s1 + s2, s3};
     *concat.y.strides = {(s1+s2)*s3, s3, One};
-    concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr()}};
+    concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr(), 0}};
 
     store.x = concat.y;
     store.attr.sched.axis = {z0.id, z1.id, z2.id};
@@ -197,7 +197,7 @@ void LoadConcatStore_BeforeAutofuse3dLastAxis(ge::AscGraph &graph) {
     *concat.y.axis = {z0.id, z1.id, z2.id};
     *concat.y.repeats = {s0, s1, s2 + s3};
     *concat.y.strides = {s1*(s2+s3), s2 + s3, One};
-    concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr()}};
+    concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr(), 0}};
 
     store.x = concat.y;
     store.attr.sched.axis = {z0.id, z1.id, z2.id};
@@ -667,7 +667,7 @@ void LoadConcatStore_BeforeAutofuse7Inputs(ge::AscGraph &graph) {
   *concat.y.axis = {z0.id, z1.id};
   *concat.y.repeats = {s0, s1 + s2 + s3 + s4 + s5 + s6 + s7};
   *concat.y.strides = {s1 + s2 + s3 + s4 + s5 + s6 + s7, One};
-  concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr()}};
+  concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr(), 0}};
 
   store.x = concat.y;
   store.attr.sched.axis = {z0.id, z1.id};
@@ -1197,7 +1197,7 @@ void LoadConcatStore_SmallTailBeforeAutofuse(AscGraph &graph,
   *concat.y.axis = {z0.id, zo.id};
   *concat.y.repeats = {s0, s1 + s2};
   *concat.y.strides = {s1+s2, One};
-  concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr()}};
+  concat.attr.tmp_buffers = {{{ge::Symbol(16384), -1}, MemAttr(), 0}};
 
   store.x = concat.y;
   store.attr.sched.axis = {z0.id, zo.id};

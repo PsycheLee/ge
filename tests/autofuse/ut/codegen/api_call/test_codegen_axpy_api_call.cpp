@@ -86,6 +86,7 @@ TEST(CodegenKernel, AxpyApiCall) {
   axpy->attr.api.type = ge::ApiType::kAPITypeCompute;
   axpy->attr.api.unit = ge::ComputeUnit::kUnitVector;
   axpy->attr.sched.loop_axis = z0.id;
+  axpy->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   axpy->outputs[0].attr.vectorized_axis = {z1.id};
   axpy->outputs[0].attr.vectorized_strides = {One};
   axpy->outputs[0].attr.dtype = ge::DT_FLOAT;
@@ -119,6 +120,6 @@ TEST(CodegenKernel, AxpyApiCall) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Axpy(local_2[0], local_0[0], local_1[0], (float)0.800000, local_0_actual_size, tmp_buf);\n"
+      "Axpy(local_2[0], local_0[0], local_1[0], (float)0.800000, local_0_actual_size, tmp_buf_0);\n"
   });
 }

@@ -583,6 +583,12 @@ std::string AxesReorderSolverGen::GenUBSizeCacheLineFunc() {
     codes += "}\n";
     return codes;
   }
+  if (enable_multicore_ub_tradeoff_) {
+    codes += "  // enable multicore ub tradeoff by config\n";
+    codes += "  return true;\n";
+    codes += "}\n";
+    return codes;
+  }
   for (size_t i = 0u; i < input_args_.size(); ++i) {
     codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars[" + std::to_string(i) +
              "]->value);\n";

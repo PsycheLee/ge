@@ -1613,6 +1613,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_ShouldReturnSuccess_WhenParamHasOnlyOne
 
   auto current_axis = CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis<ge::DT_FLOAT>(graph, tiler, 0);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1642,6 +1643,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenAttrAxisIsNotLastAxisAndOneVecAxis)
 
   auto current_axis = CreateGraphAttrAxisIsNotLastAxisAndOneVecAxis<ge::DT_FLOAT>(graph, tiler, 2);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1671,6 +1673,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenAttrAxisIsNotLastAxisAndTwoVecAxis)
 
   auto current_axis = CreateGraphAttrAxisIsNotLastAxisAndTwoVecAxis<ge::DT_FLOAT>(graph, tiler, 2);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1700,6 +1703,7 @@ TEST(CodegenKernel,  LoadGatherRegApiCall_WhenAxisIsBiggerThanParamSize) {
 
   auto current_axis = CreateGraphAttrAxisIsNotLastAxisAndTwoVecAxis<ge::DT_FLOAT>(graph, tiler, 6);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1729,6 +1733,7 @@ TEST(CodegenKernel,  LoadGatherRegApiCall_WhenAixsIsLastAxisAndParamHasMoreThanO
 
   auto current_axis = CreateGraphAttrAxisIsLastAxisAndParamHasMoreThanOneAxis<ge::DT_FLOAT>(graph, tiler, 4);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1754,6 +1759,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsGather) {
   ge::AscGraph graph("test");
   auto current_axis = CreateGraphGatherWithComputeType_Mid_Axis(graph, tiler);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1777,6 +1783,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Mid_Axis) {
   ge::AscGraph graph("test");
   auto current_axis = CreateGraphGatherWithComputeType_Mid_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1801,6 +1808,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_First_Axis)
   ge::AscGraph graph("test");
   auto current_axis = CreateGraphGatherWithComputeType_First_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1825,6 +1833,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Single_Axis
   ge::AscGraph graph("test");
   auto current_axis = CreateGraphGatherWithComputeType_Single_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -1849,6 +1858,7 @@ TEST(CodegenKernel, LoadGatherRegApiCall_WhenGatherComputeTypeIsLoad_Tail_Axis) 
   ge::AscGraph graph("test");
   auto current_axis = CreateGraphGatherWithComputeType_Tail_Axis(graph, tiler, ge::ComputeType::kComputeLoad);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);

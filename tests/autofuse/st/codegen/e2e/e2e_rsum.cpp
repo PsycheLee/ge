@@ -36,7 +36,7 @@ void LoadRsumStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) {
   *rsum.y.axis = {z0.id, z1.id};
   *rsum.y.repeats = {s0, One};
   *rsum.y.strides = {One, Zero};
-  rsum.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  rsum.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}, {{ge::Symbol(8192), 0}, MemAttr(), 1}};
 
   Store store("store");
   graph.AddNode(store);
@@ -200,6 +200,7 @@ void LoadRsumRAStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type)
   ge::ascir_op::Sum rsum("rsum");
   graph.AddNode(rsum);
   rsum.x = load.y;
+  rsum.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}, {{ge::Symbol(8192), 0}, MemAttr(), 1}};
   rsum.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *rsum.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *rsum.y.repeats = {One, s1, One, s3};
@@ -489,6 +490,7 @@ void LoadRsumInvalidAxisStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType d
 
   ge::ascir_op::Sum rsum("rsum");
   graph.AddNode(rsum);
+  rsum.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}, {{ge::Symbol(8192), 0}, ge::MemAttr(), 1}};
   rsum.x = load.y;
   rsum.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *rsum.y.axis = {z0.id, z1.id, z2.id, z3.id};

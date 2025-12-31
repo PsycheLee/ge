@@ -33,7 +33,9 @@ int main(int argc, char *argv[]) {
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   InitScheduleResultsByImplGraphs({impl_graph}, fused_schedule_result);
   codegen::CodegenResult result;
-  c.Generate(fused_schedule_result, result);
+  if (c.Generate(fused_schedule_result, result) != ge::SUCCESS) {
+    std::cout<<"graph generate faild"<<std::endl;
+  }
 
   std::cout << "***************************************20250822***0*****" << std::endl;
   std::fstream kernel_file("load_broadcast_store_kernel.cpp", std::ios::out);

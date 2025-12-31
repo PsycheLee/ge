@@ -36,7 +36,7 @@ void BroadcastLoadStore_BeforeAutofuse(ge::AscGraph &graph) {
   *broadcast.y.axis = {z0.id, z1.id};
   *broadcast.y.repeats = {s0, s1};
   *broadcast.y.strides = {s1, One};
-  broadcast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  broadcast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Data x1("x1");
   graph.AddNode(x1);

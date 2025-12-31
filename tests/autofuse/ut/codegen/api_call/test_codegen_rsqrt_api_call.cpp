@@ -59,6 +59,7 @@ TEST(CodegenKernel, RsqrtApiCall) {
   rsqrt->attr.api.type = ge::ApiType::kAPITypeCompute;
   rsqrt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   rsqrt->attr.sched.loop_axis = z0.id;
+  rsqrt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   rsqrt->outputs[0].attr.vectorized_axis = {z1.id};
   rsqrt->outputs[0].attr.vectorized_strides = {One};
   rsqrt->outputs[0].attr.dtype = ge::DT_INT16;
@@ -88,6 +89,6 @@ TEST(CodegenKernel, RsqrtApiCall) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-                        "RsqrtExtend(local_1[0], local_0[0], local_blk_tensor_of_float_1, local_0_actual_size, tmp_buf);\n"
+                        "RsqrtExtend(local_1[0], local_0[0], local_blk_tensor_of_float_1, local_0_actual_size, tmp_buf_0);\n"
                     });
 }

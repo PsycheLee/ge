@@ -185,6 +185,7 @@ TEST(PadApiCallTest, PadApiCall_1) {
     auto pad = graph.FindNode("Pad");
     pad->attr.api.type = ge::ApiType::kAPITypeCompute;
     pad->attr.api.unit = ge::ComputeUnit::kUnitVector;
+    pad->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
 
     /* TODO:不配置循环轴 */
     pad->attr.sched.loop_axis = z0.id;
@@ -229,7 +230,7 @@ TEST(PadApiCallTest, PadApiCall_1) {
     call.Generate(tpipe, vector<ge::AxisId>{}, result);
 
     EXPECT_EQ(result, std::string{
-            "if ((2 * t->s2) != t->s2) {\nAscendC::PadParams padParams = {0, static_cast<uint16_t>((2 * t->s2) - t->s2), 0};\nPadTiling apiTilingData = t->Pad_tilingData_0;\nAscendC::Pad(local_1[0], local_0[0], padParams, tmp_buf, apiTilingData);\n} else {\nAscendC::DataCopy(local_1[0], local_0[0], KernelUtils::BlkAlign<float>(z1_actual_size * z0_actual_size * z2_actual_size));\n}\n"
+            "if ((2 * t->s2) != t->s2) {\nAscendC::PadParams padParams = {0, static_cast<uint16_t>((2 * t->s2) - t->s2), 0};\nPadTiling apiTilingData = t->Pad_tilingData_0;\nAscendC::Pad(local_1[0], local_0[0], padParams, tmp_buf_0, apiTilingData);\n} else {\nAscendC::DataCopy(local_1[0], local_0[0], KernelUtils::BlkAlign<float>(z1_actual_size * z0_actual_size * z2_actual_size));\n}\n"
     });
 }
 } // namespace ascir

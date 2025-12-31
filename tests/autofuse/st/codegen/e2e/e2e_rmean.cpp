@@ -36,7 +36,7 @@ void LoadRmeanStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) 
   *rmean.y.axis = {z0.id, z1.id};
   *rmean.y.repeats = {s0, One};
   *rmean.y.strides = {One, Zero};
-  rmean.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  rmean.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}, {{ge::Symbol(8192), 0}, MemAttr(), 1}};
 
   Store store("store");
   graph.AddNode(store);

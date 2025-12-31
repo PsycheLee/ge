@@ -3956,8 +3956,8 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
   const auto &impl_graph2_mul0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("mul0"));
-  EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);
-  EXPECT_EQ(impl_graph2_rpd->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(impl_graph2_rpd->outputs[0].attr.buf.id, 0);
   EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 2);
   EXPECT_EQ(impl_graph2_add0->outputs[0].attr.que.id, impl_graph2_mul0->outputs[0].attr.que.id);
 }

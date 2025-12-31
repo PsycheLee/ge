@@ -454,11 +454,9 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
     ss << "      .unit = " << ComputeUnitToStr(node->attr.api.unit) << std::endl;
     const auto &tmp_buffers = node->attr.tmp_buffers;
     for (size_t i = 0UL; i < tmp_buffers.size(); i++) {
-      ss << "      .tmp_buf[" << std::to_string(i)
-         << "] = " << ge::SymbolicUtils::ToString(tmp_buffers[i].buf_desc.size)
-         << "      .tmp_buf[ << std::to_string(i)"
-         << "].id = " << to_string(tmp_buffers[i].id)
-         << std::endl;
+      ss << "      .tmp_buf[" << std::to_string(i) << "]:" << std::endl;
+      ss << "        .size = " << ge::SymbolicUtils::ToString(tmp_buffers[i].buf_desc.size) << std::endl;
+      ss << "        .id = " << to_string(tmp_buffers[i].id) << std::endl;
     }
   }
 

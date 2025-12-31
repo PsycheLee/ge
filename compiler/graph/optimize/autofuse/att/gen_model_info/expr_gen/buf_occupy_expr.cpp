@@ -89,6 +89,17 @@ ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &occ
       occup_per_tensor = tensor_size_expr;
     }
   }
+  if (container->alloc_type == ge::AllocType::kAllocTypeBuffer) {
+    GELOGD("trying to reuse temp buffer for tbuf %s, id %lld", container->name.c_str(), container->container_id);
+    auto temp_buffer = tuning_space_->tmp_buffer.find(container->container_id);
+    if (temp_buffer != tuning_space_->tmp_buffer.end()) {
+      constexpr int32_t kMinTmpBufferSize = 8 * 1024;
+      auto temp_buffer_size = ge::sym::Max(temp_buffer->second, CreateExpr(kMinTmpBufferSize));
+      occup_per_tensor = ge::sym::Max(occup_per_tensor, temp_buffer_size);
+      GELOGD("reuse temp buffer for tbuf, buf id %lld, result buffer %s", container->container_id, Str(occup_per_tensor).c_str());
+      tuning_space_->tmp_buffer.erase(container->container_id);
+    }
+  }
   // 最大tensor_size * buffer_num
   Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
   occup_total = occup_per_tensor;
@@ -109,21 +120,16 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, occup_total);
-      GELOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
+      GELOGD("Get scope [%d] name: [%s] occupy : [%s]", static_cast<int32_t>(scope), container->name.c_str(), buffer_occup[scope].Str().get());
     }
   }
   for (auto &pair : tuning_space_->tmp_buffer) {
-    if (pair.first != -1) {
-      string arg_name = GetTmpBufferName(pair.first);
-      container_exprs[arg_name] = pair.second;
-      SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[arg_name]);
-      GELOGD("Add temp buffer %s [%s] occupy for UB", arg_name.c_str(), pair.second.Str().get());
-    } else {
-      constexpr int32_t kMinTmpBufferSize = 8 * 1024;
-      container_exprs[kArgsNameTmpBuffer] = ge::sym::Max(pair.second, CreateExpr(kMinTmpBufferSize));
-      SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[kArgsNameTmpBuffer]);
-      GELOGD("Add temp buffer %s [%s] occupy for UB", kArgsNameTmpBuffer, container_exprs[kArgsNameTmpBuffer].Str().get());
-    }
+    string arg_name = "b" + std::to_string(pair.first) + "_size";
+    constexpr int32_t kMinTmpBufferSize = 8 * 1024;
+    auto temp_buffer_size = ge::sym::Max(pair.second, CreateExpr(kMinTmpBufferSize));
+    container_exprs[arg_name] = temp_buffer_size;
+    SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[arg_name]);
+    GELOGD("Add temp buffer %s [%s] occupy for UB", arg_name.c_str(), pair.second.Str().get());
   }
   auto builtin_tmp_buffer = ArgListManager::GetInstance().GetArgExpr(kArgsNameBuiltInTmpBuffer);
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, builtin_tmp_buffer);

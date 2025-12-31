@@ -6225,7 +6225,7 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   *gather.y.axis = {z1.id, z2.id};
   *gather.y.repeats = {s1, s2};
   *gather.y.strides = {One, Zero};
-  gather.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  gather.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);

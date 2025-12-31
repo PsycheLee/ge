@@ -41,7 +41,7 @@ void LoadMultiVectorizeAxisStore_BeforeAutofuse(ge::AscGraph &graph, bool is_f16
   *store.y.axis = {z0.id, z1.id, z2.id};
   *store.y.repeats = {s0, s1, s2};
   *store.y.strides = {s1*s2, s2, One};
-  store.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  store.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Output y("y");
   graph.AddNode(y);

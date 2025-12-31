@@ -1734,3 +1734,145 @@ TEST_F(BufQueAllocatorUT, TestTensorInfoToStr) {
   std::string res = info.ToString();
   ASSERT_FALSE(res.empty());
 }
+
+TEST_F(BufQueAllocatorUT, test_tmp_buff_reuse) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x0("x", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, ONE};
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, ONE};
+
+  ge::ascir_op::Data x2("x2", graph);
+  x2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {s0, s1};
+  *load2.y.strides = {s1, ONE};
+
+  ge::ascir_op::Pow pow0("pow0");
+  pow0.x1 = load0.y;
+  pow0.x2 = load1.y;
+  pow0.attr.api.compute_type = ComputeType::kComputeElewise;
+  pow0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  pow0.attr.api.unit = ComputeUnit::kUnitVector;
+  pow0.attr.sched.axis = {z0.id, z1.id};
+  *pow0.y.axis = {z0.id, z1.id};
+  *pow0.y.repeats = {s0, s1};
+  *pow0.y.strides = {s1, ONE};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load2.y;
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs.attr.api.unit = ComputeUnit::kUnitVector;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s1};
+  *abs.y.strides = {s1, ONE};
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = pow0.y;
+  add0.x2 = abs.y;
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  add0.attr.api.unit = ComputeUnit::kUnitVector;
+  add0.attr.sched.axis = {z0.id, z1.id};
+  *add0.y.axis = {z0.id, z1.id};
+  *add0.y.repeats = {s0, s1};
+  *add0.y.strides = {s1, ONE};
+
+  ge::ascir_op::Sigmoid Sigmoid("Sigmoid");
+  Sigmoid.x = add0.y;
+  Sigmoid.attr.api.compute_type = ComputeType::kComputeElewise;
+  Sigmoid.attr.api.type = ge::ApiType::kAPITypeCompute;
+  Sigmoid.attr.api.unit = ComputeUnit::kUnitVector;
+  Sigmoid.attr.sched.axis = {z0.id, z1.id};
+  *Sigmoid.y.axis = {z0.id, z1.id};
+  *Sigmoid.y.repeats = {s0, s1};
+  *Sigmoid.y.strides = {s1, ONE};
+
+  ge::ascir_op::Store store("store");
+  store.x = Sigmoid.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, ONE};
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  size_t total_vecin_nums = 0UL;
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
+  auto load0_result = graph.FindNode(load0.GetName().c_str());
+  EXPECT_EQ(load0_result->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load0_result->outputs[0].attr.buf.id, -1);
+  EXPECT_EQ(load0_result->outputs[0].attr.mem.reuse_id, 0);
+  auto load1_result = graph.FindNode(load1.GetName().c_str());
+  EXPECT_EQ(load1_result->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load1_result->outputs[0].attr.buf.id, -1);
+  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 0);
+  auto load2_result = graph.FindNode(load2.GetName().c_str());
+  EXPECT_EQ(load2_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(load2_result->outputs[0].attr.buf.id, -1);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 1);
+  auto pow0_result = graph.FindNode(pow0.GetName().c_str());
+  EXPECT_EQ(pow0_result->attr.tmp_buffers[0].id, 0);
+  EXPECT_EQ(pow0_result->outputs[0].attr.que.id, -1);
+  EXPECT_EQ(pow0_result->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(pow0_result->outputs[0].attr.mem.reuse_id, -1);
+  auto abs_result = graph.FindNode(abs.GetName().c_str());
+  EXPECT_EQ(abs_result->outputs[0].attr.que.id, -1);
+  EXPECT_EQ(abs_result->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(abs_result->outputs[0].attr.mem.reuse_id, -1);
+  auto add0_result = graph.FindNode(add0.GetName().c_str());
+  EXPECT_EQ(add0_result->outputs[0].attr.que.id, -1);
+  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(add0_result->outputs[0].attr.mem.reuse_id, -1);
+  auto Sigmoid_result = graph.FindNode(Sigmoid.GetName().c_str());
+  EXPECT_EQ(Sigmoid_result->attr.tmp_buffers[0].id, 0);
+  EXPECT_EQ(Sigmoid_result->outputs[0].attr.que.id, 2);
+  EXPECT_EQ(Sigmoid_result->outputs[0].attr.buf.id, -1);
+  EXPECT_EQ(Sigmoid_result->outputs[0].attr.mem.reuse_id, 5);
+}
