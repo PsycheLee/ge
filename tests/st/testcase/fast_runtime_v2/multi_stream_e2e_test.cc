@@ -606,51 +606,51 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case04_TwoStream_AccessRefMemCrossStr
  * 4. 预期结果
      （1) assign输入内存来自用户输入，输出引用了refdata，也引用了输入，最终使用了输入的value holder
  */
-// TEST_F(GraphExecutorMultiStreamSystemTest, Case05_TwoStream_RefMemAccessCrossStream_ok) {
-//   int64_t stream_num = 1;
-//   int64_t event_num = 0;
-//   auto graph = ShareGraph::MultiStreamGraphRefMemCrossStream(stream_num, event_num);
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   auto ge_root_model = builder.AddTaskDef("Assign", AiCoreTaskDefFaker(AssignStubName))
-//       .AddTaskDef("TransData", AiCoreTaskDefFaker(TransDataStubName))
-//       .AddTaskDef("Relu", AiCoreTaskDefFaker(ReluStubName))
-//       .SetRootModelStreamNum(stream_num)
-//       .SetRootModelEventNum(event_num)
-//       .BuildGeRootModel();
+TEST_F(GraphExecutorMultiStreamSystemTest, Case05_TwoStream_RefMemAccessCrossStream_ok) {
+  int64_t stream_num = 1;
+  int64_t event_num = 0;
+  auto graph = ShareGraph::MultiStreamGraphRefMemCrossStream(stream_num, event_num);
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Assign", AiCoreTaskDefFaker(AssignStubName))
+      .AddTaskDef("TransData", AiCoreTaskDefFaker(TransDataStubName))
+      .AddTaskDef("Relu", AiCoreTaskDefFaker(ReluStubName))
+      .SetRootModelStreamNum(stream_num)
+      .SetRootModelEventNum(event_num)
+      .BuildGeRootModel();
 
-//   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
-//   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
-//   ASSERT_NE(exe_graph, nullptr);
-//   ge::DumpGraph(exe_graph.get(), "MultiStreamST_RefMemAccessCrossStream");
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "MultiStreamST_RefMemAccessCrossStream");
 
-//   // check the topo order is correct
-//   auto assign_launch_node =
-//     ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(exe_graph.get(), "LaunchKernelWithFlag");
-//   ASSERT_EQ(assign_launch_node.size(), 1U);
-//   EXPECT_EQ(FastNodeTopoChecker(assign_launch_node.at(0))
-//                 .StrictConnectFrom({{"SplitRtStreams",1},
-//                                     {"InnerData",0},
-//                                     {"CacheableTiling", 1},
-//                                     {"AllocBatchHbm", 0},
-//                                     {"InnerData", 0},
-//                                     {"InnerData", 0},
-//                                     {"InnerData", 0},
-//                                     {"CacheableTiling", 6},
-//                                     {"InnerData", 0},
-//                                     {"CacheableTiling", 9},
-//                                     {"CacheableTiling", 7},
-//                                     {"AccessMemCrossStream", 0}, // input 0
-//                                     {"AccessMemCrossStream", 0},  // input 1
-//                                     {"AccessMemCrossStream", 0}, // output 0 ref input 0
-//                                     {"SplitDataTensor", 0},
-//                                     {"SplitDataTensor", 0},
-//                                     {"InferShape", 0},
-//                                     {"WaitEvents", -1},
-//                                     {"SendEvents", -1},
-//                                     {"SendEvents", -1}}),
-//             "success");
-// }
+  // check the topo order is correct
+  auto assign_launch_node =
+    ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(exe_graph.get(), "LaunchKernelWithFlag");
+  ASSERT_EQ(assign_launch_node.size(), 1U);
+  EXPECT_EQ(FastNodeTopoChecker(assign_launch_node.at(0))
+                .StrictConnectFrom({{"SplitRtStreams",1},
+                                    {"InnerData",0},
+                                    {"CacheableTiling", 1},
+                                    {"AllocBatchHbm", 0},
+                                    {"InnerData", 0},
+                                    {"InnerData", 0},
+                                    {"InnerData", 0},
+                                    {"CacheableTiling", 6},
+                                    {"InnerData", 0},
+                                    {"CacheableTiling", 9},
+                                    {"CacheableTiling", 7},
+                                    {"AccessMemCrossStream", 0}, // input 0
+                                    {"AccessMemCrossStream", 0},  // input 1
+                                    {"AccessMemCrossStream", 0}, // output 0 ref input 0
+                                    {"SplitDataTensor", 0},
+                                    {"SplitDataTensor", 0},
+                                    {"InferShape", 0},
+                                    {"WaitEvents", -1},
+                                    {"SendEvents", -1},
+                                    {"SendEvents", -1}}),
+            "success");
+}
 
 /*
      ┌──────────────────────────────────────────────┐
