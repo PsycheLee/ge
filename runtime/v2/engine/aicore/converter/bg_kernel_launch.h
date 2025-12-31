@@ -15,13 +15,12 @@ namespace gert {
 namespace bg {
 struct CommonLaunchArg {
   ValueHolderPtr stream;
-  ValueHolderPtr aicore_register_info_addr;
+  ValueHolderPtr bin_addr;
   ValueHolderPtr block_dim;
   ValueHolderPtr schedule_mode;
   ValueHolderPtr local_mem_size;
   ValueHolderPtr workspace_addrs;
   ValueHolderPtr shapebuffer_addr;
-  ValueHolderPtr cfg_attrs;
   ValueHolderPtr qos;
   std::vector<ValueHolderPtr> input_shapes;
   std::vector<ValueHolderPtr> output_shapes;
@@ -29,8 +28,6 @@ struct CommonLaunchArg {
   LoweringGlobalData *global_data;
   ValueHolderPtr dfx_holder;
   ValueHolderPtr rt_arg;
-  ValueHolderPtr tiling_key;
-  ValueHolderPtr kernel_name;
 };
 
 struct AtomicLoweringArg {
@@ -52,15 +49,6 @@ ValueHolderPtr AtomicLaunchKernelWithFlag(const CommonLaunchArg &launch_arg,
                                           const ValueHolderPtr &clean_workspace_indexes,
                                           const std::vector<DevMemValueHolderPtr> &clean_output_addrs,
                                           const ValueHolderPtr &clean_workspace_addrs);
-ValueHolderPtr LaunchKernelV2(const CommonLaunchArg &launch_arg,
-                              ValueHolderPtr aicore_kernel_handles_manager_holder,
-                              const std::vector<DevMemValueHolderPtr> &input_addrs,
-                              const std::vector<DevMemValueHolderPtr> &output_addrs);
-ValueHolderPtr AtomicLaunchKernelV2(const CommonLaunchArg &launch_arg,
-                                    ValueHolderPtr aicore_kernel_handles_manager_holder,
-                                    const ValueHolderPtr &clean_workspace_indexes,
-                                    const std::vector<DevMemValueHolderPtr> &clean_output_addrs,
-                                    const ValueHolderPtr &clean_workspace_addrs);
 ValueHolderPtr LaunchFFTSPlusTaskNoCopy(const ValueHolderPtr &stream, bg::ValueHolderPtr task_info_para,
     bg::ValueHolderPtr need_launch, bg::ValueHolderPtr dfx_holder, bg::ValueHolderPtr workspaces_addr);
 ValueHolderPtr LaunchStarsKernel(const ValueHolderPtr &sqe_addr,

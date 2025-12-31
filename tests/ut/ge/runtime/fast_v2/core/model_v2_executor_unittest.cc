@@ -598,33 +598,33 @@ TEST_F(ExecutorUnitTest, MultiThreadExecutor_LessCoreNum_Failed) {
   ASSERT_EQ(model_executor, nullptr);
 }
 
-// TEST_F(ExecutorUnitTest, test_ExecuteSync_with_rtStreamSynchronize_timeout_run_failed) {
-//   const char_t *const kTimeoutEnvPath = "TIMEOUT";
-//   char_t record_path[MMPA_MAX_PATH] = "timeout";
-//   mmSetEnv(kTimeoutEnvPath, &record_path[0U], MMPA_MAX_PATH);
-//   ge::GetContext().SetStreamSyncTimeout(15000);
+TEST_F(ExecutorUnitTest, test_ExecuteSync_with_rtStreamSynchronize_timeout_run_failed) {
+  const char_t *const kTimeoutEnvPath = "TIMEOUT";
+  char_t record_path[MMPA_MAX_PATH] = "timeout";
+  mmSetEnv(kTimeoutEnvPath, &record_path[0U], MMPA_MAX_PATH);
+  ge::GetContext().SetStreamSyncTimeout(15000);
 
-//   GertRuntimeStub stub;
-//   stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
 
-//   auto model_executor = BuildExecutorFromSingleNode().executor;
-//   ASSERT_NE(model_executor, nullptr);
-//   ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  auto model_executor = BuildExecutorFromSingleNode().executor;
+  ASSERT_NE(model_executor, nullptr);
+  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-//   auto outputs = FakeTensors({2}, 1);
-//   auto input0 =
-//       FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
-//   auto input1 =
-//       FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
-//   auto input2 = FakeValue<uint64_t>(0);
+  auto outputs = FakeTensors({2}, 1);
+  auto input0 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input1 =
+      FakeValue<Tensor>(Tensor{{{256}, {256}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}, kOnDeviceHbm, ge::DT_FLOAT16, 0});
+  auto input2 = FakeValue<uint64_t>(0);
 
-//   ASSERT_EQ(
-//       model_executor->ExecuteSync(std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(),
-//                               2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-//       ge::GRAPH_SUCCESS);
-//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-//   unsetenv(kTimeoutEnvPath);
-// }
+  ASSERT_NE(
+      model_executor->ExecuteSync(std::vector<Tensor *>({input0.holder.get(), input1.holder.get()}).data(),
+                              2, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+      ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  unsetenv(kTimeoutEnvPath);
+}
 
 TEST_F(ExecutorUnitTest, ExecutorArg_IndexCorrect) {
   ASSERT_EQ(static_cast<int32_t>(ExecuteArgIndex::kNum), 4);

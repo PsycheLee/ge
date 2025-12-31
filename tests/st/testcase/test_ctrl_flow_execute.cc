@@ -65,41 +65,41 @@ class CtrlFlowDynamicTest : public testing::Test {
 *     |    /     \    |
 *      Data       Data
 */
-// static void BuildSampleCondGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
-//   DEF_GRAPH(g0) {
-//     const auto add_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-//     const auto sub_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-//     const auto less_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-//     CHAIN(NODE("_arg_0", DATA)->NODE("add", add_node)->NODE("merge", STREAMMERGE)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
-//     CHAIN(NODE("const_0", CONSTANT)->NODE("add"));
-//     CHAIN(NODE("_arg_1", DATA)->NODE("sub", sub_node)->NODE("merge"));
-//     CHAIN(NODE("const_1", CONSTANT)->NODE("sub"));
+static void BuildSampleCondGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
+  DEF_GRAPH(g0) {
+    const auto add_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    const auto sub_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    const auto less_node = OP_CFG(IDENTITY).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    CHAIN(NODE("_arg_0", DATA)->NODE("add", add_node)->NODE("merge", STREAMMERGE)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
+    CHAIN(NODE("const_0", CONSTANT)->NODE("add"));
+    CHAIN(NODE("_arg_1", DATA)->NODE("sub", sub_node)->NODE("merge"));
+    CHAIN(NODE("const_1", CONSTANT)->NODE("sub"));
 
-//     const auto switch_t = OP_CFG(STREAMSWITCH).Attr(ATTR_NAME_STREAM_SWITCH_COND, static_cast<uint32_t>(RT_EQUAL))
-//                                               .Attr(ATTR_NAME_SWITCH_DATA_TYPE, static_cast<int64_t>(RT_SWITCH_INT64))
-//                                               .Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
-//     const auto switch_f = OP_CFG(STREAMSWITCH).Attr(ATTR_NAME_STREAM_SWITCH_COND, static_cast<uint32_t>(RT_NOT_EQUAL))
-//                                               .Attr(ATTR_NAME_SWITCH_DATA_TYPE, static_cast<int64_t>(RT_SWITCH_INT64))
-//                                               .Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
-//     CHAIN(NODE("_arg_0")->EDGE(0, 0)->NODE("less", less_node)->EDGE(0, 0)->NODE("Less/StreamSwitch_t", switch_t)->CTRL_EDGE()->NODE("add"));
-//     CHAIN(NODE("const_0")->EDGE(0, 1)->NODE("Less/StreamSwitch_t"));
-//     CHAIN(NODE("_arg_1")->EDGE(0, 1)->NODE("less", less_node)->EDGE(0, 0)->NODE("Less/StreamSwitch_f", switch_f)->CTRL_EDGE()->NODE("sub"));
-//     CHAIN(NODE("const_1")->EDGE(0, 1)->NODE("Less/StreamSwitch_f"));
+    const auto switch_t = OP_CFG(STREAMSWITCH).Attr(ATTR_NAME_STREAM_SWITCH_COND, static_cast<uint32_t>(RT_EQUAL))
+                                              .Attr(ATTR_NAME_SWITCH_DATA_TYPE, static_cast<int64_t>(RT_SWITCH_INT64))
+                                              .Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
+    const auto switch_f = OP_CFG(STREAMSWITCH).Attr(ATTR_NAME_STREAM_SWITCH_COND, static_cast<uint32_t>(RT_NOT_EQUAL))
+                                              .Attr(ATTR_NAME_SWITCH_DATA_TYPE, static_cast<int64_t>(RT_SWITCH_INT64))
+                                              .Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
+    CHAIN(NODE("_arg_0")->EDGE(0, 0)->NODE("less", less_node)->EDGE(0, 0)->NODE("Less/StreamSwitch_t", switch_t)->CTRL_EDGE()->NODE("add"));
+    CHAIN(NODE("const_0")->EDGE(0, 1)->NODE("Less/StreamSwitch_t"));
+    CHAIN(NODE("_arg_1")->EDGE(0, 1)->NODE("less", less_node)->EDGE(0, 0)->NODE("Less/StreamSwitch_f", switch_f)->CTRL_EDGE()->NODE("sub"));
+    CHAIN(NODE("const_1")->EDGE(0, 1)->NODE("Less/StreamSwitch_f"));
 
-//     const auto active_s = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{1});
-//     CHAIN(NODE("less")->CTRL_EDGE()->NODE("Less_StreamActive", active_s)->CTRL_EDGE()->NODE("Less/StreamSwitch_t"));
-//     CHAIN(NODE("Less_StreamActive")->CTRL_EDGE()->NODE("Less/StreamSwitch_f"));
+    const auto active_s = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{1});
+    CHAIN(NODE("less")->CTRL_EDGE()->NODE("Less_StreamActive", active_s)->CTRL_EDGE()->NODE("Less/StreamSwitch_t"));
+    CHAIN(NODE("Less_StreamActive")->CTRL_EDGE()->NODE("Less/StreamSwitch_f"));
 
-//     const auto active_0 = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
-//     const auto active_1 = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
-//     CHAIN(NODE("add")->CTRL_EDGE()->NODE("merge_input_0_active", active_0)->CTRL_EDGE()->NODE("merge"));
-//     CHAIN(NODE("sub")->CTRL_EDGE()->NODE("merge_input_1_active", active_1)->CTRL_EDGE()->NODE("merge"));
-//   };
+    const auto active_0 = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
+    const auto active_1 = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{2});
+    CHAIN(NODE("add")->CTRL_EDGE()->NODE("merge_input_0_active", active_0)->CTRL_EDGE()->NODE("merge"));
+    CHAIN(NODE("sub")->CTRL_EDGE()->NODE("merge_input_1_active", active_1)->CTRL_EDGE()->NODE("merge"));
+  };
 
-//   graph = ToComputeGraph(g0);
-//   graph->SetGraphUnknownFlag(true);
-//   SetUnknownOpKernel(graph, mem_offset, true);
-// }
+  graph = ToComputeGraph(g0);
+  graph->SetGraphUnknownFlag(true);
+  SetUnknownOpKernel(graph, mem_offset, true);
+}
 
 void BuildGraphModel(const ComputeGraphPtr &graph, uint32_t mem_offset, GeModelPtr &ge_model, TBEKernelStore &tbe_kernel_store) {
   InitConstantNode(graph, "const_0", 1);
@@ -195,54 +195,54 @@ Status OnlineInferDynamic(ComputeGraphPtr &graph, const GeModelPtr &ge_model) {
   return run_status;
 }
 
-// TEST_F(CtrlFlowDynamicTest, ctrl_flow_dynamic_execute) {
-//   char runtime2_env[MMPA_MAX_PATH] = {'0'};
-//   mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-//   uint32_t mem_offset = 0;
-//   ComputeGraphPtr graph;
-//   BuildSampleCondGraph(graph, mem_offset);
-//   EXPECT_NE(graph, nullptr);
-//   graph->SetGraphUnknownFlag(true);
+TEST_F(CtrlFlowDynamicTest, ctrl_flow_dynamic_execute) {
+  char runtime2_env[MMPA_MAX_PATH] = {'0'};
+  mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  uint32_t mem_offset = 0;
+  ComputeGraphPtr graph;
+  BuildSampleCondGraph(graph, mem_offset);
+  EXPECT_NE(graph, nullptr);
+  graph->SetGraphUnknownFlag(true);
 
-//   GeModelPtr ge_model;
-//   TBEKernelStore tbe_kernel_store;
-//   BuildGraphModel(graph, mem_offset, ge_model, tbe_kernel_store);
-//   EXPECT_NE(ge_model, nullptr);
+  GeModelPtr ge_model;
+  TBEKernelStore tbe_kernel_store;
+  BuildGraphModel(graph, mem_offset, ge_model, tbe_kernel_store);
+  EXPECT_NE(ge_model, nullptr);
 
-//   {
-//     // Test LoadModelOnline: V1 control flow dynamic.
-//     EXPECT_EQ(OnlineInferDynamic(graph, ge_model), SUCCESS);
-//   }
+  {
+    // Test LoadModelOnline: V1 control flow dynamic.
+    EXPECT_EQ(OnlineInferDynamic(graph, ge_model), SUCCESS);
+  }
 
-//   // Serialization GeModel to memory.
-//   ModelHelper model_helper;
-//   model_helper.SetSaveMode(false);  // Save to buffer.
-//   ModelBufferData model_buffer;
-//   EXPECT_TRUE(tbe_kernel_store.Build());
-//   ge_model->SetTBEKernelStore(tbe_kernel_store);
-//   EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer), SUCCESS);
-//   const ModelData model_data{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
+  // Serialization GeModel to memory.
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);  // Save to buffer.
+  ModelBufferData model_buffer;
+  EXPECT_TRUE(tbe_kernel_store.Build());
+  ge_model->SetTBEKernelStore(tbe_kernel_store);
+  EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer), SUCCESS);
+  const ModelData model_data{model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
 
-//   {
-//     // Test LoadModelOffline: V1 control flow dynamic.
-//     int64_t arg_0 = 127;
-//     int64_t arg_1 = 100;
-//     RunModelData run_input_data;
-//     run_input_data.blobs.emplace_back(DataBuffer{&arg_0, sizeof(arg_0), false, 0});
-//     run_input_data.blobs.emplace_back(DataBuffer{&arg_1, sizeof(arg_1), false, 0});
+  {
+    // Test LoadModelOffline: V1 control flow dynamic.
+    int64_t arg_0 = 127;
+    int64_t arg_1 = 100;
+    RunModelData run_input_data;
+    run_input_data.blobs.emplace_back(DataBuffer{&arg_0, sizeof(arg_0), false, 0});
+    run_input_data.blobs.emplace_back(DataBuffer{&arg_1, sizeof(arg_1), false, 0});
 
-//     int64_t arg_3 = 111;
-//     RunModelData run_output_data;
-//     run_output_data.blobs.emplace_back(DataBuffer{&arg_3, sizeof(arg_3), false, 0});
+    int64_t arg_3 = 111;
+    RunModelData run_output_data;
+    run_output_data.blobs.emplace_back(DataBuffer{&arg_3, sizeof(arg_3), false, 0});
 
-//     uint32_t model_id = 0;
-//     GeExecutor ge_executor;
-//     EXPECT_EQ(ge_executor.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), SUCCESS);
-//     EXPECT_EQ(ge_executor.ExecModel(model_id, nullptr, run_input_data, run_output_data, true), SUCCESS);
-//     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
-//   }
-//   runtime2_env[0] = {'1'};
-//   mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-// }
+    uint32_t model_id = 0;
+    GeExecutor ge_executor;
+    EXPECT_EQ(ge_executor.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), SUCCESS);
+    EXPECT_EQ(ge_executor.ExecModel(model_id, nullptr, run_input_data, run_output_data, true), SUCCESS);
+    EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+  }
+  runtime2_env[0] = {'1'};
+  mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+}
 } // namespace ge
 

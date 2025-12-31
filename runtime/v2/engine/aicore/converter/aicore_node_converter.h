@@ -23,9 +23,7 @@ std::vector<bg::ValueHolderPtr> SetOutputShape(const ge::NodePtr &node,
                                                const bg::ValueHolderPtr &stream,
                                                const std::vector<bg::ValueHolderPtr> &output_shapes);
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc);
-bool IsVectorTask(const ge::NodePtr &node);
-size_t GetLaunchKernelV2Attr(bg::ValueHolderPtr &cfg_attrs, const domi::TaskDef *task_def, const ge::NodePtr &node);
-ge::Status GetQosInfo(bg::ValueHolderPtr &qos, size_t actual_cfg_num);
+ge::Status GetQosInfo(bg::ValueHolderPtr &qos);
 ge::NodePtr BuildAtomicNode(const ge::NodePtr &origin_node, const bg::AtomicLoweringArg &atomic_lowering_arg,
                             std::vector<bg::ValueHolderPtr> &output_clean_sizes,
                             std::vector<bg::DevMemValueHolderPtr> &output_clean_addrs, ge::ComputeGraphPtr &graph);
@@ -34,7 +32,6 @@ bool IsAllTensorNotEmpty();
 bool IsSingleOpScene(const ge::NodePtr &node);
 DfxExeArg GetOpDfxExeArg(const ge::NodePtr &node);
 ge::Status AddDataNodeForAtomic(ge::ComputeGraphPtr &graph, ge::NodePtr &clean_node, size_t output_size);
-LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &lower_input,
-                                     bg::ValueHolderPtr &aicore_kernel_handles_manager_holder);
+LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &lower_input);
 }
 #endif  // AIR_CXX_RUNTIME_V2_NODE_CONVERTER_AICORE_NODE_CONVERTER_H_
