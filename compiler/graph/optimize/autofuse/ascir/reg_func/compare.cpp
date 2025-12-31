@@ -83,7 +83,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::A
                                         node_inputs[0].attr.vectorized_strides[1];
                 Expression total_size = input_size * ge::Symbol(256) * ge::Symbol(2) + ge::Symbol(256);
                 return GetTmpBuffer(total_size);
-            } else if (mode == "GT" || mode == "GE" || mode == "LE") {
+            } else {
                 // 找到last axis, 并32字节对齐
                 Expression last_axis_size = sym::Align(node_inputs[0].attr.repeats[vec_last_axis_pos_in_axis], 32);
                 GELOGD("[GetInputSize] last axis size is: %s", last_axis_size.Str().get());

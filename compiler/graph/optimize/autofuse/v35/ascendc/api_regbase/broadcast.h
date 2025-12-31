@@ -10,7 +10,7 @@
 #ifndef __ASCENDC_API_REGBASE_BROADCAST_H
 #define __ASCENDC_API_REGBASE_BROADCAST_H
 
-#if defined(__DAV_C310__) || defined(__DAV_310R6__)
+#if defined(__DAV_C310__) || defined(__DAV_310R6__) || (__NPU_ARCH__ == 5102)
 template <typename T, int constRank = -1>
 inline __aicore__ void BroadcastExtend(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t *dst_shape,
                                        const uint32_t *src_shape) {
