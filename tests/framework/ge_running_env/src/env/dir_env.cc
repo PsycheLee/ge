@@ -9,6 +9,7 @@
  */
 
 #include "ge_running_env/dir_env.h"
+
 #include "graph_metadef/common/plugin/plugin_manager.h"
 #include "mmpa/mmpa_api.h"
 #include "graph_metadef/graph/utils/file_utils.h"
@@ -23,6 +24,7 @@ void CopyFile(const char *src, const char *dst) {
     CopyFile(src, dst_file.c_str());
     return;
   }
+
   std::ifstream src_file(src, std::ios::binary);
   std::ofstream dst_file(dst, std::ios::binary);
   dst_file << src_file.rdbuf();
