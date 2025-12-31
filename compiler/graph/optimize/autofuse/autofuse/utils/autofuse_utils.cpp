@@ -190,7 +190,7 @@ void AutofuseUtils::DumpGraphToOnnxLevel1(const ge::ComputeGraph &compute_graph,
 }
 
 int64_t AutofuseUtils::GenUniqueNumber() {
-  static int64_t number = 0;
+  thread_local static int64_t number = 0;
   return number++;
 }
 
