@@ -2145,6 +2145,7 @@ add_executable(ut_libge_helper_utest
     ${COMMON_TEST_FILES}
     ${HELPER_RUNTIME_TEST_FILES}
     ${JIT_EXECUTION_SRC_FILES}
+    ${DFLOW_SESSION_TEST_FILES}
 )
 
 target_include_directories(ut_libge_helper_utest PRIVATE
