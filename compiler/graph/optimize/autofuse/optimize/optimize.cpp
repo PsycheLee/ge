@@ -851,7 +851,7 @@ Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, Sch
 }
 
 void Optimizer::TryEnableGroupParallel(FusedScheduledResult &fused_scheduled_result) {
-  if (fused_scheduled_result.node_idx_to_scheduled_results.size() == 1UL) {
+  if (fused_scheduled_result.node_idx_to_scheduled_results.size() == 1UL && fused_scheduled_result.workspace_nodes.empty()) { // 有workspace表示有依赖，不能使能enable_group_parallel
     for (auto &schedule_result : fused_scheduled_result.node_idx_to_scheduled_results.front()) {
       if (schedule_result.cube_type == CubeTemplateType::kCommon) {
         schedule_result.enable_group_parallel = false;
