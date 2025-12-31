@@ -20,12 +20,13 @@
 using namespace testing;
 namespace ge {
 namespace {
-}  // namespace
 class MockModelHelper : public ModelHelper {
  public:
   // 在这里添加模拟版本的GetModelFileHead方法
   MOCK_METHOD2(GetModelFileHead, Status(const ge::ModelData&, const ModelFileHeader*&));
 };
+}  // namespace
+
 class FlowModelHelperTest : public Test {
  public:
   // Helper function to create a temporary OM file with size 0

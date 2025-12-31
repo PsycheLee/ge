@@ -52,6 +52,7 @@ class UtestFlowModelManager : public testing::Test {
   }
 };
 
+namespace {
 class MockModelDeployer : public ModelDeployer {
  public:
   Status DeployModel(const FlowModelPtr &flow_model,
@@ -131,6 +132,7 @@ class MockExecutionRuntime : public ExecutionRuntime {
   MockModelDeployer model_deployer_;
   MockExchangeService exchange_service_;
 };
+} // namespace
 
 TEST_F(UtestFlowModelManager, TestLoadFlowModel) {
   ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
@@ -176,7 +178,7 @@ TEST_F(UtestFlowModelManager, TestLoadFlowModel) {
   ExecutionRuntime::SetExecutionRuntime(nullptr);
 }
 
-TEST_F(UtestFlowModelManager, DISABLED_TestUnloadHeterogeneousModel) {
+TEST_F(UtestFlowModelManager, TestUnloadHeterogeneousModel) {
   ExecutionRuntime::SetExecutionRuntime(nullptr);
   FlowModelManager model_manager;
   model_manager.heterogeneous_model_map_[666] =
