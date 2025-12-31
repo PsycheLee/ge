@@ -30,13 +30,19 @@ Status AxpyApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId
   auto x1 = inputs[0].get();
   auto x2 = inputs[1].get();
   auto y = outputs[0].get();
-
   stringstream ss;
+  // 获取tmp_buf复用TBuf的id
+  int64_t life_time_axis_id = -1L;
+  int64_t id = -1L;
+  auto it = this->tmp_buf_id.find(life_time_axis_id);
+  GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "AxpyApiCall cannot find tmp buffer id to use.");
+  id = it->second;
+
   ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " 
      << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
      << "(float)" << std::to_string(this->alpha) << ", " << x1.actual_size << ", "
-     << tpipe.tmp_buf << ");" << std::endl;
+     << tpipe.tmp_buf << "_" << std::to_string(id) << ");" << std::endl;
   result = ss.str();
 
   return ge::SUCCESS;

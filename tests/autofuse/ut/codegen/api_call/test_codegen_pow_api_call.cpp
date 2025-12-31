@@ -82,6 +82,7 @@ TEST(CodegenKernel, PowWithSecondInputIsUbScalar) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 3;
@@ -124,7 +125,7 @@ TEST(CodegenKernel, PowWithSecondInputIsUbScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-      "Pow(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
+      "Pow(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -193,6 +194,7 @@ TEST(CodegenKernel, PowWithFirstInputIsUbScalar) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 3;
@@ -235,7 +237,7 @@ TEST(CodegenKernel, PowWithFirstInputIsUbScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-      "Pow(local_3[0], (half)local_0_ub_scalar, local_2[0], local_2_actual_size, tmp_buf);\n"
+      "Pow(local_3[0], (half)local_0_ub_scalar, local_2[0], local_2_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -289,6 +291,7 @@ TEST(CodegenKernel, PowWithFirstInputIsScalar) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 2;
@@ -320,7 +323,7 @@ TEST(CodegenKernel, PowWithFirstInputIsScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Pow(local_2[0], scalar_1, local_0[0], local_0_actual_size, tmp_buf);\n"
+      "Pow(local_2[0], scalar_1, local_0[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -387,6 +390,7 @@ TEST(CodegenKernel, PowWithAllInputIsTensor) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 2;
@@ -419,7 +423,7 @@ TEST(CodegenKernel, PowWithAllInputIsTensor) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Pow(local_2[0], local_0[0], local_0[0], local_0_actual_size, tmp_buf);\n"
+      "Pow(local_2[0], local_0[0], local_0[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -458,6 +462,7 @@ TEST(CodegenKernel, PowWithAllInputIsScalar) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 2;
@@ -489,7 +494,7 @@ TEST(CodegenKernel, PowWithAllInputIsScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-    "Pow(local_2[0], scalar_0, scalar_1, local_2_actual_size, tmp_buf);\n"
+    "Pow(local_2[0], scalar_0, scalar_1, local_2_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -554,6 +559,7 @@ TEST(CodegenKernel, PowWitAllInputIsUbScalar) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 2;
@@ -600,7 +606,7 @@ TEST(CodegenKernel, PowWitAllInputIsUbScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-      "Pow(local_2[0], (half)local_0_ub_scalar, (half)local_1_ub_scalar, local_2_actual_size, tmp_buf);\n"
+      "Pow(local_2[0], (half)local_0_ub_scalar, (half)local_1_ub_scalar, local_2_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -652,6 +658,7 @@ TEST(CodegenKernel, PowWithInputIsScalarAndUbScalar) {
 
   auto pow = graph.FindNode("pow");
   pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
   pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   pow->outputs[0].attr.mem.tensor_id = 2;
@@ -690,6 +697,6 @@ TEST(CodegenKernel, PowWithInputIsScalarAndUbScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-    "Pow(local_2[0], scalar_0, (half)local_1_ub_scalar, local_2_actual_size, tmp_buf);\n"
+    "Pow(local_2[0], scalar_0, (half)local_1_ub_scalar, local_2_actual_size, tmp_buf_0);\n"
   });
 }

@@ -86,6 +86,7 @@ TEST(CodegenKernel, BinaryTmpApicall) {
   logical_and->attr.api.type = ge::ApiType::kAPITypeCompute;
   logical_and->attr.api.unit = ge::ComputeUnit::kUnitVector;
   logical_and->attr.sched.loop_axis = z0.id;
+  logical_and->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   logical_and->outputs[0].attr.vectorized_axis = {z1.id};
   logical_and->outputs[0].attr.vectorized_strides = {One};
   logical_and->outputs[0].attr.dtype = ge::DT_INT16;
@@ -122,7 +123,7 @@ TEST(CodegenKernel, BinaryTmpApicall) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "LogicalAnd(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf);\n"
+    "LogicalAnd(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -194,6 +195,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithFloatUbScalar) {
   logical_or->attr.api.type = ge::ApiType::kAPITypeCompute;
   logical_or->attr.api.unit = ge::ComputeUnit::kUnitVector;
   logical_or->attr.sched.loop_axis = z0.id;
+  logical_or->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   logical_or->outputs[0].attr.vectorized_axis = {z1.id};
   logical_or->outputs[0].attr.vectorized_strides = {One};
   logical_or->outputs[0].attr.dtype = ge::DT_INT16;
@@ -238,7 +240,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithFloatUbScalar) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "LogicalOrScalarExtend(local_3[0], local_0[0], (float)local_1_ub_scalar, local_0_actual_size, tmp_buf);\n"
+    "LogicalOrScalarExtend(local_3[0], local_0[0], (float)local_1_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -310,6 +312,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithUint8UbScalar) {
   logical_or->attr.api.type = ge::ApiType::kAPITypeCompute;
   logical_or->attr.api.unit = ge::ComputeUnit::kUnitVector;
   logical_or->attr.sched.loop_axis = z0.id;
+  logical_or->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   logical_or->outputs[0].attr.vectorized_axis = {z1.id};
   logical_or->outputs[0].attr.vectorized_strides = {One};
   logical_or->outputs[0].attr.dtype = ge::DT_INT16;
@@ -354,7 +357,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithUint8UbScalar) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "LogicalOrScalarExtend(local_3[0], local_0[0], (uint8_t)local_1_ub_scalar, local_0_actual_size, tmp_buf);\n"
+    "LogicalOrScalarExtend(local_3[0], local_0[0], (uint8_t)local_1_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -426,6 +429,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWhenBothAreTensor) {
   logical_or->attr.api.type = ge::ApiType::kAPITypeCompute;
   logical_or->attr.api.unit = ge::ComputeUnit::kUnitVector;
   logical_or->attr.sched.loop_axis = z0.id;
+  logical_or->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   logical_or->outputs[0].attr.vectorized_axis = {z1.id};
   logical_or->outputs[0].attr.vectorized_strides = {One};
   logical_or->outputs[0].attr.dtype = ge::DT_INT16;
@@ -462,7 +466,7 @@ TEST(CodegenKernel, BinaryTmpApicallLogicalOrWhenBothAreTensor) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "LogicalOr(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf);\n"
+    "LogicalOr(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -533,6 +537,7 @@ TEST(CodegenKernel, BinaryTmpApicallBitwiseAnd) {
   logical_and->attr.api.compute_type = ge::ComputeType::kComputeElewise;
   logical_and->attr.api.type = ge::ApiType::kAPITypeCompute;
   logical_and->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  logical_and->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   logical_and->attr.sched.loop_axis = z0.id;
   logical_and->outputs[0].attr.vectorized_axis = {z1.id};
   logical_and->outputs[0].attr.vectorized_strides = {One};
@@ -570,6 +575,6 @@ TEST(CodegenKernel, BinaryTmpApicallBitwiseAnd) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "BitwiseAnd(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf);\n"
+    "BitwiseAnd(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }

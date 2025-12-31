@@ -38,7 +38,7 @@ void LoadUb2ubAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   ub2ub.attr.sched.axis = {z0.id, z1.id, z2.id};
   *ub2ub.y.repeats = {s0, s1, s2};
   *ub2ub.y.strides = {s1*s2, s2, One};
-  ub2ub.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  ub2ub.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);

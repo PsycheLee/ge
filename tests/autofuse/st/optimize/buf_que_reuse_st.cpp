@@ -843,4 +843,89 @@ TEST_F(BufQueReuseSt, TestVecoutCanInplaceReuseCalc) {
   EXPECT_EQ(add0_node->outputs[0].attr.que.id, pow0_node->outputs[0].attr.que.id);
   EXPECT_NE(add0_node->outputs[0].attr.mem.reuse_id, pow0_node->outputs[0].attr.mem.reuse_id);
 }
+
+TEST_F(BufQueReuseSt, TestTmpBuffReuse) {
+  ge::AscGraph graph("tmp_buf_reuse_graph");
+
+  auto s0 = Symbol(128);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id};
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {One};
+
+  Load load1("load1");
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id};
+  *load1.y.axis = {z0.id};
+  *load1.y.repeats = {s0};
+  *load1.y.strides = {One};
+
+  Pow pow0("pow0");
+  pow0.x1 = load0.y;
+  pow0.x2 = load1.y;
+  pow0.attr.sched.axis = {z0.id};
+  *pow0.y.axis = {z0.id};
+  *pow0.y.repeats = {s0};
+  *pow0.y.strides = {One};
+
+  Abs abs0("abs0");
+  abs0.x = pow0.y;
+  abs0.attr.sched.axis = {z0.id};
+  *abs0.y.axis = {z0.id};
+  *abs0.y.repeats = {s0};
+  *abs0.y.strides = {One};
+
+  Add add("add0");
+  add.x1 = pow0.y;
+  add.x2 = abs0.y;
+  add.attr.sched.axis = {z0.id};
+  *add.y.axis = {z0.id};
+  *add.y.repeats = {s0};
+  *add.y.strides = {One};
+
+  Sigmoid sig("sigmoid");
+  sig.x = add.y;
+  sig.attr.sched.axis = {z0.id};
+  *sig.y.axis = {z0.id};
+  *sig.y.repeats = {s0};
+  *sig.y.strides = {One};
+
+  Store store("store");
+  store.x = sig.y;
+  store.attr.sched.axis = {z0.id};
+  *store.y.axis = {z0.id};
+  *store.y.repeats = {s0};
+  *store.y.strides = {One};
+
+  Output y("output");
+  y.x = store.y;
+  y.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  ASSERT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+
+  auto pow0_node = impl_graph.FindNode("pow0");
+  ASSERT_NE(pow0_node, nullptr);
+  auto abs0_node = impl_graph.FindNode("abs0");
+  ASSERT_NE(abs0_node, nullptr);
+  auto sig_node = impl_graph.FindNode("sigmoid");
+  ASSERT_NE(sig_node, nullptr);
+
+  EXPECT_EQ(pow0_node->attr.tmp_buffers[0].id, 0);
+  EXPECT_EQ(pow0_node->attr.tmp_buffers[0].id, abs0_node->outputs[0].attr.buf.id);
+  EXPECT_EQ(pow0_node->attr.tmp_buffers[0].id, sig_node->attr.tmp_buffers[0].id);
+}
 }  // namespace optimize

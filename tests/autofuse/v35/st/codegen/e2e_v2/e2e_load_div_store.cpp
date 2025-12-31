@@ -102,7 +102,7 @@ void LoadDivStore_AfterInferOutput(ge::AscGraph &graph) {
     div->outputs[0].attr.repeats = load1->outputs[0].attr.repeats;
     div->outputs[0].attr.strides = load1->outputs[0].attr.strides;
     div->attr.api.compute_type = ComputeType::kComputeElewise;
-    div->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+    div->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
     auto store = graph.FindNode("store");
     store->outputs[0].attr.dtype = (ge::DataType)div->outputs[0].attr.dtype;

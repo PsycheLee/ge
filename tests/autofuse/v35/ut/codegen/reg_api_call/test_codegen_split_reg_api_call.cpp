@@ -178,6 +178,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
 
    auto load = graph.FindNode("load");
    auto split = graph.FindNode("split");
+   split->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
    codegen::SplitRegApiCall call("Split");
    EXPECT_EQ(call.Init(split), 0);
@@ -194,7 +195,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
              "  .num_dsts_cols = {(ConvertToUint32((3 * t->s2_1))), 48, }\n"
              "};\n"
              "int8_t *split_dst_addrs[] { (int8_t *)local_2.GetPhyAddr(), (int8_t *)local_3.GetPhyAddr(), };\n"
-             "split::SplitExtend<int8_t, 2>((int8_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf, split_tiling);\n");
+             "split::SplitExtend<int8_t, 2>((int8_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf_0, split_tiling);\n");
  }
 
  TEST_F(SplitRegApiCallUTest, Unaligned_B8ToB16) {
@@ -212,6 +213,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
 
    auto load = graph.FindNode("load");
    auto split = graph.FindNode("split");
+   split->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
    codegen::SplitRegApiCall call("Split");
    EXPECT_EQ(call.Init(split), 0);
@@ -228,7 +230,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
              "  .num_dsts_cols = {(ConvertToUint32(t->s2_1)), 16, }\n"
              "};\n"
              "uint16_t *split_dst_addrs[] { (uint16_t *)local_2.GetPhyAddr(), (uint16_t *)local_3.GetPhyAddr(), };\n"
-             "split::SplitExtend<uint16_t, 2>((uint16_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf, split_tiling);\n");
+             "split::SplitExtend<uint16_t, 2>((uint16_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf_0, split_tiling);\n");
  }
 
  TEST_F(SplitRegApiCallUTest, Unaligned_B16) {
@@ -246,6 +248,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
 
    auto load = graph.FindNode("load");
    auto split = graph.FindNode("split");
+   split->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
    codegen::SplitRegApiCall call("Split");
    EXPECT_EQ(call.Init(split), 0);
@@ -262,7 +265,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
              "  .num_dsts_cols = {(ConvertToUint32((2 * t->s2_1))), 32, }\n"
              "};\n"
              "half *split_dst_addrs[] { (half *)local_2.GetPhyAddr(), (half *)local_3.GetPhyAddr(), };\n"
-             "split::SplitExtend<half, 2>((half *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf, split_tiling);\n");
+             "split::SplitExtend<half, 2>((half *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf_0, split_tiling);\n");
  }
 
  TEST_F(SplitRegApiCallUTest, Unaligned_B32) {
@@ -280,6 +283,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
 
    auto load = graph.FindNode("load");
    auto split = graph.FindNode("split");
+   split->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
    codegen::SplitRegApiCall call("Split");
    EXPECT_EQ(call.Init(split), 0);
@@ -296,7 +300,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
              "  .num_dsts_cols = {(ConvertToUint32((2 * t->s2_1))), 32, }\n"
              "};\n"
              "int32_t *split_dst_addrs[] { (int32_t *)local_2.GetPhyAddr(), (int32_t *)local_3.GetPhyAddr(), };\n"
-             "split::SplitExtend<int32_t, 2>((int32_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf, split_tiling);\n");
+             "split::SplitExtend<int32_t, 2>((int32_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf_0, split_tiling);\n");
  }
 
  TEST_F(SplitRegApiCallUTest, Unalign_B64) {
@@ -314,6 +318,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
 
    auto load = graph.FindNode("load");
    auto split = graph.FindNode("split");
+   split->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
    codegen::SplitRegApiCall call("Split");
    EXPECT_EQ(call.Init(split), 0);
@@ -330,7 +335,7 @@ TEST_F(SplitRegApiCallUTest, AllAligned) {
              "  .num_dsts_cols = {(ConvertToUint32((4 * t->s2_1))), 64, }\n"
              "};\n"
              "uint32_t *split_dst_addrs[] { (uint32_t *)local_2.GetPhyAddr(), (uint32_t *)local_3.GetPhyAddr(), };\n"
-             "split::SplitExtend<uint32_t, 2>((uint32_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf, split_tiling);\n");
+             "split::SplitExtend<uint32_t, 2>((uint32_t *)local_0.GetPhyAddr(), split_dst_addrs, tmp_buf_0, split_tiling);\n");
  }
 }  // namespace codegen
 

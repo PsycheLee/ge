@@ -933,6 +933,13 @@ Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeE
   return ge::SUCCESS;
 }
 
+std::string TPipe::AllocTmpBuf(const TBuf &buf) const {
+  stringstream ss;
+  ss << this->tmp_buf.AsArg() << "_" << to_string(buf.id)  << " = ";
+  ss << buf.name << ".Get<uint8_t>();" << std::endl;
+  return ss.str();
+} 
+
 static bool IsNextNodeSupportScalar(const ascir::NodeView &node) {
   std::set<std::string> support_ub_scalar_nodes = {Load::Type, Store::Type, Div::Type, TrueDiv::Type, Mul::Type, 
     Add::Type, Sub::Type, Minimum::Type, Maximum::Type, LogicalOr::Type, LogicalAnd::Type, Broadcast::Type,
@@ -1385,58 +1392,6 @@ Status TPipe::BlkTensorAllocAndInit(std::string &result) const {
   return ge::SUCCESS;
 }
 
-std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
-  std::stringstream ss;
-  std::unordered_map<int32_t, ge::Expression> max_size;
-  for (auto node : graph.GetAllNodes()) {
-    std::unordered_map<int32_t, ge::Expression> sum_size;
-    for (auto tmp_buffer : node->attr.tmp_buffers) {
-      auto it = sum_size.find(tmp_buffer.buf_desc.life_time_axis_id);
-      if (it == sum_size.end()) {
-        sum_size[tmp_buffer.buf_desc.life_time_axis_id] = tmp_buffer.buf_desc.size;
-      } else {
-        sum_size[tmp_buffer.buf_desc.life_time_axis_id] =
-            sum_size[tmp_buffer.buf_desc.life_time_axis_id] + tmp_buffer.buf_desc.size;
-      }
-    }
-    for (const auto &size : sum_size) {
-      auto it = max_size.find(size.first);
-      if (it == max_size.end()) {
-        max_size[size.first] = ge::Symbol(0);
-      }
-      max_size[size.first] = ge::sym::Max(max_size[size.first], size.second);
-    }
-  }
-  for (const auto &size : max_size) {
-    ge::Expression final_size = ge::sym::Max(ge::Symbol(8192), size.second);
-    std::string tmp_tbuf_name;
-    std::string tmp_buf_name;
-    if (size.first == -1) {
-      tmp_tbuf_name = "tmp_tbuf";
-      tmp_buf_name = this->tmp_buf.AsArg();
-    } else {
-      tmp_tbuf_name = "tmp_tbuf_" + std::to_string(size.first);
-      tmp_buf_name = this->tmp_buf.AsArg() + "_" + std::to_string(size.first);
-    }
-    ss << "TBuf<TPosition::VECCALC> " << tmp_tbuf_name << ";" << std::endl;
-    if (!using_att_calc_qbt_size_) {
-      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
-      ss << tiler.Size(final_size);
-      ss << ");" << std::endl;
-    } else {
-      ss << "// ";
-      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
-      ss << tiler.Size(final_size);
-      ss << ");" << std::endl;
-      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
-      ss << "t->" << tmp_tbuf_name << "_size";
-      ss << ");" << std::endl;
-    }
-    ss << tmp_buf_name << " = " << tmp_tbuf_name << ".Get<uint8_t>();" << std::endl;
-  }
-  return ss.str();
-}
-
 std::string TPipe::GenDuplicateBufAlloc(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const {
   std::stringstream ss;
   int32_t i = 1;
@@ -1514,6 +1469,16 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
       reuse_buf_tensors.push_back(&tensor->second);
     }
+
+    for (auto tmp_buf_size : buf.tmp_buf_size_list) {
+      if (is_first) {
+        is_first = false;
+      } else {
+        tensor_size_max << ", ";
+      }
+      tensor_size_max << this->tiler.Size(tmp_buf_size);
+    }
+
     if (reuse_buf_tensors.size() == 0) {
       is_buf_reuse = false;
     }
@@ -1541,7 +1506,6 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
            << reuse_buf_tensors[0]->name << ";" << std::endl;
       }
     }
-    ss << std::endl;
   }
 
   result = ss.str();
@@ -1555,10 +1519,18 @@ Status TPipe::LocalTensorQueBufAlloc(std::string &result) const {
   GE_CHK_STATUS_RET(this->MergeScopeSizeCalc(tmp), "Codegen merge scope size failed");
   ss << tmp;
   ss << std::endl;
-  GE_CHK_STATUS_RET(this->LocalTBufAlloc(tmp), "Codegen alloc local tbuf failed");
-  ss << tmp;
   GE_CHK_STATUS_RET(this->LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
   ss << tmp;
+  GE_CHK_STATUS_RET(this->LocalTBufAlloc(tmp), "Codegen alloc local tbuf failed");
+  ss << tmp;
+
+  for (auto &pair : this->bufs) {
+      auto &buf = pair.second;
+      if (buf.tmp_buf_reuse) {
+          ss << this->AllocTmpBuf(buf);
+      }
+      ss << std::endl;
+  }
 
   result = ss.str();
   return ge::SUCCESS;
@@ -1711,6 +1683,12 @@ Status ApiCall::Init(const ascir::NodeView &node) {
   this->unit = node->attr.api.unit;
   this->type = node->GetType();
   this->compute_type = node->attr.api.compute_type;
+  for (auto tmp_buffer : node->attr.tmp_buffers) {
+    if (tmp_buffer.id == -1L) {
+      continue;
+    }
+    this->tmp_buf_id[tmp_buffer.buf_desc.life_time_axis_id] = tmp_buffer.id;
+  }
   if (!IsOps<Output>(node)) {
     for (auto o : node->outputs()) {
       auto &t = this->outputs.emplace_back();
@@ -3112,9 +3090,7 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
   ss << tmp << std::endl;
 
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp), "Codegen alloc local tensor que buf failed");
-  ss << tmp;
-
-  ss << this->tpipe.TmpBufAlloc(graph) << std::endl;
+  ss << tmp << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;
@@ -3451,6 +3427,27 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
       GELOGD("Workspace node[%s] is input in a schedule group, tensor id[%ld]", node->GetName().c_str(),
              output.attr.mem.tensor_id);
       GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(output, "workspace"), "Codegen add tensor failed");
+    }
+  }
+
+  for (auto node : graph.GetAllNodes()) {
+    for (auto tmp_buffer : node->attr.tmp_buffers) {
+      if (tmp_buffer.id == -1) {
+        continue;
+      }
+      auto it = kernel.tpipe.bufs.find(tmp_buffer.id);
+      GELOGD("reuse tmp buffer id is %ld.", tmp_buffer.id);
+      if (it == kernel.tpipe.bufs.end()) {
+        std::string position = "TPosition::VECCALC";
+        ascir::Position tensor_position = ge::Position::kPositionVecCalc;
+        auto [new_buf, is_insert5] = kernel.tpipe.bufs.emplace(tmp_buffer.id, TBuf{tmp_buffer.id, tensor_position, position});
+        GE_CHK_BOOL_RET_STATUS(is_insert5, ge::FAILED, "Codegen emplace tbuf [%ld] failed", tmp_buffer.id);
+        new_buf->second.tmp_buf_size_list.emplace_back(tmp_buffer.buf_desc.size);
+        new_buf->second.tmp_buf_reuse = true;
+      } else {
+        it->second.tmp_buf_size_list.emplace_back(tmp_buffer.buf_desc.size);
+        it->second.tmp_buf_reuse = true;
+      }
     }
   }
   uint32_t total_blk_num = 0U;

@@ -21,11 +21,11 @@ public:
   Status GenerateComputeTypeGather(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                  std::string &result) const;
+                  const int64_t tmp_buf_id, std::string &result) const;
   Status GenerateComputeTypeLoad(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                 const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                std::string &result) const;
+                const int64_t tmp_buf_id, std::string &result) const;
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;

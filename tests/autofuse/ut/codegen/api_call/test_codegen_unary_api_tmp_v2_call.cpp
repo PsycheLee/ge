@@ -61,6 +61,7 @@ TEST(CodegenKernel, UnaryApiTmpV2Call) {
   tanh->attr.api.type = ge::ApiType::kAPITypeCompute;
   tanh->attr.api.unit = ge::ComputeUnit::kUnitVector;
   tanh->attr.sched.loop_axis = z0.id;
+  tanh->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   tanh->outputs[0].attr.vectorized_axis = {z1.id};
   tanh->outputs[0].attr.vectorized_strides = {One};
   tanh->outputs[0].attr.dtype = ge::DT_INT16;
@@ -91,7 +92,7 @@ TEST(CodegenKernel, UnaryApiTmpV2Call) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Tanh(local_1[0], local_0[0], tmp_buf, local_0_actual_size);\n"
+      "Tanh(local_1[0], local_0[0], tmp_buf_0, local_0_actual_size);\n"
   });
 }
 

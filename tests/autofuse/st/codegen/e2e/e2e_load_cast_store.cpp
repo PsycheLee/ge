@@ -39,7 +39,7 @@ void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data_type
   cast.attr.sched.axis = {z0.id, z1.id, z2.id};
   *cast.y.repeats = {s0, s1, s2};
   *cast.y.strides = {s1*s2, s2, One};
-  cast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  cast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

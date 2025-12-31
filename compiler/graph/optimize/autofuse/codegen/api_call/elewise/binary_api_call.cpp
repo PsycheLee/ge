@@ -53,6 +53,13 @@ Status BinaryApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
                     static_cast<int32_t>(x1.dtype));
   const std::string is_scalar_latter = switch_scalar ? "false" : "true";
+  // 获取tmp_buf复用TBuf的id
+  int64_t life_time_axis_id = -1L;
+  int64_t id = -1L;
+  auto it = this->tmp_buf_id.find(life_time_axis_id);
+  if (it != this->tmp_buf_id.end()) {
+    id = it->second;
+  }
 
   if (x1.IsAnyScalar() && x2.IsAnyScalar()) { // 两个输入都是Scalar
     GE_ASSERT_TRUE(this->api_name_ == "Div" || this->api_name_ == "Sub" ||
@@ -65,12 +72,13 @@ Status BinaryApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     ss << ");" << std::endl;
   } else if (x1.IsAnyScalar() || x2.IsAnyScalar()) { // 只有1个输入是Scalar
     if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
+      GE_ASSERT_TRUE(id != -1L, "BinaryApiCall cannot find tmp buffer id to use.");
       ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
       << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
       << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
       << "(" << dtype_name << ")" << x2.GetScalarValue() << ", "
       << x1.actual_size << ", "
-      << tpipe.tmp_buf << ");" << std::endl;
+      << tpipe.tmp_buf << "_" << std::to_string(id) << ");" << std::endl;
     } else if (this->api_name_ == "DivExtend" || this->api_name_ == "SubExtend") {
       ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
       << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "

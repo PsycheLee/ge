@@ -189,7 +189,7 @@ TEST_F(CalcDivTmpSizeTest, CalcDivTmpSize_ShouldReturnCorrectSize_WhenNodeIsTens
   std::shared_ptr<ge::AscNode> node = graph.FindNode("div");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcDivTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(0));
+  ASSERT_EQ(result[0]->size, ge::Symbol(32));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -248,7 +248,7 @@ TEST_F(CalcDivTmpSizeTest, CalcDivTmpSize_ShouldReturnCorrectSize_WhenNodeIsNotU
   std::shared_ptr<ge::AscNode> node = graph.FindNode("div");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcDivTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(0));
+  ASSERT_EQ(result[0]->size, ge::Symbol(32));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir

@@ -172,8 +172,14 @@ Status SplitRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Ax
     // by copy
     GE_ASSERT_SUCCESS(GenerateForAllAligned(outputs, x, split_tiling, tpipe.tiler, ss));
   } else {
+    // 获取tmp_buf复用TBuf的id
+    int64_t life_time_axis_id = -1L;
+    int64_t id = -1L;
+    auto it = this->tmp_buf_id.find(life_time_axis_id);
+    GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "SplitRegApiCall cannot find tmp buffer id to use.");
+    id = it->second;
     // by scatter
-    GE_ASSERT_SUCCESS(GenerateDefault(outputs, x, split_tiling, tpipe, ss));
+    GE_ASSERT_SUCCESS(GenerateDefault(outputs, x, split_tiling, tpipe, ss, id));
   }
   result = ss.str();
   return ge::SUCCESS;
@@ -183,7 +189,8 @@ ge::Status SplitRegApiCall::GenerateDefault(const vector<std::reference_wrapper<
                                              const Tensor &x,
                                              SplitRegApiCall::SplitTiling &tiling,
                                              const TPipe &t_pipe,
-                                             std::stringstream &ss) {
+                                             std::stringstream &ss,
+                                             const int64_t tmp_buf_id) {
   std::string dtype_name;
   (void) Tensor::DtypeName(x.dtype, dtype_name);
   if (tiling.data_type_size == sizeof(uint64_t)) {
@@ -216,7 +223,7 @@ ge::Status SplitRegApiCall::GenerateDefault(const vector<std::reference_wrapper<
   ss << "split::SplitExtend<" << dtype_name << ", " << outputs.size() << ">("
      << "(" << dtype_name << " *)" << x << ".GetPhyAddr()"
      << ", " << "split_dst_addrs, "
-     << t_pipe.tmp_buf
+     << t_pipe.tmp_buf << "_" << std::to_string(tmp_buf_id)
      << ", split_tiling);" << std::endl;
   return ge::SUCCESS;
 }

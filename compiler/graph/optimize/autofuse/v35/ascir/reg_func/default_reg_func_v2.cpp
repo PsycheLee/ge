@@ -19,12 +19,12 @@
 
 namespace ge {
 namespace ascir {
-constexpr uint32_t ZERO_BUFFER_SIZE = 0;
+constexpr uint32_t BLOCK_BUFFER_SIZE = 32; // InitBuffer限制不允许是0，设置32B
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcVoidTmpSizeV2(const ge::AscNode &node)
 {
-    GELOGD("Node %s[%s] temp buffer size: %u", node.GetTypePtr(), node.GetNamePtr(), ZERO_BUFFER_SIZE);
-    ge::TmpBufDesc desc = {ge::Symbol(ZERO_BUFFER_SIZE), -1};
+    GELOGD("Node %s[%s] temp buffer size: %u", node.GetTypePtr(), node.GetNamePtr(), BLOCK_BUFFER_SIZE);
+    ge::TmpBufDesc desc = {ge::Symbol(BLOCK_BUFFER_SIZE), -1};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
     tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
     return tmp_buf_descs;

@@ -59,6 +59,7 @@ TEST(CodegenKernel, LogicalNotApiCall) {
   logical_not->attr.api.type = ge::ApiType::kAPITypeCompute;
   logical_not->attr.api.unit = ge::ComputeUnit::kUnitVector;
   logical_not->attr.sched.loop_axis = z0.id;
+  logical_not->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   logical_not->outputs[0].attr.vectorized_axis = {z1.id};
   logical_not->outputs[0].attr.vectorized_strides = {One};
   logical_not->outputs[0].attr.dtype = ge::DT_INT16;
@@ -88,6 +89,6 @@ TEST(CodegenKernel, LogicalNotApiCall) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-                        "LogicalNot(local_1[0], local_0[0], local_blk_tensor_of_half_1, local_0_actual_size, tmp_buf);\n"
+                        "LogicalNot(local_1[0], local_0[0], local_blk_tensor_of_half_1, local_0_actual_size, tmp_buf_0);\n"
                     });
 }

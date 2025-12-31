@@ -39,7 +39,7 @@ void LoadRemovePadStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data
   removepad.attr.sched.axis = {z0.id, z1.id, z2.id};
   *removepad.y.repeats = {s0, s1, s2};
   *removepad.y.strides = {s1*s2, s2, One};
-  removepad.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  removepad.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

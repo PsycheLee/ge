@@ -808,6 +808,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenInputsAreNormal) {
   ge::AscGraph graph("test");
   CreateGraph<ge::DT_FLOAT>(graph);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -825,7 +826,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenInputsAreNormal) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "GatherExtend(global_-1, global_-1, global_-1[0], 4000, global_-1_actual_size, tmp_buf);\n"
+      "GatherExtend(global_-1, global_-1, global_-1[0], 4000, global_-1_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -839,6 +840,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenParamHasOnlyOneAxi
 
   auto current_axis = CreateGraphAttrAxisIsLastAxisAndParamHasOnlyOneAxis<ge::DT_FLOAT>(graph, tiler, 0);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -858,7 +860,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenParamHasOnlyOneAxi
   EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(result, std::string{
       "GatherExtend(local_2, global_0, global_1[(int64_t)z1TB * (int64_t)(z1Tb_size * z1t_size) + (int64_t)z1Tb * "
-      "(int64_t)z1t_size], (ConvertToUint32(s0)), local_2_actual_size, tmp_buf);\n"
+      "(int64_t)z1t_size], (ConvertToUint32(s0)), local_2_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -959,6 +961,7 @@ TEST(CodegenKernel,  LoadGatherApiCall_WhenAixsIsLastAxisAndParamHasMoreThanOneA
 
   auto current_axis = CreateGraphAttrAxisIsLastAxisAndParamHasMoreThanOneAxis<ge::DT_FLOAT>(graph, tiler, 4);
   auto node = graph.FindNode("gather");
+  node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   tpipe.AddTensor(node->inputs[0]);
   tpipe.AddTensor(node->inputs[1]);
   tpipe.AddTensor(node->outputs[0]);
@@ -978,6 +981,6 @@ TEST(CodegenKernel,  LoadGatherApiCall_WhenAixsIsLastAxisAndParamHasMoreThanOneA
   EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(result, std::string{
       "GatherExtend(local_2, global_0[z0z1z2z3 * (ConvertToUint32(s4))], global_1[(int64_t)z5z6T * "
-      "(int64_t)z5z6t_size], (ConvertToUint32(s4)), local_2_actual_size, tmp_buf);\n"
+      "(int64_t)z5z6t_size], (ConvertToUint32(s4)), local_2_actual_size, tmp_buf_0);\n"
   });
 }

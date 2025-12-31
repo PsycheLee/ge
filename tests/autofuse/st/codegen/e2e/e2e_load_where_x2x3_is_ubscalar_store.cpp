@@ -67,7 +67,7 @@ void LoadWhere2x3IsUbscalarStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataTyp
   where.attr.sched.axis = {z0.id, z1.id, z2.id};
   *where.y.repeats = {s0, s1, s2};
   *where.y.strides = {s1*s2, s2, One};
-  where.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  where.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

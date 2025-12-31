@@ -44,7 +44,7 @@ void LoadBroadcastStore_BeforeAutofuse(ge::AscGraph &graph, int broad_axis, ge::
   *broadcast.y.axis = {z0.id, z1.id};
   *broadcast.y.repeats = {s0, s1};
   *broadcast.y.strides = {s1, One};
-  broadcast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  broadcast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);
@@ -357,6 +357,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
 
   Broadcast broadcast_op("broadcast");
   graph.AddNode(broadcast_op);
+  // broadcast_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   broadcast_op.x = load_op.y;
   broadcast_op.attr.sched.axis = {z0, z1, z2, z3, z4};
   broadcast_op.y.dtype = ge::DT_FLOAT16;

@@ -45,7 +45,7 @@ void LoadScalarSubStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data
   sub.attr.sched.axis = {z0.id, z1.id, z2.id};
   *sub.y.repeats = {s0, s1, s2};
   *sub.y.strides = {s1*s2, s2, One};
-  sub.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  sub.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

@@ -65,7 +65,7 @@ void LoadCompareTensorNeStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType d
   ne.x1 = load1.y;
   ne.x2 = load2.y;
   ne.attr.sched.axis = {z0.id};
-  ne.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  ne.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

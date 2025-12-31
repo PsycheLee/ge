@@ -206,11 +206,13 @@ class TBuf : public Variable {
   ascir::Position position;
   std::set<ascir::MergeScopeId> merge_scopes;
   std::set<ascir::TensorId> not_merge_tensors;
+  std::vector<ge::Expression> tmp_buf_size_list;
 
   Uint32 size;
 
   Variable buf;
 
+  bool tmp_buf_reuse{false};
   TBuf(ascir::BufId buf_id, const ascir::Position pos, std::string &position_name);
   std::string AllocBuf(const bool with_define = true) const;
   std::string AllocBuf(std::string buf_name, std::string dtype_name, const bool with_define = true) const;
@@ -307,7 +309,7 @@ class TPipe : public Variable {
   std::string TensorActualSizeCalc(const ascir::TensorId id) const;
   Status MergeScopeSizeCalc(std::string &result) const;
   Status LocalTBufAlloc(std::string &result) const;
-  std::string TmpBufAlloc(const ascir::ImplGraph &graph) const;
+  std::string AllocTmpBuf(const TBuf &buf) const;
   std::string GenDuplicateBufAlloc(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   Status LocalTQueAlloc(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
@@ -445,6 +447,7 @@ class ApiCall {
   // todo: 后面api_attr中属性都要收编到子类中, 收编完成之后, 删除api_attr; 不允许在ApiAttr中新增字段
   ApiAttr api_attr;
   ApiCallContext api_call_context = {ApiScene::kDefault, ComputeStage::kDefault};
+  std::unordered_map<int64_t, int64_t> tmp_buf_id;
 
  private:
   bool WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const;
