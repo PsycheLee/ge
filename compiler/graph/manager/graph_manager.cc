@@ -3695,18 +3695,20 @@ bool GraphManager::GetBuildFlag(uint32_t graph_id) const {
   return graph_node == nullptr ? false : graph_node->GetBuildFlag();
 }
 
-bool GraphManager::GetCompiledFlag(uint32_t graph_id) const {
+Status GraphManager::GetCompiledFlag(uint32_t graph_id, bool &flag) const {
   GraphNodePtr graph_node = nullptr;
-  (void)GetGraphNode(graph_id, graph_node);
-  return graph_node == nullptr ? false : graph_node->GetCompiledFlag();
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph node failed, graph_id:%u", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, nullptr);
+  flag = graph_node->GetCompiledFlag();
+  return SUCCESS;
 }
 
-void GraphManager::SetCompiledFlag(uint32_t graph_id, bool flag) const {
+Status GraphManager::SetCompiledFlag(uint32_t graph_id, bool flag) {
   GraphNodePtr graph_node = nullptr;
-  (void)GetGraphNode(graph_id, graph_node);
-  if (graph_node != nullptr) {
-    graph_node->SetCompiledFlag(flag);
-  }
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node));
+  GE_ASSERT_NOTNULL(graph_node, nullptr);
+  graph_node->SetCompiledFlag(flag);
+  return SUCCESS;
 }
 
 const std::map<std::string, std::string> *GraphManager::GetGraphOptions(uint32_t graph_id) {

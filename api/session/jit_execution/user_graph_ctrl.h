@@ -77,8 +77,8 @@ class UserGraphControl {
   Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
-  bool GetCompiledFlag(uint32_t user_graph_id) const;
-  void SetCompiledFlag(uint32_t user_graph_id, bool flag);
+  Status GetCompiledFlag(uint32_t user_graph_id, bool &flag) const;
+  Status SetCompiledFlag(uint32_t user_graph_id, bool flag);
   std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:

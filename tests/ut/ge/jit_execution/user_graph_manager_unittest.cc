@@ -107,8 +107,10 @@ TEST_F(UserGraphsManagerlUT, GetSetCompiledFlag_Failed) {
   EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphsManager user_graph_manager(graph_manager);
 
-  EXPECT_FALSE(user_graph_manager.GetCompiledFlag(0));
-  user_graph_manager.SetCompiledFlag(0, true);
+  bool flag = false;
+  EXPECT_EQ(user_graph_manager.GetCompiledFlag(0, flag), SUCCESS);
+  EXPECT_FALSE(flag);
+  EXPECT_EQ(user_graph_manager.SetCompiledFlag(0, true), SUCCESS);
 
   EXPECT_EQ(user_graph_manager.RemoveGraph(0), FAILED);
 

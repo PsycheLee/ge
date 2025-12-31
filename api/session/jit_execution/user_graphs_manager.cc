@@ -184,22 +184,27 @@ bool UserGraphsManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
   return iter->second->IsUserGraphNeedRebuild();
 }
 
-bool UserGraphsManager::GetCompiledFlag(uint32_t user_graph_id) {
+Status UserGraphsManager::GetCompiledFlag(uint32_t user_graph_id, bool &flag) {
   if (!EnableSliceSchedule()) {
-    return graph_manager_.GetCompiledFlag(user_graph_id);
+    return graph_manager_.GetCompiledFlag(user_graph_id, flag);
   }
+  flag = false;
   const UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
-  return user_graph_control != nullptr ? user_graph_control->GetCompiledFlag(user_graph_id) : false;
+  if (user_graph_control != nullptr) {
+    return user_graph_control->GetCompiledFlag(user_graph_id, flag);
+  }
+  return SUCCESS;
 }
 
-void UserGraphsManager::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
+Status UserGraphsManager::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
   if (!EnableSliceSchedule()) {
     return graph_manager_.SetCompiledFlag(user_graph_id, flag);
   }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   if (user_graph_control != nullptr) {
-    user_graph_control->SetCompiledFlag(user_graph_id, flag);
+    return user_graph_control->SetCompiledFlag(user_graph_id, flag);
   }
+  return SUCCESS;
 }
 
 Status UserGraphsManager::GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const {
