@@ -10,6 +10,7 @@
 #include "load_to_nddma_template.h"
 #include "graph_utils.h"
 #include "un_alignment_strategy.h"
+#include "tensor_layout_utils.h"
 #include "platform/common/base_alignment_strategy.h"
 
 namespace optimize {
@@ -24,8 +25,8 @@ std::string LoadToNddmaTemplate::GenName(const std::string &general_case_name) {
  * 2. 遍历图上所有节点，找到load节点时，判断是否为输出多引用，若不是则继续执行步骤2
  * 3. 判断load节点的尾轴是否做了transpose，若是则将load替换为nddma节点
  */
-ge::Status LoadToNddmaTemplate::Generate(const ge::AscGraph &origin_graph, [[maybe_unused]] const ge::AscGraph &based_case,
-                                   ge::AscGraph &new_case) {
+ge::Status LoadToNddmaTemplate::Generate(const ge::AscGraph &origin_graph,
+                                         [[maybe_unused]] const ge::AscGraph &based_case, ge::AscGraph &new_case) {
   if (ScheduleUtils::HasComputeType(origin_graph, ge::ComputeType::kComputeTranspose)) {
     GELOGD("No load_to_nddma template generated because origin_graph contains Transpose nodes.");
     return ge::FAILED;
@@ -36,7 +37,11 @@ ge::Status LoadToNddmaTemplate::Generate(const ge::AscGraph &origin_graph, [[may
     if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
       continue;
     }
-    if (IsLoadNeedAlign(node)) {
+    DiscontinuityInfo info;
+    GE_ASSERT_SUCCESS(TensorLayoutUtils::AnalyzeLoadDiscontinuity(node->outputs[0].attr, info),
+                      "Failed to analyze discontinuity info for node:[%s].", node->GetNamePtr());
+    bool need_align_at_repeat1 = info.has_multiple_discontinuities && info.is_tail_axis_discontinuous;
+    if (IsLoadNeedAlign(node) || need_align_at_repeat1) {
       GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
       is_nddma_generated = true;
     }

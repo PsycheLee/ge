@@ -9,6 +9,7 @@
 
 #include "un_alignment_strategy.h"
 #include "common_utils.h"
+#include "tensor_layout_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "platform/v1/alignment_strategy.h"
 
@@ -17,45 +18,8 @@ AlignmentType UnAlignmentStrategy::GetDefaultAlignmentType() {
   return AlignmentType::kNotAligned;
 }
 
-bool HasMoreThanOneDiscontinuousAxis(const ge::AscTensorAttr &output_tensor) {
-  auto &axis = output_tensor.axis;
-  auto &repeats = output_tensor.repeats;
-  auto &strides = output_tensor.strides;
-  auto &vectorized_axis = output_tensor.vectorized_axis;
-  int32_t total_discontinuous_cnt = 0;
-  ge::Expression res = ge::sym::kSymbolOne;
-  for (auto axis_it = vectorized_axis.rbegin(); axis_it != vectorized_axis.rend(); ++axis_it) {
-    const auto axis_id = *axis_it;
-    auto axis_tensor_iter = std::find(axis.begin(), axis.end(), axis_id);
-    if (axis_tensor_iter != axis.end()) {
-      const int64_t axis_index = std::distance(axis.begin(), axis_tensor_iter);
-      const auto &stride = strides[axis_index];
-      const auto &repeat = repeats[axis_index];
-
-      if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
-        if (axis_it == vectorized_axis.rbegin()) {
-          --total_discontinuous_cnt;
-        }
-        continue;
-      }
-      if (ge::SymbolicUtils::StaticCheckEq(stride, res) != ge::TriBool::kTrue) {
-        ++total_discontinuous_cnt;
-        res = stride;
-      }
-      res = res * repeat;
-    }
-  }
-  return total_discontinuous_cnt > 1;
-}
-
 ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &node) {
   const auto &output_attr = node->outputs[0].attr;
-  if (ge::ops::IsOps<ge::ascir_op::Load>(node) && IsLoadNeedAlignForReduce(node)) {
-    // 符合该条件的load节点会转为nddma，不必对齐
-    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be fixed not aligned.", node->GetNamePtr());
-    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
-    return ge::SUCCESS;
-  }
   if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
     GELOGD("Node[%s] is continuous loading, input tensor does not needs to be aligned.", node->GetNamePtr());
     // vectorized_axis连续则可以连续搬运
@@ -63,13 +27,20 @@ ge::Status UnAlignmentStrategy::LoadAlignmentInferFunc(const ge::AscNodePtr &nod
     return ge::SUCCESS;
   }
 
-  if (!HasMoreThanOneDiscontinuousAxis(output_attr)) {
+  if (IsLoadNeedAlignForReduce(node)) {
+    // 符合该条件的load节点会转为nddma，不必对齐
+    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be fixed not aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+    return ge::SUCCESS;
+  }
+  DiscontinuityInfo info;
+  GE_ASSERT_SUCCESS(TensorLayoutUtils::AnalyzeLoadDiscontinuity(output_attr, info),
+                    "Failed to analyze discontinuity info for node:[%s].", node->GetNamePtr());
+  if (!info.has_multiple_discontinuities) {
     // 走compat模式搬运
     tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
-  } else if (ScheduleUtils::IsNeedDiscontinuousAligned(output_attr)) {
-    // vectorized_axis在尾轴非连续,且不能走compat模式,需要转nddma
-    node->GetOpDesc()->SetType("Nddma");
-    node->attr.type = "Nddma";
+  } else if (info.is_tail_axis_discontinuous) {
+    // vectorized_axis在尾轴非连续, 且不能走compat模式, 需要转nddma
     GELOGD("Node[%s] is tail axis discontinuous loading, need to use nddma.", node->GetNamePtr());
     tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
   } else {
@@ -84,7 +55,6 @@ ge::Status UnAlignmentStrategy::StoreAlignmentInferFunc(const ge::AscNodePtr &no
   const auto &output_attr = node->outputs[0].attr;
   AlignmentType input_align = tensor_to_align_type_[&node->inputs[0].attr].align_type;
   tensor_to_align_type_[&output_attr] = {input_align};
-  node->inputs[0].attr.vectorized_axis;
   auto owner_graph = node->GetOwnerComputeGraphBarePtr();
   GE_ASSERT_NOTNULL(owner_graph);
   auto graph_attr = owner_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();

@@ -12,6 +12,7 @@
 #include "ascir_utils.h"
 #include "graph_utils.h"
 #include "un_alignment_strategy.h"
+#include "tensor_layout_utils.h"
 #include "autoschedule/alignment_handler.h"
 #include "platform/common/base_alignment_strategy.h"
 
@@ -226,7 +227,11 @@ ge::Status NddmaTemplate::Generate([[maybe_unused]] const ge::AscGraph &origin_g
       is_nddma_generated_cur = true;
     }
     is_nddma_generated = is_nddma_generated || is_nddma_generated_cur;
-    if (!is_nddma_generated_cur && IsLoadNeedAlign(node)) {
+    DiscontinuityInfo info;
+    GE_ASSERT_SUCCESS(TensorLayoutUtils::AnalyzeLoadDiscontinuity(node->outputs[0].attr, info),
+                      "Failed to analyze discontinuity info for node:[%s].", node->GetNamePtr());
+    bool need_align_at_repeat1 = info.has_multiple_discontinuities && info.is_tail_axis_discontinuous;
+    if (!is_nddma_generated_cur && (IsLoadNeedAlign(node) || need_align_at_repeat1)) {
       GE_ASSERT_SUCCESS(GenLoadToGenNddmaNode(node));
     }
   }
