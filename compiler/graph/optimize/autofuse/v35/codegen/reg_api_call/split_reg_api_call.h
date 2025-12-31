@@ -72,7 +72,8 @@ class SplitRegApiCall : public ApiCall {
                                     const Tensor &x,
                                     SplitTiling &tiling,
                                     const TPipe &t_pipe,
-                                    std::stringstream &ss);
+                                    std::stringstream &ss,
+                                    const int64_t tmp_buf_id);
   static void DefineSplitTiling(SplitTiling &tiling, const Tiler &tiler, std::stringstream &ss);
   static void GenDstAddrs(const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                           const std::string &dtype_name,

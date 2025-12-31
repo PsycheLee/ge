@@ -51,6 +51,7 @@ TEST(CodegenKernel, ConstantBroadCastStore) {
   broadcast_node->attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast_node->attr.sched.loop_axis = z0.id;
+  broadcast_node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   broadcast_node->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   broadcast_node->outputs[0].attr.dtype = ge::DT_FLOAT16;
   broadcast_node->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
@@ -222,6 +223,7 @@ TEST(CodegenKernel, BroadcastApiCallUBScalar) {
   broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   broadcast->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   broadcast->outputs[0].attr.vectorized_strides = {s1, One};
   broadcast->outputs[0].attr.dtype = ge::DT_INT64;
@@ -250,7 +252,7 @@ TEST(CodegenKernel, BroadcastApiCallUBScalar) {
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"Duplicate(local_1[0], local_0_ub_scalar, local_1_actual_size, tmp_buf);\n"});
+  EXPECT_EQ(result, std::string{"Duplicate(local_1[0], local_0_ub_scalar, local_1_actual_size, tmp_buf_0);\n"});
 }
 TEST(CodegenKernel, BroadcastApiCallScalar) {
   ge::AscGraph graph("test_graph");
@@ -296,6 +298,7 @@ TEST(CodegenKernel, BroadcastApiCallScalar) {
   broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   broadcast->outputs[0].attr.vectorized_axis = {z1.id};
   broadcast->outputs[0].attr.vectorized_strides = {One};
   broadcast->outputs[0].attr.dtype = ge::DT_INT64;
@@ -329,7 +332,7 @@ TEST(CodegenKernel, BroadcastApiCallScalar) {
       std::string{"event_t local_0_event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_S));\n"
                   "SetFlag<HardEvent::MTE2_S>(local_0_event_id);\n"
                   "WaitFlag<HardEvent::MTE2_S>(local_0_event_id);\n"
-                  "Duplicate(local_1[0], local_0.GetValue(0), local_1_actual_size, tmp_buf);\n"});
+                  "Duplicate(local_1[0], local_0.GetValue(0), local_1_actual_size, tmp_buf_0);\n"});
 }
 
 TEST(CodegenKernel, BroadcastApiCallVectorizedSizeInvalid) {
@@ -453,6 +456,7 @@ TEST(CodegenKernel, BroadcastApiCall_BAB) {
   broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   broadcast->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
   broadcast->outputs[0].attr.vectorized_strides = {s1 * s2, s1, One};
   broadcast->outputs[0].attr.dtype = ge::DT_INT64;
@@ -483,7 +487,7 @@ TEST(CodegenKernel, BroadcastApiCall_BAB) {
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], 1, 1, t->s1, 1, 1, t->s0, t->s1, t->s1, tmp_buf, 1);\n");
+  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], 1, 1, t->s1, 1, 1, t->s0, t->s1, t->s1, tmp_buf_0, 1);\n");
 }
 
 TEST(CodegenKernel, BroadcastApiCall_ABAB) {
@@ -536,6 +540,7 @@ TEST(CodegenKernel, BroadcastApiCall_ABAB) {
   broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   broadcast->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id, z4.id};
   broadcast->outputs[0].attr.vectorized_strides = {s2 * s3 * s4, s3 * s4, s4, One};
   broadcast->outputs[0].attr.dtype = ge::DT_FLOAT;
@@ -570,7 +575,7 @@ TEST(CodegenKernel, BroadcastApiCall_ABAB) {
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], t->s1, 1, t->s3, 1, t->s1, t->s2, t->s3, t->s4, tmp_buf, t->s1);\n");
+  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], t->s1, 1, t->s3, 1, t->s1, t->s2, t->s3, t->s4, tmp_buf_0, t->s1);\n");
 }
 
 TEST(CodegenKernel, BroadcastApiCallNotSupportCase) {
@@ -725,6 +730,7 @@ TEST(CodegenKernel, BroadcastApiCallScalarAfterVectorNode) {
   broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
   broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   broadcast->outputs[0].attr.vectorized_axis = {z1.id};
   broadcast->outputs[0].attr.vectorized_strides = {One};
   broadcast->outputs[0].attr.dtype = ge::DT_FLOAT;

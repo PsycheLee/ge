@@ -70,6 +70,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
 
   auto div = graph.FindNode("div");
   div->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  div->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   div->outputs[0].attr.dtype = ge::DT_FLOAT16;
   div->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   div->outputs[0].attr.mem.tensor_id = 2;
@@ -101,7 +102,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "Divs<half, true>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf);\n"
+    "Divs<half, true>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -170,6 +171,7 @@ TEST(CodegenKernel, DivWithSecondInputIsUbScalar) {
 
   auto div = graph.FindNode("div");
   div->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  div->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   div->outputs[0].attr.dtype = ge::DT_FLOAT16;
   div->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   div->outputs[0].attr.mem.tensor_id = 3;
@@ -212,7 +214,7 @@ TEST(CodegenKernel, DivWithSecondInputIsUbScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-      "Divs<half, true>(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
+      "Divs<half, true>(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -267,6 +269,7 @@ TEST(CodegenKernel, Subs) {
 
   auto sub = graph.FindNode("sub");
   sub->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  sub->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   sub->outputs[0].attr.dtype = ge::DT_FLOAT16;
   sub->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   sub->outputs[0].attr.mem.tensor_id = 2;
@@ -297,7 +300,7 @@ TEST(CodegenKernel, Subs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "Subs<half, true>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf);\n"
+    "Subs<half, true>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -352,6 +355,7 @@ TEST(CodegenKernel, SubWithFirstInputIsScalar) {
 
   auto sub = graph.FindNode("sub");
   sub->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  sub->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   sub->outputs[0].attr.dtype = ge::DT_FLOAT16;
   sub->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   sub->outputs[0].attr.mem.tensor_id = 2;
@@ -382,7 +386,7 @@ TEST(CodegenKernel, SubWithFirstInputIsScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Subs<half, false>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf);\n"
+      "Subs<half, false>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -520,6 +524,7 @@ TEST(CodegenKernel, SubWithSecondInputIsUbScalar) {
 
   auto sub = graph.FindNode("sub");
   sub->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  sub->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   sub->outputs[0].attr.dtype = ge::DT_FLOAT16;
   sub->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   sub->outputs[0].attr.mem.tensor_id = 3;
@@ -562,7 +567,7 @@ TEST(CodegenKernel, SubWithSecondInputIsUbScalar) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-      "Subs<half, true>(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
+      "Subs<half, true>(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 

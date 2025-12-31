@@ -80,7 +80,7 @@ void ClipByValueFloat_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type
   clipbyvalue.x2 = load2.y;
   clipbyvalue.x3 = load3.y;
   clipbyvalue.attr.sched.axis = {z0.id};
-  clipbyvalue.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  clipbyvalue.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

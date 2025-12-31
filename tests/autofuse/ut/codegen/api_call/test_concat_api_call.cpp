@@ -99,6 +99,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithConcatDimIsInerAxis) {
 
   auto concat = graph.FindNode("concat");
   concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  concat->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   concat->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
   concat->outputs[0].attr.vectorized_strides = {(s1_1 + s1_2) * s2, s2, One};
   concat->outputs[0].attr.dtype = ge::DT_FLOAT16;
@@ -157,7 +158,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithConcatDimIsInerAxis) {
       ".tensor = &local_2,\n"
       "},\n"
       "};\n"
-      "ConcatExtend<half, 3, 2>(dst_params, srcs_params, concat_dim, tmp_buf);\n"});
+      "ConcatExtend<half, 3, 2>(dst_params, srcs_params, concat_dim, tmp_buf_0);\n"});
 }
 
 TEST(ConcatApiCallTest, ConcatApicallWithSmallTail) {
@@ -261,7 +262,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTail) {
   codegen::ApiTensor x1, x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   codegen::ConcatApiCall call("Concat");
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
@@ -295,7 +296,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTail) {
             "  .gather_mask_repeat_strides = {1, 1, },\n"
             "  .gather_mask_dim_sizes = {1, 2, }\n"
             "};\n"
-            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf);\n");
+            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf_0);\n");
 }
 
 TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
@@ -400,7 +401,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   codegen::ConcatApiCall call("Concat");
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
@@ -434,7 +435,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
             "  .gather_mask_repeat_strides = {1, 1, },\n"
             "  .gather_mask_dim_sizes = {1, 1, }\n"
             "};\n"
-            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf);\n");
+            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf_0);\n");
 }
 
 TEST(ConcatApiCallTest, ConcatApicallWithSmallTailUnpaded) {
@@ -538,7 +539,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTailUnpaded) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -650,7 +651,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTailUnpadedDynamic) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -764,7 +765,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTailPadedDynamic) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -887,7 +888,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1012,7 +1013,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned_Padded) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1137,7 +1138,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned_Pack_Padded) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1261,7 +1262,7 @@ TEST(ConcatApiCallTest, Padded_SecondLastDim) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1295,7 +1296,7 @@ TEST(ConcatApiCallTest, Padded_SecondLastDim) {
             "  .gather_mask_repeat_strides = {1, 1, },\n"
             "  .gather_mask_dim_sizes = {2, 2, }\n"
             "};\n"
-            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf);\n");
+            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf_0);\n");
 }
 
 TEST(ConcatApiCallTest, NotPadded_SecondLastDim) {
@@ -1402,7 +1403,7 @@ TEST(ConcatApiCallTest, NotPadded_SecondLastDim) {
   ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
 
   codegen::ConcatApiCall call("Concat");
-  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -1435,5 +1436,5 @@ TEST(ConcatApiCallTest, NotPadded_SecondLastDim) {
             "  .gather_mask_repeat_strides = {0, 0, },\n"
             "  .gather_mask_dim_sizes = {2, 2, }\n"
             "};\n"
-            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf);\n");
+            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf_0);\n");
 }

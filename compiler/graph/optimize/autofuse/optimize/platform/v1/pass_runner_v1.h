@@ -23,13 +23,13 @@ namespace optimize {
 class PassRunnerV1 final : public BasePassRunner {
  public:
   explicit PassRunnerV1() : BasePassRunner() {
+    this->RegisterPass<PowEquivSubstitutionPass>();
     this->RegisterPass<StoreLoadCancellationPass>();
     this->RegisterPass<BroadcastConstToStorePass>();
     this->RegisterPass<ScalarTo1DTensorPass>();
     this->RegisterPass<SetAxisInfoForScalarPass>();
     this->RegisterPass<ScalarBroadcastOptimizationPass>();
     this->RegisterPass<ExpandDimsForAllReducePass>();
-    this->RegisterPass<PowEquivSubstitutionPass>();
   }
 };
 }  // namespace optimize

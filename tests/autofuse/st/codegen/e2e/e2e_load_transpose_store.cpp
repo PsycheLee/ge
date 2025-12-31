@@ -41,7 +41,7 @@ void LoadTransposeStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data
   transpose.x = load.y;
   transpose.y.dtype = out_data_type;
   transpose.attr.sched.axis = {z0.id, z1.id, z2.id};  /* TODO sched.axis */
-  transpose.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  transpose.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   *transpose.y.axis = {z0.id, z2.id, z1.id};
   *transpose.y.repeats = {s0, s2, s1};
   *transpose.y.strides = {s1 * s2, s1, One};

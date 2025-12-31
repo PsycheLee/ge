@@ -23,6 +23,7 @@
 #include "backend/backend_spec.h"
 
 namespace  ge {
+using namespace autofuse;
 std::string GetFuseType(const NodePtr &node) {
   LoweringManager::Lowering(node);
   auto node_out_anchor = node->GetOutDataAnchor(0);
@@ -60,10 +61,11 @@ graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   GE_CHECK_NOTNULL(backend_spec);
   const auto do_gather_elementwise_forward_fusion = backend_spec->gather_spec.enable_gather_elementwise_forward_fusion;
-  if (do_gather_elementwise_forward_fusion == false) {
-    GELOGD("No elementwise node can be forward fused with gather node because the env is not suitable");
+  if (!do_gather_elementwise_forward_fusion || !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_gather) {
+    GELOGD("No elementwise node can be forward fused with gather node because the env is not suitable or the switch is off");
     return GRAPH_SUCCESS;
   }
+  std::vector<NodePtr> forward_fused_pointwise_nodes;
   for (auto node:graph->GetAllNodes()) {
     if ((node->GetType() != "GatherV2" && node->GetType() != "Gather" && node->GetType() != "GatherV2D") || GetNodeMutableOutputAttr(node) == nullptr)
     {
@@ -80,6 +82,7 @@ graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
       node_pre->GetName().c_str(), node_pre->GetType().c_str());
       node_now = node_pre;
       node_pre = node_pre->GetInAllNodes().begin()[0];
+      forward_fused_pointwise_nodes.push_back(node_now);
       GE_ASSERT_SUCCESS(SetNodeSymbolShape(node_now, gather_origin_symbolic_shape));
     }
     if (node_now == node) {
@@ -101,6 +104,9 @@ graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
     GELOGD("Graph modification is complete. Gather node %s can be forward fused with the elementwise node before it", node->GetName().c_str());
   }
   GE_ASSERT_GRAPH_SUCCESS(graph->TopologicalSorting());
+  for(const auto &node:forward_fused_pointwise_nodes) {
+    GE_ASSERT_GRAPH_SUCCESS(ShapeRefiner::InferShapeAndType(node));
+  }
   GELOGD("Graph changing of gather's forward fusion with elementwise is end");
   return GRAPH_SUCCESS;
 }

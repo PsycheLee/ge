@@ -36,7 +36,7 @@ void LoadRprodStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) 
   *rprod.y.axis = {z0.id, z1.id};
   *rprod.y.repeats = {s0, One};
   *rprod.y.strides = {One, Zero};
-  rprod.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  rprod.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}, {{ge::Symbol(8192), 0}, MemAttr(), 1}};
 
   Store store("store");
   graph.AddNode(store);

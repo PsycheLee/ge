@@ -470,6 +470,27 @@ Status BufQueAllocator::InitTensorInfo(ge::AscGraph &graph, TensorInfoMap &tenso
   return ge::SUCCESS;
 }
 
+Status BufQueAllocator::InitNodeTmpBuffInfo(ge::AscGraph &graph, TmpBuffInfoMap &node_attr_to_tensor_info) {
+  for (const auto &node : graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (auto &tmp_buff : node->attr.tmp_buffers) {
+      auto &tmp_buff_info = node_attr_to_tensor_info[&tmp_buff];
+      tmp_buff_info.mem_position = ge::Position::kPositionVecCalc;
+      tmp_buff_info.life_start = 0L;
+      tmp_buff_info.life_end = std::numeric_limits<int64_t>::max();
+      tmp_buff_info.group_id = tmp_buff.buf_desc.life_time_axis_id;
+      if (tmp_buff_info.group_id == -1) {
+        tmp_buff_info.life_start = node->GetOpDescBarePtr()->GetId();
+        tmp_buff_info.life_end = node->GetOpDescBarePtr()->GetId();
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
 // reuse id 和que id 是独立编码，分reuse id时只区分复用和共用, 不考虑是否在一个que内。reuse id相同表示共用，否则表示复用
 void BufQueAllocator::AllocateReuseId(const ge::AscGraph &graph, TensorInfoMap &tensor_attr_to_tensor_info) {
   int64_t reuse_id = 0;
@@ -567,12 +588,14 @@ void BufQueAllocator::InitGroupId(const ge::AscGraph &graph, TensorInfoMap &tens
 Status BufQueAllocator::AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
                                             bool is_reduce_mem_reuse) const {
   GE_ASSERT_SUCCESS(SetOutputTensorAttr(graph));
+  TmpBuffInfoMap tmp_buff_attr_to_tensor_info;
   TensorInfoMap tensor_attr_to_tensor_info;
+  GE_ASSERT_SUCCESS(InitNodeTmpBuffInfo(graph, tmp_buff_attr_to_tensor_info));
   GE_ASSERT_SUCCESS(InitTensorInfo(graph, tensor_attr_to_tensor_info, is_reduce_mem_reuse));
   AllocateReuseId(graph, tensor_attr_to_tensor_info);
   InitGroupId(graph, tensor_attr_to_tensor_info);
 
-  MemReuseManager manager = MemReuseManager(tensor_attr_to_tensor_info);
+  MemReuseManager manager = MemReuseManager(tensor_attr_to_tensor_info, tmp_buff_attr_to_tensor_info);
   manager.AllocMemBlocks();
   manager.GetCopyInCopyOutQueNums(total_vecin_nums, total_vecout_nums);
   GELOGD("[MemReuse] graph[%s] has [%zu] copy in ques and [%zu] copy out ques after mem reuse.",

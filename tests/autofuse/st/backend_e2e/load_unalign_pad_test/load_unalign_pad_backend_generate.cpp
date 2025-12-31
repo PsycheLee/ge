@@ -28,12 +28,12 @@ class TestBackendLoadUnalignPadE2e : public testing::Test {
     ge::ascir_op::Data x1("pad_data0", graph);
     x1.ir_attr.SetIndex(0);
     x1.y.dtype = ge::DT_INT32;
-    x1.attr.tmp_buffers = {{{ge::Symbol(32*32), -1}, ge::MemAttr()}};
+    x1.attr.tmp_buffers = {{{ge::Symbol(32*32), -1}, ge::MemAttr(), 0}};
 
     ge::ascir_op::Data x2("pad_data1", graph);
     x2.ir_attr.SetIndex(1);
     x2.y.dtype = ge::DT_INT32;
-    x2.attr.tmp_buffers = {{{ge::Symbol(32*32), -1}, ge::MemAttr()}};
+    x2.attr.tmp_buffers = {{{ge::Symbol(32*32), -1}, ge::MemAttr(), 1}};
 
     ge::ascir_op::Load x1Local("load0");
     x1Local.x = x1.y;

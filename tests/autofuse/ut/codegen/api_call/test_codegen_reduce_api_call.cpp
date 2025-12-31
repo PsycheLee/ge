@@ -107,6 +107,8 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_001) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -203,6 +205,8 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_002) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -303,6 +307,8 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_003) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -399,6 +405,8 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_004) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -435,6 +443,7 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_All_Reduce) {
   ge::ascir_op::Data y("y", graph);
 
   auto nodex = graph.FindNode("x");
+  nodex->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   ge::AscTensor tensorx = nodex->outputs[0];
   auto nodey = graph.FindNode("y");
   ge::AscTensor tensory = nodey->outputs[0];
@@ -496,8 +505,10 @@ TEST_F(ReduceApicallTest, ReduceApi_Test_All_Reduce) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
-  EXPECT_EQ(result, std::string{"{\nuint32_t last = 1 * t->s0 * KernelUtils::SizeAlign(t->s2, 32/sizeof(float));\nuint32_t last_actual = 1 * z0_actual_size * KernelUtils::SizeAlign(z2_actual_size, 32/sizeof(float));\nuint32_t first = 1;\nuint32_t first_actual = 1;\nReduceInit<float, 1, false>(local_1, first_actual, last, last_actual, z2_actual_size);\nAscendC::PipeBarrier<PIPE_V>();\nuint32_t tmp_reduce_shape[] = {first_actual, last};\nReduceMax<float, AscendC::Pattern::Reduce::AR, false>(local_3[0], local_1[0], tmp_buf, tmp_reduce_shape, true);\n}\n"});
+  EXPECT_EQ(result, std::string{"{\nuint32_t last = 1 * t->s0 * KernelUtils::SizeAlign(t->s2, 32/sizeof(float));\nuint32_t last_actual = 1 * z0_actual_size * KernelUtils::SizeAlign(z2_actual_size, 32/sizeof(float));\nuint32_t first = 1;\nuint32_t first_actual = 1;\nReduceInit<float, 1, false>(local_1, first_actual, last, last_actual, z2_actual_size);\nAscendC::PipeBarrier<PIPE_V>();\nuint32_t tmp_reduce_shape[] = {first_actual, last};\nReduceMax<float, AscendC::Pattern::Reduce::AR, false>(local_3[0], local_1[0], tmp_buf_0, tmp_reduce_shape, true);\n}\n"});
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -595,6 +606,8 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_Int32_Inner) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -693,6 +706,8 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_Int32_Outer) {
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -791,6 +806,8 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_ReduceMean_NoNeed_MultiReduce_Int32)
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
@@ -889,6 +906,8 @@ TEST_F(ReduceApicallTest, ReduceApicallTest_ReduceMean_NoNeed_MultiReduce_Float)
   EXPECT_EQ(tpipe.AddTensor(output_tensor), 0);
 
   std::string result;
+  call.tmp_buf_id[-1] = 0;
+  call.tmp_buf_id[0] = 1;
   Status status = call.Generate(tpipe, current_axis, result);
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);

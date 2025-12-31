@@ -27,15 +27,23 @@ Status RsqrtApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                               const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                               std::string &result) const {
- (void)api_attr;
- const auto &x = inputs[0].get();
- const auto &y = outputs[0].get();
- stringstream ss;
- ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-    << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], local_blk_tensor_of_float_1, " << x.actual_size << ", " << tpipe.tmp_buf << ");"
-    << std::endl;
- result = ss.str();
- return ge::SUCCESS;
+  (void)api_attr;
+  const auto &x = inputs[0].get();
+  const auto &y = outputs[0].get();
+
+  // 获取tmp_buf复用TBuf的id
+  int64_t life_time_axis_id = -1L;
+  int64_t id = -1L;
+  auto it = this->tmp_buf_id.find(life_time_axis_id);
+  GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "RsqrtApiCall cannot find tmp buffer id to use.");
+  id = it->second;
+
+  stringstream ss;
+  ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
+    << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], local_blk_tensor_of_float_1, " << x.actual_size << ", " << tpipe.tmp_buf
+    << "_" << std::to_string(id) << ");" << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 static ApiCallRegister<RsqrtApiCall> register_rsqrt_api_call("RsqrtApiCall");

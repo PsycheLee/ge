@@ -124,7 +124,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBinaryApiTmpSize(const ge::AscN
   GELOGD("Node %s[%s] input[%u] is tensor", node.GetTypePtr(), node.GetNamePtr(), 1);
   // second input is tensor
   std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
-  auto tmp_size = ge::Symbol(0);
+  auto tmp_size = ge::Symbol(32);
   ge::TmpBufDesc desc = {tmp_size, -1};
   tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
   return tmpBufDescs;

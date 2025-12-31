@@ -66,6 +66,7 @@ TEST(CodegenKernel, CastApiCall_Zero_Stride) {
   cast->attr.api.type = ge::ApiType::kAPITypeCompute;
   cast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   cast->attr.sched.loop_axis = z0.id;
+  cast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   cast->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   cast->outputs[0].attr.vectorized_strides = {Zero, One};
   cast->outputs[0].attr.dtype = ge::DT_INT16;
@@ -97,7 +98,7 @@ TEST(CodegenKernel, CastApiCall_Zero_Stride) {
 
   std::string result;
   call.Generate(tpipe, current_axis, result);
-  EXPECT_EQ(result, std::string{"CastExtend(local_1[0], local_0[0], local_0_actual_size, tmp_buf);\n"});
+  EXPECT_EQ(result, std::string{"CastExtend(local_1[0], local_0[0], local_0_actual_size, tmp_buf_0);\n"});
 }
 
 
@@ -146,6 +147,7 @@ TEST(CodegenKernel, CastApiCall) {
   cast->attr.api.type = ge::ApiType::kAPITypeCompute;
   cast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   cast->attr.sched.loop_axis = z0.id;
+  cast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   cast->outputs[0].attr.vectorized_axis = {z1.id};
   cast->outputs[0].attr.vectorized_strides = {One};
   cast->outputs[0].attr.dtype = ge::DT_INT16;
@@ -176,7 +178,7 @@ TEST(CodegenKernel, CastApiCall) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CastExtend(local_1[0], local_0[0], local_0_actual_size, tmp_buf);\n"
+    "CastExtend(local_1[0], local_0[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -228,6 +230,7 @@ TEST(CodegenKernel, CastApiCallTwoDimension) {
   cast->attr.api.type = ge::ApiType::kAPITypeCompute;
   cast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   cast->attr.sched.loop_axis = z0.id;
+  cast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   cast->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   cast->outputs[0].attr.vectorized_strides = {stride1, One};
   cast->outputs[0].attr.dtype = ge::DT_FLOAT;
@@ -258,7 +261,7 @@ TEST(CodegenKernel, CastApiCallTwoDimension) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CastExtend(local_1[0], local_0[0], t->s0, t->s1, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s1))))), (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s1))))), 4, tmp_buf);\n"
+    "CastExtend(local_1[0], local_0[0], t->s0, t->s1, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s1))))), (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s1))))), 4, tmp_buf_0);\n"
   });
 }
 
@@ -312,6 +315,7 @@ TEST(CodegenKernel, CastApiCallThreeDimension) {
   cast->attr.api.type = ge::ApiType::kAPITypeCompute;
   cast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   cast->attr.sched.loop_axis = z0.id;
+  cast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   cast->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
   cast->outputs[0].attr.vectorized_strides = {stride1 * z1.size + stride1 * z1.size, stride1, One};
   cast->outputs[0].attr.dtype = ge::DT_FLOAT;
@@ -344,7 +348,7 @@ TEST(CodegenKernel, CastApiCallThreeDimension) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "for(int outer_for_0 = 0; outer_for_0 < t->s0; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 8) * t->s2)) * t->s1)))], local_0[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)) * t->s1)))], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2))))), 4, tmp_buf);\n\n}\n"
+    "for(int outer_for_0 = 0; outer_for_0 < t->s0; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 8) * t->s2)) * t->s1)))], local_0[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)) * t->s1)))], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2))))), 4, tmp_buf_0);\n\n}\n"
   });
 }
 
@@ -397,6 +401,7 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   cast->attr.api.type = ge::ApiType::kAPITypeCompute;
   cast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   cast->attr.sched.loop_axis = z0.id;
+  cast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   cast->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   cast->outputs[0].attr.vectorized_strides = {stride, One};
   cast->outputs[0].attr.dtype = ge::DT_INT16;
@@ -429,7 +434,7 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CastExtend(local_1[0], local_0[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), 4, tmp_buf);\n"
+    "CastExtend(local_1[0], local_0[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), 4, tmp_buf_0);\n"
   });
 }
 
@@ -516,6 +521,7 @@ TEST(CodegenKernel, CastApiCall_WithMaskMode) {
     cast->attr.api.type = ge::ApiType::kAPITypeCompute;
     cast->attr.api.unit = ge::ComputeUnit::kUnitVector;
     cast->attr.sched.loop_axis = z0.id;
+    cast->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
     cast->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
     cast->outputs[0].attr.vectorized_strides = {stride, One};
     cast->outputs[0].attr.dtype = std::get<1>(t);
@@ -548,7 +554,7 @@ TEST(CodegenKernel, CastApiCall_WithMaskMode) {
 
     std::string result;
     call.Generate(tpipe, current_axis, result);
-    std::string expect = "CastExtend(local_1[0], local_0[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), " + max_size + ", tmp_buf);\n";
+    std::string expect = "CastExtend(local_1[0], local_0[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), " + max_size + ", tmp_buf_0);\n";
     EXPECT_EQ(result, expect);
   }
 }

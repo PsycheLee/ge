@@ -76,7 +76,7 @@ void ClipByValueFloat_BeforeAutofuse(ge::AscGraph &graph, codegen::Tiler &tiler,
   clipbyvalue.x2 = load2.y;
   clipbyvalue.x3 = load3.y;
   clipbyvalue.attr.sched.axis = {z0.id};
-  clipbyvalue.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  clipbyvalue.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);
@@ -313,6 +313,7 @@ TEST(CodegenKernel, ClipByValueApiCall) {
   auto load2 = graph.FindNode("load2");
   auto load3 = graph.FindNode("load3");
   auto clipbyvalue = graph.FindNode("clipbyvalue");
+  clipbyvalue->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   tpipe.CollectQues(graph);
   tpipe.AddTensor(load1->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
@@ -337,7 +338,7 @@ TEST(CodegenKernel, ClipByValueApiCall) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "ClipByValue(global_-1[0], global_-1[0], global_-1[0], global_-1[0], global_-1_actual_size, tmp_buf);\n"
+      "ClipByValue(global_-1[0], global_-1[0], global_-1[0], global_-1[0], global_-1_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -401,6 +402,7 @@ TEST(CodegenKernel, ClipByValueWithSecondInputAndThirdInputAreScalar) {
 
 
   auto clipbyvalue = graph.FindNode("clipbyvalue");
+  clipbyvalue->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
   clipbyvalue->attr.api.unit = ge::ComputeUnit::kUnitVector;
   clipbyvalue->outputs[0].attr.dtype = ge::DT_FLOAT16;
   clipbyvalue->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
@@ -437,7 +439,7 @@ TEST(CodegenKernel, ClipByValueWithSecondInputAndThirdInputAreScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "ClipByValue(local_3[0], local_0[0], scalar_1, scalar_2, local_0_actual_size, tmp_buf);\n"
+      "ClipByValue(local_3[0], local_0[0], scalar_1, scalar_2, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 

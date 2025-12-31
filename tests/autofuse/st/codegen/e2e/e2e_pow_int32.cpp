@@ -65,7 +65,7 @@ void PowInt32_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) {
   pow.x1 = load1.y;
   pow.x2 = load2.y;
   pow.attr.sched.axis = {z0.id};
-  pow.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  pow.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

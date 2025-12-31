@@ -61,6 +61,7 @@ void ShapeOneLoadBroadcastStore(std::vector<ge::AscGraph> &impl_graphs) {
 
   Broadcast broadcast_op("broadcast");
   graph.AddNode(broadcast_op);
+  broadcast_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   broadcast_op.x = load_op.y;
   broadcast_op.attr.sched.axis = {z0.id, z1.id};
   broadcast_op.y.dtype = ge::DT_FLOAT16;

@@ -43,6 +43,15 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
                                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                   const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                   std::string &result) const {
+   // 获取tmp_buf复用TBuf的id
+  int64_t life_time_axis_id = -1L;
+  int64_t id = -1L;
+  auto it = this->tmp_buf_id.find(life_time_axis_id);
+  GE_ASSERT_TRUE(it != this->tmp_buf_id.end() || is_reuse_source_ == "true", "RegReduceApiCall(id) cannot find tmp buffer id to use.");
+  if (it != this->tmp_buf_id.end()) {
+    id = it->second;
+  }
+
   auto iter = reduce_type_map.find(this->api_name_);
   GE_CHK_BOOL_RET_STATUS(iter != reduce_type_map.end(), ge::FAILED, "Codegen unsupported reg reduce api::%s", this->api_name_.c_str());
   auto &[type_value, instr_type] = iter->second;
@@ -72,18 +81,23 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
     ss << "Reduce" << new_api_name << "<" << dtype_name << ", " << reduce_pattern << ", " << is_reuse_source_ << ">("
        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
        << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
-    is_reuse_source_ == "true" ? ss << "" : ss << tpipe.tmp_buf << ", ";
+    is_reuse_source_ == "true" ? ss << "" : ss << tpipe.tmp_buf << "_" << std::to_string(id) << ", ";
     ss << "tmp_reduce_shape, true);" << std::endl;
 
     if (this->api_name_== "Mean") {
       ReduceMeanCodeGen(dtype_name, tpipe, y, ss);
     }
   } else {
+    life_time_axis_id = 0L;
+    int64_t tmp_reduce_id = -1L;
+    auto it = this->tmp_buf_id.find(life_time_axis_id);
+    GE_ASSERT_TRUE(it != this->tmp_buf_id.end(), "RegReduceApiCall(tmp_reduce_id) cannot find tmp buffer id to use.");
+    tmp_reduce_id = it->second;
     ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
-    ss << "tmp_reduce = " << tpipe.tmp_buf << "_0" << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+    ss << "tmp_reduce = " << tpipe.tmp_buf << "_" << std::to_string(tmp_reduce_id) << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
     ss << "Reduce" << new_api_name << "<" << dtype_name << "," << reduce_pattern << ", " << is_reuse_source_ << ">"
        << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
-    is_reuse_source_ == "true" ? ss << "" : ss << tpipe.tmp_buf << ", ";
+    is_reuse_source_ == "true" ? ss << "" : ss << tpipe.tmp_buf << "_" << std::to_string(id) << ", ";
     ss << "tmp_reduce_shape, true);" << std::endl;
     ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
     ss << "uint32_t temp_size = " << KernelUtils::SizeAlign() << "(" << y.actual_size << ", 32/sizeof(" << dtype_name << "));" << std::endl;

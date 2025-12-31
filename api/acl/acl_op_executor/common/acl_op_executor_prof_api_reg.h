@@ -17,7 +17,7 @@
 #define OP_EXEC_PROF_TYPE_START_OFFSET 0x008000U
 
 namespace acl {
-    enum AclOpExecProfType {
+    enum class AclOpExecProfType {
         // start with 0x018000U
         OpExecProfTypeStart = MSPROF_REPORT_ACL_OP_BASE_TYPE + OP_EXEC_PROF_TYPE_START_OFFSET,
         AclopLoad,

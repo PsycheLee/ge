@@ -41,7 +41,7 @@ void GatherAbsStore_BeforeAutofuse(ge::AscGraph &graph) {
   *gather.y.axis = {z1.id, z2.id};
   *gather.y.repeats = {s1, s2};
   *gather.y.strides = {s2, One};
-  gather.attr.tmp_buffers = {{{ge::Symbol(81920), -1}, MemAttr()}};
+  gather.attr.tmp_buffers = {{{ge::Symbol(81920), -1}, MemAttr(), 0}};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);

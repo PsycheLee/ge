@@ -4276,12 +4276,12 @@ static void CreateBrcReduceAscGraph(ge::AscGraph &graph, size_t dims_size) {
   brc0.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Max max("max");
+  max.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}, {{ge::Symbol(8192), 0}, MemAttr(), 1}};
   max.x = brc0.y;
   max.attr.sched.axis = {z0.id, z1.id, z2.id};
   *max.y.axis = {z0.id, z1.id, z2.id};
   *max.y.repeats = {s0, One, s2};
   *max.y.strides = {s2, Zero, One};
-  max.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   ge::ascir_op::Store store1("store1");
   store1.x = max.y;
@@ -4449,7 +4449,7 @@ static void CreateTailBrcTailReduceAscGraph(ge::AscGraph &graph, size_t dims_siz
   *max.y.axis = {z0.id, z1.id, z2.id};
   *max.y.repeats = {s0, s1, One};
   *max.y.strides = {s1, One, Zero};
-  max.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  max.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}, {{ge::Symbol(8192), 0}, MemAttr(), 1}};
 
   ge::ascir_op::Store store1("store1");
   store1.x = max.y;
