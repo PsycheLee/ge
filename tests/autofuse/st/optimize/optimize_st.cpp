@@ -6448,10 +6448,58 @@ TEST_F(OptimizerSt, PowSubstitutionCase1) {
       ++brc_num;
     }
   }
-  EXPECT_EQ(brc_num, 3UL);
+  EXPECT_EQ(brc_num, 0UL);
   EXPECT_EQ(pow_num, 0UL);
   EXPECT_EQ(mul_num, 5UL);
   EXPECT_EQ(div_num, 3UL);
+}
+
+TEST_F(OptimizerSt, PowWithTwoScalar) {
+  ge::AscGraph graph("pow1");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  scalar0.ir_attr.SetValue("0.0");
+  Broadcast brc0("brc0");
+  brc0.attr.sched.axis = {z0.id};
+  brc0.x = scalar0.y;
+  *brc0.y.axis = {z0.id};
+  *brc0.y.repeats = {s0};
+  *brc0.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar1("scalar1", graph);
+  scalar1.ir_attr.SetValue("0.0");
+  Broadcast brc1("brc1");
+  brc1.attr.sched.axis = {z0.id};
+  brc1.x = scalar0.y;
+  *brc1.y.axis = {z0.id};
+  *brc1.y.repeats = {s0};
+  *brc1.y.strides = {One};
+
+  Pow pow0("pow0");
+  pow0.attr.sched.axis = {z0.id};
+  pow0.x1 = brc0.y;
+  pow0.x2 = brc1.y;
+  *pow0.y.axis = {z0.id};
+  *pow0.y.repeats = {s0};
+  *pow0.y.strides = {One};
+
+  Store store0("store");
+  store0.attr.sched.axis = {z0.id};
+  store0.x = pow0.y;
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {One};
+
+  Output out0("out0");
+  out0.x = store0.y;
+  out0.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 }
 
 TEST_F(OptimizerSt, vecoutCanBeReuse) {
