@@ -358,6 +358,7 @@ TEST_F(AicpuNodeConverterUT, ConvertAicpuHostCpu3rdNode) {
   ge::MmpaStub::GetInstance().SetImpl(std::make_shared<HostcpuMockMmpa>());
 
   auto graph = ShareGraph::ThirdAicpuOpGraph();
+
   auto add_op_desc = graph->FindNode("add1")->GetOpDesc();
   add_op_desc->SetOpKernelLibName(ge::kEngineNameAiCpu.c_str());
   AiCpuCCTaskDefFaker aicpu_task_def_faker;

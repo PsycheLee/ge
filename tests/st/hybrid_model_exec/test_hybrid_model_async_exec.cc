@@ -296,71 +296,71 @@ TEST_F(HybridModelAsyncTest, test_pipeline_execute_success) {
   input_data.blobs.push_back(DataBuffer(data_buf.get(), 3072, false));
   input_data.shapes.push_back({1, 16, 16, 3});
   OutputData output_data;
-  // EXPECT_EQ(pipeline_executor.ExecuteOnlineModel(input_data, &output_data, nullptr), SUCCESS);
+  EXPECT_EQ(pipeline_executor.ExecuteOnlineModel(input_data, &output_data, nullptr), SUCCESS);
 }
 
-// TEST_F(HybridModelAsyncTest, test_pipeline_stage_execute_success) {
-//   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-//   GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
-//   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-//   HybridModel hybrid_model(ge_root_model);
-//   hybrid_model.root_graph_item_ = std::unique_ptr<GraphItem>(new(std::nothrow)GraphItem());
+TEST_F(HybridModelAsyncTest, test_pipeline_stage_execute_success) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_ = std::unique_ptr<GraphItem>(new(std::nothrow)GraphItem());
 
-//   PipeExecutionConfig config;
-//   config.device_id = 1;
-//   config.num_executors = 2;
-//   config.num_stages = 1;
-//   config.iteration_end = 2;
-//   rtCtxGetCurrent(&config.rt_context);
+  PipeExecutionConfig config;
+  config.device_id = 1;
+  config.num_executors = 2;
+  config.num_stages = 1;
+  config.iteration_end = 2;
+  rtCtxGetCurrent(&config.rt_context);
 
-//   HybridModelPipelineExecutor pip_executor(&hybrid_model, 1, nullptr);
-//   HybridModelExecutor::ExecuteArgs args;
-//   ASSERT_EQ(pip_executor.config_.iteration_end, 0);
-//   ASSERT_EQ(pip_executor.Init(), SUCCESS);
-//   pip_executor.Execute(args);
+  HybridModelPipelineExecutor pip_executor(&hybrid_model, 1, nullptr);
+  HybridModelExecutor::ExecuteArgs args;
+  ASSERT_EQ(pip_executor.config_.iteration_end, 0);
+  ASSERT_EQ(pip_executor.Init(), SUCCESS);
+  pip_executor.Execute(args);
 
-//   StageSubject stage_subject;
-//   StageExecutor executor(0, &hybrid_model, &config, &stage_subject);
-//   StageExecutor next_executor(1, &hybrid_model, &config, &stage_subject);
-//   EXPECT_EQ(stage_subject.Await(1), SUCCESS);
-//   executor.SetNext(&next_executor);
-//   EXPECT_EQ(executor.Init(), SUCCESS);
+  StageSubject stage_subject;
+  StageExecutor executor(0, &hybrid_model, &config, &stage_subject);
+  StageExecutor next_executor(1, &hybrid_model, &config, &stage_subject);
+  EXPECT_EQ(stage_subject.Await(1), SUCCESS);
+  executor.SetNext(&next_executor);
+  EXPECT_EQ(executor.Init(), SUCCESS);
 
-//   auto allocator = NpuMemoryAllocator::GetAllocator();
-//   EXPECT_NE(allocator, nullptr);
-//   StageExecutor::StageTask task_info_1;
-//   task_info_1.stage = 0;
-//   task_info_1.iteration = 0;
-//   EXPECT_EQ(rtEventCreate(&task_info_1.event), RT_ERROR_NONE);
-//   EXPECT_EQ(executor.ExecuteAsync(task_info_1), SUCCESS);
-//   EXPECT_EQ(executor.Start({}, {}, 2), SUCCESS);
+  auto allocator = NpuMemoryAllocator::GetAllocator();
+  EXPECT_NE(allocator, nullptr);
+  StageExecutor::StageTask task_info_1;
+  task_info_1.stage = 0;
+  task_info_1.iteration = 0;
+  EXPECT_EQ(rtEventCreate(&task_info_1.event), RT_ERROR_NONE);
+  EXPECT_EQ(executor.ExecuteAsync(task_info_1), SUCCESS);
+  EXPECT_EQ(executor.Start({}, {}, 2), SUCCESS);
 
-//   StageExecutor::StageTask task_info_2;
-//   task_info_2.stage = 0;
-//   task_info_2.iteration = 1;
-//   const char_t *const kEnvRecordPath = "CONSTANT_FOLDING_PASS_9";
-//   char_t record_path[MMPA_MAX_PATH] = "mock_fail";
-//   mmSetEnv(kEnvRecordPath, &record_path[0U], MMPA_MAX_PATH);
-//   EXPECT_EQ(rtEventCreate(&task_info_2.event), RT_ERROR_NONE);
-//   EXPECT_EQ(executor.ExecuteAsync(task_info_2), SUCCESS);
-//   EXPECT_EQ(executor.Start({}, {}, 2), SUCCESS);
+  StageExecutor::StageTask task_info_2;
+  task_info_2.stage = 0;
+  task_info_2.iteration = 1;
+  const char_t *const kEnvRecordPath = "CONSTANT_FOLDING_PASS_9";
+  char_t record_path[MMPA_MAX_PATH] = "mock_fail";
+  mmSetEnv(kEnvRecordPath, &record_path[0U], MMPA_MAX_PATH);
+  EXPECT_EQ(rtEventCreate(&task_info_2.event), RT_ERROR_NONE);
+  EXPECT_EQ(executor.ExecuteAsync(task_info_2), SUCCESS);
+  EXPECT_NE(executor.Start({}, {}, 2), SUCCESS);
 
-//   StageExecutor::StageTask task_info_3;
-//   task_info_3.stage = 0;
-//   task_info_3.iteration = 2;
-//   EXPECT_EQ(rtEventCreate(&task_info_3.event), RT_ERROR_NONE);
-//   EXPECT_EQ(executor.ExecuteAsync(task_info_3), SUCCESS);
-//   EXPECT_NE(executor.Start({}, {}, 2), SUCCESS);
+  StageExecutor::StageTask task_info_3;
+  task_info_3.stage = 0;
+  task_info_3.iteration = 2;
+  EXPECT_EQ(rtEventCreate(&task_info_3.event), RT_ERROR_NONE);
+  EXPECT_EQ(executor.ExecuteAsync(task_info_3), SUCCESS);
+  EXPECT_NE(executor.Start({}, {}, 2), SUCCESS);
 
-//   // release the memory held by task_info.event
-//   // task_info_2 and task_info_3 need to be released
-//   EXPECT_EQ(rtEventDestroy(task_info_2.event), RT_ERROR_NONE);
-//   EXPECT_EQ(rtEventDestroy(task_info_3.event), RT_ERROR_NONE);
+  // release the memory held by task_info.event
+  // task_info_2 and task_info_3 need to be released
+  EXPECT_EQ(rtEventDestroy(task_info_2.event), RT_ERROR_NONE);
+  EXPECT_EQ(rtEventDestroy(task_info_3.event), RT_ERROR_NONE);
 
-//   executor.ExecuteEndTaskAndReleae();
-//   executor.Reset();
-//   unsetenv(kEnvRecordPath);
-// }
+  executor.ExecuteEndTaskAndReleae();
+  executor.Reset();
+  unsetenv(kEnvRecordPath);
+}
 
 TEST_F(HybridModelAsyncTest, test_ascend_aicpu_load_success) {
   ProfilingProperties::Instance().SetLoadProfiling(true);
@@ -819,7 +819,6 @@ TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
   ge::GetThreadLocalContext().SetSessionOption(options);
   GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
   ASSERT_NE(netoutput, nullptr);
   auto desc = netoutput->GetOpDesc()->MutableInputDesc(0);
@@ -873,7 +872,6 @@ TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
     EXPECT_EQ(output_tensors[i].GetSize(), 1536);
   }
   runtime_stub.GetSlogStub().SetLevel(DLOG_ERROR);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   std::map<std::string, std::string> options_empty;
   ge::GetThreadLocalContext().SetSessionOption(options_empty);
 }
@@ -943,7 +941,6 @@ TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_success) {
 }
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_host_input) {
-  dlog_setlevel(0, 0, 0);
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
   ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
@@ -1012,301 +1009,300 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_host_in
   ge::GetThreadLocalContext().SetSessionOption(options_empty);
 }
 
-// TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d) {
-//   auto graph = ShareGraph::AicoreGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   auto ge_root_model = builder.BuildGeRootModel();
+TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
 
-//   std::map<std::string, std::string> options;
-//   options["ge.inputBatchCpy"] = "1";
-//   options["ge.inputPlacement"] = "DeviceHbm";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
+  std::map<std::string, std::string> options;
+  options["ge.inputBatchCpy"] = "1";
+  options["ge.inputPlacement"] = "DeviceHbm";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
 
-//   HybridModel hybrid_model(ge_root_model);
-//   hybrid_model.root_graph_item_.reset(new GraphItem);
-//   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
-//   EXPECT_EQ(hybrid_model.Init(), SUCCESS);
-//   EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
-//   rtStream_t stream = (void *)0x01;
-//   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
-//   auto ret = executor_rt_v2.Init();
-//   EXPECT_EQ(ret, SUCCESS);
-//   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
-//   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
-//   std::vector<GeTensor> input_tensors;
-//   std::vector<GeTensor> output_tensors(1U);
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
+  std::vector<GeTensor> input_tensors;
+  std::vector<GeTensor> output_tensors(1U);
 
-//   auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
-//   scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
-//   scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
+  scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
-//   list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
+  list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
-//   nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
+  nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   InputData inputs;
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.shapes.push_back({});
-//   inputs.shapes.push_back({});
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
 
-//   OutputData output_data;
+  OutputData output_data;
 
-//   input_tensors.resize(2U, scalar_host_tensor);
-//   output_tensors[0].SetData(nullptr, 0U);
-//   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
-//   EXPECT_EQ(ret, SUCCESS);
-//   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
-//   HybridModelExecutor::ExecuteArgs args;
-//   args.ctrl_args.stream = stream;
-//   args.ctrl_args.is_eos = true;
-//   ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, nullptr, nullptr);
-//   EXPECT_EQ(ret, END_OF_SEQUENCE);
-//   RuntimeStub::Reset();
+  input_tensors.resize(2U, scalar_host_tensor);
+  output_tensors[0].SetData(nullptr, 0U);
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
+  HybridModelExecutor::ExecuteArgs args;
+  args.ctrl_args.stream = stream;
+  args.ctrl_args.is_eos = true;
+  ret = executor_rt_v2.HandleResult(SUCCESS, 0, args, nullptr, nullptr);
+  EXPECT_EQ(ret, END_OF_SEQUENCE);
+  RuntimeStub::Reset();
 
-//   options["ge.inputBatchCpy"] = "0";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
-// }
+  options["ge.inputBatchCpy"] = "0";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
 
 
-// TEST_F(HybridModelAsyncTest, Execute_Success_SkipBatchMemcpyWhenSizeIsZero) {
-//   auto graph = ShareGraph::AicoreGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   auto ge_root_model = builder.BuildGeRootModel();
+TEST_F(HybridModelAsyncTest, Execute_Success_SkipBatchMemcpyWhenSizeIsZero) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
 
-//   std::map<std::string, std::string> options;
-//   options["ge.inputBatchCpy"] = "1";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
+  std::map<std::string, std::string> options;
+  options["ge.inputBatchCpy"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
 
-//   HybridModel hybrid_model(ge_root_model);
-//   hybrid_model.root_graph_item_.reset(new GraphItem);
-//   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
-//   EXPECT_EQ(hybrid_model.Init(), SUCCESS);
-//   EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
-//   rtStream_t stream = (void *)0x01;
-//   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
-//   auto ret = executor_rt_v2.Init();
-//   EXPECT_EQ(ret, SUCCESS);
-//   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
-//   // 空数据 buffer
-//   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[0]);
+  // 空数据 buffer
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[0]);
 
-//   // 空 GeTensor
-//   auto empty_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), nullptr, 0);
-//   empty_tensor.MutableTensorDesc().SetOriginShape(GeShape());
-//   empty_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  // 空 GeTensor
+  auto empty_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), nullptr, 0);
+  empty_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  empty_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   InputData inputs;
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 0, false));
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 0, false));
-//   inputs.shapes.push_back({});
-//   inputs.shapes.push_back({});
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 0, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 0, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
 
-//   OutputData output_data;
-//   std::vector<GeTensor> input_tensors(2U, empty_tensor);
-//   std::vector<GeTensor> output_tensors(1U);
-//   output_tensors[0].SetData(nullptr, 0U);
+  OutputData output_data;
+  std::vector<GeTensor> input_tensors(2U, empty_tensor);
+  std::vector<GeTensor> output_tensors(1U);
+  output_tensors[0].SetData(nullptr, 0U);
 
-//   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
 
-//   EXPECT_EQ(ret, SUCCESS);
-//   RuntimeStub::Reset();
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
-// }
+  EXPECT_EQ(ret, SUCCESS);
+  RuntimeStub::Reset();
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
 
-// TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d_NotSupport) {
-//   auto graph = ShareGraph::AicoreGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   auto ge_root_model = builder.BuildGeRootModel();
+TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d_NotSupport) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
 
-//   std::map<std::string, std::string> options;
-//   options["ge.inputBatchCpy"] = "1";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
+  std::map<std::string, std::string> options;
+  options["ge.inputBatchCpy"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
 
-//   HybridModel hybrid_model(ge_root_model);
-//   hybrid_model.root_graph_item_.reset(new GraphItem);
-//   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
-//   EXPECT_EQ(hybrid_model.Init(), SUCCESS);
-//   EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
-//   rtStream_t stream = (void *)0x01;
-//   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
-//   auto ret = executor_rt_v2.Init();
-//   EXPECT_EQ(ret, SUCCESS);
-//   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
-//   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
-//   std::vector<GeTensor> input_tensors;
-//   std::vector<GeTensor> output_tensors(1U);
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
+  std::vector<GeTensor> input_tensors;
+  std::vector<GeTensor> output_tensors(1U);
 
-//   auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
-//   scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
-//   scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
+  scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
-//   list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
+  list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
-//   nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
+  nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   InputData inputs;
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.shapes.push_back({});
-//   inputs.shapes.push_back({});
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
 
-//   OutputData output_data;
+  OutputData output_data;
 
-//   input_tensors.resize(2U, scalar_host_tensor);
-//   output_tensors[0].SetData(nullptr, 0U);
-//   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-//   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
-//   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
-//   EXPECT_EQ(ret, SUCCESS);
+  input_tensors.resize(2U, scalar_host_tensor);
+  output_tensors[0].SetData(nullptr, 0U);
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+  EXPECT_EQ(ret, SUCCESS);
 
-//   RuntimeStub::Reset();
-//   options["ge.inputBatchCpy"] = "0";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
-// }
+  RuntimeStub::Reset();
+  options["ge.inputBatchCpy"] = "0";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
 
-// TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d_Failed) {
-//   auto graph = ShareGraph::AicoreGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   auto ge_root_model = builder.BuildGeRootModel();
+TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d_Failed) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
 
-//   std::map<std::string, std::string> options;
-//   options["ge.inputBatchCpy"] = "1";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
+  std::map<std::string, std::string> options;
+  options["ge.inputBatchCpy"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
 
-//   HybridModel hybrid_model(ge_root_model);
-//   hybrid_model.root_graph_item_.reset(new GraphItem);
-//   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
-//   EXPECT_EQ(hybrid_model.Init(), SUCCESS);
-//   EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
-//   rtStream_t stream = (void *)0x01;
-//   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
-//   auto ret = executor_rt_v2.Init();
-//   EXPECT_EQ(ret, SUCCESS);
-//   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
-//   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
-//   std::vector<GeTensor> input_tensors;
-//   std::vector<GeTensor> output_tensors(1U);
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
+  std::vector<GeTensor> input_tensors;
+  std::vector<GeTensor> output_tensors(1U);
 
-//   auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
-//   scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
-//   scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
+  scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
-//   list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
+  list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
-//   nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
+  nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   InputData inputs;
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.shapes.push_back({});
-//   inputs.shapes.push_back({});
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
 
-//   OutputData output_data;
+  OutputData output_data;
 
-//   input_tensors.resize(2U, scalar_host_tensor);
-//   output_tensors[0].SetData(nullptr, 0U);
-//   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, -1);
-//   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
-//   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
-//   EXPECT_NE(ret, SUCCESS);
+  input_tensors.resize(2U, scalar_host_tensor);
+  output_tensors[0].SetData(nullptr, 0U);
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, -1);
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+  EXPECT_NE(ret, SUCCESS);
 
-//   RuntimeStub::Reset();
-//   options["ge.inputBatchCpy"] = "0";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
-// }
+  RuntimeStub::Reset();
+  options["ge.inputBatchCpy"] = "0";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
 
-// TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d_FallbackFailed) {
-//   auto graph = ShareGraph::AicoreGraph();
-//   graph->TopologicalSorting();
-//   GeModelBuilder builder(graph);
-//   auto ge_root_model = builder.BuildGeRootModel();
+TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2d_FallbackFailed) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
 
-//   std::map<std::string, std::string> options;
-//   options["ge.inputBatchCpy"] = "1";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
+  std::map<std::string, std::string> options;
+  options["ge.inputBatchCpy"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
 
-//   HybridModel hybrid_model(ge_root_model);
-//   hybrid_model.root_graph_item_.reset(new GraphItem);
-//   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
 
-//   EXPECT_EQ(hybrid_model.Init(), SUCCESS);
-//   EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
-//   rtStream_t stream = (void *)0x01;
-//   HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
-//   auto ret = executor_rt_v2.Init();
-//   EXPECT_EQ(ret, SUCCESS);
-//   executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
 
-//   unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
-//   std::vector<GeTensor> input_tensors;
-//   std::vector<GeTensor> output_tensors(1U);
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[512]);
+  std::vector<GeTensor> input_tensors;
+  std::vector<GeTensor> output_tensors(1U);
 
-//   auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
-//   scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
-//   scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto scalar_host_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 4);
+  scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
-//   list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto list_scalar_host_tensor = GeTensor(GeTensorDesc(GeShape({128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  list_scalar_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({128}));
+  list_scalar_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
-//   nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
-//   nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  auto nd_host_tensor = GeTensor(GeTensorDesc(GeShape({1, 1, 1, 128}), FORMAT_NCHW, DT_FLOAT), data_buf.get(), 512);
+  nd_host_tensor.MutableTensorDesc().SetOriginShape(GeShape({1, 1, 1, 128}));
+  nd_host_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
 
-//   InputData inputs;
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
-//   inputs.shapes.push_back({});
-//   inputs.shapes.push_back({});
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 512, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
 
-//   OutputData output_data;
+  OutputData output_data;
 
-//   input_tensors.resize(2U, scalar_host_tensor);
-//   output_tensors[0].SetData(nullptr, 0U);
-//   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-//   RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, -1);
-//   ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
-//   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
-//   EXPECT_NE(ret, SUCCESS);
+  input_tensors.resize(2U, scalar_host_tensor);
+  output_tensors[0].SetData(nullptr, 0U);
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+  RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, -1);
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+  EXPECT_NE(ret, SUCCESS);
 
-//   RuntimeStub::Reset();
-//   options["ge.inputBatchCpy"] = "0";
-//   ge::GetThreadLocalContext().SetSessionOption(options);
-//   ge::GetThreadLocalContext().SetGraphOption(options);
-// }
+  RuntimeStub::Reset();
+  options["ge.inputBatchCpy"] = "0";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2dOneInputFallback) {
-  dlog_setlevel(0, 0, 0);
   auto graph = ShareGraph::SimpleFooGraph();
   ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
   auto foo = graph->FindFirstNodeMatchType("Foo");
@@ -1448,14 +1444,12 @@ class StestHybridRt2Executor : public testing::Test {
     const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
     (void) MemManager::Instance().Initialize(mem_type);
     RTS_STUB_SETUP();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() {
     unsetenv("ENABLE_RUNTIME_V2");
     hybrid::NpuMemoryAllocator::Finalize();
     ge::MemManager::Instance().Finalize();
     RTS_STUB_TEARDOWN();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   }
 };
 TEST_F(StestHybridRt2Executor, run_success) {

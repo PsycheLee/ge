@@ -289,7 +289,7 @@ LowerResult LoweringAdd(const ge::NodePtr &node, const LowerInput &lower_input) 
   auto size_holder = bg::ValueHolder::CreateConst(&output_size, sizeof(output_size));
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {size_holder}, *(lower_input.global_data));
   auto compute_holder = bg::ValueHolder::CreateVoid<bg::ValueHolder>(
-      "LaunchKernelV2", {lower_input.input_addrs[1], output_addrs[0], lower_input.global_data->GetStream()});
+      "LaunchKernelWithHandle", {lower_input.input_addrs[1], output_addrs[0], lower_input.global_data->GetStream()});
 
   return {HyperStatus::Success(), {compute_holder}, {lower_input.input_shapes[0]}, output_addrs};
 }
@@ -1147,7 +1147,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, Test_Control_Edge_Execute_Order_Success)
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
-  std::string kernel_type = "LaunchKernelV2";
+  std::string kernel_type = "LaunchKernelWithHandle";
   EXPECT_GT(ess->GetExecuteIndexByNodeNameAndKernelType("add1", kernel_type),
             ess->GetExecuteIndexByNodeNameAndKernelType("add2", kernel_type));
   ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
@@ -1560,46 +1560,46 @@ TEST_F(GraphExecutorWithKernelUnitTest, LowerFromGeModelWithNullTaskDef) {
   ASSERT_EQ(exe_graph, nullptr);
 }
 
-// TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeReshape_rtStreamSynchronize_timeout_Failed) {
-//   const char_t *const kTimeoutEnvPath = "TIMEOUT";
-//   char_t record_path[MMPA_MAX_PATH] = "timeout";
-//   mmSetEnv(kTimeoutEnvPath, &record_path[0U], MMPA_MAX_PATH);
-//   ge::GetContext().SetStreamSyncTimeout(15000);
+TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeReshape_rtStreamSynchronize_timeout_Failed) {
+  const char_t *const kTimeoutEnvPath = "TIMEOUT";
+  char_t record_path[MMPA_MAX_PATH] = "timeout";
+  mmSetEnv(kTimeoutEnvPath, &record_path[0U], MMPA_MAX_PATH);
+  ge::GetContext().SetStreamSyncTimeout(15000);
 
-//   auto graph = ShareGraph::BuildReshapeGraph();
-//   GertRuntimeStub runtime_stub;
-//   graph->TopologicalSorting();
+  auto graph = ShareGraph::BuildReshapeGraph();
+  GertRuntimeStub runtime_stub;
+  graph->TopologicalSorting();
 
-//   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
-//   auto global_data = GlobalDataFaker(root_model).Build();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
 
-//   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-//   model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
-//   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
-//   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
-//   ASSERT_NE(exe_graph, nullptr);
-//   ge::DumpGraph(exe_graph.get(), "E2EReshapeGraph");
-//   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "E2EReshapeGraph");
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-//   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
-//   ASSERT_NE(model_executor, nullptr);
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(model_executor, nullptr);
 
-//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-//   auto outputs = FakeTensors({2048}, 1);
-//   auto inputs = FakeTensors({2048}, 1);
+  auto outputs = FakeTensors({2048}, 1);
+  auto inputs = FakeTensors({2048}, 1);
 
-//   rtStream_t stream;
-//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-//   ASSERT_EQ(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
-//                                         reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
-//             ge::GRAPH_SUCCESS);
-//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-//   rtStreamDestroy(stream);
-//   unsetenv(kTimeoutEnvPath);
-// }
+  ASSERT_NE(model_executor->ExecuteSync(inputs.GetTensorList(), inputs.size(),
+                                        reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+  unsetenv(kTimeoutEnvPath);
+}
 uint32_t g_launch_flag = 0U;
 graphStatus LaunchKernelFailedByLaunchFlagFake(gert::KernelContext *context) {
   if (g_launch_flag++ == 0U) {
@@ -1618,59 +1618,59 @@ graphStatus LaunchKernelFailedByLaunchFlagFake(gert::KernelContext *context) {
  * 预期结果
  * 1. 第一次执行失败，第二次执行成功
  */
-// TEST_F(GraphExecutorWithKernelUnitTest, TopologicalExecuteFailThenSuccess) {
-//   auto graph = ShareGraph::IfCondByShapeGraph();
-//   graph->TopologicalSorting();
-//   const char* const Cast = "Cast";
-//   auto ge_root_model = GeModelBuilder(graph).AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
-//       .AddTaskDef(Cast, AiCoreTaskDefFaker(Cast).WithHandle()).FakeTbeBin({Cast}).BuildGeRootModel();
+TEST_F(GraphExecutorWithKernelUnitTest, TopologicalExecuteFailThenSuccess) {
+  auto graph = ShareGraph::IfCondByShapeGraph();
+  graph->TopologicalSorting();
+  const char* const Cast = "Cast";
+  auto ge_root_model = GeModelBuilder(graph).AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle())
+      .AddTaskDef(Cast, AiCoreTaskDefFaker(Cast).WithHandle()).FakeTbeBin({Cast}).BuildGeRootModel();
 
-//   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
-//   ASSERT_NE(exe_graph, nullptr);
-//   ge::DumpGraph(exe_graph.get(), "IfCondByShapeGraph");
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "IfCondByShapeGraph");
 
-//   GertRuntimeStub runtime_stub;
-//   runtime_stub.GetKernelStub().SetUp("LaunchKernelV2", LaunchKernelFailedByLaunchFlagFake);
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().SetUp("LaunchKernelWithHandle", LaunchKernelFailedByLaunchFlagFake);
 
-//   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-//   ASSERT_NE(model_executor, nullptr);
-//   auto ess = StartExecutorStatistician(model_executor);
-//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  auto ess = StartExecutorStatistician(model_executor);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-//   auto output_holder = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT)
-//       .Format(ge::FORMAT_ND)
-//       .Shape({2, 3, 4, 6})
-//       .Build();
-//   std::vector<Tensor *> outputs{output_holder.GetTensor()};
+  auto output_holder = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT)
+      .Format(ge::FORMAT_ND)
+      .Shape({2, 3, 4, 6})
+      .Build();
+  std::vector<Tensor *> outputs{output_holder.GetTensor()};
 
-//   auto i0 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Value<int32_t>({1}).Build();
-//   auto i1 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({2, 3, 4, 6}).Build();
-//   auto inputs0 = std::vector<Tensor *>({i0.GetTensor(), i1.GetTensor()});
+  auto i0 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_INT32).Value<int32_t>({1}).Build();
+  auto i1 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({2, 3, 4, 6}).Build();
+  auto inputs0 = std::vector<Tensor *>({i0.GetTensor(), i1.GetTensor()});
 
-//   rtStream_t stream;
-//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-//   auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-//   // 第一次执行失败
-//   g_launch_flag = 0U;
-//   ess->Clear();
-//   ASSERT_NE(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
-//             ge::GRAPH_SUCCESS);
-//   // 执行失败，和失败结点关联的后续launch结点都不会执行
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add0", "LaunchKernelV2"), 1);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("cast0", "LaunchKernelV2"), 0);
+  // 第一次执行失败
+  g_launch_flag = 0U;
+  ess->Clear();
+  ASSERT_NE(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  // 执行失败，和失败结点关联的后续launch结点都不会执行
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add0", "LaunchKernelWithHandle"), 1);
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("cast0", "LaunchKernelWithFlag"), 0);
 
-//   // 第二次执行成功
-//   ess->Clear();
-//   ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
-//             ge::GRAPH_SUCCESS);
-//   // 执行成功，所有launch结点都正常执行
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add0", "LaunchKernelV2"), 1);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("cast0", "LaunchKernelV2"), 1);
+  // 第二次执行成功
+  ess->Clear();
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  // 执行成功，所有launch结点都正常执行
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add0", "LaunchKernelWithHandle"), 1);
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("cast0", "LaunchKernelWithFlag"), 1);
 
-//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-//   rtStreamDestroy(stream);
-// }
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
 
 /**
  * 用例描述：构造PriorityTopological执行器,第一次执行时有kernel执行失败第二次执行时kernel执行成功的场景
@@ -1683,91 +1683,91 @@ graphStatus LaunchKernelFailedByLaunchFlagFake(gert::KernelContext *context) {
  * 预期结果
  * 1. 第一次执行失败，第二次执行成功
  */
-// TEST_F(GraphExecutorWithKernelUnitTest, PriorityTopologicalExecuteFailThenSuccess) {
-//   auto compute_graph = ShareGraph::IfGraph4();
-//   ASSERT_NE(compute_graph, nullptr);
-//   compute_graph->TopologicalSorting();
-//   GE_DUMP(compute_graph, "computegraph_IfGraph4");
+TEST_F(GraphExecutorWithKernelUnitTest, PriorityTopologicalExecuteFailThenSuccess) {
+  auto compute_graph = ShareGraph::IfGraph4();
+  ASSERT_NE(compute_graph, nullptr);
+  compute_graph->TopologicalSorting();
+  GE_DUMP(compute_graph, "computegraph_IfGraph4");
 
-//   auto ge_root_model = GeModelBuilder(compute_graph).AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
-//   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
-//   ASSERT_NE(exe_graph, nullptr);
-//   ge::DumpGraph(exe_graph.get(), "exe_graph_IfGraph4");
+  auto ge_root_model = GeModelBuilder(compute_graph).AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "exe_graph_IfGraph4");
 
-//   GertRuntimeStub runtime_stub;
-//   runtime_stub.GetSlogStub().SetLevelInfo();
-//   g_launch_flag = 0U;
-//   runtime_stub.GetKernelStub().SetUp("LaunchKernelV2", LaunchKernelFailedByLaunchFlagFake);
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelInfo();
+  g_launch_flag = 0U;
+  runtime_stub.GetKernelStub().SetUp("LaunchKernelWithFlag", LaunchKernelFailedByLaunchFlagFake);
 
-//   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
-//   ASSERT_NE(model_executor, nullptr);
-//   auto ess = StartExecutorStatistician(model_executor);
-//   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  auto ess = StartExecutorStatistician(model_executor);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
 
-//   auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({0}).Build();
-//   auto input_holder1 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
-//   auto input_holder2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
-//   auto input_holder3 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
-//   std::vector<Tensor *> inputs{pred_holder.GetTensor(), input_holder1.GetTensor(), input_holder2.GetTensor(),
-//     input_holder3.GetTensor()};
-//   auto output_holder = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
-//   std::vector<Tensor *> outputs{output_holder.GetTensor()};
-//   rtStream_t stream;
-//   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
-//   auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({0}).Build();
+  auto input_holder1 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
+  auto input_holder2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
+  auto input_holder3 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
+  std::vector<Tensor *> inputs{pred_holder.GetTensor(), input_holder1.GetTensor(), input_holder2.GetTensor(),
+    input_holder3.GetTensor()};
+  auto output_holder = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
+  std::vector<Tensor *> outputs{output_holder.GetTensor()};
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
-//   // 第一次执行失败
-//   g_launch_flag = 0U;
-//   ess->Clear();
-//   ASSERT_NE(
-//       model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
-//       ge::GRAPH_SUCCESS);
-//   // 执行失败，和失败结点关联的后续launch结点都不会执行
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add4", "LaunchKernelV2"), 0);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add2", "LaunchKernelV2"), 0);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
-//   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "KernelTrace") >= 0);
-//   ASSERT_EQ(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "KernelTrace"),
-//             runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "LaunchKernelV2"));
+  // 第一次执行失败
+  g_launch_flag = 0U;
+  ess->Clear();
+  ASSERT_NE(
+      model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
+      ge::GRAPH_SUCCESS);
+  // 执行失败，和失败结点关联的后续launch结点都不会执行
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add4", "LaunchKernelWithFlag"), 1);
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add2", "LaunchKernelWithHandle"), 0);
+  ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithHandle"), 2);
+  ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithFlag"), 1);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "KernelTrace") >= 0);
+  ASSERT_EQ(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "KernelTrace"),
+            runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "LaunchKernelWithFlag"));
 
-//   // 第二次执行成功
-//   ess->Clear();
-//   ASSERT_EQ(
-//       model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
-//       ge::GRAPH_SUCCESS);
-//   // 执行成功，所有launch结点都正常执行
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add4", "LaunchKernelV2"), 1);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add2", "LaunchKernelV2"), 1);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 4);
-//   ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
+  // 第二次执行成功
+  ess->Clear();
+  ASSERT_EQ(
+      model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
+      ge::GRAPH_SUCCESS);
+  // 执行成功，所有launch结点都正常执行
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add4", "LaunchKernelWithFlag"), 1);
+  ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add2", "LaunchKernelWithHandle"), 1);
+  ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithHandle"), 3);
+  ASSERT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithFlag"), 1);
 
-//   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-//   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex("TilingData: ") != -1);
-//   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex("Input/Output sizes:") != -1);
-//   runtime_stub.Clear();
-//   rtStreamDestroy(stream);
-// }
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex("TilingData: ") != -1);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex("Input/Output sizes:") != -1);
+  runtime_stub.Clear();
+  rtStreamDestroy(stream);
+}
 
-// TEST_F(GraphExecutorWithKernelUnitTest, check_model_output_manager_not_null_success) {
-//   auto graph = ShareGraph::BuildAddUnSqueezeGraph();
-//   CheckModelOutputManagerIsNull(graph, 2);
+TEST_F(GraphExecutorWithKernelUnitTest, check_model_output_manager_not_null_success) {
+  auto graph = ShareGraph::BuildAddUnSqueezeGraph();
+  CheckModelOutputManagerIsNull(graph, 2);
 
-//   graph = ShareGraph::BuildAddAsTwoOutputGraph();
-//   CheckModelOutputManagerIsNull(graph, 2);
+  graph = ShareGraph::BuildAddAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 2);
 
-//   graph = ShareGraph::BuildUnsqueezeAsTwoOutputGraph();
-//   CheckModelOutputManagerIsNull(graph, 1);
+  graph = ShareGraph::BuildUnsqueezeAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 1);
 
-//   graph = ShareGraph::BuildInputAsTwoOutputGraph();
-//   CheckModelOutputManagerIsNull(graph, 1);
+  graph = ShareGraph::BuildInputAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 1);
 
-//   graph = ShareGraph::BuildAssignAsTwoOutputGraph();
-//   CheckModelOutputManagerIsNull(graph, 2, false);
+  graph = ShareGraph::BuildAssignAsTwoOutputGraph();
+  CheckModelOutputManagerIsNull(graph, 2, false);
 
-//   graph = ShareGraph::BuildAddToUnSqueezeGraph();
-//   CheckModelOutputManagerIsNull(graph, 2);
-// }
+  graph = ShareGraph::BuildAddToUnSqueezeGraph();
+  CheckModelOutputManagerIsNull(graph, 2);
+}
 
 TEST_F(GraphExecutorWithKernelUnitTest, Test_With_Empty_Tensor_Success) {
   // build compute graph

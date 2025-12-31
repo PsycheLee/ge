@@ -1114,8 +1114,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread_3) {
     EXPECT_EQ(model_executor.PushRunArgs(run_args), SUCCESS);
     model_executor.StartRunThread();
     std::unique_lock<std::mutex> lock(run_mutex);
-    model_run_cv.wait_for(lock, std::chrono::seconds(10));
-    // EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
+    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
     EXPECT_NE(run_status, SUCCESS);
     EXPECT_EQ(ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);

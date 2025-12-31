@@ -78,16 +78,16 @@ class CannProfilerUT : public bg::BgTest {
   }
 };
 namespace {
-// Node *FindExeNodeByType(const ExecutionData *execution_data, const std::string &type) {
-//   for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-//     auto kernel_extend_info =
-//         reinterpret_cast<const KernelExtendInfo *>(execution_data->base_ed.nodes[i]->context.kernel_extend_info);
-//     if (kernel_extend_info->GetKernelType() == type) {
-//       return execution_data->base_ed.nodes[i];
-//     }
-//   }
-//   return nullptr;
-// }
+Node *FindExeNodeByType(const ExecutionData *execution_data, const std::string &type) {
+  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+    auto kernel_extend_info =
+        reinterpret_cast<const KernelExtendInfo *>(execution_data->base_ed.nodes[i]->context.kernel_extend_info);
+    if (kernel_extend_info->GetKernelType() == type) {
+      return execution_data->base_ed.nodes[i];
+    }
+  }
+  return nullptr;
+}
 
 void TestReportNodeBasicInfo() {
   auto execution_data_holder = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[sizeof(ExecutionData)]);
@@ -99,8 +99,8 @@ void TestReportNodeBasicInfo() {
   auto context = KernelRunContextFaker()
                      .NodeName("test1")
                      .NodeType("test1")
-                     .KernelType("LaunchKernelV2")
-                     .KernelName("LaunchKernelV2")
+                     .KernelType("LaunchKernelWithHandle")
+                     .KernelName("LaunchKernelWithHandle")
                      .KernelIONum(3, 1)
                      .Build();
 
@@ -244,43 +244,43 @@ TEST_F(CannProfilerUT, FillShapeInfo_Ok_WithEmptyChain) {
   delete empty_any_value;
 }
 
-// TEST_F(CannProfilerUT, InitCannProfiler_InitTensorInfoOk_WithMultipleInputNode) {
-//   auto compute_graph = ShareGraph::BuildFakeNodeGraphWithMultipleInput();
-//   compute_graph->SetGraphUnknownFlag(true);
-//   compute_graph->TopologicalSorting();
-  // auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
-//   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Fake", false).Build();
-//   auto model_desc_holder = ModelDescHolderFaker().Build();
-//   auto exe_graph = GraphConverter()
-//       .SetModelDescHolder(&model_desc_holder)
-//       .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
-//   GertRuntimeStub stub;
-//   stub.GetKernelStub().AllKernelRegisteredAndSuccess();
-//   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice, ProfilingType::kTaskTime});
-//   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
-//   auto exe_node = FindExeNodeByType(
-//       static_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData()),
-//       "CompatibleInferShape");
-//   const auto &node_name = static_cast<const ComputeNodeInfo *>(exe_node->context.compute_node_info)->GetNodeName();
-//   auto profilerV2 = model_executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(
-//       BuiltInSubscriberType::kCannProfilerV2);
-  // auto name_hash = MsprofGetHashId(node_name, strlen(node_name));
-  // auto iter = profilerV2->GetNamesToAddInfos().find(name_hash);
-  // ASSERT_NE(iter, profilerV2->GetNamesToAddInfos().cend());
-  // EXPECT_EQ(iter->second.tensor_info_wrappers.size(), 2UL);
-  // EXPECT_EQ(iter->second.tensor_info_wrappers[0].shapes.size(), 5UL);
-  // EXPECT_EQ(iter->second.tensor_info_wrappers[1].shapes.size(), 2UL);
-  // auto context = reinterpret_cast<KernelContext *>(&exe_node->context);
-  // auto input_start_pos = static_cast<size_t>(kernel::CompatibleInferShapeOrRangeInputIndex::kInputNum);
-  // for (size_t i = 0UL; i<5UL; ++i) {
-  //   EXPECT_EQ((void *)context->MutableInput(input_start_pos + i),
-  //             iter->second.tensor_info_wrappers[0].shapes[i]);
-  // }
+TEST_F(CannProfilerUT, InitCannProfiler_InitTensorInfoOk_WithMultipleInputNode) {
+  auto compute_graph = ShareGraph::BuildFakeNodeGraphWithMultipleInput();
+  compute_graph->SetGraphUnknownFlag(true);
+  compute_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(compute_graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Fake", false).Build();
+  auto model_desc_holder = ModelDescHolderFaker().Build();
+  auto exe_graph = GraphConverter()
+      .SetModelDescHolder(&model_desc_holder)
+      .ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
+  GertRuntimeStub stub;
+  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice, ProfilingType::kTaskTime});
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  auto exe_node = FindExeNodeByType(
+      static_cast<const ExecutionData *>(model_executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData()),
+      "CompatibleInferShape");
+  const auto &node_name = static_cast<const ComputeNodeInfo *>(exe_node->context.compute_node_info)->GetNodeName();
+  auto profilerV2 = model_executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(
+      BuiltInSubscriberType::kCannProfilerV2);
+  auto name_hash = MsprofGetHashId(node_name, strlen(node_name));
+  auto iter = profilerV2->GetNamesToAddInfos().find(name_hash);
+  EXPECT_NE(iter, profilerV2->GetNamesToAddInfos().cend());
+  EXPECT_EQ(iter->second.tensor_info_wrappers.size(), 2UL);
+  EXPECT_EQ(iter->second.tensor_info_wrappers[0].shapes.size(), 5UL);
+  EXPECT_EQ(iter->second.tensor_info_wrappers[1].shapes.size(), 2UL);
+  auto context = reinterpret_cast<KernelContext *>(&exe_node->context);
+  auto input_start_pos = static_cast<size_t>(kernel::CompatibleInferShapeOrRangeInputIndex::kInputNum);
+  for (size_t i = 0UL; i<5UL; ++i) {
+    EXPECT_EQ((void *)context->MutableInput(input_start_pos + i),
+              iter->second.tensor_info_wrappers[0].shapes[i]);
+  }
 
-  // EXPECT_EQ((void *)context->MutableInput(input_start_pos + 5),
-  //           iter->second.tensor_info_wrappers[1].shapes[0]);
-  // EXPECT_EQ((void *)context->GetOutput(0), iter->second.tensor_info_wrappers[1].shapes[1]);
-// }
+  EXPECT_EQ((void *)context->MutableInput(input_start_pos + 5),
+            iter->second.tensor_info_wrappers[1].shapes[0]);
+  EXPECT_EQ((void *)context->GetOutput(0), iter->second.tensor_info_wrappers[1].shapes[1]);
+}
 
 TEST_F(CannProfilerUT, ReportTaskInfo_Ok_OnExecutorWithFakeExecutionDataV2) {
   size_t api_count = 0;
@@ -307,7 +307,7 @@ TEST_F(CannProfilerUT, ReportTaskInfo_Ok_OnExecutorWithFakeExecutionDataV2) {
     return 0;
   };
   ge::AutoProfilingTestWithExpectedFunc(TestReportNodeBasicInfo, check_func);
-  EXPECT_EQ(api_count, 0);
+  EXPECT_EQ(api_count, 1);
 }
 
 TEST_F(CannProfilerUT, ReportMemoryInfo_Ok_OnExecutorWithFakeExecutionDataV2) {
@@ -349,7 +349,7 @@ TEST_F(CannProfilerUT, InitProfiler_InitTaskAndTensorInfoOk_WithEmptyComputeNode
   auto execution_data = reinterpret_cast<const ExecutionData *>(executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
   for (size_t i=0UL; i<execution_data->base_ed.node_num; ++i) {
     std::string kernel_type = reinterpret_cast<const KernelExtendInfo *>(execution_data->base_ed.nodes[i]->context.kernel_extend_info)->GetKernelType();
-    if (kernel_type == "LaunchKernelV2") {
+    if (kernel_type == "LaunchKernelWithHandle") {
       const_cast<KernelRunContext *>(&execution_data->base_ed.nodes[i]->context)->compute_node_info = nullptr;
     }
   }
@@ -673,27 +673,27 @@ TEST_F(CannProfilerUT, InitContextInfo_aic_ffts_plus_task) {
     profiler->name_hash_to_node_id_.insert({name_hash_id, execute_node->node_id});
   }
 
-  // const uint64_t name_hash = MsprofGetHashId(op_desc->GetNamePtr(), op_desc->GetName().length());
-  // auto node_iter = profiler->name_hash_to_node_id_.find(name_hash);
-  // EXPECT_TRUE(node_iter != profiler->name_hash_to_node_id_.end());
-  // const auto node_id = node_iter->second;
+  const uint64_t name_hash = MsprofGetHashId(op_desc->GetNamePtr(), op_desc->GetName().length());
+  auto node_iter = profiler->name_hash_to_node_id_.find(name_hash);
+  EXPECT_TRUE(node_iter != profiler->name_hash_to_node_id_.end());
+  const auto node_id = node_iter->second;
 
-  // ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  // EXPECT_EQ(profiler->InitProfInfoByGraphNode(node), ge::SUCCESS);
-  // EXPECT_EQ(profiler->prof_extend_infos_[node_id].engine_type, MSPROF_GE_TASK_TYPE_MIX_AIC);
-  // auto context_info = &(profiler->node_addition_infos_[node_id][0U]->context_info);
-  // auto context_data = reinterpret_cast<MsprofContextIdInfo *>(context_info->data);
-  // EXPECT_EQ(context_data->ctxIdNum, 1);
-  // EXPECT_EQ(context_data->ctxIds[0], 0);
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
+  EXPECT_EQ(profiler->InitProfInfoByGraphNode(node), ge::SUCCESS);
+  EXPECT_EQ(profiler->prof_extend_infos_[node_id].engine_type, MSPROF_GE_TASK_TYPE_MIX_AIC);
+  auto context_info = &(profiler->node_addition_infos_[node_id][0U]->context_info);
+  auto context_data = reinterpret_cast<MsprofContextIdInfo *>(context_info->data);
+  EXPECT_EQ(context_data->ctxIdNum, 1);
+  EXPECT_EQ(context_data->ctxIds[0], 0);
 
-  // ge::AttrUtils::SetBool(op_desc, "_mix_is_aiv", true);
-  // EXPECT_EQ(profiler->InitProfInfoByGraphNode(node), ge::SUCCESS);
-  // EXPECT_EQ(profiler->prof_extend_infos_[node_id].engine_type, MSPROF_GE_TASK_TYPE_MIX_AIV);
+  ge::AttrUtils::SetBool(op_desc, "_mix_is_aiv", true);
+  EXPECT_EQ(profiler->InitProfInfoByGraphNode(node), ge::SUCCESS);
+  EXPECT_EQ(profiler->prof_extend_infos_[node_id].engine_type, MSPROF_GE_TASK_TYPE_MIX_AIV);
 
-  // for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
-  //   const auto execute_node = execution_data->base_ed.nodes[i];
-  //   EXPECT_EQ(profiler->DoProf(execute_node), ge::SUCCESS);
-  // }
+  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+    const auto execute_node = execution_data->base_ed.nodes[i];
+    EXPECT_EQ(profiler->DoProf(execute_node), ge::SUCCESS);
+  }
 }
 
 TEST_F(CannProfilerUT, davici_model_report) {
@@ -1063,8 +1063,8 @@ TEST_F(CannProfilerUT, InitProfiler_Aiv_SetEngineType) {
   auto dfx_extend_info = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[100]);
   *const_cast<uint32_t *>(reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get())->GetTaskTypeAddr()) =
       static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV);
-  profiler.SetEngineType(node_id, "LaunchKernelV2", reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get()));
-  EXPECT_NE(profiler.prof_extend_infos_[node_id].engine_type, static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV));
+  profiler.SetEngineType(node_id, "LaunchKernelWithHandle", reinterpret_cast<DfxExtendInfo *>(dfx_extend_info.get()));
+  EXPECT_EQ(profiler.prof_extend_infos_[node_id].engine_type, static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AIV));
 }
 
 TEST_F(CannProfilerUT, BaseExecutorProfiler_InitNameAndTypeWithHash) {
