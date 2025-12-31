@@ -1649,15 +1649,15 @@ TEST_F(LoopGraphLoweringStrategyUT, MatMul) {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
-    data0.SetSymbolShape({"s1", "s2"});
-    data1.SetSymbolShape({"s1", "s2"});
-    offset_w.SetSymbolShape({"s1", "s2"});
+    data0.SetSymbolShape({"4", "4"});
+    data1.SetSymbolShape({"4", "4"});
+    offset_w.SetSymbolShape({"4", "4"});
     auto abs = es::Abs(data0);
-    abs.SetSymbolShape({"s1", "s2"});
+    abs.SetSymbolShape({"4", "4"});
     auto mm = es::MatMulV2(abs, data1, nullptr, offset_w);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     auto abs1 = es::Abs(mm);
-    abs1.SetSymbolShape({"s1", "s2"});
+    abs1.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(abs1, 0);
   }();
 
@@ -1706,15 +1706,15 @@ TEST_F(LoopGraphLoweringStrategyUT, BatchMatMul) {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     auto offset_w = es_graph_->CreateInput(2, "offset_w", nullptr);
-    data0.SetSymbolShape({"s1", "s2"});
-    data1.SetSymbolShape({"s1", "s2"});
-    offset_w.SetSymbolShape({"s1", "s2"});
+    data0.SetSymbolShape({"4", "4"});
+    data1.SetSymbolShape({"4", "4"});
+    offset_w.SetSymbolShape({"4", "4"});
     auto abs = es::Abs(data0);
-    abs.SetSymbolShape({"s1", "s2"});
+    abs.SetSymbolShape({"4", "4"});
     auto mm = es::BatchMatMulV2(abs, data1, nullptr, offset_w);
-    mm.SetSymbolShape({"s1", "s2"});
+    mm.SetSymbolShape({"4", "4"});
     auto abs1 = es::Abs(mm);
-    abs1.SetSymbolShape({"s1", "s2"});
+    abs1.SetSymbolShape({"4", "4"});
     es_graph_->SetOutput(abs1, 0);
   }();
 

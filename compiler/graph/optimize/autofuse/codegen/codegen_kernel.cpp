@@ -1135,7 +1135,7 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
   if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
-    ss << this->name << "." << "InitBuffer(" << que << ", " << que.buf_num << ", " << "basen_basem_align);";
+    ss << this->name << "." << "InitBuffer(" << que << ", " << que.buf_num << ", " << "stage_size);";
   } else if (!using_att_calc_qbt_size_) {
     ss << this->name << "."
        << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
@@ -1155,7 +1155,7 @@ Status TPipe::InitTBufBuffer(const TBuf &buf, std::string &result) const {
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
   if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
-    ss << this->name << "." << "InitBuffer(" << buf << ", " << "basen_basem_align);";
+    ss << this->name << "." << "InitBuffer(" << buf << ", " << "stage_size);";
   } else if (!using_att_calc_qbt_size_) {
     ss << this->name << "."
        << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
@@ -2822,7 +2822,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       const auto &tile_inner = tiler.GetAxis(axis.split_pair_other_id);
       ge::Expression actual_size = ge::Symbol(tile_inner.actual_size.name.c_str());
       tpipe.tiler.actual_sizes.emplace_back(std::make_pair(tile_inner.size_expr, actual_size));
-      ss << tile_inner.actual_size.AsArg() << " = curAivM * curAivN;" << std::endl;
+      ss << tile_inner.actual_size.AsArg() << " = stageSize;" << std::endl; // 多轮循环不能使用curAivM * curAivN，否则奇数尾块计算有精度问题
       auto ub_tensor = tpipe.GetTensor(tpipe.cube_output_tensor_id);
       GE_CHK_BOOL_RET_STATUS(ub_tensor != nullptr, ge::FAILED, "Codegen CV Fusion MatmulOutput UB tensor id[%ld] "
                              "not found", tpipe.cube_output_tensor_id);
@@ -3740,6 +3740,7 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
       for (size_t j = 0; j < schedule_groups.size(); j++) {
         auto schedule_graphs = schedule_groups[j].impl_graphs;
         std::vector<TilingFuncCall> func_calls;
+        bool vector_no_db_flag = true;
         for (size_t k = 0; k < schedule_graphs.size(); k++) {
           if ((cv_fusion_type == ascir::CubeTemplateType::kUBFuse) && (k > 0)) {
             // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
@@ -3757,7 +3758,7 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
                             "Codegen parse graph failed");
           GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
           if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
-            GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss), "Gen CV fusion Func failed");
+            GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag), "Gen CV fusion Func failed");
           } else {
             std::string tmp;
             GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
@@ -3772,7 +3773,8 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
             func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])),
                                     kernel.has_workspace_node, true);
           } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
-            GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1), "Init CV Fusion Addr failed");
+            GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1, vector_no_db_flag), "Init CV Fusion Addr failed");
+            vector_no_db_flag = false; // 和schedule约定，不开db的vector在前面
             continue;
           } else {
             func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name),
@@ -3849,6 +3851,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
     for (size_t j = 0; j < schedule_groups.size(); j++) {
       std::vector<std::string> func_calls;
       auto schedule_graphs = schedule_groups[j].impl_graphs;
+      bool vector_no_db_flag = true;
       for (size_t k = 0; k < schedule_graphs.size(); k++) {
         if ((cv_fusion_type == ascir::CubeTemplateType::kUBFuse) && (k > 0)) {
           // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
@@ -3866,7 +3869,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
                           "Codegen parse graph failed");
         GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
         if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
-          GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss), "Gen CV fusion Func failed");
+          GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag), "Gen CV fusion Func failed");
         } else {
           std::string tmp;
           GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
@@ -3879,7 +3882,8 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
         if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
           func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])));
         } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
-          GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1), "Init CV Fusion Addr failed");
+          GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1, vector_no_db_flag), "Init CV Fusion Addr failed");
+          vector_no_db_flag = false; // 和schedule约定，不开db的vector在前面
           continue;
         } else {
           func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
@@ -3992,8 +3996,10 @@ std::string Kernel::GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) 
     }
   }
   ss << this->workspace_arg.Str() << ", ";
-  for (auto &workspace : this->workspaces) {
-    ss << "t." << workspace.Str() << ", ";
+  if (!is_cv_fuse) {
+    for (auto &workspace : this->workspaces) {
+      ss << "t." << workspace.Str() << ", ";
+    }
   }
   ss << "gm_tiling_data";
   ss << (is_cv_fuse ? ", &CV_FUSION_ADDR" : "");
@@ -4413,7 +4419,7 @@ std::string TPipe::TensorSizeAssign(std::string dtype_name) const {
   for (auto &pair : this->tensors) {
     auto &t = pair.second;
     if ((t.alloc_type == ge::AllocType::kAllocTypeQueue) || (t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
-      ss << t.size.Str() << " = basen_basem_align / sizeof(" << dtype_name << ");" << std::endl;
+      ss << t.size.Str() << " = stage_size / sizeof(" << dtype_name << ");" << std::endl;
     }
   }
   return ss.str();
@@ -4514,14 +4520,21 @@ Status TPipe::BlkTensorAssign(std::string &result) const {
   return ge::SUCCESS;
 }
 
-Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result) {
+Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag) {
   std::string tiling_data_type = "AutofuseTilingData";
-  result << R"(
-#include "include/matmul/block/block_scheduler_policy.h"
-#include "include/matmul/block/block_scheduler_utils.h"
+  if (vector_no_db_flag) {
+    result << R"(
+#include "cmct/block/block_scheduler_policy.h"
+#include "cmct/block/block_scheduler_utils.h"
 #include "include/utils/status_utils.h"
 #include "autofuse_cube_tiling_data.h"
-namespace Act {
+)" << std::endl;
+    result << "#ifdef CV_UB_NO_DB" << std::endl;
+  } else {
+    result << "#ifdef CV_UB_DB" << std::endl;
+  }
+  result << R"(
+namespace Cmct {
 namespace Gemm {
 namespace Block {
 class AutoFusionVector {
@@ -4590,8 +4603,10 @@ class AutoFusionVector {
   result << tmp;
 
   result << this->tpipe.TensorSizeDefine() << std::endl;
+  result << "    LocalTensor<" << dtype_name << "> cLocal_;" << std::endl;
 
-  result << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name << ">& cLocal) {";
+  result << "__aicore__ inline void Init(Params const& params, AscendC::LocalTensor<" << dtype_name
+         << ">& cLocal, int64_t l1M, int64_t l1NAlign, int64_t ubOffset, int64_t &stage_size_type) {";
   result << std::endl;
   result << "GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);" << std::endl;
   result << "const int32_t ub_align_value = 32 / sizeof(" << dtype_name << ");" << std::endl;
@@ -4599,7 +4614,15 @@ class AutoFusionVector {
          << std::endl;
   result << "const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align * sizeof(" << dtype_name
          << ")) / 2 + basen_align * sizeof(" << dtype_name << ");" << std::endl;
-
+  result << "AutofuseTilingData autofuse_tiling_size;" << std::endl;
+  // 下面的144为16*16/2+16，按照cube tiling最小块16*16计算得到
+  result << "int32_t stage_size = autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
+  result << "autofuse_tiling_size.STAGE_SIZE_NAME * sizeof(" << dtype_name
+         << ") : basen_basem_align;" << std::endl;
+  result << "stage_size_type = static_cast<int64_t>(autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
+  result << "autofuse_tiling_size.STAGE_SIZE_NAME : basen_basem_align / sizeof(" << dtype_name << "));" << std::endl;
+  result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
+ 
   result << this->tpipe.TensorSizeAssign(dtype_name) << std::endl;
 
   for (auto &input : this->inputs) {
@@ -4613,7 +4636,8 @@ class AutoFusionVector {
   result << "tpipe.InitBuffer(buf_cube, basen_basem_align);" << std::endl;
   result << ub_tensor->name << " = buf_cube.Get<" << dtype_name << ">();" << std::endl;
   result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
-
+  result << "cLocal_ = " << ub_tensor->name << ";" << std::endl << std::endl;
+ 
   GE_CHK_STATUS_RET(this->tpipe.LocalTBufAssign(tmp), "Local tbuf define failed");
   result << tmp;
 
@@ -4635,44 +4659,53 @@ class AutoFusionVector {
   GE_ASSERT_SUCCESS(this->GenerateSubGraphFuncDef(&(this->root_loop), ss));
   result << ss.str() << std::endl;
 
-  result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, int64_t input_size) {";
+  result << "inline __aicore__ void auto_fusion_vector_stage1(int64_t offset, int64_t curAivM, int64_t curAivN, "
+            "int64_t shapeN, int64_t stageSize) {";
   result << std::endl;
-  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1), "Codegen root loop Generate failed");
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage1),
+                    "Codegen root loop Generate failed");
   result << tmp;
   result << "}" << std::endl;
 
-  result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, int64_t input_size) {";
+  result << "inline __aicore__ void auto_fusion_vector_stage2(int64_t offset, int64_t curAivM, int64_t curAivN, "
+            "int64_t shapeN, int64_t stageSize) {";
   result << std::endl;
-  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2), "Codegen root loop Generate failed");
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp, ComputeStage::kCVFuseStage2),
+                    "Codegen root loop Generate failed");
   result << tmp;
   result << "}" << std::endl;
 
-  result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, int64_t input_size, uint8_t stage = 0) {"
+  result << "inline __aicore__ void operator()(int64_t offset, int64_t curAivM, int64_t curAivN, int64_t shapeN, "
+            "int64_t stageSize, int64_t stageOffset, uint8_t stage = 0) {"
          << std::endl
+         << ub_tensor->name << " = cLocal_[stageOffset].template ReinterpretCast<" << dtype_name << ">();" << std::endl
          << "if (stage == 1) {" << std::endl
-         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, stageSize);" << std::endl
          << "} else if (stage == 2) {" << std::endl
-         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, stageSize);" << std::endl
          << "} else {" << std::endl
-         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
-         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, input_size);" << std::endl
+         << "  auto_fusion_vector_stage1(offset, curAivM, curAivN, shapeN, stageSize);" << std::endl
+         << "  auto_fusion_vector_stage2(offset, curAivM, curAivN, shapeN, stageSize);" << std::endl
          << "}" << std::endl
          << "}" << std::endl;
 
   result << "};" << std::endl;
-  result << "}  // namespace Act" << std::endl;
+  result << "}  // namespace Cmct" << std::endl;
   result << "}  // namespace Gemm" << std::endl;
   result << "}  // namespace Block" << std::endl;
+  result << "#endif" << std::endl; // CV_UB_NO_DB/CV_UB_DB
   return ge::SUCCESS;
 }
 
-Status Kernel::InitCVFusionAddr(std::stringstream &result) {
-  result << "  Block::AutoFusionVector::Params CV_FUSION_ADDR;\n";
-  for (auto input : this->inputs) {
-    result << "  CV_FUSION_ADDR." << input.Str() << " = " << input.Str() << ";" << std::endl;
-  }
-  for (auto output : this->outputs) {
-    result << "  CV_FUSION_ADDR." << output.Str() << " = " << output.Str() << ";" << std::endl;
+Status Kernel::InitCVFusionAddr(std::stringstream &result, bool vector_no_db_flag) {
+  if (vector_no_db_flag) {
+    result << "  Block::AutoFusionVector::Params CV_FUSION_ADDR;\n";
+    for (auto input : this->inputs) {
+      result << "  CV_FUSION_ADDR." << input.Str() << " = " << input.Str() << ";" << std::endl;
+    }
+    for (auto output : this->outputs) {
+      result << "  CV_FUSION_ADDR." << output.Str() << " = " << output.Str() << ";" << std::endl;
+    }
   }
   return ge::SUCCESS;
 }

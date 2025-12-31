@@ -34,14 +34,10 @@ const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "Concat";
 const std::string kGatherType = "Gather";
 const std::string kReluType = "Relu";
-const std::string kMatMul = "MatMul";
-const std::string kMatMulBias = "MatMulBias";
-const std::string kMatMulOffset = "MatMulOffset";
-const std::string kMatMulOffsetBias = "MatMulOffsetBias";
-const std::string kBatchMatMul = "BatchMatMul";
-const std::string kBatchMatMulBias = "BatchMatMulBias";
-const std::string kBatchMatMulOffset = "BatchMatMulOffset";
-const std::string kBatchMatMulOffsetBias = "BatchMatMulOffsetBias";
+const std::string kExpandDimsType = "ExpandDims";
+const std::string kReshapeType = "Reshape";
+const std::string kSqueezeType = "Squeeze";
+const std::string kUnsqueezeType = "Unsqueeze";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
 
@@ -768,8 +764,6 @@ class BackendUtils {
   // Dump当前图及子图
   static Status DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs, const std::string &path);
 
-  static bool IsCubeNodeType(const NodePtr &node);
-
   static bool IsCubeAscNode(const NodePtr &asc_node);
 
   // 获取AscBackend节点对应Ascgraph中除data, load, store, output节点之外的节点数
@@ -780,6 +774,10 @@ class BackendUtils {
 
   // 此函数用于处理Mul有一个输入是scalar的场景，这个时候Mul节点只有一个输入anchor
   static bool HasScalarInAscgraph(const NodePtr &node);
+  // 判断node的ascgraph是否有某些节点type
+  static bool HasTypesInAscgraph(const NodePtr &node, const std::vector<std::string> &target_types);
+  // 判断node的ascgraph是否除了data load store output只有某些节点type
+  static bool OnlyHasTypesInAscgraph(const NodePtr &node, const std::vector<std::string> &target_types);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
