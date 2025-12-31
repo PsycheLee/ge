@@ -135,7 +135,10 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
 }
 
 Status CheckCompiledFlag(const SessionPtr &inner_session, uint32_t graph_id, bool expect_flag) {
-  if (inner_session->GetCompiledFlag(graph_id) != expect_flag) {
+  bool flag = false;
+  GE_ASSERT_SUCCESS(inner_session->GetCompiledFlag(graph_id, flag),
+    "get compiled flag failed. session_id:%llu, graph_id:%u", inner_session->GetSessionId(), graph_id);
+  if (flag != expect_flag) {
     const auto error_code = expect_flag ? GE_GRAPH_NOT_BUILT : UNSUPPORTED;
     const auto error_msg = expect_flag ?
         "Graph needs to be compiled first, graph_id=" + std::to_string(graph_id) :
@@ -476,7 +479,8 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "Run graph failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
 
   GELOGI("Session RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
          sessionId_, graph_id, inputs.size(), outputs.size());
@@ -668,8 +672,8 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
       std::vector<ge::Tensor> outputs;
       callback(check_ret, outputs);
     }
-    GELOGE(check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+    GELOGE(check_ret, "Run graph async failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
     return check_ret;
   }
   ret = inner_session->RunGraphAsync(graph_id, inputs, callback_wrapper);
@@ -870,7 +874,9 @@ Status Session::CompileGraph(uint32_t graph_id) {
   const auto ret = inner_session->CompileGraph(graph_id);
   GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
       ret, sessionId_, graph_id);
-  inner_session->SetCompiledFlag(graph_id, true);
+  GE_ASSERT_SUCCESS(inner_session->SetCompiledFlag(graph_id, true),
+      "[Compile][Graph]Compile graph failed, set compiled flag failed, session_id:%lu, graph_id:%u",
+      sessionId_, graph_id);
   GELOGT(TRACE_STOP, "Compile graph success, graph_id: %u.", graph_id);
   return SUCCESS;
 }

@@ -74,8 +74,10 @@ TEST_F(UserGraphControlUT, GetSetCompiledFlag_Failed) {
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
-  EXPECT_FALSE(ctrl->GetCompiledFlag(user_graph_id));
-  ctrl->SetCompiledFlag(user_graph_id, true);
+  bool flag = false;
+  EXPECT_EQ(ctrl->GetCompiledFlag(user_graph_id, flag), SUCCESS);
+  EXPECT_FALSE(flag);
+  EXPECT_EQ(ctrl->SetCompiledFlag(user_graph_id, true), SUCCESS);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
