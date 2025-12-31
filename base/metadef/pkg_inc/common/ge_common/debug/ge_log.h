@@ -17,7 +17,6 @@
 #include <string>
 #include <sstream>
 
-#include "common/util/error_manager/error_manager.h"
 #include "base/err_msg.h"
 #include "dlog_pub.h"
 #include "common/ge_common/string_util.h"
