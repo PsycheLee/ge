@@ -9,6 +9,7 @@
  */
 
 #include "ge_running_env/dir_env.h"
+
 #include "graph_metadef/common/plugin/plugin_manager.h"
 #include "mmpa/mmpa_api.h"
 #include "graph_metadef/graph/utils/file_utils.h"
@@ -21,6 +22,10 @@ void CopyFile(const char *src, const char *dst) {
   if (IsDir(dst)) {
     auto dst_file = PathJoin(dst, BaseName(src).c_str());
     CopyFile(src, dst_file.c_str());
+    return;
+  }
+  if (IsFile(dst)) {
+    // 文件已经存在，不再覆盖，防止出现打开的so未关闭导致出错。
     return;
   }
   std::ifstream src_file(src, std::ios::binary);
