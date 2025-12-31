@@ -47,22 +47,6 @@ void CreateGraph(Graph &graph) {
 }
 
 class FlowGraphManagerTest : public testing::Test {
- protected:
-  static void SetUpTestSuite() {
-    const std::map<AscendString, AscendString> options{};
-    // compile depend on ge init.
-    EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
-  }
-  static void TearDownTestSuite() {
-    ge::GEFinalize();
-  }
-  void SetUp() override {
-
-  }
-
-  void TearDown() override {
-
-  }
 };
 
 TEST_F(FlowGraphManagerTest, BasicInitializeFinalize) {
@@ -70,9 +54,9 @@ TEST_F(FlowGraphManagerTest, BasicInitializeFinalize) {
   DflowGraphManager dflow_graph_manager;
   // finalize without init
   dflow_graph_manager.Finalize();
-  dflow_graph_manager.Initialize(options);
+  EXPECT_EQ(dflow_graph_manager.Initialize(options), SUCCESS);
   // init twice
-  dflow_graph_manager.Initialize(options);
+  EXPECT_EQ(dflow_graph_manager.Initialize(options), SUCCESS);
 }
 
 TEST_F(FlowGraphManagerTest, OperateGraphWithoutInit) {

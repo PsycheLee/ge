@@ -175,6 +175,7 @@ TEST_F(CountBatchFlowFuncSTest, abnormal_test_invalid_timeout) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   executor.Stop();
   executor.WaitForStop();
+  executor.Destroy();
 }
 
 TEST_F(CountBatchFlowFuncSTest, abnormal_test_no_slide_stride_attr) {
