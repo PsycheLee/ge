@@ -166,6 +166,7 @@ class InnerProcessMsgForwardingTest : public testing::Test {
     int queue_id_gen_ = 100;
   };
 
+namespace {
   class MockModelDeployer : public ModelDeployer {
    public:
     Status DeployModel(const FlowModelPtr &flow_model,
@@ -213,6 +214,7 @@ class InnerProcessMsgForwardingTest : public testing::Test {
  public:
   BlockingQueue<domi::SubmodelStatus> status_messages_queue_;
 };
+}
 
 TEST_F(InnerProcessMsgForwardingTest, InitAndFinalize) {
   InnerProcessMsgForwarding forwarding;

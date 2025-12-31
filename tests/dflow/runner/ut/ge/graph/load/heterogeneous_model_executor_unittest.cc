@@ -89,6 +89,7 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     int queue_id_gen_ = 100;
   };
 
+namespace {
   class MockModelDeployer : public ModelDeployer {
    public:
     Status DeployModel(const FlowModelPtr &flow_model,
@@ -152,6 +153,7 @@ class HeterogeneousModelExecutorTest : public testing::Test {
   PneModelPtr default_root_model_;
   unique_ptr<HeterogeneousModelExecutor> default_executor_;
 };
+}
 
 MATCHER_P(Enqueue3VoidMatcher, data, "") {
   return true;
