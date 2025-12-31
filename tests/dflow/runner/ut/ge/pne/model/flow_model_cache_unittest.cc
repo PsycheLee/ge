@@ -417,7 +417,6 @@ class MockMmpaForFlockFailed : public MmpaStubApiGe {
   }
 };
 
-}  // namespace
 class MockExchangeService : public ExchangeService {
  public:
   Status CreateQueue(const int32_t device_id,
@@ -537,6 +536,7 @@ class MockExecutionRuntime : public ExecutionRuntime {
   std::string host_stub2_ = "";
   std::map<std::string, std::string> logic_dev_id_to_res_type2_ = {};
 };
+}  // namespace
 
 class FlowModelCacheTest : public testing::Test {
  public:
