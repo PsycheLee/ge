@@ -110,6 +110,7 @@ graphStatus HandleAfterParse(AclGraphParserUtil &acl_graph_parse_util,
 
 graphStatus aclgrphParseONNX(const char *model_file,
                              const std::map<AscendString, AscendString> &parser_params, ge::Graph &graph) {
+  GELOGE(ge::FAILED, "[xxxxxxxxxxxxxxxxxxx]model_file path %s.", model_file);
   PARSER_TIMESTAMP_START(aclgrphParseONNX);
   GE_CHECK_NOTNULL(model_file);
   // load custom plugin so and proto
