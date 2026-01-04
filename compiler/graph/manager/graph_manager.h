@@ -243,8 +243,8 @@ class GraphManager {
   Status GetOmeContextByGraphId(const GraphId &graph_id, OmeContext &ome_context) const;
   bool GetLoadFlag(uint32_t graph_id) const;
   bool GetBuildFlag(uint32_t graph_id) const;
-  bool GetCompiledFlag(uint32_t graph_id) const;
-  void SetCompiledFlag(uint32_t graph_id, bool flag) const;
+  Status GetCompiledFlag(uint32_t graph_id, bool &flag) const;
+  Status SetCompiledFlag(uint32_t graph_id, bool flag);
  private:
   struct CompilerStages {
     GraphPrepare preparer;

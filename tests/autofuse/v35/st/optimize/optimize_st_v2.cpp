@@ -1971,7 +1971,7 @@ TEST_F(OptimizerStV2, TwoAxisSliceNeedAlign) {
   EXPECT_EQ(res, 0);
   EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0].size(), 1);
   EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
-  auto impl_graph = fused_scheduled.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
   auto load_node = impl_graph.FindNode("load0");
   std::vector<ge::Expression> golden_stride{ge::Symbol(4), ge::sym::kSymbolOne};
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
@@ -4640,6 +4640,93 @@ TEST_F(OptimizerStV2, SliceSliceConcatD) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  for (auto impl_graph : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs) {
+    auto load0_remove_pad_0 = impl_graph.FindNode("load0_remove_pad_0");
+    EXPECT_EQ(load0_remove_pad_0, nullptr);
+    auto load1_remove_pad_0 = impl_graph.FindNode("load1_remove_pad_0");
+    EXPECT_EQ(load1_remove_pad_0, nullptr);
+  }
+}
+
+TEST_F(OptimizerStV2, TailAxisSliceWithMultiAxisSlice) {
+  AscGraph graph("slice_graph");
+  auto s0 = ge::Symbol(16);
+  auto s1 = ge::Symbol(7);
+  auto s2 = ge::Symbol(15);
+  auto s3 = ge::Symbol(72);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {One, s1, s2, One};
+  *load0.y.strides = {Zero, ge::Symbol(4941), ge::Symbol(61), Zero};
+
+  Broadcast brc0("brc0");
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc0.x = load0.y;
+  *brc0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc0.y.dtype = ge::DT_FLOAT;
+  *brc0.y.repeats = {s0, s1, s2, s3};
+  *brc0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.repeats = {s0, One, s2, s3};
+  *load1.y.strides = {s2 * s3, Zero, s3, One};
+
+  Broadcast brc1("brc1");
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc1.x = load1.y;
+  *brc1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc1.y.dtype = ge::DT_FLOAT;
+  *brc1.y.repeats = {s0, s1, s2, s3};
+  *brc1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Add add("add0");
+  add.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add.x1 = brc0.y;
+  add.x2 = brc1.y;
+  *add.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.repeats = {s0, s1, s2, s3};
+  *add.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Store store0("store0");
+  store0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store0.x = add.y;
+  *store0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  store0.y.dtype = ge::DT_FLOAT;
+  *store0.y.repeats = {s0, s1, s2, s3};
+  *store0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Output out0("out0");
+  out0.x = store0.y;
+  out0.y.dtype = ge::DT_FLOAT;
+  out0.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 8UL);
+
   for (auto impl_graph : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs) {
     auto load0_remove_pad_0 = impl_graph.FindNode("load0_remove_pad_0");
     EXPECT_EQ(load0_remove_pad_0, nullptr);

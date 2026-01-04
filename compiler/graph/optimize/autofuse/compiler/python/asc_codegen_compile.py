@@ -354,13 +354,20 @@ def is_static_compile(params, tiling_func_srcs):
     return static_shape
 
 
-def generate_device_and_host_code(graph_name, temp_dir, params, code_gen, pgo_dir):
+def get_pgo_dir(temp_dir):
+    # 获取pgo缓存路径
+    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    return pgo_dir
+
+
+def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
     #生成device代码
     timestamp_set(True, graph_name, "GenDevice")
     schedule_results = params['schedule_results']
     vector_core_num = "0" if params['vector_core_num'] is None else str(params['vector_core_num'])
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
+    pgo_dir = get_pgo_dir(temp_dir)
     generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
     generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
     timestamp_set(False, graph_name, "GenDevice")
@@ -406,7 +413,7 @@ def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
     host_build_dir = os.path.join(temp_dir, "host")
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
-    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    pgo_dir = get_pgo_dir(temp_dir)
     graph_name = gen_valid_name(schedule_results.get_name())
     graph_name = camel_to_snake(graph_name)
 
@@ -573,7 +580,7 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
     kernel_build_dir = os.path.join(temp_dir, "device")
     host_build_dir = os.path.join(temp_dir, "host")
-    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    pgo_dir = get_pgo_dir(temp_dir)
     config_path = os.path.join(pgo_dir, f"{graph_name}_config.txt")
     search_path = os.path.join(pgo_dir, f"{graph_name}_search.txt")
     top_n = get_pgo_topn()
@@ -623,7 +630,7 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
     schedule_results = params['schedule_results']
     graph_name = gen_valid_name(schedule_results.get_name())
     graph_name = camel_to_snake(graph_name)
-    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    pgo_dir = get_pgo_dir(temp_dir)
     host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(pgo_dir, exist_ok=True)
 
@@ -1057,10 +1064,9 @@ def create_compile_dirs(temp_dir) -> tuple:
     """创建device/host/pgo目录"""
     kernel_build_dir = os.path.join(temp_dir, "device")
     host_build_dir = os.path.join(temp_dir, "host")
-    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
-    for dir_path in [kernel_build_dir, host_build_dir, pgo_dir]:
+    for dir_path in [kernel_build_dir, host_build_dir]:
         os.makedirs(dir_path, exist_ok=True)
-    return kernel_build_dir, host_build_dir, pgo_dir
+    return kernel_build_dir, host_build_dir
 
 
 def copy_so_and_modify_json(host_build_dir, kernel_name, json_file):
@@ -1075,13 +1081,13 @@ def asc_graph_compile(*args, temp_dir, params):
     # 获取ascgraph信息
     graph_name, input_num, output_num, is_cube, cube_attrs = get_graph_basic_info(params, args)
     tiling_key_list, kernel_type_list = [-1], ["KERNEL_TYPE_AIV_ONLY"]
-    kernel_build_dir, host_build_dir, pgo_dir = create_compile_dirs(temp_dir)
+    kernel_build_dir, host_build_dir = create_compile_dirs(temp_dir)
     kernel_name = args[-1]
     code_gen = CodeGen()
 
     # 生成device和host代码
     op_kernel_src, tiling_func_srcs = generate_device_and_host_code(
-        graph_name=graph_name, temp_dir=temp_dir, params=params, code_gen=code_gen, pgo_dir=pgo_dir)
+        graph_name=graph_name, temp_dir=temp_dir, params=params, code_gen=code_gen)
     static_compile_flag = is_static_compile(params, tiling_func_srcs)
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0

@@ -303,19 +303,20 @@ void UserGraphControl::ExecuteUserGraph() {
   }
 }
 
-bool UserGraphControl::GetCompiledFlag(uint32_t user_graph_id) const {
+Status UserGraphControl::GetCompiledFlag(uint32_t user_graph_id, bool &flag) const {
   auto iter = user_graph_id_to_ins_id.find(user_graph_id);
   if (iter != user_graph_id_to_ins_id.end()) {
-    return graph_manager_.GetCompiledFlag(iter->second);
+    return graph_manager_.GetCompiledFlag(iter->second, flag);
   }
-  return false;
+  return SUCCESS;
 }
 
-void UserGraphControl::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
+Status UserGraphControl::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
   auto iter = user_graph_id_to_ins_id.find(user_graph_id);
   if (iter != user_graph_id_to_ins_id.end()) {
     return graph_manager_.SetCompiledFlag(iter->second, flag);
   }
+  return SUCCESS;
 }
 
 bool UserGraphControl::IsUserGraphNeedRebuild() {

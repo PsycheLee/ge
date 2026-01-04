@@ -22,6 +22,7 @@
 #include "utils/auto_fuse_config.h"
 #include "utils/autofuse_utils.h"
 #include "lowering/asc_lowerer/loop_common.h"
+#include "base/err_msg.h"
 
 namespace ge {
 constexpr int32_t kSplitVDataInputIndex = 0U;

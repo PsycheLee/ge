@@ -267,24 +267,24 @@ bool UserHybridGraphManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
          user_graph_manager_.IsGraphNeedRebuild(dynamic_shape_graph_id);
 }
 
-bool UserHybridGraphManager::GetCompiledFlag(uint32_t user_graph_id) {
+Status UserHybridGraphManager::GetCompiledFlag(uint32_t user_graph_id, bool &flag) {
   uint32_t dynamic_gear_graph_id = 0;
   uint32_t dynamic_shape_graph_id = 0;
   if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
-    return user_graph_manager_.GetCompiledFlag(user_graph_id);
+    return user_graph_manager_.GetCompiledFlag(user_graph_id, flag);
   }
-  return user_graph_manager_.GetCompiledFlag(dynamic_gear_graph_id);
+  return user_graph_manager_.GetCompiledFlag(dynamic_gear_graph_id, flag);
 }
 
-void UserHybridGraphManager::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
+Status UserHybridGraphManager::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
   uint32_t dynamic_gear_graph_id = 0;
   uint32_t dynamic_shape_graph_id = 0;
   if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
-    user_graph_manager_.SetCompiledFlag(user_graph_id, flag);
-    return;
+    return user_graph_manager_.SetCompiledFlag(user_graph_id, flag);
   }
-  user_graph_manager_.SetCompiledFlag(dynamic_gear_graph_id, flag);
-  user_graph_manager_.SetCompiledFlag(dynamic_shape_graph_id, flag);
+  GE_ASSERT_SUCCESS(user_graph_manager_.SetCompiledFlag(dynamic_gear_graph_id, flag));
+  GE_ASSERT_SUCCESS(user_graph_manager_.SetCompiledFlag(dynamic_shape_graph_id, flag));
+  return SUCCESS;
 }
 
 Status UserHybridGraphManager::Finalize() {

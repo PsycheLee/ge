@@ -7,10 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/util/error_manager/error_manager.h"
 #include "graph/graph.h"
-#include "graph/graph_buffer.h"
 #include <cstring>
+#include "graph/graph_buffer.h"
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
@@ -28,6 +27,7 @@
 #include "proto/onnx/ge_onnx.pb.h"
 #include "utils/ge_ir_utils.h"
 #include "graph/utils/readable_dump.h"
+#include "base/err_msg.h"
 
 namespace ge {
 class GraphImpl {
@@ -1129,7 +1129,7 @@ graphStatus Graph::DumpToFile(Graph::DumpFormat format, const AscendString &suff
 
 GNodePtr Graph::FindNodeByName(const AscendString &node_name) const {
   if (!IsValid()) {
-    REPORT_INNER_ERROR("E18888", "current graph is invalid.");
+    REPORT_INNER_ERR_MSG("E18888", "current graph is invalid.");
     GELOGE(GRAPH_FAILED, "[Find][Node] impl is invalid.");
     return nullptr;
   }
@@ -1140,7 +1140,7 @@ GNodePtr Graph::FindNodeByName(const AscendString &node_name) const {
 
 ConstGraphPtr Graph::GetParentGraph() const {
   if (!IsValid()) {
-    REPORT_INNER_ERROR("E18888", "current graph is invalid.");
+    REPORT_INNER_ERR_MSG("E18888", "current graph is invalid.");
     GELOGE(GRAPH_FAILED, "[Get][ParentGraph] current impl is invalid.");
     return nullptr;
   }
@@ -1151,7 +1151,7 @@ ConstGraphPtr Graph::GetParentGraph() const {
 
 GNodePtr Graph::GetParentNode() const {
   if (!IsValid()) {
-    REPORT_INNER_ERROR("E18888", "current graph is invalid.");
+    REPORT_INNER_ERR_MSG("E18888", "current graph is invalid.");
     GELOGE(GRAPH_FAILED, "[Get][ParentNode] current impl is invalid.");
     return nullptr;
   }
