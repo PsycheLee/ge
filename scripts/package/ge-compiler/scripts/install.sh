@@ -100,10 +100,18 @@ chmod_end() {
     chmod_recur "$current_install_path/python" 750 dir
  
     if [ "$pylocal" = "y" ]; then
-        chmod_recur "$current_install_path/python/site-packages/superkernel" 550 dir
-        chmod_recur "$current_install_path/python/site-packages/superkernel" 550 file
-        chmod_recur "$current_install_path/python/site-packages/superkernel-0.1.0.dist-info" 550 dir
-        chmod_recur "$current_install_path/python/site-packages/superkernel-0.1.0.dist-info" 550 file
+        chmod_recur "$current_install_path/python/site-packages/llm_datadist_v1" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/llm_datadist_v1" 550 file
+        chmod_recur "$current_install_path/python/site-packages/llm_datadist_v1-0.0.1.dist-info" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/llm_datadist_v1-0.0.1.dist-info" 550 file
+        chmod_recur "$current_install_path/python/site-packages/dataflow" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/dataflow" 550 file
+        chmod_recur "$current_install_path/python/site-packages/dataflow-0.0.1.dist-info" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/dataflow-0.0.1.dist-info" 550 file
+        chmod_recur "$current_install_path/python/site-packages/ge" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/ge" 550 file
+        chmod_recur "$current_install_path/python/site-packages/ge_py-0.0.1.dist-info" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/ge_py-0.0.1.dist-info" 550 file
         chmod_recur "$current_install_path/python/site-packages/LICENSE" 440 file
     fi
  
