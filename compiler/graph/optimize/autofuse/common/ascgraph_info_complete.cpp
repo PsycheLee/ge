@@ -110,7 +110,7 @@ void CompleteTransposeApiInfo(ge::AscNodePtr &node) {
 static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Workspace::Type, {&CompleteDataApiInfo}},      {Data::Type, {&CompleteDataApiInfo}},
     {Scalar::Type, {&CompleteDataApiInfo}},         {Output::Type, {&CompleteDataApiInfo}},
-    {IndexExpr::Type, {&CompleteDataApiInfo}},      {Nddma::Type, {&CompleteLoadApiInfo}},
+    {IndexExpr::Type, {&CompleteDataApiInfo}},
 
     {Load::Type, {&CompleteLoadApiInfo}},           {Store::Type, {&CompleteStoreApiInfo}},
 
