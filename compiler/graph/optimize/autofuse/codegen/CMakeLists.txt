@@ -1,7 +1,4 @@
 add_subdirectory(api_call)
-add_subdirectory(reg_api_call)
-add_subdirectory(micro_api_call)
-add_subdirectory(vec_func_call)
 add_subdirectory(cube_api_call)
 target_sources(aihac_codegen PRIVATE
     codegen_kernel.cpp
@@ -15,4 +12,5 @@ target_include_directories(aihac_codegen PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
+    ${CODE_ROOT_DIR}/codegen/api_call
 )

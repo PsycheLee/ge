@@ -4084,23 +4084,11 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcCompareV2Str = {
     #include "compare_v2_str.h"
   };
-  const string kAscendcCompareRegStr = {
-    #include "compare_reg_base.h"
-  };
   const string kAscendcConcatStr = {
     #include "concat_str.h"
   };
-  const string kAscendcConcatRegBaseStr = {
-    #include "concat_reg_base.h"
-  };
   const string kAscendcDatacopyStr = {
     #include "datacopy_str.h"
-  };
-  const string kAscendcDatacopyRegBaseStr = {
-    #include "datacopy_reg_base.h"
-  };
-  const string kAscendcDatacopyNddmaRegBaseStr = {
-    #include "datacopy_nddma_reg_base.h"
   };
   const string kAscendcIsfiniteStr = {
     #include "isfinite_str.h"
@@ -4126,9 +4114,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcReduce_initStr = {
     #include "reduce_init_str.h"
   };
-  const string kAscendcReduce_initRegBase = {
-    #include "reduce_init_reg_base.h"
-  };
   const string kAscendcRemovePadStr = {
     #include "removepad_str.h"
   };
@@ -4147,32 +4132,17 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcFloorDivStr = {
     #include "floor_div_str.h"
   };
-  const string kAscendcFloorDivRegBaseStr = {
-    #include "floor_div_reg_base.h"
-  };
   const string kAscendcSigmoidStr = {
     #include "sigmoid_str.h"
   };
   const string kAscendcSignStr = {
     #include "sign_str.h"
   };
-  const string kAscendcSignRegBaseStr = {
-    #include "sign_reg_base.h"
-  };
   const string kAscendcWhereStr = {
     #include "where_str.h"
   };
-  const string kAscendcWhereRegBaseStr = {
-    #include "where_reg_base.h"
-  };
-  const string kAscendcWhereV2RegBaseStr = {
-    #include "where_v2_reg_base.h"
-  };
   const string kAscendcGatherStr = {
     #include "gather_str.h"
-  };
-  const string kAscendcGatherRegBaseStr = {
-    #include "gather_reg_base.h"
   };
   const string kAscendcSubsStr = {
     #include "subs_str.h"
@@ -4182,39 +4152,6 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   };
   const string kAscendcTranposeStr = {
     #include "transpose_str.h"
-  };
-  const string kAscendcUtilsRegBaseStr = {
-    #include "utils_reg_base.h"
-  };
-  const string kAscendcBroadcastRegStr = {
-    #include "broadcast_reg_base.h"
-  };
-  const string kAscendcLogicalNotStr = {
-    #include "logical_not_reg_base.h"
-  };
-  const string kAscendcClipByValueRegStr = {
-    #include "clipbyvalue_reg_base.h"
-  };
-  const string kAscendcLogicalRegBaseStr = {
-    #include "logical_reg_base.h"
-  };
-  const string kAscendcPowRegBaseStr = {
-    #include "pow_reg_base.h"
-  };
-  const string kAscendcErfRegBaseStr = {
-    #include "erf_reg_base.h"
-  };
-  const string kAscendcTanhRegBaseStr = {
-    #include "tanh_reg_base.h"
-  };
-  const string kAscendcSubRegBaseStr = {
-    #include "sub_reg_base.h"
-  };
-  const string kAscendcDivRegBaseStr = {
-    #include "div_reg_base.h"
-  };
-  const string kAscendcSplitRegBaseStr = {
-    #include "split_reg_base.h"
   };
   const string kAscendcMatmulStr = {
     #include "matmul_str.h"
@@ -4323,54 +4260,32 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"duplicate.h", kAscendcDuplicateStr},
       {"broadcast.h", kAscendcBroadcastStr},
       {"cast.h", kAscendcCastStr},
-      {"cast_reg_base.h", kAscendcCastRegStr},
       {"clipbyvalue.h", kAscendcClipbyvalueStr},
       {"compare.h", kAscendcCompareStr},
       {"compare_v2.h", kAscendcCompareV2Str},
-      {"compare_reg_base.h", kAscendcCompareRegStr},
       {"concat.h", kAscendcConcatStr},
-      {"concat_reg_base.h", kAscendcConcatRegBaseStr},
       {"datacopy.h", kAscendcDatacopyStr},
-      {"datacopy_reg_base.h", kAscendcDatacopyRegBaseStr},
-      {"datacopy_nddma_reg_base.h", kAscendcDatacopyNddmaRegBaseStr},
       {"isfinite.h", kAscendcIsfiniteStr},
       {"isnan.h", kAscendcIsnanStr},
       {"logical_not.h", kAscendcLogical_notStr},
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
-      {"pow_reg_base.h", kAscendcPowRegBaseStr},
-      {"erf_reg_base.h", kAscendcErfRegBaseStr},
-      {"tanh_reg_base.h", kAscendcTanhRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},
-      {"reduce_init_reg_base.h", kAscendcReduce_initRegBase},
       {"removepad.h", kAscendcRemovePadStr},
       {"reduce_prod.h", kAscendcReduce_prodStr},
       {"reduce.h", kAscendcReduceStr},
       {"rsqrt.h", kAscendcRsqrtStr},
       {"scalar_div.h", kAscendcScalar_divStr},
       {"floor_div.h", kAscendcFloorDivStr},
-      {"floor_div_reg_base.h", kAscendcFloorDivRegBaseStr},
       {"sigmoid.h", kAscendcSigmoidStr},
       {"sign.h", kAscendcSignStr},
-      {"sign_reg_base.h", kAscendcSignRegBaseStr},
       {"where.h", kAscendcWhereStr},
-      {"where_reg_base.h", kAscendcWhereRegBaseStr},
-      {"where_v2_reg_base.h", kAscendcWhereV2RegBaseStr},
       {"gather.h", kAscendcGatherStr},
-      {"gather_reg_base.h", kAscendcGatherRegBaseStr},
       {"subs.h", kAscendcSubsStr},
       {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
       {"transpose.h", kAscendcTranposeStr},
-      {"broadcast_reg_base.h", kAscendcBroadcastRegStr},
-      {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
-      {"logical_not_reg_base.h", kAscendcLogicalNotStr},
-      {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
-      {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
-      {"split_reg_base.h", kAscendcSplitRegBaseStr},
-      {"sub_reg_base.h", kAscendcSubRegBaseStr},
-      {"div_reg_base.h", kAscendcDivRegBaseStr},
       {"matmul.h", kAscendcMatmulStr},
       {"mat_mul_v3_tiling_key_public.h", kAscendcmat_mul_v3_tiling_key_public},
       {"mat_mul_tiling_key.h", kAscendcmat_mul_tiling_key},
