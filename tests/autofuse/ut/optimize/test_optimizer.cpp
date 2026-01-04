@@ -98,7 +98,7 @@ class TestOptimizer : public ::testing::Test {
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v1 = std::make_shared<RuntimeStub>();
     RuntimeStub::SetInstance(stub_v1);
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
   void TearDown() override {
     ge::PlatformContext::GetInstance().Reset();
@@ -5741,7 +5741,7 @@ TEST_F(TestOptimizer, PowEqiv) {
   auto pow4_node = graph.FindNode("pow4");
   EXPECT_EQ(pow4_node, nullptr);
   auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(cg->GetAllNodesSize(), 27UL);
+  EXPECT_EQ(cg->GetAllNodesSize(), 24UL);
 }
 
 TEST_F(TestOptimizer, PowEqivCase2) {
@@ -5792,7 +5792,7 @@ TEST_F(TestOptimizer, PowEqivCase2) {
   auto data1_node = graph.FindNode("data1");
   EXPECT_NE(data1_node, nullptr);
   auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(cg->GetAllNodesSize(), 9UL);
+  EXPECT_EQ(cg->GetAllNodesSize(), 8UL);
 }
 
 TEST_F(TestOptimizer, SkipPruneGraph) {
@@ -6225,7 +6225,7 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   *gather.y.axis = {z1.id, z2.id};
   *gather.y.repeats = {s1, s2};
   *gather.y.strides = {One, Zero};
-  gather.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  gather.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);

@@ -30,7 +30,8 @@ class ConcatRegApiCall : public ConcatApiCall {
                                     const Tensor &y,
                                     const ConcatApiCall::ConcatTiling &tiling,
                                     const TPipe &t_pipe,
-                                    std::stringstream &ss);
+                                    std::stringstream &ss,
+                                    const int64_t tmp_buf_id);
 
   static void DefineConcatTiling(const ConcatTiling &tiling, const Tiler &tiler, std::stringstream &ss);
   static void GenSrcAddrs(const std::vector<std::reference_wrapper<const Tensor>> &inputs,

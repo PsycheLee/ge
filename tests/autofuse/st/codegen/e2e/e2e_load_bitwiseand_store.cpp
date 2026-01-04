@@ -42,7 +42,7 @@ void LoadBitwiseAndStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_t
   *bitwiseAnd.y.axis = {z0.id};
   *bitwiseAnd.y.repeats = {s0};
   *bitwiseAnd.y.strides = {One};
-  bitwiseAnd.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  bitwiseAnd.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

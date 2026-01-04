@@ -1237,7 +1237,6 @@ TEST(CodegenKernel, TPipe_LocalTBufAlloc) {
     "TBuf<TPosition::VECIN> b1;\n"
     "tpipe.InitBuffer(b1, KernelUtils::BlkAlign<uint8_t>(b1_size));\n"
     "LocalTensor<float> local_1 = b1.Get<float>();\n"
-    "\n"
   });
 }
 
@@ -2374,6 +2373,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingFor) {
   gt->attr.api.type = ge::ApiType::kAPITypeCompute;
   gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   gt->attr.sched.loop_axis = z0.id;
+  gt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   gt->outputs[0].attr.vectorized_axis = {z1.id};
   gt->outputs[0].attr.vectorized_strides = {One};
   gt->outputs[0].attr.dtype = ge::DT_INT16;
@@ -2410,7 +2410,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingFor) {
   call.Generate(tpipe, current_axis, result);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "CompareExtend(local_3[0], local_0[0], local_1[0], CMPMODE::GT, local_0_actual_size, tmp_buf);\n"
+    "CompareExtend(local_3[0], local_0[0], local_1[0], CMPMODE::GT, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -2491,6 +2491,7 @@ TEST(CodegenKernel, CompareApiCallThrowingFor) {
   gt->attr.api.type = ge::ApiType::kAPITypeCompute;
   gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   gt->attr.sched.loop_axis = z0.id;
+  gt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   gt->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   gt->outputs[0].attr.vectorized_strides = {stride, One};
   gt->outputs[0].attr.dtype = ge::DT_INT32;
@@ -2528,7 +2529,7 @@ TEST(CodegenKernel, CompareApiCallThrowingFor) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CompareExtend<int32_t, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf);\n"  });
+    "CompareExtend<int32_t, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf_0);\n"  });
 }
 
 // 测试compare api需要外抛for循环的场景
@@ -2608,6 +2609,7 @@ TEST(CodegenKernel, CompareApiCallTwoAxis) {
   gt->attr.api.type = ge::ApiType::kAPITypeCompute;
   gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   gt->attr.sched.loop_axis = z0.id;
+  gt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   gt->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   gt->outputs[0].attr.vectorized_strides = {stride, One};
   gt->outputs[0].attr.dtype = ge::DT_INT16;
@@ -2645,7 +2647,7 @@ TEST(CodegenKernel, CompareApiCallTwoAxis) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CompareExtend<float, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf);\n"
+    "CompareExtend<float, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf_0);\n"
   });
 }
 
@@ -2728,6 +2730,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalar) {
   gt->attr.api.type = ge::ApiType::kAPITypeCompute;
   gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   gt->attr.sched.loop_axis = z0.id;
+  gt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   gt->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   gt->outputs[0].attr.vectorized_strides = {stride_int16, One};
   gt->outputs[0].attr.dtype = ge::DT_INT16;
@@ -2773,7 +2776,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalar) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CompareExtend<float, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf);\n"
+    "CompareExtend<float, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf_0);\n"
   });
 }
 
@@ -2857,6 +2860,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalarForUint32) {
   gt->attr.api.type = ge::ApiType::kAPITypeCompute;
   gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   gt->attr.sched.loop_axis = z0.id;
+  gt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   gt->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   gt->outputs[0].attr.vectorized_strides = {stride_int16, One};
   gt->outputs[0].attr.dtype = ge::DT_INT16;
@@ -2902,7 +2906,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalarForUint32) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CompareExtend<uint32_t, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf);\n"
+    "CompareExtend<uint32_t, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t->s1, t->s2, (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2))))), tmp_buf_0);\n"
   });
 }
 
@@ -2981,6 +2985,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
   gt->attr.api.type = ge::ApiType::kAPITypeCompute;
   gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
   gt->attr.sched.loop_axis = z0.id;
+  gt->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   gt->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   gt->outputs[0].attr.vectorized_strides = {s2, One};
   gt->outputs[0].attr.dtype = ge::DT_FLOAT;
@@ -3026,7 +3031,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-"CompareScalarExtend(local_3[0], local_0[0], (float)local_1_ub_scalar, CMPMODE::GT, local_0_actual_size, tmp_buf);\n"
+"CompareScalarExtend(local_3[0], local_0[0], (float)local_1_ub_scalar, CMPMODE::GT, local_0_actual_size, tmp_buf_0);\n"
   });
 
   codegen::Kernel kernel("test");
@@ -3085,6 +3090,7 @@ TEST(CodegenKernel, IsnanExtendNotThrowingFor) {
   isnan_node->attr.api.type = ge::ApiType::kAPITypeCompute;
   isnan_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
   isnan_node->attr.sched.loop_axis = z0.id;
+  isnan_node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   isnan_node->outputs[0].attr.vectorized_axis = {z1.id};
   isnan_node->outputs[0].attr.vectorized_strides = {One};
   isnan_node->outputs[0].attr.dtype = ge::DT_INT16;
@@ -3117,7 +3123,7 @@ TEST(CodegenKernel, IsnanExtendNotThrowingFor) {
   call.Generate(tpipe, current_axis, result);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "IsnanExtend(local_3[0], local_0[0], local_0_actual_size ,tmp_buf);\n"
+    "IsnanExtend(local_3[0], local_0[0], local_0_actual_size ,tmp_buf_0);\n"
   });
 }
 
@@ -3173,6 +3179,7 @@ TEST(CodegenKernel, IsnanExtendThrowingFor) {
   isnan_node->attr.api.type = ge::ApiType::kAPITypeCompute;
   isnan_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
   isnan_node->attr.sched.loop_axis = z0.id;
+  isnan_node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   isnan_node->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   isnan_node->outputs[0].attr.vectorized_strides = {ge::sym::Align(z2.size, 16), One};
   isnan_node->outputs[0].attr.dtype = ge::DT_INT16;
@@ -3207,7 +3214,7 @@ TEST(CodegenKernel, IsnanExtendThrowingFor) {
   call.Generate(tpipe, current_axis, result);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "for(int outer_for_0 = 0; outer_for_0 < t->s1; outer_for_0++) {\nIsnanExtend(local_3[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)))))], local_0[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)))))], t->s2 ,tmp_buf);\n\n}\n"
+    "for(int outer_for_0 = 0; outer_for_0 < t->s1; outer_for_0++) {\nIsnanExtend(local_3[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)))))], local_0[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)))))], t->s2 ,tmp_buf_0);\n\n}\n"
   });
 }
 
@@ -3262,6 +3269,7 @@ TEST(CodegenKernel, UnaryApiTmpCall) {
   sign_node->attr.api.type = ge::ApiType::kAPITypeCompute;
   sign_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
   sign_node->attr.sched.loop_axis = z0.id;
+  sign_node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   sign_node->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   sign_node->outputs[0].attr.vectorized_strides = {ge::sym::Align(z2.size, 16), One};
   sign_node->outputs[0].attr.dtype = ge::DT_INT16;
@@ -3296,7 +3304,7 @@ TEST(CodegenKernel, UnaryApiTmpCall) {
   call.Generate(tpipe, current_axis, result);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "SignExtend(local_3[0], local_0[0], local_0_actual_size,tmp_buf);\n"
+    "SignExtend(local_3[0], local_0[0], local_0_actual_size,tmp_buf_0);\n"
   });
 }
 
@@ -3996,7 +4004,7 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
 
   y_op.x = store_op.y;
   y_op.y.dtype = ge::DT_FLOAT16;
-  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4037,11 +4045,13 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
     "const uint32_t q0_buf_num = KernelUtils::Max(2);\n"
     "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
     "// tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
-    "tpipe.InitBuffer(q0, q0_buf_num, t->q0_size);\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "tpipe.InitBuffer(q0, q0_buf_num, t->q0_size);\n"  
+    "// const uint32_t b0_size = KernelUtils::Max(8192);\n"
+    "TBuf<TPosition::VECCALC> b0;\n"
+    "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
+    "tpipe.InitBuffer(b0, t->b0_size);\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
   });
 }
 
@@ -4086,7 +4096,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
   add_op.x1 = load1_op.y;
   add_op.x2 = load2_op.y;
   add_op.y.dtype = ge::DT_FLOAT16;
-  add_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  add_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   store_op.x = add_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
@@ -4177,10 +4187,12 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
     "TQue<TPosition::VECIN, 1> q0;\n"
     "// tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
     "tpipe.InitBuffer(q0, q0_buf_num, t->q0_size);\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "// const uint32_t b0_size = KernelUtils::Max(8192);\n"
+    "TBuf<TPosition::VECCALC> b0;\n"
+    "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
+    "tpipe.InitBuffer(b0, t->b0_size);\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
   });
 }
 
@@ -4202,7 +4214,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   store_op.x = load_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
   y_op.x = store_op.y;
-  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4327,15 +4339,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AscGraph0ScheduleResult0G0TilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4350,15 +4359,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AscGraph0ScheduleResult0G0TilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4373,15 +4379,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_3_nil_3_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AscGraph0ScheduleResult0G1TilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4396,15 +4399,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_4_nil_4_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AscGraph0ScheduleResult0G1TilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4419,15 +4419,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_5_nil_5_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AscGraph0ScheduleResult1G0TilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4442,15 +4439,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_6_nil_6_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AscGraph0ScheduleResult1G0TilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4465,15 +4459,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
     "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
@@ -4532,7 +4523,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
   store_op.x = load_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
   y_op.x = store_op.y;
-  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4645,15 +4636,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AutofuseTilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4668,15 +4656,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, const AutofuseTilingData *t) {\n"
     "int block_dim = GetBlockIdx();\n"
@@ -4691,15 +4676,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "const uint32_t local_1_size = 1;\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
     "const uint32_t m0_que_buf_num = KernelUtils::Max();\n\n"
-    "// const uint32_t b0_size = KernelUtils::Max(m0_size);\n"
+    "// const uint32_t b0_size = KernelUtils::Max(m0_size, 8192);\n"
     "TBuf<TPosition::GM> b0;\n"
     "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "tpipe.InitBuffer(b0, t->b0_size);\n"
-    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n"
-    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-    "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+    "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
     "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
@@ -4739,7 +4721,7 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
 
   y_op.x = store_op.y;
   y_op.y.dtype = ge::DT_FLOAT16;
-  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4796,29 +4778,25 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   EXPECT_EQ(func_call, expected_func_call);
 }
 
-TEST(CodegenKernel, TmpBufAllocCall) {
+TEST(CodegenKernel, TPipe_AllocTmpBuf) {
   ge::AscGraph graph("test");
   ge::ascir_op::Data x("x", graph);
-  ge::ascir_op::Data y("y", graph);
-  auto node_x = graph.FindNode("x");
-  auto node_y = graph.FindNode("y");
-  node_x->attr.tmp_buffers = {{ge::Symbol(1024), -1}, {ge::Symbol(1024), 0}};
-  node_y->attr.tmp_buffers = {{ge::Symbol(1024), -1}, {ge::Symbol(1024), 0}};
+  auto node = graph.FindNode("x");
+  ge::AscTensor tensor = node->outputs[0];
+
+  tensor.attr.mem.position = ge::Position::kPositionVecIn;
+  tensor.attr.mem.tensor_id = 0;
+  tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  tensor.attr.buf.id = 1;
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
+  tpipe.AddTensor(tensor);
 
-  std::string result;
-  result = tpipe.TmpBufAlloc(graph);
-
-  EXPECT_EQ(result, "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-"// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-"tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-"LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n"
-"TBuf<TPosition::VECCALC> tmp_tbuf_0;\n"
-"// tpipe.InitBuffer(tmp_tbuf_0, 8192);\n"
-"tpipe.InitBuffer(tmp_tbuf_0, t->tmp_tbuf_0_size);\n"
-"LocalTensor<uint8_t> tmp_buf_0 = tmp_tbuf_0.Get<uint8_t>();\n");
+  auto buf = tpipe.bufs.find(tensor.attr.buf.id);
+  ASSERT_NE(buf, tpipe.bufs.end());
+  EXPECT_EQ(tpipe.AllocTmpBuf(buf->second), "LocalTensor<uint8_t> tmp_buf_1 = b1.Get<uint8_t>();\n");
 }
 
 TEST(CodegenKernel, GenDuplicateBufAlloc) {
@@ -4866,6 +4844,7 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
 
   ge::ascir_op::Mean rmean_("rmean");
   graph.AddNode(rmean_);
+  rmean_.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}, {{ge::Symbol(8192), 0}, ge::MemAttr(), 1}};
   rmean_.x = load_.y;
   rmean_.attr.sched.axis = {z0.id, z1.id, z2.id};
   *rmean_.y.axis = {z0.id, z1.id, z2.id};
@@ -5069,6 +5048,7 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
 
   ge::ascir_op::Mean rmean_("rmean");
   graph.AddNode(rmean_);
+  rmean_.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}, {{ge::Symbol(8192), 0}, ge::MemAttr(), 1}};
   rmean_.x = load_.y;
   rmean_.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *rmean_.y.axis = {z0.id, z1.id, z2.id, z3.id};
@@ -5275,7 +5255,7 @@ TEST(CodegenKernel, GenerateTQueBind) {
 
   store_op.x = load_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
-  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   y_op.x = store_op.y;
   y_op_1.x = store_op.y;
@@ -5324,10 +5304,12 @@ TEST(CodegenKernel, GenerateTQueBind) {
       "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
       "// tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
       "tpipe.InitBuffer(q0, q0_buf_num, t->q0_size);\n"
-      "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-      "// tpipe.InitBuffer(tmp_tbuf, 8192);\n"
-      "tpipe.InitBuffer(tmp_tbuf, t->tmp_tbuf_size);\n"
-      "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n"
+      "// const uint32_t b0_size = KernelUtils::Max(8192);\n"
+      "TBuf<TPosition::VECCALC> b0;\n"
+      "// tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
+      "tpipe.InitBuffer(b0, t->b0_size);\n"
+      "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n"
+      "LocalTensor<uint8_t> tmp_buf_0 = b0.Get<uint8_t>();\n\n\n"
   });
 }
 

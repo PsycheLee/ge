@@ -26,6 +26,7 @@ namespace optimize {
 class PassRunnerV2 final : public BasePassRunner {
  public:
   explicit PassRunnerV2() : BasePassRunner() {
+    this->RegisterPass<PowEquivSubstitutionPass>();
     this->RegisterPass<StoreLoadCancellationPass>();
     this->RegisterPass<BroadcastConstToStorePass>();
     this->RegisterPass<ScalarTo1DTensorPass>();
@@ -35,7 +36,6 @@ class PassRunnerV2 final : public BasePassRunner {
     this->RegisterPass<ContinuesBroadcastOptimizationPass>();
     this->RegisterPass<GatherToLoadPass>();
     this->RegisterPass<SplitConcatOptimizationPass>();
-    this->RegisterPass<PowEquivSubstitutionPass>();
   }
 };
 }  // namespace optimize

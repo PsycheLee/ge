@@ -897,7 +897,7 @@ Status BuildTqueTbufAscendGraph_single_case(ge::AscGraph &graph) {
     }
   }
   auto data = graph.FindNode("load1"); 
-  data->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  data->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   return ge::SUCCESS;
 }
 
@@ -937,10 +937,10 @@ Status BuildTqueTbufAscendGraphMultiCaseG0(ge::AscGraph &graph) {
     }
   }
   auto data_node = graph.FindNode("load1"); 
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   auto data1_node = graph.FindNode("load2");
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}});
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}, 0});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
 
@@ -980,7 +980,7 @@ Status BuildTqueTbufAscendGraphMultiCaseG1(ge::AscGraph &graph) {
     }
   }
   auto data_node = graph.FindNode("load1"); 
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}});
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
 
@@ -1013,10 +1013,10 @@ Status BuildMultiCaseG0(ge::AscGraph &graph) {
     }
   }
   auto data_node = graph.FindNode("load1");
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, 0});
   auto data1_node = graph.FindNode("load2");
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}});
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}, 0});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
 
@@ -1049,7 +1049,7 @@ Status BuildMultiCaseG1(ge::AscGraph &graph) {
     }
   }
   auto data_node = graph.FindNode("load1");
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}});
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
 }
@@ -1121,7 +1121,7 @@ using namespace optiling;
 
 void PrintResult(tque_tbuf_case0TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  std::cout << "tmp_tbuf_size"<< " = " << tilingData.get_tmp_tbuf_size() << std::endl;
+  std::cout << "b0_size"<< " = " << tilingData.get_b0_size() << std::endl;
   std::cout << "q0_size"<< " = " << tilingData.get_q0_size() << std::endl;
   std::cout << "b1_size"<< " = " << tilingData.get_b1_size() << std::endl;
   std::cout << "====================================================" << std::endl;
@@ -1129,7 +1129,7 @@ void PrintResult(tque_tbuf_case0TilingData& tilingData) {
 
 int main() {
   tque_tbuf_case0TilingData tilingData;
-  tilingData.set_tmp_tbuf_size(64);
+  tilingData.set_b0_size(64);
   tilingData.set_q0_size(128);
   tilingData.set_b1_size(512);
   PrintResult(tilingData);
@@ -1273,14 +1273,13 @@ void PrintResult(case0TilingData& tilingData) {
   MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b2_size(), 0);
   MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b3_size(), 0);
   MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_q0_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_size(), 0);
-  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_0_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b0_size(), 0);
 
   MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_b3_size(), 4096);
   MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q0_size(), 4096);
   MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q1_size(), 4096);
   MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q2_size(), 4096);
-  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_tmp_tbuf_0_size(), 16384);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_b0_size(), 16384);
   std::cout << "====================================================" << std::endl;
 }
 

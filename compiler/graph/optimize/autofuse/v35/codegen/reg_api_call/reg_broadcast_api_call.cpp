@@ -72,7 +72,8 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
   const auto &y = outputs[0].get();
 
   if (IsBroadcastConstantTensor(x)) {
-    BroadcastScalar(tpipe, current_axis, x, y, result, false);
+    int64_t id = -1;
+    BroadcastScalar(tpipe, current_axis, x, y, id, result, false);
     return ge::SUCCESS;
   }
 

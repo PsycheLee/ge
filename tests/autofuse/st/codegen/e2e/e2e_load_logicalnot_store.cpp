@@ -37,7 +37,7 @@ void LoadLogicalNotStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_dat
   logical_not_op.attr.sched.axis = {z0.id, z1.id, z2.id};
   *logical_not_op.y.repeats = {s0, s1, s2};
   *logical_not_op.y.strides = {s1*s2, s2, One};
-  logical_not_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  logical_not_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

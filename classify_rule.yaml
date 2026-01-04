@@ -79,7 +79,6 @@ graphengine:
       - tests/CMakeLists.txt
       - tests/run_test.sh
       - tests/dflow
-      - dflow/udf
       - scripts/build/ge_build.sh
       - scripts/clean
       - scripts/config

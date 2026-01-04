@@ -41,6 +41,7 @@ void LoadScalarAbsBrcStore_BeforeAutofuse(ge::AscGraph &graph) {
 
   ge::ascir_op::Broadcast broadcast("broadcast");
   graph.AddNode(broadcast);
+  broadcast.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   broadcast.x = abs.y;
   broadcast.attr.sched.axis = {z0.id, z1.id};
   broadcast.y.dtype = ge::DT_FLOAT;

@@ -1126,6 +1126,12 @@ std::map<string, AnyValue> g_geAttrMap;
         return data;
     }
 
+    const uint8_t* TensorData::data() const
+    {
+        static uint8_t data[8] = {0};
+        return data;
+    }
+
     size_t TensorData::size() const
     {
         return 8U;

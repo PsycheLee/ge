@@ -37,7 +37,7 @@ void LoadZerosLikeStore_BeforeAutofuse(ge::AscGraph &graph) {
   zeros_like.attr.sched.axis = {z0.id, z1.id, z2.id};
   *zeros_like.y.repeats = {s0, s1, s2};
   *zeros_like.y.strides = {s1*s2, s2, One};
-  zeros_like.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  zeros_like.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
   Store store("store");
   graph.AddNode(store);

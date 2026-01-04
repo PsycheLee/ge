@@ -113,6 +113,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2x3) {
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
     where->attr.api.unit = ge::ComputeUnit::kUnitVector;
     where->attr.sched.loop_axis = z0.id;
+    where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
     where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
     where->outputs[0].attr.vectorized_strides = {s2, One};
     where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -154,7 +155,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2x3) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "Where(local_3[0], local_0[0], local_1, local_2, local_0_actual_size, tmp_buf);\n"
+      "Where(local_3[0], local_0[0], local_1, local_2, local_0_actual_size, tmp_buf_0);\n"
     });
 }
 
@@ -255,6 +256,7 @@ TEST(WhereApiCallTest, WhereApiCall_x2_x3_is_ub_scalar) {
   where->attr.api.type = ge::ApiType::kAPITypeCompute;
   where->attr.api.unit = ge::ComputeUnit::kUnitVector;
   where->attr.sched.loop_axis = z0.id;
+  where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   where->outputs[0].attr.vectorized_strides = {s2, One};
   where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -312,7 +314,7 @@ TEST(WhereApiCallTest, WhereApiCall_x2_x3_is_ub_scalar) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "Where(local_3[0], local_0[0], (float)local_1_ub_scalar, (float)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
+    "Where(local_3[0], local_0[0], (float)local_1_ub_scalar, (float)local_2_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -413,6 +415,7 @@ TEST(WhereApiCallTest, WhereApiCall_x2_is_ub_scalar) {
   where->attr.api.type = ge::ApiType::kAPITypeCompute;
   where->attr.api.unit = ge::ComputeUnit::kUnitVector;
   where->attr.sched.loop_axis = z0.id;
+  where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   where->outputs[0].attr.vectorized_strides = {s2, One};
   where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -467,7 +470,7 @@ TEST(WhereApiCallTest, WhereApiCall_x2_is_ub_scalar) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "Where(local_3[0], local_0[0], (float)local_1_ub_scalar, local_2[0], local_0_actual_size, tmp_buf);\n"
+    "Where(local_3[0], local_0[0], (float)local_1_ub_scalar, local_2[0], local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -568,6 +571,7 @@ TEST(WhereApiCallTest, WhereApiCall_x3_is_ub_scalar) {
   where->attr.api.type = ge::ApiType::kAPITypeCompute;
   where->attr.api.unit = ge::ComputeUnit::kUnitVector;
   where->attr.sched.loop_axis = z0.id;
+  where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   where->outputs[0].attr.vectorized_strides = {s2, One};
   where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -621,7 +625,7 @@ TEST(WhereApiCallTest, WhereApiCall_x3_is_ub_scalar) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "Where(local_3[0], local_0[0], local_1[0], (float)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
+    "Where(local_3[0], local_0[0], local_1[0], (float)local_2_ub_scalar, local_0_actual_size, tmp_buf_0);\n"
   });
 }
 
@@ -722,6 +726,7 @@ TEST(WhereApiCallTest, WhereApiCall) {
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
     where->attr.api.unit = ge::ComputeUnit::kUnitVector;
     where->attr.sched.loop_axis = z0.id;
+    where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
     where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
     where->outputs[0].attr.vectorized_strides = {s2, One};
     where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -764,7 +769,7 @@ TEST(WhereApiCallTest, WhereApiCall) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-        "Where(local_3[0], local_0[0], local_1[0], local_2[0], local_0_actual_size, tmp_buf);\n"
+        "Where(local_3[0], local_0[0], local_1[0], local_2[0], local_0_actual_size, tmp_buf_0);\n"
     });
 }
 
@@ -865,6 +870,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2x3_throwfor) {
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
     where->attr.api.unit = ge::ComputeUnit::kUnitVector;
     where->attr.sched.loop_axis = z0.id;
+    where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
     where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
     where->outputs[0].attr.vectorized_strides = {s2, One};
     where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -906,7 +912,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2x3_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "Where<true, true>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_blk_tensor_of_local_2[0], t->s1, t->s2, t->s2, (2 * t->s2), ONE_BLK_SIZE / sizeof(float), ONE_BLK_SIZE / sizeof(float), tmp_buf, ONE_BLK_SIZE * 2);\n"
+      "Where<true, true>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_blk_tensor_of_local_2[0], t->s1, t->s2, t->s2, (2 * t->s2), ONE_BLK_SIZE / sizeof(float), ONE_BLK_SIZE / sizeof(float), tmp_buf_0, ONE_BLK_SIZE * 2);\n"
     });
 }
 
@@ -1007,6 +1013,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2_throwfor) {
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
     where->attr.api.unit = ge::ComputeUnit::kUnitVector;
     where->attr.sched.loop_axis = z0.id;
+    where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
     where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
     where->outputs[0].attr.vectorized_strides = {s2, One};
     where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -1048,7 +1055,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "Where<true, false>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_2[0], t->s1, t->s2, t->s2, t->s2, ONE_BLK_SIZE / sizeof(float), t->s2, tmp_buf, ONE_BLK_SIZE);\n"
+      "Where<true, false>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_2[0], t->s1, t->s2, t->s2, t->s2, ONE_BLK_SIZE / sizeof(float), t->s2, tmp_buf_0, ONE_BLK_SIZE);\n"
     });
 }
 
@@ -1149,6 +1156,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x3_throwfor) {
   where->attr.api.type = ge::ApiType::kAPITypeCompute;
   where->attr.api.unit = ge::ComputeUnit::kUnitVector;
   where->attr.sched.loop_axis = z0.id;
+  where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
   where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   where->outputs[0].attr.vectorized_strides = {s2, One};
   where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -1190,7 +1198,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x3_throwfor) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "Where<false, true>(local_3[0], local_0[0], local_1[0], local_blk_tensor_of_local_2[0], t->s1, t->s2, t->s2, t->s2, t->s2, ONE_BLK_SIZE / sizeof(float), tmp_buf, ONE_BLK_SIZE);\n"
+    "Where<false, true>(local_3[0], local_0[0], local_1[0], local_blk_tensor_of_local_2[0], t->s1, t->s2, t->s2, t->s2, t->s2, ONE_BLK_SIZE / sizeof(float), tmp_buf_0, ONE_BLK_SIZE);\n"
   });
 }
 
@@ -1291,6 +1299,7 @@ TEST(WhereApiCallTest, WhereApiCall_throwfor) {
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
     where->attr.api.unit = ge::ComputeUnit::kUnitVector;
     where->attr.sched.loop_axis = z0.id;
+    where->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
     where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
     where->outputs[0].attr.vectorized_strides = {s2, One};
     where->outputs[0].attr.dtype = ge::DT_INT16;
@@ -1333,6 +1342,6 @@ TEST(WhereApiCallTest, WhereApiCall_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-        "Where<false, false>(local_3[0], local_0[0], local_1[0], local_0[0], t->s1, t->s2, t->s2, t->s2, t->s2, t->s2, tmp_buf, 0);\n"
+        "Where<false, false>(local_3[0], local_0[0], local_1[0], local_0[0], t->s1, t->s2, t->s2, t->s2, t->s2, t->s2, tmp_buf_0, 0);\n"
     });
 }

@@ -467,7 +467,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   y->attr.sched.loop_axis = aBIO->id;
   y->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
-  
+
   auto concat = graph.FindNode("concat");
   graph.ApplySplit(concat,aBO->id, aBI->id);
   graph.ApplySplit(concat,aBIO->id, aBII->id);
@@ -762,7 +762,7 @@ TEST_F(TestGenConcat, case_axes_reorder_replace)
 namespace ge {
 namespace ascir {
 namespace cg {
-Status BuildTqueTbufAscendGraph_single_case(ge::AscGraph &graph) {
+Status BuildTqueTbufAscendGraph_single_case(ge::AscGraph &graph, bool reuse_temp_buffer) {
   auto A = ge::Symbol(10, "A");
   auto R = ge::Symbol(20, "R");
   auto BL = ge::Symbol(8, "BL");
@@ -788,8 +788,8 @@ Status BuildTqueTbufAscendGraph_single_case(ge::AscGraph &graph) {
       auto output2 = Output("output2", store2);
     }
   }
-  auto data = graph.FindNode("load1"); 
-  data->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  auto data = graph.FindNode("load1");
+  data->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}, reuse_temp_buffer ? 1 : 0});
   return ge::SUCCESS;
 }
 
@@ -828,11 +828,11 @@ Status BuildTqueTbufAscendGraph_multi_case_g0(ge::AscGraph &graph) {
       auto output4 = Output("output2", store4);
     }
   }
-  auto data_node = graph.FindNode("load1"); 
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {},0});
   auto data1_node = graph.FindNode("load2");
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {}});
-  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {}});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(1024), 0}, {},0});
+  data1_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(2*1024), 0}, {},0});
   return ge::SUCCESS;
 }
 
@@ -871,8 +871,8 @@ Status BuildTqueTbufAscendGraph_multi_case_g1(ge::AscGraph &graph) {
       auto output4 = Output("output2", store4);
     }
   }
-  auto data_node = graph.FindNode("load1"); 
-  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}});
+  auto data_node = graph.FindNode("load1");
+  data_node->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), 0}, {}, 0});
   return ge::SUCCESS;
 }
 }
@@ -894,8 +894,8 @@ bool IsFileContainsString(const std::string& filename, const std::string& search
   file.close();
   return false;
 }
-TEST_F(TestGenConcat, tque_tbuf_case0)
-{
+
+void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
@@ -906,7 +906,7 @@ TEST_F(TestGenConcat, tque_tbuf_case0)
 
   const std::string kFirstGraphName = "tque_tbuf_case0";
   ascir::AscGraph tque_tbuf_case0(kFirstGraphName.c_str());
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0), ge::SUCCESS);
+  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0, reuse_temp_buffer), ge::SUCCESS);
   tque_tbuf_case0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
   GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
@@ -947,22 +947,28 @@ TEST_F(TestGenConcat, tque_tbuf_case0)
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
+  std::string kRunTilingFuncMainLocal = R"(
 #include <iostream>
 #include "Concat_tiling_data.h"
 using namespace optiling;
 
 void PrintResult(tque_tbuf_case0TilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  std::cout << "tmp_tbuf_size"<< " = " << tilingData.get_tmp_tbuf_size() << std::endl;
+  std::cout << "====================================================" << std::endl;)";
+  if (!reuse_temp_buffer) {
+    kRunTilingFuncMainLocal += R"(std::cout << "b0_size"<< " = " << tilingData.get_b0_size() << std::endl;)";
+  }
+  kRunTilingFuncMainLocal += R"(
   std::cout << "q0_size"<< " = " << tilingData.get_q0_size() << std::endl;
   std::cout << "b1_size"<< " = " << tilingData.get_b1_size() << std::endl;
   std::cout << "====================================================" << std::endl;
 }
 
 int main() {
-  tque_tbuf_case0TilingData tilingData;
-  tilingData.set_tmp_tbuf_size(64);
+  tque_tbuf_case0TilingData tilingData;)";
+  if (!reuse_temp_buffer) {
+    kRunTilingFuncMainLocal += R"(tilingData.set_b0_size(64);)";
+  }
+  kRunTilingFuncMainLocal += R"(
   tilingData.set_q0_size(128);
   tilingData.set_b1_size(512);
   PrintResult(tilingData);
@@ -977,6 +983,15 @@ int main() {
   EXPECT_EQ(ret, 0);
 }
 
+TEST_F(TestGenConcat, tque_tbuf_case0)
+{
+  TestGenConcat_tque_tbuf_test(false);
+}
+
+TEST_F(TestGenConcat, tque_tbuf_reuse_temp_buffer)
+{
+  TestGenConcat_tque_tbuf_test(true);
+}
 
 TEST_F(TestGenConcat, tque_tbuf_case1)
 {
@@ -1052,31 +1067,29 @@ using namespace optiling;
 
 void PrintResult(AscGraph0ScheduleResult0G0TilingData& tilingData0,AscGraph0ScheduleResult1G0TilingData& tilingData1) {
   std::cout << "========================AscGraph0ScheduleResult0G0TilingData============================" << std::endl;
-  std::cout << "tmp_tbuf_size"<< " = " << tilingData0.get_tmp_tbuf_size() << std::endl;
-  std::cout << "tmp_tbuf_0_size"<< " = " << tilingData0.get_tmp_tbuf_0_size() << std::endl;
+  std::cout << "b0_size"<< " = " << tilingData0.get_b0_size() << std::endl;
   std::cout << "q0_size"<< " = " << tilingData0.get_q0_size() << std::endl;
   std::cout << "b1_size"<< " = " << tilingData0.get_b1_size() << std::endl;
   std::cout << "b2_size"<< " = " << tilingData0.get_b2_size() << std::endl;
   std::cout << "b3_size"<< " = " << tilingData0.get_b3_size() << std::endl;
-  std::cout << "========================AscGraph0ScheduleResult1G0TilingData============================" << std::endl;  
-  std::cout << "tmp_tbuf_0_size"<< " = " << tilingData1.get_tmp_tbuf_0_size() << std::endl;
+  std::cout << "========================AscGraph0ScheduleResult1G0TilingData============================" << std::endl;
+  std::cout << "b0_size"<< " = " << tilingData1.get_b0_size() << std::endl;
   std::cout << "q0_size"<< " = " << tilingData1.get_q0_size() << std::endl;
   std::cout << "q1_size"<< " = " << tilingData1.get_q1_size() << std::endl;
   std::cout << "q2_size"<< " = " << tilingData1.get_q2_size() << std::endl;
-  std::cout << "b3_size"<< " = " << tilingData1.get_b3_size() << std::endl;  
+  std::cout << "b3_size"<< " = " << tilingData1.get_b3_size() << std::endl;
 }
 
 int main() {
   AscGraph0ScheduleResult0G0TilingData tilingData0;
   AscGraph0ScheduleResult1G0TilingData tilingData1;
-  tilingData0.set_tmp_tbuf_size(64);
-  tilingData0.set_tmp_tbuf_0_size(64);
+  tilingData0.set_b0_size(64);
   tilingData0.set_q0_size(128);
   tilingData0.set_b1_size(512);
   tilingData0.set_b2_size(512);
   tilingData0.set_b3_size(512);
 
-  tilingData1.set_tmp_tbuf_0_size(64);
+  tilingData1.set_b0_size(64);
   tilingData1.set_q0_size(128);
   tilingData1.set_q1_size(512);
   tilingData1.set_q2_size(512);

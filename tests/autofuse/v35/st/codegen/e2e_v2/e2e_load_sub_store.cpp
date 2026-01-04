@@ -105,7 +105,7 @@ void LoadSubStore_AfterInferOutput(ge::AscGraph &graph) {
     sub->outputs[0].attr.repeats = load1->outputs[0].attr.repeats;
     sub->outputs[0].attr.strides = load1->outputs[0].attr.strides;
     sub->attr.api.compute_type = ComputeType::kComputeElewise;
-    sub->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+    sub->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr(), 0}};
 
     auto store = graph.FindNode("store");
     store->outputs[0].attr.dtype = (ge::DataType)sub->outputs[0].attr.dtype;

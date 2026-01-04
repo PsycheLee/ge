@@ -132,11 +132,11 @@ void AscendGraphParser::SaveTmpBufferInfos(const std::string &node_name,
                                            std::vector<ge::TmpBuffer> &tmp_buffers) const {
   std::map<int64_t, Expr> node_tmp_buffers_map;
   for (const auto &buffer : tmp_buffers) {
-    GELOGD("Save tmp buffer [%ld, %s] for node %s.", buffer.buf_desc.life_time_axis_id,
+    GELOGD("Save tmp buffer [%ld, %s] for node %s.", buffer.id,
            buffer.buf_desc.size.Str().get(), node_name.c_str());
-    const auto &iter = node_tmp_buffers_map.find(buffer.buf_desc.life_time_axis_id);
+    const auto &iter = node_tmp_buffers_map.find(buffer.id);
     if (iter == node_tmp_buffers_map.cend()) {
-      node_tmp_buffers_map[buffer.buf_desc.life_time_axis_id] = buffer.buf_desc.size;
+      node_tmp_buffers_map[buffer.id] = buffer.buf_desc.size;
     } else {
       iter->second = iter->second + buffer.buf_desc.size;
     }
@@ -285,7 +285,7 @@ ge::Status AscendGraphParser::ConstructQueueContainer(const ge::AscTensorAttr &a
     std::string name = user_set_name.empty() ? "q" + std::to_string(ascir_tensor_info.que.id) + "_size" : user_set_name;
     auto queue_ptr = ge::MakeShared<Queue>(name);
     GE_ASSERT_NOTNULL(queue_ptr, "Create queue failed.");
-    queue_ptr->container_id = ascir_tensor_info.que.id;
+    queue_ptr->reuse_id = ascir_tensor_info.que.id;
     queue_ptr->buffer_num = ascir_tensor_info.que.buf_num;
 
     if (ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM) {
@@ -305,7 +305,7 @@ ge::Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &
     std::string name = user_set_name.empty() ? "b" + std::to_string(ascir_tensor_info.buf.id) + "_size" : user_set_name;
     auto buf_ptr = ge::MakeShared<Buf>(name);
     GE_ASSERT_NOTNULL(buf_ptr, "Create buffer failed.");
-    buf_ptr->container_id = ascir_tensor_info.buf.id;
+    buf_ptr->reuse_id = ascir_tensor_info.buf.id;
     if (ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM) {
       buf_ptr->buf_location.emplace_back(HardwareDef::GM);
     } else {
@@ -325,7 +325,7 @@ ge::Status AscendGraphParser::ConstructGlobalContainer(const ge::AscTensorAttr &
     std::string name = "GlobalContainer-GM";
     auto container_ptr = ge::MakeShared<GlobalCache>(name);
     GE_ASSERT_NOTNULL(container_ptr, "Create global cache failed.");
-    container_ptr->container_id = ascir_tensor_info.mem.reuse_id;
+    container_ptr->reuse_id = ascir_tensor_info.mem.reuse_id;
     container_ptr->buf_location.emplace_back(location);
     global_containers_[location] = container_ptr;
   }
@@ -338,6 +338,7 @@ ge::Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_
   if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
     GE_ASSERT_SUCCESS(ConstructQueueContainer(ascir_tensor_info), "Construct queue failed.");
     container = queue_containers_[ascir_tensor_info.que.id];
+    container->alloc_type = ge::AllocType::kAllocTypeQueue;
     container->allocated_tensors.emplace_back(tensor);
     auto tqueue = static_cast<Queue *>(container.get());
     tqueue->buffer_num =
@@ -345,7 +346,9 @@ ge::Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_
   } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
     GE_ASSERT_SUCCESS(ConstructBufferContainer(ascir_tensor_info), "Construct buffer failed.");
     container = buf_containers_[ascir_tensor_info.buf.id];
+    container->alloc_type = ge::AllocType::kAllocTypeBuffer;
     container->allocated_tensors.emplace_back(tensor);
+    container->container_id = ascir_tensor_info.buf.id;
   } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
     if (node_type == kWorkspaceWithInput || node_type == kWorkspace) {
       GE_ASSERT_TRUE(ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM,
@@ -698,7 +701,7 @@ ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node
 }
 
 void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t new_id) {
-  auto &ori_id = container->container_id;
+  auto &ori_id = container->reuse_id;
   if (combined_tensors_.find(container) != combined_tensors_.end()) {
     for (auto &tensors : combined_tensors_[container]) {
       std::vector<TensorPtr> tensor_list;
@@ -1092,6 +1095,7 @@ std::string AscendGraphParser::TuningSpacePrint(const Container &container) cons
   oss << "Container{\n";
   oss << "name: \"" << container.name << "\", ";
   oss << "buffer_num: \"" << container.GetBufferNum() << "\", ";
+  oss << "reuse_id: " << container.reuse_id << ", ";
   oss << "container_id: " << container.container_id << ", ";
   if (!container.allocated_tensors.empty()) {
     oss << "allocated_tensors: {";

@@ -105,7 +105,7 @@ std::string GenerateNonLastAxisGatherSimt(const std::vector<ascir::AxisId> &curr
 Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                                    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                                    const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                                                   std::string &result) const {
+                                                   const int64_t tmp_buf_id, std::string &result) const {
   std::stringstream ss;
   const auto &x1 = inputs[0].get();  // param_gm
   const auto &x2 = inputs[1].get();  // indices_gm
@@ -126,10 +126,11 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
   if (this->axis + 1 != x1_axis_size) {
     ss << GenerateNonLastAxisGatherSimt(current_axis, inputs, outputs, this->axis, tpipe);
   } else {
+    GE_ASSERT_TRUE(tmp_buf_id != -1, "GatherRegApiCall cannot find tmp buffer id to use.");
     if (x1_axis_size == 1) {
       ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
-         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");"
-         << std::endl;
+         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf
+         << "_" << std::to_string(tmp_buf_id) << ");" << std::endl;
     } else {
       string first_merge_axis = "0";
       string block_inner_axis;
@@ -144,7 +145,7 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
       std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1_axis_size - 1], true);
       x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
-         << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+         << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << "_" << std::to_string(tmp_buf_id) << ");" << std::endl;
     }
   }
   result = ss.str();
@@ -154,7 +155,7 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
 Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                                                 std::string &result) const {
+                                                 const int64_t tmp_buf_id, std::string &result) const {
   std::stringstream ss;
   const auto &x1 = inputs[0].get();  // param_gm
   const auto &x2 = inputs[1].get();  // indices_gm
@@ -189,7 +190,8 @@ Status GatherRegApiCall::GenerateComputeTypeLoad(const TPipe &tpipe, const std::
   }
   ss << "1, ";
   ge::Expression param_size = ge::Symbol(1);
-  ss << "tmp_buf, " << "t->tmp_tbuf_size, ";
+  GE_ASSERT_TRUE(tmp_buf_id != -1, "GatherRegApiCall cannot find tmp buffer id to use.");
+  ss << tpipe.tmp_buf << "_" << std::to_string(tmp_buf_id) << ", " << "t->" << "b" << std::to_string(tmp_buf_id) << "_size, ";
   for (size_t i=0; i< x1.axis_size.size();i++) {
     ss << tpipe.tiler.Size(x1.axis_size[i]) << " * ";
     param_size = ge::sym::Mul(param_size, x1.axis_size[i]);
@@ -213,11 +215,18 @@ Status GatherRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
                                const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                std::string &result) const {
+  // 获取tmp_buf复用TBuf的id
+  int64_t life_time_axis_id = -1L;
+  int64_t id = -1L;
+  auto it = this->tmp_buf_id.find(life_time_axis_id);
+  if (it != this->tmp_buf_id.end()) {
+    id = it->second;
+  }
   if (this->compute_type == ge::ComputeType::kComputeGather) {
-    return GenerateComputeTypeGather(tpipe, current_axis, inputs, outputs, result);
+    return GenerateComputeTypeGather(tpipe, current_axis, inputs, outputs, id, result);
   }
   else if (this->compute_type == ge::ComputeType::kComputeLoad) {
-    return GenerateComputeTypeLoad(tpipe, current_axis, inputs, outputs, result);
+    return GenerateComputeTypeLoad(tpipe, current_axis, inputs, outputs, id, result);
   }
   GELOGE(ge::FAILED, "gather's compute_type(%d) must be kComputeLoad or kComputeGather", this->compute_type);
   return ge::FAILED;
