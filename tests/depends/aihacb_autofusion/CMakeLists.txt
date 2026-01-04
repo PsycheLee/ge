@@ -40,9 +40,7 @@ target_link_libraries(ascir_ops_header_generator PRIVATE
 
 file(GLOB ASCIR_SOURCES
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v1/ascir_builtin_ops.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v2/ascir_builtin_ops.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/*.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v2/*.cpp"
         "${AIR_CODE_DIR}/tests/graph_metadef/ut/ascendc_ir/stub/*.cc")
 
 add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})
