@@ -184,34 +184,38 @@ ge::Status SetArgFormatValue(uint32_t args_size_workspace, std::vector<std::vect
             FE_LOGI( "RT_MODEL_TASK_KERNEL sec_ret %d", __LINE__);
             uint8_t sec_ret = 1;
             FE_LOGI( "RT_MODEL_TASK_KERNEL BEGIN MEMCPY");
-            sec_ret = memcpy_s((uint8_t*)all_args_buff_total + args_size_cur, static_cast<size_t>(args_size_total),
-                                    kernel_def_tmp->args().data(), static_cast<size_t>(args_size));
-            if (sec_ret != 0) {
-                FE_LOGE( "memcpy_s is fail");
-                return FAILED;
-            }
-            FE_LOGI( "RT_MODEL_TASK_KERNEL AFTER MEMCPY");
-            args_size_cur += args_size;
-            args_size_total -= args_size;
-            std::vector<uint32_t> sk_send_event_ids;
-            (void)ge::AttrUtils::GetListInt(sub_nodes[i]->GetOpDesc(), "_sk_send_event_ids", sk_send_event_ids);
-            std::vector<uint32_t> sk_rcv_event_ids;
-            (void)ge::AttrUtils::GetListInt(sub_nodes[i]->GetOpDesc(), "_sk_rcv_event_ids", sk_rcv_event_ids);
-            auto addr_size = (sk_send_event_ids.size() + sk_rcv_event_ids.size()) * 8;
-            if (addr_size > 0) {
-                char* addr_buffer = new (std::nothrow) char[addr_size]();
-                if (!addr_buffer) {
-                    return FAILED;
-                }
-                sec_ret = memcpy_s((uint8_t *)all_args_buff_total + args_size_cur, static_cast<size_t>(args_size_total),
-                    addr_buffer, addr_size);
+            if (args_size_total > 0) {
+                sec_ret = memcpy_s((uint8_t*)all_args_buff_total + args_size_cur, static_cast<size_t>(args_size_total),
+                                        kernel_def_tmp->args().data(), static_cast<size_t>(args_size));
                 if (sec_ret != 0) {
-                    FE_LOGE( "memcpy_s addr_buffer is fail");
-                    delete[] addr_buffer;
+                    FE_LOGE( "memcpy_s is fail");
                     return FAILED;
                 }
-                args_size_cur += addr_size;
-                delete[] addr_buffer;
+                FE_LOGI( "RT_MODEL_TASK_KERNEL AFTER MEMCPY");
+                args_size_cur += args_size;
+                args_size_total -= args_size;
+                std::vector<uint32_t> sk_send_event_ids;
+                (void)ge::AttrUtils::GetListInt(sub_nodes[i]->GetOpDesc(), "_sk_send_event_ids", sk_send_event_ids);
+                std::vector<uint32_t> sk_rcv_event_ids;
+                (void)ge::AttrUtils::GetListInt(sub_nodes[i]->GetOpDesc(), "_sk_rcv_event_ids", sk_rcv_event_ids);
+                auto addr_size = (sk_send_event_ids.size() + sk_rcv_event_ids.size()) * 8;
+                if (addr_size > 0) {
+                    char* addr_buffer = new (std::nothrow) char[addr_size]();
+                    if (!addr_buffer) {
+                        return FAILED;
+                    }
+                    sec_ret = memcpy_s((uint8_t *)all_args_buff_total + args_size_cur, static_cast<size_t>(args_size_total),
+                        addr_buffer, addr_size);
+                    if (sec_ret != 0) {
+                        FE_LOGE( "memcpy_s addr_buffer is fail");
+                        delete[] addr_buffer;
+                        return FAILED;
+                    }
+                    args_size_cur += addr_size;
+                    delete[] addr_buffer;
+                }
+            } else {
+                FE_LOGI( "Skip the RT_MODEL_TASK_KERNEL memcpy procedure for args_size_total is 0.");
             }
         }
     }
