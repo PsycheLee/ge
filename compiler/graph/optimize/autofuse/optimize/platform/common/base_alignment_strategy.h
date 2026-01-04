@@ -90,7 +90,6 @@ class BaseAlignmentStrategy {
 
 bool IsLoadNeedAlignForReduce(const ge::AscNodePtr &node);
 bool IsLoadNeedAlign(const ge::AscNodePtr &node_load);
-Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load);
 
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H

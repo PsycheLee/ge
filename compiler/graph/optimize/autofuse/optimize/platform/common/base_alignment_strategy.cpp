@@ -138,19 +138,6 @@ bool IsLoadNeedAlign(const ge::AscNodePtr &node_load) {
   return false;
 }
 
-/**
- * 功能：将尾轴transpose的load节点替换为nddma节点；
- * 与naddma_template的区别：这里仅处理load，而nddma模板则处理load + brc或load + cast
- */
-Status GenLoadToGenNddmaNode(const ge::AscNodePtr &node_load) {
-  GE_CHECK_NOTNULL(node_load);
-  GE_CHECK_NOTNULL(node_load->GetOpDesc());
-
-  node_load->GetOpDesc()->SetType("Nddma");
-  node_load->attr.type = "Nddma";
-  return ge::SUCCESS;
-}
-
 ge::Status BaseAlignmentStrategy::DefaultAlignmentInferFunc(const ge::AscNodePtr &node) {
   if (ge::ops::IsOps<ge::ascir_op::RemovePad>(node)) {
     tensor_to_align_type_[&node->outputs[0].attr] = {AlignmentType::kFixedNotAligned};

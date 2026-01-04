@@ -129,21 +129,6 @@ class AscIrCodegen {
     return "";
   }
 
-  // 返回api call类的名称
-  virtual std::string GetMicroApiCallName() const {
-    return "";
-  }
-
-  // 返回api的名称
-  virtual std::string GetMicroApiName() const {
-    return "";
-  }
-
-  // 微指令api包含的微指令的条数, 如果支持vector function, 该接口返回值才有意义
-  virtual uint32_t GetMicroInstNum() const {
-    return 1U;
-  }
-
   // 返回需要加载的头文件
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return std::vector<std::string>();
@@ -190,8 +175,7 @@ class AscIrAtt {
   }
   // 返回ASCIR API接口性能公式函数(不同硬件的ASCIR实现存在差异，性能公式形式存在差异)
   virtual void *GetApiPerf() const = 0;
-  // 返回MicroApi性能函数公式(不同硬件的ASCIR的vf function实现存在差异)
-  virtual void *GetMicroApiPerf() const = 0;
+
   // 返回AscendCApi的性能公式(不同硬件的性能公式参数存在差异)
   virtual void *GetAscendCApiPerfTable() const = 0;
 };
