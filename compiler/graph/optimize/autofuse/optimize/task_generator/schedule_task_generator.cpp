@@ -21,8 +21,6 @@ Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, 
                                             const OptimizerOptions &options) {                                             
   GE_CHK_STATUS_RET(SplitFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
                     "Failed to generate tasks for split");                                             
-  GE_CHK_STATUS_RET(CubeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
-                    "Failed to generate tasks for cube");
   GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
                     "Failed to generate tasks for concat");
   GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
