@@ -17,6 +17,7 @@
 #include "graph_utils.h"
 #include "graph_utils_ex.h"
 #include "lowering/lowerings.h"
+#include "pattern_fusion/pattern_fusion.h"
 #include "utils/autofuse_utils.h"
 
 namespace ge {
@@ -98,6 +99,54 @@ TEST_F(RedundantOpRemovePassTest, RemoveReshapeWithEdge) {
   EXPECT_TRUE(graph->FindNode("reshape5") == nullptr);
   EXPECT_TRUE(graph->FindNode("reshape6") != nullptr);
 }
+
+TEST_F(RedundantOpRemovePassTest, RemoveReshapeWithSlice) {
+  auto dtype = DT_INT32;
+  auto shape = GeShape(std::vector<int64_t>({1}));
+  GeTensorDesc desc(shape, FORMAT_ND, dtype);
+  auto num_elements = shape.GetShapeSize();
+  std::vector<int32_t> begin_buffer{0};
+  auto begin_tensor = std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(begin_buffer.data()),
+                                                 GetSizeByDataType(dtype) * num_elements);
+  auto const_0 = OP_CFG(CONSTANT)
+                     .TensorDesc(desc.GetFormat(), dtype, shape.GetDims())
+                     .OutCnt(1)
+                     .Weight(begin_tensor)
+                     .Build("const_0");
+
+  std::vector<int32_t> end_buffer{24};
+  auto end_tensor = std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(end_buffer.data()),
+                                               GetSizeByDataType(dtype) * num_elements);
+  auto const_1 = OP_CFG(CONSTANT)
+                     .TensorDesc(desc.GetFormat(), dtype, shape.GetDims())
+                     .OutCnt(1)
+                     .Weight(end_tensor)
+                     .Build("const_1");
+  auto slice1 = OP_CFG("Slice")
+                    .TensorDesc(FORMAT_NCHW, DT_FLOAT, {24})
+                    .InCnt(3)
+                    .OutCnt(1)
+                    .InNames({"x", "offsets", "size"})
+                    .Build("slice1");
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(0).OutCnt(1).Build("Data");
+  auto reshape1 = OP_CFG("Reshape").TensorDesc(FORMAT_NCHW, DT_FLOAT, {24}).InCnt(1).OutCnt(1).Build("reshape1");
+  auto reshape2 = OP_CFG("Reshape").TensorDesc(FORMAT_NCHW, DT_FLOAT, {3, 8}).InCnt(1).OutCnt(1).Build("reshape2");
+
+  auto abs = OP_CFG("Abs").TensorDesc(FORMAT_NCHW, DT_FLOAT, {3, 8}).InCnt(1).OutCnt(1).Build("abs");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->NODE(reshape1)->NODE(slice1)->NODE(reshape2)->NODE(abs)->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(const_0)->DATA_EDGE(0, 1)->NODE(slice1));
+    CHAIN(NODE(const_1)->DATA_EDGE(0, 2)->NODE(slice1));
+  };
+  auto graph = ToComputeGraph(test_graph);
+  EXPECT_EQ(PatternFusion().RunAllPatternFusion(graph), GRAPH_SUCCESS);
+  EXPECT_TRUE(graph->FindNode("reshape1") == nullptr);
+  EXPECT_TRUE(graph->FindNode("reshape2") != nullptr);
+  EXPECT_TRUE(graph->FindNode("slice1") == nullptr);
+}
+
 
 TEST_F(RedundantOpRemovePassTest, RemoveCast) {
   auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(0).OutCnt(1).Build("Data");

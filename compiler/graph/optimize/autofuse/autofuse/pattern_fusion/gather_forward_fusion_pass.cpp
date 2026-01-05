@@ -29,7 +29,7 @@ std::string GetFuseType(const NodePtr &node) {
   auto node_out_anchor = node->GetOutDataAnchor(0);
   auto node_kernel_box = loop::GetKernelBox(node_out_anchor);
   std::string fuse_type = FuseTypeToString(node_kernel_box.Type());
-  GELOGD("node:%s 's fuse_type: %s", node->GetName().c_str(), fuse_type.c_str());
+  GELOGD("node: %s's fuse_type: %s", node->GetName().c_str(), fuse_type.c_str());
   return fuse_type;
 }
 
@@ -52,6 +52,35 @@ Status SetNodeSymbolShape(const NodePtr &node, gert::SymbolShape &gather_symboli
   auto node_mutable_output_attr = GetNodeMutableOutputAttr(node);
   node_mutable_output_attr->symbolic_tensor.MutableOriginSymbolShape() = gather_symbolic_shape;
   return SUCCESS;
+}
+
+bool NodeForwardFusionJudge(const NodePtr &node) {
+  if (GetFuseType(node) != "pointwise") {
+    GELOGD("now node's is %s, which is not pointwise", node->GetType().c_str());
+    return false;
+  }
+  if (node->GetInNodesSize() != 1 || node->GetOutNodesSize() != 1) {
+    GELOGD("now node's input node's num is %u, output node's num is %u", node->GetType().c_str());
+    return false;
+  }
+  if (node->GetType() == "Squeeze" || node->GetType() == "SqueezeV2" || node->GetType() == "SqueezeV3" || node->GetType() == "Unsqueeze" || node->GetType() == "UnsqueezeV2" || node->GetType() == "UnsqueezeV3") {
+    GELOGD("now node's type is %s, which belongs to squeeze or unsqueeze and is not suitable for forward use with gather", node->GetType().c_str());
+    return false;
+  }
+  std::set<ge::DataType> gather_param_support_dtype = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_UINT16, DT_UINT32, DT_BF16};
+  auto node_op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(node_op_desc);
+  auto node_input_desc = node_op_desc->MutableInputDesc(0);
+  GE_ASSERT_NOTNULL(node_input_desc);
+  auto node_input_desc_dtype = node_input_desc->GetDataType();
+  if (gather_param_support_dtype.find(node_input_desc_dtype) == gather_param_support_dtype.end())
+  {
+    std::vector<DataType> node_input_dtypes = {node_input_desc_dtype};
+    GELOGD("elementwise_node's name = %s, elementwise_node's type = %s, node's input dtype is %s, which is not suitable for being gather's input",
+    node->GetName().c_str(), node->GetType().c_str(), loop::StrJoin(node_input_dtypes).c_str());
+    return false;
+  }
+  return true;
 }
 
 graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
@@ -77,7 +106,7 @@ graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
     auto node_gather_output_anchor_0 = node->GetOutDataAnchor(0);
     auto node_now = node;
     auto node_pre = node->GetInAllNodes().begin()[0];
-    while (GetFuseType(node_pre) == "pointwise" && node_pre->GetInNodesSize() == 1 && node_pre->GetOutNodesSize() == 1) {
+    while (NodeForwardFusionJudge(node_pre)) {
       GELOGD("elementwise_node's name = %s, elementwise_node's type = %s",
       node_pre->GetName().c_str(), node_pre->GetType().c_str());
       node_now = node_pre;

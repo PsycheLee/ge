@@ -15,7 +15,7 @@
 #include "single_op/compile/op_compile_service.h"
 #include "model/acl_resource_manager.h"
 #include "utils/array_utils.h"
-#include "utils/acl_model_string_utils.h"
+#include "utils/string_utils.h"
 #include "acl_stub.h"
 
 #undef private
@@ -24,7 +24,7 @@
 #include "framework/generator/ge_generator.h"
 #include "ge/ge_api.h"
 #include "framework/executor/ge_executor.h"
-#include "common/acl_op_compiler_common_inner.h"
+#include "common/common_inner.h"
 #include "graph/ge_context.h"
 
 using namespace testing;

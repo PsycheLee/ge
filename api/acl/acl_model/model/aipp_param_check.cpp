@@ -9,7 +9,7 @@
 */
 
 #include "aipp_param_check.h"
-#include "utils/acl_model_math_utils.h"
+#include "utils/math_utils.h"
 
 namespace {
     constexpr int32_t MIN_ALIGNMENT_YUV = 2;
