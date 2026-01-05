@@ -2928,6 +2928,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
     SaveReduceDumpTask(task.kernelHcclInfo[0].hccl_dump_info, hcclDumpInfo);
     if (hcclDumpInfoPtr != nullptr) {
       free(hcclDumpInfoPtr);
+      hcclDumpInfoPtr = nullptr;
     }
   }
 
