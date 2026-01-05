@@ -11,7 +11,7 @@
 #include <fstream>
 #include "ge_common/string_util.h"
 #include "mmpa/mmpa_api.h"
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "base/err_msg.h"
 
 #ifdef __GNUC__

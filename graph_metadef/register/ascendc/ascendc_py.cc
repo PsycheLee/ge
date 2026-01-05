@@ -12,7 +12,7 @@
 #include "graph/op_desc.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "register/op_tiling_info.h"
 #include "register/op_tiling_registry.h"
 #include "op_tiling/op_tiling_utils.h"

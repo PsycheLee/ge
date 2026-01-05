@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "borrow_allocator.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 
 namespace gert {
 namespace memory {

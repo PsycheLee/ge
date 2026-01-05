@@ -15,7 +15,7 @@
 
 #include <stack>
 #include "base/base_types.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "tenary_op.h"
 
 namespace att {
