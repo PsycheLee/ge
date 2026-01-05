@@ -493,7 +493,9 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/runtime/llm_datadist -d ${BUILD_PATH}/api/python \
               -d ${BUILD_PATH}/api/python/llm_datadist_v1 -d ${BUILD_PATH}/api/python/llm_wrapper \
               -d ${BUILD_PATH}/base -d ${BUILD_PATH}/compiler/graph/eager_style_graph_builder \
-              -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info --ignore-errors mismatch,empty,negative
+              -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir \
+              -d ${BUILD_PATH}/tests/dflow/runner/ut/ge/CMakeFiles/helper_ut_runtime.dir \
+              -o cov/tmp.info --ignore-errors mismatch,empty,negative
       set -e  # 恢复 set -e
       
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
