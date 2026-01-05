@@ -34,7 +34,7 @@ bool IsLoadStoreVfApi(const std::string &micro_api_type) {
 }
 
 // 获取vf api的基础latency和throughput
-ge::Status GetRegBasePerf(const NodePerfInfo &node_info, const uint32_t micro_api_len, Expr &latency, Expr &throughput) {
+ge::Status GetVFNodePerf(const NodePerfInfo &node_info, const uint32_t micro_api_len, Expr &latency, Expr &throughput) {
   GE_ASSERT_SUCCESS(VfPerfUtils::GetVfInstructPerf(node_info.optype, node_info.input_dtype, latency, throughput));
   Expr dim_product = std::accumulate(node_info.dims.begin(), node_info.dims.end(), CreateExpr(1),
                                      [](const Expr &a, const Expr &b) { return a * b; });
@@ -124,7 +124,7 @@ ge::Status VfPerfUtils::GetVectorFunctionPerf(const std::vector<NodePerfInfo> &n
       continue;
     }
     // 在vf function内的必须支持vector, 待校验
-    GE_ASSERT_SUCCESS(GetRegBasePerf(node_info, micro_api_len, latency, throughput));
+    GE_ASSERT_SUCCESS(GetVFNodePerf(node_info, micro_api_len, latency, throughput));
     // 每个op的latency相加, throughput求最大值
     all_micro_api_cost = ge::sym::Add(all_micro_api_cost, throughput);
     max_latency = ge::sym::Max(max_latency, latency);
