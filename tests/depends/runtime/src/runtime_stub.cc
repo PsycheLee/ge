@@ -204,7 +204,7 @@ rtError_t RuntimeStub::rtMemcpyAsync(void *dst, uint64_t dest_max, const void *s
   size_t remain_size = count;
   do {
     size_t copy_size = (remain_size > SECUREC_MEM_MAX_LEN) ? SECUREC_MEM_MAX_LEN : remain_size;
-    memcpy_s((dst + offset), copy_size, (src + offset), copy_size);
+    memcpy_s(ValueToPtr(PtrToValue(dst) + offset), copy_size, ValueToPtr(PtrToValue(src) + offset), copy_size);
     offset += copy_size;
     remain_size -= copy_size;
   } while (remain_size > 0U);
@@ -1103,8 +1103,6 @@ rtError_t rtConfigureCall(uint32_t num_blocks, rtSmDesc_t *sm_desc, rtStream_t s
 rtError_t rtSetProfDir(char *prof_dir) { return RT_ERROR_NONE; }
 
 rtError_t rtSetProfDirEx(const char *profDir, const char *address, const char *jobCtx) { return RT_ERROR_NONE; }
-
-rtError_t rtAiCoreMemorySizes(rtAiCoreMemorySize_t *aicore_memory_size) { return RT_ERROR_NONE; }
 
 rtError_t rtSetKernelReportCallback(rtKernelReportCallback callback) {
   rtKernelInfo rt_kernel_info = {0};

@@ -422,11 +422,6 @@ Status ModelHelper::LoadAndStoreOppSo(const string &path, bool is_split, bool is
     ge::PluginManager::GetFileListWithSuffix(path, so_buff, op_so_list);
   } else {
     ge::PluginManager::GetFileListWithSuffix(path, kSoSuffix, op_so_list);
-    // 排序，将"_legacy.so"移到到最后
-    std::stable_partition(op_so_list.begin(), op_so_list.end(), [](const std::string &op_so_name) {
-      return op_so_name.size() < std::strlen(kLegacySoSuffix) ||
-             op_so_name.compare((op_so_name.size() - std::strlen(kLegacySoSuffix)), std::strlen(kLegacySoSuffix), kLegacySoSuffix) != 0;
-    });
   }
 
   if (is_built_in_path && op_so_list.empty()) {
@@ -1725,13 +1720,6 @@ Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const
     platform_info.soc_info.ai_core_cnt);
   UpdateCoreCountWithRuntime(kVectorcoreNum, vector_core_cnt_ini, vector_core_cnt,
     platform_info.soc_info.vector_core_cnt);
-
-   rtAiCoreMemorySize_t aicore_memory_size;
-   if (rtAiCoreMemorySizes(&aicore_memory_size) == RT_ERROR_NONE) {
-     GELOGI("Change l2_size from platform %lu to rts %u bytes.",
-            platform_info.soc_info.l2_size, aicore_memory_size.l2Size);
-     platform_info.soc_info.l2_size = aicore_memory_size.l2Size;
-   }
 
    size_t free_mem = 0U;
    size_t total_mem_size = 0U;

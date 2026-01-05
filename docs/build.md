@@ -26,7 +26,8 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 
      ```bash
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
-     sudo apt-get install cmake ccache bash libasan4 autoconf automake libtool gperf libgraph-easy-perl
+     # asan以gcc 7.5.0版本为例安装的是libasan4，其他版本请安装对应版本asan
+     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf libgraph-easy-perl
      ```
 
    - python三方库依赖。
@@ -131,6 +132,16 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 - `<version>`表示版本号。
 - `<arch>`表示操作系统架构，取值包括x86_64与aarch64。
 
+#### 4.1 关于签名的补充说明
+* 编译产生`cann-dflow-executor_<version>_<arch>.run`软件包中含有`cann-udf-compat.tar.gz`(UDF兼容升级包)。
+* `cann-udf-compat.tar.gz`会在业务启动时加载至Device，加载过程中默认会由驱动进行安全验签，确保包可信。
+* 开发者下载本仓源码自行编译产生`cann-udf-compat.tar.gz` 并不含签名头，为此需要关闭驱动安全验签的机制。
+* 关闭验签方式：
+  配套使用HDK 25.5.T2.B001或以上版本，并通过该HDK配套的npu-smi工具关闭验签。参考如下命令，以root用户在物理机上执行。  
+  以device 0为例：  
+  npu-smi set -t custom-op-secverify-enable -i ***0*** -d 1     # 使能验签配置  
+  npu-smi set -t custom-op-secverify-mode -i ***0*** -d 0      # 关闭客户自定义验签
+
 ### 5. 本地验证（UT/ST）
 
 编译完成后，用户可以进行开发者测试。
@@ -155,10 +166,29 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
   ```
   --st（必选）：可以指定`${TARGET}`编译特定对象的st测试用例，取值可通过`bash tests/run_test.sh -h`查看。
 
+
+- 统计代码覆盖率:
+
+  使用 `tests/run_test.sh` 脚本的 `-c` 参数可以在测试用例运行过程中生成代码覆盖率统计文件。
+
+  **前置条件**：
+  - 确保 `lcov` 工具已正确安装
+  - 编译运行环境上的 `gcc` 和 `gcov` 必须是配套版本
+
+  **使用方法**：
+  ```bash
+  bash tests/run_test.sh -c [其他参数]
+  ```
+
+  **输出位置**：生成的覆盖率文件位于代码根目录下的 `cov/` 目录中。
+
+
+- 清理产物：
+
 `UT/ST`测试用例编译输出目录为`build_ut`和`build_st`，如果想清除历史编译记录，可执行如下操作：
 
 ```bash
-rm -rf build_ut/ build_st/ output/ build/ build_out/
+rm -rf build_ut/ build_st/ output/ build/ build_out/ cov/
 ```
 
 > [!NOTE]说明
