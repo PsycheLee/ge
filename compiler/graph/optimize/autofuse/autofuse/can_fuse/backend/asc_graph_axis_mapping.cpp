@@ -323,75 +323,6 @@ Status AscGraphAxisMapping::GetCurAscNodeAttrs(const NodePtr &parent_node, const
   return SUCCESS;
 }
 
-bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const InDataAnchorPtr &in_anchor) const {
-  ComputeGraphPtr graph;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
-  GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, peer_node));
-  NodePtr asc_store_node;
-  GE_ASSERT_SUCCESS(BackendUtils::GetPreAscNode(peer_node, in_anchor, asc_store_node));
-  std::vector<NodePtr> load_nodes;
-  auto store_in_anchor = asc_store_node->GetInDataAnchor(0);
-  GE_ASSERT_NOTNULL(store_in_anchor);
-  auto in_anchor_peer = store_in_anchor->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(in_anchor_peer);
-  auto store_peer_node = in_anchor_peer->GetOwnerNode();
-  GE_ASSERT_SUCCESS(BackendUtils::FindPrefaceLoadNodes(store_peer_node->GetOutDataAnchor(0), load_nodes));
-  for (const auto &pre_load_node : load_nodes) {
-    const auto &load_in_anchor = pre_load_node->GetInDataAnchor(0);
-    GE_ASSERT_NOTNULL(load_in_anchor);
-    const auto node_out_anchor = load_in_anchor->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(node_out_anchor);
-    const auto pre_data_node = node_out_anchor->GetOwnerNode();
-    GE_ASSERT_NOTNULL(pre_data_node);
-    std::vector<ViewOpAttrInfo> attr_infos;
-    if (!BackendUtils::IsSimplestLoad(peer_node, pre_load_node, pre_data_node, attr_infos)) {
-      GELOGD_IF(open_log_, "cur node %s(%s) ascgraph date node %s(%s) have view op.", peer_node->GetNamePtr(),
-                peer_node->GetType().c_str(), pre_data_node->GetNamePtr(), pre_data_node->GetType().c_str());
-      return false;
-    }
-  }
-  return true;
-}
-
-Status AscGraphAxisMapping::GetPreAscBackendNodeAndAnchor(const NodePtr &node, const NodePtr &peer_node,
-                                                          const InDataAnchorPtr &fused_in_anchor, NodePtr &asc_node,
-                                                          InDataAnchorPtr &netoutput_in_anchor) const {
-  ComputeGraphPtr graph;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
-  auto anchor_index = 0U;
-  auto node_index = 0U;
-  GE_ASSERT_SUCCESS(BackendUtils::GetSubgraphOutputIndex(peer_node, fused_in_anchor, anchor_index, node_index));
-  const auto netoutput = graph->GetOrUpdateNetOutputNode();
-  GE_ASSERT_NOTNULL(netoutput);
-  netoutput_in_anchor = netoutput->GetInDataAnchor(static_cast<int32_t>(anchor_index));
-  GE_ASSERT_NOTNULL(netoutput_in_anchor);
-  const auto &netoutput_peer_out_anchor = netoutput_in_anchor->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(netoutput_peer_out_anchor);
-  asc_node = netoutput_peer_out_anchor->GetOwnerNode();
-  GE_ASSERT_NOTNULL(asc_node);
-  GELOGD_IF(open_log_, "get node %s(%s) pre ascbackend node %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
-            asc_node->GetNamePtr(), asc_node->GetType().c_str());
-  return SUCCESS;
-}
-
-bool AscGraphAxisMapping::PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index) const {
-  NodePtr peer_node;
-  InDataAnchorPtr in_anchor;
-  GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
-  if (peer_node->GetType() == kAscBackendType) {
-    return AscNodeInputIsSimplestLoad(peer_node, in_anchor);
-  } else if (peer_node->GetType() == kFusedAscBackendType) {
-    NodePtr asc_node;
-    InDataAnchorPtr netoutput_in_anchor;
-    GE_ASSERT_SUCCESS(GetPreAscBackendNodeAndAnchor(node, peer_node, in_anchor, asc_node, netoutput_in_anchor));
-    ComputeGraphPtr graph;
-    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(asc_node, graph));
-    GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, asc_node));
-    return AscNodeInputIsSimplestLoad(asc_node, netoutput_in_anchor);
-  }
-  return false;
-}
-
 Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t index, std::vector<ge::Expression> &dims,
                                             std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) const {
   NodePtr peer_node;
@@ -415,7 +346,7 @@ Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t i
   } else if (peer_node->GetType() == kFusedAscBackendType) {
     NodePtr asc_node;
     InDataAnchorPtr netoutput_in_anchor;
-    GE_ASSERT_SUCCESS(GetPreAscBackendNodeAndAnchor(node, peer_node, in_anchor, asc_node, netoutput_in_anchor));
+    GE_ASSERT_SUCCESS(BackendUtils::GetPreAscBackendNodeAndAnchor(node, peer_node, in_anchor, asc_node, netoutput_in_anchor));
     ComputeGraphPtr graph;
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(asc_node, graph));
     GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, asc_node));
@@ -446,7 +377,7 @@ Status AscGraphAxisMapping::GetPreNodeAscGraphAttrs(const NodePtr &node, const i
   } else if (peer_node->GetType() == kFusedAscBackendType) {
     NodePtr asc_node;
     InDataAnchorPtr netoutput_in_anchor;
-    GE_ASSERT_SUCCESS(GetPreAscBackendNodeAndAnchor(node, peer_node, in_anchor, asc_node, netoutput_in_anchor));
+    GE_ASSERT_SUCCESS(BackendUtils::GetPreAscBackendNodeAndAnchor(node, peer_node, in_anchor, asc_node, netoutput_in_anchor));
     ComputeGraphPtr graph;
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(asc_node, graph));
     ascback_node = asc_node;
@@ -999,7 +930,8 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
     } else {
       std::vector<ViewOpAttrInfo> attr_infos;
       if (!CanLoopMerge(asc_node1, asc_node2)) {
-        auto pre_node_input_is_simplest_load = PreNodeInputIsSimplestLoad(node2, subgraph_link.second);
+        std::vector<ViewOpAttrInfo> pre_attr_infos;
+        auto pre_node_input_is_simplest_load = BackendUtils::PreNodeInputIsSimplestLoad(node2, subgraph_link.second, pre_attr_infos);
         auto cur_node_input_is_simplest_load = BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos);
         // 不能循环合并时，如果前序子图没有view、后续子图没有view可以融合(transpose场景)
         if (pre_node_input_is_simplest_load && cur_node_input_is_simplest_load) {

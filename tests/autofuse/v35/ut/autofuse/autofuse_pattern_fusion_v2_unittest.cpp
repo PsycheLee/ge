@@ -1271,4 +1271,199 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_12) {
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
 }
+
+TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_13) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s3", "s4"});
+    auto axis = CreateConstTensor(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto cast1=es::Cast(data0, DT_FLOAT);
+    cast1.SetSymbolShape({"s0", "s1", "s2"});
+    auto gather = es::GatherV2(cast1, data1, axis);
+    gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
+    es_graph_->SetOutput(gather, 0);
+  }();
+
+  auto graph_es = es_graph_->Build();
+  auto graph = GraphUtilsEx::GetComputeGraph(*graph_es);
+  auto nodeptr = graph->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  nodeptr = graph->FindNode("data0");
+  ASSERT_NE(nodeptr, nullptr);
+  tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  nodeptr = graph->FindNode("Cast_1");
+  ASSERT_NE(nodeptr, nullptr);
+  tmp_desc = nodeptr->GetOpDesc()->MutableInputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  GatherForwardFusionPass GatherForwardFusionPassTest;
+  auto result = GatherForwardFusionPassTest.Run(graph);
+  ASSERT_EQ(result, GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(graph), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(graph), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  size_t asc_node_count_after_lowering = 0;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_node_count_after_lowering++;
+    }
+  }
+  ASSERT_EQ(asc_node_count_after_lowering, 2);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(graph), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+  size_t asc_node_count_after_autofuse_gather = 0;
+  size_t asc_node_count_after_autofuse = 0;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      if (CountAscSubgraphNode(node, att::kGather) == 1) {
+        asc_node_count_after_autofuse_gather++;
+      }
+      asc_node_count_after_autofuse++;
+    }
+  }
+  ASSERT_EQ(asc_node_count_after_autofuse_gather, 0);
+  ASSERT_EQ(asc_node_count_after_autofuse, 0);
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_14) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s3", "s4"});
+    auto axis = CreateConstTensor(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto squeeze_axis = std::vector<int64_t>({0});
+    auto squeeze1=es::Squeeze(data0, squeeze_axis);
+    squeeze1.SetSymbolShape({"s0", "s1", "s2"});
+    auto gather = es::GatherV2(squeeze1, data1, axis);
+    gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
+    es_graph_->SetOutput(gather, 0);
+  }();
+
+  auto graph_es = es_graph_->Build();
+  auto graph = GraphUtilsEx::GetComputeGraph(*graph_es);
+  auto nodeptr = graph->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  GatherForwardFusionPass GatherForwardFusionPassTest;
+  auto result = GatherForwardFusionPassTest.Run(graph);
+  ASSERT_EQ(result, GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(graph), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(graph), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  size_t asc_node_count_after_lowering = 0;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_node_count_after_lowering++;
+    }
+  }
+  ASSERT_EQ(asc_node_count_after_lowering, 1);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(graph), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+  size_t asc_node_count_after_autofuse_gather = 0;
+  size_t asc_node_count_after_autofuse = 0;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      if (CountAscSubgraphNode(node, att::kGather) == 1) {
+        asc_node_count_after_autofuse_gather++;
+      }
+      asc_node_count_after_autofuse++;
+    }
+  }
+  ASSERT_EQ(asc_node_count_after_autofuse_gather, 0);
+  ASSERT_EQ(asc_node_count_after_autofuse, 0);
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
+
+TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_15) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s3", "s4"});
+    auto axis = CreateConstTensor(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{0});
+    axis.SetSymbolShape({});
+    auto squeeze_axis = std::vector<int64_t>({0});
+    auto unsqueeze1=es::Unsqueeze(data0, squeeze_axis);
+    unsqueeze1.SetSymbolShape({"s0", "s1", "s2"});
+    auto gather = es::GatherV2(unsqueeze1, data1, axis);
+    gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
+    es_graph_->SetOutput(gather, 0);
+  }();
+
+  auto graph_es = es_graph_->Build();
+  auto graph = GraphUtilsEx::GetComputeGraph(*graph_es);
+  auto nodeptr = graph->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  GatherForwardFusionPass GatherForwardFusionPassTest;
+  auto result = GatherForwardFusionPassTest.Run(graph);
+  ASSERT_EQ(result, GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(graph), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(graph), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  size_t asc_node_count_after_lowering = 0;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      asc_node_count_after_lowering++;
+    }
+  }
+  ASSERT_EQ(asc_node_count_after_lowering, 1);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(graph), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+  size_t asc_node_count_after_autofuse_gather = 0;
+  size_t asc_node_count_after_autofuse = 0;
+  for (auto &node : graph->GetDirectNode()) {
+    if (node->GetType() == kAscBackendType) {
+      if (CountAscSubgraphNode(node, att::kGather) == 1) {
+        asc_node_count_after_autofuse_gather++;
+      }
+      asc_node_count_after_autofuse++;
+    }
+  }
+  ASSERT_EQ(asc_node_count_after_autofuse_gather, 0);
+  ASSERT_EQ(asc_node_count_after_autofuse, 0);
+  SetCurShapeEnvContext(nullptr);
+  ge::PlatformContext::GetInstance().Reset();
+  RuntimeStub::Reset();
+}
 }

@@ -228,7 +228,6 @@ add_dependencies(op_tiling_o2
 
 target_include_directories(op_tiling_o2 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-    ${METADEF_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef

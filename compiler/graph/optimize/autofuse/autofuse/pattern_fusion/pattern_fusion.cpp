@@ -23,12 +23,12 @@ namespace ge {
 
 graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) const {
   GE_ASSERT_GRAPH_SUCCESS(PadSliceOptimizePass().Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(RedundantSliceRemovePass().Run(graph));
+  GE_ASSERT_GRAPH_SUCCESS(CascadeReshapeRemovePass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(FlattenConcatPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(FlattenSplitPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(GatherForwardFusionPass().Run(graph));
   GE_ASSERT_GRAPH_SUCCESS(DecomposeLargeConstPass::Run(graph));
-  GE_ASSERT_GRAPH_SUCCESS(CascadeReshapeRemovePass().Run(graph));
-  GE_ASSERT_GRAPH_SUCCESS(RedundantSliceRemovePass().Run(graph));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

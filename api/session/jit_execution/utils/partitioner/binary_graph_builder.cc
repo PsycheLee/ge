@@ -10,7 +10,7 @@
 #include "binary_graph_builder.h"
 
 #include "graph/utils/graph_utils.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"

@@ -86,7 +86,7 @@ bool IsNotLoopAxis(ascir::ImplGraph &impl_graph, int64_t axis, std::vector<int64
 }  // namespace
 
 namespace optimize::autoschedule {
-Status AutoSchedule::SelectLoopAxis(ascir::ImplGraph &impl_graph) const {
+Status AutoSchedule::SelectLoopAxis(ascir::ImplGraph &impl_graph, bool is_reduce_fullload) const {
   bool has_reduce = false;
   for (auto node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
@@ -94,7 +94,7 @@ Status AutoSchedule::SelectLoopAxis(ascir::ImplGraph &impl_graph) const {
     if (node->attr.api.type != ge::ApiType::kAPITypeCompute) {
       continue;
     }
-    if (ScheduleUtils::IsReduce(node)) {
+    if (ScheduleUtils::IsReduce(node) && !is_reduce_fullload) {
       has_reduce = true;
     }
     auto axis = node->attr.sched.axis;
@@ -241,7 +241,7 @@ Status AutoSchedule::DoAutoSchedule() {
       output.var_relations_["A_org_size"] = tiling_case.a_org_size;
     }
 
-    GE_CHK_STATUS_RET(SelectLoopAxis(output.scheduled_graph),
+    GE_CHK_STATUS_RET(SelectLoopAxis(output.scheduled_graph, is_reduce_full_load),
                       "Failed to select loop axis for tiling case %zu in graph: [%s]", index, graph_name.c_str());
 
     schd_outputs_.emplace_back(output);
