@@ -439,13 +439,6 @@ bool AscendGraphParser::IsLoadNode(const TensorPtr &tensor) {
   return false;
 }
 
-bool AscendGraphParser::IsNddmaNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kNddma) {
-    return true;
-  }
-  return false;
-}
-
 bool AscendGraphParser::IsStoreNode(const TensorPtr &tensor) {
   if (tensor->node_type == kStore) {
     return true;
@@ -473,7 +466,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
     auto vectorized_stride = tensor_attr.vectorized_strides[vec_cur_idx];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(vectorized_stride);
-    if (IsLoadNode(tensor) || IsStoreNode(tensor) || IsNddmaNode(tensor)) {
+    if (IsLoadNode(tensor) || IsStoreNode(tensor)) {
       tensor->gm_stride.emplace_back(axis_stride);
     }
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id].get());

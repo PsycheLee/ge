@@ -237,11 +237,7 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &swap_outer_
     ascendcperf::StorePerf(cur_node, perf);
     perf.pipe_res[PipeType::AIV_MTE3] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE3);
   } else {
-    if (node_info.optype == kMoveNddma) {
-      ascendcperf::NddmaPerf(cur_node, perf);
-    } else {
-      ascendcperf::LoadPerf(cur_node, perf);
-    }
+    ascendcperf::LoadPerf(cur_node, perf);
     perf.pipe_res[PipeType::AIV_MTE2] = swap_outer_repeat * GetPipeCost(perf, PipeType::AIV_MTE2);
   }
   return ge::SUCCESS;
@@ -537,8 +533,7 @@ bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info) {
 inline bool IsLoadStore(const std::string &op_type) {
   static const std::set<std::string> kOpType = {
       kMoveGmToUb,
-      kMoveUbToGm,
-      kMoveNddma
+      kMoveUbToGm
   };
   return kOpType.find(op_type) != kOpType.end();
 }

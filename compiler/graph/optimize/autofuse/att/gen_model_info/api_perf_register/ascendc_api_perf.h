@@ -81,7 +81,6 @@ AscendCPerf GetAscendCPerfFunc(const std::string &op_type);
 namespace ascendcperf {
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf);
-ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status GetDatasize(const TensorShapeInfo &shape, Expr &dim_product);
 ge::Status AbsPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status AddsPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
