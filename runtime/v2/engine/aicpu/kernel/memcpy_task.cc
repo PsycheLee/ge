@@ -129,12 +129,13 @@ ge::graphStatus GetOutputShapeFromHbmBuffer(KernelContext *context) {
 
 ge::graphStatus CreateOutputsForHbmBuffer(const ge::FastNode *node, KernelContext *context) {
   (void) node;
+  GELOGD("Output number = %zd.", context->GetOutputNum());
   for (size_t i = 0U; i < context->GetOutputNum(); i++) {
     auto av_holder = context->GetOutput(i);
-    auto shape = ge::MakeUnique<StorageShape>();
+    auto tensor = ge::MakeUnique<Tensor>();
     GE_ASSERT_NOTNULL(av_holder);
-    GE_ASSERT_NOTNULL(shape);
-    av_holder->SetWithDefaultDeleter(shape.release());
+    GE_ASSERT_NOTNULL(tensor);
+    av_holder->SetWithDefaultDeleter(tensor.release());
   }
   return ge::GRAPH_SUCCESS;
 }
