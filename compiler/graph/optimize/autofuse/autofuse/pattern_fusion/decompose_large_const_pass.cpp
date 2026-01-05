@@ -32,11 +32,10 @@ constexpr const char_t *kOpTypeTile = "Tile";
 constexpr const char_t *kFuseTypePointwise = "pointwise";
 constexpr const char_t *kFuseTypeExtern = "extern";
 
-graphStatus CheckDstFuseTypes(const NodePtr &node, bool &need_decompose) {
-  need_decompose = false;
+bool CheckDstFuseTypes(const NodePtr &node) {
   std::vector<std::string> dst_fuse_types;
   for (const auto &dst_node : node->GetOutDataNodes()) {
-    GE_ASSERT_GRAPH_SUCCESS(LoweringManager::Lowering(dst_node));
+    (void) LoweringManager::Lowering(dst_node);
     const auto node_out_anchor = dst_node->GetOutDataAnchor(0);
     const auto node_kernel_box = loop::GetKernelBox(node_out_anchor);
     const auto &fuse_type = FuseTypeToString(node_kernel_box.Type());
@@ -49,15 +48,14 @@ graphStatus CheckDstFuseTypes(const NodePtr &node, bool &need_decompose) {
       if (fuse_type != kFuseTypePointwise) {
         GELOGD("node: %s, output has multi-ref, and peer node contains non-pointwise fuse type: %s, do not decompose ",
                node->GetNamePtr(), fuse_type.c_str());
-        return GRAPH_SUCCESS;
+        return false;
       }
     }
   }
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(dst_fuse_types.empty(), GRAPH_SUCCESS, "no peer node, do not decompose");
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(dst_fuse_types.front() == kFuseTypeExtern, ge::SUCCESS,
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(dst_fuse_types.empty(), false, "no peer node, do not decompose");
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(dst_fuse_types.front() == kFuseTypeExtern, false,
                                  "dst_fuse_types is extern, do not decompose");
-  need_decompose = true;
-  return SUCCESS;
+  return true;
 }
 
 template <typename T>
@@ -237,7 +235,7 @@ graphStatus DecomposeLargeConstPass::TryDecompose(NodePtr &node, bool &decompose
   if (!need_decompose) {
     return GRAPH_SUCCESS;
   }
-  GE_ASSERT_SUCCESS(CheckDstFuseTypes(node, need_decompose));
+  need_decompose = CheckDstFuseTypes(node);
   if (!need_decompose) {
     return GRAPH_SUCCESS;
   }

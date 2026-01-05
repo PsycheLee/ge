@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "register/graph_optimizer/graph_fusion/connection_matrix.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 
 namespace fe {
 ConnectionMatrix::ConnectionMatrix() : enable_data_flow_(false) {}

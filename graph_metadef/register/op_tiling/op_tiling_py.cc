@@ -12,7 +12,7 @@
 #include "graph/op_desc.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
 #include "register/op_tiling_info.h"
 #include "register/op_tiling_registry.h"
@@ -22,7 +22,9 @@
 #include "common/util/tiling_utils.h"
 #include "platform/platform_info.h"
 #include "exe_graph/runtime/storage_shape.h"
-#include "common/util/error_manager/error_manager.h"
+#include "ge_common/ge_api_types.h"
+#include "common/ge_common/util.h"
+#include "base/err_mgr.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "common/checker.h"
@@ -750,10 +752,34 @@ constexpr int64_t ret_success = 0;
 constexpr int64_t ret_fail = 1;
 constexpr int64_t outter_error_type = 1;
 constexpr int64_t inner_error_type = 2;
+
+std::map<std::string, std::string> AssembleMap(const std::vector<error_message::unique_const_char_array>& args_key,
+    const std::vector<error_message::unique_const_char_array>& args_value){
+  std::map<std::string, std::string> result_map;
+
+  // 第一步：校验两个向量长度一致，避免下标越界
+  if (args_key.size() != args_value.size()) {
+    GELOGE(ge::GRAPH_FAILED, "key length:%d is inconsistent with value length:%d", args_key.size(), args_value.size());
+    return result_map; // 长度不一致返回空map
+  }
+
+  for (size_t i = 0; i < args_key.size(); ++i) {
+    const char* key_ptr = args_key[i] ? args_key[i].get() : "";
+    std::string key_str = key_ptr;
+
+    const char* val_ptr = args_value[i] ? args_value[i].get() : "";
+    std::string val_str = val_ptr;
+
+    result_map[key_str] = val_str;
+  }
+
+  return result_map;
+}
+
 std::string GetRawErrorMessage() {
   try {
     nlohmann::json ret_json;
-    const auto &error_messages = ErrorManager::GetInstance().GetRawErrorMessages();
+    const auto &error_messages = error_message::GetErrMgrRawErrorMessages();
     if (error_messages.empty()) {
       ret_json["ret_code"] = ret_success;
       return ret_json.dump();
@@ -762,13 +788,13 @@ std::string GetRawErrorMessage() {
     nlohmann::json error_messages_json = {};
     for (const auto &item : error_messages) {
       nlohmann::json item_json;
-      item_json["errorcode"] = item.error_id;
-      if (item.args_map.empty()) {
+      item_json["errorcode"] = item.error_id ? std::string(item.error_id.get()) : std::string("");
+      if (item.args_key.empty() || item.args_value.empty()) {
         item_json["type"] = inner_error_type;
-        item_json["errormsg"] = item.error_message;
+        item_json["errormsg"] = item.error_message ? std::string(item.error_message.get()) : std::string("");
       } else {
         item_json["type"] = outter_error_type;
-        item_json["errormsg"] = item.args_map;
+        item_json["errormsg"] = AssembleMap(item.args_key, item.args_value);
       }
       error_messages_json.push_back(item_json);
     }
@@ -779,6 +805,7 @@ std::string GetRawErrorMessage() {
     return "";
   }
 }
+
 void ParseAndSetAttrListListValue(ge::Operator &op, const nlohmann::json &attr, const std::string &attr_name) {
   std::vector<std::vector<int32_t>> attr_value_int32 = attr["value"].get<std::vector<std::vector<int32_t>>>();
   std::vector<std::vector<int64_t>> attr_value_int64;

@@ -29,8 +29,8 @@ class UserGraphsManager {
       uint64_t session_id, RunAsyncCallback callback);
   Status RemoveGraph(uint32_t user_graph_id);
   bool IsGraphNeedRebuild(uint32_t user_graph_id);
-  bool GetCompiledFlag(uint32_t user_graph_id);
-  void SetCompiledFlag(uint32_t user_graph_id, bool flag);
+  Status GetCompiledFlag(uint32_t user_graph_id, bool &flag);
+  Status SetCompiledFlag(uint32_t user_graph_id, bool flag);
   Status Finalize();
   Status CompileGraph(uint32_t user_graph_id, uint64_t session_id);
   Status GetCompiledGraphSummary(uint32_t user_graph_id, CompiledGraphSummaryPtr &summary);

@@ -939,13 +939,22 @@ Status InnerSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_i
   return graph_manager_.ForkGraph(origin_graph_id, forked_graph_id);
 }
 
-bool InnerSession::GetCompiledFlag(uint32_t graph_id) const {
-  return user_hybrid_graph_manager_ != nullptr ? user_hybrid_graph_manager_->GetCompiledFlag(graph_id) : false;
+Status InnerSession::GetCompiledFlag(uint32_t graph_id, bool &flag) const {
+  flag = false;
+  // 能和CompileGraph配合的接口，dflow都不涉及，因此这里默认返回false
+  if (dflow_session_impl_ != nullptr) {
+    return SUCCESS;
+  }
+  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
+  return user_hybrid_graph_manager_->GetCompiledFlag(graph_id, flag);
 }
 
-void InnerSession::SetCompiledFlag(uint32_t graph_id, bool flag) {
-  if (user_hybrid_graph_manager_ != nullptr) {
-    user_hybrid_graph_manager_->SetCompiledFlag(graph_id, flag);
+Status InnerSession::SetCompiledFlag(uint32_t graph_id, bool flag) {
+  // 能和CompileGraph配合的接口，dflow都不涉及，因此这里默认返回false
+  if (dflow_session_impl_ != nullptr) {
+    return SUCCESS;
   }
+  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
+  return user_hybrid_graph_manager_->SetCompiledFlag(graph_id, flag);
 }
 }  // namespace ge

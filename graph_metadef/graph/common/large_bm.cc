@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/large_bm.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 
 namespace ge {
 constexpr size_t kBitsEachValue = 64UL;

@@ -130,8 +130,8 @@ class InnerSession {
     return session_id_;
   }
   void UpdateGlobalSessionContext() const;
-  bool GetCompiledFlag(uint32_t graph_id) const;
-  void SetCompiledFlag(uint32_t graph_id, bool flag);
+  Status GetCompiledFlag(uint32_t graph_id, bool &flag) const;
+  Status SetCompiledFlag(uint32_t graph_id, bool flag);
  private:
   Status InnerInitialize();
   Status InnerFinalize();

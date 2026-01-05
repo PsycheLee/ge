@@ -378,14 +378,14 @@ graphStatus ParseSplitNodeAndValidate(const NodePtr &split_node, InDataAnchorPtr
   GE_ASSERT_TRUE(input_idx != -1);
   in_data_anchor = split_node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(in_data_anchor);
-  GE_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(in_data_anchor, x_dims));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(in_data_anchor, x_dims));
   GE_ASSERT_TRUE(!x_dims.empty());
   vector<int64_t> split_dim_list = {};
-  GE_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(split_node, split_dim_list, "split_dim", "split_dim"),
+  GE_WARN_ASSERT_GRAPH_SUCCESS(AutofuseUtils::GetListIntByInputOrAttr(split_node, split_dim_list, "split_dim", "split_dim"),
                           "Skip lowering node %s, as: Failed to get split_dim.", split_node->GetNamePtr());
   GE_ASSERT_TRUE(!split_dim_list.empty());
   split_dim = split_dim_list[0];
-  GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
+  GE_ASSERT_TRUE((split_dim < static_cast<int64_t>(x_dims.size())) && (split_dim >= -static_cast<int64_t>(x_dims.size())),
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
   if (split_dim < 0) {
     split_dim += static_cast<int64_t>(x_dims.size());
