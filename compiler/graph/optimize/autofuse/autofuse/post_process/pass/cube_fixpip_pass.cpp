@@ -11,7 +11,7 @@
 #include <string>
 #include <set>
 #include "ge_common/ge_api_types.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
 #include "utils/autofuse_utils.h"
