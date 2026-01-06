@@ -488,20 +488,20 @@ void BrcBufAfterQueBufAlloc2(ge::AscGraph &graph) {
 class TestBrcBuf : public ::testing::Test {
  public:
   static void TearDownTestCase() {
-    unsetenv("ASCEND_SLOG_PRINT_TO_STDOUT");
-    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     std::cout << "Test end." << std::endl;
   }
   static void SetUpTestCase() {
-    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "1", 1);
-    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
     std::cout << "Test begin." << std::endl;
   }
 
   void SetUp() override {
+    setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "1", 1);
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   }
 
   void TearDown() override {
+    unsetenv("ASCEND_SLOG_PRINT_TO_STDOUT");
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
 

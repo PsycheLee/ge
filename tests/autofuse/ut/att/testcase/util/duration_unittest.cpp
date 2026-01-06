@@ -49,26 +49,6 @@ TEST_F(DurationUnitTest, Ok) {
   EXPECT_EQ(res, true);
 }
 
-TEST_F(DurationUnitTest, with_tiling_ctx) {
-  std::vector<ge::AscGraph> graphs;
-  ge::AscGraph graph("graph");
-  att::FaBeforeAutoFuse(graph);
-  att::FaAfterScheduler(graph);
-  att::FaAfterQueBufAlloc(graph);
-  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
-  graphs.emplace_back(graph);
-  std::map<std::string, std::string> options;
-  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
-  options.emplace(kOutputFilePath, kDefaultFilePath);
-  options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenTilingDataDef, "1");
-  options.emplace(kGenConfigType, "HighPerf");
-  options.emplace(kWithTilingContext, "1");
-  std::string op_name = "OpTest";
-  bool res = GenTilingImpl(op_name, graphs, options);
-  EXPECT_EQ(res, true);
-}
-
 TEST_F(DurationUnitTest, DurationGuard) {
   extern uint32_t kg_duration_level;
   kg_duration_level = 1U;

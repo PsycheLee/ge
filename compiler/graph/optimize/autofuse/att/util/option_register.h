@@ -52,8 +52,6 @@ namespace att {
 
     bool ValidateNotValidType(const std::string &value);
 
-    bool ValidateAttScenarioType(const std::string &value);
-
     bool RegisterOptionsAndInitInnerOptions(std::map <std::string, std::string> &inner_options,
                                             const std::map <std::string, std::string> &options,
                                             const std::string &graphs_name);

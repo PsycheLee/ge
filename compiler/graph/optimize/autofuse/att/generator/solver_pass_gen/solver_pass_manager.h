@@ -23,7 +23,6 @@
 #include "generator/solver_pass/solver.h"
 #include "generator/solver_pass_gen/axes_reorder_solver/axes_reorder_solver_gen.h"
 #include "generator/solver_pass_gen/general_solver/general_solver_gen.h"
-#include "generator/solver_pass_gen/golden_solver/golden_solver_gen.h"
 #include "generator/solver_pass_gen/l0_solver/l0_solver_gen.h"
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
 #include "util/base_types_printer.h"
@@ -38,15 +37,13 @@ namespace att
   class SolverPassManager
   {
   public:
-    SolverPassManager(ArgsManager args_manager, CaseIdInfo case_id_info, const std::string &type_name,
-                    bool open_dt = false, bool training = false)
-        : args_manager_(args_manager), case_id_(case_id_info.case_id), sub_case_tag_(case_id_info.sub_case_tag),
-          tiling_data_type_(type_name), open_dt_(open_dt), training_(training) {}
-    static std::string GenCommonBaseClassesHead(std::vector<ArgsManager> args_managers, bool open_dt=false);
-    static std::string GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers, bool open_dt=false);
+   SolverPassManager(ArgsManager args_manager, CaseIdInfo case_id_info, const std::string &type_name)
+       : args_manager_(args_manager), case_id_(case_id_info.case_id), sub_case_tag_(case_id_info.sub_case_tag),
+          tiling_data_type_(type_name) {}
+    static std::string GenCommonBaseClassesHead(std::vector<ArgsManager> args_managers);
+    static std::string GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers);
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
-    std::pair<std::string, std::string> GenDtPass();
     
     static std::string GenAxesReorderBaseClassesHead(int64_t pgo_step_max);
     static std::string GenAxesReorderBaseClassesFunc();
@@ -106,7 +103,7 @@ namespace att
     void InitSolverGen(AxesReorderSolverGen &solver_gen);
     AxesReorderSolverGen GenAxesReorderGen();
     template <typename SolverGenType>
-    SolverGenType GenerateSolverGen(bool open_dt = false, bool training = false);
+    SolverGenType GenerateSolverGen();
 
     std::string SolverPassClassGen(SolverType type);
     std::string L0SolverPassClassGen();
@@ -130,8 +127,6 @@ namespace att
     uint32_t case_id_;
     std::string sub_case_tag_;
     std::string tiling_data_type_;
-    bool open_dt_{false};
-    bool training_{false};
     bool enable_multicore_ub_tradeoff_{false}; // 表示用户配置是否需要开启多核权衡
     bool enable_autofuse_pgo_{false};
     int64_t pgo_step_max_{16};

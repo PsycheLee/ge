@@ -33,7 +33,6 @@ extern "C" {
  * 高阶api tiling等) "dump_debug_info": Value为落盘路径。落盘路径不为空则表示将中间关键信息落盘,
  * 默认空;(debug信息包括tuningspace,modelinfo, tilingfunc等信息)
  *        "gen_tiling_data_def":"0"不生成tilingdata的声明。"1"表示生成tilingdata的声明。默认"1"。
- *        "with_tiling_context":"0"生成的接口入参无TilingContext, "1"表示生成的接口入参有TilingContext。默认"0"。
  * @return 是否成功
  */
 bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,

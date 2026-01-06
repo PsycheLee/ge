@@ -168,10 +168,4 @@ TEST_F(OptionsUnitTest, TestValidateNotEmptyOption) {
   EXPECT_EQ(ValidateNotEmptyOption("test"), true);
   EXPECT_EQ(ValidateNotEmptyOption(""), false);
 }
-
-TEST_F(OptionsUnitTest, TestValidateAttScenarioType) {
-  EXPECT_EQ(ValidateAttScenarioType(kAttToolsScenario), true);
-  EXPECT_EQ(ValidateAttScenarioType(kAutofuseScenario), true);
-  EXPECT_EQ(ValidateAttScenarioType(""), false);
-}
 }  // namespace att

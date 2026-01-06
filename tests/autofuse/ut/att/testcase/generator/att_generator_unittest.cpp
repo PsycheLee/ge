@@ -110,61 +110,6 @@ TEST(GeneratorUT, NormalStaticRationShape) {
   ASSERT_EQ(tiling_res.size(), 4);
 }
 
-TEST(GeneratorUT, Golden) {
-  TilingModelInfo model_infos;
-  ModelInfo modelInfo = CreateModelInfo();
-  model_infos.emplace_back(modelInfo);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::GOLDEN;
-  config.gen_extra_infos = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, GenWithTilingCTX) {
-  TilingModelInfo model_infos;
-  ModelInfo modelInfo = CreateModelInfo();
-  model_infos.emplace_back(modelInfo);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.with_tiling_ctx = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, GenAxesReorderTilingCTX) {
-  TilingModelInfo model_infos;
-  ModelInfo modelInfo = CreateModelInfo();
-  model_infos.emplace_back(modelInfo);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::AXES_REORDER;
-  config.gen_extra_infos = true;
-  config.with_tiling_ctx = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, GenWithTilingCTXAlignM) {
-  TilingModelInfo model_infos;
-  ModelInfo modelInfo = CreateModelInfo(8);
-  model_infos.emplace_back(modelInfo);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.with_tiling_ctx = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
 TEST(GeneratorUT, GenTilingSolverSuccess) {
   TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
@@ -172,33 +117,6 @@ TEST(GeneratorUT, GenTilingSolverSuccess) {
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
-  MockTilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, GenWithTilingCTXSuccess) {
-  TilingModelInfo model_infos;
-  ModelInfo modelInfo = CreateModelInfo();
-  model_infos.emplace_back(modelInfo);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.with_tiling_ctx = true;
-  MockTilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, GenWithTilingCTXSuccess2) {
-  TilingModelInfo model_infos;
-  ModelInfo modelInfo = CreateModelInfo();
-  model_infos.emplace_back(modelInfo);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.with_tiling_ctx = true;
-  config.gen_extra_infos = true;
   MockTilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
@@ -346,33 +264,6 @@ TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::AXES_REORDER;
-  config.gen_extra_infos = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, CreateGoldenTilingCodeGenImplSuccess) {
-  TilingModelInfo model_infos;
-  model_infos.emplace_back(CreateModelInfo());
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::GOLDEN;
-  config.gen_extra_infos = true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
-}
-
-TEST(GeneratorUT, GeneratorApiTilingCodeSuccess) {
-  TilingModelInfo model_infos;
-  auto model_info = CreateModelInfo();
-  NodeApiTilingCode api_tiling_code{"DoApiTiling();", "void DoApiTiling();", "#include <set>"};
-  model_info.node_name_to_api_code["transpose"] = api_tiling_code;
-  model_infos.emplace_back(model_info);
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::GOLDEN;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
