@@ -15,7 +15,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils_ex.h"
 #include "graph/utils/cg_utils.h"
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"

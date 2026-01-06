@@ -26,7 +26,7 @@
 #include <nlohmann/json.hpp>
 #include <stdlib.h>
 
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "register/op_registry.h"
 #include "op_tiling/op_tiling_utils.h"
 #include "register/op_tiling_registry.h"
@@ -46,6 +46,7 @@
 #include "graph/attr_value.h"
 
 #include "graph/debug/ge_util.h"
+#include "graph/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
 
 #include "proto/tensorflow/attr_value.pb.h"

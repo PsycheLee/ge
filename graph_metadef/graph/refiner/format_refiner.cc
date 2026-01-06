@@ -15,7 +15,7 @@
 #include <unordered_set>
 
 #include "graph/ref_relation.h"
-#include "framework/common/debug/ge_log.h"
+#include "debug/ge_log.h"
 #include "debug/ge_op_types.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"

@@ -26,7 +26,7 @@
 #include <fstream>
 #include <set>
 #include <functional>
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 
 namespace att {
 // AST节点类型

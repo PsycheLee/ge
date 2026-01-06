@@ -21,7 +21,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "framework/common/debug/ge_log.h"
+
+#include "common/ge_common/debug/ge_log.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {

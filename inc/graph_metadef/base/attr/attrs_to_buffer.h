@@ -13,7 +13,7 @@
 #include <securec.h>
 #include "base/runtime/runtime_attrs_def.h"
 #include "common/checker.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "exe_graph/runtime/continuous_vector.h"
 #include "exe_graph/runtime/runtime_attrs.h"
 #include "graph/any_value.h"

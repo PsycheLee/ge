@@ -7,10 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef COMMON_GRAPH_DEBUG_GE_LOG_H_
-#define COMMON_GRAPH_DEBUG_GE_LOG_H_
+#ifndef INC_COMMON_GE_COMMON_DEBUG_LOG_H_
+#define INC_COMMON_GE_COMMON_DEBUG_LOG_H_
 #include "common/ge_common/debug/ge_log.h"
-#include "common/ge_common/string_util.h"
-#include "common/ge_common/util.h"
-#endif  // COMMON_GRAPH_DEBUG_GE_LOG_H_
-
+#endif  // INC_COMMON_GE_COMMON_DEBUG_LOG_H_
