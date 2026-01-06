@@ -161,6 +161,20 @@ class AscIrCodegen {
   virtual std::vector<std::string> IncludeApiHeaderFiles() const {
     return {"kernel_operator.h"};
   }
+
+  // 如果需要插入cast节点，返回cast的目的类型
+  virtual std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+    }
+    return conversion_dtype;
+  }
 };
 
 class AscIrAtt {
