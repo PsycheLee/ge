@@ -834,11 +834,9 @@ int32_t DumpCallbackManager::DisableDumpCallback(uint64_t dumpSwitch, const char
 
 Status DumpCallbackManager::HandleEnableDump(const char* dumpData, int32_t size) {
     if (dumpData == nullptr || size <= 0) {
-        GELOGE(ACL_GE_INVALID_DUMP_CONFIG, "[Handle][EnableDump]Invalid dump data in enable callback: data=%p, size=%d",
+        GELOGW("[Handle][EnableDump]Invalid dump data in enable callback: data=%p, size=%d",
                dumpData, size);
-        REPORT_INNER_ERR_MSG("E19999", "Invalid dump data in enable callback: data=%p, size=%d",
-                            dumpData, size);
-        return FAILED;
+        return SUCCESS;
     }
 
     DumpConfig dumpConfig;
