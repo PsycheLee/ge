@@ -21,9 +21,7 @@ namespace att {
 struct ExtraInfoConfig {
   std::string tiling_data_type_name{"TilingData"};
   bool do_api_tiling{false};       // 控制高阶api tiling是否需要生成
-  bool do_input_args_proc{false};  // 控制入参校验逻辑是否需要生成
   bool do_axes_calc{false};        // 控制外轴、尾轴等逻辑是否需要生成
-  bool with_tiling_ctx{false};
 };
 }  // namespace att
 #endif // ATT_EXTRA_INFO_CONFIG_H_

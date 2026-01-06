@@ -31,7 +31,6 @@ namespace {
 constexpr uint32_t kPercentageDivisor = 100;
 TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
   static const std::map<std::string, TilingImplType> kAttTilingAlgorithmMap = {
-      {"Golden", TilingImplType::GOLDEN},
       {"AxesReorder", TilingImplType::AXES_REORDER},
       {"HighPerf", TilingImplType::HIGH_PERF},
   };
@@ -42,19 +41,7 @@ TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
   return TilingImplType::AXES_REORDER;
 }
 
-SocVersion GetSocVersion(const std::string &sov_version) {
-  static const std::map<std::string, SocVersion> kSocVersionMap = {
-      {"Ascend910B4", SocVersion::ASCEND910B4},
-  };
-  const auto iter = kSocVersionMap.find(sov_version);
-  if (iter != kSocVersionMap.cend()) {
-    return iter->second;
-  }
-  return SocVersion::ASCEND910B2;
-}
-
-void PgoEnvConfigInit(TilingCodeGenConfig &generator_config)
-{
+void PgoEnvConfigInit(TilingCodeGenConfig &generator_config) {
   const auto res_pgo = AutoFuseConfig::MutablePgoStrategyConfig().Init();
   if (res_pgo == ge::SUCCESS) {
     if (AutoFuseConfig::GetPgoStrategyConfig().set_env_enable_autofuse_pgo) {
@@ -128,22 +115,12 @@ string GetOptionValue(const std::map<std::string, std::string> &options, const s
 
 void InitializeConfig(TilingCodeGenConfig &generator_config, const std::map<std::string, std::string> &options) {
   generator_config.type = GetTilingAlgorithm(GetOptionValue(options, kGenConfigType));
-  generator_config.scenario_type = TilingScenarioType::ATT_TOOLS;
   generator_config.path = GetOptionValue(options, kOutputFilePath);
   generator_config.tiling_data_type_name = GetOptionValue(options, kTilingDataTypeName);
   generator_config.gen_tiling_data = (GetOptionValue(options, kGenTilingDataDef) == kIsTrue);
-  generator_config.with_tiling_ctx = (GetOptionValue(options, kWithTilingContext) == kIsTrue);
-  generator_config.debug_mode = (GetOptionValue(options, kDTDebug) == kIsTrue);
   generator_config.high_precision = (GetOptionValue(options, kHighPrecision) == kIsTrue);
   generator_config.gen_extra_infos = (GetOptionValue(options, kGenExtraInfo) == kIsTrue);
   generator_config.do_variable_replace = (GetOptionValue(options, kVariableReplace) == kIsTrue);
-  if (GetOptionValue(options, kOpenDT) == kIsTrue) {
-    generator_config.open_dt = true;
-    generator_config.training_phase = true;
-    generator_config.with_tiling_ctx = false;
-    generator_config.gen_extra_infos = false;
-    generator_config.soc_version = GetSocVersion(GetOptionValue(options, kSocVersion));
-  }
 }
 }
 
@@ -208,7 +185,6 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   }
   TilingCodeGenConfig generator_config;
   generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
-  generator_config.scenario_type = TilingScenarioType::CANN_AUTOFUSED;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = false;
   generator_config.gen_extra_infos = false;

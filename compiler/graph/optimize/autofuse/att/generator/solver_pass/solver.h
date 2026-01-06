@@ -21,7 +21,7 @@
 #include "base/base_types.h"
 
 namespace att {
-std::string GetSolverHead(SolverType type, bool open_dt);
+std::string GetSolverHead(SolverType type);
 std::string GetSolverFunc(SolverType type);
 std::string GetAxesReorderSolverHead(int64_t pgo_step_max);
 std::string GetAxesReorderSolverFunc();

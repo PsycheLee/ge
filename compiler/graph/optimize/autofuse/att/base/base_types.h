@@ -75,12 +75,6 @@ enum class AxisPosition {
   POSERR = std::numeric_limits<int32_t>::max()
 };
 
-enum class SocVersion {
-  ASCEND910B2 = 0,
-  ASCEND910B4,
-  UNKNOWN = -1
-};
-
 enum class TilingDataType {
   // Axis params
   AXIS_ALIGNED_SIZE = 0,
@@ -95,18 +89,6 @@ enum class TilingDataType {
   TENSOR_SIZE,
   TILING_DATA_TYPE_ALL,
   TILING_DATA_TYPE_ERR = std::numeric_limits<int32_t>::max(),
-};
-
-enum class TilingScenarioType : int32_t {
-  ATT_TOOLS,
-  CANN_AUTOFUSED,
-  SCENARIO_INVALID,
-};
-
-enum class MicroApiType : int32_t {
-  MICRO_API_ADD = 0,
-  MICRO_API_SUB,
-  MICRO_API_INVALID,
 };
 
 struct AxisTilingData {
