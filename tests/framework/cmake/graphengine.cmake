@@ -86,6 +86,7 @@ file(GLOB_RECURSE LOCAL_ENGINE_SRC CONFIGURE_DEPENDS
 
 list(REMOVE_ITEM LOCAL_ENGINE_SRC
     "${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.cc"
+    "${AIR_CODE_DIR}/compiler/engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.cc"
 )
 
 file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS
