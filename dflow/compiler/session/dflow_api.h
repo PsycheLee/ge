@@ -14,8 +14,8 @@
 #include <memory>
 #include <vector>
 
-#include "external/ge_common/ge_api_error_codes.h"
-#include "ge/ge_api_types.h"
+#include "ge_common/ge_api_error_codes.h"
+#include "ge_common/ge_api_types.h"
 #include "graph/graph.h"
 #include "ge/ge_data_flow_api.h"
 #include "flow_graph/data_flow.h"
@@ -117,12 +117,12 @@ class GE_FUNC_VISIBILITY DFlowSession {
    * @brief Feed input data to graph.
    * @param [in] graph_id graph id
    * @param [in] raw_data_list can be 1 or n, feed will be combine n raw data automatically
-   * @param [in] indexes feed input index
+   * @param [in] index feed input index
    * @param [in] info intput data flow flag
    * @param [in] timeout data feed timeout(ms), -1 means never timeout
    * @return Status result of function
    */
-  Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
+  Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, uint32_t index,
                      const DataFlowInfo &info, int32_t timeout);
 
   /**

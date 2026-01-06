@@ -1210,9 +1210,11 @@ def asc_codegen_compile(*args, **kwargs):
             CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
             asc_codegen_compile_with_tmpdir(*args, temp_dir=temp_dir, **kwargs)
     else:
+        os.environ['ASCEND_OP_COMPILE_SAVE_KERNEL_META'] = '1'
         temp_dir = tempfile.mkdtemp(prefix=kernel_name, dir=kernel_meta_dir)
         msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
         CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
         asc_codegen_compile_with_tmpdir(*args, temp_dir=temp_dir, **kwargs)
+        os.environ.pop('ASCEND_OP_COMPILE_SAVE_KERNEL_META')
 
     CommonUtility.print_compile_log("", "asc_codegen_compile finish", AscendCLogLevel.LOG_INFO)

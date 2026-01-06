@@ -35,7 +35,7 @@ constexpr const char *kFileNamePattern = R"(^[A-Za-z0-9_\-]{1,128}$)";
 constexpr const char *kJsonFieldCacheFileList = "cache_file_list";
 constexpr const char *kJsonFieldCacheFileName = "cache_file_name";
 constexpr const char *kJsonFieldGraphKey = "graph_key";
-constexpr const char *kJsonFielCacheManualCheck = "cache_manual_check";
+constexpr const char *kJsonFieldCacheManualCheck = "cache_manual_check";
 constexpr const char *kJsonFieldCacheDebugMode = "cache_debug_mode";
 constexpr int32_t kIndentationLen = 4;
 constexpr const char *kFinalWeightDirName = "/weight/";
@@ -44,7 +44,6 @@ constexpr const char *kSuspendGraphOriginalName = "_suspend_graph_original_name"
 constexpr const char *kAttrNameDataFlowCompilerResult = "_dflow_compiler_result";
 constexpr const char *kAttrNameDataFlowRunningResourceInfo = "_dflow_running_resource_info";
 constexpr const char *kAttrNameDataFlowRunnableResource = "_dflow_runnable_resource";
-const std::unordered_set<std::string> kDataUnChangedNodeType = {RESHAPE, REFORMAT, SQUEEZEV2, UNSQUEEZEV2};
 constexpr size_t kMaxUpdateCacheThreadPoolSize = 8U;
 
 Status TryLockFile(const std::string &lock_file, int32_t &fd) {
@@ -497,7 +496,7 @@ Status FlowModelCache::ReadCacheConfig(const std::string &config_file, CacheConf
   nlohmann::json json_obj;
   GE_CHK_STATUS_RET(ReadJsonFile(config_file, json_obj), "Failed to read cache config file[%s].", config_file.c_str());
   try {
-    auto iter = json_obj.find(kJsonFielCacheManualCheck);
+    auto iter = json_obj.find(kJsonFieldCacheManualCheck);
     if (iter != json_obj.end()) {
       cache_config.cache_manual_check = iter.value().get<bool>();
     }
@@ -622,8 +621,8 @@ Status FlowModelCache::CreateDir(const std::string &dir_path) {
     return SUCCESS;
   }
   // 700
-  const auto mkdir_mode = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR) |
-                                                static_cast<uint32_t>(M_IXUSR));
+  constexpr auto mkdir_mode = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR) |
+                                                    static_cast<uint32_t>(M_IXUSR));
   GE_CHK_BOOL_RET_STATUS(mmMkdir(dir_path.c_str(), mkdir_mode) == 0, FAILED, "Failed to mkdir[%s]", dir_path.c_str());
   return SUCCESS;
 }
