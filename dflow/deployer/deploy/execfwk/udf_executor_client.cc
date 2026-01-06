@@ -794,7 +794,7 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
   // only LD_LIBRARY_PATH need set, other env can be inherited by subprocess
   config.envs.emplace("LD_LIBRARY_PATH", new_ld_library_path);
   GELOGD("LD_LIBRARY_PATH is been set to %s", new_ld_library_path.c_str());
-  config.unset_envs = std::move(Configurations::GetHeterogeneousEnvs());
+  config.unset_envs = Configurations::GetHeterogeneousEnvs();
 
   GE_CHK_STATUS_RET(SubprocessManager::GetInstance().ForkSubprocess(config, child_pid), "Failed to fork %s.",
                     kProcessName.c_str());
