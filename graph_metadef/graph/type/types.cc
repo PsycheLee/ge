@@ -10,7 +10,7 @@
 #include "graph/types.h"
 #include <cmath>
 #include <utility>
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "graph/ge_error_codes.h"
 #include "graph/utils/type_utils.h"
 

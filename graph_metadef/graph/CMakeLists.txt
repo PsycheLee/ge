@@ -226,6 +226,7 @@ target_compile_definitions(graph PRIVATE
 target_include_directories(graph PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_BINARY_DIR}
+    ${METADEF_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${ASCEND_INSTALL_PATH}/include/graph
@@ -286,6 +287,7 @@ else()
             ${CMAKE_CURRENT_LIST_DIR}
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/proto/metadef_protos
+            ${METADEF_DIR}
             ${GE_METADEF_DIR}
             ${AIR_CODE_DIR}/inc/graph_metadef
             )

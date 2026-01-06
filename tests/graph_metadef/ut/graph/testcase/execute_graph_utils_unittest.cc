@@ -13,7 +13,7 @@
 #include "graph/utils/fast_node_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "graph_builder_utils.h"
 #include "share_graph.h"
 

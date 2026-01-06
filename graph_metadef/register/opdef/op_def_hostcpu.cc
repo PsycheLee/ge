@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 #include "register/op_def.h"
 #include "op_def_impl.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 
 namespace ops {
 OpHostCPUDef::OpHostCPUDef() : impl_(new(std::nothrow) OpHostCPUDefImpl) {

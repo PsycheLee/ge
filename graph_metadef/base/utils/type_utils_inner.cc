@@ -12,7 +12,7 @@
 #include <map>
 #include "graph/types.h"
 #include "base/err_msg.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 
 namespace ge {
 namespace {
