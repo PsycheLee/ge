@@ -243,8 +243,10 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_Tail_A5_1) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(abs1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(relu1, data1, axis);
     gather.SetSymbolShape({"s0", "s1", "s3", "s4"});
     auto relu2 = es::Relu(gather);
@@ -316,18 +318,24 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_Tail_A5_2) {
     axis2.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto abs2 = es::Abs(data2);
     abs2.SetSymbolShape({"s0", "s1", "s2"});
+    abs2.SetInputSymbolShape({"s0", "s1", "s2"});
     auto add1 = es::Add(abs1, abs2);
     add1.SetSymbolShape({"s0", "s1", "s2"});
+    add1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(add1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather1 = es::GatherV2(relu1, data1, axis1);
     gather1.SetSymbolShape({"s0", "s1", "s3", "s4"});
     auto exp1 = es::Exp(gather1);
     exp1.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    exp1.SetInputSymbolShape({"s0", "s1", "s3", "s4"});
     auto abs3 = es::Abs(exp1);
     abs3.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    abs3.SetInputSymbolShape({"s0", "s1", "s3", "s4"});
     auto gather2 = es::GatherV2(abs3, data3, axis2);
     gather2.SetSymbolShape({"s0", "s1", "s3", "s5", "s6", "s7"});
     auto relu2 = es::Relu(gather2);
@@ -401,8 +409,10 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_1) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(abs1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(relu1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu2 = es::Relu(gather);
@@ -468,8 +478,10 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_2) {
     axis.SetSymbolShape({});
     auto exp1 = es::Exp(data0);
     exp1.SetSymbolShape({"s0", "s1", "s2"});
+    exp1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto abs1 = es::Abs(exp1);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(abs1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto exp2 = es::Exp(gather);
@@ -600,6 +612,7 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_4) {
     axis.SetSymbolShape({});
     auto exp1 = es::Exp(data0);
     exp1.SetSymbolShape({"s0", "s1", "s2"});
+    exp1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(exp1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu1 = es::Relu(gather);
@@ -665,12 +678,15 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_5) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(abs1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu1 = es::Relu(gather);
     relu1.SetSymbolShape({"s3", "s4", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s3", "s4", "s1", "s2"});
     auto abs2 = es::Abs(relu1);
     abs2.SetSymbolShape({"s3", "s4", "s1", "s2"});
+    abs2.SetInputSymbolShape({"s3", "s4", "s1", "s2"});
     es_graph_->SetOutput(abs2, 0);
   }();
 
@@ -730,6 +746,7 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_6) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(abs1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu1 = es::Relu(gather);
@@ -797,12 +814,16 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_7) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto mul1 = es::Mul(abs1, data2);
     mul1.SetSymbolShape({"s0", "s1", "s2"});
+    mul1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(mul1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto abs2 = es::Abs(relu1);
     abs2.SetSymbolShape({"s0", "s1", "s2"});
+    abs2.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(abs2, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu2 = es::Relu(gather);
@@ -872,14 +893,19 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_8) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto abs2 = es::Abs(data2);
     abs2.SetSymbolShape({"s0", "s1", "s2"});
+    abs2.SetInputSymbolShape({"s0", "s1", "s2"});
     auto add1 = es::Add(abs1, abs2);
     add1.SetSymbolShape({"s0", "s1", "s2"});
+    add1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(add1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto exp1 = es::Exp(relu1);
     exp1.SetSymbolShape({"s0", "s1", "s2"});
+    exp1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(exp1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu2 = es::Relu(gather);
@@ -953,18 +979,23 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_9) {
     axis2.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto abs2 = es::Abs(data2);
     abs2.SetSymbolShape({"s0", "s1", "s2"});
+    abs2.SetInputSymbolShape({"s0", "s1", "s2"});
     auto add1 = es::Add(abs1, abs2);
     add1.SetSymbolShape({"s0", "s1", "s2"});
+    add1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(add1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather1 = es::GatherV2(relu1, data1, axis1);
     gather1.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto exp1 = es::Exp(gather1);
     exp1.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto abs3 = es::Abs(exp1);
     abs3.SetSymbolShape({"s3", "s4", "s1", "s2"});
+    abs3.SetInputSymbolShape({"s3", "s4", "s1", "s2"});
     auto gather2 = es::GatherV2(abs3, data3, axis2);
     gather2.SetSymbolShape({"s3", "s5", "s6", "s7", "s1", "s2"});
     auto relu2 = es::Relu(gather2);
@@ -1017,8 +1048,8 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_9) {
       asc_node_count_after_autofuse++;
     }
   }
-  ASSERT_EQ(asc_node_count_after_autofuse_gather, 1);
-  ASSERT_EQ(asc_node_count_after_autofuse, 2);
+  ASSERT_EQ(asc_node_count_after_autofuse_gather, 2);
+  ASSERT_EQ(asc_node_count_after_autofuse, 3);
   SetCurShapeEnvContext(nullptr);
   ge::PlatformContext::GetInstance().Reset();
   RuntimeStub::Reset();
@@ -1045,12 +1076,16 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_10) {
     axis2.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto abs2 = es::Abs(data2);
     abs2.SetSymbolShape({"s0", "s1", "s2"});
+    abs2.SetInputSymbolShape({"s0", "s1", "s2"});
     auto add1 = es::Add(abs1, abs2);
     add1.SetSymbolShape({"s0", "s1", "s2"});
+    add1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(add1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather1 = es::GatherV2(relu1, data1, axis1);
     gather1.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto exp1 = es::Exp(gather1);
@@ -1139,10 +1174,13 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_11) {
     axis2.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto relu1 = es::Relu(abs1);
     relu1.SetSymbolShape({"s0", "s1", "s2"});
+    relu1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto exp1 = es::Exp(relu1);
     exp1.SetSymbolShape({"s0", "s1", "s2"});
+    exp1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather1=es::GatherV2(exp1, data1, axis1);
     gather1.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto abs2 = es::Abs(gather1);
@@ -1217,8 +1255,10 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_12) {
     axis.SetSymbolShape({});
     auto abs1 = es::Abs(data0);
     abs1.SetSymbolShape({"s0", "s1", "s2"});
+    abs1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto exp1 = es::Exp(abs1);
     exp1.SetSymbolShape({"s0", "s1", "s2"});
+    exp1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(exp1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     auto relu1 = es::Relu(gather);
@@ -1228,6 +1268,7 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_12) {
     es_graph_->SetOutput(relu1, 0);
     es_graph_->SetOutput(abs2, 1);
   }();
+
 
   auto graph_es = es_graph_->Build();
   auto graph = GraphUtilsEx::GetComputeGraph(*graph_es);
@@ -1285,10 +1326,12 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_13) {
     axis.SetSymbolShape({});
     auto cast1=es::Cast(data0, DT_FLOAT);
     cast1.SetSymbolShape({"s0", "s1", "s2"});
+    cast1.SetInputSymbolShape({"s0", "s1", "s2"});
     auto gather = es::GatherV2(cast1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     es_graph_->SetOutput(gather, 0);
   }();
+
 
   auto graph_es = es_graph_->Build();
   auto graph = GraphUtilsEx::GetComputeGraph(*graph_es);
@@ -1357,6 +1400,7 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_14) {
     auto squeeze_axis = std::vector<int64_t>({0});
     auto squeeze1=es::Squeeze(data0, squeeze_axis);
     squeeze1.SetSymbolShape({"s0", "s1", "s2"});
+    squeeze1.SetInputSymbolShape({"s0", "s1", "s2", "s5"});
     auto gather = es::GatherV2(squeeze1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     es_graph_->SetOutput(gather, 0);
@@ -1419,10 +1463,12 @@ TEST_F(PatternFusionBeforeAutoFuseV2UT, GatherForward_NonTail_A5_15) {
     auto squeeze_axis = std::vector<int64_t>({0});
     auto unsqueeze1=es::Unsqueeze(data0, squeeze_axis);
     unsqueeze1.SetSymbolShape({"s0", "s1", "s2"});
+    unsqueeze1.SetInputSymbolShape({"s0", "s1"});
     auto gather = es::GatherV2(unsqueeze1, data1, axis);
     gather.SetSymbolShape({"s3", "s4", "s1", "s2"});
     es_graph_->SetOutput(gather, 0);
   }();
+
 
   auto graph_es = es_graph_->Build();
   auto graph = GraphUtilsEx::GetComputeGraph(*graph_es);

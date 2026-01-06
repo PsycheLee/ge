@@ -47,8 +47,20 @@ class EsbTensor {
     attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims() = shape;
     return ge::SUCCESS;
   }
+  ge::Status SetInputOriginSymbolShape(const std::vector<ge::Expression> &shape) {
+    const auto input_td = GetInputTd();
+    GE_ASSERT_NOTNULL(input_td);
+    const auto input_attr = input_td->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(input_attr);
+    input_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims() = shape;
+    return ge::SUCCESS;
+  }
   ge::Status SetSymbolShape(const std::vector<ge::Expression> &shape) {
     GE_ASSERT_SUCCESS(SetOriginSymbolShape(shape));
+    return ge::SUCCESS;
+  }
+  ge::Status SetInputSymbolShape(const std::vector<ge::Expression> &shape) {
+    GE_ASSERT_SUCCESS(SetInputOriginSymbolShape(shape));
     return ge::SUCCESS;
   }
   ge::Status SetSymbolShape(const char *const *shape_str, const int64_t shape_str_num) {
@@ -59,7 +71,14 @@ class EsbTensor {
     }
     return SetSymbolShape(shape);
   }
-
+  ge::Status SetInputSymbolShape(const char *const *shape_str, const int64_t shape_str_num) {
+    std::vector<ge::Expression> shape;
+    shape.reserve(shape_str_num);
+    for (int64_t i = 0; i < shape_str_num; ++i) {
+      shape.emplace_back(ge::Expression::Parse(shape_str[i]));
+    }
+    return SetInputSymbolShape(shape);
+  }
   ge::NodePtr GetProducer() const {
     return producer_;
   }
@@ -78,6 +97,9 @@ class EsbTensor {
  private:
   ge::GeTensorDescPtr GetTd() {
     return producer_->GetOpDesc()->MutableOutputDesc(producer_out_index_);
+  }
+  ge::GeTensorDescPtr GetInputTd() {
+    return producer_->GetOpDesc()->MutableInputDesc(producer_out_index_);
   }
 
  private:
