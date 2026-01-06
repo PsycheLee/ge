@@ -204,13 +204,14 @@ public:
   void AppendInitReplacement(const ge::Expression &expr);
   ge::Expression FindReplacements(const ge::Expression &expr);
   graphStatus MergeReplacement(const ge::Expression &expr1, const ge::Expression &expr2);
-  graphStatus FindRootExpr(const ge::Expression &expr, ge::Expression &root_expr);
+  graphStatus FindRootExpr(const ge::Expression &expr, ge::Expression &root_expr) const;
   graphStatus SerializeSymbolCheckInfos(proto::ShapeEnvAttrGroupsDef *shape_env_group);
   graphStatus MergePath();
   graphStatus SerializeSymbolInfo(proto::ShapeEnvAttrGroupsDef *shape_env_group);
   graphStatus DeserializeSymbolInfo(const proto::ShapeEnvAttrGroupsDef &shape_env_group);
   graphStatus DeserializeSymbolCheckInfos(const proto::ShapeEnvAttrGroupsDef &shape_env_group);
   std::string GetGuardDfxContextInfo() const;
+  bool CheckReplacementCycle(const Expression &expr1, const Expression &expr2) const;
   using UMapExprReplacement = std::unordered_map<ge::Expression, ge::Replacement, ExpressionHash, ExpressionKeyEq>;
   using UMapExprInt = std::unordered_map<ge::Expression, int64_t, ExpressionHash, ExpressionKeyEq>;
   using UMapExprSource= std::unordered_map<ge::Expression, SourcePtr, ExpressionHash, ExpressionKeyEq>;
