@@ -46,8 +46,6 @@ class ConcatFusionStrategy : public FusionStrategy {
   static Status CanFuseSplit(const NodePtr &node1, const NodePtr &node2);
   static AscNodePtr FindConcatNode(const NodePtr &backend_node);
   static bool IsConcatOrSplitFirstDim(const AscNodePtr &concat_node);
-  static Status IsSplitLinkToBackwardFusionNode(const NodePtr &split_node, const NodePtr &concat_node, bool &can_fuse);
-  static bool IsInputIsLinkToBackwardFusionNode(const NodePtr &data_node, int64_t concat_node_id);
 };
 }  // namespace ge
 

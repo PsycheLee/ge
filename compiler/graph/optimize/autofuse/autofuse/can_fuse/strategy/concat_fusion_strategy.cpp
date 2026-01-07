@@ -9,8 +9,6 @@
 
 #include "concat_fusion_strategy.h"
 
-#include <queue>
-
 #include "backend/backend_spec.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
@@ -261,15 +259,7 @@ Status ConcatFusionStrategy::CanFuseBackward(const NodePtr &node1, const NodePtr
 }
 
 Status ConcatFusionStrategy::CanFuseSplit(const NodePtr &node1, const NodePtr &node2) {
-  // 防止Split作为后融合算子的输入
-  if (node2->GetType() == kFusedAscBackendType) {
-    bool can_fuse = false;
-    GE_ASSERT_SUCCESS(IsSplitLinkToBackwardFusionNode(node1, node2, can_fuse));
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(
-        (!can_fuse), NOT_CHANGED, "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [not split-concat fusion]",
-        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-  }
-  const auto concat_node = FindConcatNode(node2);
+  auto concat_node = FindConcatNode(node2);
   GE_ASSERT_NOTNULL(concat_node);
   if (IsConcatOrSplitFirstDim(concat_node)) {
     GELOGD("[%s] concat on first dim, can fuse split", concat_node->GetNamePtr());
@@ -340,59 +330,6 @@ bool ConcatFusionStrategy::IsConcatOrSplitFirstDim(const AscNodePtr &concat_node
          concat_node->GetName().c_str(), ToString(input_repeats).c_str(), ToString(output_repeats).c_str(),
          is_first_dim, concat_dim);
   return is_first_dim;
-}
-
-Status ConcatFusionStrategy::IsSplitLinkToBackwardFusionNode(const NodePtr &split_node, const NodePtr &concat_node,
-                                                             bool &can_fuse) {
-  const auto attr = concat_node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
-  GE_ASSERT_NOTNULL(attr);
-  const auto &fused_graph = attr->GetFuseComputeGraph();
-  std::set<NodePtr> backward_fusion_nodes;
-  GE_ASSERT_NOTNULL(fused_graph);
-  int64_t concat_node_id = 0;
-  for (const auto &node : fused_graph->GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
-    const auto sub_attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
-    if ((sub_attr != nullptr) && (sub_attr->GetFuseType() == loop::FuseType::kConcat)) {
-      concat_node_id = node->GetOpDescBarePtr()->GetId();
-      break;
-    }
-  }
-  const auto &input_nodes = fused_graph->GetInputNodes();
-  std::vector<NodePtr> data_nodes;
-  for (const auto &out_node_and_in_anchor : split_node->GetOutDataNodesAndAnchors()) {
-    if (out_node_and_in_anchor.first == concat_node) {
-      const auto input_index = out_node_and_in_anchor.second->GetIdx();
-      GE_ASSERT_TRUE(static_cast<size_t>(input_index) < input_nodes.size());
-      const auto &data_node = input_nodes.at(input_index);
-      GE_ASSERT_NOTNULL(data_node);
-      if (IsInputIsLinkToBackwardFusionNode(data_node, concat_node_id)) {
-        return SUCCESS;
-      }
-    }
-  }
-  can_fuse = true;
-  return SUCCESS;
-}
-
-bool ConcatFusionStrategy::IsInputIsLinkToBackwardFusionNode(const NodePtr &data_node, int64_t concat_node_id) {
-  std::queue<ge::NodePtr> queue;
-  queue.push(data_node);
-  std::set<Node *> visited_nodes;
-  while (!queue.empty()) {
-    const auto &node = queue.front();
-    queue.pop();
-    if (node->GetOpDescBarePtr()->GetId() > concat_node_id) {
-      GELOGD("node: %s is backward fusion node of concat node", node->GetNamePtr());
-      return true;
-    }
-    for (const auto &out_node : node->GetOutDataNodes()) {
-      if ((out_node->GetType() == kAscBackendType) && visited_nodes.emplace(out_node.get()).second) {
-        queue.push(out_node);
-      }
-    }
-  }
-  return false;
 }
 
 REGISTER_FUSION_STRATEGY(ConcatFusionStrategy, loop::FuseType::kConcat);
