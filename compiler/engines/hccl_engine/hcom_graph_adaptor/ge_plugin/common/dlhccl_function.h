@@ -66,6 +66,12 @@ class DlHcclFunction {
 
   HcclResult dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len);
 
+  HcclResult dlHcomSelectAlg(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
+    HcclCMDType opType, int32_t aivCoreLimit,bool &ifAiv, char *algName);
+
+  HcclResult dlHcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, void* counts,HcclDataType dataType,
+    int32_t aivCoreLimit, char *algName, u32 *blockDim);
+
  private:
   DlHcclFunction();
   ~DlHcclFunction();
@@ -128,6 +134,14 @@ class DlHcclFunction {
 
   std::function<HcclResult(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len)>
       dlHcomGetandClearOverFlowTasksFunc;
+
+  std::function<HcclResult(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
+    HcclCMDType opType, int32_t aivCoreLimit,bool &ifAiv, char *algName)>
+     dlHcomSelectAlgFunc;
+
+  std::funciont<HcclResult(const char *group, HcclCMDType opType, u64 count, void* counts, HcclDataType dataType,
+    int32_t aivCoreLimit, char *algName, u32 *blockDim)>
+    dlHcomCalcAivCoreNumFunc;
 };
 
 #endif

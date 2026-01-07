@@ -119,3 +119,20 @@ HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **
 
   return DlHcclFunction::get_instance().dlHcomGetandClearOverFlowTasks(group, hcclDumpInfo, len);
 }
+
+
+HcclResult HcceSelectAlg(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
+    HcclCMDType opType, int32_t aivCoreLimit, bool &ifAiv, char *algName){
+  CHK_PRT_RET(DlHcclFunction::get_instance().init(), HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcomSelectAlg(comm, group, count, counts, dataType op, opType, aivCoreLimit, ifAiv, algName);
+}
+
+HcclResult HcceCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, void* counts, HcclDataType dataType,
+    int32_t aivCoreLimit, char *algName, u32 *blockDim){
+  CHK_PRT_RET(DlHcclFunction::get_instance().init(), HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+
+  return DlHcclFunction::get_instance().dlHcomCalcAivCoreNum(group, opType, count, counts, dataType, aivCoreLimit, algName, blockDim);
+}

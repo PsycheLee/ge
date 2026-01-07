@@ -103,6 +103,13 @@ HcclResult DlHcclFunction::init() {
                                                       s32 *len))dlsym(dl_hcomm_handle, "HcomGetandClearOverFlowTasks");
   CHK_PTR_NULL(dlHcomGetandClearOverFlowTasksFunc);
 
+  dlHcomSelectAlgFunc = (HcclResult(*)(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
+    HcclCMDType opType, int32_t aivCoreLimit,bool &ifAiv, char *algName))dlsym(dl_hcomm_handle, "HcomSelectAlg");
+  CHK_PTR_NULL(dlHcomSelectAlgFunc);
+
+  dlHcomCalcAivCoreNum = (HcclResult(*)(const char *group, HcclCMDType opType, u64 count, void* counts,HcclDataType dataType,
+    int32_t aivCoreLimit, char *algName, u32 *blockDim))dlsym(dl_hcomm_handle, "HcomCalcAivCoreNum");
+
   return HCCL_SUCCESS;
 }
 
@@ -188,4 +195,14 @@ HcclResult DlHcclFunction::dlHcclReduce(void *sendBuf, void *recvBuf, uint64_t c
 HcclResult DlHcclFunction::dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr,
                                                           s32 *len) {
   return dlHcomGetandClearOverFlowTasksFunc(group, hcclDumpInfoPtr, len);
+}
+
+HcclResult DLHcclFnction::dlHcomSelectAlg(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
+    HcclCMDType opType, int32_t aivCoreLimit, bool &ifAiv, char *algName){
+  return dlHcomSelectAlgFunc(comm, group, count, counts, dataType, op. opType, aivCoreLimit, ifAiv, algName);
+}
+
+HcclResult DLHcclFnction::dlHcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, void* counts, HcclDataType dataType,
+    int32_t aivCoreLimit, char *algName, u32 *blockDim){
+  return dlHcomCalcAivCoreNumFunc(group, opType, count, counts, dataType, aivCoreLimit, algName, blockDim);
 }

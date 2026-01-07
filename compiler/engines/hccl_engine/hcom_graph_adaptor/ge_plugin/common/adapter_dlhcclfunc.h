@@ -56,6 +56,12 @@ HcclResult HcceReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
 HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfo, s32 *len);
 
+HcclResult HcceSelectAlg(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
+    HcclCMDType opType, int32_t aivCoreLimit,bool &ifAiv, char *algName);
+
+HcclResult HcceCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, void* counts,HcclDataType dataType,
+    int32_t aivCoreLimit, char *algName, u32 *blockDim);
+
 #ifdef __cplusplus
 }
 #endif  // __cplusplus
