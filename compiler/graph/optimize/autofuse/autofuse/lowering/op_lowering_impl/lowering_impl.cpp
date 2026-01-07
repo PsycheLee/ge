@@ -714,7 +714,7 @@ graphStatus LowerSplit(const NodePtr &node) {
   int64_t split_dim = 0L;
   InDataAnchorPtr x_anchor;
   vector<ge::Expression> x_dims;
-  GE_ASSERT_GRAPH_SUCCESS(ParseSplitNodeAndValidate(node, x_anchor, split_dim, x_dims));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(ParseSplitNodeAndValidate(node, x_anchor, split_dim, x_dims));
   const auto backend_spec = optimize::BackendSpec::GetInstance();
   if (split_dim < 0) {
     split_dim += static_cast<int64_t>(x_dims.size());
