@@ -1414,100 +1414,120 @@ std::string TPipe::GenDuplicateBufAlloc(const std::set<std::pair<std::string, st
   return ss.str();
 }
 
-Status TPipe::LocalTBufAlloc(std::string &result) const {
+Status TPipe::LocalTBufAlloc(const TBuf &buf, std::string &result) const {
   stringstream ss;
+  stringstream tensor_size_max;
+  tensor_size_max << KernelUtils::Max() << "(";
 
-  for (auto &[id, buf] : this->bufs) {
-    stringstream tensor_size_max;
-    tensor_size_max << KernelUtils::Max() << "(";
-
-    bool is_first = true;
-    for (auto mid : buf.merge_scopes) {
-      auto merge_scope = this->merge_scopes.find(mid);
-      if (merge_scope == this->merge_scopes.end()) {
-        GELOGE(ge::FAILED, "Codegen merge scope not found:%ld", mid);
-        return ge::FAILED;
-      }
-
-      if (is_first) {
-        is_first = false;
-      } else {
-        tensor_size_max << ", ";
-      }
-
-      tensor_size_max << merge_scope->second.size;
+  bool is_first = true;
+  for (auto mid : buf.merge_scopes) {
+    auto merge_scope = this->merge_scopes.find(mid);
+    if (merge_scope == this->merge_scopes.end()) {
+      GELOGE(ge::FAILED, "Codegen merge scope not found:%ld", mid);
+      return ge::FAILED;
     }
 
-    std::string reuse_dtype_name = "";
-    std::vector<const Tensor *> reuse_buf_tensors;
-    bool is_buf_reuse = true;
-    for (auto tid : buf.not_merge_tensors) {
-      auto tensor = this->tensors.find(tid);
-      if (tensor == this->tensors.end()) {
-        GELOGE(ge::FAILED, "Codegen tensor not found:%ld", tid);
-        return ge::FAILED;
-      }
-
-      if (is_first) {
-        is_first = false;
-      } else {
-        tensor_size_max << ", ";
-      }
-
-      std::string dtype_name;
-      GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
-                        static_cast<int32_t>(tensor->second.dtype));
-      if (is_buf_reuse) {
-        if (reuse_dtype_name == "") {
-          reuse_dtype_name = dtype_name;
-        } else {
-          if (reuse_dtype_name != dtype_name) {
-            is_buf_reuse = false;
-          }
-        }
-      }
-      tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
-      reuse_buf_tensors.push_back(&tensor->second);
-    }
-
-    for (auto tmp_buf_size : buf.tmp_buf_size_list) {
-      if (is_first) {
-        is_first = false;
-      } else {
-        tensor_size_max << ", ";
-      }
-      tensor_size_max << this->tiler.Size(tmp_buf_size);
-    }
-
-    if (reuse_buf_tensors.size() == 0) {
-      is_buf_reuse = false;
-    }
-    tensor_size_max << ")";
-
-    if (using_att_calc_qbt_size_) {
-      ss << "// " << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+    if (is_first) {
+      is_first = false;
     } else {
-      ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+      tensor_size_max << ", ";
     }
-    if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
-      ss << buf.Define() << std::endl;
-      std::string init;
-      GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
-      ss << init << std::endl;
-    }
-    if (!is_buf_reuse) {
-      ss << buf.AllocBuf() << std::endl;
-    } else {
-      ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name) << std::endl;
-      reuse_buf_tensors[0]->no_need_realloc = true;
-      for (size_t i = 1UL; i < reuse_buf_tensors.size(); i++) {
-        reuse_buf_tensors[i]->no_need_realloc = true;
-        ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = "
-           << reuse_buf_tensors[0]->name << ";" << std::endl;
-      }
-    }
+
+    tensor_size_max << merge_scope->second.size;
   }
 
+  std::string reuse_dtype_name = "";
+  std::vector<const Tensor *> reuse_buf_tensors;
+  bool is_buf_reuse = true;
+  for (auto tid : buf.not_merge_tensors) {
+    auto tensor = this->tensors.find(tid);
+    if (tensor == this->tensors.end()) {
+      GELOGE(ge::FAILED, "Codegen tensor not found:%ld", tid);
+      return ge::FAILED;
+    }
+
+    if (is_first) {
+      is_first = false;
+    } else {
+      tensor_size_max << ", ";
+    }
+
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(tensor->second.dtype));
+    if (is_buf_reuse) {
+      if (reuse_dtype_name == "") {
+        reuse_dtype_name = dtype_name;
+      } else {
+        if (reuse_dtype_name != dtype_name) {
+          is_buf_reuse = false;
+        }
+      }
+    }
+    tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
+    reuse_buf_tensors.push_back(&tensor->second);
+  }
+
+  for (auto tmp_buf_size : buf.tmp_buf_size_list) {
+    if (is_first) {
+      is_first = false;
+    } else {
+      tensor_size_max << ", ";
+    }
+    tensor_size_max << this->tiler.Size(tmp_buf_size);
+  }
+
+  if (reuse_buf_tensors.size() == 0) {
+    is_buf_reuse = false;
+  }
+  tensor_size_max << ")";
+
+  if (using_att_calc_qbt_size_) {
+    ss << "// " << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+  } else {
+    ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+  }
+  if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
+    ss << buf.Define() << std::endl;
+    std::string init;
+    GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
+    ss << init << std::endl;
+  }
+  if (!is_buf_reuse) {
+    ss << buf.AllocBuf() << std::endl;
+  } else {
+    ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name) << std::endl;
+    reuse_buf_tensors[0]->no_need_realloc = true;
+    for (size_t i = 1UL; i < reuse_buf_tensors.size(); i++) {
+      reuse_buf_tensors[i]->no_need_realloc = true;
+      ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = "
+          << reuse_buf_tensors[0]->name << ";" << std::endl;
+    }
+  }
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+
+Status TPipe::LocalTBufAllocLoopTwice(std::string &result) const {
+  stringstream ss;
+  std::string tmp;
+  for (auto &pair : this->bufs) {
+    auto &buf = pair.second;
+    if (!buf.tmp_buf_reuse) {
+      GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp), "Codegen TBuf alloc failed(tmp buf not reuse).");
+      ss << tmp;
+    }
+  }
+  for (auto &pair : this->bufs) {
+    auto &buf = pair.second;
+    if (buf.tmp_buf_reuse) {
+      GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp), "Codegen TBuf alloc failed(tmp buf is reuse).");
+      ss << tmp;
+      ss << this->AllocTmpBuf(buf);
+    }
+  }
+  ss << std::endl;
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -1521,16 +1541,8 @@ Status TPipe::LocalTensorQueBufAlloc(std::string &result) const {
   ss << std::endl;
   GE_CHK_STATUS_RET(this->LocalTQueAlloc(tmp), "Codegen alloc local tque failed");
   ss << tmp;
-  GE_CHK_STATUS_RET(this->LocalTBufAlloc(tmp), "Codegen alloc local tbuf failed");
-  ss << tmp;
-
-  for (auto &pair : this->bufs) {
-      auto &buf = pair.second;
-      if (buf.tmp_buf_reuse) {
-          ss << this->AllocTmpBuf(buf);
-      }
-      ss << std::endl;
-  }
+  GE_CHK_STATUS_RET(this->LocalTBufAllocLoopTwice(tmp), "Codegen alloc local tbuf failed");
+  ss << tmp << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;
