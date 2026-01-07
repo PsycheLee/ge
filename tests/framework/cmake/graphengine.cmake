@@ -388,7 +388,6 @@ target_link_libraries(graphengine PUBLIC
 
 add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_priority_pbtxt)
 
-stub_module(graph metadef_graph)
 stub_module(graph_base metadef_graph)
 stub_module(register metadef_graph)
 stub_module(exe_graph metadef_graph)
