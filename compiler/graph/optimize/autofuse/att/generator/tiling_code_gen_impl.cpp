@@ -1518,7 +1518,9 @@ static TilingOption tiling_option_default{};
    tiling_head_.AddLine("    return a % b;");
    tiling_head_.AddLine("}");
    tiling_head_.AddLine("template<typename T1, typename T2>");
-   tiling_head_.AddLine("inline auto Mod(T1 a, T2 b)->typename std::enable_if<std::is_floating_point<T1>::value || std::is_floating_point<T2>::value, decltype(std::fmod(a, b))>::type");
+   tiling_head_.AddLine(
+       "inline auto Mod(T1 a, T2 b)->typename std::enable_if<std::is_floating_point<T1>::value || "
+       "std::is_floating_point<T2>::value, decltype(std::fmod(a, b))>::type");
    tiling_head_.AddLine("{");
    tiling_head_.AddLine("    return std::fmod(a, b);");
    tiling_head_.AddLine("}");
@@ -2755,10 +2757,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
               .append(groups_perf[id])
               .append("}, ori_block_dim, cur_block, cur_perf, cur_tmp_perf);\n");
         }
-        (void)update_code.append("    if (!has_update) {\n")
-            .append("      OP_LOGD(OP_NAME, \"Begin to add group perf %lf\", cur_tmp_perf);")
-            .append("      cur_perf += cur_tmp_perf;\n")
-            .append("    }\n");
+        (void)update_code.append("    OP_LOGD(OP_NAME, \"Begin to add group perf %lf\", cur_tmp_perf);\n")
+            .append("    cur_perf += cur_tmp_perf;\n");
         tiling_func_.AddLine(update_code);
       }
     }
