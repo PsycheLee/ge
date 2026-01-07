@@ -89,7 +89,7 @@ public:
 private:
 ErrorTracking();
 void AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
-  std::map<TaskKey, ErrorTrackingOpInfo> &map, uint32_t max_count);
+  std::map<TaskKey, ErrorTrackingOpInfo> &map, uint32_t max_count) const;
 bool GetTaskOpdescInfo(const TaskKey &key, const std::map<TaskKey, ErrorTrackingOpInfo> &map,
                        ErrorTrackingOpInfo &op_info);
 bool GetTaskOpdescInfo(const TaskKey &key, const std::map<uint32_t, std::map<TaskKey, ErrorTrackingOpInfo>> &map,
