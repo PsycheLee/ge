@@ -42,11 +42,10 @@ ErrorTracking &ErrorTracking::GetInstance() {
 ErrorTracking::ErrorTracking() {
 }
 void ErrorTracking::AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
-                                      std::map<TaskKey, ErrorTrackingOpInfo> &map, uint32_t max_count) {
-  GELOGD("Add task opdesc info, opname %s, task_id=%u, stream_id=%u, thread_id %u, context_id %u.",
-        (op != nullptr) ? op->GetName().c_str() : "null", key.GetTaskId(), key.GetStreamId(),
-         key.GetThreadId(), key.GetContextId());
+                                      std::map<TaskKey, ErrorTrackingOpInfo> &map, uint32_t max_count) const {
   if (op != nullptr) {
+    GELOGD("Add task opdesc info, opname %s, task_id=%u, stream_id=%u, thread_id %u, context_id %u.",
+           op->GetName().c_str(), key.GetTaskId(), key.GetStreamId(), key.GetThreadId(), key.GetContextId());
     std::string origin_name;
     GetOpOriginName(op, origin_name);
     if (map.size() >= max_count) {
