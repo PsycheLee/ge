@@ -14,5 +14,6 @@ function(stub_module module stub_name)
     endif()
     add_library(${module} INTERFACE)
     target_link_libraries(${module} INTERFACE ${stub_name})
+    add_dependencies(${module} ${stub_name})
 endfunction()
 
