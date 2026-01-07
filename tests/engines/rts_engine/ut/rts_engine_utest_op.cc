@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <gmock/gmock.h>
 
 #define protected public
 #define private public
@@ -31,6 +32,7 @@
 #include "stream_merge_op.h"
 #include "stream_switchN_op.h"
 #include "op.h"
+#include "rts_engine/common/util.h"
 #include "end_graph_op.h"
 #include "common/error_code/error_code.h"
 #include "op_factory.h"
@@ -1120,7 +1122,7 @@ TEST(RtsEngineOpTest, SendNotifyAbnormalrtGetNotifyID)
     }
 }
  
-TEST(RtsEngineOpTest, CmoAddrOpTest)
+TEST(RtsEngineOpTest, CmoAddrOpTest_01)
 {
     RunContext runContext;
     vector<TaskDef> tasks;
@@ -1129,6 +1131,12 @@ TEST(RtsEngineOpTest, CmoAddrOpTest)
     (void)ge::AttrUtils::SetInt(op_desc, "Cmo", 0);
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
     std::shared_ptr<Node> nodePtr = std::make_shared<Node>(op_desc, graph);
+    MOCK_METHOD2(GetSocVersionMock, ge:Status(char_t *version, int32_t socVersionLen));
+    EXPECT_CALL(GetSocVersionMock, GetSocVersion(_, 50))
+        .WillOnce(DoAll(
+            SetArgPointee<0>("Ascend910B1"),
+            Return(ge:SUCCESS)
+        ));
     if(nodePtr == NULL) {
         std::cout << "send_op nodePtr is NULL" << std::endl;
     }
@@ -1144,6 +1152,78 @@ TEST(RtsEngineOpTest, CmoAddrOpTest)
             ASSERT_EQ(ret, SUCCESS);
             ret = cmoAddrOpPtr->UpdateTaskDef(tasks);
             ASSERT_EQ(ret, SUCCESS);
+        }
+    }
+}
+
+TEST(RtsEngineOpTest, CmoAddrOpTest_02)
+{
+    RunContext runContext;
+    vector<TaskDef> tasks;
+    int64_t input_data[2] = {0};
+    std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
+    (void)ge::AttrUtils::SetInt(op_desc, "Cmo", 0);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    std::shared_ptr<Node> nodePtr = std::make_shared<Node>(op_desc, graph);
+    MOCK_METHOD2(GetSocVersionMock, ge:Status(char_t *version, int32_t socVersionLen));
+    EXPECT_CALL(GetSocVersionMock, GetSocVersion(_, 50))
+        .WillOnce(DoAll(
+            SetArgPointee<0>("Ascend910_95"),
+            Return(ge:SUCCESS)
+        ));
+    if(nodePtr == NULL) {
+        std::cout << "send_op nodePtr is NULL" << std::endl;
+    }
+    else {
+        std::shared_ptr<CmoAddrOp> cmoAddrOpPtr;
+        cmoAddrOpPtr = std::make_shared<CmoAddrOp>(*nodePtr, runContext);
+        if(cmoAddrOpPtr != NULL) {
+            cmoAddrOpPtr->Init();
+            cmoAddrOpPtr->v_input_size_.push_back(32);
+            cmoAddrOpPtr->v_input_data_addr_.push_back((void *)(uintptr_t)(&input_data[0]));
+            cmoAddrOpPtr->v_input_data_addr_.push_back((void *)(uintptr_t)(&input_data[1]));
+            auto ret = cmoAddrOpPtr->Run(tasks);
+            ASSERT_EQ(ret, SUCCESS);
+            ret = cmoAddrOpPtr->UpdateTaskDef(tasks);
+            ASSERT_EQ(ret, SUCCESS);
+            // CalculateLenInner failed
+            MOCK_METHOD(Status, CalculateLenInner, (uint32_t &len_inner), (override));
+            MockCmoAddrOp mockCmoAddrOp(Node(), RunContext());
+            EXPECT_CALL(mockCmoAddrOp, CalculateLenInner(_)).WillOnce(Return(SUCCESS));
+            ret = cmoAddrOpPtr->Run(tasks);
+            ASSERT_EQ(ret, FAILED);
+        }
+    }
+}
+
+TEST(RtsEngineOpTest, CmoAddrOpTest_03)
+{
+    RunContext runContext;
+    vector<TaskDef> tasks;
+    int64_t input_data[2] = {0};
+    std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
+    (void)ge::AttrUtils::SetInt(op_desc, "Cmo", 0);
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+    std::shared_ptr<Node> nodePtr = std::make_shared<Node>(op_desc, graph);
+    MOCK_METHOD2(GetSocVersionMock, ge:Status(char_t *version, int32_t socVersionLen));
+    EXPECT_CALL(GetSocVersionMock, GetSocVersion(_, 50))
+        .WillOnce(DoAll(
+            SetArgPointee<0>("Ascend910_95"),
+            Return(ge:SUCCESS)
+        ));
+    if(nodePtr == NULL) {
+        std::cout << "send_op nodePtr is NULL" << std::endl;
+    }
+    else {
+        std::shared_ptr<CmoAddrOp> cmoAddrOpPtr;
+        cmoAddrOpPtr = std::make_shared<CmoAddrOp>(*nodePtr, runContext);
+        if(cmoAddrOpPtr != NULL) {
+            cmoAddrOpPtr->Init();
+            cmoAddrOpPtr->v_input_size_.push_back(32);
+            cmoAddrOpPtr->v_input_data_addr_.push_back((void *)(uintptr_t)(&input_data[0]));
+            cmoAddrOpPtr->v_input_data_addr_.push_back((void *)(uintptr_t)(&input_data[1]));
+            auto ret = cmoAddrOpPtr->Run(tasks);
+            ASSERT_EQ(ret, FAILED);
         }
     }
 }

@@ -174,6 +174,7 @@ target_link_libraries(rts_engine_utest PRIVATE
     graph
     runtime
     -Wl,--as-needed
+    GTest::gtest GTest::gtest_main GTest::gmock
     cce_headers
     intf_pub
     runtime_headers
