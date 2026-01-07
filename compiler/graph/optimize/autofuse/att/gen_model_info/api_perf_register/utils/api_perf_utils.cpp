@@ -562,7 +562,7 @@ ge::Status MergeTensorContinuousDims(const ge::AscNodePtr &node, const std::stri
   }
   if (org_dims.empty()) {
     org_dims.emplace_back(ge::sym::kSymbolOne);
-  } else {  
+  } else {
     (void)UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
     if (AttUtils::IsLoadStoreNode(node.get())) {
       (void)UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);

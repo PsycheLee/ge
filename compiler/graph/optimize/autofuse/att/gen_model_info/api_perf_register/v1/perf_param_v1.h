@@ -62,6 +62,5 @@ class TilingScheduleConfigTableV1HeavyOp : public TilingScheduleConfigTableV1 {
     return TilingScheduleConfigPriority::kHeavyOpPriority;
   }
 };
-// 临时对外，后面AscAttImpl注册后删除
-extern const std::string kParamV1Info;}  // namespace att
+}  // namespace att
 #endif  // ATT_UTIL_PARAMS_V1_H_

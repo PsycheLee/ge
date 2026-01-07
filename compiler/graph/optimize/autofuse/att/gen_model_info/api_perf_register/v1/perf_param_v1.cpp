@@ -69,8 +69,8 @@ Expr PerfParamTableV1::GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, 
   }
   return mte2_pipe_head;
 }
-// 暂时通过extern的方式，待注册机制Ready，通过AscIrAtt类注册
-const std::string kParamV1Info = R"(
+
+static const std::string kParamV1Info = R"(
 {
     "Abs": {
         "model_type": "SimpleLinear",

@@ -1215,7 +1215,9 @@ inline std::string GenWorkloadBalance() {
   var->SetValue(result);
   (void)CalUsedCoreNum(tmp_corenum);
   double fine_diff = static_cast<double>(used_corenum) - tmp_corenum;
-  OP_LOGD(OP_NAME, "Balance work flag = %d, Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.", fabs(initial_diff - fine_diff) < EPS, initial_diff, fine_diff, initial_diff < EPS ? (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
+  OP_LOGD(OP_NAME, "Balance work flag = %d, Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.",
+          fabs(initial_diff - fine_diff) >= EPS, initial_diff, fine_diff, initial_diff < EPS ?
+          (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
   return true;
 }
 )";

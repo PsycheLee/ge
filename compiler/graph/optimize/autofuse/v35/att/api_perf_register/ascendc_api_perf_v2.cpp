@@ -38,25 +38,24 @@ ge::Status GetBlockCount(const NodeDetail &node_info, vector<CacheLineConfig> *c
 
 ge::Status GetLoadCase(const NodeDetail &node_info, Expr &blk, int32_t &use_case) {
   size_t dim_size = node_info.input_dims.size();
-  auto iter1 = kBlkEleMap.find(node_info.input_dtype[0]);
-  GE_ASSERT_TRUE(iter1 != kBlkEleMap.end());
-  Expr blocklen = node_info.input_dims[dim_size - 1UL];
-  Expr blkThr = CreateExpr(256);
-  if (blocklen.IsConstExpr()) {
-    int32_t blklen;
-    int32_t blkthreshold = 256U;
-    blocklen.GetConstValue(blklen);
-    if (blklen > blkthreshold) {  // blocklen大于512B
+  GE_ASSERT_TRUE(!node_info.input_dims.empty(), "Check node input dims failed, node[%s]", node_info.ToString().c_str());
+  const auto blk_len = node_info.input_dims[dim_size - 1UL];
+  if (blk_len.IsConstExpr()) {
+    int32_t blk_len_val;
+    constexpr int32_t blk_threshold = 256U;
+    blk_len.GetConstValue(blk_len_val);
+    if (blk_len_val > blk_threshold) {
       use_case = kCaseOne;
     } else {
       use_case = kCaseTwo;
     }
   } else {
-    blk = blocklen - blkThr;
+    const auto blk_thr = CreateExpr(256);
+    blk = blk_len - blk_thr;
     use_case = kCaseDefault;
   }
-  GELOGD("input dtype is %s, dim_size[%zu], blocklen[%s], use_case[%d]", node_info.input_dtype[0].c_str(),
-         dim_size, blocklen.Str().get(), use_case);
+  GELOGD("input dtype is %s, dim_size[%zu], block_len[%s], use_case[%d], node[%s]", node_info.input_dtype[0].c_str(),
+         dim_size, blk_len.Str().get(), use_case, node_info.ToString().c_str());
   return ge::SUCCESS;
 }
 
@@ -107,13 +106,61 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   return ge::SUCCESS;
 }
 
+ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std::vector<Expr> &dims) {
+  // 满足gm非连续且搬运小于cache line，扩展每次搬运数据量到cache line
+  const size_t dim_size = dims.size();
+  auto &block_len = dims[dim_size - 1UL];
+  constexpr int32_t kCacheLineSize = 128;
+  const auto &data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+  GE_ASSERT_TRUE(data_type_size != kDataTypeSizeMap.cend(), "Check data type size failed, node[%s]",
+                 node_info.ToString().c_str());
+  const auto kCacheLineEleNum = CreateExpr(kCacheLineSize) / data_type_size->second;
+  if (block_len.IsConstExpr() && node_info.gm_stride.IsConstExpr()) {
+    int32_t blk_len_val = 1;
+    int32_t stride_val = 0;
+    block_len.GetConstValue(blk_len_val);
+    node_info.gm_stride.GetConstValue(stride_val);
+    // 存在非连续并且block_len较小，无法并包，考虑将block_len对齐到cache line大小
+    if ((blk_len_val < kCacheLineSize) && (stride_val > 0)) {
+      block_len = CreateExpr(kCacheLineSize);
+    }
+  } else {
+    auto is_small_block_len_checker =
+        ge::sym::LogicalAnd({ge::sym::Gt(node_info.gm_stride, CreateExpr(0)), ge::sym::Lt(block_len, kCacheLineEleNum)});
+    bool is_small_block_len{false};
+    if (is_small_block_len_checker.IsConstExpr()) {
+      is_small_block_len_checker.GetConstValue(is_small_block_len);
+      block_len = is_small_block_len ? std::move(kCacheLineEleNum) : std::move(block_len);
+    } else {
+      Expr res = CreateExpr("block_len");
+      auto normal_case = std::make_shared<IfCase>(block_len);
+      GE_ASSERT_NOTNULL(normal_case);
+      auto small_block_len_case = std::make_shared<IfCase>(kCacheLineEleNum);
+      GE_ASSERT_NOTNULL(small_block_len_case);
+      TenaryOp tenary_op = TenaryOp(CondType::K_EQ, is_small_block_len_checker, CreateExpr(false),
+                                    std::move(normal_case), std::move(small_block_len_case));
+      tenary_op.SetVariable(res);
+      perf.tenary_ops[res] = tenary_op;
+      block_len = res;
+    }
+    GELOGD("Block len checker[%s], is_small_block_len[%d], block_len[%s]", is_small_block_len_checker.Serialize().get(),
+           is_small_block_len, block_len.Serialize().get());
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  Expr res;
+  Expr res_normal;
   GELOGD("Dma with nddma: %s", node_info.ToString().c_str());
-  GE_ASSERT_SUCCESS(GetPerf({kNddma, node_info.input_dtype[0],node_info.output_dtype[0],
-                             node_info.input_dims, CreateExpr(0)}, res));
+  std::vector<Expr> dims{node_info.input_dims};
+  // 将block_len先扩展到cache line再计算性能
+  GE_ASSERT_TRUE(!dims.empty(), "Check node input dims failed, node[%s]", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(ExpandBlockLen(node_info, perf, dims), "Expand block len failed, node[%s]",
+                    node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(
+      GetPerf({kNddma, node_info.input_dtype[0], node_info.output_dtype[0], dims, node_info.gm_stride}, res_normal));
   GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
-  perf.pipe_res[PipeType::AIV_MTE2] = res;
+  perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
   return ge::SUCCESS;
 }
 
