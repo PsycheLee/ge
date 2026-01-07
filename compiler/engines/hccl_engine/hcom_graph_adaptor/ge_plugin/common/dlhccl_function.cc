@@ -199,7 +199,7 @@ HcclResult DlHcclFunction::dlHcomGetandClearOverFlowTasks(const char *group, hcc
 
 HcclResult DLHcclFnction::dlHcomSelectAlg(s64 comm, const char *group, u64 count, void* counts, HcclDataType dataType, HcclReduceOp op,
     HcclCMDType opType, int32_t aivCoreLimit, bool &ifAiv, char *algName){
-  return dlHcomSelectAlgFunc(comm, group, count, counts, dataType, op. opType, aivCoreLimit, ifAiv, algName);
+  return dlHcomSelectAlgFunc(comm, group, count, counts, dataType, op, opType, aivCoreLimit, ifAiv, algName);
 }
 
 HcclResult DLHcclFnction::dlHcomCalcAivCoreNum(const char *group, HcclCMDType opType, u64 count, void* counts, HcclDataType dataType,
