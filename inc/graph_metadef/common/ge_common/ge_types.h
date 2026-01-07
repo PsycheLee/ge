@@ -314,7 +314,8 @@ struct ModelQueueArg {
   std::vector<FileConstantMem> file_constant_mems;
 };
 
-struct ModelParam {
+class ModelParam {
+ public:
   ModelParam() : priority(0), mem_base(0U), mem_size(0U), weight_base(0U), weight_size(0U), fixed_mem_base(0U),
                  fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(nullptr),
                  external_var_addr_(nullptr), external_var_size_(0) {}
