@@ -2587,16 +2587,18 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
  }
 
  ge::Status TilingCodeGenImpl::GenGetResultSummary(const size_t asc_graph_id) {
-   tiling_func_.AddLine("void GetResultSummary(const double best_perf, " + config_.tiling_data_type_name +
+   tiling_func_.AddLine("bool GetResultSummary(const double best_perf, " + config_.tiling_data_type_name +
                         " &tiling_data) {");
    tiling_func_.AddLine("  if (IsEqual(best_perf, -1)) {");
    tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
+   tiling_func_.AddLine("    return false;");
    tiling_func_.AddLine("  }");
    std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
    tiling_func_.AddLine(
        "  OP_LOGI(OP_NAME, \"[PROF]Among all schedule results, " + tiling_key_prefix + "result%u is the best choice.\", "
        "tiling_data.get_" +
        tiling_key_prefix + "tiling_key());");
+   tiling_func_.AddLine("    return true;");
    tiling_func_.AddLine("}");
    return ge::SUCCESS;
  }
@@ -3072,11 +3074,11 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    tiling_func_.AddLine(ident + "  if (kScheduleResultFunctions[" + index +
                         "](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, best_perf, "
                         "cur_block_dim)) {");
-   tiling_func_.AddLine(ident + "    GetResultSummary(best_perf, tiling_data);");
+   tiling_func_.AddLine(ident + "    auto res = GetResultSummary(best_perf, tiling_data);");
    GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
    GenDurationPrintCode(ident + "    ");
    GenDurationClearCode(ident + "    ");
-   tiling_func_.AddLine(ident + "    return true;");
+   tiling_func_.AddLine(ident + "    return res;");
    tiling_func_.AddLine(ident + "  }");
  }
 
