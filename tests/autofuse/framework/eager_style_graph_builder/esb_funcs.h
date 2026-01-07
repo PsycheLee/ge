@@ -33,6 +33,7 @@ EsbTensor *EsCreateGraphInputWithDetails(EsbGraph *graph, int index, const char 
 
 int EsSetShape(EsbTensor *tensor, const int64_t *shape, int64_t dim_num);
 int EsSetSymbolShape(EsbTensor *tensor, const char *const *shape, int64_t dim_num);
+int EsSetInputSymbolShape(EsbTensor *tensor, const char *const *shape, int64_t dim_num);
 
 EsbTensor *EsCreateConstInt64(EsbGraph *graph, const int64_t *value, const int64_t *dims, int64_t dim_num);
 EsbTensor *EsCreateVectorInt64(EsbGraph *graph, const int64_t *value, int64_t dim);

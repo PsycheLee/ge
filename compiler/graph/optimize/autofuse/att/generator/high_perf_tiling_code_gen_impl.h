@@ -37,10 +37,6 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   ge::Status GenSolverBaseClass() override;
   ge::Status GenSolverTiling(const ModelInfo &model_info) override;
   ge::Status GenDoTiling(const ModelInfo &model_info) override;
-  ge::Status GenGetTilingKey() override;
-  ge::Status GenDoDtTiling(const ModelInfo &model_info);
- private:
-  ge::Status GenGetDtTiling();
 };
 }  // namespace att
 #endif

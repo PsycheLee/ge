@@ -98,9 +98,6 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
   } else if (config.type == TilingImplType::AXES_REORDER) {
     impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
         op_name, config, model_infos, score_funcs, is_uniq_group));
-  } else if (config.type == TilingImplType::GOLDEN) {
-    impl = std::shared_ptr<GoldenTilingCodeGenImpl>(ge::MakeShared<GoldenTilingCodeGenImpl>(
-        op_name, config, model_infos, score_funcs, is_uniq_group));
   }
   return impl;
 }

@@ -15,77 +15,44 @@ add_custom_target(
              ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
              ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
 )
-if(NOT BUILD_PKG_COMPONENT)
-    # TODO:待整包下线后删除
-    add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
+
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
+        ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
+        ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
+        ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
+    COMMAND echo "Generating stub files:cblas_stub.cpp, op_compiler_stub.cpp, op_executor_stub.cpp, mdl_stub.cpp."
+            && ${HI_PYTHON} ${CMAKE_CURRENT_LIST_DIR}/gen_stubapi.py
+            ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
+            ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+            ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+            ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+            ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
             ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
             ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
             ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
-        COMMAND echo "Generating stub files:cblas_stub.cpp, op_compiler_stub.cpp, op_executor_stub.cpp, mdl_stub.cpp."
-                && ${HI_PYTHON} ${CMAKE_CURRENT_LIST_DIR}/gen_stubapi.py
-                ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl/ops
-                ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-                ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-                ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-                ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
-                ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
-                ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
-                ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
-                && echo "Generating stub files end."
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-        DEPENDS gen_stubapi.py
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl/ops
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-    )
-else()
-    add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
-            ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
-            ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
-            ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
-        COMMAND echo "Generating stub files:cblas_stub.cpp, op_compiler_stub.cpp, op_executor_stub.cpp, mdl_stub.cpp."
-                && ${HI_PYTHON} ${CMAKE_CURRENT_LIST_DIR}/gen_stubapi.py
-                ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
-                ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-                ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-                ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-                ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
-                ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
-                ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
-                ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
-                && echo "Generating stub files end."
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-        DEPENDS gen_stubapi.py
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-    )
-endif()
+            && echo "Generating stub files end."
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+    DEPENDS gen_stubapi.py
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+)
+
 #----------------------------------------------------------------------------------------------------------------#
 ############ stub/libacl_cblas.so ############
 add_library(stub_acl_cblas SHARED
     ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
 )
 
-if(NOT BUILD_PKG_COMPONENT)
-    # TODO:待整包下线后删除
-    target_include_directories(stub_acl_cblas PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl/ops
-        ${ASCEND_OPENSDK_DIR}/include/ascendcl/external
-    )
-else()
-    target_include_directories(stub_acl_cblas PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
-        ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/acl
-    )
-endif()
+target_include_directories(stub_acl_cblas PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+)
 
 target_compile_definitions(stub_acl_cblas PRIVATE
     _FORTIFY_SOURCE=2
@@ -108,19 +75,12 @@ add_library(stub_acl_op_compiler SHARED
     ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
 )
 
-if(NOT BUILD_PKG_COMPONENT)
-    # TODO:待整包下线后删除
-    target_include_directories(stub_acl_op_compiler PRIVATE
-        ${ASCEND_OPENSDK_DIR}/include/ascendcl/external/acl
-    )
-else()
-    target_include_directories(stub_acl_op_compiler PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-        ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/acl
-    )
-endif()
+target_include_directories(stub_acl_op_compiler PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+)
 
 target_compile_definitions(stub_acl_op_compiler PRIVATE
     _FORTIFY_SOURCE=2
@@ -144,19 +104,12 @@ add_library(stub_acl_op_executor SHARED
     ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
 )
 
-if(NOT BUILD_PKG_COMPONENT)
-    # TODO:待整包下线后删除
-    target_include_directories(stub_acl_op_executor PRIVATE
-        ${ASCEND_OPENSDK_DIR}/include/ascendcl/external/acl
-    )
-else()
-    target_include_directories(stub_acl_op_executor PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-        ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/acl
-    )
-endif()
+target_include_directories(stub_acl_op_executor PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+)
 
 target_compile_definitions(stub_acl_op_executor PRIVATE
     _FORTIFY_SOURCE=2
@@ -180,20 +133,12 @@ add_library(stub_acl_mdl SHARED
     ${CMAKE_CURRENT_BINARY_DIR}/mdl_stub.cpp
 )
 
-if(NOT BUILD_PKG_COMPONENT)
-    # TODO:待整包下线后删除
-    target_include_directories(stub_acl_mdl PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external
-        ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-    )
-else()
-    target_include_directories(stub_acl_mdl PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
-        ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
-        ${ASCEND_INSTALL_PATH}/include
-        ${ASCEND_INSTALL_PATH}/include/acl
-    )
-endif()
+target_include_directories(stub_acl_mdl PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external
+    ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+)
 
 target_include_directories(stub_acl_mdl PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../include/external

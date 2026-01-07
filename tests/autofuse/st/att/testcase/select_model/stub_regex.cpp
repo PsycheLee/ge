@@ -55,7 +55,7 @@ bool ExistOutput(const std::string& pattern) {
   return it != end;
 }
 
-uint64_t ObtainOutput(const std::string& pattern) {
+uint64_t ObtainOutput(const std::string &pattern) {
   std::ifstream file("./info.log");
   std::string str;
   std::string line;

@@ -26,22 +26,16 @@ enum class TilingImplType {
     HIGH_PERF,
     MAX,
     AXES_REORDER,
-    GOLDEN,
     UNKNOWN,
 };
 
 struct TilingCodeGenConfig {
     TilingImplType type;
-    SocVersion soc_version{SocVersion::ASCEND910B2};
     std::string path;
     std::string op_name;
     std::string tiling_data_type_name{"TilingData"};
     bool gen_extra_infos{false};
     bool gen_tiling_data{true};
-    bool with_tiling_ctx{false};
-    bool open_dt{false};
-    bool training_phase{false};
-    bool debug_mode{false};
     bool high_precision{true};
     double ub_ratio{0.5};
     bool enable_small_shape_strategy{false};
@@ -60,7 +54,6 @@ struct TilingCodeGenConfig {
     ge::ForceTilingCaseResult force_tiling_case;
     int64_t force_schedule_result{-1L};
     std::string force_template_op_name;
-    TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};
     std::string Debug() const {
       std::stringstream ss;
       ss << "TilingCodeGenConfig[type(" << static_cast<int32_t>(type) << ")"
@@ -68,10 +61,6 @@ struct TilingCodeGenConfig {
          << ", tiling_data_type_name(" << tiling_data_type_name << ")"
          << ", gen_extra_infos(" << gen_extra_infos << ")"
          << ", gen_tiling_data(" << gen_tiling_data << ")"
-         << ", with_tiling_ctx(" << with_tiling_ctx << ")"
-         << ", open_dt(" << open_dt << ")"
-         << ", training_phase(" << training_phase << ")"
-         << ", debug_mode(" << debug_mode << ")"
          << ", high_precision(" << high_precision << ")"
          << ", ub_ratio(" << ub_ratio << ")"
          << ", enable_small_shape_strategy(" << enable_small_shape_strategy << ")"

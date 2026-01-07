@@ -20,6 +20,11 @@ class Tensor {
     return *this;
   }
 
+  Tensor &SetInputSymbolShape(const std::vector<const char *> &dims) {
+    EsSetInputSymbolShape(tensor_, dims.data(), static_cast<int64_t>(dims.size()));
+    return *this;
+  }
+
   Tensor operator+(const Tensor &other) const {
     return EsAdd(tensor_, other.tensor_);
   }

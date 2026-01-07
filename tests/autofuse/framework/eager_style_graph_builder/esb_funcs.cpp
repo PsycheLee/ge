@@ -153,6 +153,13 @@ int EsSetSymbolShape(EsbTensor *tensor, const char *const *shape, int64_t dim_nu
   }
   return static_cast<int>(tensor->SetSymbolShape(shape, dim_num));
 }
+int EsSetInputSymbolShape(EsbTensor *tensor, const char *const *shape, int64_t dim_num) {
+  GE_ASSERT_NOTNULL(tensor);
+  if (shape == nullptr) {
+    GE_ASSERT_TRUE(dim_num == 0, "When shape is nullptr, dim_num should be 0(means a scalar).");
+  }
+  return static_cast<int>(tensor->SetInputSymbolShape(shape, dim_num));
+}
 #ifdef __cplusplus
 }
 #endif

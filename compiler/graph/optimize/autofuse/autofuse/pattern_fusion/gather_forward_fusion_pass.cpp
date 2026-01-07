@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -42,6 +42,15 @@ ge::SymbolicDescAttr* GetNodeMutableOutputAttr(const NodePtr &node) {
   return node_output_attr;
 }
 
+ge::SymbolicDescAttr* GetNodeMutableInputAttr(const NodePtr &node) {
+  auto node_op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(node_op_desc);
+  auto node_input_desc = node_op_desc->MutableInputDesc(0);
+  GE_ASSERT_NOTNULL(node_input_desc);
+  auto node_input_attr = node_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+  return node_input_attr;
+}
+
 gert::SymbolShape GetNodeSymbolShape(const NodePtr &node) {
   auto node_mutable_output_attr = GetNodeMutableOutputAttr(node);
   auto node_origin_symbolic_shape = node_mutable_output_attr->symbolic_tensor.GetOriginSymbolShape();
@@ -51,7 +60,24 @@ gert::SymbolShape GetNodeSymbolShape(const NodePtr &node) {
 Status SetNodeSymbolShape(const NodePtr &node, gert::SymbolShape &gather_symbolic_shape) {
   auto node_mutable_output_attr = GetNodeMutableOutputAttr(node);
   node_mutable_output_attr->symbolic_tensor.MutableOriginSymbolShape() = gather_symbolic_shape;
+  auto node_mutable_input_attr = GetNodeMutableInputAttr(node);
+  node_mutable_input_attr->symbolic_tensor.MutableOriginSymbolShape() = gather_symbolic_shape;
   return SUCCESS;
+}
+
+bool CheckShape(const NodePtr &node) {
+  auto node_mutable_output_attr = GetNodeMutableOutputAttr(node);
+  auto node_mutable_input_attr = GetNodeMutableInputAttr(node);
+  if (node_mutable_output_attr == nullptr || node_mutable_input_attr == nullptr) {
+    GELOGD("now ele node %s's input or output symbolic shape is null", node->GetType().c_str());
+    return false;
+  }
+  auto node_mutable_output_symbolic_shape = node_mutable_output_attr->symbolic_tensor.MutableOriginSymbolShape() ;
+  auto node_mutable_input_symbolic_shape = node_mutable_input_attr->symbolic_tensor.MutableOriginSymbolShape() ;
+  if (node_mutable_input_symbolic_shape != node_mutable_output_symbolic_shape) {
+    return false;
+  }
+  return true;
 }
 
 bool NodeForwardFusionJudge(const NodePtr &node) {
@@ -60,11 +86,11 @@ bool NodeForwardFusionJudge(const NodePtr &node) {
     return false;
   }
   if (node->GetInNodesSize() != 1 || node->GetOutNodesSize() != 1) {
-    GELOGD("now node's input node's num is %u, output node's num is %u", node->GetType().c_str());
+    GELOGD("now node's input node's num is %lu, output node's num is %u", node->GetInNodesSize(), node->GetOutNodesSize());
     return false;
   }
-  if (node->GetType() == "Squeeze" || node->GetType() == "SqueezeV2" || node->GetType() == "SqueezeV3" || node->GetType() == "Unsqueeze" || node->GetType() == "UnsqueezeV2" || node->GetType() == "UnsqueezeV3") {
-    GELOGD("now node's type is %s, which belongs to squeeze or unsqueeze and is not suitable for forward use with gather", node->GetType().c_str());
+  if (!CheckShape(node)) {
+    GELOGD("now node %s's input shape and output shape do not match exactly or once input or output symbolic shape is null", node->GetType().c_str());
     return false;
   }
   std::set<ge::DataType> gather_param_support_dtype = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_UINT16, DT_UINT32, DT_BF16};

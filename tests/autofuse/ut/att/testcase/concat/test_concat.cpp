@@ -693,7 +693,6 @@ TEST_F(TestGenConcat, case_axes_reorder)
   options["gen_extra_info"] = "1";
   options["duration_level"] = "1";
   options["solver_type"] = "AxesReorder";
-  options["open_dt"] = "1";
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
 }
 
