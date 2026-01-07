@@ -910,7 +910,9 @@ std::vector<OutDataAnchorPtr> MemLayoutConflictUtil::GetAllRealInPeer(const Node
 bool MemLayoutConflictUtil::AllRealInputsAreTheSameOutAnchor(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
   const auto real_peer_out_anchors = MemLayoutConflictUtil::GetAllRealInPeer(node);
-  GE_ASSERT_TRUE(!real_peer_out_anchors.empty());
+  if (real_peer_out_anchors.empty()) {
+    return false;
+  }
   OutDataAnchor *first_anchor = nullptr;
   bool only_one_out_anchor = true;
   for (const auto &real_peer_out_anchor : real_peer_out_anchors) {

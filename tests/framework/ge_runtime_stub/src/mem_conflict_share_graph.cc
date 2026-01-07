@@ -920,7 +920,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInConnectNoPaddingContinuousInpu
 /*
  *     data
  *      |
- *   phonysplit (输出引用输入，且NoPadding连续输出内存)
+ *   phony_split (输出引用输入，且NoPadding连续输出内存)
  *     /  \
  *    a    b
  */
