@@ -224,6 +224,7 @@ target_link_libraries(ge_common
         error_manager
         unified_dlog
         platform
+        metadef_graph
         -Wl,--as-needed
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
