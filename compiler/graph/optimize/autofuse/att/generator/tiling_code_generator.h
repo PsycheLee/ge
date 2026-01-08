@@ -22,7 +22,6 @@
 #include "generator_config.h"
 #include "high_perf_tiling_code_gen_impl.h"
 #include "axes_reorder_tiling_code_gen_impl.h"
-#include "golden_tiling_code_gen_impl.h"
 
 namespace att {
 struct GenTilingParams {

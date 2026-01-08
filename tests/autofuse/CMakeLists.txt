@@ -202,6 +202,7 @@ SET(ENABLE_SYMENGINE "on")
 set(ATT_DIR ${CODE_ROOT_DIR}/att)
 
 file(GLOB SOURCES
+    ${ATT_DIR}/generator/*.cpp
     ${ATT_DIR}/generator/preprocess/*.cpp
     ${ATT_DIR}/generator/solver_pass/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/*.cpp
@@ -211,11 +212,9 @@ file(GLOB SOURCES
     ${ATT_DIR}/generator/solver_pass_gen/l0_solver/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/l2_solver/*.cpp
     ${ATT_DIR}/generator/extra_info_gen/*.cpp
-    ${ATT_DIR}/generator/decision_tree/cache_gen/*.cpp
     ${ATT_DIR}/generator/generator_utils/*.cpp
     ${ATT_DIR}/generator/tiling_data_gen/*.cpp
     ${ATT_DIR}/generator/tiling_option_generator/*.cpp
-    ${ATT_DIR}/generator/decision_tree/*.cpp
     ${ATT_DIR}/util/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${ATT_DIR}/gen_model_info/api_perf_register/v1/*.cpp
@@ -232,18 +231,12 @@ file(GLOB SOURCES
     ${ATT_DIR}/gen_model_info/api_tiling_gen/api/*.cpp
     ${ATT_DIR}/gen_model_info/sketch_gen/*.cpp
     ${ATT_DIR}/gen_tiling_impl.cpp
-    ${ATT_DIR}/dtree/*.cpp
     ${CODEGEN_COMMON_SRCS}
     )
 
 
 add_library(att SHARED
-        ${ATT_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
-        ${ATT_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
-        ${ATT_DIR}/generator/golden_tiling_code_gen_impl.cpp
-        ${ATT_DIR}/generator/tiling_code_gen_impl.cpp
-        ${ATT_DIR}/generator/tiling_code_generator.cpp
-        ${SOURCES}
+    ${SOURCES}
 )
 
 add_dependencies(att ascir_builtin_ops_header)

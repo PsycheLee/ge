@@ -31,7 +31,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId(), model_info.sub_case_tag},
-                                        config_.tiling_data_type_name, false, false);
+                                        config_.tiling_data_type_name);
   solver_pass_manager.SetUBThreshold(config_.ub_threshold);
   solver_pass_manager.SetReservedUbSize(model_info.reserved_ub_size);
   solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
@@ -47,7 +47,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
 ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId(), model_info.sub_case_tag},
-                                        config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
+                                        config_.tiling_data_type_name);
   solver_pass_manager.SetUBThreshold(config_.ub_threshold);
   solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
   solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff);
@@ -60,17 +60,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetInputOutputCall(GenLaunchLikeInputOutputDef(false));
   solver_pass_manager.SetIsUniGroup(is_uniq_group_);
   solver_pass_manager.SetTilingDataSubGroupItemName(model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data");
-  const auto codes = solver_pass_manager.GenAxesReorderFunc(arrange_code_);
-  tiling_func_.AddLine(codes.first);
-  tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
-  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenInputSummary(model_info), "Generate input summary failed.");
-  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed.");
-  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenHardwareJudge(model_info), "Generate hardware judge failed.");
-  tiling_func_.AddLine(codes.second);
-  tiling_func_.AddLine("    return true;");
-  tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("");
-  return ge::SUCCESS;
+  return GenDoTilingCommon(model_info, solver_pass_manager.GenAxesReorderFunc(arrange_code_));
 }
 
 ge::Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {

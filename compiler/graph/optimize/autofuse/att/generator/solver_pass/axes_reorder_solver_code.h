@@ -1215,7 +1215,9 @@ inline std::string GenWorkloadBalance() {
   var->SetValue(result);
   (void)CalUsedCoreNum(tmp_corenum);
   double fine_diff = static_cast<double>(used_corenum) - tmp_corenum;
-  OP_LOGD(OP_NAME, "Balance work flag = %d, Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.", fabs(initial_diff - fine_diff) < EPS, initial_diff, fine_diff, initial_diff < EPS ? (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
+  OP_LOGD(OP_NAME, "Balance work flag = %d, Initial Diff is : %lf, Fine Diff is: %lf, Opt Ratio is: %lf, input: %s.",
+          fabs(initial_diff - fine_diff) >= EPS, initial_diff, fine_diff, initial_diff < EPS ?
+          (initial_diff - fine_diff): ((initial_diff - fine_diff) / initial_diff), input_.DebugString().c_str());
   return true;
 }
 )";
@@ -1296,7 +1298,7 @@ bool AxesReorderSolver::BinaryFindUpperBoundSatisfiedUBLimit(TilingVariable *var
                                                              int64_t &result) {
   OP_LOGD(OP_NAME, "Begin to search ub limit bound, upper_bound:%ld, lower_bound:%ld", var->value, lower_bound);
   int64_t upper_bound = var->value;
-  if (lower_bound >= upper_bound) {
+  if (lower_bound > upper_bound) {
     OP_LOGW(OP_NAME, "lower_bound >= upper_bound, return false, upper_bound:%ld, lower_bound:%ld", upper_bound,
             lower_bound);
     return false;
@@ -1336,7 +1338,7 @@ bool AxesReorderSolver::BinaryFindLowerBoundSatisfiedUBThresholdCond(TilingVaria
   OP_LOGD(OP_NAME, "Begin to search ub threshold limit bound, upper_bound:%ld, lower_bound:%ld, id:%u",
           var->value, lower_bound, idx);
   int64_t upper_bound = var->value;
-  if (upper_bound <= lower_bound) {
+  if (upper_bound < lower_bound) {
     OP_LOGW(OP_NAME, "upper_bound <= lower_bound, return false, upper_bound:%ld, lower_bound:%ld, id:%u",
             upper_bound, lower_bound, idx);
     return false;

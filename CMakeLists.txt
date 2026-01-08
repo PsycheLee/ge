@@ -350,7 +350,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT OR ENABLE_LLT_PKG)
                     ut_jit_execution
                     ut_eager_style_builder
                     graphtuner_executor
-                    ut_sc_check)
+                    ut_sc_check
+                    ge_manual_test)
         endif ()
 
         if (ENABLE_RT2_UT)

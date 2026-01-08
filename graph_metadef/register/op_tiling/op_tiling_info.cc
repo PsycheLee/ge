@@ -9,7 +9,7 @@
 
 #include "register/op_tiling_info.h"
 #include <securec.h>
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "graph/def_types.h"
 
 namespace optiling {

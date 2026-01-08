@@ -292,18 +292,11 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
       ArgListReorder arg_list_reorder(tuning_space);
       GE_ASSERT_SUCCESS(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), "Sort arg list failed.");
     }
-    const auto iter1 = options.find(kTilingScenarioType);
-    const auto iter2 = options.find(kGenExtraInfo);
-    const auto iter3 = options.find(kTilingDataTypeName);
-    const bool is_att_tools = (iter1 != options.cend()) && (iter1->second == kAttToolsScenario);
-    const bool is_gen_extra_info = (iter2 != options.cend()) && (iter2->second == kIsTrue);
-    const std::string tiling_data_type = (iter3 != options.cend()) ? iter3->second : "";
-    if (is_gen_extra_info || (!is_att_tools)) {
-      TilingScenarioType type = is_att_tools ? TilingScenarioType::ATT_TOOLS : TilingScenarioType::CANN_AUTOFUSED;
-      ApiTilingParams params{graph, tiling_data_type, type};
-      GE_ASSERT_SUCCESS(GetApiTilingInfo(model_info.tiling_case_id, params, model_info.node_name_to_api_code),
-                        "Generate api tiling info failed.");
-    }
+    const auto iter = options.find(kTilingDataTypeName);
+    const std::string tiling_data_type = (iter != options.cend()) ? iter->second : "";
+    ApiTilingParams params{graph, tiling_data_type};
+    GE_ASSERT_SUCCESS(GetApiTilingInfo(model_info.tiling_case_id, params, model_info.node_name_to_api_code),
+                      "Generate api tiling info failed.");
     // 获取所有的原始size_var
     ProcessGraphOriginalSizeVar(graph, model_info);
     ProcessTilingR(model_info_list, model_info, tiling_R_arg_list);

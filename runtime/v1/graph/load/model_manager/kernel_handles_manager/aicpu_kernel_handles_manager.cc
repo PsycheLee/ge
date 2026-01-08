@@ -51,13 +51,9 @@ graphStatus GenerateJsonFile(const KernelRegisterInfo &register_info, std::strin
   return SUCCESS;
 }
 }
-graphStatus AicpuKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &register_info,
+rtBinHandle AicpuKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &register_info,
     const std::string &bin_name) {
   GE_ASSERT_TRUE(!bin_name.empty(), "Bin handle name is empty.");
-  if (IsKernelHandleRegistered(bin_name)) {
-    GELOGI("Aicpu kernel has been registered, kernel bin_name: %s", bin_name.c_str());
-    return SUCCESS;
-  }
   std::string json_path;
   GE_ASSERT_SUCCESS(GenerateJsonFile(register_info, json_path));
   GE_MAKE_GUARD(json_guard, [&json_path]() {
@@ -76,7 +72,7 @@ graphStatus AicpuKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &
 
   StoredKernelHandle(bin_handle, bin_name);
   GELOGI("Aicpu kernel register success, kernel bin_name: %s", bin_name.c_str());
-  return SUCCESS;
+  return bin_handle;
 }
 
 std::string AicpuKernelHandlesManager::GenerateKey(const KernelRegisterInfo &register_info) {

@@ -58,7 +58,6 @@ AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
   return kAxisTypeMap.at(type);
 }
 
-// 当前所有形态的MemHardware转换关系是确定的，若未来需要按照形态区分，需要根据soc_version进行判断
 ge::Status GetPhyType(const ge::Position pos, ge::MemHardware &phy_type) {
   static const std::map<ge::Position, ge::MemHardware> kDefPosToPhy = {
       {ge::Position::kPositionGM, ge::MemHardware::kMemHardwareGM},

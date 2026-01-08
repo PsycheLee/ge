@@ -17,7 +17,7 @@
 #include "solver.h"
 
 namespace att {
-std::string GetSolverHead(SolverType type, bool open_dt) {
+std::string GetSolverHead(SolverType type) {
   if (type == SolverType::L0_TILE) {
     return L0_SOLVER_CODE_HEAD;
   }
@@ -25,9 +25,6 @@ std::string GetSolverHead(SolverType type, bool open_dt) {
     return L2_SOLVER_CODE_HEAD;
   }
   if (type == SolverType::SEARCH_TILE) {
-    if (open_dt) {
-      return GENERAL_SOLVER_CODE_DT; // 全是inline,放在头文件
-    }
     return GENERAL_SOLVER_CODE; // 全是inline,放在头文件
   }
   return "";

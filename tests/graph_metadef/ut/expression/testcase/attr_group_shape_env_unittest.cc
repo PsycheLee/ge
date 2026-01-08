@@ -402,5 +402,23 @@ TEST_F(AttributeGroupShapeEnvUt, Get_Deserialize_Guard_Has_New_Dfx_Info_When_Set
   EXPECT_EQ("node name:Add", assert_infos[0].dfx_info);
   SetCurShapeEnvContext(nullptr);
 }
+
+TEST_F(AttributeGroupShapeEnvUt, CheckReplacementCycleTest) {
+  ShapeEnvAttr shape_env;
+  SetCurShapeEnvContext(&shape_env);
+  Symbol s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(0, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  Symbol s2 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 1));
+
+  // 1 repalcement直接包含key
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(s0 + s1, s0), true);
+  EXPECT_EQ(shape_env.replacements_.size(), 2);
+  // 2 化简后replace包含key
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(s0, s2), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(s0 + s1, s2), true);
+  EXPECT_EQ(shape_env.replacements_.size(), 4);
+
+  SetCurShapeEnvContext(nullptr);
+}
 }
 }  // namespace ge

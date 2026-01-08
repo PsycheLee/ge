@@ -295,22 +295,6 @@ Status JsonParser::ParseHostInfoFromConfigFile(const std::string &file_path, Dep
   return SUCCESS;
 }
 
-Status JsonParser::ParseHostInfoFromResConfig(const char_t *res_config, DeployerConfig &deployer_config) {
-  GE_CHECK_NOTNULL(res_config);
-  // get json
-  nlohmann::json json_host;
-  try {
-    json_host = nlohmann::json::parse(res_config);
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid json resource config, exception:%s", e.what());
-    REPORT_PREDEFINED_ERR_MSG("E10032", std::vector<const char *>({"file_name", "reason"}),
-                              std::vector<const char *>({res_config, e.what()}));
-    return ACL_ERROR_GE_PARAM_INVALID;
-  }
-  GE_CHK_STATUS_RET_NOLOG(ParseHostInfo(json_host, deployer_config));
-  return SUCCESS;
-}
-
 Status JsonParser::ParseVerifyTool(const nlohmann::json &js, std::string &verify_tool) {
   GE_CHK_STATUS_RET_NOLOG(ParseOptionalInfo(js, "verifyTool", verify_tool));
   if (verify_tool.empty()) {

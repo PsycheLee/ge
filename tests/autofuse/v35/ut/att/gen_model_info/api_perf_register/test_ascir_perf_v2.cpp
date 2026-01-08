@@ -43,7 +43,7 @@ public:
  }
  void SetUp() override
  {
-   dlog_setlevel(GE, 0, 1);
+   dlog_setlevel(GE, 4, 1);
    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
  }
  void TearDown() override
@@ -253,13 +253,15 @@ TEST_F(UTestAscirPerfV2, TestNddmaApiForType) {
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].strides = {CreateExpr(7) * CreateExpr(34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size,
+                             ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = input_shapes[0].strides;
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].strides = {CreateExpr(7) * CreateExpr(34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size,
+                              ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = output_shapes[0].strides;
 
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
@@ -275,7 +277,88 @@ TEST_F(UTestAscirPerfV2, TestNddmaApiForType) {
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
-  EXPECT_EQ(Str(res.Replace(ret)), "((1904 * z0z1t_size * z6t_size / (((6.3899998664856 / (block_dim)) + 7.6100001335144))) + 418.978912353516)");
+  EXPECT_EQ(
+      Str(res.Replace(ret)),
+      "((1904 * z0z1t_size * z6t_size / (((6.3899998664856 / (block_dim)) + 7.6100001335144))) + 418.978912353516)");
+}
+
+TEST_F(UTestAscirPerfV2, TestNddmaApiSmallBlockLen) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  Expr z0z1t_size = CreateExpr("z0z1t_size");
+  Expr z6t_size = CreateExpr("z6t_size");
+
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  input_shapes[0].strides = {CreateExpr(7) * CreateExpr(34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size,
+                             ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = {CreateExpr(34 * 32 * 7), CreateExpr(34 * 32), CreateExpr(32),
+                                ge::sym::kSymbolOne};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  output_shapes[0].strides = {CreateExpr(7) * CreateExpr(34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size,
+                              ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = {CreateExpr(34 * 32 * 7), CreateExpr(34 * 32), CreateExpr(32),
+                                 ge::sym::kSymbolOne};
+
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
+  ASSERT_NE(nddma, nullptr);
+  auto perf = nddma->GetPerfFunc();
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
+  // 存在外抛
+  auto tenary_ops = perf_res.tenary_ops;
+  auto ret = ConcursiveReplaceVars(tenary_ops);
+  const std::string kIsSmallBlockLen = "IsEqual(LogicAnd(ExpectLt(0, (32 - z6t_size)), ExpectLt(z6t_size, 16)), 0)";
+  const std::string kLastAxisLen = "TenaryOp(" + kIsSmallBlockLen + ", z6t_size, 16)";
+  EXPECT_EQ(Str(res.Replace(ret)),
+            "((1904 * " + kLastAxisLen +
+                " * z0z1t_size / (((6.3899998664856 / (block_dim)) + 7.6100001335144))) + 418.978912353516)");
+}
+
+TEST_F(UTestAscirPerfV2, TestNddmaApiGmStrideTranspose) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  Expr z0Tb_size = CreateExpr("z0Tb_size");
+  Expr z0t_size = CreateExpr("z0t_size");
+  Expr z1t_size = CreateExpr("z1t_size");
+  Expr z2z3_size = CreateExpr(2211);
+
+  // 输入为Data
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {};
+  input_shapes[0].repeats = {};
+  input_shapes[0].strides = {};
+  input_shapes[0].gm_strides = {};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {z1t_size, z0t_size, CreateExpr(2211)};
+  output_shapes[0].repeats = {z1t_size, z0t_size, CreateExpr(2211)};
+  output_shapes[0].strides = {CreateExpr(2240) * z0t_size, CreateExpr(2240), ge::sym::kSymbolOne};
+  // GM->UB侧存在转置，需要考虑特殊处理
+  output_shapes[0].gm_strides = {CreateExpr(2211), CreateExpr(1134243), ge::sym::kSymbolOne};
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
+  ASSERT_NE(nddma, nullptr);
+  auto perf = nddma->GetPerfFunc();
+  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
+  // 存在外抛
+  auto tenary_ops = perf_res.tenary_ops;
+  auto ret = ConcursiveReplaceVars(tenary_ops);
+  EXPECT_EQ(Str(res.Replace(ret)),
+            "((17688 * z0t_size * z1t_size / (((6.3899998664856 / (block_dim)) + 7.6100001335144))) + 418.978912353516)");
 }
 
 TEST_F(UTestAscirPerfV2, TestMicroApiPerfTableSize) {

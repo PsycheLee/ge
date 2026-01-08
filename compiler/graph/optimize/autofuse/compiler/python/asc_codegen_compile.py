@@ -40,6 +40,8 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source = f"################ {kernel_name}.so ################\n"
 
     machine = platform.machine()
+    source += "cmake_minimum_required(VERSION 3.16.0)\n"
+    source += "project(asc_codegen)\n"
     source += f"set(CMAKE_CXX_STANDARD 17)\n"
     source += f"link_directories({ASCEND_PATH}/{machine}-linux/lib64/\n"
     source += f")\n\n"
@@ -95,7 +97,7 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile,
     cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
     if cmake_ret.returncode != 0:
         os.chdir(ori_directory)
-        CommonUtility.print_compile_log("", f"camke fail: {cmake_ret.stderr}", AscendCLogLevel.LOG_ERROR)
+        CommonUtility.print_compile_log("", f"cmake fail: {cmake_ret.stderr}", AscendCLogLevel.LOG_ERROR)
         error_msg = f"execute cmake failed with return code {cmake_ret.returncode}\n"
         error_msg += f"Standard Output:\n{cmake_ret.stdout}\n"
         error_msg += f"Standard Error:\n{cmake_ret.stderr}\n"
@@ -1210,9 +1212,11 @@ def asc_codegen_compile(*args, **kwargs):
             CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
             asc_codegen_compile_with_tmpdir(*args, temp_dir=temp_dir, **kwargs)
     else:
+        os.environ['ASCEND_OP_COMPILE_SAVE_KERNEL_META'] = '1'
         temp_dir = tempfile.mkdtemp(prefix=kernel_name, dir=kernel_meta_dir)
         msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
         CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
         asc_codegen_compile_with_tmpdir(*args, temp_dir=temp_dir, **kwargs)
+        os.environ.pop('ASCEND_OP_COMPILE_SAVE_KERNEL_META')
 
     CommonUtility.print_compile_log("", "asc_codegen_compile finish", AscendCLogLevel.LOG_INFO)

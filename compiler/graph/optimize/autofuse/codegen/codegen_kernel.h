@@ -308,7 +308,8 @@ class TPipe : public Variable {
   std::string TensorSizeCalc() const;
   std::string TensorActualSizeCalc(const ascir::TensorId id) const;
   Status MergeScopeSizeCalc(std::string &result) const;
-  Status LocalTBufAlloc(std::string &result) const;
+  Status LocalTBufAlloc(const TBuf &buf, std::string &result) const;
+  Status LocalTBufAllocLoopTwice(std::string &result) const;
   std::string AllocTmpBuf(const TBuf &buf) const;
   std::string GenDuplicateBufAlloc(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   Status LocalTQueAlloc(std::string &result) const;

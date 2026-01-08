@@ -1051,7 +1051,7 @@ TEST_F(ShapeInferenceUT, CallInferV2Func_NoCustomInferdtype_NotSupportSymbolicIn
 }
 
 TEST_F(ShapeInferenceUT, CallInferV2Func_NoInferShape_failed) {
-  auto op = OperatorFactory::CreateOperator("test1", "FixIOOp_OutputIsFix");
+  auto op = OperatorFactory::CreateOperator("test1", "AddUt");
   auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
 
   ASSERT_NE(op_desc, nullptr);

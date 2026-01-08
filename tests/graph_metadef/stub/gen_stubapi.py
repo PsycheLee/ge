@@ -222,6 +222,7 @@ RETURN_STATEMENTS = {
     'std::vector<std::pair<int64_t, int64_t>>': '    return {};',
     'OpsProtoManager* OpsProtoManager::': '    static OpsProtoManager instance;\n    return &instance;',
     'Operator': '    return Operator();',
+    'std::unique_ptr<BaseCustomOp>': 'return nullptr;',
     'std::map<size_t, std::pair<size_t, size_t>>': '    return {};',
     'GeTensor': '    return GeTensor();',
     'GeTensorPtr': '    return nullptr;',

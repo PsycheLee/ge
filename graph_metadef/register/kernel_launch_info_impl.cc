@@ -26,7 +26,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::LoadFromData(const gert::ExeResGen
   GE_ASSERT_NOTNULL(context);
   auto impl_ptr = ComGraphMakeUnique<KernelLaunchInfoImpl>();
   GE_ASSERT_NOTNULL(impl_ptr);
-  GE_ASSERT_TRUE(impl_ptr->task_def_.ParseFromArray(data.data(), static_cast<uint32_t>(data.size())));
+  GE_ASSERT_TRUE(impl_ptr->task_def_.ParseFromArray(data.data(), static_cast<int32_t>(data.size())));
   impl_ptr->context_ = const_cast<gert::ExeResGenerationContext *>(context);
   return impl_ptr;
 }
@@ -148,7 +148,7 @@ bool KernelLaunchInfoImpl::ProcessFusionSubTask(const KernelLaunchInfoImpl* sub_
     domi::FusionTaskDef* fusion_task_def) {
   auto* sub_task_info = fusion_task_def->add_fusion_sub_task_info();
 
-  auto task_type = static_cast<ModelTaskType>(sub_task->task_def_.type());
+  const auto task_type = static_cast<ModelTaskType>(sub_task->task_def_.type());
   if ((task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
       (task_type == ModelTaskType::MODEL_TASK_KERNEL)) {
     return ProcessAicoreFusionSubTask(sub_task, sub_task_info);
@@ -158,8 +158,6 @@ bool KernelLaunchInfoImpl::ProcessFusionSubTask(const KernelLaunchInfoImpl* sub_
     GELOGE(FAILED, "Unsupported task type in fusion sub task: %d", task_type);
     return false;
   }
-
-  return false;
 }
 
 bool KernelLaunchInfoImpl::ProcessCcuFusionSubTask(const KernelLaunchInfoImpl* sub_task,
@@ -206,7 +204,7 @@ void KernelLaunchInfoImpl::SetBlockDimForAicoreFusionSubTask(const KernelLaunchI
   auto* aicore_task_info = sub_task_info->mutable_task()->mutable_aicore_fusion_task_info();
   auto* config = aicore_task_info->mutable_config();
 
-  for (int j = 0; j < config->launch_attribute_size(); ++j) {
+  for (int32_t j = 0; j < config->launch_attribute_size(); ++j) {
     auto* attr = config->mutable_launch_attribute(j);
     if (attr->id() == domi::LaunchAttribute::BLOCKDIM) {
       attr->mutable_value()->set_block_dim(blockdim_value);

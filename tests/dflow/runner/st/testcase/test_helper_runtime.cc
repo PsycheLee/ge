@@ -3183,21 +3183,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("HELPER_RES_FILE_PATH");
 
-  // test invalid resource type
-  std::string res_config = "{\"host\":{\"resourceType\":123, \"ctrlPanel\":{\"mode\":\"address\"}},"
-                           "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
-  setenv("HELPER_RES_CONFIG", res_config.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
-
-  // test without host
-  res_config = "{\"hostxxx\":{\"ctrlPanel\":{\"mode\":\"address\"}},"
-               "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-               "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
-  setenv("HELPER_RES_CONFIG", res_config.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
-  unsetenv("HELPER_RES_CONFIG");
-
   real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";
   // has no local node
   std::string config_file = real_path + std::string("/numa_config_without_local_node.json");

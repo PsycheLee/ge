@@ -14,13 +14,9 @@
 #include "kernel_handle_utils.h"
 
 namespace ge {
-graphStatus AicoreKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &register_info,
+rtBinHandle AicoreKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &register_info,
     const std::string &bin_name) {
   GE_ASSERT_TRUE(!bin_name.empty(), "Bin handle name is empty.");
-  if (IsKernelHandleRegistered(bin_name)) {
-    GELOGI("Aicore kernel has been registered, kernel bin_name: %s", bin_name.c_str());
-    return SUCCESS;
-  }
   auto *aicore_register_info = std::get_if<AicoreRegisterInfo>(&register_info);
   GE_ASSERT_NOTNULL(aicore_register_info);
   const int32_t magic = aicore_register_info->magic;
@@ -39,7 +35,7 @@ graphStatus AicoreKernelHandlesManager::RegisterKernel(const KernelRegisterInfo 
 
   StoredKernelHandle(bin_handle, bin_name);
   GELOGI("Aicore kernel register success, kernel bin_name: %s", bin_name.c_str());
-  return SUCCESS;
+  return bin_handle;
 }
 
 std::string AicoreKernelHandlesManager::GenerateKey(const KernelRegisterInfo &register_info) {

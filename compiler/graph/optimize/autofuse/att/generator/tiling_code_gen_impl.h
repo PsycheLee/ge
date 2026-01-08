@@ -104,7 +104,7 @@ class TilingCodeGenImpl {
   void GenCacheInit();
   void GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names);
   ge::Status GenScheduleGroupDoTiling(std::string &check_cond, const std::string &hardware_param,
-                                      const std::string &schedule_result_prefix, const bool with_tiling_ctx);
+                                      const std::string &schedule_result_prefix);
   void GenGetScheduleResultTail(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
   void GenUpdateWorkspace(const size_t asc_graph_id, const size_t impl_graph_id);
   ge::Status GenGetScheduleResult(
@@ -117,9 +117,6 @@ class TilingCodeGenImpl {
                            const std::vector<std::string> &assign_max_block_num);
   void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
 
-  void ProcessGroupInfo(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
-                            const std::map<std::string, std::set<std::string>> &hardware_map,
-                            std::string &check_cond, std::string &cal_perf, std::vector<std::string> &block_num);
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
   void GenPGOUpdateTilingInfo(const size_t asc_graph_id, const size_t impl_graph_id);
@@ -147,14 +144,6 @@ class TilingCodeGenImpl {
   ge::Status GenGetTilingWithOption();
   ge::Status GenGetTilingWithCaseId(bool is_tail = false);
 
-  // 构造公用的check函数
-  ge::Status GenPublicCheck();
-  // 对tiling context作校验
-  ge::Status GenCheckInputVars();
-  // 由tiling context生成tiling data信息
-  ge::Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
-  // 生成输入判断合法性的逻辑
-  ge::Status GenCheckIsCapable(const ModelInfo &model_info);
   // 生成硬件信息的日志语句
   ge::Status GenHardwareSummary(const ModelInfo &model_info);
   // 生成硬件信息的判断语句
@@ -177,6 +166,7 @@ class TilingCodeGenImpl {
   // 生成由solver_pass_gen构造的求解器子类
   virtual ge::Status GenSolverTiling(const ModelInfo &model_info) = 0;
   // 调用求解器的函数
+  virtual ge::Status GenDoTilingCommon(const ModelInfo &model_info, const std::pair<std::string, std::string> &codes);
   virtual ge::Status GenDoTiling(const ModelInfo &model_info) = 0;
   // 获取tiling data拷贝
   virtual ge::Status GenGetTilingDataFromCopy();
@@ -290,22 +280,11 @@ class TilingCodeGenImpl {
   ge::Status GenGetTiling();
   ge::Status GenTilingImplBaseClass();
 
-  //  -----------------------以下函数生成固定的check函数------------------------
-  ge::Status UpdateAttInfo(std::map<uint32_t, std::string> &dtype_map);
-  ge::Status GenCheckNumFunc();
-  ge::Status GenCheckDtypeFunc();
-  ge::Status GenCheckFormatFunc();
-  ge::Status GenCheckShapeDimFunc();
-  ge::Status GenCheckAttr();
-  ge::Status GenCheckParams(const ModelInfo &model_info);
-  
   // 生成公共框架代码，不同类型的求解器可以自行构建基类及求解器信息
   ge::Status GenCommonFrameWork();
   // 生成公共框架结构体定义，不同类型求解均需要使用
   ge::Status GenCommonStruct();
   ge::Status GenUsedTilingOption();
-  // 由tilingcontext获取硬件参数
-  ge::Status GenGetPlatformInfo();
 
   // 生成性能评估函数
   ge::Status GenEvalFunc(const ModelInfo &model_info);
@@ -335,12 +314,8 @@ class TilingCodeGenImpl {
   void GenTilingHeadMultiGroup();
 
   // -----------------------生成固定的入口函数---------------------------
-  ge::Status GenGetTilingHeadImpl();
   ge::Status GenGetTilingImpl();
   ge::Status GenIsStaticShape();
-  ge::Status GenCtxGetTilingImpl();
-  ge::Status GenPostTilingImpl();
-  ge::Status GenParseInfo();
   ge::Status GenTilingFuncCallEntrance();
   ge::Status GenGeneralTiling(const ModelInfo &model_info);
   

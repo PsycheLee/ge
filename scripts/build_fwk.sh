@@ -488,7 +488,7 @@ fi
 
 echo "---------------- Parser llt finished ----------------"
 
-if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
+if [[ "X$ENABLE_GE_DT" = "Xon" ]] || [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
     cp -rf ${BUILD_PATH}/tests/ut/ge/ge_manual_test ${OUTPUT_PATH}
     if [[ ! -d ${OUTPUT_PATH}/plugin/nnengine/ge_config ]]; then
       mk_dir ${OUTPUT_PATH}/plugin/nnengine/ge_config
@@ -499,7 +499,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
     export ASAN_OPTIONS=detect_leaks=0
     export LD_PRELOAD=${USE_ASAN}
     echo "Begin to run tests WITHOUT leaks check"
-    RUN_TEST_CASE="${OUTPUT_PATH}/ge_manual_test --gtest_output=xml:${report_dir}/ut/ge_manual_test.xml" && ${RUN_TEST_CASE} &&
+    RUN_TEST_CASE="${OUTPUT_PATH}/ge_manual_test --gtest_output=xml:${report_dir}/ut/ge_manual_test.xml" && ${RUN_TEST_CASE}
     if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"

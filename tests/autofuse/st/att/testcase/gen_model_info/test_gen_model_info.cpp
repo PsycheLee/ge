@@ -141,28 +141,6 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   ret = std::system("./tiling_func_main_fa");
 }
 
-TEST_F(TestGenModelInfo, test_with_ctx)
-{
-  std::vector<ge::AscGraph> graphs;
-  std::string json_info;
-  std::string op_name = "FA";
-  std::vector<att::ModelInfo> model_info_list;
-  ge::AscGraph graph("graph");
-  FaBeforeAutoFuse(graph);
-  FaAfterSchedulerSplitBlockFirst(graph);
-  FaAfterQueBufAlloc(graph);
-  graphs.emplace_back(graph);
-  att::GenerateModelInfo(graphs, model_info_list);
-
-  TilingCodeGenConfig config;
-  config.path = "./";
-  config.type = TilingImplType::HIGH_PERF;
-  config.gen_extra_infos = true;
-  config.with_tiling_ctx= true;
-  TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
-}
-
 TEST_F(TestGenModelInfo, test_sketch_gen)
 {
   std::vector<ge::AscGraph> graphs;
@@ -534,7 +512,6 @@ TEST_F(TestGenModelInfo, OptionTest05)
   options.emplace(kDurationLevelName, "1");
   options.emplace(kGenTilingDataDef, "1");
   options.emplace(kGenConfigType, "AxesReorder");
-  options.emplace(kWithTilingContext, "0");
   std::string op_name = "FA";
   EXPECT_EQ(GenTilingImpl(op_name, graphs, options), true);
 

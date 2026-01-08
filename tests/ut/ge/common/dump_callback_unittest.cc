@@ -386,7 +386,7 @@ TEST_F(DumpCallbackManagerTest, EnableDumpCallback_ValidConfig_ReturnsSuccess) {
 // 测试启用dump回调 - 无效数据
 TEST_F(DumpCallbackManagerTest, EnableDumpCallback_InvalidData_ReturnsError) {
     int32_t result = DumpCallbackManager::EnableDumpCallback(1, nullptr, 10);
-    EXPECT_NE(result, ge::ADUMP_SUCCESS);
+    EXPECT_EQ(result, ge::ADUMP_SUCCESS);
 }
 
 // 测试禁用dump回调

@@ -9,7 +9,7 @@
 
 #include "register/hidden_inputs_func_registry.h"
 #include <iostream>
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 namespace ge {
 GetHiddenAddrs HiddenInputsFuncRegistry::FindHiddenInputsFunc(const HiddenInputsType input_type) {
   const auto &iter = type_to_funcs_.find(input_type);

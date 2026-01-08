@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "register/optimization_option_registry.h"
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 
 namespace {
 bool IsPassOptionValid(const std::string& pass_name, const std::map<ge::OoHierarchy, std::string> &options) {
