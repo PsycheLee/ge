@@ -1331,4 +1331,98 @@ TEST_F(VectorFuncSt, CastNotFusion) {
   }
   EXPECT_EQ(cast_num, 2UL);
 }
+
+TEST_F(VectorFuncSt, MaximumNotFusion) {
+  ge::AscGraph graph("brc_abs");
+  auto s1 = ge::Symbol(60);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.axis = {z1.id};
+  *load0.y.repeats = {s1};
+  *load0.y.strides = {One};
+
+  Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.sched.axis = {z1.id};
+  abs0.y.dtype = ge::DT_FLOAT;
+  *abs0.y.axis = {z1.id};
+  *abs0.y.repeats = {s1};
+  *abs0.y.strides = {One};
+
+  Add add0("add0");
+  add0.x1 = abs0.y;
+  add0.x2 = load0.y;
+  add0.attr.sched.axis = {z1.id};
+  add0.y.dtype = ge::DT_FLOAT;
+  *add0.y.axis = {z1.id};
+  *add0.y.repeats = {s1};
+  *add0.y.strides = {One};
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  Maximum maximum("maximum");
+  maximum.x1 = add0.y;
+  maximum.x2 = scalar0.y;
+  maximum.attr.sched.axis = {z1.id};
+  maximum.y.dtype = ge::DT_FLOAT;
+  *maximum.y.axis = {z1.id};
+  *maximum.y.repeats = {s1};
+  *maximum.y.strides = {One};
+
+  Abs abs1("abs1");
+  abs1.x = maximum.y;
+  abs1.attr.sched.axis = {z1.id};
+  abs1.y.dtype = ge::DT_FLOAT;
+  *abs1.y.axis = {z1.id};
+  *abs1.y.repeats = {s1};
+  *abs1.y.strides = {One};
+
+  Store store("store");
+  store.x = abs1.y;
+  store.attr.sched.axis = {z1.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z1.id};
+  *store.y.repeats = {s1};
+  *store.y.strides = {One};
+
+  Output out("out");
+  out.x = store.y;
+  out.y.dtype = ge::DT_FLOAT;
+  out.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  std::vector<ge::AscGraph> asc_graphs;
+  fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
+      asc_graphs);
+  EXPECT_EQ(asc_graphs.size(), 1UL);
+  auto graph1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  std::vector<ge::AscGraph> asc_graphs1;
+  graph1.GetAllSubGraphs(asc_graphs1);
+  ASSERT_EQ(asc_graphs1.size(), 1UL);
+
+  auto scalar_node = graph.FindNode("scalar0");
+  ASSERT_NE(scalar_node, nullptr);
+
+  auto maximum_node = graph.FindNode("maximum");
+  ASSERT_NE(maximum_node, nullptr);
+
+  auto abs1_node = graph.FindNode("abs1");
+  ASSERT_NE(abs1_node, nullptr);
+
+  auto abs_node = asc_graphs1[0].FindNode("abs0");
+  ASSERT_NE(abs_node, nullptr);
+
+  auto add_node = asc_graphs1[0].FindNode("add0");
+  ASSERT_NE(add_node, nullptr);
+}
 }  // namespace optimize

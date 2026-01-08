@@ -1050,6 +1050,60 @@ TEST_F(VfPartition, all_zero_axis_stride) {
   EXPECT_EQ(abs1_node->attr.sched.loop_axis, -1);
 }
 
+TEST_F(VfPartition, ScalarInputDisableVf) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs.y;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  ge::ascir_op::Maximum maximum("maximum");
+  maximum.x1 = abs1.y;
+  maximum.x2 = scalar0.y;
+  maximum.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store("store");
+  store.x = maximum.y;
+  store.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(10), ge::Symbol(2)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+
+  auto scalar_node = graph.FindNode("scalar0");
+  ASSERT_NE(scalar_node, nullptr);
+
+  auto maximum_node = graph.FindNode("maximum");
+  ASSERT_NE(maximum_node, nullptr);
+
+  auto abs_node = sub_graphs[0].FindNode("abs");
+  ASSERT_NE(abs_node, nullptr);
+
+  auto abs1_node = sub_graphs[0].FindNode("abs1");
+  ASSERT_NE(abs1_node, nullptr);
+}
+
 TEST_F(VfPartition, test_scalar_brc) {
   ge::AscGraph graph("brc_abs");
   ge::ascir_op::Data data0("data0", graph);
