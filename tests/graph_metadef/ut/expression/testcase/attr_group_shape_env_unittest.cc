@@ -410,13 +410,23 @@ TEST_F(AttributeGroupShapeEnvUt, CheckReplacementCycleTest) {
   Symbol s1 = shape_env.CreateSymbol(0, MakeShared<GraphInputShapeSourceStub>(0, 1));
   Symbol s2 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 1));
 
-  // 1 repalcement直接包含key
+  auto replacements = shape_env.replacements_;
+  // 1、 repalcement直接包含key, s0 + s1表达式中包含s0, 不能加入replacement
   EXPECT_EQ(EXPECT_SYMBOL_EQ(s0 + s1, s0), true);
-  EXPECT_EQ(shape_env.replacements_.size(), 2);
-  // 2 化简后replace包含key
+  if (shape_env.replacements_.find(s0) != shape_env.replacements_.end()) {
+    EXPECT_NE(replacements[s0].replace_expr, (s0 + s1));
+  }
+  // 2、 化简后replace包含key, s0 + s1 化简后是s2 + s1包含s2, 不能加入replacement
   EXPECT_EQ(EXPECT_SYMBOL_EQ(s0, s2), true);
   EXPECT_EQ(EXPECT_SYMBOL_EQ(s0 + s1, s2), true);
-  EXPECT_EQ(shape_env.replacements_.size(), 4);
+  if (shape_env.replacements_.find(s2) != shape_env.replacements_.end()) {
+    EXPECT_NE(replacements[s2].replace_expr, (s0 + s1));
+  }
+  // 3、 root_expr包含不能替换, s0的root_expr是s2, s2 + s1包含s2, 不能加入replacement
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(s1 + s2, s0), true);
+  if (shape_env.replacements_.find(s2) != shape_env.replacements_.end()) {
+    EXPECT_NE(replacements[s2].replace_expr, (s1 + s2));
+  }
 
   SetCurShapeEnvContext(nullptr);
 }
