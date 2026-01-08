@@ -94,6 +94,8 @@ SET(GRAPH_SOURCE_LIST
     "type/ascend_string.cc"
     "attr/attr_value.cc"
     "type/axis_type_info.cc"
+    "normal_graph/custom_op_factory.cc"
+    "normal_graph/custom_op_factory_impl.cc"
     "normal_graph/operator_factory.cc"
     "normal_graph/operator_factory_impl.cc"
     "normal_graph/graph.cc"
