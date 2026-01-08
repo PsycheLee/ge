@@ -20,6 +20,7 @@
 
 namespace gert {
 struct ShareGraph {
+  static ge::ComputeGraphPtr BuildCustomOpGraph();
   static ge::ComputeGraphPtr AicoreGraph();
   static ge::ComputeGraphPtr AicoreGraphTwoAdd();
   static ge::ComputeGraphPtr AtcNanoGraph();

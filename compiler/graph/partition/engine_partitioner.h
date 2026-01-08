@@ -115,7 +115,7 @@ class EnginePartitioner {
                                   ComputeGraphPtr &output_merged_compute_graph) const;
 
   // Run engine placer, assign engine, check support amd init all clusters
-  Status Initialize(const ComputeGraphPtr &compute_graph);
+  Status Initialize(const ComputeGraphPtr &compute_graph, Mode mode);
   Status InitializeInputClusters(const NodePtr &node, const ClusterPtr &cluster, size_t index);
 
   /// add pld and end nodes between two sub-graphs for the specific anchors
