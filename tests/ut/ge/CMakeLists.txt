@@ -1171,6 +1171,7 @@ set(MULTI_PARTS_TEST_FILES
     "common/platform_info_util_unittest.cc"
     "common/dnnengines_unittest.cc"
     "common/engine_manage_unittest.cc"
+    "graph_ir/ge_custom_op_factory_unittest.cc"
     "graph_ir/ge_operator_factory_unittest.cc"
     "graph_ir/ge_ir_build_unittest.cc"
     "graph/transop_util_unittest.cc"
