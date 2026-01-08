@@ -278,3 +278,77 @@ GraphUniqPtr Replacement(const GNode &matched_node) override {
     ...
 } 	
 ```
+
+## FAQ
+- 在验证过程中，若出现如下日志：
+```
+  Replace [match_result] to [YourReplacement] success
+```
+则认为自定义pass已成功执行。同时也可以通过dump图来进一步确认，[Dump设置](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/83RC1alpha003/maintenref/envvar/envref_07_0012.html)。
+
+- 否则，认为pass没有如期执行。此时首先查看日志是否有如下打印：
+     ```
+     Define pattern for YourPassName
+     Define MeetRequirements for YourPassName
+     Define replacement for YourPassName
+     ```
+### pattern匹配失败
+- 若日志中仅打印了 `Define pattern for YourPassName`，说明已进入`pattern`定义函数，此时首先检查`Patterns()`
+  的实现是否存在问题。
+- 若`pattern`已成功定义，但无法在目标图中找到与其匹配的子图，则需进一步定位，方法如下：
+#### 比较dump图
+可以分别dump目标图以及想要匹配的`pattern`，比较两个图的差异来寻找原因。dump图可以调用如下接口：
+```c++
+    graph->DumpToFile(Graph::DumpFormat::kOnnx/kReadable/kTxt/kReadable, "PatternName");
+```
+`pattern`与想要匹配的子图存在以下几种常见的不一致情况：
+1. 节点不一致
+```
+    |o>-----------------------------------
+    |o>  a  b  c              a  b  c
+    |o>   \ | /                \ | /   
+    |o>   Conv2D   b         Conv2DV2  b
+    |o>      \    /              \    / 
+    |o>       Add                 Add
+    |o>-----------------------------------
+```
+2. 节点的输入不匹配
+```
+    |o>-----------------------------------
+    |o>  a    b              a  b  
+    |o>   \ /                \ /   
+    |o>   Add  c         c   Add
+    |o>    \  /          \    / 
+    |o>    Add             Add
+    |o>-----------------------------------
+```
+3. 节点的连接方式不一致
+```
+    |o>-----------------------------------
+    |o>  a   b            a   b    c
+    |o>   \ /              \ /     |
+    |o>   Add  c           Add   TransData
+    |o>    \  /              \    / 
+    |o>    Add                Add
+    |o>-----------------------------------
+```
+#### 查看日志
+若通过dump图无法定位问题，可以进一步查看日志，日志中打印了每一个pattern的匹配过程，可以通过搜索`[MATCH][NODE]`或
+`[MATCH][MISS]`等关键字快速查找相关日志。
+
+### replacement替换失败
+1. 若日志中仅打印了：
+```
+     Define pattern for YourPassName
+     Define MeetRequirements for YourPassName
+```
+说明`pattern`已定义且在目标图中找到了与其匹配的子图。但在`MeetRequirements`中对匹配结果进一步筛选时被拦截。此时需要在`MeetRequirements`
+的合适位置添加日志，通过查看日志找到拦截位置，再做相应修改。
+2. 若日志中打印了：
+```
+     Define pattern for YourPassName
+     Define MeetRequirements for YourPassName
+     Define replacement for YourPassName
+```
+说明`pattern`已找到匹配的`match_result`，且`MeetRequirements`返回值为`true`。如果此时pass仍未成功执行，
+则需要定位你的`Replacement()`函数中对替换结构的定义是否正确。
