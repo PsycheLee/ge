@@ -21,6 +21,7 @@ target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external>
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/base>
     $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph>
+    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph/runtime>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
     $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc>

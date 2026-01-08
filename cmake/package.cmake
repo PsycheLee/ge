@@ -293,6 +293,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/ops/acl_cblas.h
         DESTINATION ${BUILD_COMPONENT}/include/acl/ops
     )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/runtime/eager_op_execution_context.h
+            DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime
+    )
     set(EXTERNAL_GRAPH_FILES
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/ct_infer_shape_range_context.h
@@ -307,7 +310,8 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/custom_op.h
     )
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
