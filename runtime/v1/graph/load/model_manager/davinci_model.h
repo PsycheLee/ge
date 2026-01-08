@@ -688,7 +688,7 @@ class DavinciModel {
   bool IsDumpLayerOpModelEnable() const {
     return GetDumpProperties().IsDumpLayerOpModelEnable();
   }
-  KernelHandlesManagerPtr GetKernelHandlesManager(KernelHandleType kernel_type) {
+  KernelHandlesManagerPtr GetKernelHandlesManager(KernelHandleType kernel_type) const {
     return model_kernel_handles_manager_.GetKernelHandle(kernel_type);
   }
   bool ModelNeedDump() const;
@@ -1389,7 +1389,6 @@ class DavinciModel {
   void InitExceptionDumpInfo(const OpDescPtr &op_desc, uintptr_t args, size_t arg_size,
                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
                              ExtraOpInfo &extra_dump_info) const;
-
   uint32_t GetGraphId() const;
   std::string GetWeightsMemId() const;
   Status ParseHostInputIndexOption(const size_t input_num);

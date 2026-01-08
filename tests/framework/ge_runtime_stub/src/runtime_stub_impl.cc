@@ -492,6 +492,22 @@ rtError_t RuntimeStubImpl::rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, 
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStubImpl::rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                                      rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve)
+{
+  const std::lock_guard<std::mutex> lk(mtx_);
+  all_launch_args_.emplace_back(funcHandle, blockDim, stm, cfg, args, argsSize,
+                                reserve, std::move(last_tag_));
+  cpu_launch_args_["cpu_new_args_launch_with_place_holder"].emplace_back(&all_launch_args_.back());
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stm));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStubImpl::rtsBinaryLoadFromData(const void * const data, const uint64_t length,
                                                  const rtLoadBinaryConfig_t * const optionalCfg, rtBinHandle *handle)
 {

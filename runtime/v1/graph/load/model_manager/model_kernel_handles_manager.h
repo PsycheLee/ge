@@ -29,7 +29,7 @@ class ModelKernelHandlesManager {
  public:
  ModelKernelHandlesManager() = default;
   ~ModelKernelHandlesManager() = default;
-  KernelHandlesManagerPtr GetKernelHandle(KernelHandleType kernel_type);
+  KernelHandlesManagerPtr GetKernelHandle(KernelHandleType kernel_type) const;
   graphStatus ClearAllHandle();
  private:
   std::unordered_map<KernelHandleType, KernelHandlesManagerPtr> kernel_handles_{
