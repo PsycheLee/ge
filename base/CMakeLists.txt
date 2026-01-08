@@ -177,6 +177,7 @@ add_library(ge_common SHARED
 
 add_dependencies(ge_common
     graphengine_protos
+    graph
 )
 
 target_compile_definitions(ge_common PRIVATE
