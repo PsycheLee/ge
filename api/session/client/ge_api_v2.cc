@@ -138,6 +138,22 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
   GE_DISMISS_GUARD(create_failed);
   GELOGT(TRACE_STOP, "GeSession construct finished, session id is %lu", session_id);
 }
+
+Status CheckRunGraphMode(const InnerGeSessionPtr &inner_session, uint32_t graph_id, const RunGraphMode &expect_mode) {
+  RunGraphMode cur_mode = RunGraphMode::kRunGraphModeEnd;
+  GE_ASSERT_SUCCESS(inner_session->GetRunGraphMode(graph_id, cur_mode),
+    "get run graph mode failed. graph_id: %u", graph_id);
+  if ((cur_mode != RunGraphMode::kRunGraphModeEnd) && (cur_mode != expect_mode)) {
+    GELOGE(UNSUPPORTED, "Failed to execute %s for graph[%u] because %s was already called."
+        " These execution methods are mutually exclusive and cannot be mixed.",
+        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
+    REPORT_INNER_ERR_MSG("E19999", "Failed to execute %s for graph[%u] because %s was already called."
+        " These execution methods are mutually exclusive and cannot be mixed.",
+        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
+    return UNSUPPORTED;
+  }
+  return SUCCESS;
+}
 }  // namespace
 
 static Status CheckOptionsValid(const std::map<std::string, std::string> &options) {
@@ -627,16 +643,23 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "GeSession construction incomplete (null impl pointer)");
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(GetSessionId());
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", GetSessionId());
-
+  auto ret = CheckRunGraphMode(inner_session, graph_id, RunGraphMode::kRunGraph);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret, "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
+                         GetSessionId(), graph_id);
   if (!inner_session->GetLoadFlag(graph_id)) {
     GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
-    GE_ASSERT_SUCCESS(LoadGraph(graph_id, {}, nullptr));
+    ret = LoadGraph(graph_id, {}, nullptr);
+    GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret, "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
+                           GetSessionId(), graph_id);
     GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
   }
   GELOGI("GeSession RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu", GetSessionId(),
          graph_id, inputs.size(), outputs.size());
   outputs.clear();
-  Status ret = inner_session->RunGraph(graph_id, inputs, outputs);
+  ret = inner_session->RunGraph(graph_id, inputs, outputs);
+  const auto set_result = inner_session->SetRunGraphMode(graph_id, RunGraphMode::kRunGraph);
+  GE_CHK_BOOL_RET_STATUS(set_result == SUCCESS, set_result,
+    "Run graph failed, set run graph mode failed, session_id:%lu, graph_id:%u.", GetSessionId(), graph_id);
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
@@ -666,14 +689,20 @@ Status GeSession::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(GetSessionId());
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph with stream async failed, session_id:%lu.",
                          GetSessionId());
+  auto ret = CheckRunGraphMode(inner_session, graph_id, RunGraphMode::kRunGraphWithStreamAsync);
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph with stream async failed, error code:%u,"
+        " session_id:%lu, graph_id:%u, stream:%p.", ret, GetSessionId(), graph_id, stream);
   if (!inner_session->GetLoadFlag(graph_id)) {
     GELOGI("Graph is not loaded, start to load graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
-    const Status ret = LoadGraph(graph_id, {}, stream);
+    ret = LoadGraph(graph_id, {}, stream);
     GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph with stream async failed, error code:%u,"
         " session_id:%lu, graph_id:%u, stream:%p.", ret, GetSessionId(), graph_id, stream);
     GELOGI("Graph loaded successfully, continue to run graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
   }
-  const Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  const auto set_result = inner_session->SetRunGraphMode(graph_id, RunGraphMode::kRunGraphWithStreamAsync);
+  GE_CHK_BOOL_RET_STATUS(set_result == SUCCESS, set_result, "Run graph with stream async failed,"
+      " set run graph mode failed, session_id:%lu, graph_id:%u.", GetSessionId(), graph_id);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph with stream async failed, error code:%u,"
       " session_id:%lu, graph_id:%u, stream:%p.", ret, GetSessionId(), graph_id, stream);
   return SUCCESS;
@@ -711,7 +740,10 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", GetSessionId());
   if (!inner_session->GetBuildFlag(graph_id)) {
     GELOGI("Graph is not compiled, start to compile graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
-    GE_ASSERT_SUCCESS(inner_session->CompileGraph(graph_id, {}));
+    const auto ret = inner_session->CompileGraph(graph_id, {});
+    GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
+                         "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         ret, GetSessionId(), graph_id);
     GELOGI("Graph compiled successfully, continue to load graph, session_id:%lu, graph_id:%u",
       GetSessionId(), graph_id);
   }
@@ -719,7 +751,6 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, GetSessionId(), graph_id);
-
   return ret;
 }
 
@@ -735,7 +766,16 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "GeSession construction incomplete (null impl pointer)");
   const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(GetSessionId());
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph async failed, session_id:%lu.", GetSessionId());
-
+  auto ret = CheckRunGraphMode(inner_session, graph_id, RunGraphMode::kRunGraphAsync);
+  if (ret != SUCCESS) {
+    if (callback != nullptr) {
+      std::vector<gert::Tensor> outputs;
+      callback(ret, outputs);
+    }
+    REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, check run graph mode failed, graph_id:%u", graph_id);
+    GELOGE(ret, "Run graph async failed, check run graph mode failed, graph_id:%u", graph_id);
+    return ret;
+  }
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRunGraphAsync);
   GELOGI("start to run graph async, session_id: %lu, graph_id: %u, input size %zu", GetSessionId(), graph_id,
          inputs.size());
@@ -744,7 +784,10 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
       "The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
       " graph_id: %u", graph_id);
 
-  Status ret = inner_session->RunGraphAsync(graph_id, inputs, callback);
+  ret = inner_session->RunGraphAsync(graph_id, inputs, callback);
+  const auto set_result = inner_session->SetRunGraphMode(graph_id, RunGraphMode::kRunGraphAsync);
+  GE_CHK_BOOL_RET_STATUS(set_result == SUCCESS, set_result, "Run graph async failed,"
+    " set run graph mode failed, session_id:%lu, graph_id:%u.", GetSessionId(), graph_id);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, GetSessionId(), graph_id);
   GELOGD("RunGraphAsync finished in GeSession, graph_id: %u,", graph_id);

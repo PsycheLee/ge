@@ -35,8 +35,6 @@
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
 #include "common/platform_info_util.h"
-#include "common/model/ge_root_model.h"
-#include "common/model/ge_model.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "generator/ge_generator.h"
 #include "register/core_num_utils.h"
@@ -115,58 +113,6 @@ void SetSessionDeviceId() {
     }
   }
 }
-
-Status CheckRunGraphMode(GraphManager &graph_manager, uint32_t graph_id, const RunGraphMode &expect_mode) {
-  GraphNodePtr graph_node = nullptr;
-  GE_ASSERT_SUCCESS(graph_manager.GetGraphNode(graph_id, graph_node));
-  GE_ASSERT_NOTNULL(graph_node);
-  const auto cur_mode = graph_node->GetRunGraphMode();
-  if ((cur_mode != RunGraphMode::kRunGraphModeEnd) && (cur_mode != expect_mode)) {
-    GELOGE(UNSUPPORTED, "Failed to execute %s for graph[%u] because %s was already called."
-        " These execution methods are mutually exclusive and cannot be mixed.",
-        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
-    REPORT_INNER_ERR_MSG("E19999", "Failed to execute %s for graph[%u] because %s was already called."
-        " These execution methods are mutually exclusive and cannot be mixed.",
-        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
-    return UNSUPPORTED;
-  }
-  return SUCCESS;
-}
-Status SetRunGraphMode(GraphManager &graph_manager, uint32_t graph_id, const RunGraphMode &mode) {
-  GraphNodePtr graph_node = nullptr;
-  GE_ASSERT_SUCCESS(graph_manager.GetGraphNode(graph_id, graph_node));
-  GE_ASSERT_NOTNULL(graph_node);
-  graph_node->SetRunGraphMode(mode);
-  return SUCCESS;
-}
-
-Status SaveRootModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff) {
-  GeGenerator::SetModelNameForDump(ge_root_model);
-  bool is_unknown_shape = false;
-  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
-                    "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
-  GELOGD("begin save root model, cur model is %s", (is_unknown_shape ? "unknown shape model" : "known shape model"));
-  GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
-                   REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
-                   return FAILED, "[Get][SubModel] ge root model has no sub model");
-  GeModelPtr model_root = nullptr;
-  if (is_unknown_shape) {
-    auto name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
-    model_root = name_to_ge_model[ge_root_model->GetRootGraph()->GetName()];
-  } else {
-    model_root = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
-  }
-  GE_CHECK_NOTNULL(model_root);
-
-  const auto model_save_helper =
-    ModelSaveHelperFactory::Instance().Create(OfflineModelFormat::OM_FORMAT_DEFAULT);
-  GE_CHECK_NOTNULL(model_save_helper);
-  model_save_helper->SetSaveMode(false);
-  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, ge_root_model->GetModelName(),
-    model_buff, is_unknown_shape),
-                    "SaveToOmRootModel failed, model id:%u", ge_root_model->GetModelId());
-  return SUCCESS;
-}
 }
 
 static std::mutex mutex_;  // BuildGraph and RunGraph use
@@ -237,8 +183,8 @@ Status InnerGeSession::Initialize() {
   GE_ASSERT_SUCCESS(CheckOptionValidValues(all_options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
   GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(all_options));
 
-  UpdateThreadContext(std::map<std::string, std::string>{});
-
+  UpdateGlobalSessionContext();
+  GetThreadLocalContext().SetGraphOption({});
   SetSessionDeviceId();
   GE_CHK_STATUS_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
 
@@ -270,7 +216,8 @@ Status InnerGeSession::Finalize() {
     GELOGW("[InnerGeSession:%lu] session does not initialize.", session_id_);
     return SUCCESS;
   }
-  UpdateThreadContext(std::map<std::string, std::string>{});
+  UpdateGlobalSessionContext();
+  GetThreadLocalContext().SetGraphOption({});
   Status ret = InnerFinalize();
   if (ret != SUCCESS) {
     // Subsequent code execution is required, so no return is required
@@ -364,7 +311,7 @@ Status InnerGeSession::AddGraph(uint32_t graph_id, const Graph &graph,
   for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
     (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
   }
-  UpdateThreadContext(options);
+  UpdateGlobalSessionContext();
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, domi::GetContext());
   if (ret != SUCCESS) {
     GELOGE(ret, "[Add][Graph] failed, InnerGeSession:%lu graphid: %u.", session_id_, graph_id);
@@ -406,7 +353,7 @@ Status InnerGeSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
   for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
     (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
   }
-  UpdateThreadContext(options);
+  UpdateGlobalSessionContext();
   Status ret = graph_manager_.AddGraphWithCopy(graph_id, graph, options, domi::GetContext());
   if (ret != SUCCESS) {
     GELOGE(ret, "[Add][Graph] failed, InnerGeSession:%lu graphid: %u.", session_id_, graph_id);
@@ -422,18 +369,11 @@ Status InnerGeSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
 Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
                                 std::vector<gert::Tensor> &outputs) {
   GELOGI("[InnerGeSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
-  const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraph);
-  if (check_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
-    GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
-    return check_ret;
-  }
   if (std::unique_lock<std::mutex> lock{mutex_, std::try_to_lock}) {
-    UpdateThreadContext(graph_id);
+    UpdateGlobalSessionContext();
     Status ret_local = graph_manager_.RunGraph(graph_id, inputs, outputs);
     domi::GetContext().out_nodes_map.clear();
     domi::GetContext().user_out_nodes.clear();
-    GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraph));
     if (ret_local != SUCCESS) {
       GELOGE(ret_local, "[Run][Graph]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
       REPORT_INNER_ERR_MSG("E19999",
@@ -459,15 +399,8 @@ Status InnerGeSession::RunGraphWithStreamAsync(uint32_t graph_id, const rtStream
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
-  const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphWithStreamAsync);
-  if (check_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
-    GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
-    return check_ret;
-  }
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
-  GE_ASSERT_SUCCESS(SetRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphWithStreamAsync));
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
@@ -489,7 +422,7 @@ Status InnerGeSession::RemoveGraph(uint32_t graph_id) {
   const auto device_id = GetContext().DeviceId();
   GELOGD("Remove device id %u", device_id);
   (void)ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   const Status ret = graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Remove][Graph] failed, InnerGeSession:%lu, graph_id=%u.", session_id_, graph_id);
@@ -505,7 +438,8 @@ Status InnerGeSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  UpdateThreadContext(std::map<std::string, std::string>{});
+  UpdateGlobalSessionContext();
+  GetThreadLocalContext().SetGraphOption({});
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerGeSession:%lu register %s.", session_id_, key.c_str());
@@ -520,19 +454,9 @@ Status InnerGeSession::RegisterCallBackFunc(
 }
 
 Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
-      std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback) {
+      const RunAsyncCallbackV2 &callback) {
   GELOGI("[InnerGeSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
-  UpdateThreadContext(graph_id);
-  const auto check_ret = CheckRunGraphMode(graph_manager_, graph_id, RunGraphMode::kRunGraphAsync);
-  if (check_ret != SUCCESS) {
-    if (callback != nullptr) {
-      std::vector<gert::Tensor> outputs;
-      callback(check_ret, outputs);
-    }
-    REPORT_INNER_ERR_MSG("E19999", "check run graph mode failed, graph_id:%u", graph_id);
-    GELOGE(check_ret, "check run graph mode failed, graph_id:%u", graph_id);
-    return check_ret;
-  }
+  UpdateGlobalSessionContext();
   auto inputs_share = TensorTransUtils::ShareFromGertTenosrs(inputs);
   Status ret = graph_manager_.RunGraphAsync(graph_id, std::move(inputs_share), session_id_, callback);
   if (ret != SUCCESS) {
@@ -547,11 +471,6 @@ Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::
 
 const GraphManager &InnerGeSession::getGraphManagerObj() const { return graph_manager_; }
 
-void InnerGeSession::UpdateThreadContext(const std::map<std::string, std::string> &options) const {
-  UpdateGlobalSessionContext();
-  GetThreadLocalContext().SetGraphOption(options);
-}
-
 void InnerGeSession::UpdateGlobalSessionContext() const {
   {
     auto &global_options_mutex = GetGlobalOptionsMutex();
@@ -562,16 +481,6 @@ void InnerGeSession::UpdateGlobalSessionContext() const {
   GetContext().SetSessionId(session_id_);
   SetTrainFlagOption();
   SetRtSocVersion();
-}
-
-void InnerGeSession::UpdateThreadContext(uint32_t graph_id) {
-  auto options = graph_manager_.GetGraphOptions(graph_id);
-  if (options == nullptr) {
-    GELOGW("graph level options is null.");
-    UpdateThreadContext(std::map<std::string, std::string>{});
-  } else {
-    UpdateThreadContext(*options);
-  }
 }
 
 bool InnerGeSession::IsGraphNeedRebuild(uint32_t graph_id) {
@@ -642,7 +551,7 @@ void InnerGeSession::SetTrainFlagOption() {
 }
 
 Status InnerGeSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   const auto ret = graph_manager_.CompileGraph(graph_id, session_id_, inputs);
   GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerGeSession:%lu, graph_id:%u, inputs size:%zu.",
                     session_id_, graph_id, inputs.size());
@@ -653,38 +562,12 @@ Status InnerGeSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> 
 
 Status InnerGeSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer) {
   GELOGI("Start to get the compiled model. graph_id: %u.", graph_id);
-  UpdateThreadContext(graph_id);
-  GraphNodePtr graph_node = nullptr;
-  Status ret = graph_manager_.GetGraphNode(graph_id, graph_node);
-  if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
-    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
-    return ret;
-  }
-  if (!graph_node->GetBuildFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is not compiled, session_id:%lu, graph_id:%u", session_id_, graph_id);
-    GELOGE(PARAM_INVALID, "[Check][CompileFlag] Graph is not compiled session_id:%lu, graph_id:%u",
-      session_id_, graph_id);
-    return PARAM_INVALID;
-  }
-  std::string options;
-  (void)GetContext().GetOption("ge.exec.variable_acc", options);
-  if (options == "True") {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-        std::vector<const char *>({ge::OPTION_EXEC_VARIABLE_ACC, "True",
-        "This interface is incompatible with the configuration where 'option ge.exec.variable_acc' is set to \"True\","
-        " Please set the option to \"False\" and try again."}));
-    GELOGE(UNSUPPORTED, "This interface is incompatible with the configuration where"
-        " 'option ge.exec.variable_acc' is set to \"True\". Please set the option to \"False\" and try again.");
-    return UNSUPPORTED;
-  }
-  const auto ge_root_model = graph_node->GetGeRootModel();
-  GE_CHECK_NOTNULL(ge_root_model);
-  return SaveRootModel(ge_root_model, model_buffer);
+  UpdateGlobalSessionContext();
+  return graph_manager_.GetCompiledModel(graph_id, model_buffer);
 }
 
 Status InnerGeSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) {
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   return graph_manager_.GetCompiledGraphSummary(graph_id, summary);
 }
 
@@ -697,7 +580,7 @@ bool InnerGeSession::GetLoadFlag(uint32_t graph_id) const {
 }
 
 Status InnerGeSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   const auto ret = graph_manager_.SetConstMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerGeSession:%lu, graph_id:%u, memory:%p, size:%zu.",
                     session_id_, graph_id, memory, size);
@@ -707,7 +590,7 @@ Status InnerGeSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *co
 }
 
 Status InnerGeSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   const auto ret = graph_manager_.UpdateFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerGeSession:%lu, graph_id:%u, memory:%p, size:%zu.",
                     session_id_, graph_id, memory, size);
@@ -718,7 +601,7 @@ Status InnerGeSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const voi
 
 Status InnerGeSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryType type, const void *const memory,
                                                     size_t size) {
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   const auto ret = graph_manager_.SetFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerGeSession:%lu, graph_id:%u, type:%d, memory:%p, size:%zu.",
                     session_id_, graph_id, type, memory, size);
@@ -726,7 +609,7 @@ Status InnerGeSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryT
 }
 
 Status InnerGeSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  UpdateThreadContext(graph_id);
+  UpdateGlobalSessionContext();
   const auto ret = graph_manager_.UpdateRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerGeSession:%lu, graph_id:%u, memory:%p, size:%zu.",
                     session_id_, graph_id, memory, size);
@@ -744,6 +627,14 @@ Status InnerGeSession::RegisterExternalAllocator(const void *const stream, Alloc
 Status InnerGeSession::UnregisterExternalAllocator(const void * const stream) const {
   GE_ASSERT_NOTNULL(stream, "stream is nullptr, session_id:%u.", session_id_);
   return graph_manager_.UnregisterExternalAllocator(stream);
+}
+
+Status InnerGeSession::GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const {
+  return graph_manager_.GetRunGraphMode(graph_id, mode);
+}
+
+Status InnerGeSession::SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode) {
+  return graph_manager_.SetRunGraphMode(graph_id, mode);
 }
 
 Status InnerGeSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {
