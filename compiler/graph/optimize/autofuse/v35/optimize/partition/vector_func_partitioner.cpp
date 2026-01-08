@@ -390,6 +390,36 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
   return ge::SUCCESS;
 }
 
+void VectorFuncPartitioner::RefineEnableVFFlag(const ge::AscNodePtr &node, bool &enable_vf) {
+  if (!enable_vf) {
+    return;
+  }
+
+  // ScalarBrc 场景：检查输出节点是否支持 VF
+  if (IsScalarBrc(node)) {
+    bool is_out_support_vf = false;
+    for (const auto &out_node : node->GetOutDataNodes()) {
+      auto out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+      auto out_impl = ascgen_utils::GetAscIrCodegenImpl(out_asc_node->GetType());
+      if (out_impl->IsVectorFunctionSupported(*out_asc_node)) {
+        is_out_support_vf = true;
+        break;
+      }
+    }
+    enable_vf = is_out_support_vf;
+    return;
+  }
+
+  // 非ScalarBrc场景：如果算子的任意输入直连scalar，就把enable_vf标记为false
+  for (const auto &in_node : node->GetInDataNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Scalar>(in_node)) {
+      enable_vf = false;
+      GELOGD("Node [%s] has direct Scalar input, disable VF support.", node->GetNamePtr());
+      break;
+    }
+  }
+}
+
 ge::Status VectorFuncPartitioner::InitClusters() {
   size_t rank = 0UL;
   GELOGI("InitClusters enter, graph_name[%s].", impl_graph_.GetName().c_str());
@@ -400,19 +430,8 @@ ge::Status VectorFuncPartitioner::InitClusters() {
     auto codegen_impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(codegen_impl, "Cannot find impl for ir type:[%s].", node->GetTypePtr());
     cluster->meta_data_.enable_vf = codegen_impl->IsVectorFunctionSupported(*node);
-    if (IsScalarBrc(node) && cluster->meta_data_.enable_vf) {
-      bool is_out_support_vf = false;
-      for (const auto &out_node : node->GetOutDataNodes()) {
-        auto out_asc_node = dynamic_cast<ge::AscNode *>(out_node.get());
-        GE_ASSERT_NOTNULL(out_asc_node);
-        auto out_impl = ascgen_utils::GetAscIrCodegenImpl(out_asc_node->GetType());
-        if (out_impl->IsVectorFunctionSupported(*out_asc_node)) {
-          is_out_support_vf = true;
-          break;
-        }
-      }
-      cluster->meta_data_.enable_vf = is_out_support_vf;
-    }
+    // refine enable_vf flag based on special cases
+    RefineEnableVFFlag(node, cluster->meta_data_.enable_vf);
     if (cluster->meta_data_.enable_vf) {
       GE_ASSERT_SUCCESS(InitClusterAttr(codegen_impl, node, cluster));
     }
