@@ -29,6 +29,7 @@
 #include "api/gelib/gelib.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
 #include "common/ge_common/util.h"
+#include "common/ge_common/ge_types.h"
 
 namespace ge {
 namespace {
@@ -71,6 +72,17 @@ struct DeviceIndex {
     return indices < rhs.indices;
   };
 };
+
+std::string GenClusterEngineName(const NodePtr &node,
+    EnginePartitioner::Mode mode, const NodeEngineMap &engine_map) {
+  auto engine_name = engine_map.at(node);
+  // 流分配时，自定义算子需要跟aicore算子一条流
+  if ((mode == EnginePartitioner::Mode::kSecondPartitioning) && (engine_name == kEngineNameCustom)) {
+    // 临时改动，后续需要从用户的注册引擎信息里面获取此处的自定义算子挂靠的引擎名字
+    engine_name = kEngineNameAiCore;
+  }
+  return engine_name;
+}
 
 bool IsLinkedInGraph(const NodePtr &src_node, const NodePtr &dst_node) {
   if ((src_node == nullptr) || (dst_node == nullptr)) {
@@ -802,7 +814,7 @@ Status ge::EnginePartitioner::InitializeInputClusters(const NodePtr &node, const
   return SUCCESS;
 }
 
-Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_graph) {
+Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_graph, Mode mode) {
   GELOGI("Initialize starts, Engine partition mode: %d.", static_cast<int32_t>(graph_info_.mode_));
   const auto &node_engine_map = GetNodeEngineMap();
   size_t temp_index = 0;
@@ -839,7 +851,8 @@ Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_grap
       }
       GE_ASSERT_TRUE(node_engine_map.count(node) > 0, "Failed to find node:%s(%s) in node engine map, mode:%d",
                      node->GetName().c_str(), node->GetType().c_str(), static_cast<int32_t>(graph_info_.mode_));
-      ClusterPtr cluster = MakeShared<Cluster>(temp_index, node_engine_map.at(node), temp_stream, temp_user_stream);
+      std::string engine_name = GenClusterEngineName(node, mode, node_engine_map);
+      ClusterPtr cluster = MakeShared<Cluster>(temp_index, engine_name, temp_stream, temp_user_stream);
       new_cluster = cluster;
     }
     GE_ASSERT_NOTNULL(new_cluster, "[Allocate][Cluster] failed, index:%zu", temp_index);
@@ -960,9 +973,9 @@ bool ge::EnginePartitioner::IsMergeable(size_t parent_cluster, size_t child_clus
     return false;
   }
   if ((current_mode_ == Mode::kSecondPartitioning) &&
-      !graph_info_.clusters_[parent_cluster]->user_stream_label_.empty() &&
+      ((!graph_info_.clusters_[parent_cluster]->user_stream_label_.empty()) &&
       (graph_info_.clusters_[parent_cluster]->user_stream_label_ ==
-       graph_info_.clusters_[child_cluster]->user_stream_label_)) {
+      graph_info_.clusters_[child_cluster]->user_stream_label_))) {
     GELOGD(
         "Parent cluster[%zu] engine[%s] stream label[%s] user stream label[%s], child cluster[%zu] engine[%s] stream "
         "label[%s] user stream label[%s] should merge",
@@ -1303,7 +1316,7 @@ Status ge::EnginePartitioner::PartitionSubGraph(const ge::ComputeGraphPtr &compu
   graph_info_.input_size_ = compute_graph->GetInputSize();
   GELOGI("Graph Partition starts, graph nodes size is %zu", compute_graph->GetDirectNodesSize());
   GE_TRACE_START(PartitionSubGraphInitialize);
-  GE_CHK_STATUS_RET(Initialize(compute_graph), "[Initialize] for graph:%s failed", compute_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(Initialize(compute_graph, mode), "[Initialize] for graph:%s failed", compute_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(PartitionSubGraphInitialize, "EnginePartitioner::PartitionInitialize");
   GE_TRACE_START(PartitionSubGraphMarkClusters);
   if (topo_sorting_mode_ == kStableRdfsSort) {
