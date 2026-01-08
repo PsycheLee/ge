@@ -1284,8 +1284,8 @@ class UtestFusionStrategySolverV2 : public testing::Test {
   }
 
   class MockFusionDecider : public AscBackendFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
 
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {

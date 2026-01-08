@@ -29,7 +29,7 @@ class ConcatFusionStrategy : public FusionStrategy {
   bool CanMergeLoop(const NodePtr &node1, const NodePtr &node2) override;
 
   // 获取融合对的优先级
-  uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
+  FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
 
   // 获取融合节点里原始节点最大个数限制
   uint64_t GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2) override;

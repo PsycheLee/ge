@@ -87,14 +87,14 @@ uint64_t SplitFusionStrategy::GetMaxFusionNodesSize(const NodePtr &node1, const 
   return max_fusion_size;
 }
 
-uint32_t SplitFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+FusionPriority SplitFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
-  uint32_t fusion_priority = kDefaultFusionPriority;
+  auto fusion_priority = FusionPriority::DEFAULT;
   if ((attr1->GetFuseType() == loop::FuseType::kSplit) && (attr2->GetFuseType() == loop::FuseType::kSplit)) {
-    fusion_priority = kHighFusionPriority;
+    fusion_priority = FusionPriority::HIGHEST;
     GELOGI("node1 %s(%s) and node2 %s(%s) priority:%u.", node1->GetName().c_str(), node1->GetType().c_str(),
       node2->GetName().c_str(), node2->GetType().c_str(), fusion_priority);
   }

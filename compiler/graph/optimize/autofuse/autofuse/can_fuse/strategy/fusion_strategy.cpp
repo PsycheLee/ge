@@ -23,9 +23,9 @@ bool FusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &node2) {
   return true;
 }
 
-uint32_t FusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-  GELOGI("node1 %s(*) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(), kDefaultFusionPriority);
-  return kDefaultFusionPriority;
+FusionPriority FusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+  GELOGI("node1 %s(*) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(), FusionPriority::DEFAULT);
+  return FusionPriority::DEFAULT;
 }
 
 uint64_t FusionStrategy::GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2) {
