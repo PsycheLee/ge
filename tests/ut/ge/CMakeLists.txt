@@ -454,6 +454,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/aicpu_kernel_handles_manager.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/cust_aicpu_kernel_handles_manager.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/kernel_handles_manager.cc"
+    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/kernel_register_info_builder.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/model_kernel_handles_manager.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc"

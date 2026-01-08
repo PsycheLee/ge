@@ -1256,6 +1256,12 @@ TEST_F(UtestGeExecutor, execute_graph_with_stream) {
     op_desc->AddOutputDesc(tensor);
     op_desc->SetInputOffset({1024});
     op_desc->SetOutputOffset({1024});
+    std::vector<char> kernel_bin(64, '\0');
+    TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+    EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+    EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+    AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_square_123");
     NodePtr node = graph->AddNode(op_desc);  // op_index = 1
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
 
@@ -1370,6 +1376,12 @@ TEST_F(UtestGeExecutor, execute_graph_sync) {
     op_desc->AddOutputDesc(tensor);
     op_desc->SetInputOffset({1024});
     op_desc->SetOutputOffset({1024});
+    std::vector<char> kernel_bin(64, '\0');
+    TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+    EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+    EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+    AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_square_123");
     NodePtr node = graph->AddNode(op_desc);  // op_index = 1
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
 
@@ -1519,6 +1531,12 @@ TEST_F(UtestGeExecutor, execute_graph_sync_gert_tensor) {
     op_desc->AddOutputDesc(tensor);
     op_desc->SetInputOffset({1024});
     op_desc->SetOutputOffset({1024});
+    std::vector<char> kernel_bin(64, '\0');
+    TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+    EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+    EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+    AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_square_123");
     NodePtr node = graph->AddNode(op_desc);  // op_index = 1
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
 
@@ -1677,6 +1695,12 @@ TEST_F(UtestGeExecutor, execute_graph_async_multi) {
     op_desc->AddOutputDesc(tensor);
     op_desc->SetInputOffset({1024});
     op_desc->SetOutputOffset({1024});
+    std::vector<char> kernel_bin(64, '\0');
+    TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+    EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+    EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+    AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_square_123");
     NodePtr node = graph->AddNode(op_desc);  // op_index = 1
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
 

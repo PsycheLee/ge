@@ -124,9 +124,19 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t
     : blockDim_(blockDim), stream_(stm), arg_size_(argsSize), tag_name_(std::move(tag)) {
   (void)cfg;
   (void)funcHandle;
-  (void)hostArgs;
+  args_addr_ = hostArgs;
   (void)placeHolderArray;
   (void)placeHolderNum;
+}
+
+GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t stm,
+                                   const rtKernelLaunchCfg_t *cfg, const void *devArgs, uint32_t argsSize,
+                                   void *reserve, std::unique_ptr<std::string> tag)
+    : blockDim_(blockDim), stream_(stm), arg_size_(argsSize), tag_name_(std::move(tag)) {
+  (void)cfg;
+  (void)funcHandle;
+  args_addr_ = const_cast<void*>(devArgs);
+  (void)reserve;
 }
 
 }  // namespace ge

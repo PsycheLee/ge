@@ -59,6 +59,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/kernel_handles_manager/cust_aicpu_kernel_handles_manager.cc
     graph/load/model_manager/kernel_handles_manager/kernel_handles_manager.cc
     graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.cc
+    graph/load/model_manager/kernel_handles_manager/kernel_register_info_builder.cc
     graph/load/model_manager/model_kernel_handles_manager.cc
     graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc
     graph/load/model_manager/task_info/fe/cmo_task_info.cc

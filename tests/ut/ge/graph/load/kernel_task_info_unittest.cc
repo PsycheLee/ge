@@ -198,7 +198,12 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm) {
   op_desc->SetOutputOffset({8});
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
-
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
   {
     KernelTaskInfo kernel_task_info;
     TaskRunParam task_run_param = {};
@@ -271,7 +276,12 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_zero_copy_var_input) {
   op_desc->SetOutputOffset({8});
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
-
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
   {
     KernelTaskInfo kernel_task_info;
     TaskRunParam task_run_param = {};
@@ -337,6 +347,13 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_and_memset) {
   op_desc->SetWorkspaceBytes({150});    // length
   model.op_list_[op_desc->GetId()] = op_desc;
   model.operator_list_[op_desc->GetId()] = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
+
   // add task2
   auto memset_op = CreateOpDesc("memset", MEMSET);
   domi::TaskDef &memset_task_def = *model_task_def.add_task();
@@ -354,6 +371,11 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_and_memset) {
   EXPECT_EQ(ge::AttrUtils::SetStr(memset_op, kAttrNameAtomicWspMode, kWspFoldedMode), true);
   model.op_list_[memset_op->GetId()] = memset_op;
   model.operator_list_[memset_op->GetId()] = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(memset_op));
+  TBEKernelPtr memset_kernel_handle = MakeShared<OpKernelBin>(memset_op->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(memset_op->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, memset_kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(memset_op, memset_op->GetName() + "_kernelname", memset_op->GetName()));
+  AttrUtils::SetStr(memset_op, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(memset_op, ATTR_NAME_KERNEL_BIN_ID, "te_memset_123");
 
   {
     KernelTaskInfo kernel_task_info;
@@ -421,6 +443,12 @@ TEST_F(UtestKernelTaskInfo, init_task_tvm_known) {
   model.operator_list_[op_desc->GetId()] = operator_info;
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
 
   KernelTaskInfo kernel_task_info;
   TaskRunParam task_run_param = {};
@@ -641,145 +669,6 @@ TEST_F(UtestKernelTaskInfo, init_aicpu_custom_task_failed3) {
 
   kernel_def->clear_context();
   task_def.clear_kernel();
-}
-
-// test InitAICPUCustomTask failed
-TEST_F(UtestKernelTaskInfo, init_task_customized) {
-  DavinciModel model(0, nullptr);
-
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_ = { stream };
-  const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  op_desc->SetId(0);
-  model.op_list_[op_desc->GetId()] = op_desc;
-  const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
-  model.operator_list_[op_desc->GetId()] = operator_info;
-
-  MemAllocation fm_mem_allocation = {0, 0U, 2048U, ge::MemAllocation::Type::FEATURE_MAP, 0U};
-  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
-
-  const char task[] = "opattr";
-  AttrUtils::SetBytes(op_desc, ATTR_NAME_OPATTR, Buffer::CopyFrom((uint8_t *)task, sizeof(task)));
-
-  domi::ModelTaskDef model_task_def;
-  domi::TaskDef &task_def = *model_task_def.add_task();
-  domi::KernelDef &kernel_def = *task_def.mutable_kernel();
-  domi::KernelContext &context = *kernel_def.mutable_context();
-  context.set_kernel_type(static_cast<uint32_t>(ccKernelType::CUSTOMIZED));
-  context.set_op_index(op_desc->GetId());
-
-  const std::vector<uint16_t> args_offset{0 * 8, 1 * 8, 2 * 8, 3 * 8, 4 * 8};
-  context.set_args_offset(args_offset.data(), 4 * sizeof(uint16_t));
-  {
-    // context.args_offset().size() / sizeof(uint16_t) < kCustomAicpuArgsLen
-    KernelTaskInfo kernel_task_info;
-    kernel_task_info.davinci_model_ = &model;
-    EXPECT_EQ(kernel_task_info.InitAICPUCustomTask(op_desc, kernel_def), PARAM_INVALID);
-    EXPECT_EQ(kernel_task_info.Release(), SUCCESS);
-  }
-
-  context.set_args_count(5);
-  context.set_args_offset(args_offset.data(), args_offset.size() * sizeof(uint16_t));
-  {
-    // kernel_def.args().size() < (static_cast<size_t>(ctx_.argsOffset[static_cast<size_t>(i)]) + sizeof(uint64_t))
-    KernelTaskInfo kernel_task_info;
-    kernel_task_info.davinci_model_ = &model;
-    EXPECT_EQ(kernel_task_info.InitAICPUCustomTask(op_desc, kernel_def), FAILED);
-    EXPECT_EQ(kernel_task_info.Release(), SUCCESS);
-  }
-
-  const std::vector<uint64_t> args_info(5, 0);
-  kernel_def.set_args(args_info.data(), args_info.size() * sizeof(uint64_t));
-  kernel_def.set_args_size(args_info.size() * sizeof(uint64_t));
-
-  {
-    KernelTaskInfo kernel_task_info;
-    TaskRunParam task_run_param = {};
-    EXPECT_EQ(kernel_task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
-    PisToArgs args;
-    args[0].dev_addr = (uint64_t)malloc(1024);
-    int64_t host_data[1024] = {0};
-    args[0].len = 1024;
-    args[0].host_addr = host_data;
-    // uint64_t *args = ge::ValueToPtr(args[0].dev_addr);
-    const PisToPersistentWorkspace persistant_workspace = {};
-    IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
-                          std::move(task_run_param.parsed_workspace_addrs)};
-    EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-    const uint64_t *args_values = reinterpret_cast<const uint64_t *>(kernel_task_info.io_addrs_.data());
-    EXPECT_EQ(args_values[0], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.input_descs));
-    EXPECT_EQ(args_values[1], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.input_addrs));
-    EXPECT_EQ(args_values[2], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.output_descs));
-    EXPECT_EQ(args_values[3], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.output_addrs));
-    EXPECT_EQ(args_values[4], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.attr_handle));
-    EXPECT_EQ(kernel_task_info.Release(), SUCCESS);
-    EXPECT_EQ(kernel_task_info.UpdateDumpInfos(args[0].host_addr, 1024), SUCCESS);
-    free(ValueToPtr(args[0].dev_addr));
-  }
-
-  kernel_def.clear_context();
-  task_def.clear_kernel();
-}
-
-TEST_F(UtestKernelTaskInfo, init_task_customized_known) {
-  DavinciModel model(0, nullptr);
-  model.SetFeatureBaseRefreshable(true);
-
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_ = { stream };
-  const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
-  op_desc->SetId(0);
-  model.op_list_[op_desc->GetId()] = op_desc;
-  const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
-  model.operator_list_[op_desc->GetId()] = operator_info;
-  MemAllocation fm_mem_allocation = {0, 0U, 2048U, ge::MemAllocation::Type::FEATURE_MAP, 0U};
-  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
-
-  const char task[] = "opattr";
-  AttrUtils::SetBytes(op_desc, ATTR_NAME_OPATTR, Buffer::CopyFrom((uint8_t *)task, sizeof(task)));
-
-  domi::ModelTaskDef model_task_def;
-  domi::TaskDef &task_def = *model_task_def.add_task();
-  domi::KernelDef &kernel_def = *task_def.mutable_kernel();
-  domi::KernelContext &context = *kernel_def.mutable_context();
-  context.set_kernel_type(static_cast<uint32_t>(ccKernelType::CUSTOMIZED));
-  context.set_op_index(op_desc->GetId());
-
-  const std::vector<uint16_t> args_offset{0 * 8, 1 * 8, 2 * 8, 3 * 8, 4 * 8};
-  context.set_args_count(args_offset.size());
-  context.set_args_offset(args_offset.data(), args_offset.size() * sizeof(uint16_t));
-
-  const std::vector<uint64_t> args_info(5, 0);
-  kernel_def.set_args(args_info.data(), args_info.size() * sizeof(uint64_t));
-  kernel_def.set_args_size(args_info.size() * sizeof(uint64_t));
-
-  KernelTaskInfo kernel_task_info;
-  TaskRunParam task_run_param = {};
-  EXPECT_EQ(kernel_task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
-  PisToArgs args;
-  args[0].dev_addr = (uint64_t)malloc(1024);
-  // uint64_t *args = ge::ValueToPtr(args[0].dev_addr);
-  const PisToPersistentWorkspace persistant_workspace = {};
-  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
-                        std::move(task_run_param.parsed_workspace_addrs)};
-  {
-    EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-    const uint64_t *args_values = reinterpret_cast<const uint64_t *>(kernel_task_info.io_addrs_.data());
-    EXPECT_EQ(args_values[0], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.input_descs));
-    EXPECT_EQ(args_values[1], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.input_addrs));
-    EXPECT_EQ(args_values[2], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.output_descs));
-    EXPECT_EQ(args_values[3], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.output_addrs));
-    EXPECT_EQ(args_values[4], reinterpret_cast<uint64_t>(kernel_task_info.custom_info_.attr_handle));
-    EXPECT_EQ(kernel_task_info.Release(), SUCCESS);
-  }
-
-  kernel_def.clear_context();
-  task_def.clear_kernel();
-  free(ValueToPtr(args[0].dev_addr));
 }
 
 TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type) {
@@ -1081,7 +970,7 @@ TEST_F(UtestKernelTaskInfo, distribute_success) {
   model.operator_list_[op_desc->GetId()] = operator_info;
   kernel_task_info.operator_ = operator_info;
   kernel_task_info.op_desc_ = op_desc;
-
+  kernel_task_info.func_handle_ = (void *)0x12000;
   domi::TaskDef task_def;
   // rtModelGetTaskId -> RT_ERROR_INVALID_VALUE
   rtModel_t rt_model_handle = (rtModel_t *)0x12345678;
@@ -1374,6 +1263,10 @@ TEST_F(UtestKernelTaskInfo, kernel_task_info_calculate_args_aicpu) {
 
 TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp", 2, 2);
+  const char cust_aicpu_bin[] = "cust_framework_kernel_bin_001";
+  vector<char> buffer(cust_aicpu_bin, cust_aicpu_bin + strlen(cust_aicpu_bin));
+  const auto kernel_handle = std::make_shared<OpKernelBin>(op_desc->GetName(), std::move(buffer));
+  op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, kernel_handle);
   op_desc->SetId(0);
   const auto model_task_def = MakeShared<domi::ModelTaskDef>();
 
@@ -1452,6 +1345,10 @@ TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu) {
 
 TEST_F(UtestKernelTaskInfo, int_task_cust_aicpu_known) {
   const auto op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp", 2, 2);
+  const char cust_aicpu_bin[] = "cust_framework_kernel_bin_001";
+  vector<char> buffer(cust_aicpu_bin, cust_aicpu_bin + strlen(cust_aicpu_bin));
+  const auto kernel_handle = std::make_shared<OpKernelBin>(op_desc->GetName(), std::move(buffer));
+  op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, kernel_handle);
   op_desc->SetId(0);
   AttrUtils::SetInt(op_desc, "op_para_size", 16);
   const auto model_task_def = MakeShared<domi::ModelTaskDef>();
@@ -1682,6 +1579,7 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op) {
   kernel_task_info.op_desc_ = op_desc;
   kernel_task_info.davinci_model_ = &davinci_model;
   kernel_task_info.operator_ = operator_info;
+  kernel_task_info.func_handle_ = (void *)0x12000;
   EXPECT_EQ(kernel_task_info.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), SUCCESS);
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
   kernel_task_info.Release();
@@ -1721,6 +1619,7 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op_fail_01) {
   kernel_task_info.davinci_model_ = &davinci_model;
   kernel_task_info.op_desc_ = op_desc;
   kernel_task_info.operator_ = operator_info;
+  kernel_task_info.func_handle_ = (void *)0x12000;
   EXPECT_EQ(kernel_task_info.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), SUCCESS);
 
   kernel_task_info.is_blocking_aicpu_op_ = true;
@@ -1759,6 +1658,7 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op_fail_02) {
   kernel_task_info.davinci_model_ = &davinci_model;
   kernel_task_info.op_desc_ = op_desc;
   kernel_task_info.operator_ = operator_info;
+  kernel_task_info.func_handle_ = (void *)0x12000;
   RTS_STUB_RETURN_VALUE(rtGetDevice, rtError_t, 0x78000001);
   EXPECT_EQ(kernel_task_info.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), FAILED);
 
@@ -3059,6 +2959,13 @@ TEST_F(UtestKernelTaskInfo, mc2_fusion_task_stubfunc_with_sub_aicore_ccu) {
 TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   DavinciModel model(0, nullptr);
   auto op_desc = CreateOpDesc("relu", RELU);
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
+
   op_desc->SetId(0);
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
@@ -3533,6 +3440,13 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU, 2, 1);
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
+
   op_desc->SetInputOffset({10,10});
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
@@ -3617,6 +3531,13 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_WithoutEnableExcept
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_.push_back(stream);
   const auto op_desc = CreateOpDesc("relu", RELU, 2, 1);
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
+
   op_desc->SetInputOffset({10,10});
   domi::ModelTaskDef model_task_def;
   domi::TaskDef &task_def = *model_task_def.add_task();
@@ -3977,7 +3898,8 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
     auto skt_node = OP_CFG("super_kernel")
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
                    .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
-                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF")
+                   .Attr(ATTR_NAME_KERNEL_BIN_ID, "te_superkernel_123");
 
     CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("super_kernel", skt_node));
     CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("super_kernel", skt_node));
@@ -4053,7 +3975,7 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("_aivtbeKernel_test", std::move(test_bin));
   (void)AttrUtils::SetStr(super_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
-
+  (void)super_node->GetOpDesc()->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   auto &skt_task = *model_task_def->add_task();
 
@@ -4665,6 +4587,12 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("_aivtbeKernel_test", std::move(test_bin));
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_ifa_123");
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
 

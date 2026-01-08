@@ -47,12 +47,15 @@ graphStatus KernelHandleUtils::LaunchKernel(const rtFuncHandle func_handle, cons
   attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_SCHEM_MODE;
   attrs[actual_cfg_num].value.schemMode = launch_param.launch_config.schedule_mode;
   actual_cfg_num++;
+  attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_ENGINE_TYPE;
+  attrs[actual_cfg_num].value.schemMode = launch_param.launch_config.engine_type;
+  actual_cfg_num++;
   attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_BLOCKDIM_OFFSET;
   attrs[actual_cfg_num].value.blockDimOffset = launch_param.launch_config.block_dim_offset;
   actual_cfg_num++;
   attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_BLOCK_TASK_PREFETCH;
   attrs[actual_cfg_num].value.isBlockTaskPrefetch =
-      static_cast<uint8_t>(launch_param.launch_config.is_block_taks_prefetch);
+      static_cast<uint8_t>(launch_param.launch_config.is_block_task_prefetch);
   actual_cfg_num++;
   attrs[actual_cfg_num].id = RT_LAUNCH_KERNEL_ATTR_DATA_DUMP;
   attrs[actual_cfg_num].value.isDataDump = static_cast<uint8_t>(launch_param.launch_config.is_data_dump);
