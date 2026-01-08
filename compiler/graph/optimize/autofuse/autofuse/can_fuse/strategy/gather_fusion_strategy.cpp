@@ -83,13 +83,13 @@ bool GatherFusionStrategy::IsForwardFuseGather(const NodePtr &node1, const NodeP
 }
 
 // gather 向下垂直融合，设置优先级
-uint32_t GatherFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+FusionPriority GatherFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr);
-  uint32_t fusion_priority = kDefaultFusionPriority;
+  FusionPriority fusion_priority = FusionPriority::DEFAULT;
   // 首轮融合才要处理，只有AscBackend场景
   if (attr->GetFuseType() == loop::FuseType::kGather && BackendUtils::IsVertical(node1, node2)) {
-    fusion_priority = kHighFusionPriority;
+    fusion_priority = FusionPriority::HIGH;
     GELOGD("node1 %s(Gather) --> node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
            fusion_priority);
   }

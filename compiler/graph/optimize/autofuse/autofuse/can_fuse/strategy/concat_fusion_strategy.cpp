@@ -108,20 +108,20 @@ bool ConcatFusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &nod
   return true;
 }
 
-uint32_t ConcatFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+FusionPriority ConcatFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   auto attr = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr);
-  uint32_t fusion_priority = kDefaultFusionPriority;
+  FusionPriority fusion_priority = FusionPriority::DEFAULT;
   // 首轮融合才要处理，只有AscBackend场景
   if (attr->GetFuseType() == loop::FuseType::kConcat) {
-    fusion_priority = kHighFusionPriority;
+    fusion_priority = FusionPriority::HIGH;
     GELOGI("node1 %s(*) and node2 %s(Concat) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
            fusion_priority);
   } else {
     auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
     GE_ASSERT_NOTNULL(attr);
     if (attr->GetFuseType() == loop::FuseType::kConcat) {
-      fusion_priority = kHighFusionPriority;
+      fusion_priority = FusionPriority::HIGH;
       GELOGI("node1 %s(Concat) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
              fusion_priority);
     }

@@ -92,8 +92,8 @@ class UtestFusionStrategySolverManual : public testing::Test {
 
 TEST_F(UtestFusionStrategySolverManual, Fuse_all) {
   class MockFusionDecider : public AscBackendFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
 
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
