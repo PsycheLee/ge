@@ -49,8 +49,9 @@ TEST_P(E2E_BackendLoadCompareCastSumStore_Code, CalculateCorrect) {
 
  // Launch
  uint32_t ws_size = 0;
- AutofuseTiling(&tiling_data, &ws_size, &block_dim, 48, 192*1024);
- printf("tiling key: %d, core_num: %d\n", tiling_data.graph0_tiling_key, tiling_data.block_dim);
+ AutofuseTiling(&tiling_data, &ws_size, &block_dim, 1, 192*1024);
+ printf("tiling key: %d, core_num: %d, ws_size: %u\n", tiling_data.graph0_tiling_key, tiling_data.block_dim,
+        ws_size);
 
  AscendC::SetKernelMode(KernelMode::AIV_MODE);
  ICPU_RUN_KF(load_compare_cast_sum_store_test, tiling_data.block_dim, (uint8_t *)x1, (uint8_t *)x2, (uint8_t *)y1, nullptr, (uint8_t*)&tiling_data);

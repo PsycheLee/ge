@@ -60,6 +60,7 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
     "${GE_METADEF_DIR}/ops/*.cc"
     "${GE_METADEF_DIR}/third_party/transformer/src/*.cc"
     "${GE_METADEF_DIR}/ops/op_imp.cpp"
+    "${GE_METADEF_DIR}/base/*.cc"
 )
 
 file(GLOB_RECURSE ASCIR_EXCLUDE_SOURCE CONFIGURE_DEPENDS
@@ -86,6 +87,7 @@ file(GLOB_RECURSE LOCAL_ENGINE_SRC CONFIGURE_DEPENDS
 
 list(REMOVE_ITEM LOCAL_ENGINE_SRC
     "${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.cc"
+    "${AIR_CODE_DIR}/compiler/engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.cc"
 )
 
 file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS

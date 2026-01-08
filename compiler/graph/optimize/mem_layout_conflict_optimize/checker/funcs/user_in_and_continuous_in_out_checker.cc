@@ -15,21 +15,6 @@
 
 namespace ge {
 Status UserInputAndContinuousInputOutputChecker(CheckFuncContext &context) {
-  auto pc = context.node_a;
-  if (MemLayoutConflictUtil::IsContainTargetType(context.type_b, ANCHOR_ATTR_NOPADDING_CONTINUOUS_INPUT)) {
-    pc = context.node_b;
-  }
-  /*
-   *  PhonyConcat 的所有输入是同一个anchor，不需要插入identity
-   *              data
-   *               /\
-   *  assign_slice0 assign_slice1 (inplace)
-   *             \   /
-   *          PhonyConcat
-   */
-  if (MemLayoutConflictUtil::AllRealInputsAreTheSameOutAnchor(pc.node_)) {
-    return SUCCESS;
-  }
   // refdata-assign-PhonyConcat这种结构，在assign后面插入，保证refdata能被assign更新
   bool done = false;
   GE_ASSERT_SUCCESS(MemLayoutConflictUtil::AssignVarInsertIdentity(context,
@@ -46,6 +31,25 @@ Status UserInputAndContinuousInputOutputChecker(CheckFuncContext &context) {
   context.result.insert(user_in_node_index_io.node_->GetOutAnchor(user_in_node_index_io.index_));
   GE_MEM_LAYOUT_CONFLICT_LOGI(context, user_in_node_index_io);
   return SUCCESS;
+}
+
+Status UserInputAndNoPaddingContinuousInputChecker(CheckFuncContext &context) {
+  auto pc = context.node_a;
+  if (MemLayoutConflictUtil::IsContainTargetType(context.type_b, ANCHOR_ATTR_NOPADDING_CONTINUOUS_INPUT)) {
+    pc = context.node_b;
+  }
+  /*
+   *  PhonyConcat 的所有输入是同一个anchor，不需要插入identity
+   *              data
+   *               /\
+   *  assign_slice0 assign_slice1 (inplace)
+   *             \   /
+   *          PhonyConcat
+   */
+  if (MemLayoutConflictUtil::AllRealInputsAreTheSameOutAnchor(pc.node_)) {
+    return SUCCESS;
+  }
+  return UserInputAndContinuousInputOutputChecker(context);
 }
 
 /**
@@ -79,5 +83,5 @@ REGISTER_FUNC(ANCHOR_ATTR_USER_MEMORY_INPUT, ANCHOR_ATTR_NOPADDING_CONTINUOUS_OU
 REGISTER_FUNC(ANCHOR_ATTR_USER_MEMORY_INPUT, ANCHOR_ATTR_CONTINUOUS_INPUT,
               UserInputAndContinuousInputOutputChecker);
 REGISTER_FUNC(ANCHOR_ATTR_USER_MEMORY_INPUT, ANCHOR_ATTR_NOPADDING_CONTINUOUS_INPUT,
-              UserInputAndContinuousInputOutputChecker);
+              UserInputAndNoPaddingContinuousInputChecker);
 }  // namespace ge

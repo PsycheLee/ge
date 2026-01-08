@@ -42,6 +42,7 @@ target_include_directories(metadef_headers INTERFACE
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/common>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/exe_graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external>
+    $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external/graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external/exe_graph>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/external/op_common>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph/utils>
