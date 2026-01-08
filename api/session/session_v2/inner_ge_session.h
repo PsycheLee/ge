@@ -45,7 +45,7 @@ class InnerGeSession {
   Status RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
-      std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback);
+      const RunAsyncCallbackV2 &callback);
 
   Status RunGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
                                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
@@ -78,6 +78,9 @@ class InnerGeSession {
 
   Status UnregisterExternalAllocator(const void * const stream) const;
 
+  Status GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const;
+  Status SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode);
+
   Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
   bool GetBuildFlag(uint32_t graph_id) const;
   bool GetLoadFlag(uint32_t graph_id) const;
@@ -90,8 +93,6 @@ class InnerGeSession {
   uint64_t GetSessionId() const {
     return session_id_;
   }
-  void UpdateThreadContext(const std::map<std::string, std::string> &options) const;
-  void UpdateThreadContext(uint32_t graph_id);
   void UpdateGlobalSessionContext() const;
 
  private:
