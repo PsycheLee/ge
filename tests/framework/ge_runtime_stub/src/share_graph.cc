@@ -387,6 +387,51 @@ ComputeGraphPtr ShareGraph::AicoreGraph() {
   return graph;
 }
 
+ /*
+  *  customop
+  *  |  \     \
+  *  |   \     \
+  * data1 data2 data3
+  */
+ ge::ComputeGraphPtr ShareGraph::BuildCustomOpGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("custom_op", "CustomOp"));
+    CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("custom_op")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 2)->NODE("custom_op"));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto data0 = graph->FindNode("data0");
+  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
+  data0->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  data0->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
+
+  auto data1 = graph->FindNode("data1");
+  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+  data1->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  data1->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
+
+  auto data2 = graph->FindNode("data2");
+  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 2);
+  data2->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  data2->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
+
+  auto custom_op = graph->FindNode("custom_op");
+  SetNoStorage(custom_op->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  custom_op->GetOpDesc()->SetOpKernelLibName("DNN_VM_CUSTOM_OP_STORE");
+  custom_op->GetOpDesc()->SetOpEngineName("DNN_VM_CUSTOM");
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"custom_op"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  net_output->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  net_output->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
+  SetGraphOutShapeRange(graph);
+  return graph;
+}
+
 /*
  *  add2
  *  |  \

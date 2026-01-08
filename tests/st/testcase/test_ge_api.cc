@@ -36,7 +36,11 @@
 #include "common/share_graph.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "operator_reg.h"
+#include "graph/custom_op_factory.h"
+#include "graph/custom_op.h"
 
+using namespace gert;
 namespace ge {
 namespace {
 static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
