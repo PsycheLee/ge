@@ -51,14 +51,15 @@ LoadApi(DataCopy from GM to UB)的性能公式：（其中a-b-c-d-e为待拟合�
 */
 ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  auto const &node_ptr = node.node_ptr;
   GE_ASSERT_TRUE(!input_shapes.empty());
   GE_ASSERT_TRUE(!output_shapes.empty());
-  std::string node_name = node != nullptr ? node->GetName() : "LoadNode";
+  std::string node_name = node_ptr != nullptr ? node_ptr->GetName() : "LoadNode";
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node_ptr, GetNodeOutTensorName(node_ptr, 0), merged_output_shapes));
   NodeDetail dma_info =
-      NodeDetail{node_name, node->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+      NodeDetail{node_name, node_ptr->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen));
   return ge::SUCCESS;
@@ -78,14 +79,15 @@ NddmaApi(MultiDataCopy from GM to UB)的性能公式：
 */
 ge::Status NddmaApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                     [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                    [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  auto const &node_ptr = node.node_ptr;
   GE_ASSERT_TRUE(!input_shapes.empty());
   GE_ASSERT_TRUE(!output_shapes.empty());
-  std::string node_name = node != nullptr ? node->GetName() : "NddmaNode";
+  std::string node_name = node_ptr != nullptr ? node_ptr->GetName() : "NddmaNode";
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node_ptr, GetNodeOutTensorName(node_ptr, 0), merged_output_shapes));
   NodeDetail dma_info =
-      NodeDetail{node_name, node->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+      NodeDetail{node_name, node_ptr->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxNddmaLen, false));
   return ge::SUCCESS;
@@ -104,13 +106,14 @@ StoreApiV2(DataCopy from UB to GM)的性能公式：（其中a-b-c-d为待拟合
 */
 ge::Status StoreApiV2([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                       [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                      [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                      [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
+  auto const &store_node_ptr = node.node_ptr;
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
-  std::string node_name = node != nullptr ? node->GetName() : "StoreNode";
+  std::string store_node_name = store_node_ptr != nullptr ? store_node_ptr->GetName() : "StoreNode";
   auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(store_node_ptr, GetNodeOutTensorName(store_node_ptr, 0), merged_output_shapes));
   NodeDetail dma_info =
-      NodeDetail{node_name, node->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+      NodeDetail{store_node_name, store_node_ptr->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen));
   return ge::SUCCESS;
@@ -137,7 +140,7 @@ inline ge::Status CompareSpecificPerf(const std::string &mode, const NodeDetail 
 
 ge::Status CompareApiV2([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]] const ge::AscNodePtr &node, const std::string &mode,
+                        [[maybe_unused]] const NodeInfo &node, const std::string &mode,
                         PerfOutputInfo &perf_res) {
   GE_ASSERT_TRUE(input_shapes.size() >= 2U && !output_shapes.empty());
   NodeDetail node_info;
@@ -153,43 +156,43 @@ ge::Status CompareApiV2([[maybe_unused]] const std::vector<TensorShapeInfo> &inp
 
 ge::Status CompareGeApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]]const NodeInfo &node, PerfOutputInfo &perf_res) {
   return CompareApiV2(input_shapes, output_shapes, node, kGe, perf_res);
 }
 
 ge::Status CompareEqApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]]const NodeInfo &node, PerfOutputInfo &perf_res) {
   return CompareApiV2(input_shapes, output_shapes, node, kEq, perf_res);
 }
 
 ge::Status CompareNeApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]]const NodeInfo &node, PerfOutputInfo &perf_res) {
   return CompareApiV2(input_shapes, output_shapes, node, kNe, perf_res);
 }
 
 ge::Status CompareGtApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]]const NodeInfo &node, PerfOutputInfo &perf_res) {
   return CompareApiV2(input_shapes, output_shapes, node, kGt, perf_res);
 }
 
 ge::Status CompareLeApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]]const NodeInfo &node, PerfOutputInfo &perf_res) {
   return CompareApiV2(input_shapes, output_shapes, node, kLe, perf_res);
 }
 
 ge::Status CompareLtApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]]const NodeInfo &node, PerfOutputInfo &perf_res) {
   return CompareApiV2(input_shapes, output_shapes, node, kLt, perf_res);
 }
 
 ge::Status AbsApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::AbsPerf(node_info, perf_res));
@@ -198,7 +201,7 @@ ge::Status AbsApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status ExpApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::ExpPerf(node_info, perf_res));
@@ -207,7 +210,7 @@ ge::Status ExpApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status LnApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::LnPerf(node_info, perf_res));
@@ -216,7 +219,7 @@ ge::Status LnApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shap
 
 ge::Status SqrtApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                 [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                 [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::SqrtPerf(node_info, perf_res));
@@ -225,7 +228,7 @@ ge::Status SqrtApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status RsqrtApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::RsqrtPerf(node_info, perf_res));
@@ -234,7 +237,7 @@ ge::Status RsqrtApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
 
 ge::Status DivApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                     [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                    [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::DivPerf(node_info, perf_res));
@@ -243,7 +246,7 @@ ge::Status DivApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status ReciprocalApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::ReciprocalPerf(node_info, perf_res));
@@ -252,7 +255,7 @@ ge::Status ReciprocalApi([[maybe_unused]] const std::vector<TensorShapeInfo> &in
 
 ge::Status ReluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                         [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::ReluPerf(node_info, perf_res));
@@ -261,7 +264,7 @@ ge::Status ReluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status MaxApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::MaxPerf(node_info, perf_res));
@@ -270,7 +273,7 @@ ge::Status MaxApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status MinApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::MinPerf(node_info, perf_res));
@@ -279,7 +282,7 @@ ge::Status MinApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status NegApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::NegPerf(node_info, perf_res));
@@ -288,7 +291,7 @@ ge::Status NegApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status MeanApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::MeanPerf(node_info, perf_res));
@@ -297,7 +300,7 @@ ge::Status MeanApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status AddApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::AddPerf(node_info, perf_res));
@@ -306,7 +309,7 @@ ge::Status AddApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status SubApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::SubPerf(node_info, perf_res));
@@ -315,7 +318,7 @@ ge::Status SubApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status MulApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::MulPerf(node_info, perf_res));
@@ -324,7 +327,7 @@ ge::Status MulApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status LeakyReluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::LeakyReluPerf(node_info, perf_res));
@@ -333,7 +336,7 @@ ge::Status LeakyReluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &inp
 
 ge::Status CastApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::CastPerf(node_info, perf_res));
@@ -342,7 +345,7 @@ ge::Status CastApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status SumApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::SumPerf(node_info, perf_res));
@@ -351,7 +354,7 @@ ge::Status SumApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status RemovePadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::RemovePadPerf(node_info, perf_res));
@@ -360,7 +363,7 @@ ge::Status RemovePadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &inp
 
 ge::Status WhereApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::WherePerf(node_info, perf_res));
@@ -369,7 +372,7 @@ ge::Status WhereApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
 
 ge::Status PowApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                     [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                    [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::PowPerf(node_info, perf_res));
@@ -378,7 +381,7 @@ ge::Status PowApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status ErfApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::ErfPerf(node_info, perf_res));
@@ -387,7 +390,7 @@ ge::Status ErfApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
 
 ge::Status TanhApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                  [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                  [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::TanhPerf(node_info, perf_res));
@@ -396,7 +399,7 @@ ge::Status TanhApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status SigmoidApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::SigmoidPerf(node_info, perf_res));
@@ -405,7 +408,7 @@ ge::Status SigmoidApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input
 
 ge::Status GeluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                       [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                      [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                      [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::GeluPerf(node_info, perf_res));
@@ -414,7 +417,7 @@ ge::Status GeluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status SignApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::SignPerf(node_info, perf_res));
@@ -423,7 +426,7 @@ ge::Status SignApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
 
 ge::Status LogicalNotApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                   [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::LogicalNotPerf(node_info, perf_res));
@@ -432,7 +435,7 @@ ge::Status LogicalNotApi([[maybe_unused]] const std::vector<TensorShapeInfo> &in
 
 ge::Status LogicalOrApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                         [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::LogicalOrPerf(node_info, perf_res));
@@ -441,7 +444,7 @@ ge::Status LogicalOrApi([[maybe_unused]] const std::vector<TensorShapeInfo> &inp
 
 ge::Status LogicalAndApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                        [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::LogicalAndPerf(node_info, perf_res));
@@ -450,7 +453,7 @@ ge::Status LogicalAndApi([[maybe_unused]] const std::vector<TensorShapeInfo> &in
 
 ge::Status ClipByValueApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                         [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::ClipByValuePerf(node_info, perf_res));
@@ -459,7 +462,7 @@ ge::Status ClipByValueApi([[maybe_unused]] const std::vector<TensorShapeInfo> &i
 
 ge::Status BitwiseAndApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                           [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                          [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                          [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::BitwiseAndPerf(node_info, perf_res));
@@ -468,7 +471,7 @@ ge::Status BitwiseAndApi([[maybe_unused]] const std::vector<TensorShapeInfo> &in
 
 ge::Status FloorDivApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+                         [[maybe_unused]] const NodeInfo &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(ascendcperf_v2::FloorDivPerf(node_info, perf_res));
