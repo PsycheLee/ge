@@ -156,7 +156,7 @@ class GraphManager {
   /// @param [out] callback: callback while run graph async finish
   /// @return Status result of function
   Status RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> inputs,
-                       uint64_t session_id, RunAsyncCallbackV2 callback);
+                       uint64_t session_id, const RunAsyncCallbackV2 &callback);
   /// @ingroup ge_graph
   /// @brief me register the callback function to get the result of summary or checkpoin
   /// @param [in] key: summary or checkpoint
@@ -225,6 +225,11 @@ class GraphManager {
 
   static Status SetRunContext(const GraphNodePtr &graph_node);
   Status GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) const;
+
+  // GeSession约束RunGraph/RunGraphAsync/RunGraphWithStreamAsync不能混用
+  Status GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const;
+  Status SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode);
+  Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
   const std::vector<GraphId> &GetOrderedGraphIds() const;
 
   Status PaRemapped(const GraphId graph_id, const uint64_t va, const uint64_t new_pa, const uint64_t len,

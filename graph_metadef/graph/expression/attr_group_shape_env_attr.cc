@@ -498,10 +498,10 @@ bool ShapeEnvAttr::CheckReplacementCycle(const Expression &expr1, const Expressi
    * 2) 然后判断化简后是否包含, 例如已有replacement: s1 == s2, expr1: s0 + s1, expr2: s2
    *    则expr1化简后为s0 + s2, 包含expr2
    */
-  if (expr2.IsVariableExpr()) {
-    return expr1.ContainVar(expr2) || expr1.Simplify().ContainVar(expr2);
-  } else if (expr1.IsVariableExpr()) {
-    return expr2.ContainVar(expr1) || expr2.Simplify().ContainVar(expr1);
+  if (root_expr2.IsVariableExpr()) {
+    return root_expr1.ContainVar(root_expr2) || root_expr1.Simplify().ContainVar(root_expr2);
+  } else if (root_expr1.IsVariableExpr()) {
+    return root_expr2.ContainVar(root_expr1) || root_expr2.Simplify().ContainVar(root_expr1);
   }
   return false;
 }

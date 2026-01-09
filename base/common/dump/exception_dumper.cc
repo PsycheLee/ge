@@ -259,7 +259,7 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
     tensor_info.tensorSize = static_cast<size_t>(tensor_size);
     tensor_info.format = tensor_desc->GetFormat();
     tensor_info.dataType = tensor_desc->GetDataType();
-    tensor_info.tensorAddr = static_cast<int64_t *>(extra_op_info.input_addrs[i]);
+    tensor_info.tensorAddr = static_cast<int64_t *>(extra_op_info.output_addrs[i]);
     tensor_info.placement = gert::TensorPlacement::kOnDeviceHbm;
     if (tensor_desc->IsOriginShapeInitialized()) {
       std::vector<int64_t> origin_dims = tensor_desc->GetOriginShape().GetDims();

@@ -93,13 +93,13 @@ bool CubeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
 }
 
 // cube 向下垂直融合，设置优先级
-uint32_t CubeFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+FusionPriority CubeFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr);
-  uint32_t fusion_priority = kDefaultFusionPriority;
+  FusionPriority fusion_priority = FusionPriority::DEFAULT;
   // 首轮融合才要处理，只有AscBackend场景
   if ((attr->GetFuseType() == loop::FuseType::kCube) && BackendUtils::IsVertical(node1, node2)) {
-    fusion_priority = kLowFusionPriority; // 防止影响当前网络已融合结构，在已融合结构基础上再做cube融合
+    fusion_priority = FusionPriority::LOW; // 防止影响当前网络已融合结构，在已融合结构基础上再做cube融合
     GELOGD("node1 %s(Cube) --> node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
            fusion_priority);
   }

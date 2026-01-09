@@ -1220,8 +1220,8 @@ class UtestFusionStrategySolver : public testing::Test {
   }
 
   class MockFusionDecider : public AscBackendFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
 
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
@@ -1319,8 +1319,8 @@ class UtestFusionStrategySolver : public testing::Test {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_none) {
   class NoneMockFusionDecider : public MockFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
       return false;
@@ -1350,8 +1350,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_none) {
 
 TEST_F(UtestFusionStrategySolver, Fuse_all) {
   class AllMockFusionDecider : public MockFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
       if ((node1->GetName() == "A") && (node2->GetName() == "E")) {
@@ -1408,8 +1408,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_all) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_cycle) {
   class CycleMockFusionDecider : public MockFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
       if ((node1->GetName() == "A") && (node2->GetName() == "C")) {
@@ -1641,8 +1641,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_exceed_max_fusion_size_22) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_increase_peak_emory) {
   class MockFusionDecider : public AscBackendFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
       return false;
@@ -2837,8 +2837,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
 
 TEST_F(UtestFusionStrategySolver, FuseTorch) {
   class AllMockFusionDecider : public MockFusionDecider {
-    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
-      return 0;
+    FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return FusionPriority::HIGH;
     }
     bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
       if ((node1->GetName() == "A") && (node2->GetName() == "E")) {

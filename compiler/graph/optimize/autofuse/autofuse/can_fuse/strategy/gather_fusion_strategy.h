@@ -30,7 +30,7 @@ class GatherFusionStrategy : public FusionStrategy {
   static bool CheckGatherConcatFuse(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_concat,
                                     bool enable_gather_broadcast);
   // 获取融合对的优先级
-  uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
+  FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
   static bool CheckGatherFuseAxis(const NodePtr &node1, const NodePtr &node2);
   static bool CheckGatherWithView(const NodePtr &node1, const NodePtr &node2, const bool enable_gather_broadcast);
 
