@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "register/op_binary_resource_manager.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/def_types.h"
 

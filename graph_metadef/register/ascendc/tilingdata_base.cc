@@ -11,7 +11,7 @@
 #include <cstring>
 #include <securec.h>
 #ifndef ASCENDC_DEVICE_REG_STATIC
-#include "common/ge_common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #endif
 #include "graph/ascend_string.h"
 

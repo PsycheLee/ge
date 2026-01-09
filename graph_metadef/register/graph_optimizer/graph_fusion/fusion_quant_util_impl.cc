@@ -12,7 +12,7 @@
 #include "common/ge_common/util.h"
 #include "graph/anchor.h"
 #include "graph/compute_graph.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/ge_local_context.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
