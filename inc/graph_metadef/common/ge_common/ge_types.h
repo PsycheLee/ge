@@ -18,7 +18,6 @@
 #include "external/ge_common/ge_api_error_codes.h"
 #include "graph/types.h"
 #include "external/ge_common/ge_api_types.h"
-#include "exe_graph/runtime/tensor.h"
 
 namespace ge {
 enum RuntimeType { HOST = 0, DEVICE = 1 };
@@ -68,7 +67,7 @@ enum InputAippType : int32_t {
 enum class OfflineModelFormat : int32_t { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
 
 constexpr const char_t *GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
-const char_t *const GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";
+constexpr const char_t *GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";
 
 // profiling data
 
@@ -317,8 +316,7 @@ struct ModelQueueArg {
   std::vector<FileConstantMem> file_constant_mems;
 };
 
-class ModelParam {
- public:
+struct ModelParam {
   ModelParam() : priority(0), mem_base(0U), mem_size(0U), weight_base(0U), weight_size(0U), fixed_mem_base(0U),
                  fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(nullptr),
                  external_var_addr_(nullptr), external_var_size_(0) {}
@@ -328,7 +326,6 @@ class ModelParam {
       : priority(pri), mem_base(m_base), mem_size(m_len), weight_base(w_base), weight_size(w_len), fixed_mem_base(0U),
         fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(f_constant_mems),
         external_var_addr_(extern_var_addr), external_var_size_(extern_var_size) {}
-  virtual ~ModelParam() = default;
 
   int32_t priority;
   uintptr_t mem_base;
