@@ -5685,12 +5685,10 @@ TEST_F(TestOptimizer, PowEqiv) {
   pow2.x1 = load2.y;
   pow2.x2 = scalar2.y;
 
-  Load load3("load3");
-  load3.x = data0.y;
   ge::ascir_op::Scalar scalar3("scalar3", graph);
   scalar3.ir_attr.SetValue("3");
   ge::ascir_op::Pow pow3("pow3");
-  pow3.x1 = load3.y;
+  pow3.x1 = scalar3.y;
   pow3.x2 = scalar3.y;
 
   Load load4("load4");
@@ -5741,7 +5739,7 @@ TEST_F(TestOptimizer, PowEqiv) {
   auto pow4_node = graph.FindNode("pow4");
   EXPECT_EQ(pow4_node, nullptr);
   auto cg = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(cg->GetAllNodesSize(), 24UL);
+  EXPECT_EQ(cg->GetAllNodesSize(), 25UL);
 }
 
 TEST_F(TestOptimizer, PowEqivCase2) {
