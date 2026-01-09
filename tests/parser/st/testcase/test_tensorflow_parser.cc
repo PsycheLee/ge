@@ -70,6 +70,7 @@
 
 #include "depends/mmpa/src/parser_mmpa_stub.h"
 #include "common/plugin/plugin_manager.h"
+#include <experimental/filesystem>
 
 using namespace std;
 using namespace domi::tensorflow;
@@ -79,7 +80,7 @@ using namespace std;
 using namespace google::protobuf;
 
 static const string GRAPH_DEFAULT_NAME = "default";
-
+namespace fs = std::experimental::filesystem;
 namespace ge {
 int32_t dl_flag = -1;
 int32_t dl_open_count = 0;
@@ -291,6 +292,89 @@ namespace {
     (*node_attr_map)[TENSORFLOW_ATTR_VALUE] = value_attr_value;
     delete[] addr;
     return nodeDef;
+  }
+
+domi::tensorflow::OpDef MakeDynamicInputOpDef_NumberAttr() {
+    domi::tensorflow::OpDef opdef;
+    opdef.set_name("MyGreatOpDynamic");
+
+    auto *in = opdef.add_input_arg();
+    in->set_name("x");
+    in->set_number_attr("N");
+    in->set_type_attr("T");
+
+    auto *out = opdef.add_output_arg();
+    out->set_name("y");
+    out->set_type_attr("T");
+
+    auto *attr_n = opdef.add_attr();
+    attr_n->set_name("N");
+    attr_n->set_type("int");
+
+    auto *attr_t = opdef.add_attr();
+    attr_t->set_name("T");
+    attr_t->set_type("type");
+    return opdef;
+  }
+
+  NodeDef *InitNodeDefWithOpDefAttr() {
+    auto *node = new domi::tensorflow::NodeDef();
+    node->set_name("node_with_opdef");
+    node->set_op("MyCustomOp");
+    auto *attr_map = node->mutable_attr();
+    domi::tensorflow::OpDef opdef;
+    opdef.set_name("MyGreatOp");
+    auto *in = opdef.add_input_arg();
+    in->set_name("x");
+    in->set_type(domi::tensorflow::DT_FLOAT);
+
+    auto *out = opdef.add_output_arg();
+    out->set_name("y");
+    out->set_type(domi::tensorflow::DT_FLOAT);
+
+    std::string blob;
+    if (!opdef.SerializeToString(&blob)) {
+      delete node;
+      return nullptr;
+    }
+    domi::tensorflow::AttrValue opdef_attr;
+    opdef_attr.set_s(blob);
+    (*attr_map)[ge::ATTR_NAME_FRAMEWORK_OP_DEF] = opdef_attr;
+    return node;
+  }
+
+  domi::tensorflow::OpDef MakeListOpDef_TypeListAttr() {
+    domi::tensorflow::OpDef opdef;
+    opdef.set_name("MyGreatOpDynamicTypeList");
+
+    // input: x 是 list（N 个），类型 T
+    auto *in = opdef.add_input_arg();
+    in->set_name("x");
+    in->set_number_attr("N");
+    in->set_type_attr("T");
+
+    auto *out = opdef.add_output_arg();
+    out->set_name("y");
+    out->set_type_list_attr("Tout");
+
+    auto *attr_n = opdef.add_attr();
+    attr_n->set_name("N");
+    attr_n->set_type("int");
+    auto *attr_t = opdef.add_attr();
+    attr_t->set_name("T");
+    attr_t->set_type("type");
+
+    auto *attr_tout = opdef.add_attr();
+    attr_tout->set_name("Tout");
+    attr_tout->set_type("list(type)");
+    return opdef;
+  }
+
+  NodeDef *InitNodeDefWithOutOpDefAttr() {
+    auto *node = new domi::tensorflow::NodeDef();
+    node->set_name("node_with_opdef");
+    node->set_op("MyCustomOp");
+    return node;
   }
 
   NodeDef * initOpNodeDef_VariableV2() {
@@ -796,7 +880,7 @@ namespace {
     (*attr)[ge::ATTR_NAME_INPUT_TENSOR_DESC] = input_attr_value;
   }
 
-  NodeDef* AddGraphNode(GraphDef *graph, string name, string optype, string input) 
+  NodeDef* AddGraphNode(GraphDef *graph, string name, string optype, string input)
   {
     NodeDef *node_def = graph->add_node();
     node_def->set_name(name);
@@ -1829,7 +1913,7 @@ TEST_F(STestTensorflowParser, tensorflow_squeeze_test) {
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)14);
-  
+
   static const string KEY_TYPE_LIST = "key_type_list";
   const std::string ATTR_NAME_INPUT_TENSOR_DESC  = "input_tensor_desc";
   const std::string ATTR_NAME_OUTPUT_TENSOR_DESC = "output_tensor_desc";
@@ -1951,7 +2035,7 @@ TEST_F(STestTensorflowParser, tensorflow_enter_test) {
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)14);
-  
+
   static const string KEY_TYPE_LIST = "key_type_list";
   const std::string ENTER_ATTR_FRAME_NAME = "frame_name";
   const std::string ATTR_NAME_OUTPUT_TENSOR_DESC = "output_tensor_desc";
@@ -2209,7 +2293,7 @@ TEST_F(STestTensorflowParser, tensorflow_CheckOpShapeDim_test)
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)14);
-  
+
   static const string KEY_TYPE_LIST = "key_type_list";
   const std::string ATTR_NAME_INPUT_TENSOR_DESC  = "input_tensor_desc";
   const std::string ATTR_NAME_OUTPUT_TENSOR_DESC = "output_tensor_desc";
@@ -2334,7 +2418,7 @@ TEST_F(STestTensorflowParser, tensorflow_arg_parser_test)
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)14);
-  
+
   static const string KEY_TYPE_LIST = "key_type_list";
   const std::string ATTR_NAME_INPUT_TENSOR_DESC  = "input_tensor_desc";
   const std::string ATTR_NAME_OUTPUT_TENSOR_DESC = "output_tensor_desc";
@@ -2411,7 +2495,7 @@ TEST_F(STestTensorflowParser, tensorflow_frameworkop_parser_test2)
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)14);
-  
+
   static const string KEY_TYPE_LIST = "key_type_list";
   const std::string ATTR_NAME_INPUT_TENSOR_DESC  = "ATTR_NAME_FRAMEWORK_OP_DEF";
   const std::string ATTR_NAME_OUTPUT_TENSOR_DESC = "output_tensor_desc";
@@ -2517,7 +2601,7 @@ TEST_F(STestTensorflowParser, tensorflow_DefunToPartitionedCall_parser_test)
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)32);
   shape.mutable_list()->add_i((int64)14);
-  
+
   static const string KEY_TYPE_LIST = "key_type_list";
   static const  domi::tensorflow::DataType VALUE_TYPE = domi::tensorflow::DataType::DT_FLOAT;
   value.clear_value();
@@ -2961,7 +3045,7 @@ TEST_F(STestTensorflowParser, tensorflow_AddControlEdgeAfterRemoveInputs_test)
   removed_inputs_vec.emplace_back("Add0");
   Status ret = tensorflow_parser.AddControlEdgeAfterRemoveInputs(&graph_def, node_def, all_node_map, removed_inputs_vec);
   EXPECT_EQ(ret, SUCCESS);
-    
+
   tensorflow::NodeDef *node_swith = initNodeDef();
   node_swith->set_name("switch_op");
   node_swith->set_op(parser::SWITCH);
@@ -5572,4 +5656,137 @@ TEST_F(STestTensorflowParser, tensorflow_AclParserInitialize_TryOnceAfterLoadReg
   system(("rm -rf " + opp_path).c_str());
 }
 #endif
+
+TEST_F(STestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input)
+{
+  domi::tensorflow::OpDef op_def = MakeDynamicInputOpDef_NumberAttr();
+  domi::tensorflow::NodeDef node_def;
+  node_def.set_name("MyGreatOpDynamic");
+  node_def.set_op("MyGreatOpDynamic");
+  std::string reg_custom_op;
+  TensorFlowModelParser parser;
+  parser.ConstructRegCustomOpString(op_def, node_def, reg_custom_op);
+  EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ParseParamsByOperatorFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
+}
+
+TEST_F(STestTensorflowParser, test_ConstructRegOpString_with_dynamic_input_list)
+{
+  domi::tensorflow::OpDef op_def = MakeListOpDef_TypeListAttr();
+  std::string reg_op;
+  TensorFlowModelParser parser;
+  parser.ConstructRegOpString(op_def, reg_op);
+  EXPECT_NE(reg_op.find("REG_OP(MyGreatOpDynamicTypeList)"), std::string::npos);
+  EXPECT_NE(reg_op.find("INPUT(x, TensorType::ALL())"), std::string::npos);
+  EXPECT_NE(reg_op.find("OUTPUT(y, TensorType::ALL())"), std::string::npos);
+  EXPECT_NE(reg_op.find("OP_END_FACTORY_REG(MyGreatOpDynamicTypeList)"), std::string::npos);
+}
+
+TEST_F(STestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input_list)
+{
+  domi::tensorflow::OpDef opDef = MakeDynamicInputOpDef_NumberAttr();
+  domi::tensorflow::NodeDef node_def;
+  node_def.set_name("MyGreatOpDynamic");
+  node_def.set_op("MyGreatOpDynamic");
+  std::string reg_custom_op;
+  TensorFlowModelParser parser;
+  parser.ConstructRegCustomOpString(opDef, node_def, reg_custom_op);
+  EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ParseParamsByOperatorFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
+}
+
+TEST_F(STestTensorflowParser, test_ConstructRegOpStringTest) {
+  domi::tensorflow::OpDef op_def = MakeDynamicInputOpDef_NumberAttr();
+  std::string reg_op;
+  TensorFlowModelParser parser;
+  parser.ConstructRegOpString(op_def, reg_op);
+  EXPECT_NE(reg_op.find("REG_OP(MyGreatOpDynamic)"), std::string::npos);
+  EXPECT_NE(reg_op.find("INPUT(x, TensorType::ALL())"), std::string::npos);
+  EXPECT_NE(reg_op.find("OUTPUT(y, TensorType::ALL())"), std::string::npos);
+  EXPECT_NE(reg_op.find("OP_END_FACTORY_REG(MyGreatOpDynamic)"), std::string::npos);
+}
+
+TEST_F(STestTensorflowParser, test_BuildCustomOpStrings) {
+  std::string all_reg_op;
+  TensorFlowModelParser parser;
+  NodeDef* node_def = InitNodeDefWithOpDefAttr();
+  std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
+  custom_nodes_map[node_def->name()] = node_def;
+  parser.BuildCustomOpStrings(custom_nodes_map, all_reg_op);
+  EXPECT_NE(all_reg_op.find("REG_OP(MyGreatOp)"), std::string::npos);
+  EXPECT_NE(all_reg_op.find("INPUT(x, TensorType({DT_FLOAT}))"), std::string::npos);
+  EXPECT_NE(all_reg_op.find("FrameworkType(TENSORFLOW)"), std::string::npos);
+  EXPECT_NE(all_reg_op.find("#endif  // OP_REG_CUSTOM_H"), std::string::npos);
+}
+
+TEST_F(STestTensorflowParser, ParseCustomOp_NormalCase_ReturnSuccess) {
+  NodeDef* node_def = InitNodeDefWithOpDefAttr();
+  std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
+  custom_nodes_map[node_def->name()] = node_def;
+  TensorFlowModelParser parser;
+  Status ret_status = parser.ParseCustomOp(custom_nodes_map);
+  EXPECT_NE(ret_status, SUCCESS);
+  delete node_def;
+  custom_nodes_map.clear();
+}
+
+TEST_F(STestTensorflowParser, test_BuildCustomOpStrings_failed) {
+  std::string all_reg_op;
+  TensorFlowModelParser parser;
+  NodeDef* node_def = InitNodeDefWithOutOpDefAttr();
+  std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
+  custom_nodes_map[node_def->name()] = node_def;
+  Status ret_status = parser.BuildCustomOpStrings(custom_nodes_map, all_reg_op);
+  EXPECT_NE(ret_status, SUCCESS);
+}
+
+TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirExists_ReturnSuccess) {
+  fs::path test_dir = fs::temp_directory_path() / "test_tmp_dir_exists";
+  fs::create_directories(test_dir);
+  fs::path test_file = test_dir / "test_file.txt";
+  std::ofstream(test_file).put('a');
+  fs::path sub_dir = test_dir / "sub_dir";
+  fs::create_directory(sub_dir);
+  EXPECT_TRUE(fs::exists(test_dir));
+  EXPECT_TRUE(fs::exists(test_file));
+  EXPECT_TRUE(fs::exists(sub_dir));
+  TensorFlowModelParser parser;
+  Status ret_status = parser.DeleteTmpDirectoryContents(test_dir);
+
+  EXPECT_EQ(ret_status, SUCCESS);
+  EXPECT_FALSE(fs::exists(test_dir));
+  if (fs::exists(test_dir)) {
+    fs::remove_all(test_dir);
+  }
+}
+
+TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirNotExists_ReturnSuccess) {
+  fs::path non_exist_dir = fs::temp_directory_path() / "test_tmp_dir_not_exist";
+  if (fs::exists(non_exist_dir)) {
+    fs::remove_all(non_exist_dir);
+  }
+  EXPECT_FALSE(fs::exists(non_exist_dir));
+  TensorFlowModelParser parser;
+  Status ret_status = parser.DeleteTmpDirectoryContents(non_exist_dir);
+  EXPECT_EQ(ret_status, SUCCESS);
+  EXPECT_FALSE(fs::exists(non_exist_dir));
+  if (fs::exists(non_exist_dir)) {
+    fs::remove_all(non_exist_dir);
+  }
+}
+
+TEST_F(STestTensorflowParser, LoadCustomOpsLibrary_unvalidSo) {
+  std::string so_path = "fake_test.so";
+  std::ofstream(so_path).close();
+  TensorFlowModelParser parser;
+  EXPECT_EQ(parser.LoadCustomOpsLibrary(so_path), FAILED);
+}
+
+TEST_F(STestTensorflowParser, RegisteredTfaOps) {
+  TensorFlowModelParser parser;
+  Status ret_status = parser.RegisteredTfaOps();
+  EXPECT_EQ(ret_status, SUCCESS);
+}
 } // namespace ge

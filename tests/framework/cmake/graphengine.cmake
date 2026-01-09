@@ -385,7 +385,7 @@ target_link_libraries(graphengine PUBLIC
     ${STUB_LIBS}
     metadef_graph
     crypto_static
-    aihacb_autofusion_stub
+    aihacb_autofusion_stub -lstdc++fs
 )
 
 add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_priority_pbtxt)
