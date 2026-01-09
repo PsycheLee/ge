@@ -109,12 +109,6 @@ namespace {
   ss << "}" << std::endl;
 	ss << "using namespace std;" << std::endl;
 	ss << "inline bool IsEqual(double a, double b) {return true;}" << std::endl;
-	ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
-	   << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, ";
-	ss << PGOSearchFuncInputOutputCallBackDefStub(fused_schedule_result);
-	ss << "void* stream, uint32_t workspaceSize, double& out_best_perf"
-	   << ") {return true;} " << std::endl;
-	ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {return true;}" << std::endl;
 	ss << "}" << std::endl;
 
 	return ss.str();

@@ -58,7 +58,6 @@ namespace att {
     std::string GenSolverFuncInvoke() override;
     std::string GenPGOSolverClassImpl();
     std::string GenPGOSolverFuncImpl();
-    std::string GenPGOSolverFuncInvoke();
 
     void SetInputArgs(const std::vector<Expr> &input_args) { input_args_ = input_args; }
     void SetConstArgs(const ExprUintMap &const_vars) {
@@ -178,8 +177,6 @@ namespace att {
     std::string GenUBThresholdFunc();
     std::string GenUBSizeCacheLineFunc();
     std::string GenCoreNumFunc();
-    std::string GenPgoSolverClassImpl(const std::string& className) const;
-    std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
     std::string ObtainRelatedVars(Expr &expr);
     std::string InitiateArgs();

@@ -41,7 +41,7 @@ extern "C" int64_t AutofuseTiling(uint32_t s2, uint32_t s3, AutofuseTilingData* 
 
   return 0;
 }
-extern "C" int64_t PgoAutofuseTiling(const char* config_file, uint32_t s2, uint32_t s3, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr)
+extern "C" int64_t AutofuseTilingWithConfig(const char* config_file, uint32_t s2, uint32_t s3, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr)
 {
  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   tiling->set_s2(s2);
@@ -152,7 +152,7 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   ResLimit limit;
   limit.aiv_num = parse->aiv_num;
   limit.ub_size = (uint32_t)parse->ub_size;
-  auto ret = PgoAutofuseTiling(config_file, s2, s3, tiling_data, &workspace_size, &block_dim, &limit);
+  auto ret = AutofuseTilingWithConfig(config_file, s2, s3, tiling_data, &workspace_size, &block_dim, &limit);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
 
