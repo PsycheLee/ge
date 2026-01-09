@@ -65,7 +65,7 @@ struct PerfOutputInfo {
 };
 using MicroPerfFunc = ge::Status (*)(const std::vector<NodePerfInfo> &node_perf_infos, Expr &res);
 using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
-                            const std::vector<TensorShapeInfo> &output_shapes, const ge::AscNodePtr &node,
+                            const std::vector<TensorShapeInfo> &output_shapes, const NodeInfo &node,
                             PerfOutputInfo &res);
 using AscendCPerf = ge::Status (*)(const NodeDetail &node_info, PerfOutputInfo &perf);
 class ApiPerf {
@@ -104,7 +104,7 @@ class ApiPerf {
 
 inline ge::Status DefaultGetPerf([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                                  [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                                 [[maybe_unused]] const ge::AscNodePtr &node,
+                                 [[maybe_unused]] const NodeInfo &node,
                                  [[maybe_unused]] PerfOutputInfo &res) {
   (void) res;
   return ge::SUCCESS;
