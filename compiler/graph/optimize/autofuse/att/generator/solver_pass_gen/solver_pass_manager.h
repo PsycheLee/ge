@@ -45,8 +45,10 @@ namespace att
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
     
-    static std::string GenAxesReorderBaseClassesHead(int64_t pgo_step_max);
+    static std::string GenAxesReorderBaseClassesHead();
     static std::string GenAxesReorderBaseClassesFunc();
+    static std::string GenAxesReorderPgoClassesHead(int64_t pgo_step_max);
+    static std::string GenAxesReorderPgoClassesFunc();
     std::string GenAxesReorderClass();
     std::pair<std::string, std::string> GenAxesReorderFunc(const std::string &arrange_code);
     void SetUBThreshold(double &ub_threshold) {

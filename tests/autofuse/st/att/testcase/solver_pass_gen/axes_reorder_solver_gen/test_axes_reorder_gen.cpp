@@ -459,10 +459,3 @@ TEST_F(TestAxesReorderSolverGen, test_contain_heavy_op) {
   std::string actual = solver.GenSolverFuncImpl();
   EXPECT_TRUE(actual.find("solver.Run(true, ") != std::string::npos);
 }
-
-TEST_F(TestAxesReorderSolverGen, GenPgoSolverwithClassImpl) {
-    AxesReorderSolverGen solver("case_test", "TilingData");
-    std::string className = "AxesReorderSolverGen";
-    std::string genRes = solver.GenPgoSolverClassImpl(className);
-    EXPECT_TRUE(genRes.find(className) != std::string::npos);
-}

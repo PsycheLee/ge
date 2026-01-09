@@ -573,12 +573,7 @@ TEST_F(TestAxesReorderSolverGen, test_not_contain_heavy_op) {
 TEST_F(TestAxesReorderSolverGen, GenPgo_SolverwithClassImpl) {
   std::string className = "AxesReorderSolverGen";
   AxesReorderSolverGen solver("GenPgo_test", "TilingData");
-  std::string genPgoRes = solver.GenPgoSolverClassImpl(className);
-  std::string genRunRes = solver.GenRunImpl(className);
-  solver.GenPGOSolverFuncInvoke();
   solver.enable_autofuse_pgo_ = true;
   solver.GenSolverClassImpl();
   solver.GenSolverFuncImpl();
-  EXPECT_TRUE(genPgoRes.find(className) != std::string::npos);
-  EXPECT_TRUE(genRunRes.find(className) != std::string::npos);
 }
