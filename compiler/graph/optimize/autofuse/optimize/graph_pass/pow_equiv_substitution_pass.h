@@ -40,6 +40,9 @@ class PowEquivSubstitutionPass final : public BaseGraphPass {
 
   static bool GetScalarInput(const ge::AscNodePtr &pow_node, std::string &scalar_val);
 
+  // 检查 Pow 的 input0 是否是 Scalar，如果是则插入 Brc
+  static ge::Status EnsureInputWithBrcIfNeeded(ge::AscGraph &graph, const ge::AscNodePtr &pow_node);
+
   static ge::Status RelinkPowInputToNode(const ge::AscNodePtr &pow_node, const ge::AscNodePtr &target_node,
                                          const int32_t in_idx = 0);
 
