@@ -9,7 +9,11 @@
 
 #include "parser/tensorflow/tensorflow_parser.h"
 #include <algorithm>
+#include <fstream>
 #include <iostream>
+#include <regex>
+#include <dlfcn.h>
+#include <memory>
 #include <mutex>
 #include "ge/ge_api_types.h"
 #include "parser/common/convert/pb2json.h"
@@ -28,6 +32,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "iterator_fusion_pass.h"
+#include "type_utils_inner.h"
 #include "base/err_msg.h"
 #include "omg/parser/op_parser.h"
 #include "omg/parser/parser_factory.h"
@@ -53,6 +58,9 @@
 #include "parser/common/auto_mapping_subgraph_io_index_func.h"
 #include "graph/def_types.h"
 #include "common/checker.h"
+#include "common/op_registration_tbe.h"
+#include "graph/custom_op_factory.h"
+#include <experimental/filesystem>
 
 using ge::OpParserFactory;
 using ge::Pb2Json;
@@ -84,6 +92,7 @@ using ge::parser::ThreadPool;
 using ge::parser::fp16_t;
 using ge::parser::ModelSaver;
 
+namespace fs = std::experimental::filesystem;
 namespace ge {
 graphStatus aclgrphParseTensorFlow(const char *model_file, ge::Graph &graph) {
   PARSER_TIMESTAMP_START(aclgrphParseTensorFlow);
@@ -234,6 +243,7 @@ const char *const kDpop = "DPOP";
 const char *const kFuncDefLibraryFilePath = "graph_def_library.pbtxt";
 const char *const kAttrNameIsScopeInnerNode = "_is_scope_inner_node";
 const char *const kExternalModel = "_external_model";
+const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)"); // 允许字母、数字、_ / . -, 但禁止..
 struct ParseArg {
   const google::protobuf::Message *proto;
   std::string function_name;
@@ -2264,6 +2274,413 @@ Status TensorFlowWeightsParser::Parse(const char *file, ge::Graph &graph) {
   return SUCCESS;
 }
 
+std::string TfDTypeToGeSymbol(domi::tensorflow::DataType dt) {
+  std::unordered_map<domi::tensorflow::DataType, std::string> dtype_map = {
+    {domi::tensorflow::DT_FLOAT,    "DT_FLOAT"},
+    {domi::tensorflow::DT_DOUBLE,   "DT_DOUBLE"},
+    {domi::tensorflow::DT_INT8,     "DT_INT8"},
+    {domi::tensorflow::DT_INT16,    "DT_INT16"},
+    {domi::tensorflow::DT_INT32,    "DT_INT32"},
+    {domi::tensorflow::DT_INT64,    "DT_INT64"},
+    {domi::tensorflow::DT_UINT8,    "DT_UINT8"},
+    {domi::tensorflow::DT_UINT16,   "DT_UINT16"},
+    {domi::tensorflow::DT_UINT32,   "DT_UINT32"},
+    {domi::tensorflow::DT_UINT64,   "DT_UINT64"},
+    {domi::tensorflow::DT_BOOL,     "DT_BOOL"},
+    {domi::tensorflow::DT_STRING,   "DT_STRING"},
+    {domi::tensorflow::DT_HALF,     "DT_FLOAT16"},
+    {domi::tensorflow::DT_BFLOAT16, "DT_BF16"}
+  };
+  auto it = dtype_map.find(dt);
+  return (it != dtype_map.end()) ? it->second : "";
+}
+
+const std::unordered_map<std::string, std::pair<std::string, std::string>> attr_type_map = {
+  {"int", {"Int",    "0"}},
+  {"float", {"Float",  "0.0"}},
+  {"bool", {"Bool",   "false"}},
+  {"string", {"String", "\"\""}}
+};
+
+std::string GetAttrDefaultValue(const domi::tensorflow::AttrValue& default_val, const std::string& attr_type) {
+  if (attr_type == "i") {
+    return std::to_string(default_val.i());
+  } else if (attr_type == "f") {
+    return std::to_string(default_val.f());
+  } else if (attr_type == "b") {
+    return default_val.b() ? "true" : "false";
+  } else if (attr_type == "s") {
+    return "\"" + default_val.s() + "\"";
+  } else {
+    return "\"\"";
+  }
+}
+
+bool ArgHasFixedType(const domi::tensorflow::OpDef::ArgDef &arg) {
+  if (!arg.type_attr().empty() || !arg.type_list_attr().empty()) {
+    return false;
+  }
+  return true;
+}
+
+void AppendLine(std::string &out, const std::string &indent, const std::string &line) {
+  out.append(indent).append(line).append("\n");
+}
+
+bool IsListArg(const domi::tensorflow::OpDef::ArgDef &arg) {
+  // 动态输入/输出的判定：number_attr 或 type_list_attr
+  return !arg.number_attr().empty() || !arg.type_list_attr().empty();
+}
+
+std::string FormatTensorTypeExpr(const std::vector<std::string> &syms) {
+  if (syms.empty()) {
+    return "TensorType::ALL()";
+  }
+  std::string s = "TensorType({";
+  for (size_t i = 0; i < syms.size(); ++i) {
+    s += syms[i];
+    if (i + 1 < syms.size()) s += ", ";
+  }
+  s += "})";
+  return s;
+}
+
+std::vector<std::string> CollectAllowedTypeSyms(
+    const domi::tensorflow::OpDef::ArgDef &arg,
+    const std::unordered_map<std::string, const domi::tensorflow::OpDef::AttrDef*> &attr_map) {
+  std::vector<std::string> out;
+  if (ArgHasFixedType(arg)) {
+    const std::string sym = TfDTypeToGeSymbol(static_cast<domi::tensorflow::DataType>(arg.type()));
+    if (!sym.empty()) out.push_back(sym);
+    return out;
+  }
+  const std::string &ref =
+      !arg.type_attr().empty() ? arg.type_attr() : arg.type_list_attr();
+
+  if (!ref.empty()) {
+    auto it = attr_map.find(ref);
+    if (it != attr_map.end() && it->second != nullptr) {
+      const auto &attr_def = *(it->second);
+      if (attr_def.has_allowed_values()) {
+        const auto &lv = attr_def.allowed_values().list();
+        for (int i = 0; i < lv.type_size(); ++i) {
+          const std::string sym = TfDTypeToGeSymbol(static_cast<domi::tensorflow::DataType>(lv.type(i)));
+          if (!sym.empty()) out.push_back(sym);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+std::unordered_map<std::string, const domi::tensorflow::OpDef::AttrDef*>
+BuildAttrDefMap(const domi::tensorflow::OpDef &opdef) {
+  std::unordered_map<std::string, const domi::tensorflow::OpDef::AttrDef*> m;
+  m.reserve(static_cast<size_t>(opdef.attr_size()));
+  for (const auto &a : opdef.attr()) {
+    m.emplace(a.name(), &a);
+  }
+  return m;
+}
+
+Status TensorFlowModelParser::ConstructRegOpString(const domi::tensorflow::OpDef &opdef, std::string &reg_op) {
+  const std::string &op_type = opdef.name();
+  reg_op.reserve(reg_op.size() + 2048);
+  reg_op.append("REG_OP(").append(op_type).append(")\n");
+  const std::string indent = "    ";
+  const auto attr_map = BuildAttrDefMap(opdef);
+  for (const auto &input_arg : opdef.input_arg()) {
+    const std::string &name = input_arg.name();
+    const auto type_syms = CollectAllowedTypeSyms(input_arg, attr_map);
+    auto type_expr = FormatTensorTypeExpr(type_syms);
+    if (IsListArg(input_arg)) {
+      AppendLine(reg_op, indent, ".DYNAMIC_INPUT(" + name + ", " + type_expr + ")");
+    } else {
+      AppendLine(reg_op, indent, ".INPUT(" + name + ", " + type_expr + ")");
+    }
+  }
+  for (const auto &output_arg : opdef.output_arg()) {
+    const std::string &name = output_arg.name();
+    const auto type_syms = CollectAllowedTypeSyms(output_arg, attr_map);
+    auto type_expr = FormatTensorTypeExpr(type_syms);
+
+    if (IsListArg(output_arg)) {
+      AppendLine(reg_op, indent, ".DYNAMIC_OUTPUT(" + name + ", " + type_expr + ")");
+    } else {
+      AppendLine(reg_op, indent, ".OUTPUT(" + name + ", " + type_expr + ")");
+    }
+  }
+
+  for (const auto &attr : opdef.attr()) {
+    const std::string &attr_name = attr.name();
+    const std::string &attr_type = attr.type();
+    if (attr_name.empty() || attr_type.empty()) continue;
+
+    std::string ge_attr_type = "String";
+    std::string default_val = "\"\"";
+    auto it = attr_type_map.find(attr_type);
+    if (it != attr_type_map.end()) {
+      ge_attr_type = it->second.first;
+      default_val  = it->second.second;
+    }
+    default_val = GetAttrDefaultValue(attr.default_value(), attr_type);
+    AppendLine(reg_op, indent, ".ATTR(" + attr_name + ", " + ge_attr_type + ", " + default_val + ")");
+  }
+  AppendLine(reg_op, indent, ".OP_END_FACTORY_REG(" + op_type + ")");
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::ConstructRegCustomOpString(const domi::tensorflow::OpDef &opdef, const domi::tensorflow::NodeDef &node_def, std::string &reg_op_custom_string) {
+  bool has_dynamic = false;
+  for (const auto &input_arg : opdef.input_arg()) {
+    if (IsListArg(input_arg)) { has_dynamic = true; break; }
+  }
+  std::string parse_fn = "AutoMappingByOpFn";
+  if (has_dynamic) {
+    std::string fn = opdef.name();
+    parse_fn = "AutoMappingFnCustomDynamic_" + fn;
+    reg_op_custom_string.append("Status ").append(parse_fn)
+             .append("(const google::protobuf::Message* op_src, ge::Operator& op) {\n");
+    AppendLine(reg_op_custom_string, "  ", "map<string, pair<string, string>> value;");
+    for (const auto &arg : opdef.input_arg()) {
+      const bool is_list = (!arg.number_attr().empty() || !arg.type_list_attr().empty());
+      if (!is_list) continue;
+      const std::string &tensor_name = arg.name();
+      if (tensor_name.empty()) continue;
+      const std::string list_attr = !arg.number_attr().empty() ? arg.number_attr() : arg.type_list_attr();
+      if (list_attr.empty()) continue;
+      std::string line;
+      line.reserve(128);
+      line.append("value[\"in").append("\"] = pair<string, string>(\"")
+          .append(tensor_name).append("\", \"").append(list_attr).append("\");");
+      AppendLine(reg_op_custom_string, "  ", line);
+    }
+    for (const auto &arg : opdef.output_arg()) {
+      const bool is_list = (!arg.number_attr().empty() || !arg.type_list_attr().empty());
+      if (!is_list) continue;
+      const std::string &tensor_name = arg.name();
+      if (tensor_name.empty()) continue;
+      const std::string list_attr = !arg.number_attr().empty() ? arg.number_attr() : arg.type_list_attr();
+      if (list_attr.empty()) continue;
+      std::string line;
+      line.reserve(128);
+      line.append("value[\"out").append("\"] = pair<string, string>(\"")
+          .append(tensor_name).append("\", \"").append(list_attr).append("\");");
+      AppendLine(reg_op_custom_string, "  ", line);
+    }
+    AppendLine(reg_op_custom_string, "  ", "AutoMappingFnDynamic(op_src, op, value);");
+    AppendLine(reg_op_custom_string, "  ", "return SUCCESS;");
+    reg_op_custom_string.append("}\n");
+  }
+  reg_op_custom_string.append("REGISTER_CUSTOM_OP(\"").append(node_def.op()).append("\")\n");
+  AppendLine(reg_op_custom_string, "    ", ".FrameworkType(TENSORFLOW)");
+  reg_op_custom_string.append("    .OriginOpType(\"").append(node_def.op()).append("\")\n");
+  reg_op_custom_string.append("    .ParseParamsByOperatorFn(").append(parse_fn).append(")\n");
+  AppendLine(reg_op_custom_string, "    ", ".ImplyType(ImplyType::TVM);");
+  return SUCCESS;
+}
+
+Status GetCompilePath(std::string &include_path, std::string &register_path) {
+  const char_t *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, path_env);
+  GE_ASSERT_TRUE(path_env != nullptr, "[Call][MM_SYS_GET_ENV] Failed to get env ASCEND_HOME_PATH.");
+  std::string home_path = path_env;
+  if (home_path.back() != '/') {
+    home_path += '/';
+  }
+  if (home_path.find("include/") == std::string::npos) {
+    include_path = home_path + "include/";
+  }
+  if (home_path.find("lib64/") == std::string::npos) {
+    register_path = home_path + "lib64/";
+  }
+  return SUCCESS;
+}
+
+bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_path,
+                           const std::string &ascend_include_path) {
+  return std::regex_match(so_path, kSafePathRegex) && std::regex_match(file_path, kSafePathRegex) &&
+         std::regex_match(ascend_include_path, kSafePathRegex);
+}
+
+Status TensorFlowModelParser::CompileCustomOpFiles(const std::string &custom_op_cc_path, const std::string &output_so_path) {
+  std::string incloud_path;
+  std::string register_path;
+  GetCompilePath(incloud_path,register_path);
+  GELOGI("Header file search directory: %s", register_path.c_str());
+  std::string command = "g++ -O2 -fstack-protector-all -shared -fPIC -Wl,-z,now -Wl,-z,noexecstack -s -o " + output_so_path + " -D_GLIBCXX_USE_CXX11_ABI=0 -Dgoogle=ascend_private -I " +
+    incloud_path + " -L c_sec -L " + register_path + " -lregister -lgraph -lruntime -x c++ " + custom_op_cc_path;
+  GE_ASSERT_TRUE(CheckPathInCmdIsValid(output_so_path, incloud_path, register_path),
+               "CheckPathInCmdIsValid failed, output_so_path = %s, incloud_path = %s, register_path = %s.",
+               incloud_path.c_str(), incloud_path.c_str(), register_path.c_str());
+  int rc = system(command.c_str());
+  if ((rc == -1) || (WEXITSTATUS(rc) != 0)) {
+    int real_exit_code = (rc == -1) ? -1 : WEXITSTATUS(rc);
+    GELOGE(FAILED, "Failed to compile custom ops .so file, real exit code: %d, command: %s", real_exit_code, command.c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::RegisteredTfaOps() {
+  std::vector<AscendString> all_registered_ops;
+  ge::CustomOpFactory::GetAllRegisteredOps(all_registered_ops);
+  std::unordered_set<std::string> registered_set;
+  registered_set.reserve(all_registered_ops.size());
+  for (const auto &op : all_registered_ops) {
+    const char *p = op.GetString();
+    if (p != nullptr) {
+      registered_set.emplace(p);
+    }
+  }
+  const auto &registration_datas = domi::OpRegistry::Instance()->registrationDatas;
+  for (const auto &reg_data : registration_datas) {
+    const auto fmk = reg_data.GetFrameworkType();
+    if (fmk != domi::TENSORFLOW) {
+      continue;
+    }
+    ge::AscendString om_op_type;
+    (void)reg_data.GetOmOptype(om_op_type);
+    const char *om = om_op_type.GetString();
+    if (registered_set.find(om) == registered_set.end()) {
+      GELOGD("Skip: om_op_type not in CustomOpFactory registered set: %s", om);
+      continue;
+    }
+    (void)OpRegistrationTbe::Instance()->Finalize(reg_data,true);
+    (void)domi::OpRegistry::Instance()->Register(reg_data);
+  }
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::LoadCustomOpsLibrary(const std::string &so_path) {
+  void *handle = dlopen(so_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+  if (handle == nullptr) {
+    const char *dlerr = dlerror();
+    GELOGE(FAILED, "dlopen failed for %s: %s", so_path.c_str(), (dlerr ? dlerr : "unknown"));
+    return FAILED;
+  }
+  RegisteredTfaOps();
+  if (dlclose(handle) != 0) {
+    const char *dlerr = dlerror();
+    GELOGW("dlclose failed: %s", (dlerr ? dlerr : "unknown"));
+  }
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::BuildCustomOpStrings(const std::unordered_map<std::string, const domi::tensorflow::NodeDef *> &custom_nodes_map, std::string &all_reg_op_strings) {
+  std::string op_ss = R"(#ifndef OP_REG_CUSTOM_H
+#define OP_REG_CUSTOM_H
+
+#include "graph/operator_reg.h"
+#include "register/register.h"
+#include "graph/operator.h"
+namespace ge {
+)";
+  std::string custom_ss;
+  custom_ss.append("namespace domi {\n");
+  for (const auto &kv : custom_nodes_map) {
+    const std::string &node_name = kv.first;
+    const domi::tensorflow::NodeDef *node_def = kv.second;
+    const std::string node_op = node_def->op();
+    domi::tensorflow::AttrValue attr_v;
+    if (!ge::TensorFlowUtil::FindAttrValue(node_def, ge::ATTR_NAME_FRAMEWORK_OP_DEF, attr_v)) {
+      GELOGE(FAILED, "[ERROR] Custom op %s missing necessary attr: %s",
+             node_name.c_str(), ge::ATTR_NAME_FRAMEWORK_OP_DEF.c_str());
+      return FAILED;
+    }
+    const std::string &opdef_blob = attr_v.s();
+    domi::tensorflow::OpDef opdef;
+    GE_ASSERT_TRUE(opdef.ParseFromString(opdef_blob));
+    std::string reg_op_string;
+    ConstructRegOpString(opdef, reg_op_string);
+    op_ss += reg_op_string;
+    std::string reg_op_custom_string;
+    ConstructRegCustomOpString(opdef, *node_def, reg_op_custom_string);
+    GELOGI("Generated REGISTER_CUSTOM_OP:\n%s", reg_op_custom_string.c_str());
+    custom_ss += reg_op_custom_string;
+  }
+  op_ss += "}\n";
+  custom_ss += "}\n#endif  // OP_REG_CUSTOM_H\n";
+  all_reg_op_strings = op_ss + custom_ss;
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::EnsureDir(const fs::path &dir) {
+  if (!fs::exists(dir)) {
+    GE_ASSERT_TRUE(fs::create_directories(dir));
+  }
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::WriteTextFile(const fs::path &file_path, const std::string &content) {
+  std::ofstream reg_op_file(file_path, std::ios::out | std::ios::trunc);
+  if (!reg_op_file.is_open()) {
+    GELOGE(FAILED, "Failed to open file %s for writing", file_path.c_str());
+    return FAILED;
+  }
+  reg_op_file << content;
+  reg_op_file.close();
+  std::ifstream read_file(file_path);
+  if (read_file.is_open()) {
+    std::string file_content((std::istreambuf_iterator<char>(read_file)), std::istreambuf_iterator<char>());
+    read_file.close();
+  } else {
+    GELOGE(FAILED, "Failed to read file %s for check", file_path.c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::WriteWrapperCc(const fs::path &cc_path) {
+  std::string wrapper_code = R"(
+#include <iostream>
+#include "op_reg_custom.h"
+
+extern "C" {
+  void InitCustomOps() {
+    std::cout << "Custom operators initialized successfully!" << std::endl;
+  }
+}
+)";
+  std::ofstream custom_op_cc_file(cc_path, std::ios::out | std::ios::trunc);
+  if (!custom_op_cc_file.is_open()) {
+    GELOGE(FAILED, "Failed to open file %s for writing", cc_path.c_str());
+    return FAILED;
+  }
+  custom_op_cc_file << wrapper_code;
+  custom_op_cc_file.close();
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::DeleteTmpDirectoryContents(const fs::path &out_dir) {
+  if (fs::exists(out_dir)) {
+    fs::remove_all(out_dir);
+  } else {
+    std::cout << "Directory " << out_dir << " does not exist." << std::endl;
+  }
+  return SUCCESS;
+}
+
+Status TensorFlowModelParser::ParseCustomOp(const std::unordered_map<std::string, const domi::tensorflow::NodeDef *> &custom_nodes_map) {
+  if (custom_nodes_map.empty()) {
+    return SUCCESS;
+  }
+  // generate register code
+  std::string all_reg_op_strings;
+  GE_ASSERT_SUCCESS(BuildCustomOpStrings(custom_nodes_map, all_reg_op_strings));
+  const fs::path out_dir("./tmp");
+  const fs::path header_path = out_dir / "op_reg_custom.h";
+  const fs::path cc_path = out_dir / "op_custom.cc";
+  const fs::path so_path = out_dir / "lib_op_custom.so";
+  GE_ASSERT_SUCCESS(EnsureDir(out_dir));
+  GE_ASSERT_SUCCESS(WriteTextFile(header_path, all_reg_op_strings));
+  GE_ASSERT_SUCCESS(WriteWrapperCc(cc_path));
+  GE_ASSERT_SUCCESS(CompileCustomOpFiles(cc_path, so_path.string()));
+  GE_ASSERT_SUCCESS(LoadCustomOpsLibrary(so_path.string()));
+  GE_ASSERT_SUCCESS(DeleteTmpDirectoryContents(out_dir));
+  return SUCCESS;
+}
+
 Status TensorFlowModelParser::ParseProto(const google::protobuf::Message *proto, ge::ComputeGraphPtr &graph) {
   PARSER_TIMESTAMP_START(ParseProto);
   GE_CHECK_NOTNULL(proto);
@@ -2307,6 +2724,14 @@ Status TensorFlowModelParser::ParseProto(const google::protobuf::Message *proto,
   vector<string> op_node_name_list;
   bool isDatasetInit = false;
   PARSER_TIMESTAMP_START(AddFmkNodeDefToMap);
+  std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
+  for (int i = 0; i < graph_def->node_size(); i++) {
+    const domi::tensorflow::NodeDef *node_def = graph_def->mutable_node(i);
+    if (ge::CustomOpFactory::IsExistOp(node_def->name().c_str())) {
+      custom_nodes_map[node_def->name()] = node_def;
+    }
+  }
+  GE_ASSERT_SUCCESS(ParseCustomOp(custom_nodes_map));
   for (int i = 0; i < graph_def->node_size(); i++) {
     const domi::tensorflow::NodeDef *node_def = graph_def->mutable_node(i);
     if (node_def->op() == ge::parser::IDENTITY && node_def->input_size() == 0) {
