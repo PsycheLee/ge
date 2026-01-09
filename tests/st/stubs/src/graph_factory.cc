@@ -993,8 +993,7 @@ Graph GraphFactory::BuildRefDataTrainGraph1() {
     ADD_OUTPUT(add, 0);
   };
 
-  auto ge_graph = ToGeGraph(graph);
-  return ge_graph;
+  return ToGeGraph(graph);
 }
 
 /*
