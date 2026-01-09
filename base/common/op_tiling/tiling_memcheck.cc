@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "tiling_memcheck.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/args_format_desc.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/attr_utils.h"

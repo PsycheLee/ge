@@ -21,7 +21,7 @@
 #include "op_desc_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_reg.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "register/shape_inference.h"
 #include "registry/op_impl_space_registry_v2.h"
 #include "exe_graph/runtime/storage_shape.h"

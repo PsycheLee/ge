@@ -12,7 +12,7 @@
 #include <google/protobuf/text_format.h>
 #include "graph/graph.h"
 #include "graph/utils/attr_utils.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/model_serialize.h"
 #include "graph/normal_graph/ge_tensor_impl.h"
 #include "graph/buffer/buffer_impl.h"

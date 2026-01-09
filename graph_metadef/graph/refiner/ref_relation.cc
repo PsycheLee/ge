@@ -15,7 +15,7 @@
 
 #include "common/util/mem_utils.h"
 #include "common/checker.h"
-#include "debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "debug/ge_op_types.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/def_types.h"

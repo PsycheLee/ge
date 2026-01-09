@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "register/ops_kernel_builder_registry.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "common/util/sanitizer_options.h"
 
 namespace ge {
