@@ -374,7 +374,7 @@ bool IsNumber(const std::string& s) {
 }
 
 LoopVar Scalar(std::string face, ge::DataType dtype) {
-  GE_WARN_ASSERT(IsNumber(face), "Scalar face %s is not a number", face.c_str());
+  GE_WARN_ASSERT(IsNumber(face) || face == "inf", "Scalar face %s is not a number or inf", face.c_str());
   return LoopVar(std::make_shared<ScalarOp>(std::move(face), dtype));
 }
 
