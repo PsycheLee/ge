@@ -300,7 +300,6 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodesStaticShape();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  
   ExecutionOrder order({user_graph_id, compute_graph});
   CompileContext compile_context(graph_manager);
   CompiledModelCache cmc(user_graph_id, compile_context, graph_manager);

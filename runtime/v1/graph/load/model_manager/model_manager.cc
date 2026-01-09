@@ -479,6 +479,7 @@ Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_t
   GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
   GE_CHK_RT_RET(rtKernelLaunchEx(device_base, op_kernel_size, 0U, stream));
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
+
   return SUCCESS;
 }
 

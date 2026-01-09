@@ -56,7 +56,6 @@ struct GeModelBuilder{
   ge::GeRootModelPtr BuildGeRootModel();
   ModelResult BuildDetail();
   void AddCustAicpuKernelStore(const std::string &name);
-  void AddTbeKernelStore();
 
  private:
   void BuildCommon();
@@ -65,7 +64,7 @@ struct GeModelBuilder{
   void SetTaskDef(TaskDefFaker& task_def, int64_t node_id);
   void FakeTbeBinToNodes();
   ge::TBEKernelStore BuildKernelStoreFromNodes() const;
-  ge::CustAICPUKernelStore BuildCustAicpuKernelStoreFromNodes() const;
+  void AddTbeKernelStore();
   void AddTbeKernelStoreFromNodes();
 
  private:

@@ -260,8 +260,7 @@ void BuildHcclSampleGraphWithQos(ComputeGraphPtr &graph, uint32_t &mem_offset) {
 void BuildSampleGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
   DEF_GRAPH(g1) {
     const auto active_s = OP_CFG(STREAMACTIVE).Attr(ATTR_NAME_ACTIVE_STREAM_LIST, std::vector<int64_t>{1});
-    const auto less_node = OP_CFG(LESS).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC")
-                               .Attr(ATTR_NAME_KERNEL_BIN_ID, "_less_fake_kernel_bin_id");
+    const auto less_node = OP_CFG(LESS).Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
     CHAIN(NODE("_arg_0", DATA)->NODE("HcomAllreduce", HCOMALLREDUCE)->NODE("Less", less_node));
     CHAIN(NODE("_arg_1", DATA)->NODE("Less")->NODE("Less_Cast", CAST)->CTRL_EDGE()->NODE("Less_StreamActive", active_s));
     CHAIN(NODE("_arg_2", DATA)->NODE("mul", MUL)->EDGE(0, 1)->NODE("add_n", ADDN)->NODE(NODE_NAME_NET_OUTPUT, NETOUTPUT));
@@ -482,7 +481,7 @@ void BuildGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t mem_
   InitKernelTaskDef(graph, *model_task_def, "shape");
 
   InitKernelTaskDef_TE(graph, *model_task_def, "Less", tbe_kernel_store);
-  InitKernelTaskDef_TE(graph, *model_task_def, "Less_Cast", tbe_kernel_store);
+  InitKernelTaskDef_CUSTOM(graph, *model_task_def, "Less_Cast");
   InitKernelTaskDef_CUST_CPU(graph, *model_task_def, "mul", cpu_kernel_store);
 
   InitStreamActiveDef(graph, *model_task_def, "Less_StreamActive");
@@ -1428,7 +1427,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
-  dlog_setlevel(-1, 0, 1);
+
   {
     auto mock_runtime = std::make_shared<MockMemRuntime>();
     ge::RuntimeStub::SetInstance(mock_runtime);
@@ -1744,8 +1743,6 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
   for (const auto &id : model_ids) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
   }
-
-  dlog_setlevel(-1, 3, 0);
 }
 
 /**
