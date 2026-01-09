@@ -283,7 +283,7 @@ class GraphNode {
   GraphPtr graph_;
   ComputeGraphPtr compute_graph_;
   // set true only when Session::CompileGraph is called
-  // only set or check in inner_session.cc
+  // only set or check in ge_api.cc
   bool compiled_flag_{false};
   bool build_flag_{false};
   // load_flag_ is true if more than 1 model were loaded

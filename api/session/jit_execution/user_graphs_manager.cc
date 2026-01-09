@@ -188,11 +188,9 @@ Status UserGraphsManager::GetCompiledFlag(uint32_t user_graph_id, bool &flag) {
   if (!EnableSliceSchedule()) {
     return graph_manager_.GetCompiledFlag(user_graph_id, flag);
   }
-  flag = false;
   const UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
-  if (user_graph_control != nullptr) {
-    return user_graph_control->GetCompiledFlag(user_graph_id, flag);
-  }
+  GE_ASSERT_NOTNULL(user_graph_control);
+  flag = user_graph_control->GetCompiledFlag();
   return SUCCESS;
 }
 
@@ -201,9 +199,8 @@ Status UserGraphsManager::SetCompiledFlag(uint32_t user_graph_id, bool flag) {
     return graph_manager_.SetCompiledFlag(user_graph_id, flag);
   }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
-  if (user_graph_control != nullptr) {
-    return user_graph_control->SetCompiledFlag(user_graph_id, flag);
-  }
+  GE_ASSERT_NOTNULL(user_graph_control);
+  user_graph_control->SetCompiledFlag(flag);
   return SUCCESS;
 }
 

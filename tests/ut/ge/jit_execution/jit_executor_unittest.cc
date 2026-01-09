@@ -206,8 +206,6 @@ TEST_F(JitExecutorUT, RunGraphAsyncAutoFuse) {
   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
   inputs.emplace_back(input_tensor_2);
 
-  dlog_setlevel(0, 0, 0);
-
   // get graph_node fail
   EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
@@ -265,7 +263,6 @@ TEST_F(JitExecutorUT, RunGraphAsyncAutoFuseFallback) {
   EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
   // after RunGraphAsync run failed before, RunGraphAsync submit success
-  dlog_setlevel(0, 0, 0);
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
   EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
   sleep(1);  // wait callback
