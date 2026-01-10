@@ -8,10 +8,38 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <cmath>
+#include <fstream>
 #include "graph/custom_op.h"
 #include "acl/acl_rt.h"
 
 using namespace ge;
+/*
+ *
+ * @brief 从二进制文件（npubin）中读取数据
+ * @param [in] filePath: file path
+ * @return 装有二进制文件数据的 buffer
+ */
+std::vector<char> LoadNpubin(const std::string &filePath) {
+  std::ifstream file(filePath, std::ios::binary);
+  if (!file) {
+    return {};
+  }
+  file.seekg(0, std::ios::end);
+  const size_t size = file.tellg();
+  file.seekg(0, std::ios::beg);
+
+  if (size == 0) {
+    return {};
+  }
+
+  std::vector<char> buffer(size);
+  file.read(buffer.data(), size);
+
+  if (!file && !file.eof()) {
+    return {};
+  }
+  return buffer;
+}
 /*
 AddCustom:用户的自定义 Triton 算子的实现类，重点实现 Execute 函数
 主要流程：
@@ -25,27 +53,36 @@ AddCustom:用户的自定义 Triton 算子的实现类，重点实现 Execute �
 class AddCustom : public EagerExecuteOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) {
-    // 从 npubin 中获取 kernel 句柄
     const char *bin_path = "./add_kernel.npubin";
+    // 从 npubin 中读取二进制数据
+    std::vector<char> bin_data = LoadNpubin(bin_path);
+    if (bin_data.empty()) {
+      std::cerr << __FILE__ << ":" << __LINE__ << "Load Bin Errors" << std::endl;
+      return GRAPH_FAILED;
+    }
+    // 从二进制数据中获取 Kernel 句柄
     aclrtBinHandle bin_handle = nullptr;
     aclrtFuncHandle func_handle = nullptr;
     aclrtBinaryLoadOption binary_load_option;
     aclrtBinaryLoadOptions binary_load_options;
-    binary_load_option.type = ACL_RT_BINARY_LOAD_OPT_LAZY_LOAD;
-    binary_load_option.value.isLazyLoad = 0U;
+
+    binary_load_option.type = ACL_RT_BINARY_LOAD_OPT_MAGIC;
+    binary_load_option.value.magic = ACL_RT_BINARY_MAGIC_ELF_VECTOR_CORE;
 
     binary_load_options.numOpt = 1;
     binary_load_options.options = &binary_load_option;
 
     aclError ret = ACL_ERROR_NONE;
-    ret = aclrtBinaryLoadFromFile(bin_path, &binary_load_options, &bin_handle);
+    ret = aclrtBinaryLoadFromData(bin_data.data(), bin_data.size(), &binary_load_options, &bin_handle);
     if (ret != ACL_ERROR_NONE) {
       std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
+      return GRAPH_FAILED;
     }
 
     ret = aclrtBinaryGetFunction(bin_handle, "add_kernel", &func_handle);
     if (ret != ACL_ERROR_NONE) {
       std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
+      return GRAPH_FAILED;
     }
 
     // 获取算子输入 Tensor
@@ -57,8 +94,7 @@ class AddCustom : public EagerExecuteOp {
     size_t tensor_size = input_x->GetSize();
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
-    gert::Tensor *output_z =
-        ctx->MallocOutputTensor(0, output_shape, format, data_type, tensor_size);
+    gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type, tensor_size);
     void *z_addr = output_z->GetAddr();
 
     // 获取需处理的元素个数和 grid
@@ -74,7 +110,7 @@ class AddCustom : public EagerExecuteOp {
     // 拼装 args
     // args 的前3个参数和后3个参数是固定的，中间的是用户自定义的，要求是和核函数的签名里的变量顺序以及类型严格一致
     struct __attribute__((packed)) {
-      void *ffts_addr __attribute__((aligned(8)));
+      void *ffts_addr __attribute__((aligned(8)));  // 注意：该参数在A5的卡上不要写
       void *sync_block_lock __attribute__((aligned(8)));
       void *workspace_addr __attribute__((aligned(8)));
       const void *arg0 __attribute__((aligned(8)));
@@ -85,7 +121,8 @@ class AddCustom : public EagerExecuteOp {
       int32_t grid_y __attribute__((aligned(4)));
       int32_t grid_z __attribute__((aligned(4)));
     } args = {
-        nullptr, nullptr, nullptr, input_x->GetAddr(), input_y->GetAddr(), z_addr, static_cast<int32_t>(n_elements), grid_x, grid_y, grid_z,
+        nullptr, nullptr, nullptr, input_x->GetAddr(), input_y->GetAddr(), z_addr, static_cast<int32_t>(n_elements),
+        grid_x,  grid_y,  grid_z,
     };
     // 获取 stream
     void *stream = ctx->GetStream();
@@ -111,9 +148,14 @@ class AddCustom : public EagerExecuteOp {
                                         static_cast<void *>(&args), sizeof(args), nullptr, 0);
     if (ret != ACL_ERROR_NONE) {
       std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
+      return GRAPH_FAILED;
+    }
+    ret = aclrtBinaryUnLoad(bin_handle);
+    if (ret != ACL_ERROR_NONE) {
+      std::cerr << __FILE__ << ":" << __LINE__ << " aclError: " << ret << std::endl;
+      return GRAPH_FAILED;
     }
     return GRAPH_SUCCESS;
   }
 };
 REG_AUTO_MAPPING_OP(AddCustom);
-
