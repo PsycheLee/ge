@@ -47,9 +47,10 @@ inline __aicore__ T GetPaddingValue() {
 }
 
 template <typename T>
-__simd_vf__ inline void OptImpl(__ubuf__ T* dst, __ubuf__ uint32_t *maskBuf, uint32_t dim_a, uint32_t dim_r, uint32_t dim_r_current, 
-                                uint16_t outterLoopRepeat, uint16_t innerLoopRepeat, uint16_t tailBlockCount, uint16_t dataBlockStride, 
-                                uint16_t repeatStride, uint16_t inner_r_upper, uint16_t inner_r_down, T padValue)
+__simd_vf__ inline void OptImpl(__ubuf__ T* dst, __ubuf__ uint32_t *maskBuf, uint32_t dim_a, uint32_t dim_r, 
+                                uint32_t dim_r_current, uint16_t outterLoopRepeat, uint16_t innerLoopRepeat, 
+                                uint16_t tailBlockCount, uint16_t dataBlockStride, uint16_t repeatStride, 
+                                uint16_t inner_r_upper, uint16_t inner_r_down, T padValue)
 {
     MicroAPI::RegTensor<T> mainPadReg;
     MicroAPI::RegTensor<T> tailPadReg;
@@ -149,11 +150,9 @@ __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_
     uint16_t repeatStride = dataBlockStride * 8;
     T padValue = GetPaddingValue<T, ReduceType>();
 
-    PipeBarrier<PIPE_ALL>();
     __ubuf__ uint32_t *maskBuf = nullptr;
     maskBuf = AscendCUtils::GetTemporaryBufferAddr<uint32_t>(TMP_UB_OFFSET, 64);
     MaskPreprocess<T>(maskBuf, dim_a, inner_r, inner_r_down);
-    PipeBarrier<PIPE_ALL>();
     OptImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), maskBuf, dim_a, dim_r, dim_r_current, outterLoopRepeat,
                 innerLoopRepeat, tailBlockCount, dataBlockStride, repeatStride, inner_r_upper, inner_r_down, padValue);
     AscendC::AscendCUtils::FreeTemporaryBuffer<uint32_t>(maskBuf);
@@ -168,10 +167,7 @@ __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_
         uint32_t stride_element = VECTOR_REG_WIDTH / sizeof(T);
         uint32_t tail_pad_count = pad_length_total % stride_element;
         uint32_t tail_ctrl = (tail_pad_count == 0) ? 0 : 1;
-        PipeBarrier<PIPE_ALL>();
         ReduceInitAlignImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
     }
-
-
 }
 #endif
