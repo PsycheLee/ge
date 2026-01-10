@@ -22,7 +22,7 @@
 ## 环境要求
 
 - 使用python及其依赖库版本：python>=3.8 、pytorch>=2.1
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
+- 已完成[相关环境准备](../../../docs/build.md)。
 
 ## 实现步骤
 
@@ -50,6 +50,8 @@
 2. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
 
    - ASCEND_PATH：可以设置默认的软件包路径，如果通过set_env.sh设置了`$ASCEND_HOME_PATH`，无需修改。
+
+   - PASS_SO_DIR：可以设置自定义融合pass动态库安装目录名，默认为`pass_so_dir`。
 
    - target_include_directories：需要包含的头文件，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加头文件时，在示例下方直接增加行即可，注意不要删除原有项目。如果网络中有自定义算子，请增加自定义算子的原型定义头文件。
 
@@ -82,10 +84,10 @@
    cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/aarch64-linux/lib64
    ```
 
-5. 执行如下命令编译自定义pass so，并将编译后的动态库文件libdecompose_grouped_conv_to_splited_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
+5. 执行make命令编译自定义pass so，成功编译后通过make install将动态库文件libdecompose_grouped_conv_to_splited_pass.so安装到自定义融合pass目录下。
    ```
    make
-   cp ./libdecompose_grouped_conv_to_splited_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libdecompose_grouped_conv_to_splited_pass.so
+   make install
    ```
 
 ## 程序运行

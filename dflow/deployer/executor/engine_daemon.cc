@@ -13,16 +13,14 @@
 #include "runtime/rt_mem_queue.h"
 #include "rt_error_codes.h"
 #include "mmpa/mmpa_api.h"
-#include "dflow/base/exec_runtime/execution_runtime.h"
+#include "exec_runtime/execution_runtime_utils.h"
 #include "proto/deployer.pb.h"
 #include "event_handler.h"
-#include "executor_event_defs.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/profiling_init.h"
 #include "common/utils/bind_cpu_utils.h"
 #include "common/utils/process_utils.h"
-#include "common/utils/deploy_location.h"
 #include "common/utils/memory_statistic_manager.h"
 #include "common/config/device_debug_config.h"
 #include "common/profiling/command_handle.h"
@@ -31,15 +29,12 @@
 #include "common/string_util.h"
 #include "graph/ge_local_context.h"
 #include "graph/ge_context.h"
-#include "graph/def_types.h"
 #include "executor/cpu_sched_event_dispatcher.h"
 #include "adx_datadump_server.h"
-#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
 constexpr int32_t kDefaultTimeout = 10 * 1000;  // 10s
-constexpr uint32_t kCpuNumsInDevice = 8U;
 constexpr int32_t kAdxErrorNone = 0;
 constexpr uint32_t kModelExeErr = 507018U;
 constexpr char_t kDumpoff[] = "off";
@@ -48,6 +43,7 @@ const char_t * const kArgsKeyBaseDir = "--base_dir";
 const char_t * const kArgsKeyDeviceId = "--device_id";
 const char_t * const kArgsKeyMsgQueueDeviceId = "--msg_queue_device_id";
 std::atomic<bool> kLoopFlag(true);
+std::atomic<bool> acl_initialized{false};
 }
 
 EngineDaemon::EngineDaemon(bool is_host_cpu) : is_host_cpu_(is_host_cpu) {}
@@ -81,6 +77,16 @@ Status EngineDaemon::InitializeWithArgs(int32_t argc, char_t **argv) {
   GE_CHK_STATUS_RET_NOLOG(event_handler_.Initialize());
   GE_CHK_STATUS_RET_NOLOG(NotifyInitialized());
   MemoryStatisticManager::Instance().Initialize(mem_group_name_);
+    if (!acl_initialized) {
+    aclError ret = aclInit(nullptr);
+    if (ret != ACL_SUCCESS) {
+      GELOGE(FAILED, "ACL init failed.");
+      return FAILED;
+    } else {
+      GELOGI("ACL init success.");
+      acl_initialized.store(true);
+    }
+  }
   return SUCCESS;
 }
 
@@ -112,6 +118,10 @@ Status EngineDaemon::InitializeExecutor() {
 }
 
 void EngineDaemon::Finalize() {
+  if (acl_initialized) {
+    aclFinalize();
+    acl_initialized.store(false);
+  }
   MemoryStatisticManager::Instance().Finalize();
   (void)FinalizeMaintenance();
   (void)ge_executor_.Finalize();
@@ -376,7 +386,7 @@ Status EngineDaemon::NotifyInitialized() const {
 }
 
 Status EngineDaemon::InitializeGeExecutor() {
-  ExecutionRuntime::EnableGlobalInHeterogeneousExecutor();
+  ExecutionRuntimeUtils::EnableGlobalInHeterogeneousExecutor();
   args_option_.emplace(OPTION_EXEC_IS_USEHCOM, "1");
   args_option_.emplace(OPTION_GRAPH_RUN_MODE, "0");
   std::string hccl_flag = "1";

@@ -16,6 +16,7 @@
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {
@@ -106,29 +107,6 @@ const std::map<int32_t, std::vector<int32_t>> &DeployPlan::GetGroups() const {
 
 bool DeployPlan::IsGroupEndpoint(const int32_t queue_index) const {
   return groups_.find(queue_index) != groups_.end();
-}
-
-const std::vector<HcomCommGroup> &DeployPlan::GetCommGroups(const std::string &hcom_cluster_name) const {
-  static const std::vector<HcomCommGroup> kEmpty;
-  const auto it = cluster_name_to_comm_groups_.find(hcom_cluster_name);
-  if (it != cluster_name_to_comm_groups_.cend()) {
-    return it->second;
-  }
-  return kEmpty;
-}
-
-void DeployPlan::AddCommGroup(const std::string &hcom_cluster_name, const HcomCommGroup &comm_group) {
-  cluster_name_to_comm_groups_[hcom_cluster_name].emplace_back(comm_group);
-}
-
-void DeployPlan::AddHcomRankTable(const std::string &name, const std::string &rank_table) {
-  cluster_name_to_rank_table_[name] = rank_table;
-}
-
-const std::string &DeployPlan::GetHcomRankTable(const std::string &hcom_cluster_name) const {
-  static const std::string kEmpty{};
-  const auto it = cluster_name_to_rank_table_.find(hcom_cluster_name);
-  return it != cluster_name_to_rank_table_.cend() ? it->second : kEmpty;
 }
 
 Status DeployPlan::GetQueueInfo(const int32_t queue_index, const DeployPlan::QueueInfo *&queue_info) const {
@@ -963,7 +941,7 @@ Status DeployPlannerBase::AdjustDequeueDevice(DeployPlan::QueueInfo &dst_endpoin
 
 Status DeployPlannerBase::AdjustEnqueueDevice(
     DeployPlan::QueueInfo &src_endpoint,
-    const std::map<ModelQueueIndex, std::vector<DeployPlan::QueueInfo>> &dst_endpoints) {
+    const std::map<ModelQueueIndex, std::vector<DeployPlan::QueueInfo>> &dst_endpoints) const {
   if (!src_endpoint.device_info.WithProxy()) {
     return SUCCESS;
   }

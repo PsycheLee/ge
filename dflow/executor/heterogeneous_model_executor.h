@@ -16,7 +16,6 @@
 #include "common/blocking_queue.h"
 #include "common/context/local_context.h"
 #include "common/context/ome_context.h"
-#include "common/model/ge_root_model.h"
 #include "ge/ge_data_flow_api.h"
 #include "dflow/base/deploy/exchange_service.h"
 #include "graph/ge_tensor.h"
@@ -144,10 +143,7 @@ class HeterogeneousModelExecutor {
                        const bool is_input);
   static Status GetTimeoutFromOption(int32_t &timeout);
   Status EnqueueInputTensors(const std::vector<GeTensor> &inputs);
-  Status MbufEnqueueInputTensors(const std::vector<GeTensor> &inputs);
   Status EnqueueInputTensors(const std::vector<GeTensor> &inputs, const size_t replica_num);
-  Status EnqueueInputTensor(const GeTensor &input, const int index,
-                            ExchangeService::ControlInfo &control_info);
   Status DequeueOutputTensors(std::vector<GeTensor> &outputs);
   Status DequeueControlOutputs(const size_t replica_num, const int32_t timeout);
   Status DoDequeue(GeTensor &output_tensor, std::shared_ptr<AlignedPtr> &aligned_ptr,

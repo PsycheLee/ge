@@ -15,8 +15,6 @@
 #include "ge/ge_api_types.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "nlohmann/json.hpp"
-#include "graph/manager/graph_var_manager.h"
-#include "graph/manager/util/graph_rebuild_state_ctrl.h"
 
 namespace ge {
 struct CacheFileIndex {
@@ -93,7 +91,7 @@ class FlowModelCache {
   bool TryLoadCompileResultFromCache(CacheCompileResult &cache_compile_result) const;
 
  private:
-  static Status SaveFlowModelToGeRootModel(const FlowModelPtr &flow_model, const std::string &cache_file_name);
+  static Status SaveFlowModelToCachedData(const FlowModelPtr &flow_model, const std::string &cache_file_name);
   static bool IsMatchFileName(const std::string &str);
   static std::string GenNormalizeName(const std::string &name);
   static bool CheckFileExist(const std::string &file_path);

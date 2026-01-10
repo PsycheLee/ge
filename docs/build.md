@@ -22,12 +22,13 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 
    - CMake >= 3.16.0 （建议使用3.20.0版本）
    - bash >= 5.1.16 
-   - ccache/asan/autoconf/automake/libtool/gperf/graph-easy(可选)
+   - ccache/asan/autoconf/automake/libtool/gperf/lcov/libasan/patch/graph-easy(其中graph-easy可选)
 
      ```bash
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      # asan以gcc 7.5.0版本为例安装的是libasan4，其他版本请安装对应版本asan
-     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf libgraph-easy-perl
+     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf
+     libgraph-easy-perl patch
      ```
 
    - python三方库依赖。
@@ -84,7 +85,7 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 
 运行样例时必须安装该软件包，若仅编译源码，可跳过本操作。
 
-根据实际产品型号和环境架构，获取对应的`Ascend-cann-${soc_name}-ops_${cann_version}_linux-${arch}.run`包，本操作以获取Atlas A2系列产品软件包为例，下载链接为[ops_x86_64](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0-beta.1/x86_64/Ascend-cann-910b-ops_8.5.0-beta.1_linux-x86_64.run)。
+根据实际产品型号和环境架构，获取对应的`Ascend-cann-${soc_name}-ops_${cann_version}_linux-${arch}.run`包，本操作以获取Atlas A2系列产品软件包为例，下载链接为[ops_x86_64](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0-beta.1/x86_64/Ascend-cann-910b-ops_8.5.0-beta.1_linux-x86_64.run)、[ops_aarch64](https://ascend.devcloud.huaweicloud.com/cann/run/software/8.5.0-beta.1/aarch64/Ascend-cann-910b-ops_8.5.0-beta.1_linux-aarch64.run)。
 
   ```bash
   # 确保安装包具有可执行权限

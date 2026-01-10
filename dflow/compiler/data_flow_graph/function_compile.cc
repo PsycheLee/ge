@@ -15,6 +15,7 @@
 #include "framework/common/scope_guard.h"
 #include "dflow/compiler/data_flow_graph/compile_config_json.h"
 #include "mmpa/mmpa_api.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 FunctionCompile::FunctionCompile(const std::string &pp_name, const CompileConfigJson::FunctionPpConfig &func_pp_cfg) :
@@ -124,7 +125,7 @@ void FunctionCompile::SetRunningResourceInfoToCompileResult() {
     resource_info.resource_num = kDefaultMemorySize;
     compile_result_.running_resources_info.emplace_back(resource_info);
   } else {
-    for (auto resource_info : func_pp_cfg_.running_resources_info) {
+    for (const auto &resource_info : func_pp_cfg_.running_resources_info) {
       compile_result_.running_resources_info.emplace_back(resource_info);
     }
   }
@@ -132,15 +133,7 @@ void FunctionCompile::SetRunningResourceInfoToCompileResult() {
 }
 
 std::string FunctionCompile::GetAscendLatestInstallPath() {
-  constexpr const char_t *kAscendToolKitHome = "ASCEND_TOOLKIT_HOME";
   const char_t *env_value = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_TOOLKIT_HOME, env_value);
-  if (env_value != nullptr) {
-    std::string file_path(env_value);
-    GEEVENT("env:%s value=%s.", kAscendToolKitHome, file_path.c_str());
-    return file_path;
-  }
-
   constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
   MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
   if (env_value != nullptr) {
@@ -149,16 +142,8 @@ std::string FunctionCompile::GetAscendLatestInstallPath() {
     return file_path;
   }
 
-  constexpr const char_t *kAscendLatestInstallPath = "ASCEND_LATEST_INSTALL_PATH";
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_LATEST_INSTALL_PATH, env_value);
-  if (env_value != nullptr) {
-    std::string file_path(env_value);
-    GEEVENT("env:%s value=%s.", kAscendLatestInstallPath, file_path.c_str());
-    return file_path;
-  }
-  constexpr const char_t *kDefaultLatestInstallPath = "/usr/local/Ascend/latest";
-  GEEVENT("env:%s, env:%s and env:%s do not exist, use default path:%s", kAscendToolKitHome, kAscendHomePath,
-         kAscendLatestInstallPath, kDefaultLatestInstallPath);
+  constexpr const char_t *kDefaultLatestInstallPath = "/usr/local/Ascend/cann";
+  GEEVENT("env:%s do not exist, use default path:%s", kAscendHomePath, kDefaultLatestInstallPath);
   return kDefaultLatestInstallPath;
 }
 
@@ -172,7 +157,7 @@ std::string FunctionCompile::GetAscendToolchainPath() {
 }
 
 Status FunctionCompile::GetToolchainByResourceType(const std::string &resource_type, std::string &toolchain) {
-  if (func_pp_cfg_.toolchain_map[resource_type] == "") {
+  if (func_pp_cfg_.toolchain_map[resource_type].empty()) {
     if (resource_type == kResourceTypeAscend) {
       toolchain = GetAscendToolchainPath();
       INT32 mm_ret = mmAccess(toolchain.c_str());
