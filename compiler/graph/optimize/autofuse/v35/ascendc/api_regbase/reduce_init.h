@@ -94,15 +94,19 @@ __simd_vf__ inline void MaskDupVF(__ubuf__ uint32_t *maskBuf, uint32_t count, ui
 }
 
 template <typename T>
-__aicore__ inline void MaskPreprocess(__ubuf__ uint32_t *maskBuf, uint32_t dim_a, uint32_t inner_r, uint32_t inner_r_down)
+__aicore__ inline bool MaskPreprocess(__ubuf__ uint32_t *maskBuf, uint32_t dim_a, uint32_t inner_r, uint32_t inner_r_down)
 {
     uint16_t shift_length = (inner_r - inner_r_down) * sizeof(T);
     uint32_t full_mask_u32 = (shift_length == 0) ? 0x00000000: 0xffffffff;
+    if (full_mask_u32 == 0x00000000) {
+        return false;
+    }
     uint32_t pad_mask = full_mask_u32 << shift_length;
     uint32_t count = dim_a;
     uint32_t count_tail = dim_a % 8;
     uint32_t count_total = 8 + count_tail;
     MaskDupVF(maskBuf, count_total, pad_mask);
+    return true;
 }
 
 template <typename T>
@@ -152,11 +156,7 @@ __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_
 
     __ubuf__ uint32_t *maskBuf = nullptr;
     maskBuf = AscendCUtils::GetTemporaryBufferAddr<uint32_t>(TMP_UB_OFFSET, 64);
-    MaskPreprocess<T>(maskBuf, dim_a, inner_r, inner_r_down);
-    OptImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), maskBuf, dim_a, dim_r, dim_r_current, outterLoopRepeat,
-                innerLoopRepeat, tailBlockCount, dataBlockStride, repeatStride, inner_r_upper, inner_r_down, padValue);
-    AscendC::AscendCUtils::FreeTemporaryBuffer<uint32_t>(maskBuf);
-    // align
+    bool need_exec = MaskPreprocess<T>(maskBuf, dim_a, inner_r, inner_r_down);
     if (dim_r > dim_r_current) {
         uint32_t inner_r_up = (inner_r * sizeof(T) + AscendC::ONE_BLK_SIZE - 1) / AscendC::ONE_BLK_SIZE * AscendC::ONE_BLK_SIZE / sizeof(T);
         uint32_t pad_length_tail = dim_r -dim_r_current;
@@ -169,5 +169,15 @@ __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_
         uint32_t tail_ctrl = (tail_pad_count == 0) ? 0 : 1;
         ReduceInitAlignImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
     }
+
+    if (!need_exec) {
+        AscendC::AscendCUtils::FreeTemporaryBuffer<uint32_t>(maskBuf);
+        return;
+    }
+
+    OptImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), maskBuf, dim_a, dim_r, dim_r_current, outterLoopRepeat,
+                innerLoopRepeat, tailBlockCount, dataBlockStride, repeatStride, inner_r_upper, inner_r_down, padValue);
+    AscendC::AscendCUtils::FreeTemporaryBuffer<uint32_t>(maskBuf);
+    // align
 }
 #endif
