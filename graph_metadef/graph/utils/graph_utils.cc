@@ -2535,7 +2535,7 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::ExpandNod
   // 删除原算子
   NodeUtils::UnlinkAll(*target_node);
   GE_ASSERT_SUCCESS(RemoveNodeWithoutRelink(target_graph, target_node));
-  target_graph->SetGraphOutNodesInfo(new_output_info);
+  GE_ASSERT_SUCCESS(target_graph->SetGraphOutNodesInfo(new_output_info));
   return SUCCESS;
 }
 
@@ -2833,7 +2833,7 @@ graphStatus GraphUtils::CopyMembers(const ComputeGraphPtr &src_compute_graph,
     }
     new_out_nodes_info.emplace_back(it->second, info.second);
   }
-  dst_compute_graph->SetGraphOutNodesInfo(new_out_nodes_info);
+  GE_ASSERT_SUCCESS(dst_compute_graph->SetGraphOutNodesInfo(new_out_nodes_info));
 
   // copy info of input nodes from old graph to new graph.
   const ComputeGraph::Vistor<NodePtr> &input_nodes = src_compute_graph->GetInputNodes();
@@ -2955,7 +2955,7 @@ ComputeGraphPtr GraphUtils::CloneGraph(const ComputeGraphPtr &graph, const std::
       new_out_nodes_info.emplace_back(it->second, info.second);
     }
   }
-  new_graph->SetGraphOutNodesInfo(new_out_nodes_info);
+  GE_ASSERT_SUCCESS(new_graph->SetGraphOutNodesInfo(new_out_nodes_info));
   return new_graph;
 }
 
