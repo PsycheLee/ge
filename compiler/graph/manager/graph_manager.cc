@@ -127,6 +127,7 @@
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
+#include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
 
 namespace ge {
 namespace {
@@ -373,6 +374,50 @@ TensorDesc GetTensorDescFromGertTensor(const gert::Tensor &gert_tensor) {
   tensor_desc.SetOriginFormat(gert_tensor.GetOriginFormat());
   tensor_desc.SetOriginShape(origin_shape);
   return tensor_desc;
+}
+
+Status SaveRootModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff) {
+  GeGenerator::SetModelNameForDump(ge_root_model);
+  bool is_unknown_shape = false;
+  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
+                    "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
+  GELOGD("begin save root model, cur model is %s", (is_unknown_shape ? "unknown shape model" : "known shape model"));
+  GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
+                   REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
+                   return FAILED, "[Get][SubModel] ge root model has no sub model");
+  GeModelPtr model_root = nullptr;
+  if (is_unknown_shape) {
+    auto name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
+    model_root = name_to_ge_model[ge_root_model->GetRootGraph()->GetName()];
+  } else {
+    model_root = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  }
+  GE_CHECK_NOTNULL(model_root);
+
+  const auto model_save_helper =
+    ModelSaveHelperFactory::Instance().Create(OfflineModelFormat::OM_FORMAT_DEFAULT);
+  GE_CHECK_NOTNULL(model_save_helper);
+  model_save_helper->SetSaveMode(false);
+  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, ge_root_model->GetModelName(),
+    model_buff, is_unknown_shape),
+                    "SaveToOmRootModel failed, model id:%u", ge_root_model->GetModelId());
+  return SUCCESS;
+}
+
+Status OptimizeTensorMove(ge::ComputeGraphPtr &compute_graph) {
+  NamesToPass names_to_passes;
+  TensorMoveDeletePass tensor_move_delete_pass;
+
+  names_to_passes.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  GE_TRACE_START(names_to_passes);
+  auto ret = GEPass(compute_graph).Run(names_to_passes);
+  GE_COMPILE_TRACE_TIMESTAMP_END(names_to_passes, "TensorMoveDeletePass");
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Run][GEPasses] optimize for tensor move failed, ret:%d.", ret);
+    return ret;
+  }
+
+  return SUCCESS;
 }
 }  // namespace
 GraphManager::~GraphManager() {
@@ -1092,6 +1137,7 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
     GM_RUN_AND_DUMP_PERF("OptimizeGraphBeforeBuild",
                         GetCompilerStages(graph_node->GetGraphId()).optimizer.OptimizeGraphBeforeBuild,
                         compute_graph);
+    GM_RUN_AND_DUMP_PERF("OptimizeTensorMove", OptimizeTensorMove, compute_graph);
     GM_RUN_AND_DUMP_PERF("MemConflictProc", MemConflictProc, compute_graph);
     Status ret = compute_graph->TopologicalSorting();
     if (ret != SUCCESS) {
