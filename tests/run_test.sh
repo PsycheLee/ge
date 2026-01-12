@@ -614,6 +614,7 @@ main() {
         bash scripts/build.sh -k -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_AICPU" = "Xon"  ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -a -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
@@ -640,6 +641,7 @@ main() {
         bash scripts/build.sh -k -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_AICPU" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -a -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
