@@ -64,12 +64,13 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
 
     source += ")\n\n"
     source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
-    source += (f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog platform"
+    source += (f"target_link_libraries({kernel_name} PRIVATE c_sec ascendalog platform error_manager"
                f" tiling_api graph_base register)\n")
     source += f"target_include_directories({kernel_name} PRIVATE\n"
     source += f"    {ASCEND_PATH}/include\n"
     source += f"    {ASCEND_PATH}/pkg_inc/base\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/include\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api\n"
     source += "    )\n\n"

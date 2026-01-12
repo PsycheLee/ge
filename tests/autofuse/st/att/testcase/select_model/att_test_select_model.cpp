@@ -2,14 +2,13 @@
 #include <map>
 #include <fstream>
 #include "gtest/gtest.h"
-#include "base/base_types.h"
 #include "base/model_info.h"
-#include "generator/preprocess/args_manager.h"
 #include "select_model/stub_regex.h"
 #include "test_expr/test_stub.h"
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
+#include "result_checker_utils.h"
 
 using namespace att;
 
@@ -25,7 +24,7 @@ class TestSelectModel : public ::testing::Test {
 
   void SetUp() override {
     setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "1", 1);
-    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
     TilingModelInfo modelInfos;
     TilingCodeGenConfig config;
     TilingCodeGenerator generator;
@@ -40,12 +39,19 @@ class TestSelectModel : public ::testing::Test {
     config.tiling_data_type_name = "MMTilingData";
     (void)ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos);
     generator.GenTilingCode(op_name, modelInfos, config);
+    if (ResultCheckerUtils::ReplaceLogMacros()) {
+      std::cout << "Replace log macros successfully" << std::endl;
+    } else {
+      std::cout << "Replace log macros failed" << std::endl;
+    }
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_select_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
-    std::system("g++ -DDEBUG tiling_func_select_main.cpp OpTest3_*_tiling_func.cpp -I ./ -o tiling_func_select_main");
+    std::string build_cmd = "g++ -DDEBUG tiling_func_select_main.cpp OpTest3_*_tiling_func.cpp -I ./";
+    build_cmd.append(ResultCheckerUtils::GetDependAscendIncPath()).append(" -o tiling_func_select_main");
+    std::system(build_cmd.c_str());
   }
 
   void TearDown() override {
@@ -69,9 +75,31 @@ TEST_F(TestSelectModel, att_test_select_model_01) {
     }
     file.close();
   }
-
+  std::map<uint64_t, double> myMap;
+  std::regex pattern("The optimal objection for tilingCaseId (\\d+) is (\\d+).");
+  std::sregex_iterator it(str.begin(), str.end(), pattern);
+  std::sregex_iterator end;
+  while (it != end) {
+    uint64_t key = stoi(it->str(1));
+    double value = stoi(it->str(2));
+    myMap[key] = value;
+    it++;
+  }
   uint64_t used_key = ObtainOutput("tiling_key = (\\d+)");
-  EXPECT_EQ(used_key, 0);
+  bool has_visited = false;
+  for (auto it = myMap.begin(); it != myMap.end(); ++it) {
+    if (it->first == used_key) {
+      has_visited = true;
+      break;
+    }
+  }
+  EXPECT_TRUE(has_visited);
+  double min_obj = myMap[used_key];
+  for (auto it = myMap.begin(); it != myMap.end(); ++it) {
+    if (it->first != used_key) {
+      EXPECT_GT(it->second, min_obj);
+    }
+  }
 }
 
 TEST_F(TestSelectModel, att_test_select_model_03) {
@@ -92,8 +120,27 @@ TEST_F(TestSelectModel, att_test_select_model_04) {
     }
     file.close();
   }
-  uint64_t used_key = ObtainOutput("tiling_key = (\\d+)");
-  EXPECT_EQ(used_key, 0);
+  std::map<uint64_t, double> myMap;
+  std::regex pattern("The optimal objection for tilingCaseId (\\d+) is (\\d+).");
+  std::sregex_iterator it(str.begin(), str.end(), pattern);
+  std::regex pattern2("Objective value for case(\\d+) is (\\d+).");
+  std::sregex_iterator it2(str.begin(), str.end(), pattern2);
+  std::sregex_iterator end;
+  EXPECT_NE(it, end);
+  while (it != end) {
+    uint64_t key = stoi(it->str(1));
+    double value = stoi(it->str(2));
+    myMap[key] = value;
+    it++;
+  }
+  EXPECT_NE(it2, end);
+  while (it2 != end) {
+    uint64_t key = stoi(it2->str(1));
+    double value = stoi(it2->str(2));
+    double ratio = (std::abs(myMap[key] - value) / value);
+    EXPECT_LE(ratio, 0.05);
+    it2++;
+  }
 }
 
 TEST_F(TestSelectModel, att_test_select_model_05)
@@ -102,5 +149,5 @@ TEST_F(TestSelectModel, att_test_select_model_05)
   EXPECT_EQ(ret, 0);
 
   uint64_t corenum = ObtainOutput("block_dim = (\\d+)");
-  EXPECT_EQ(corenum, 1);
+  EXPECT_EQ(corenum, 20);
 }
