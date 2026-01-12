@@ -610,6 +610,7 @@ main() {
         bash scripts/build.sh -u -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -k -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_AICPU" = "Xon"  ]; then
@@ -635,6 +636,7 @@ main() {
         bash scripts/build.sh -s -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -k -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_AICPU" = "Xon" ]; then
