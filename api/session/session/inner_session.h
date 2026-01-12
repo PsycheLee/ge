@@ -147,7 +147,6 @@ class InnerSession {
   GraphManager graph_manager_;
   ModelExecutor model_executor_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
-  std::mutex build_run_mutex_;  // BuildGraph and RunGraph use
   Status CheckPaRemappedResult(const uint64_t va, const uint64_t len,
                                std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   Status InitializeVarManager();

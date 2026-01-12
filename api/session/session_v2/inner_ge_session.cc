@@ -372,8 +372,6 @@ Status InnerGeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tenso
   if (std::unique_lock<std::mutex> lock{mutex_, std::try_to_lock}) {
     UpdateGlobalSessionContext();
     Status ret_local = graph_manager_.RunGraph(graph_id, inputs, outputs);
-    domi::GetContext().out_nodes_map.clear();
-    domi::GetContext().user_out_nodes.clear();
     if (ret_local != SUCCESS) {
       GELOGE(ret_local, "[Run][Graph]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
       REPORT_INNER_ERR_MSG("E19999",
@@ -399,7 +397,6 @@ Status InnerGeSession::RunGraphWithStreamAsync(uint32_t graph_id, const rtStream
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
-  std::lock_guard<std::mutex> lock(build_run_mutex_);
   const Status res = graph_manager_.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
