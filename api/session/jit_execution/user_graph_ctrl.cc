@@ -11,6 +11,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_context.h"
+#include "formats/utils/formats_trans_utils.h"
 
 #define JIT_CTRL_ASSERT(exp, ...)               \
   do {                                          \
@@ -30,16 +31,18 @@ namespace ge {
 namespace {
 std::string UserGraphExecutionToString(const std::unique_ptr<UserGraphExecution> &task) {
   std::stringstream ss;
-  ss << "ExeTask inputs_size: [" << task->rt_inputs.size() << "],";
-  for (size_t i = 0U; i < task->external_inputs.size(); ++i) {
-    auto ge_tensor = TensorAdapter::AsGeTensor(task->external_inputs[i]);
-    ss << i << ":[";
-    ss << "shape:[" << ge_tensor.GetTensorDesc().GetShape().ToString() << "],";
-    ss << "origin_shape:[" << ge_tensor.GetTensorDesc().GetOriginShape().ToString() << "],";
-    ss << "format:[" << TypeUtils::FormatToSerialString(ge_tensor.GetTensorDesc().GetFormat()) << "],";
-    ss << "origin_format:[" << TypeUtils::FormatToSerialString(ge_tensor.GetTensorDesc().GetOriginFormat()) << "],";
-    ss << "dtype:[" << TypeUtils::DataTypeToSerialString(ge_tensor.GetTensorDesc().GetDataType()) << "]";
-    ss << "]";
+  if ((task != nullptr) && (task->external_rt_inputs != nullptr)) {
+    ss << "ExeTask inputs_size: [" << task->external_rt_inputs->size() << "],";
+    for (size_t i = 0U; i < task->external_rt_inputs->size(); ++i) {
+      const auto &gert_tensor = task->external_rt_inputs->at(i);
+      ss << i << ":[";
+      ss << "shape:[" << formats::GertShapeToString(gert_tensor.GetStorageShape()) << "],";
+      ss << "origin_shape:[" << formats::GertShapeToString(gert_tensor.GetOriginShape()) << "],";
+      ss << "format:[" << TypeUtils::FormatToSerialString(gert_tensor.GetStorageFormat()) << "],";
+      ss << "origin_format:[" << TypeUtils::FormatToSerialString(gert_tensor.GetOriginFormat()) << "],";
+      ss << "dtype:[" << TypeUtils::DataTypeToSerialString(gert_tensor.GetDataType()) << "]";
+      ss << "]";
+    }
   }
   return ss.str();
 }
@@ -165,13 +168,13 @@ Status UserGraphControl::CompileCompleteGraph() {
  */
 Status UserGraphControl::CompileGraph(uint64_t session_id) {
   bool is_unknown_input_shape{false};
-  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
+  const auto &inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("CompileGraph dynamic graph %u need compile whole graph not by JIT.", user_graph_id_);
     GE_ASSERT_SUCCESS(CompileCompleteGraph());
     return SUCCESS;
   }
-  auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr, session_id);
+  auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, inputs, nullptr, session_id);
   GE_ASSERT_NOTNULL(compile_task);
 
   GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
@@ -195,18 +198,13 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
   }
 
   bool is_unknown_input_shape{false};
-  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
+  const auto &inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("dynamic graph %u skip.", user_graph_id_);
     return nullptr;
   }
 
   GELOGI("GetCompiledGraphSummary USER_GRAPH[%u]", user_graph_id_);
-  std::vector<gert::Tensor> rt_inputs;
-  rt_inputs.resize(inputs.size());
-  for (size_t i = 0U; i < inputs.size(); ++i) {
-    GE_ASSERT_SUCCESS(TensorTransUtils::TransTensorToGertTensor(inputs[i], rt_inputs[i]));
-  }
   ExecutionPoint *ep = order_.GetFirstPoint();
   if (ep == nullptr) {
     GELOGI("CompiledGraph is not exist. USER_GRAPH[%u]", user_graph_id_);
@@ -218,7 +216,7 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
     return nullptr;
   }
 
-  auto gep = ep->FindGuarded(rt_inputs);
+  auto gep = ep->FindGuarded(inputs);
   if (gep == nullptr || !gep->Compiled()) {
     GELOGD("Guarde is not exist or Compiled");
     return nullptr;
@@ -231,13 +229,13 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
 
 Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &options, void *stream) {
   bool is_unknown_input_shape{false};
-  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
+  const auto &inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
     SetLoadOptions(options);
     return SUCCESS;
   }
-  auto load_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr, INVALID_SESSION_ID);
+  auto load_task = MakeUnique<UserGraphExecution>(user_graph_id_, inputs, nullptr, INVALID_SESSION_ID);
   GE_ASSERT_NOTNULL(load_task);
   load_task->stream = stream;
   load_task->load_options = options;

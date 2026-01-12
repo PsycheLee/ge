@@ -26,6 +26,7 @@
 #include "api/aclgrph/option_utils.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/execute/model_executor.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 using namespace testing;
 
@@ -39,6 +40,9 @@ class UserGraphsManagerlUT : public testing::Test {
     CommonSetupUtil::CommonSetup();
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(nullptr); // gert的rts stub不能在多线程环境下工作，因此使用默认rts stub
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+    std::map<std::string, std::string> options = {{ge::SOC_VERSION, "Ascend310"}};
+    GetThreadLocalContext().SetGlobalOption(options);
   }
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
@@ -130,17 +134,16 @@ TEST_F(UserGraphsManagerlUT, RunGraphAsync_Success) {
 
   // prepare run task
   std::vector<int64_t> shape_dim = {2, 3, 3, 2};
-  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
-  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
-  Tensor tensor(td);
-  std::vector<Tensor> inputs{std::move(tensor)};
-  std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  std::vector<gert::Tensor> inputs(1);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {2, 3, 3, 2}, DT_FLOAT, FORMAT_NCHW);
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     ASSERT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto out_shape = outputs[0].GetStorageShape();
+    auto out_dims = TensorTransUtils::GetDimsFromGertShape(out_shape);
+    EXPECT_EQ(out_dims, shape_dim);
   };
-  EXPECT_EQ(user_graph_manager.RunGraphAsync(user_graph_id, inputs, 0, callback), SUCCESS);
+  EXPECT_EQ(user_graph_manager.RunGraphAsync(user_graph_id, std::move(inputs), 0, callback), SUCCESS);
   EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
 
   EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
@@ -162,18 +165,17 @@ TEST_F(UserGraphsManagerlUT, IsGraphNeedRebuild_False) {
 
   // prepare run task
   std::vector<int64_t> shape_dim = {2, 3, 3, 2};
-  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
-  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
-  Tensor tensor(td);
-  std::vector<Tensor> inputs{std::move(tensor)};
-  std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  std::vector<gert::Tensor> inputs(1);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {2, 3, 3, 2}, DT_FLOAT, FORMAT_NCHW);
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto out_shape = outputs[0].GetStorageShape();
+    auto out_dims = TensorTransUtils::GetDimsFromGertShape(out_shape);
+    EXPECT_EQ(out_dims, shape_dim);
     return SUCCESS;
   };
-  EXPECT_EQ(user_graph_manager.RunGraphAsync(user_graph_id, inputs, 0, callback), SUCCESS);
+  EXPECT_EQ(user_graph_manager.RunGraphAsync(user_graph_id, std::move(inputs), 0, callback), SUCCESS);
   // graph is built, no need build
   EXPECT_FALSE(user_graph_manager.IsGraphNeedRebuild(user_graph_id));
 

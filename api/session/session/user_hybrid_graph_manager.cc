@@ -180,15 +180,15 @@ Status UserHybridGraphManager::GetDynamicGearInfo(const uint32_t graph_id, Hybri
 }
 
 Status UserHybridGraphManager::SelectExecuteGraph(const uint32_t dynamic_gear_graph_id,
-    const uint32_t dynamic_shape_graph_id, const std::vector<Tensor> &inputs, uint32_t &select_graph_id) {
+    const uint32_t dynamic_shape_graph_id, const std::vector<gert::Tensor> &inputs, uint32_t &select_graph_id) {
   select_graph_id = dynamic_shape_graph_id;
   HybridDynamicDimsInfo dynamic_dims_info;
   GE_ASSERT_SUCCESS(GetDynamicGearInfo(dynamic_gear_graph_id, dynamic_dims_info),
     "can not get %u dynamic dims", dynamic_gear_graph_id);
   std::vector<std::vector<int64_t>> cur_shapes;
   for (size_t i = 0U; i < inputs.size(); ++i) {
-    const auto &tensor_desc = inputs[i].GetTensorDesc();
-    auto cur_shape = tensor_desc.GetShape().GetDims();
+    const auto &input_shape = inputs[i].GetStorageShape();
+    auto cur_shape = TensorTransUtils::GetDimsFromGertShape(input_shape);
     GELOGI("get graph id %u current index %zu, input shape is %s", dynamic_gear_graph_id, i,
       ToString(cur_shape).c_str());
     cur_shapes.emplace_back(std::move(cur_shape));
@@ -223,16 +223,16 @@ Status UserHybridGraphManager::SelectExecuteGraph(const uint32_t dynamic_gear_gr
   return SUCCESS;
 }
 
-Status UserHybridGraphManager::RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs,
-    uint64_t session_id, const RunAsyncCallback &callback) {
+Status UserHybridGraphManager::RunGraphAsync(uint32_t user_graph_id, std::vector<gert::Tensor> &&inputs,
+    uint64_t session_id, const RunAsyncCallbackV2 &callback) {
   uint32_t dynamic_gear_graph_id = 0;
   uint32_t dynamic_shape_graph_id = 0;
   if (!TryGetDynamicGraphId(user_graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id)) {
-    return user_graph_manager_.RunGraphAsync(user_graph_id, inputs, session_id, callback);
+    return user_graph_manager_.RunGraphAsync(user_graph_id, std::move(inputs), session_id, callback);
   }
   uint32_t selected_graph_id = 0U;
   GE_ASSERT_SUCCESS(SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id, inputs, selected_graph_id));
-  GE_ASSERT_SUCCESS(user_graph_manager_.RunGraphAsync(selected_graph_id, inputs, session_id, callback));
+  GE_ASSERT_SUCCESS(user_graph_manager_.RunGraphAsync(selected_graph_id, std::move(inputs), session_id, callback));
   return SUCCESS;
 }
 

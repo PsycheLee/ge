@@ -44,8 +44,8 @@ class TensorTransUtils {
   static gert::Shape ContructRtShapeFromVector(const std::vector<int64_t> &dims);
   static std::vector<int64_t> GetDimsFromGertShape(const gert::Shape &gert_shape);
 
-  static Status TransHostTensorsToDeviceGertTensors(Allocator *allocator, const std::vector<Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
-                                                  std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy);
+  static Status TransHostGertTensorsToDevice(Allocator *allocator, const std::vector<gert::Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
+                                             std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy);
   static Status HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *src_tensor_addr, uint64_t src_tensor_length,
                                              gert::Tensor &dst_tensor, MemBlock *&mem_block_to_keep);
   static Status FillRtTensorDesc(const Tensor &src_tensor, gert::Tensor &dst_tensor);
