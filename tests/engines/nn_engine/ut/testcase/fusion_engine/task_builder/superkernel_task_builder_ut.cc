@@ -45,12 +45,12 @@ protected:
     map<string, string> options;
     OpStoreAdapterManager::Instance(AI_CORE_NAME).Initialize(options);
     fe::PlatformInfoManager::Instance().InitializePlatformInfo();
-    PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
     cout << "SuperkernelTaskBuilderUT SetUp" << endl;
   }
 
   static void TearDownTestCase() {
-    PlatformUtils::Instance().short_soc_version_ = "Ascend310P";
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
     cout << "SuperkernelTaskBuilderUT TearDown" << endl;
   }
 
