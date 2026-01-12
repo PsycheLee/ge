@@ -31,7 +31,7 @@ class TestApiCast :public testing::Test {
     LocalTensor<OutT> l_y = ybuf.Get<OutT>();
 
     GmToUb(l_x1, param.src0, param.size);
-    CastExtend<InT, OutT, dim>(l_y, l_x1,param.output_dims, param.output_stride, param.input_stride);
+    CastExtend<InT, OutT, dim>(l_y, l_x1, param.output_dims, param.output_stride, param.input_stride);
     UbToGm(param.y, l_y, param.size);
   }
 
@@ -47,23 +47,23 @@ class TestApiCast :public testing::Test {
     std::mt19937 eng(1);
     std::uniform_int_distribution distr(0, input_range);  // Define the range
 
-    // std::uniform_real_distribution<float> distr(-10.0f, static_cast<float>(input_range));
-
     for (int i = 0; i < param.size; i++) {
-        InT input = distr(eng);
-        param.src0[i] = input;
-        param.exp[i] = static_cast<OutT>(param.src0[i]);
+      InT input = distr(eng);
+      param.src0[i] = input;
+      param.exp[i] = static_cast<OutT>(param.src0[i]);
     }
   }
 
   template <typename InT, typename OutT, uint8_t dim>
-  static uint32_t Valid(OutT *y, OutT *exp, size_t comp_size, const uint32_t (&output_stride)[dim]) {
+  static uint32_t Valid(OutT *y, OutT *exp, size_t comp_size, const uint32_t (&output_dims)[dim]) {
     uint32_t diff_count = 0;
-    for (uint32_t i = 0; i < output_stride[0]; i++) {
-        for (uint32_t j = 0; j < output_stride[1]; j++) {
-                if (y[i * output_stride[0] + j * output_stride[1]] != exp[i * output_stride[0] + j * output_stride[1]]) 
-                    {diff_count++;}
+    printf("dim1 = %d, dim2 = %d\n", output_dims[0], output_dims[1]);
+    for (uint32_t i = 0; i < output_dims[0]; i++) {
+      for (uint32_t j = 0; j < output_dims[1]; j++) {
+        if (y[i * output_dims[1] + j] != exp[i * output_dims[1] + j]) {
+          diff_count++;
         }
+      }
     }
     return diff_count;
   }
@@ -76,7 +76,7 @@ class TestApiCast :public testing::Test {
     static_assert(dim==2, "dim must be 2, if dim < 2, set stride as {0, 1}");
     param.size = output_dims[0] * output_dims[1];
     for (int i = 0; i < 2; ++i) {
-        param.output_dims[i] = output_dims[i];
+      param.output_dims[i] = output_dims[i];
     }
     CreateTensorInput(param);
 
@@ -88,11 +88,43 @@ class TestApiCast :public testing::Test {
     ICPU_RUN_KF(kernel, 1);
 
     // 验证结果
-    uint32_t diff_count = Valid<InT, OutT, dim>(param.y, param.exp, param.size, output_stride);
+    uint32_t diff_count = Valid<InT, OutT, dim>(param.y, param.exp, param.size, output_dims);
     EXPECT_EQ(diff_count, 0);
   }
 };
 
-TEST_F(TestApiCast, Cast_Test) {
+TEST_F(TestApiCast, Cast_Test_Float_Int32) {
   CastTest<float, int32_t, 2>({1, 32}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_BFloat16_Float) {
+  CastTest<bfloat16_t, float, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Float_BFloat16) {
+  CastTest<float, bfloat16_t, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Uint8_Float16) {
+  CastTest<uint8_t, half, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Int8_Float) {
+  CastTest<int8_t, float, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Float_Int8) {
+  CastTest<float, int8_t, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Int8_Int16) {
+  CastTest<int8_t, int16_t, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Int16_Int8) {
+  CastTest<int16_t, int8_t, 2>({1, 128}, {0, 1}, {0, 1});
+}
+
+TEST_F(TestApiCast, Cast_Test_Int16_Uint8) {
+  CastTest<int16_t, uint8_t, 2>({1, 128}, {0, 1}, {0, 1});
 }
