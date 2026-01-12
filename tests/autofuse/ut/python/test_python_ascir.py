@@ -523,6 +523,57 @@ class TestAutofuseLoadAbsStore():
         impl_graphs = fuser.schedule(hint_graph)
         tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graphs)
 
+    def test_device_code_generator(self):
+        # 测试device_code_generator方法
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        codegen = CodeGen()
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 调用device_code_generator方法
+        tiling_dict, kernel_dict = codegen.device_code_generator(schedule_results)
+
+        # 验证返回结果是字典类型
+        assert isinstance(tiling_dict, dict), "tiling_dict should be a dictionary"
+        assert isinstance(kernel_dict, dict), "kernel_dict should be a dictionary"
+
+        # 验证字典中包含预期的键（可能是"ub"、"common"或"default"）
+        assert any(key in tiling_dict for key in ["ub", "common", "default"]), \
+            "tiling_dict should contain at least one of the expected keys"
+        assert any(key in kernel_dict for key in ["ub", "common", "default"]), \
+            "kernel_dict should contain at least one of the expected keys"
+
+    def test_host_code_generator(self):
+        # 测试host_code_generator方法
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        codegen = CodeGen()
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 准备参数
+        shape_info = None  # 使用None作为shape_info
+        output_shape = [["z0", "z1", "z2"]]  # 输出形状示例
+        pgo_dir = ""
+        vector_core_num = ""
+
+        # 调用host_code_generator方法
+        py_tilings, infer_shape = codegen.host_code_generator(
+            schedule_results, shape_info, output_shape, pgo_dir, vector_core_num
+        )
+
+        # 验证返回结果类型
+        assert isinstance(py_tilings, dict), "py_tilings should be a dictionary"
+        assert isinstance(infer_shape, str), "infer_shape should be a string"
+
+        # 验证py_tilings中包含预期的键（可能是"ub"、"common"或"default"）
+        assert any(key in py_tilings for key in ["ub", "common", "default"]), \
+            "py_tilings should contain at least one of the expected keys"
+
+
     def test_autofuse_backend(self):
         options = AutofuserOptions()
         fuser = Autofuser(options)
@@ -621,6 +672,60 @@ class TestAutofuseLoadMatMulStore():
         attr = schedule_results.is_cube_type()
         attr = schedule_results.get_cube_attributes()
 
+    def test_device_code_generator(self):
+        # 测试device_code_generator方法
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        codegen = CodeGen()
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 调用device_code_generator方法
+        tiling_dict, kernel_dict = codegen.device_code_generator(schedule_results)
+
+        # 验证返回结果是字典类型
+        assert isinstance(tiling_dict, dict), "tiling_dict should be a dictionary"
+        assert isinstance(kernel_dict, dict), "kernel_dict should be a dictionary"
+
+        # 验证字典中包含预期的键（可能是"ub"、"common"或"default"）
+        assert any(key in tiling_dict for key in ["ub", "common", "default"]), \
+            "tiling_dict should contain at least one of the expected keys"
+        assert any(key in kernel_dict for key in ["ub", "common", "default"]), \
+            "kernel_dict should contain at least one of the expected keys"
+
+    def test_host_code_generator(self):
+        # 测试host_code_generator方法
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        codegen = CodeGen()
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 准备参数
+        shape_info = None  # 使用None作为shape_info
+        output_shape = [["z0", "z1", "z2"]]  # 输出形状示例
+        pgo_dir = ""
+        vector_core_num = ""
+
+        # 调用host_code_generator方法
+        py_tilings, infer_shape = codegen.host_code_generator(
+            schedule_results, shape_info, output_shape, pgo_dir, vector_core_num
+        )
+
+        # 验证返回结果类型
+        assert isinstance(py_tilings, dict), "py_tilings should be a dictionary"
+        assert isinstance(infer_shape, str), "infer_shape should be a string"
+
+        # 验证py_tilings中包含预期的键（可能是"ub"、"common"或"default"）
+        assert any(key in py_tilings for key in ["ub", "common", "default"]), \
+            "py_tilings should contain at least one of the expected keys"
+
+        # 验证每个值也是字典
+        for key, value in py_tilings.items():
+            assert isinstance(value, dict), f"Value for key {key} should be a dictionary"
+
 
 class TestAutofuseLoadBatchMatmulStore():
     @staticmethod
@@ -711,6 +816,185 @@ class TestAutofuseLoadBatchMatmulStore():
         schedule_results = fuser.schedule(hint_graph)
         attr = schedule_results.is_cube_type()
         attr = schedule_results.get_cube_attributes()
+
+
+class TestAutofuseLoadMatMulStoreNew():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadCubeStoreNew")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        # 创建矩阵乘法所需的轴：m, k, n
+        m = graph.create_axis("m", s0)
+        k = graph.create_axis("k", s1)
+        n = graph.create_axis("n", s2)
+
+        # 创建缓冲区轴
+        buf_m = graph.create_axis("buf_m", s0)
+        buf_k = graph.create_axis("buf_k", s1)
+        buf_n = graph.create_axis("buf_n", s2)
+
+        # 创建输入矩阵X1 (m x k)
+        data_x1 = ascir.ops.Data("data_x1", graph)
+        data_x1.attr.ir_attr.index = 0
+        data_x1.attr.sched.axis = [m, k]
+        data_x1.y.dtype = ascir.dtypes.float16
+        data_x1.y.axis = [m, k]
+        data_x1.y.size = [s0, s1]
+        data_x1.y.strides = [s1, ascir.SizeExpr(1)]
+
+        # 创建输入矩阵X2 (k x n)
+        data_x2 = ascir.ops.Data("data_x2", graph)
+        data_x2.attr.ir_attr.index = 1
+        data_x2.attr.sched.axis = [k, n]
+        data_x2.y.dtype = ascir.dtypes.float16
+        data_x2.y.axis = [k, n]
+        data_x2.y.size = [s1, s2]
+        data_x2.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建Load操作读取X1
+        load_x1 = ascir.ops.Load("load_x1")
+        offset_of_0 = ascir.SizeExpr(0)
+        load_x1.attr.ir_attr.offset = offset_of_0
+        load_x1.x = data_x1
+        load_x1.attr.sched.axis = [m, k]
+        load_x1.y.dtype = ascir.dtypes.float16
+        load_x1.y.axis = [m, k]
+        load_x1.y.size = [s0, s1]
+        load_x1.y.strides = [s1, ascir.SizeExpr(1)]
+
+        # 创建Load操作读取X2
+        load_x2 = ascir.ops.Load("load_x2")
+        load_x2.attr.ir_attr.offset = offset_of_0
+        load_x2.x = data_x2
+        load_x2.attr.sched.axis = [k, n]
+        load_x2.y.dtype = ascir.dtypes.float16
+        load_x2.y.axis = [k, n]
+        load_x2.y.size = [s1, s2]
+        load_x2.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建MatMul操作，设置为cube类型
+        matmul_op = ascir.ops.MatMul("matmul")
+        matmul_op.x1 = load_x1
+        matmul_op.x2 = load_x2
+        matmul_op.attr.sched.axis = [m, n, k]
+        matmul_op.attr.api.compute_type = "cube"  # 确保设置为cube类型
+        matmul_op.attr.ir_attr.enable_hf32 = 1
+        matmul_op.attr.ir_attr.transpose_x1 = 0  # X1不转置
+        matmul_op.attr.ir_attr.transpose_x2 = 0  # X2不转置
+        matmul_op.attr.ir_attr.has_relu = 0      # 不使用ReLU
+        matmul_op.attr.ir_attr.offset_x = 0       # 偏移量为0
+        matmul_op.y.dtype = ascir.dtypes.float16
+        matmul_op.y.axis = [m, n]
+        matmul_op.y.size = [s0, s2]
+        matmul_op.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 在MatMul节点后添加Abs节点
+        abs_op = ascir.ops.Abs("abs")
+        abs_op.x = matmul_op
+        abs_op.attr.sched.axis = [m, n]
+        abs_op.attr.api.compute_type = "elemwise"  # 设置为elewise类型
+        abs_op.y.dtype = ascir.dtypes.float16
+        abs_op.y.axis = [m, n]
+        abs_op.y.size = [s0, s2]
+        abs_op.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建Store操作，将Abs节点的输出连接到Store
+        store = ascir.ops.Store("store")
+        store.attr.ir_attr.offset = offset_of_0 + 1
+        store.x = abs_op  # Store的输入现在是Abs节点
+        store.attr.sched.axis = [m, n]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [m, n]
+        store.y.size = [s0, s2]
+        store.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建输出节点
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.attr.ir_attr.index = 0
+        buf1.x = store
+        buf1.attr.sched.axis = [m, n]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [m, n]
+        buf1.y.size = [s0, s2]
+        buf1.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 设置轴映射
+        graph.set_axis_map({m: [buf_m], k: [buf_k], n: [buf_n]})
+        ascir.utils.dump(graph)
+        return graph
+
+    def test_optimize_cube(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+        attr = schedule_results.is_cube_type()
+        attr = schedule_results.get_cube_attributes()
+
+    def test_device_code_generator(self):
+        # 测试device_code_generator方法
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        codegen = CodeGen()
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 调用device_code_generator方法
+        tiling_dict, kernel_dict = codegen.device_code_generator(schedule_results)
+
+        # 验证返回结果是字典类型
+        assert isinstance(tiling_dict, dict), "tiling_dict should be a dictionary"
+        assert isinstance(kernel_dict, dict), "kernel_dict should be a dictionary"
+
+        # 验证字典中只包含"ub"或"common"键
+        assert any(key in tiling_dict for key in ["ub", "common", "default"]), \
+            "tiling_dict should contain either 'ub', 'common' or 'default' key"
+        assert all(key in ["ub", "common", "default"] for key in tiling_dict.keys()), \
+            "tiling_dict should only contain 'ub', 'common' or 'default' keys"
+
+        assert any(key in kernel_dict for key in ["ub", "common", "default"]), \
+            "kernel_dict should contain either 'ub', 'common' or 'default' key"
+        assert all(key in ["ub", "common", "default"] for key in kernel_dict.keys()), \
+            "kernel_dict should only contain 'ub', 'common' or 'default' keys"
+
+    def test_host_code_generator(self):
+        # 测试host_code_generator方法
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        codegen = CodeGen()
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 准备参数
+        shape_info = None  # 使用None作为shape_info
+        output_shape = [["m", "n"]]  # 输出形状示例
+        pgo_dir = ""
+        vector_core_num = ""
+
+        # 调用host_code_generator方法
+        py_tilings, infer_shape = codegen.host_code_generator(
+            schedule_results, shape_info, output_shape, pgo_dir, vector_core_num
+        )
+
+        # 验证返回结果类型
+        assert isinstance(py_tilings, dict), "py_tilings should be a dictionary"
+        assert isinstance(infer_shape, str), "infer_shape should be a string"
+
+        # 验证py_tilings中只包含"ub"或"common"键
+        assert any(key in py_tilings for key in ["ub", "common", "default"]), \
+            "py_tilings should contain either 'ub', 'common' or 'default' key"
+        assert all(key in ["ub", "common", "default"] for key in py_tilings.keys()), \
+            "py_tilings should only contain 'ub', 'common' or 'default' keys"
+
+        # 验证每个值也是字典
+        for key, value in py_tilings.items():
+            assert isinstance(value, dict), f"Value for key {key} should be a dictionary"
 
 
 class TestAutofuseGatherAbsStore():

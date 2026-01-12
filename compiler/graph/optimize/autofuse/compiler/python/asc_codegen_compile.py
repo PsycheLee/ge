@@ -228,10 +228,13 @@ def ascendc_clean(temp_dir):
     os.chdir(src_directory)
 
 
-def static_shape_kernel_proc(kernel_src, temp_dir, kernel_type):
+def static_shape_kernel_proc(kernel_src, temp_dir, kernel_type, use_cv_common=None):
     import re
     base_device_files = os.path.basename(kernel_src)
-    kernel_file = os.path.join(temp_dir, "device", base_device_files)
+    if use_cv_common and use_cv_common[0]:
+        kernel_file = os.path.join(temp_dir, "device", "cv_common", base_device_files)
+    else:
+        kernel_file = os.path.join(temp_dir, "device", base_device_files)
 
     with open(kernel_file, 'r', encoding='utf-8') as file:
         code = file.read()
@@ -247,9 +250,13 @@ def static_shape_kernel_proc(kernel_src, temp_dir, kernel_type):
         file.write(code)
 
 
-def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None, kernel_type_list=None):
+def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None, kernel_type_list=None,
+                         use_cv_common=None):
     ori_directory = os.getcwd()
-    host_build_dir = os.path.join(temp_dir, "host")
+    if use_cv_common and use_cv_common[0]:
+        host_build_dir = os.path.join(temp_dir, "host", "cv_common")
+    else:
+        host_build_dir = os.path.join(temp_dir, "host")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir, False, True)
 
     kernel_src = graph_name + "_op_kernel.cpp"
@@ -275,8 +282,13 @@ def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None
                                                             graph_name=graph_name)
         const_tiling_data = const_tiling_data + f"\n#define STAGE_SIZE_NAME " + stage_size_name + "\n"
 
-    tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
-    tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
+    if use_cv_common and use_cv_common[0]:
+        tiling_data = os.path.join(temp_dir, "device", "cv_common", "autofuse_tiling_data.h")
+        tiling_data_bak = os.path.join(temp_dir, "device", "cv_common", "autofuse_tiling_data_bak.h")
+    else:
+        tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
+        tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
+
     # 备份原tilingdata文件
     shutil.copy(tiling_data, tiling_data_bak)
     with open(tiling_data, "w") as file:
@@ -300,7 +312,7 @@ def static_shape_compile(kernel_name, temp_dir, graph_name, tiling_key_list=None
     if (kernel_type_list is not None and kernel_type is not None):
         kernel_type_list[0] = kernel_type
     # 修改kernel文件
-    static_shape_kernel_proc(kernel_src, temp_dir, kernel_type)
+    static_shape_kernel_proc(kernel_src, temp_dir, kernel_type, use_cv_common=use_cv_common)
 
 
 def static_shape_cv_compile(kernel_name, temp_dir, graph_name):
@@ -318,8 +330,8 @@ def static_shape_cv_compile(kernel_name, temp_dir, graph_name):
     result = -1
     if hasattr(lib, 'GenCVFusionTilingKey'):
         result = lib.GenCVFusionTilingKey(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
-                                        ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
-                                        ctypes.c_int(int(get_soc_spec('ub_size'))))
+                                          ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
+                                          ctypes.c_int(int(get_soc_spec('ub_size'))))
     return result
 
 
@@ -339,6 +351,37 @@ def get_cv_ub_fusion_stage_size_name(kernel_name, temp_dir, graph_name):
     result = lib.GetCVUBFusionStageSizeName()
     stage_size_name = result.decode('utf-8')
     return stage_size_name
+
+
+def static_shape_cv_common_compile(kernel_name, temp_dir, graph_name):
+    host_build_dir = os.path.join(temp_dir, "host", "cv_common")
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, False, True)
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    pgo_config_path = os.path.abspath(
+        os.path.join(temp_dir, "..", "..", "pgo", f"{graph_name}_config.txt")
+    )
+
+    import ctypes
+    lib = ctypes.CDLL(host_so)
+    CommonUtility.print_compile_log("", f"static shape cv compile", AscendCLogLevel.LOG_INFO)
+    ascendc_clean(temp_dir)
+    if hasattr(lib, 'GenTilingDataValueBlockDimAndWss'):
+        # 创建变量接收返回值
+        workspace_size = ctypes.c_uint32()
+        block_dim = ctypes.c_uint32()
+        ret = lib.GenTilingDataValueBlockDimAndWss(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
+                                                   ctypes.c_uint32(int(get_soc_spec('vector_core_cnt'))),
+                                                   ctypes.c_uint32(int(get_soc_spec('ub_size'))),
+                                                   ctypes.byref(workspace_size),
+                                                   ctypes.byref(block_dim))
+
+        if ret != -1:
+            vec_block_dim = block_dim.value
+            wss = workspace_size.value
+        else:
+            vec_block_dim = -1
+            wss = -1
+    return vec_block_dim, wss
 
 
 def is_static_compile(params, tiling_func_srcs):
@@ -363,47 +406,101 @@ def get_pgo_dir(temp_dir):
     return pgo_dir
 
 
+# 处理tiling数据字典
+def _process_tiling_data_dict(tiling_dict, kernel_build_dir, host_build_dir):
+    for key, tiling_data_src in tiling_dict.items():
+        if key == "common":
+            cv_common_dir = os.path.join(kernel_build_dir, "cv_common")
+            generate_file(cv_common_dir, "autofuse_tiling_data.h", tiling_data_src)
+            host_cv_common_dir = os.path.join(host_build_dir, "cv_common")
+            generate_file(host_cv_common_dir, "autofuse_tiling_data.h", tiling_data_src)
+        else:
+            generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
+            generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
+
+
+# 处理kernel字典
+def _process_kernel_dict(kernel_dict, graph_name, kernel_build_dir):
+    ret_op_kernel_src = None
+    for key, op_kernel_src in kernel_dict.items():
+        if key == "common":
+            cv_common_dir = os.path.join(kernel_build_dir, "cv_common")
+            generate_file(cv_common_dir, f"{graph_name}_op_kernel.cpp", op_kernel_src)
+        else:
+            generate_file(kernel_build_dir, f"{graph_name}_op_kernel.cpp", op_kernel_src)
+            ret_op_kernel_src = op_kernel_src
+    return ret_op_kernel_src
+
+
+# 处理tiling函数和infershape文件
+def _process_tiling_funcs_and_infershape(tiling_func_srcs, graph_name, host_build_dir, infershape_src):
+    ret_tiling_func_srcs = None
+    common_template_processed = False
+
+    for template_key, template_dict in tiling_func_srcs.items():
+        if template_key == "common":
+            template_dir = os.path.join(host_build_dir, "cv_common")
+            # 生成cv_common目录下的infershape文件
+            generate_file(template_dir, graph_name + "_infershape.cpp", infershape_src)
+            common_template_processed = True
+        else:
+            template_dir = host_build_dir
+            ret_tiling_func_srcs = template_dict
+
+        for key, value in template_dict.items():
+            if key == "TilingHead":
+                generate_file(template_dir, "autofuse_tiling_func_common.h", value)
+            elif "TilingData" not in key:
+                generate_file(template_dir, graph_name + "_tiling_func_" + key + ".cpp", value)
+
+    # 确保始终生成host_build_dir目录下的infershape文件
+    if not common_template_processed or ret_tiling_func_srcs is not None:
+        generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
+
+    return ret_tiling_func_srcs
+
+
 def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
-    #生成device代码
+    # 生成device代码
     timestamp_set(True, graph_name, "GenDevice")
     schedule_results = params['schedule_results']
     vector_core_num = "0" if params['vector_core_num'] is None else str(params['vector_core_num'])
-    tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
+    tiling_dict, kernel_dict = code_gen.device_code_generator(schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
     pgo_dir = get_pgo_dir(temp_dir)
-    generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
-    generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
+    host_build_dir = os.path.join(temp_dir, "host")
+
+    # 处理tiling数据字典
+    _process_tiling_data_dict(tiling_dict, kernel_build_dir, host_build_dir)
+
+    # 处理kernel字典，获取返回的op_kernel_src
+    ret_op_kernel_src = _process_kernel_dict(kernel_dict, graph_name, kernel_build_dir)
     timestamp_set(False, graph_name, "GenDevice")
 
-    #生成host代码
+    # 生成host代码
     if not check_keys_in_dict(params, ['output_symbol_shape']):
         CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
         raise Exception("An error occurred autofuse compile for check extra_params")
-    # output_symbol_shape stub
     CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
                                     AscendCLogLevel.LOG_INFO)
     timestamp_set(True, graph_name, "GenHost")
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
-    tiling_func_srcs, infershape_src =\
+    tiling_func_srcs, infershape_src = \
         code_gen.host_code_generator(
-        schedule_results,
-        shape_info,
-        output_symbol,
-        pgo_dir,
-        vector_core_num)
-    host_build_dir = os.path.join(temp_dir, "host")
-    generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
+            schedule_results,
+            shape_info,
+            output_symbol,
+            pgo_dir,
+            vector_core_num)
 
-    for key, value in tiling_func_srcs.items():
-        if key == "TilingHead":
-            generate_file(host_build_dir, "autofuse_tiling_func_common.h", value)
-        elif "TilingData" not in key:
-            generate_file(host_build_dir, graph_name + "_tiling_func_" + key + ".cpp", value)
-    generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
+    # 处理tiling函数和infershape文件
+    ret_tiling_func_srcs = _process_tiling_funcs_and_infershape(tiling_func_srcs, graph_name, host_build_dir,
+                                                                infershape_src)
+
     timestamp_set(False, graph_name, "GenHost")
 
-    return op_kernel_src, tiling_func_srcs
+    return ret_op_kernel_src, ret_tiling_func_srcs
 
 
 def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
@@ -888,77 +985,105 @@ struct MatMulV3KEqZeroBasicTilingData {
 #pragma pack(pop)
 #endif // __OP_KERNEL_MATMUL_TILING_DATA_H__
 """
-    tiling_data = os.path.join(temp_dir, "host", "matmul_tiling_data.h")
-    with open(tiling_data, "w") as file:
-        file.write(class_body)
-    tiling_data = os.path.join(temp_dir, "device", "matmul_tiling_data.h")
-    with open(tiling_data, "w") as file:
-        file.write(class_body)
+
+    # 在host目录下生成文件
+    generate_file(os.path.join(temp_dir, "host"), "matmul_tiling_data.h", class_body)
+    # 在device目录下生成文件
+    generate_file(os.path.join(temp_dir, "device"), "matmul_tiling_data.h", class_body)
+    # 在host/cv_common目录下生成文件
+    generate_file(os.path.join(temp_dir, "host", "cv_common"), "matmul_tiling_data.h", class_body)
+    # 在device/cv_common目录下生成文件
+    generate_file(os.path.join(temp_dir, "device", "cv_common"), "matmul_tiling_data.h", class_body)
+
+
+def _process_tiling_info(is_batch, compile_info, origin_inputs, origin_outputs, attrs, tiling_key_list):
+    tiling_info = TilingInfo()
+    op_type = "BatchMatMulV3" if is_batch else "MatMulV3"
+    tiling_data_type = f"{op_type}TilingData"
+
+    run_info = do_op_tiling(op_type, compile_info, origin_inputs, origin_outputs, None, None, attrs)
+    tiling_info.tiling_data = run_info["tiling_data"]
+    tiling_info.tiling_key = run_info['tiling_key']
+    tiling_key_list[0] = tiling_info.tiling_key
+    cube_block_dim = run_info['block_dim']
+    tiling_info.file_content = gen_static_shape_v2(op_type, tiling_data_type, run_info["tiling_data"])
+
+    return tiling_info, cube_block_dim
 
 
 def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
-    cube_output_type_size, is_batch = cube_info[:2]
+    cube_output_type_size, is_batch, cube_block_dim, use_cv_common = cube_info[:4]
     generate_matmul_tiling(temp_dir)
-    if is_batch:
-        host_tiling_data = """
-#include "matmul_tiling_data.h"
-GET_TILING_DATA_WITH_STRUCT(BatchMatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);
-"""
-        class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
-        class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
-        class_body += f"const int32_t basen_align = (tmpTilingData.matMulTilingData.baseN + ub_align_value - 1) " \
-                      f"/ ub_align_value * ub_align_value;\n"
-        class_body += f"const int32_t basen_basem_align = (tmpTilingData.matMulTilingData.baseM * basen_align) / 2 " \
-                      f"+ basen_align;\n"
-        class_body += f"int32_t get_g_basen_basem_align();\n"
-        class_body += f"void set_g_basen_basem_align(int32_t value);\n"
-    else:
-        host_tiling_data = """
-#include "matmul_tiling_data.h"
-GET_TILING_DATA_WITH_STRUCT(MatMulV3BasicTilingData, tmpTilingData, tmpTilingGM);
-"""
-        class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
-        class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
-        class_body += f"const int32_t basen_align = (tmpTilingData.baseN + ub_align_value - 1) " \
-                      f"/ ub_align_value * ub_align_value;\n"
-        class_body += f"const int32_t basen_basem_align = (tmpTilingData.baseM * basen_align) / 2 + basen_align;\n"
-        class_body += f"int32_t get_g_basen_basem_align();\n"
-        class_body += f"void set_g_basen_basem_align(int32_t value);\n"
-    tiling_data = os.path.join(temp_dir, "host", "autofuse_cube_tiling_data.h")
-    with open(tiling_data, "w") as file:
-        host_tiling = tiling_info.file_content
-        host_tiling += host_tiling_data
-        host_tiling += class_body
-        file.write(host_tiling)
 
-    tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
-    device_tiling_data = """
+    # 根据is_batch设置结构体名称和数据访问路径
+    struct_name = "BatchMatMulV3BasicTilingData" if is_batch else "MatMulV3BasicTilingData"
+    data_prefix = "tmpTilingData.matMulTilingData" if is_batch else "tmpTilingData"
+
+    # 生成host端tiling数据
+    host_tiling_data = f"""
 #include "matmul_tiling_data.h"
-    """
+GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
+"""
+
+    # 构建class_body，使用data_prefix处理不同的数据访问路径
+    class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
+    class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
+    class_body += f"const int32_t basen_align = ({data_prefix}.baseN + ub_align_value - 1) " \
+                  f"/ ub_align_value * ub_align_value;\n"
+    class_body += f"const int32_t basen_basem_align = ({data_prefix}.baseM * basen_align) / 2 + basen_align;\n"
+    class_body += f"int32_t get_g_basen_basem_align();\n"
+    class_body += f"void set_g_basen_basem_align(int32_t value);\n"
+
+    # 写入host端文件
+    host_tiling_content = tiling_info.file_content + host_tiling_data + class_body
+    generate_file(os.path.join(temp_dir, "host"), "autofuse_cube_tiling_data.h", host_tiling_content)
+    generate_file(os.path.join(temp_dir, "host", "cv_common"), "autofuse_cube_tiling_data.h", host_tiling_content)
+
+    tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir,
+                                                        graph_name=graph_name)
+    device_tiling_data = "\n#include \"matmul_tiling_data.h\"\n"
     logger.info("CV fusion op, get vector tilingkey(%s)", tiling_key)
-    if (tiling_key == -1):
+    if use_cv_common is None:
+        use_cv_common = [False]
+
+    if (tiling_key == -1 or tiling_info.tiling_key != 1):
+        logger.info("CV fusion op, entering safety fusion mode. vector_tiling_key=%s, is_batch=%s, cube_tiling_key=%s",
+                    tiling_key, is_batch, tiling_info.tiling_key)
         tiling_info.file_content += "\n#define CV_SAFETY_FUSION 1\n"
+        use_cv_common[0] = True
+        vec_block_dim, wss = static_shape_cv_common_compile(kernel_name=kernel_name, temp_dir=temp_dir,
+                                                            graph_name=graph_name)
+        logger.info("CV fusion op, CV_AIC_NUM=[%s] CV_AIV_NUM=[%s] CV_VEC_WSS=[%s]", str(cube_block_dim),
+                    str(vec_block_dim), str(wss))
+        for name, value in [("CV_AIC_NUM", cube_block_dim), ("CV_AIV_NUM", vec_block_dim), ("CV_VEC_WSS", wss)]:
+            if value >= 0:
+                tiling_info.file_content += f"\n#define {name} {value}\n"
+        tiling_info.file_content += device_tiling_data
     else:
+        logger.info("CV fusion op, entering UB fusion mode.")
         tiling_info.file_content += "\n#define CV_UB_FUSION 1\n"
         if (tiling_key == 0):
             tiling_info.file_content += "\n#define CV_UB_NO_DB 1\n"
-        else: # tiling_key 为1表示UB复用循环模板
+        else:  # tiling_key 为1表示UB复用循环模板
             tiling_info.file_content += "\n#define CV_UB_DB 1\n"
-    tiling_info.file_content += device_tiling_data
-    tiling_data = os.path.join(temp_dir, "device", "autofuse_cube_tiling_data.h")
-    with open(tiling_data, "w") as file:
-        file.write(tiling_info.file_content)
+
+    # 写入device端文件
+    device_tiling_content = tiling_info.file_content
+    generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
+    generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
+                  device_tiling_content)
 
 def ascbc_cube_kernel_tiling_pro(
     *args,
     temp_dir,
-    graph_name, 
-    kernel_name, 
-    input_num, 
-    output_num, 
+    graph_name,
+    kernel_name,
+    input_num,
+    output_num,
     use_list_tensor_desc,
     cube_attrs,
-    tiling_key_list
+    tiling_key_list,
+    use_cv_common=None
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
@@ -995,25 +1120,13 @@ def ascbc_cube_kernel_tiling_pro(
     tiling_config = {"name" : "ascendc_op_para_size", "dtype" : "int", "value" : 2 * 1024 * 1024}
     attrs.append(tiling_config)
     is_batch = cube_attributes.get("is_batch", False)
-    if is_batch:
-        run_info = do_op_tiling("BatchMatMulV3", compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
-        tiling_info.tiling_data = run_info["tiling_data"]
-        tiling_info.tiling_key = run_info['tiling_key']
-        tiling_key_list[0] = tiling_info.tiling_key
-        tiling_info.file_content = gen_static_shape_v2(
-            "BatchMatMulV3", "BatchMatMulV3TilingData", run_info["tiling_data"])
-    else:
-        run_info = do_op_tiling("MatMulV3", compile_info, _origin_inputs_, _origin_outputs_, None, None, attrs)
-        tiling_info.tiling_data = run_info["tiling_data"]
-        tiling_info.tiling_key = run_info['tiling_key']
-        tiling_key_list[0] = tiling_info.tiling_key
-        tiling_info.file_content = gen_static_shape_v2(
-            "MatMulV3", "MatMulV3TilingData", run_info["tiling_data"])
+    tiling_info, cube_block_dim = _process_tiling_info(is_batch, compile_info, _origin_inputs_, _origin_outputs_, attrs,
+                                                       tiling_key_list)
 
     logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
         tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
     cube_output_type_size = cube_attributes.get("type_size", 4)
-    cube_info = [cube_output_type_size, is_batch]
+    cube_info = [cube_output_type_size, is_batch, cube_block_dim, use_cv_common]
     create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
 
 
@@ -1094,15 +1207,17 @@ def asc_graph_compile(*args, temp_dir, params):
     static_compile_flag = is_static_compile(params, tiling_func_srcs)
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
+    use_cv_common = [False]
 
     # 处理cube/静态编译分支
     if is_cube and static_compile_flag:
         ascbc_cube_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
                                      input_num=input_num, output_num=output_num,
                                      use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
-                                     tiling_key_list=tiling_key_list)
+                                     tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
-                             tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list)
+                             tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list,
+                             use_cv_common=use_cv_common)
     elif static_compile_flag:
         #PGO需要使用非const tiling编译的kernel进行调优
         pgo_env = get_pgo_env_flag()
@@ -1116,6 +1231,10 @@ def asc_graph_compile(*args, temp_dir, params):
         timestamp_set(False, graph_name, "CompileHost")
 
     # 编译device代码
+    if use_cv_common and use_cv_common[0]:
+        kernel_build_dir = os.path.join(temp_dir, "device", "cv_common")
+    else:
+        kernel_build_dir = os.path.join(temp_dir, "device")
     replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
     timestamp_set(True, graph_name, "CompileDevice")
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
@@ -1126,6 +1245,10 @@ def asc_graph_compile(*args, temp_dir, params):
                                                   tiling_key=tiling_key_list[0], kernel_type=kernel_type_list[0],
                                                   is_cube=is_cube)
     timestamp_set(False, graph_name, "CompileDevice")
+    if use_cv_common and use_cv_common[0]:
+        host_build_dir = os.path.join(temp_dir, "host", "cv_common")
+    else:
+        host_build_dir = os.path.join(temp_dir, "host")
     asc_graph_compile_post(host_build_dir, code_gen, graph_name, kernel_file,
                            json_file, kernel_name, static_compile_flag)
 

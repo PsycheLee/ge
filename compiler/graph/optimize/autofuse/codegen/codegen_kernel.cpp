@@ -3838,8 +3838,119 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
   return ge::SUCCESS;
 }
 
+Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                 const size_t graph_id, const size_t common_index,
+                                                 const size_t group_index, const CodegenConfig &config,
+                                                 std::stringstream &ss, std::stringstream &res_ss, const bool use_list_tensor,
+                                                 std::unordered_set<const std::string *> &kernel_file_ptr) {
+  auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+  auto schedule_groups = scheduled_results[common_index].schedule_groups;
+  auto enable_group_parallel = scheduled_results[common_index].enable_group_parallel;
+  ascir::CubeTemplateType cv_fusion_type = scheduled_results[common_index].cube_type;
+  auto schedule_graphs = schedule_groups[group_index].impl_graphs;
+  GE_ASSERT_TRUE(!schedule_graphs.empty(), "schedule_graphs is empty");
+  for (size_t k = 0U; k < schedule_graphs.size(); k++) {
+    Kernel kernel(schedule_graphs[k].GetName());
+    kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
+    kernel.SetUseListTensor(use_list_tensor);
+    kernel.tiler.SetTilingCaseId(k);
+    kernel.tiler.EnableGroupParallel(enable_group_parallel);
+    kernel.tpipe.cv_fusion_type = cv_fusion_type;
+    GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
+                      "Codegen parse graph failed");
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
+
+    if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
+      res_ss << kernel.GenCubeCommonTilingSingleFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k]));
+      return ge::SUCCESS;
+    } else {
+      std::string tmp;
+      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), "AutofuseTilingData", tmp, schedule_graphs[k]),
+                        "Codegen generate cv kernel for %s failed", schedule_graphs[k].GetName().c_str());
+      ss << tmp;
+      res_ss << kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), "t", k, enable_group_parallel, false)
+             << std::endl;
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_schedule_result, const size_t graph_id,
+                                       const size_t common_index, const size_t group_index, const CodegenConfig &config,
+                                       std::stringstream &ss, std::stringstream &vec_ss, const bool use_list_tensor,
+                                       std::unordered_set<const std::string *> &kernel_file_ptr) {
+  vec_ss << "if ASCEND_IS_AIV {" << std::endl;
+  vec_ss << "    SyncAll<false>();" << std::endl;
+  vec_ss << "    #ifdef CV_AIV_NUM" << std::endl;
+  vec_ss << "        if (GetBlockIdx() >= CV_AIV_NUM) {" << std::endl;
+  vec_ss << "            return;" << std::endl;
+  vec_ss << "        }" << std::endl;
+  vec_ss << "    #endif" << std::endl;
+  if (!IsEmptyTensorSence(fused_schedule_result)) {
+    vec_ss << "    GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+    GE_ASSERT_SUCCESS(GenCubeCommonFuncForScheduleGroup(fused_schedule_result, graph_id, common_index, group_index,
+                                                        config, ss, vec_ss, use_list_tensor, kernel_file_ptr));
+  }
+  vec_ss << "}" << std::endl;
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_schedule_result, const size_t graph_id,
+                                       const size_t common_index, const size_t group_index, const CodegenConfig &config,
+                                       std::stringstream &ss, std::stringstream &cube_ss, bool use_list_tensor,
+                                       std::unordered_set<const std::string *> &kernel_file_ptr) {
+  cube_ss << "if ASCEND_IS_AIC {" << std::endl;
+  cube_ss << "    #ifdef CV_AIC_NUM" << std::endl;
+  cube_ss << "        if (GetBlockIdx() >= CV_AIC_NUM) {" << std::endl;
+  cube_ss << "            SyncAll<false>();" << std::endl;
+  cube_ss << "            return;" << std::endl;
+  cube_ss << "        }" << std::endl;
+  cube_ss << "    #endif" << std::endl;
+  cube_ss << "    uint32_t vec_wss =  0U;" << std::endl;
+  cube_ss << "    #ifdef CV_VEC_WSS" << std::endl;
+  cube_ss << "        vec_wss =  CV_VEC_WSS;" << std::endl;
+  cube_ss << "    #endif" << std::endl;
+  GE_ASSERT_SUCCESS(GenCubeCommonFuncForScheduleGroup(fused_schedule_result, graph_id, common_index, group_index,
+                                                      config, ss, cube_ss, use_list_tensor, kernel_file_ptr));
+  cube_ss << "    SyncAll<false>();" << std::endl;
+  cube_ss << "}" << std::endl;
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
+                                           const size_t graph_id, const size_t common_index,
+                                           const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1,
+                                           const bool use_list_tensor,
+                                           std::unordered_set<const std::string *> &kernel_file_ptr) {
+  auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+  auto schedule_groups = scheduled_results[common_index].schedule_groups;
+  std::vector<std::vector<std::string>> per_group_func_calls;
+  for (size_t j = 0U; j < schedule_groups.size(); j++) {
+    std::vector<std::string> func_calls;
+    auto schedule_graphs = schedule_groups[j].impl_graphs;
+    GE_ASSERT_TRUE(!schedule_graphs.empty(), "schedule_graphs is empty");
+    if (ascgen_utils::IsCubeType(schedule_graphs[0])) {
+      // 区别cube group和vector group，cube group只有一张schedule_graphs
+      std::stringstream cube_ss;
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIC(fused_schedule_result, graph_id, common_index, j, config, ss, cube_ss,
+                                                use_list_tensor, kernel_file_ptr));
+      func_calls.emplace_back(cube_ss.str());
+    } else {
+      std::stringstream vec_ss;
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIV(fused_schedule_result, graph_id, common_index, j, config, ss, vec_ss,
+                                                use_list_tensor, kernel_file_ptr));
+      func_calls.emplace_back(vec_ss.str());
+    }
+    if (!func_calls.empty()) {
+      per_group_func_calls.emplace_back(std::move(func_calls));
+    }
+  }
+  AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend(), false);
+  return ge::SUCCESS;
+}
+
 Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
-                                                    const size_t graph_id, const CodegenConfig& config,
+                                                    const size_t graph_id, const CodegenConfig &config,
                                                     std::stringstream &ss, std::stringstream &ss1, bool use_list_tensor,
                                                     std::unordered_set<const std::string *> &kernel_file_ptr) {
   auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
@@ -3848,10 +3959,11 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
     auto schedule_groups = scheduled_results[i].schedule_groups;
     auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
     ascir::CubeTemplateType cv_fusion_type = scheduled_results[i].cube_type;
-    if (cv_fusion_type == ascir::CubeTemplateType::kCommon) { // 暂时不处理兜底模板
+    if (cv_fusion_type == ascir::CubeTemplateType::kCommon) {
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncOfCVFusion(fused_schedule_result, graph_id, i, config, ss, ss1,
+                                                    use_list_tensor, kernel_file_ptr));
       continue;
-    }
-    if (cv_fusion_type == ascir::CubeTemplateType::kDefault) {
+    } else if (cv_fusion_type == ascir::CubeTemplateType::kDefault) {
       ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
           << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
     }
@@ -3866,8 +3978,8 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
           // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
           continue;
         }
-        std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
-                                  "G" + std::to_string(j) + "TilingData";
+        std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) + "G" +
+                                  std::to_string(j) + "TilingData";
         Kernel kernel(schedule_graphs[k].GetName());
         kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
         kernel.SetUseListTensor(use_list_tensor);
@@ -3876,25 +3988,24 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
         kernel.tpipe.cv_fusion_type = cv_fusion_type;
         GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                           "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
-        if (IsCVFusionUBGraph(schedule_graphs[k], cv_fusion_type)) {
-          GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag), "Gen CV fusion Func failed");
-        } else {
-          std::string tmp;
-          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
-                            "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
-          ss << tmp;
-        }
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr),
+                          "Gen api headers failed");
+
         std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
                                  std::to_string(j) + "_tiling_data";
         bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
         if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
           func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])));
         } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+          GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag), "Gen CV fusion Func failed");
           GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1, vector_no_db_flag), "Init CV Fusion Addr failed");
-          vector_no_db_flag = false; // 和schedule约定，不开db的vector在前面
+          vector_no_db_flag = false;  // 和schedule约定，不开db的vector在前面
           continue;
         } else {
+          std::string tmp;
+          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
+                            "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
+          ss << tmp;
           func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
                                                            enable_group_parallel, need_sync_all));
           enable_parallel_compile = (enable_parallel_compile && kernel.GetEnableParallelCompile());
@@ -3951,8 +4062,7 @@ int64_t Kernel::GetMaxGroupPerCompileUnit(bool enable_parallel_compile) {
   return max_group_per_compile_unit;
 }
 
-std::string Kernel::GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) const {
-  std::stringstream ss;
+ge::Status Kernel::GenCubeCommonTiling(std::stringstream &ss, const bool is_batch) const {
   if (is_batch) {
     ss << "  batch_mat_mul_v3<";
   } else {
@@ -3985,7 +4095,13 @@ std::string Kernel::GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) 
   GE_CHK_STATUS(Tensor::DtypeName(output_tensors[0].get().dtype, output_dtype_name), "Codegen get data type:%d failed",
                 static_cast<int32_t>(output_tensors[0].get().dtype));
   ss << input_dtype_name << ", " << input_dtype_name << ", " << output_dtype_name << ", " << output_dtype_name << ", "
-      << "API_LEVEL, A_TRANS, B_TRANS, BATCH_MODEL, MODEL, FULL_LOAD, L0C2OUT_MODEL>(";
+     << "API_LEVEL, A_TRANS, B_TRANS, BATCH_MODEL, MODEL, FULL_LOAD, L0C2OUT_MODEL>(";
+  return ge::SUCCESS;
+}
+
+std::string Kernel::GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse) const {
+  std::stringstream ss;
+  GE_CHK_STATUS(GenCubeCommonTiling(ss, is_batch), "GenCubeCommonTilingHead failed");
 
   if (use_list_tensor_) {
     ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
@@ -4013,6 +4129,32 @@ std::string Kernel::GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) 
   ss << "gm_tiling_data";
   ss << (is_cv_fuse ? ", &CV_FUSION_ADDR" : "");
   ss << ");" << std::endl;
+  return ss.str();
+}
+
+std::string Kernel::GenCubeCommonTilingSingleFuncCall(const bool is_batch) const {
+  std::stringstream ss;
+  GE_CHK_STATUS(GenCubeCommonTiling(ss, is_batch), "GenCubeCommonTilingHead failed");
+  if (use_list_tensor_) {
+    ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
+  } else {
+    for (auto &input : this->inputs) {
+      ss << input.Str() << ", ";
+    }
+    if (this->inputs.size() == 2U) {  // 无bias场景
+      ss << "nullptr, ";
+    }
+    ss << "nullptr, ";
+    for (auto &output : this->outputs) {
+      ss << output.Str() << ", ";
+    }
+    if (this->outputs.empty()) {
+      ss << this->workspace_arg.Str() << ", ";  // cube输出到workspace地址
+    }
+  }
+  ss << this->workspace_arg.Str();
+  // cube workspace的位置需要计算 workspace + vector的偏移
+  ss << " + vec_wss, gm_tiling_data);" << std::endl;
   return ss.str();
 }
 
@@ -4045,13 +4187,19 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
       } else {
         ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
       }
+    } else if (ascgen_utils::IsCubeCommonFusedScheduled(fused_schedule_result)){
+      // cv 兜底模板需要在具体cube实现前先引入含有模板宏定义的头文件防止核类型启动错误
+      ss << "#include \"autofuse_cube_tiling_data.h\"" << std::endl;
     }
   }
   if (use_list_tensor) {
     ss1 << "  ListTensorDesc " << kInputTensorDescName << "((__gm__ void *)inputs);" << std::endl;
     ss1 << "  ListTensorDesc " << kOutputTensorDescName << "((__gm__ void *)outputs);" << std::endl;
   }
-  if (ascgen_utils::CanUseTilingKey(fused_schedule_result) && !config.is_inductor) {
+
+  // cv 兜底模板当前没有区分c、v的tiling_key，默认都走tiling_data解析
+  if (ascgen_utils::CanUseTilingKey(fused_schedule_result) && !config.is_inductor &&
+      !ascgen_utils::IsCubeCommonFusedScheduled(fused_schedule_result)) {
     GE_ASSERT_SUCCESS(GenKernelFuncWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
   } else {
     GE_ASSERT_SUCCESS(GenKernelFuncWithParseTilingData(fused_schedule_result, config, ss, ss1, use_list_tensor));
@@ -4078,9 +4226,9 @@ bool Kernel::GetEnableParallelCompile() const {
 }
 
 void Kernel::AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::string>>::const_iterator begin,
-                            std::vector<std::vector<std::string>>::const_iterator end) {
+                            std::vector<std::vector<std::string>>::const_iterator end, bool need_sync_all) {
   for (auto it = begin; it != end; ++it) {
-    if (it != begin) {
+    if (it != begin && need_sync_all) {
       ss << "    AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
     }
     for (const auto &call_statement : *it) {
