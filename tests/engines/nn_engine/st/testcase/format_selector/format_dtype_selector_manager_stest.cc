@@ -340,6 +340,7 @@ TEST_F(FormatDtypeSelectorManagerSTest, ConvertFormatDtype_success)
   EXPECT_EQ(status, fe::SUCCESS);
 }
 
+
 TEST_F(FormatDtypeSelectorManagerSTest, op_customize_selector_query_failed)
 {
     const OpDescPtr op_desc_ptr= std::make_shared<OpDesc>("test", "DynamicFormatOpWithoutFormat");

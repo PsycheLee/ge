@@ -28,8 +28,8 @@ int main(int argc, char **argv)
 {
   testing::InitGoogleTest(&argc,argv);
   map<string, string> options;
-  options.emplace(ge::SOC_VERSION, "Ascend910A");
-  EXPECT_EQ(fe::InitPlatformInfo("Ascend910A"), 0);
+  options.emplace(ge::SOC_VERSION, "Ascend910B1");
+  EXPECT_EQ(fe::InitPlatformInfo("Ascend910B1"), 0);
   EXPECT_EQ(Initialize(options), fe::SUCCESS);
 
   int ret = RUN_ALL_TESTS();
