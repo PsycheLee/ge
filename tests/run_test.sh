@@ -606,6 +606,7 @@ main() {
     # engines ut
     if [ "X$ENABLE_UT" == "Xon" ]; then
       if [ "X$ENABLE_FE" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -u -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then
@@ -630,6 +631,7 @@ main() {
     # engines st
     if [ "X$ENABLE_ST" = "Xon" ]; then
       if [ "X$ENABLE_FE" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -s -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then

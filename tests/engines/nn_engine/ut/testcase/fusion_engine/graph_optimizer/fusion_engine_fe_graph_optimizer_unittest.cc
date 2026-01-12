@@ -290,6 +290,9 @@ protected:
     sub_ops_kernel_ptr->Finalize();
     sub_ops_kernel_ptr.reset();
     ops_info_store->Finalize();
+
+    PlatformUtils::Instance().soc_version_ = "Ascend910B1";
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
   }
   static void CreateConv2dGraph(ComputeGraphPtr graph) {
     OpDescPtr conv2d = std::make_shared<OpDesc>("conv2d", CONV2D);
