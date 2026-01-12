@@ -183,6 +183,7 @@ target_include_directories(fe_ut PRIVATE
         ${FE_ROOT_PATH}/opskernel
         ${AIR_CODE_DIR}/compiler/engines/ffts_engine
         ${AIR_CODE_DIR}/compiler/engines/ffts_engine/inc
+        ${AIR_CODE_DIR}/compiler/opcompiler/inc
         ${AIR_CODE_DIR}/tests/engines/nn_engine/depends
         ${AIR_CODE_DIR}/tests/engines/nn_engine/depends/ops_stub
         ${AIR_CODE_DIR}/tests/engines/nn_engine/graph_constructor
@@ -216,6 +217,7 @@ target_compile_definitions(fe_ut PRIVATE
 
 target_link_directories(fe_ut PRIVATE
     ${ASCEND_INSTALL_PATH}/lib64
+    ${ASCEND_INSTALL_PATH}/devlib
 )
 
 target_link_libraries(fe_ut PRIVATE
@@ -225,7 +227,6 @@ target_link_libraries(fe_ut PRIVATE
         cce_headers
         msprof_headers
         runtime_headers
-        opcompiler_headers
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov
         $<BUILD_INTERFACE:atrace_headers>
@@ -238,7 +239,6 @@ target_link_libraries(fe_ut PRIVATE
         register
         opp_registry
         op_tiling_rt2_stub
-        ge_runner_pkg
         ge_common_pkg
         ge_compiler_pkg
         runtime_stub_fe
@@ -253,6 +253,7 @@ target_link_libraries(fe_ut PRIVATE
         c_sec_static
         mmpa_stub
         slog_stub
+        unified_dlog
         cann_kb_stub
         easy_graph
         ge_graph_dsl
