@@ -705,7 +705,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_success) {
   char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
   (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
   std::string base_path = "runtime/lib64";
-  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  std::string save_path = base_path + "/UpdateModelParam_dav_2201.o";
   DEF_GRAPH(g1) {
       CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
     };
@@ -788,7 +788,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_pcie_success) {
   char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
   (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
   std::string base_path = "runtime/lib64";
-  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  std::string save_path = base_path + "/UpdateModelParam_dav_2201.o";
   DEF_GRAPH(g1) {
       CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
     };
@@ -900,7 +900,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
   (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
   std::string base_path = "runtime/lib64";
-  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  std::string save_path = base_path + "/UpdateModelParam_dav_2201.o";
   DEF_GRAPH(g1) {
       CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
     };
@@ -1002,7 +1002,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
   (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
   std::string base_path = "runtime/lib64";
-  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  std::string save_path = base_path + "/UpdateModelParam_dav_2201.o";
   DEF_GRAPH(g1) {
       CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
     };

@@ -100,8 +100,8 @@ endif ()
 if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     message(STATUS "************Install ge-compiler packages***************")
     install(TARGETS parser_common aicore_utils fusion_pass op_compile_adapter aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
-                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner eager_style_graph_builder_base 
-                    eager_style_graph_builder_base_static ge_runner_v2 aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight 
+                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner eager_style_graph_builder_base
+                    eager_style_graph_builder_base_static ge_runner_v2 aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight
                     hcom_gradient_split_tune hcom_graph_adaptor acl_op_compiler
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
@@ -268,8 +268,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_ascend910B.o
-                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_ascend910_93.o
+    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/dav_2201/UpdateModelParam_dav_2201.o
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
