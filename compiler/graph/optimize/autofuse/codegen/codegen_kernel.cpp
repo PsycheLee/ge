@@ -4147,7 +4147,8 @@ std::vector<std::string> Kernel::GenPackingFunctions(std::stringstream &ss_defin
   while (remaining_groups > 0) {
     const auto num = std::min(remaining_groups, max_group_per_compile_unit);
     const auto end = begin + num;
-    const auto &func_name = "packed_functions_" + std::to_string(function_id);
+    // 函数名需要以数字结尾, 但不能与tiling_key相同, 否则rts加载kernel会失败
+    const auto &func_name = "packed_functions_8" + std::to_string(function_id);
     // codegen packing func definition
     ss_define << PackingFuncDeclare(func_name, kernel_args) << ";" << std::endl;
     ss_define << "#if TILING_KEY_VAR == " << function_id << std::endl;
