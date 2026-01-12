@@ -27,6 +27,7 @@
 #include "util/mem_utils.h"
 #include "optimize/graph_pass/pass_runner_handler.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "optimize/graph_completeness/dtype_consistency.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -669,6 +670,10 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(hint_graph.GetName().c_str());
   GE_ASSERT_TRUE(optimize_graph.CopyFrom(hint_graph));
+
+  // dtype 兜底处理：针对算子实际支持的 dtype 与注册不一致的情况，插入必要的 Cast
+  GE_CHK_STATUS_RET(DtypeConsistency::EnsureDtypeConsistency(optimize_graph), "Failed to ensure dtype consistency");
+  ascir::utils::DumpGraph(optimize_graph, "AfterDtypeConsistency");
 
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
 
