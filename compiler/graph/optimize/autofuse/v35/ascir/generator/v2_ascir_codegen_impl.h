@@ -198,7 +198,8 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
     std::map<ge::DataType, std::set<ge::DataType>> unsupported_map = {
-      {DT_UINT8, {DT_FLOAT}}
+      {DT_UINT8, {DT_INT16}},
+      {DT_INT16, {DT_INT8}}
     };
     AscNodeInputs node_inputs = node.inputs;
     AscNodeOutputs node_outputs = node.outputs;
