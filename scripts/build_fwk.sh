@@ -366,11 +366,13 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       echo "[TEST GE COMMON] Begin to run tests with leaks check"
       ASAN_OPTIONS=detect_container_overflow=0 \
       ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ge_common --test-dir ${BUILD_PATH} --no-tests=error \
+            -V \
             -O ${BUILD_PATH}/ctest_ut_ge_common.log
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       echo "[TEST GE RT] Begin to run tests with leaks check"
       ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ge_rt --test-dir ${BUILD_PATH} --no-tests=error \
+            -V \
             -O ${BUILD_PATH}/ctest_ut_rt.log
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
@@ -421,6 +423,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_DFLOW_UT" = "Xon" ]]; then
       ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ut_dflow --test-dir ${BUILD_PATH} --no-tests=error \
+              -V \
               -O ${BUILD_PATH}/ctest_ut_dflow.log
 
       echo "---------------- Dflow Python UT Run Start ----------------"
@@ -614,6 +617,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
       ctest --output-on-failure -j ${THREAD_NUM} -L st -L st_hetero --test-dir ${BUILD_PATH} --no-tests=error \
+            -V \
             -O ${BUILD_PATH}/ctest_st_hetero.log
     fi
 
@@ -704,6 +708,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       LOCAL_ARCH=$(uname -m)
       if [[ "${LOCAL_ARCH}" = "x86_64" ]]; then
         ctest --output-on-failure -j ${THREAD_NUM} -L st -L st_dflow --test-dir ${BUILD_PATH} --no-tests=error \
+              -V \
               -O ${BUILD_PATH}/ctest_st_dflow.log
       else
         echo "!!! mockcpp is not supported on LOCAL_ARCH=${LOCAL_ARCH}, Dflow udf st will not be run !!!"
