@@ -456,7 +456,6 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   GE_ASSERT_NOTNULL(user_graphs_manager_);
-  std::lock_guard<std::mutex> lock(build_run_mutex_);
   const Status res = user_graphs_manager_->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs, session_id_);
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
@@ -483,7 +482,6 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
   }
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
-  std::lock_guard<std::mutex> lock(build_run_mutex_);
   UpdateGlobalSessionContext();
   std::vector<GeTensor> ge_inputs;
   ge_inputs.reserve(inputs.size());
@@ -496,8 +494,6 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
     ge_outputs.emplace_back(TensorAdapter::AsGeTensorShared(item));
   }
   const Status res = graph_manager_.RunGraphWithStreamAsync(graph_id, stream, session_id_, ge_inputs, ge_outputs);
-  domi::GetContext().out_nodes_map.clear();
-  domi::GetContext().user_out_nodes.clear();
   if (res != SUCCESS) {
     GELOGE(res, "[Run][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
