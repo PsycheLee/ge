@@ -305,7 +305,7 @@ target_compile_definitions(ut_parser_common PRIVATE
 )
 
 target_compile_options(ut_parser_common PRIVATE
-    -g --coverage -fprofile-arcs -ftest-coverage
+    -g --coverage -fprofile-arcs -ftest-coverage -fprofile-update=atomic
     -Werror=format
 )
 
