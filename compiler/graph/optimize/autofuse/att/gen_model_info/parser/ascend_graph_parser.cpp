@@ -503,22 +503,23 @@ ge::Status AscendGraphParser::SetAxisPriority(const ge::AscGraph &graph) {
   for (auto &node : tuning_space_->node_infos) {
     auto dim_size = 0U;
     for (auto &input : node.inputs) {
-      GE_ASSERT_NOTNULL(input, "Get input failed.");
+      GE_ASSERT_NOTNULL(input, "Get input failed, node name is %s.", node.name.c_str());
       if (input->dim_info.size() > dim_size) {
         dims = input->dim_info;
       }
     }
     for (auto &output : node.outputs) {
-      GE_ASSERT_NOTNULL(output, "Get output failed.");
+      GE_ASSERT_NOTNULL(output, "Get output failed, node name is %s.", node.name.c_str());
       if (output->dim_info.size() > dim_size) {
         dims = output->dim_info;
       }
     }
-    if (dims.size() > 0U) {
-      // 最后一个向量轴
+    // 对多个Node均会设置最内轴，可能会存在多个最内轴(比如Transpose的场景，Load和Store有不同的最内轴)
+    if (!dims.empty()) {
+      // 最后一个向量轴为最内轴
       auto &innerest_dim = dims.back();
       innerest_dim->is_node_innerest_dim = true;
-      GELOGD("Update innerest_dim[%s] is_node_innerest_dim is true", innerest_dim->name.c_str());
+      GELOGD("Update innerest_dim[%s] for node %s.", innerest_dim->name.c_str(), node.name.c_str());
     }
   }
 
@@ -851,89 +852,6 @@ void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) const {
   (void)graph;
 }
 
-ge::Status AscendGraphParser::CheckGraphInputInfos() {
-  uint32_t axis_map_num = 0U;
-  uint32_t origin_var_axis_num = 0U;
-  for (auto &pair : sub_axes_info_) {
-    if ((pair.second->axis_type == AxisPosition::ORIGIN) &&
-        (!pair.second->repeat.IsConstExpr())) {
-      origin_var_axis_num++;
-      if (!pair.second->axis_continuous_map.empty()) {
-        axis_map_num++;
-      } else {
-        GELOGI("Axis [%s] not set input map info.", pair.second->name.c_str());
-      }
-    }
-  }
-  GE_ASSERT_TRUE((axis_map_num == 0U) || (axis_map_num == origin_var_axis_num), "Some axis not set input map info.");
-  return ge::SUCCESS;
-}
-
-ge::Status AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
-                                              std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) const {
-  ge::GeAttrValue attr_value;
-  int64_t index_value = -1;
-  (void)node->GetOpDesc()->GetAttr("index", attr_value);
-  attr_value.GetValue<int64_t>(index_value);
-  index = static_cast<int32_t>(index_value);
-  (void)node->GetOpDesc()->GetAttr("axis_continuous_map", attr_value);
-  attr_value.GetValue<std::vector<std::vector<int64_t>>>(axis_continuous_map);
-  int64_t format_value = -1;
-  (void)node->GetOpDesc()->GetAttr("format", attr_value);
-  attr_value.GetValue<int64_t>(format_value);
-  format = static_cast<int32_t>(format_value);
-  GELOGI("Input node [%s] index [%d], format [%d].", node->GetName().c_str(), index, format);
-  return ge::SUCCESS;
-}
-
-ge::Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
-  for (const auto &node : graph.GetInputNodes()) {
-    GE_ASSERT_NOTNULL(node, "Get graph node failed.");
-    GELOGI("Start parse input nodes of graph %s", graph.GetName().c_str());
-    GE_ASSERT_TRUE(node->outputs().size() == 1U, "Input node [%s] output only one.", node->GetName().c_str());
-    int32_t index = -1;
-    std::vector<std::vector<int64_t>> axis_continuous_map;
-    int32_t format = -1;
-    GE_ASSERT_SUCCESS(ParserInputNodeAttr(node, index, axis_continuous_map, format), "parser input node %s failed",
-                       node->GetNamePtr());
-    if (axis_continuous_map.empty()) {
-      continue;
-    }
-    GE_ASSERT_TRUE(index >= 0, "Get input %s index %d failed, please set input index in ascend graph",
-                   node->GetNamePtr(), index);
-    auto &input_atts = tuning_space_->graph_input_infos.input_atts;
-    GE_ASSERT_TRUE(input_atts.find(index) == input_atts.end(), "Input node [%s] have same index [%d].",
-                   node->GetName().c_str(), index);
-    auto &output_tensor = node->outputs[0U].attr;
-    auto sched_axis = node->attr.sched.axis;
-    if (sched_axis.empty()) {  // 输入节点没有切分的场景
-      sched_axis = output_tensor.axis;
-    }
-    GE_ASSERT_TRUE(sched_axis.size() == axis_continuous_map.size(),
-                   "Input node [%s] axis size %zu not same continuous map size %zu.", node->GetName().c_str(),
-                   sched_axis.size(), axis_continuous_map.size());
-    InputTensor tensor_info{};
-    tensor_info.data_type = static_cast<int32_t>(output_tensor.dtype);
-    tensor_info.format = format;
-    input_atts[static_cast<uint32_t>(index)] = tensor_info;
-    for (auto idx = 0U; idx < sched_axis.size(); idx++) {
-      auto axis_id = sched_axis[idx];
-      GE_ASSERT_SUCCESS(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
-      GE_ASSERT_TRUE(sub_axes_info_[axis_id]->axis_type == AxisPosition::ORIGIN,
-                     "Input node [%s] axis must is original.", node->GetName().c_str());
-      // 范围值最多不能超过两个
-      GE_ASSERT_TRUE(axis_continuous_map[idx].size() <= 2U, "Input node [%s] axis [%s] map setting error.",
-                     node->GetName().c_str(), sub_axes_info_[axis_id]->name.c_str());
-      if ((axis_continuous_map[idx].size() == 1U) &&
-          (axis_continuous_map[idx][0] == std::numeric_limits<int64_t>::max())) {
-        continue;
-      }
-      sub_axes_info_[axis_id]->axis_continuous_map[static_cast<uint32_t>(index)] = axis_continuous_map[idx];
-    }
-  }
-  return ge::SUCCESS;
-}
-
 ge::Status AscendGraphParser::CalculateReservedUbSize(const ge::AscGraph &graph) {
   constexpr int32_t kSimtDcacheSize = 32 * 1024;
   tuning_space_->reserve_ub["ascendc"] = ascgen_utils::CalcReservedTmpBufSizeForAscGraph(graph);
@@ -966,8 +884,6 @@ ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   AssembleTensorInfos();
   SetAxisPriority(graph);
   ParserOptionalInfos(graph);
-  GE_ASSERT_SUCCESS(ParserGraphInputInfos(graph), "Parser graph input info failed.");
-  GE_ASSERT_SUCCESS(CheckGraphInputInfos(), "Graph input info setting failed.");
   for (auto &pair : sub_axes_info_) {
     GELOGI("Axis id[%lu], info [%s]", pair.first, pair.second->ToString().c_str());
     tuning_space_->sub_axes.emplace_back(std::move(pair.second));
