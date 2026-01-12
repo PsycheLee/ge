@@ -620,6 +620,9 @@ class AllAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
 class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return GetCompareSizeV2(node);
+  }
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
   }
@@ -637,6 +640,9 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
 class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return GetCompareSizeV2(node);
+  }
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
@@ -658,6 +664,9 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
 class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return GetCompareSizeV2(node);
+  }
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
   }
@@ -679,6 +688,9 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
 class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return GetCompareSizeV2(node);
+  }
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
   }
@@ -696,6 +708,9 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
 class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return GetCompareSizeV2(node);
+  }
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
   }
@@ -714,6 +729,9 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
 class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return GetCompareSizeV2(node);
+  }
   [[nodiscard]] std::string GetApiCallName() const override {
     return "CompareV2ApiCall";
   }
