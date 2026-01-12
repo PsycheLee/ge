@@ -3843,11 +3843,11 @@ Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResu
                                                  const size_t group_index, const CodegenConfig &config,
                                                  std::stringstream &ss, std::stringstream &res_ss, const bool use_list_tensor,
                                                  std::unordered_set<const std::string *> &kernel_file_ptr) {
-  auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
-  auto schedule_groups = scheduled_results[common_index].schedule_groups;
+  const auto &scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+  const auto &schedule_groups = scheduled_results[common_index].schedule_groups;
   auto enable_group_parallel = scheduled_results[common_index].enable_group_parallel;
   ascir::CubeTemplateType cv_fusion_type = scheduled_results[common_index].cube_type;
-  auto schedule_graphs = schedule_groups[group_index].impl_graphs;
+  const auto &schedule_graphs = schedule_groups[group_index].impl_graphs;
   GE_ASSERT_TRUE(!schedule_graphs.empty(), "schedule_graphs is empty");
   for (size_t k = 0U; k < schedule_graphs.size(); k++) {
     Kernel kernel(schedule_graphs[k].GetName());
@@ -3895,9 +3895,34 @@ Status Kernel::GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_
   return ge::SUCCESS;
 }
 
+Status Kernel::GenCubeCommonFuncForAICMix(const ascir::FusedScheduledResult &fused_schedule_result,
+                                          const size_t graph_id, const size_t common_index, const size_t group_index,
+                                          const CodegenConfig &config, std::stringstream &ss,
+                                          std::stringstream &cube_ss, const bool use_list_tensor,
+                                          std::unordered_set<const std::string *> &kernel_file_ptr) {
+  cube_ss << "    #ifdef CV_AIC_NUM" << std::endl;
+  cube_ss << "      if ASCEND_IS_AIC {" << std::endl;
+  cube_ss << "        if (GetBlockIdx() >= CV_AIC_NUM) {" << std::endl;
+  cube_ss << "            SyncAll<false>();" << std::endl;
+  cube_ss << "            return;" << std::endl;
+  cube_ss << "        }" << std::endl;
+  cube_ss << "      }" << std::endl;
+  cube_ss << "    #endif" << std::endl;
+  cube_ss << "    uint32_t vec_wss =  0U;" << std::endl;
+  cube_ss << "    #ifdef CV_VEC_WSS" << std::endl;
+  cube_ss << "        vec_wss =  CV_VEC_WSS;" << std::endl;
+  cube_ss << "    #endif" << std::endl;
+  GE_ASSERT_SUCCESS(GenCubeCommonFuncForScheduleGroup(fused_schedule_result, graph_id, common_index, group_index,
+                                                      config, ss, cube_ss, use_list_tensor, kernel_file_ptr));
+  cube_ss << "    if ASCEND_IS_AIC {" << std::endl;
+  cube_ss << "      SyncAll<false>();" << std::endl;
+  cube_ss << "    }" << std::endl;
+  return ge::SUCCESS;
+}
+
 Status Kernel::GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_schedule_result, const size_t graph_id,
                                        const size_t common_index, const size_t group_index, const CodegenConfig &config,
-                                       std::stringstream &ss, std::stringstream &cube_ss, bool use_list_tensor,
+                                       std::stringstream &ss, std::stringstream &cube_ss, const bool use_list_tensor,
                                        std::unordered_set<const std::string *> &kernel_file_ptr) {
   cube_ss << "if ASCEND_IS_AIC {" << std::endl;
   cube_ss << "    #ifdef CV_AIC_NUM" << std::endl;
@@ -3922,18 +3947,24 @@ Status Kernel::GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fu
                                            const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1,
                                            const bool use_list_tensor,
                                            std::unordered_set<const std::string *> &kernel_file_ptr) {
-  auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
-  auto schedule_groups = scheduled_results[common_index].schedule_groups;
+  const auto &scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+  const auto &schedule_groups = scheduled_results[common_index].schedule_groups;
   std::vector<std::vector<std::string>> per_group_func_calls;
   for (size_t j = 0U; j < schedule_groups.size(); j++) {
     std::vector<std::string> func_calls;
     auto schedule_graphs = schedule_groups[j].impl_graphs;
     GE_ASSERT_TRUE(!schedule_graphs.empty(), "schedule_graphs is empty");
-    if (ascgen_utils::IsCubeType(schedule_graphs[0])) {
+    bool is_cube_group = ascgen_utils::IsCubeType(schedule_graphs[0]);
+    if (is_cube_group) {
       // 区别cube group和vector group，cube group只有一张schedule_graphs
       std::stringstream cube_ss;
+      cube_ss << "#ifdef CV_SAFETY_FUSION_MIX_MODE" << std::endl;
+      GE_ASSERT_SUCCESS(GenCubeCommonFuncForAICMix(fused_schedule_result, graph_id, common_index, j, config, ss,
+                                                   cube_ss, use_list_tensor, kernel_file_ptr));
+      cube_ss << "#else" << std::endl;
       GE_ASSERT_SUCCESS(GenCubeCommonFuncForAIC(fused_schedule_result, graph_id, common_index, j, config, ss, cube_ss,
                                                 use_list_tensor, kernel_file_ptr));
+      cube_ss << "#endif" << std::endl;
       func_calls.emplace_back(cube_ss.str());
     } else {
       std::stringstream vec_ss;
@@ -3942,7 +3973,12 @@ Status Kernel::GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fu
       func_calls.emplace_back(vec_ss.str());
     }
     if (!func_calls.empty()) {
-      per_group_func_calls.emplace_back(std::move(func_calls));
+      if (is_cube_group) {
+        // 保证cube处理代码在vector之前
+        per_group_func_calls.insert(per_group_func_calls.cbegin(), std::move(func_calls));
+      } else {
+        per_group_func_calls.emplace_back(std::move(func_calls));
+      }
     }
   }
   AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend(), false);
