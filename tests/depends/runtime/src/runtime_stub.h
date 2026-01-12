@@ -217,6 +217,7 @@ class RuntimeStub {
   virtual rtError_t rtMbufAlloc(rtMbufPtr_t *mbuf, uint64_t size);
   virtual rtError_t rtMbufFree(rtMbufPtr_t mbuf);
   virtual rtError_t rtGetSocVersion(char *version, const uint32_t maxLen);
+  virtual rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen);
   virtual rtError_t rtDeviceReset(int32_t device);
   virtual rtError_t rtModelCheckCompatibility(const char_t *OmSoCVersion, const char_t *OMArchVersion);
 
