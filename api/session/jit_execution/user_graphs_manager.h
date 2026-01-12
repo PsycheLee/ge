@@ -25,8 +25,8 @@ class UserGraphsManager {
       : compile_context_(graph_manager), graph_manager_(graph_manager) {}
   Status AddGraph(uint32_t user_graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
   Status BuildGraph(uint32_t user_graph_id, const std::vector<GeTensor> &inputs, uint64_t session_id) const;
-  Status RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs,
-      uint64_t session_id, RunAsyncCallback callback);
+  Status RunGraphAsync(uint32_t user_graph_id, std::vector<gert::Tensor> &&inputs,
+      uint64_t session_id, const RunAsyncCallbackV2 &callback);
   Status RemoveGraph(uint32_t user_graph_id);
   bool IsGraphNeedRebuild(uint32_t user_graph_id);
   Status GetCompiledFlag(uint32_t user_graph_id, bool &flag);

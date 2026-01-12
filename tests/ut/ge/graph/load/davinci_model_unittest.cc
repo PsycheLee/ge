@@ -4054,7 +4054,7 @@ TEST_F(UtestDavinciModel, RunWithTask_GertTensor) {
 
   std::vector<gert::Tensor> inputs(1);
   auto args = std::make_shared<RunArgsV2>();
-  args->input_tensor = std::move(inputs);
+  args->inputs = std::move(inputs);
   model.data_inputer_v2_.Push(args);
   model.data_inputer_v2_.Push(args);
   domi::ModelTaskDef model_task_def;
