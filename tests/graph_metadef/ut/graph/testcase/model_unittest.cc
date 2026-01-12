@@ -25,7 +25,9 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
-
+#include "common/debug/log.h"
+// C++ 标准日志（备用）
+#include <iomanip>
 namespace ge {
 namespace {
 constexpr size_t kSmallBufferSize = 32UL;
@@ -222,7 +224,9 @@ TEST_F(ModelUt, SaveLargeModelWithRealPath) {
   std::string real_path = ge::RealPath(tmp_file_name.c_str()) + "/model.air";
   std::string clear_cmd = "rm -rf " + real_path;
   system(clear_cmd.c_str());
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   EXPECT_EQ(md.SaveToFile(real_path), GRAPH_SUCCESS);
+  GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   Model model_back(nullptr, nullptr);
   EXPECT_EQ(model_back.LoadFromFile(real_path), GRAPH_SUCCESS);
   ComputeGraphPtr com_graph1 = std::make_shared<ComputeGraph>("TestGraph1");
@@ -256,7 +260,9 @@ TEST_F(ModelUt, SaveLargeModelWithRelatedPath) {
   std::string file_name = "./temp/model.air";
   std::string clear_cmd = "rm -rf " + file_name;
   system(clear_cmd.c_str());
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   EXPECT_EQ(md.SaveToFile(file_name), GRAPH_SUCCESS);
+  GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   Model model_back;
   EXPECT_EQ(model_back.LoadFromFile(file_name), GRAPH_SUCCESS);
   ComputeGraphPtr com_graph1 = std::make_shared<ComputeGraph>("TestGraph1");
@@ -301,7 +307,9 @@ TEST_F(ModelUt, SaveLargeModelSeparateWithRelatedPath) {
   ASSERT_EQ(AttrUtils::SetStr(const_node0->GetOpDesc(), ge::ATTR_NAME_LOCATION, reuse_offset_path), true);
   std::string file_name = "./temp/model.air";
   system("rm -rf ./temp/model.air");
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   EXPECT_EQ(md.SaveToFile(file_name, true), GRAPH_SUCCESS);
+  GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   Model model_back;
   EXPECT_EQ(model_back.LoadFromFile("./temp/model.air"), GRAPH_SUCCESS);
   ComputeGraphPtr com_graph1 = std::make_shared<ComputeGraph>("TestGraph1");
@@ -331,18 +339,28 @@ TEST_F(ModelUt, SaveLargeModelSeparateWithRelatedPath) {
 }
 
 TEST_F(ModelUt, SaveLargeModelWithRelatedPath2) {
+  GTEST_LOG_(INFO) << "===== Start Test: SaveLargeModelWithRelatedPath2 =====";
   auto md = BuildModelWithLargeConst();
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   std::string tmp_file_name = "./";
 
   std::string real_path = ge::RealPath(tmp_file_name.c_str()) + "/model.air";
   std::string clear_cmd = "rm -rf " + real_path;
+  GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   system(clear_cmd.c_str());
+    GTEST_LOG_(INFO) << "===== Start Test: 3 =====";
   EXPECT_EQ(md.SaveToFile(real_path), GRAPH_SUCCESS);
+    GTEST_LOG_(INFO) << "===== Start Test: 4 =====";
   Model model_back;
+    GTEST_LOG_(INFO) << "===== Start Test: 5 =====";
   EXPECT_EQ(model_back.LoadFromFile(real_path), GRAPH_SUCCESS);
+    GTEST_LOG_(INFO) << "===== Start Test: 6 =====";
   ComputeGraphPtr com_graph1 = std::make_shared<ComputeGraph>("TestGraph1");
+    GTEST_LOG_(INFO) << "===== Start Test: 7 =====";
   com_graph1 = model_back.GetGraph();
+  GTEST_LOG_(INFO) << "===== Start Test: 8 =====";
   ASSERT_EQ(com_graph1->GetAllNodesSize(), 10);
+  GTEST_LOG_(INFO) << "===== Start Test: 9 =====";
   for (auto &node_ptr : com_graph1->GetAllNodes()) {
     ASSERT_EQ((node_ptr == nullptr), false);
     if (node_ptr->GetType() == "Const") {
@@ -359,11 +377,13 @@ TEST_F(ModelUt, SaveLargeModelWithRelatedPath2) {
       ASSERT_EQ(buff[kLargeBufferSize - 2], 9); // value is ok for def serialize
     }
   }
+  GTEST_LOG_(INFO) << "===== Start Test: 10 =====";
   auto sub_graph = com_graph1->GetSubgraph("sub_graph");
   ASSERT_EQ((sub_graph == nullptr), false);
   ASSERT_EQ(sub_graph->GetAllNodesSize(), 5);
   system("rm -rf ./air_weight");
   system(clear_cmd.c_str());
+  GTEST_LOG_(INFO) << "===== Start Test: 11 =====";
 }
 
 TEST_F(ModelUt, SaveLargeModelWithRelatedPath3) {
@@ -407,7 +427,9 @@ TEST_F(ModelUt, LoadLargeModelWithWrongWeight) {
   std::string file_name = "./model.air";
   std::string clear_cmd = "rm -rf " + file_name;
   system(clear_cmd.c_str());
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   EXPECT_EQ(md.SaveToFile(file_name), GRAPH_SUCCESS);
+  GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   std::string weight_path = "./air_weight/model_name_main_model/Const_graph_test_const0_file";
   char real_path[1280];
   EXPECT_NE(realpath(weight_path.c_str(), real_path), nullptr);
@@ -432,7 +454,9 @@ TEST_F(ModelUt, SaveModelWithAscendWorkPath) {
   std::string file_name = "model.air";
   std::string clear_cmd = "rm -rf " + file_name;
   system(clear_cmd.c_str());
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   EXPECT_EQ(md.SaveToFile(file_name), GRAPH_SUCCESS);
+  GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   Model model_back;
   std::string file_path = current_path;
   file_path += "/" + file_name;
