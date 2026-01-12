@@ -44,6 +44,7 @@ class TilingData {
 
   std::string GenGenTilingDataFieldConstDefFunc() const;
   std::string GenGenTilingDataFieldConstValueFunc() const;
+  ge::Status ProcessCubeFusionResult(ascir::FusedScheduledResult &schedule_result);
 
    std::string GenTingDataField(std::string field_name);
    std::string GetNameOfGenTilingDataFieldConstDefFunc(const std::string field_name);

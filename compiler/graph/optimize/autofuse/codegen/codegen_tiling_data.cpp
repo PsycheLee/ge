@@ -114,6 +114,15 @@ std::string codegen::TilingData::pgo_perf_struct = {
     "  double best_perf;\n"
     "};\n"};
 
+ge::Status codegen::TilingData::ProcessCubeFusionResult(ascir::FusedScheduledResult &schedule_result) {
+  if (ascgen_utils::IsCubeUBFusedScheduled(schedule_result)) {
+    GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionResult(schedule_result));
+  } else if (ascgen_utils::IsCubeCommonFusedScheduled(schedule_result)) {
+    GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionCommonResult(schedule_result));
+  }
+  return ge::SUCCESS;
+}
+
 std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fused_schedule_result) {
   std::stringstream ss;
   std::stringstream ss1;    // ss1 是最外层的tilingData结构体定义
@@ -147,7 +156,7 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
     return ss.str();
   }
   ascir::FusedScheduledResult elemwise_schedule_result = fused_schedule_result;
-  GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionResult(elemwise_schedule_result));
+  GE_ASSERT_SUCCESS(ProcessCubeFusionResult(elemwise_schedule_result));
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
   ss1 << GetCommonTilingField(false, elemwise_schedule_result) << std::endl;

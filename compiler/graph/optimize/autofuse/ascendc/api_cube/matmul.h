@@ -76,7 +76,7 @@ __global__ __aicore__ void mat_mul_v3(
 #endif
 
     REGISTER_TILING_DEFAULT(MatMulV3TilingDataCopy);
-#ifdef CV_UB_FUSION
+#if (defined(CV_UB_FUSION) || defined(CV_SAFETY_FUSION))
 #else
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIC_ONLY);
 #endif

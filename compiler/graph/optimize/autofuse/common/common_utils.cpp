@@ -698,6 +698,28 @@ bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_resu
   return false;
 }
 
+bool IsCubeUBFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result) {
+  for (auto scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (auto scheduled_result : scheduled_results) {
+      if (scheduled_result.cube_type == ascir::CubeTemplateType::kUBFuse) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool IsCubeCommonFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result) {
+  for (auto scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (auto scheduled_result : scheduled_results) {
+      if (scheduled_result.cube_type == ascir::CubeTemplateType::kCommon) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool IsCubeType(const ascir::ImplGraph &impl_graph) {
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (node->attr.api.compute_type == ge::ComputeType::kComputeCube) {
@@ -813,7 +835,6 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
 
   for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
     for (auto &scheduled_result : scheduled_results) {
-      scheduled_result.cube_type = ascir::CubeTemplateType::kDefault;
       for (auto &group : scheduled_result.schedule_groups) {
         auto new_graph_name = group.impl_graphs[0].GetName() + "_for_matmul";
         ge::AscGraph att_graph(new_graph_name.c_str());
@@ -827,10 +848,61 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
   return ge::GRAPH_SUCCESS;
 }
 
+ge::Status CreateCVFusionCommonResult(ascir::FusedScheduledResult &elemwise_schedule_result) {
+  if (!IsCubeFusedScheduled(elemwise_schedule_result)) {
+    return ge::SUCCESS;
+  }
+  // 删除UBFuse的ScheduledResult
+  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
+    scheduled_results.erase(std::remove_if(scheduled_results.begin(), scheduled_results.end(),
+                                           [](const ascir::ScheduledResult &result) {
+                                             return result.cube_type == ascir::CubeTemplateType::kUBFuse;
+                                           }),
+                            scheduled_results.end());
+  }
+  // 删除ScheduleGroup 中Cube AscGraph
+  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
+    for (auto &scheduled_result : scheduled_results) {
+      scheduled_result.schedule_groups.erase(
+          std::remove_if(scheduled_result.schedule_groups.begin(), scheduled_result.schedule_groups.end(),
+                         [](const ascir::ScheduleGroup &group) { return ascgen_utils::IsCubeGroupType(group); }),
+          scheduled_result.schedule_groups.end());
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type) {
   if ((!ascgen_utils::IsCubeType(impl_graph)) && (cv_fusion_type == ascir::CubeTemplateType::kUBFuse)) {
     return true;
   }
   return false;
+}
+
+ge::Status FilterCVFusionUBResult(ascir::FusedScheduledResult &ub_schedule_result) {
+  if (!IsCubeFusedScheduled(ub_schedule_result)) {
+    return ge::SUCCESS;
+  }
+  for (auto &scheduled_results : ub_schedule_result.node_idx_to_scheduled_results) {
+    scheduled_results.erase(std::remove_if(scheduled_results.begin(), scheduled_results.end(),
+                                           [](const ascir::ScheduledResult &result) {
+                                             return result.cube_type != ascir::CubeTemplateType::kUBFuse;
+                                           }),
+                            scheduled_results.end());
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status FilterCVFusionCommonResult(ascir::FusedScheduledResult &common_schedule_result) {
+  if (!IsCubeFusedScheduled(common_schedule_result)) {
+    return ge::SUCCESS;
+  }
+  for (auto &scheduled_results : common_schedule_result.node_idx_to_scheduled_results) {
+    scheduled_results.erase(
+        std::remove_if(scheduled_results.begin(), scheduled_results.end(),
+                       [](const ascir::ScheduledResult &result) { return !ascgen_utils::IsSatetyResultType(result); }),
+        scheduled_results.end());
+  }
+  return ge::SUCCESS;
 }
 }  // namespace ascgen_utils
