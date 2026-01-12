@@ -434,12 +434,20 @@ std::string SolverPassManager::GenCommonBaseClassesFunc(std::vector<ArgsManager>
   return base_classes;
 }
 
-std::string SolverPassManager::GenAxesReorderBaseClassesHead(int64_t pgo_step_max) {
-  return GetAxesReorderSolverHead(pgo_step_max);
+std::string SolverPassManager::GenAxesReorderBaseClassesHead() {
+  return GetAxesReorderSolverHead();
 }
 
 std::string SolverPassManager::GenAxesReorderBaseClassesFunc() {
   return GetAxesReorderSolverFunc();
+}
+
+std::string SolverPassManager::GenAxesReorderPgoClassesHead(int64_t pgo_step_max) {
+  return GetAxesReorderPgoSolverHead(pgo_step_max);
+}
+
+std::string SolverPassManager::GenAxesReorderPgoClassesFunc() {
+  return GetAxesReorderPgoSolverFunc();
 }
 
 void SolverPassManager::AddConcatInnerDims(const Expr &arg, std::vector<Expr> &concat_inner_dims) {

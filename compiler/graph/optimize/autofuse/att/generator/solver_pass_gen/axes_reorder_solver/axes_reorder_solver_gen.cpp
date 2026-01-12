@@ -654,32 +654,6 @@ std::string AxesReorderSolverGen::GenCoreNumFunc() {
   return codes;
 }
 
-std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& className) const {
-  std::string codes;
-  codes += "class " + className +" : public AxesReorderSolver(input) {\n" ;
-  codes += " public:\n" ;
-  codes += " explicit PGOSearchAxesSolver(const AxesReorderSolverInput &input) : AxesReorderSolver(input) {}\n";
-  codes += " ~PGOSearchAxesSolver() = default;\n" ;
-  codes += " bool Run()\n";
-  codes += " std::vector<std::vector<uint32_t>> GetTilingDataList();\n";
-  codes += " std::vector<AutofuseTilingData> tiling_data_list;\n";
-  codes += " bool CalUsedCoreNum(double &used_core_num) override;\n";
-  codes += " bool CalRealUsedCoreNum(int64_t &used_core_num) override;\n";
-  codes += " double GetPerf() override; \n";
-  codes += "private:\n";
-  codes += " void PgoSolverGenerateAllTilingData();\n";
-  codes += " std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;\n";
-  return codes;
-}
-
-std::string AxesReorderSolverGen::GenRunImpl(const std::string& className) const {
-  std::string codes;
-  codes += className + "::Run() { \n";
-  codes += " PgoSolverGenerateAllTilingData();\n";
-  codes += "}\n";
-  return codes;
-}
-
 std::string AxesReorderSolverGen::GenSolverClassImpl() {
   std::string codes;
   codes += "class AxesReorderSolver" + tiling_case_id_ + " : public AxesReorderSolver {\n";
@@ -718,9 +692,9 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
 
 std::string AxesReorderSolverGen::GenPGOSolverClassImpl() {
   std::string codes;
-  codes += "class PGOSolver" + tiling_case_id_ + " : public AxesReorderSolver {\n";
+  codes += "class PGOSolver" + tiling_case_id_ + " : public AxesReorderPgoSolver {\n";
   codes += " public:\n";
-  codes += "  explicit PGOSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}\n";
+  codes += "  explicit PGOSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderPgoSolver(input) {}\n";
   codes += "  ~PGOSolver" + tiling_case_id_ + "() = default;\n";
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
   codes += "  bool CalRealUsedCoreNum(int64_t &used_corenum) override;\n";
@@ -1288,16 +1262,6 @@ std::string AxesReorderSolverGen::GenPGOSolverFuncImpl() {
 std::string AxesReorderSolverGen::GenSolverFuncInvoke() {
   std::string strs = "";
   strs += "    if (!ExecuteAxesReorderSolver(tiling_data)) {\n";
-  strs += "      OP_LOGW(OP_NAME, \"Failed to execute axes reorder solver for tilingCaseId " + tiling_case_id_ + ".\");\n";
-  strs += "      return false;\n";
-  strs += "    }\n";
-  strs += "    OP_LOGD(OP_NAME, \"Execute axes reorder solver for tilingCaseId " + tiling_case_id_ + " successfully.\");\n";
-  return strs;
-}
-
-std::string AxesReorderSolverGen::GenPGOSolverFuncInvoke() {
-  std::string strs = "";
-  strs += "    if (!ExecutePGOSolver(tiling_data, tiling_data_list)) {\n";
   strs += "      OP_LOGW(OP_NAME, \"Failed to execute axes reorder solver for tilingCaseId " + tiling_case_id_ + ".\");\n";
   strs += "      return false;\n";
   strs += "    }\n";

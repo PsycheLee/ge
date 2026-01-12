@@ -6462,33 +6462,28 @@ TEST_F(OptimizerSt, PowWithTwoScalar) {
   
   ge::ascir_op::Scalar scalar0("scalar0", graph);
   scalar0.ir_attr.SetValue("0.0");
-  Broadcast brc0("brc0");
-  brc0.attr.sched.axis = {z0.id};
-  brc0.x = scalar0.y;
-  *brc0.y.axis = {z0.id};
-  *brc0.y.repeats = {s0};
-  *brc0.y.strides = {One};
 
   ge::ascir_op::Scalar scalar1("scalar1", graph);
-  scalar1.ir_attr.SetValue("0.0");
-  Broadcast brc1("brc1");
-  brc1.attr.sched.axis = {z0.id};
-  brc1.x = scalar0.y;
-  *brc1.y.axis = {z0.id};
-  *brc1.y.repeats = {s0};
-  *brc1.y.strides = {One};
+  scalar1.ir_attr.SetValue("1.0");
 
   Pow pow0("pow0");
   pow0.attr.sched.axis = {z0.id};
-  pow0.x1 = brc0.y;
-  pow0.x2 = brc1.y;
+  pow0.x1 = scalar0.y;
+  pow0.x2 = scalar1.y;
   *pow0.y.axis = {z0.id};
   *pow0.y.repeats = {s0};
   *pow0.y.strides = {One};
 
+  Abs abs("abs");
+  abs.attr.sched.axis = {z0.id};
+  abs.x = pow0.y;
+  *abs.y.axis = {z0.id};
+  *abs.y.repeats = {s0};
+  *abs.y.strides = {One};
+
   Store store0("store");
   store0.attr.sched.axis = {z0.id};
-  store0.x = pow0.y;
+  store0.x = abs.y;
   *store0.y.axis = {z0.id};
   *store0.y.repeats = {s0};
   *store0.y.strides = {One};

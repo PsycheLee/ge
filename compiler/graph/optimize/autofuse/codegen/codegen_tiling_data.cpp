@@ -445,7 +445,7 @@ std::string codegen::TilingData::GenCVConstTilingData(const std::string &tiling_
   ss << "  set_g_basen_basem_align(basen_basem_align);" << std::endl;
   ss << "  OP_LOGI(OP_NAME, \"basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d\", ";
   ss << "basen_align, basen_basem_align, get_g_basen_basem_align());" << std::endl;
-  ss << "  auto ret = PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+  ss << "  auto ret = AutofuseTilingWithConfig(config_file, &" << tiling_data_struct_name;
   if (is_inductor_scene) {
     ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
   } else {
@@ -458,7 +458,7 @@ std::string codegen::TilingData::GenCVConstTilingData(const std::string &tiling_
   ss << "    set_g_basen_basem_align(1);" << std::endl;
   ss << "    OP_LOGI(OP_NAME, \"set_g_basen_basem_align=%d, ub_size=%u\", get_g_basen_basem_align(), ub_size);"
       << std::endl;
-  ss << "    (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+  ss << "    (void)AutofuseTilingWithConfig(config_file, &" << tiling_data_struct_name;
   if (is_inductor_scene) {
     ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
   } else {
@@ -498,7 +498,7 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
   if (IsCubeFusedScheduled(fused_schedule_result)) {
     const_gen_ss << GenCVConstTilingData(tiling_data_struct_name, is_inductor_scene);
   } else {
-    const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
+    const_gen_ss << "  (void)AutofuseTilingWithConfig(config_file, &" << tiling_data_struct_name;
     if (is_inductor_scene) {
       const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
     } else {

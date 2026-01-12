@@ -38,10 +38,13 @@ int main(int argc, char *argv[]) {
   }
 
   std::cout << "***************************************20250822***0*****" << std::endl;
+  std::cout << tilig_stub << result.kernel;
   std::fstream kernel_file("load_broadcast_store_kernel.cpp", std::ios::out);
   std::cout << "***************************************20250822****1****" << std::endl;
+  std::cout << result.tiling;
   std::fstream tiling_file("load_broadcast_store_tiling.cpp", std::ios::out);
   std::cout << "***************************************20250822*****2***" << std::endl;
+  std::cout << result.tiling_data;
   std::fstream tiling_data_file("autofuse_tiling_data.h", std::ios::out);
   std::cout << "***************************************20250822*****3***" << std::endl;
 

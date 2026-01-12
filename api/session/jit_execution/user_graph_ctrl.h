@@ -77,8 +77,8 @@ class UserGraphControl {
   Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
-  Status GetCompiledFlag(uint32_t user_graph_id, bool &flag) const;
-  Status SetCompiledFlag(uint32_t user_graph_id, bool flag);
+  bool GetCompiledFlag() const;
+  void SetCompiledFlag(bool flag);
   std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:
@@ -108,6 +108,10 @@ class UserGraphControl {
   std::map<uint32_t, uint32_t> user_graph_id_to_ins_id;
   // std::vector<std::unique_ptr<JitExecutor>> executors_; // 实例
   CompiledModelCache cmc_;
+
+  // set true only when Session::CompileGraph is called
+  // only set or check in ge_api.cc
+  bool compiled_flag_{false};
 };
 }  // namespace ge
 

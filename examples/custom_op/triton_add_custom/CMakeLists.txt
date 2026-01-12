@@ -9,7 +9,6 @@ aux_source_directory(${PROJECT_SOURCE_DIR}/src SRC_LIST)
 
 set(common_compile_options
         -std=c++17
-        -g
         -Wall
 )
 
@@ -50,9 +49,8 @@ target_link_directories(${PROJECT_NAME} PRIVATE
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
         -Wl,--no-as-needed
-        runtime
-        graph
-        register
+        ascendcl
+        lowering
         -Wl,--as-needed
 )
 

@@ -510,14 +510,12 @@ TEST_F(SymbolicShapeInferenceUT, test_unsupport_subgraph) {
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 }
-// todo test
-/*
+
 TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
-  int32_t ret_{EN_ERROR};
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-  MM_SYS_SET_ENV(MM_ENV_AUTOFUSE_FLAGS, "1", true, ret_);
+  setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
 
   auto reshape = OP_CFG(RESHAPE).InCnt(1).OutCnt(1).OutNames({"y"}).Build("reshape1");
   GeTensorDesc in_desc(GeShape({1, 2, 3, 4}), FORMAT_ND, DT_FLOAT);
@@ -561,7 +559,6 @@ TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
 }
-*/
 
 //         ┌────────┐  (0,0)
 //         │ data_0 │ ────────

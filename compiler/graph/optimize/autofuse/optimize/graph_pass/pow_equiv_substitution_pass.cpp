@@ -122,6 +122,9 @@ Status PowEquivSubstitutionPass::RunPass(ge::AscGraph &graph) {
       GELOGD("Pow [%s] has scalar inputs [%s], matched pattern %d.", pow_node->GetNamePtr(), scalar_val.c_str(),
              static_cast<int32_t>(type));
       changed = true;
+      // 对每个 Pow 节点，如果 input0 是 Scalar，先插入 Brc
+      GE_CHK_STATUS_RET(EnsureInputWithBrcIfNeeded(graph, pow_node), "Failed to ensure input0 with Brc for Pow [%s]",
+                        pow_node->GetName().c_str());
       GE_CHK_STATUS_RET(it->second(graph, pow_node), "Failed to substitute Pow node [%s] for pattern [%d]",
                         pow_node->GetName().c_str(), static_cast<int32_t>(type));
     }
@@ -162,6 +165,35 @@ bool PowEquivSubstitutionPass::GetScalarInput(const ge::AscNodePtr &pow_node, st
     }
   }
   return false;
+}
+
+ge::Status PowEquivSubstitutionPass::EnsureInputWithBrcIfNeeded(ge::AscGraph &graph, const ge::AscNodePtr &pow_node) {
+  auto pow_in_anchor = pow_node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(pow_in_anchor);
+  auto src_out_anchor = pow_in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src_out_anchor);
+
+  auto owner_node = std::dynamic_pointer_cast<ge::AscNode>(src_out_anchor->GetOwnerNode());
+  GE_ASSERT_NOTNULL(owner_node);
+
+  if (IsOps<ge::ascir_op::Scalar>(owner_node)) {
+    // 找到 Scalar，需要插入 Brc
+    std::string brc_name = pow_node->GetName() + "_Input0_Brc";
+    ge::ascir_op::Broadcast brc(brc_name.c_str());
+    auto brc_node = graph.AddNode(brc);
+    GE_ASSERT_NOTNULL(brc_node);
+    brc_node->attr.sched = pow_node->attr.sched;
+    brc_node->outputs[0].attr = pow_node->outputs[0].attr;
+
+    // 断开 Scalar 到 Pow 的边，连 Scalar -> Brc -> Pow
+    GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(src_out_anchor, pow_in_anchor));
+    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(src_out_anchor, brc_node->GetInDataAnchor(0)));
+    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(brc_node->GetOutDataAnchor(0), pow_in_anchor));
+
+    GELOGD("Inserted Brc node [%s] between Scalar [%s] and Pow [%s]", brc_node->GetNamePtr(), owner_node->GetNamePtr(),
+           pow_node->GetNamePtr());
+  }
+  return ge::SUCCESS;
 }
 
 // 重连Pow输入到目标节点
@@ -308,8 +340,8 @@ Status PowEquivSubstitutionPass::ReplaceWithInverseMul(ge::AscGraph &graph, cons
   GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(brc_node->GetOutDataAnchor(0), div_node->GetInDataAnchor(0)));
   GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(mul_node->GetOutDataAnchor(0), div_node->GetInDataAnchor(1)));
 
-  // 重连Mul输出
-  GE_CHK_STATUS_RET(RelinkPowOutputToNode(pow_node, div_node), "Failed to relink output for Pow node [%s] to Mul node",
+  // 重连Div输出
+  GE_CHK_STATUS_RET(RelinkPowOutputToNode(pow_node, div_node), "Failed to relink output for Pow node [%s] to Div node",
                     pow_node->GetNamePtr());
   return ge::SUCCESS;
 }
@@ -329,7 +361,7 @@ Status PowEquivSubstitutionPass::ReplaceWithCube(ge::AscGraph &graph, const ge::
   GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(target_out, mul1_node->GetInDataAnchor(1)));
   GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(target_out, mul2_node->GetInDataAnchor(1)));
 
-  // 重连Mul输出
+  // 重连Mul2输出
   GE_CHK_STATUS_RET(RelinkPowOutputToNode(pow_node, mul2_node), "Failed to relink output for Pow node [%s] to Mul node",
                     pow_node->GetNamePtr());
   return ge::SUCCESS;
@@ -350,7 +382,7 @@ Status PowEquivSubstitutionPass::ReplaceWithFourthPower(ge::AscGraph &graph, con
   GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(target_out, mul1_node->GetInDataAnchor(0)));
   GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(target_out, mul1_node->GetInDataAnchor(1)));
 
-  // 重连Mul输出
+  // 重连Mul2输出
   GE_CHK_STATUS_RET(RelinkPowOutputToNode(pow_node, mul2_node), "Failed to relink output for Pow node [%s] to Mul node",
                     pow_node->GetNamePtr());
   return ge::SUCCESS;

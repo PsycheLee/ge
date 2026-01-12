@@ -61,11 +61,11 @@ TEST_F(UTestAscirPerfV2, TestLoadApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -78,11 +78,11 @@ TEST_F(UTestAscirPerfV2, TestStoreApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto load_v2 = ApiPerfFactory::Instance().Create("StoreV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -104,11 +104,12 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev1) {
   output_shapes[0].data_type_size = 2;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Load", 1, 1), perf_res);
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Load", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -138,11 +139,12 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev2) {
   output_shapes[0].data_type_size = 2;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Load", 1, 1), perf_res);
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Load", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -198,7 +200,9 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
   auto load_v2 = ApiPerfFactory::Instance().Create("LoadV2");
   ASSERT_NE(load_v2, nullptr);
   auto perf = load_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Load", 1, 1), perf_res);
+  NodeInfo node;
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Load", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -235,7 +239,9 @@ TEST_F(UTestAscirPerfV2, TestStoreApiForType) {
   auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
   ASSERT_NE(store_v2, nullptr);
   auto perf = store_v2->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Store", 1, 1), perf_res);
+  NodeInfo node;
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Store", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
   // 存在外抛
@@ -267,11 +273,12 @@ TEST_F(UTestAscirPerfV2, TestNddmaApiForType) {
   output_shapes[0].data_type_size = 8;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
   ASSERT_NE(nddma, nullptr);
   auto perf = nddma->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -307,11 +314,12 @@ TEST_F(UTestAscirPerfV2, TestNddmaApiSmallBlockLen) {
   output_shapes[0].data_type_size = 8;
 
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
   ASSERT_NE(nddma, nullptr);
   auto perf = nddma->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -347,11 +355,12 @@ TEST_F(UTestAscirPerfV2, TestNddmaApiGmStrideTranspose) {
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
   PerfOutputInfo perf_res;
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   auto nddma = ApiPerfFactory::Instance().Create("NddmaV2");
   ASSERT_NE(nddma, nullptr);
   auto perf = nddma->GetPerfFunc();
-  auto result = perf(input_shapes, output_shapes, GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1), perf_res);
+  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Nddma", 1, 1);
+  auto result = perf(input_shapes, output_shapes, node, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
@@ -600,9 +609,9 @@ TEST_F(UTestAscirPerfV2, TestCompareGeV2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -629,9 +638,9 @@ TEST_F(UTestAscirPerfV2, TestCompareEqV2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -658,9 +667,9 @@ TEST_F(UTestAscirPerfV2, TestCompareNeV2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -687,9 +696,9 @@ TEST_F(UTestAscirPerfV2, TestCompareGtV2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -716,9 +725,9 @@ TEST_F(UTestAscirPerfV2, TestCompareLeV2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -745,9 +754,9 @@ TEST_F(UTestAscirPerfV2, TestCompareLtV2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -774,9 +783,9 @@ TEST_F(UTestAscirPerfV2, TestCompareEqInt64V2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "36");
@@ -803,9 +812,9 @@ TEST_F(UTestAscirPerfV2, TestCompareNeInt64V2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "36");
@@ -832,9 +841,9 @@ TEST_F(UTestAscirPerfV2, TestCompareGtInt64V2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "39");
@@ -861,9 +870,9 @@ TEST_F(UTestAscirPerfV2, TestCompareGeInt64V2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "39");
@@ -890,9 +899,9 @@ TEST_F(UTestAscirPerfV2, TestCompareLtInt64V2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "39");
@@ -919,9 +928,9 @@ TEST_F(UTestAscirPerfV2, TestCompareLeInt64V2) {
   output.data_type = "uint8";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cmp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cmp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "39");
@@ -957,9 +966,9 @@ TEST_F(UTestAscirPerfV2, TestAbsV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  abs_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  abs_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -986,9 +995,9 @@ TEST_F(UTestAscirPerfV2, TestExpV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  exp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  exp_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "45");
@@ -1015,9 +1024,9 @@ TEST_F(UTestAscirPerfV2, TestLnV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  ln_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  ln_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "47");
@@ -1044,9 +1053,9 @@ TEST_F(UTestAscirPerfV2, TestSqrtV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  sqrt_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  sqrt_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "46");
@@ -1073,9 +1082,9 @@ TEST_F(UTestAscirPerfV2, TestDivV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  div_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  div_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "46");
@@ -1102,9 +1111,9 @@ TEST_F(UTestAscirPerfV2, TestTrueDivV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  div_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  div_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "46");
@@ -1131,9 +1140,9 @@ TEST_F(UTestAscirPerfV2, TestRsqrtV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  rsqrt_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  rsqrt_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "61");
@@ -1160,9 +1169,9 @@ TEST_F(UTestAscirPerfV2, TestReciprocalV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  reciprocal_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  reciprocal_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "49");
@@ -1189,9 +1198,9 @@ TEST_F(UTestAscirPerfV2, TestReluV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  relu_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  relu_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -1218,9 +1227,9 @@ TEST_F(UTestAscirPerfV2, TestMaxV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  max_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  max_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "26");
@@ -1247,9 +1256,9 @@ TEST_F(UTestAscirPerfV2, TestAnyV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  any_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  any_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "26");
@@ -1276,9 +1285,9 @@ TEST_F(UTestAscirPerfV2, TestMaximumV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  max_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  max_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "26");
@@ -1305,9 +1314,9 @@ TEST_F(UTestAscirPerfV2, TestMinV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  min_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  min_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "26");
@@ -1334,9 +1343,9 @@ TEST_F(UTestAscirPerfV2, TestAllV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  all_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  all_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "26");
@@ -1363,9 +1372,9 @@ TEST_F(UTestAscirPerfV2, TestMinimumV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  min_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  min_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "26");
@@ -1392,9 +1401,9 @@ TEST_F(UTestAscirPerfV2, TestNegV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  neg_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  neg_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "28");
@@ -1421,9 +1430,9 @@ TEST_F(UTestAscirPerfV2, TestMeanV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  mean_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  mean_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "28");
@@ -1450,9 +1459,9 @@ TEST_F(UTestAscirPerfV2, TestAddV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  add_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  add_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "27");
@@ -1479,9 +1488,9 @@ TEST_F(UTestAscirPerfV2, TestSubV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  sub_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  sub_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "27");
@@ -1508,9 +1517,9 @@ TEST_F(UTestAscirPerfV2, TestMulV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  mul_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  mul_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "28");
@@ -1537,9 +1546,9 @@ TEST_F(UTestAscirPerfV2, TestProdV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  prod_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  prod_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "28");
@@ -1566,9 +1575,9 @@ TEST_F(UTestAscirPerfV2, TestLeakyReluV2) {
   output.data_type = "float32";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  leaky_relu_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  leaky_relu_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "25");
@@ -1595,9 +1604,9 @@ TEST_F(UTestAscirPerfV2, TestCastV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  cast_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  cast_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "31");
@@ -1624,9 +1633,9 @@ TEST_F(UTestAscirPerfV2, TestSumV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  sum_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  sum_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "(39 + reduce_sum_node)");
@@ -1653,9 +1662,9 @@ TEST_F(UTestAscirPerfV2, TestRemovePadV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  removepad_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  removepad_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "50");
@@ -1682,9 +1691,9 @@ TEST_F(UTestAscirPerfV2, TestWhereV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  where_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  where_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "36");
@@ -1711,9 +1720,9 @@ TEST_F(UTestAscirPerfV2, TestSelectV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  select_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  select_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "36");
@@ -1740,9 +1749,9 @@ TEST_F(UTestAscirPerfV2, TestPowV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "97");
@@ -1769,9 +1778,9 @@ TEST_F(UTestAscirPerfV2, TestErfV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "154");
@@ -1798,9 +1807,9 @@ TEST_F(UTestAscirPerfV2, TestTanhV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "85");
@@ -1827,9 +1836,9 @@ TEST_F(UTestAscirPerfV2, TestSigmoidV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "76");
@@ -1856,9 +1865,9 @@ TEST_F(UTestAscirPerfV2, TestGeluV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "109");
@@ -1885,9 +1894,9 @@ TEST_F(UTestAscirPerfV2, TestSignV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "49");
@@ -1914,9 +1923,9 @@ TEST_F(UTestAscirPerfV2, TestLogicalNotV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "54");
@@ -1943,9 +1952,9 @@ TEST_F(UTestAscirPerfV2, TestLogicalOrV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "63");
@@ -1972,9 +1981,9 @@ TEST_F(UTestAscirPerfV2, TestLogicalAndV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "63");
@@ -2001,9 +2010,9 @@ TEST_F(UTestAscirPerfV2, TestClipByValueV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "35");
@@ -2030,9 +2039,9 @@ TEST_F(UTestAscirPerfV2, TestBitwiseAndV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "35");
@@ -2059,9 +2068,9 @@ TEST_F(UTestAscirPerfV2, TestFloorDivV2) {
   output.data_type = "float16";
   output.dims.push_back(dim0);
   output_shapes.emplace_back(output);
-  ge::AscNodePtr node_ptr;
+  NodeInfo node;
   PerfOutputInfo perf_res;
-  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  pow_v2_perf(input_shapes, output_shapes, node, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "80");

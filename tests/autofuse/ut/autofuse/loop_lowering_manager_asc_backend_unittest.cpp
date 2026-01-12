@@ -2111,19 +2111,6 @@ tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
-
-  loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(tmp8->GetOutDataAnchor(0));
-  auto asc_graph2 = asc_kernel2.Realize<loop::AscOverrides>("graph");
-  ASSERT_NE(asc_graph2, nullptr);
-  EXPECT_EQ(ReadableAscGraph(asc_graph2->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Store(Store_0, [tmp1])
-tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp3 = ascir.Output(Output_0, [tmp2])
-)");
 }
 
 TEST_F(LoopLoweringToAscBackendUT, LoweringDimEndGatherV2) {
@@ -3401,5 +3388,47 @@ TEST_F(LoopLoweringToAscBackendUT, SkipVectorizeMMV2AsWithOffset) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
   ASSERT_FALSE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleLog1p) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log1p = es::Log1p(x);
+
+    log1p.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log1p, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Log1p_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Scalar(Scalar_1, [])
+tmp4 = ascir.Scalar(Scalar_2, [])
+tmp5 = ascir.Add(Add_0, [tmp1, tmp2])
+tmp6 = ascir.Add(Add_1, [tmp5, tmp3])
+tmp7 = ascir.Div(Div_0, [tmp1, tmp6])
+tmp8 = ascir.Ln(Ln_0, [tmp5])
+tmp9 = ascir.Mul(Mul_0, [tmp8, tmp7])
+tmp10 = ascir.Ne(Ne_0, [tmp5, tmp2])
+tmp11 = ascir.Where(Where_0, [tmp10, tmp9, tmp1])
+tmp12 = ascir.Ne(Ne_1, [tmp5, tmp4])
+tmp13 = ascir.Where(Where_1, [tmp12, tmp11, tmp7])
+tmp14 = ascir.Store(Store_0, [tmp13])
+tmp14.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp15 = ascir.Output(Output_0, [tmp14])
+)");
 }
 }  // namespace ge

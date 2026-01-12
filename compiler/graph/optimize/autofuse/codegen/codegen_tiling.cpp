@@ -876,17 +876,17 @@ void TilingLib::GenPgoStaticFunc(const ascir::FusedScheduledResult &fused_schedu
                                 std::stringstream &ss) const {
   std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
   ss << "int static_pgo(const char* config_file) {" << std::endl;
-  ss << "  if (pgo_autofuse_tiling_fn == nullptr) {" << std::endl;
-  ss << "    DLOG() << \"" << graph_name << " pgo autofuse tiling func not found\" << std::endl;" << std::endl;
+  ss << "  if (autofuse_tiling_with_config_fn == nullptr) {" << std::endl;
+  ss << "    DLOG() << \"" << graph_name << " autofuse tiling with config func not found\" << std::endl;" << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  AutofuseTilingData tiling_data = {0};" << std::endl;
   ss << "  uint32_t workspace_size = 0;" << std::endl;
   ss << "  uint32_t block_dim = 0;" << std::endl;
-  ss << "  int64_t result = pgo_autofuse_tiling_fn(config_file, &tiling_data, &workspace_size, &block_dim, &g_res_limit);"
+  ss << "  int64_t result = autofuse_tiling_with_config_fn(config_file, &tiling_data, &workspace_size, &block_dim, &g_res_limit);"
      << std::endl;
   ss << "  if (result != 0) {" << std::endl;
-  ss << "    DLOG() << \"" << graph_name << " pgo autofuse tiling failed. ERROR: \" << result << std::endl;"
+  ss << "    DLOG() << \"" << graph_name << " autofuse tiling with config failed. ERROR: \" << result << std::endl;"
      << std::endl;
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
@@ -919,10 +919,11 @@ void TilingLib::GenPgoProfiling(const ascir::FusedScheduledResult &fused_schedul
   ss << "static PGOSearchType pgo_search_fn = reinterpret_cast<PGOSearchType>(GetFunc(\"PgoTilingSearch\"));"
      << std::endl;
   GenPgoFunc(fused_schedule_result, ss);
-  ss << "typedef int64_t (*PgoAutofuseTilingType)(const char* config_file, AutofuseTilingData* tiling, uint32_t* "
-        "workspace_size, uint32_t *blockDim, ResLimit *res_limit);"
+  ss << "typedef int64_t (*AutofuseTilingWithConfigType)(const char* config_file, AutofuseTilingData* tiling, uint32_t* "
+     << "workspace_size, uint32_t *blockDim, ResLimit *res_limit);"
      << std::endl;
-  ss << "static PgoAutofuseTilingType pgo_autofuse_tiling_fn = reinterpret_cast<PgoAutofuseTilingType>(GetFunc(\"PgoAutofuseTiling\"));"
+  ss << "static AutofuseTilingWithConfigType autofuse_tiling_with_config_fn = "
+     << "reinterpret_cast<AutofuseTilingWithConfigType>(GetFunc(\"AutofuseTilingWithConfig\"));"
      << std::endl;
   GenPgoStaticFunc(fused_schedule_result, ss);
 }
@@ -1090,14 +1091,14 @@ extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_s
   limit.ub_size = ub_size - 256;
   set_g_basen_basem_align(basen_basem_align);
   OP_LOGI(OP_NAME, "basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d", basen_align, basen_basem_align, get_g_basen_basem_align());
-  auto ret = PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+  auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
   if (ret == -1) {
     uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;
     // ub_size必大于 basen_basem_align_tmp
     limit.ub_size = limit.ub_size - basen_basem_align_tmp * cube_output_type_size; // 元素个数 * type_size
     set_g_basen_basem_align(1);
     OP_LOGI(OP_NAME, "set_g_basen_basem_align=%d, ub_size=%u", get_g_basen_basem_align(), ub_size);
-    ret = PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+    ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
     if (ret == -1) {
       return -1;
     }
@@ -1198,7 +1199,7 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   return tiling_file_name_to_content;
 }
 
-std::string TilingLib::PGOHeadersWithoutCodegenFunc() const {
+std::string TilingLib::StubHeadersWithoutCodegenFunc() const {
   std::stringstream ss;
 	ss << "#include <iostream>" << std::endl;
 	ss << "#include <fstream>" << std::endl;
@@ -1224,6 +1225,33 @@ std::string TilingLib::PGOHeadersWithoutCodegenFunc() const {
   ss << "#define Rational(a, b) ((double)(a) / (double)(b))" << std::endl;
   ss << "" << std::endl;
 
+  return ss.str();
+}
+
+std::string TilingLib::GetStubTilingHeaders(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream ss;
+  ss << StubHeadersWithoutCodegenFunc();
+  ss << "namespace optiling {" << std::endl;
+  ss << "extern \"C\" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "inline bool IsEqual(double a, double b) {" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  if (enable_autofuse_pgo) {
+    ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
+       << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, "
+       << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
+       << "void* stream, uint32_t workspaceSize, double& out_best_perf) {" << std::endl;
+    ss << "  return true;" << std::endl;
+    ss << "}" << std::endl;
+    ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
+       << "AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {" << std::endl;
+    ss << "  return true;" << std::endl;
+    ss << "}" << std::endl;
+  }
+  ss << "}" << std::endl;
+  ss << std::endl;
   return ss.str();
 }
 
@@ -1266,7 +1294,9 @@ std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::Fuse
     return tiling_file_name_to_content;
   }
 
-  ss << PGOProfilingCallbackDef(fused_schedule_result, tiling_name);
+  if (enable_autofuse_pgo){
+    ss << PGOProfilingCallbackDef(fused_schedule_result, tiling_name);
+  }
   if (this->codegen_func_ != nullptr && !IsEmptyTensorSence(fused_schedule_result)) {
     std::map<std::string, std::string> options;
     tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
@@ -1277,23 +1307,8 @@ std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::Fuse
                      return tiling_file_name_to_content, "Codegen Gen tiling func failed, graph:%s",
                      graph_name.c_str());
   } else {
-    ss << PGOHeadersWithoutCodegenFunc();
     GELOGI("TilingLib generate stub GetTiling func start");
-    ss << "namespace optiling {" << std::endl;
-    ss << "extern \"C\" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
-    ss << "  return true;" << std::endl;
-    ss << "}" << std::endl;
-    ss << "inline bool IsEqual(double a, double b) {return true;}" << std::endl;
-    ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
-       << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, ";
-    ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
-    ss << "void* stream, uint32_t workspaceSize, double& out_best_perf"
-       << ") {return true;} " << std::endl;
-	  ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
-	     << "AutofuseTilingData* tiling_data, uint32_t max_block_dim=48)"
-       << " {return true;}" << std::endl;
-    ss << "}" << std::endl;
-    ss << std::endl;
+    ss << GetStubTilingHeaders(fused_schedule_result);
     tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
   }
   std::stringstream ss_end;
@@ -1485,7 +1500,7 @@ std::string TilingLib::GenPgoTilingFunc(const ascir::FusedScheduledResult& fused
                                         codegen::PgoShapeStringStream &pgo_shape_dim, 
                     bool is_inductor_scene, const std::string &core_num) const {
     std::stringstream ss;
-    // 生成 PgoAutofuseTiling 函数
+  // 生成 AutofuseTilingWithConfig 函数
     ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, is_inductor_scene);
     // 生成 SavePGOSearchTilingDataFunc 函数
     ss << GenSavePGOSearchTilingDataFunc(fused_schedule_result, tiling);
@@ -1508,7 +1523,7 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
                                             const std::string &tiling, bool is_inductor_scene) const {
   std::stringstream ss;
 
-  ss << "extern \"C\" int64_t PgoAutofuseTiling(const char* config_file, ";
+  ss << "extern \"C\" int64_t AutofuseTilingWithConfig(const char* config_file, ";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << tiling << "* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
   ss << " ResLimit *res_limit = nullptr)" << std::endl;
@@ -1795,10 +1810,10 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
   if (enable_autofuse_pgo) {
       // PGOGetTilingKey
       ss << GenPGOGetTilingKey(tiling);
-      // PgoAutofuseTiling
+      // AutofuseTilingWithConfig
       ss << GenPgoTilingFunc(fused_schedule_result, tiling, pgo_shape_dim, true);
   } else {
-      // 生成 PgoAutofuseTiling 函数
+      // 生成 AutofuseTilingWithConfig 函数
       ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, true);
   }
   return ss.str();
@@ -1979,10 +1994,10 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   if (enable_autofuse_pgo) {
       // PGOGetTilingKey
       ss << GenPGOGetTilingKey(tiling);
-      // PgoAutofuseTiling
+      // AutofuseTilingWithConfig
       ss << GenPgoTilingFunc(fused_schedule_result, tiling, pgo_shape_dim, false, core_num);
   } else {
-      // 生成 PgoAutofuseTiling 函数
+      // 生成 AutofuseTilingWithConfig 函数
       ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, false);
   }
   return ss.str();
@@ -2123,10 +2138,14 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   ss << shape_dim_def.str();
   ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  uint32_t workspace_size;" << std::endl << "  uint32_t block_dim;" << std::endl;
-  ss << "  static const char* config_file = \"" << pgo_dir << "/" << graph_name << "_config.txt\";" << std::endl;
+  if (enable_autofuse_pgo) {
+    ss << "  static const char* config_file = \"" << pgo_dir << "/" << graph_name << "_config.txt\";" << std::endl;
+  } else {
+    ss << "  static const char* config_file = nullptr;" << std::endl;
+  }
   ss << "  ResLimit limit;" << std::endl << "  limit.aiv_num = parse->aiv_num;" << std::endl;
   ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;
-  ss << "  auto ret = PgoAutofuseTiling(config_file, ";
+  ss << "  auto ret = AutofuseTilingWithConfig(config_file, ";
   ss << shape_dim_param.str();
   ss << "tiling_data, &workspace_size, &block_dim, &limit);" << std::endl;
   ss << "  context->SetBlockDim(block_dim);" << std::endl;

@@ -18,7 +18,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/debug/ge_op_types.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/recover_ir_utils.h"

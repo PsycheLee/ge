@@ -18,6 +18,7 @@
 #include "register/register.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/scope_guard.h"
+#include "common/ge_common/string_util.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 
 #define GE_CHECK_POSITIVE_SIZE_RANGE(size)                             \
