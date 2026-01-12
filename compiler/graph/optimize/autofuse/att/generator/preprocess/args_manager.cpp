@@ -373,7 +373,7 @@ void ArgsManager::SetOrigExprs() {
     tenary_op_[pair.first] = pair.second.DeepCopy();
   }
   for (const auto &var_info : vars_infos_) {
-    if (var_info.second.is_input_var == false) {
+    if (!var_info.second.is_input_var) {
       ori_var_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
       ori_var_max_values_[var_info.first] = GetMaxValue(var_info.first);
       ori_var_align_values_[var_info.first] = var_info.second.align;
