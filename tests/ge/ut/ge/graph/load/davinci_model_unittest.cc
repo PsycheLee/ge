@@ -48,7 +48,11 @@
 #include "runtime_stub.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "common/debug/log.h"
+// C++ 标准日志（备用）
+#include <iomanip>
 
+#include <stdio.h>
 using namespace std;
 
 extern std::string g_runtime_stub_mock;
@@ -8603,6 +8607,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
 }
 
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
+  GTEST_LOG_(INFO) << "===== Start Test: 1 =====";
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.Clear();
   const char * const kEnvRecordPath = "RT_MEMORY_HBM";
@@ -8610,25 +8615,25 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
   mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
   const std::string fail_collect_path = (std::string(&record_path[0U]) + "/mock_fail");
   mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
-
+GTEST_LOG_(INFO) << "===== Start Test: 2 =====";
   const char * const kEnvRecordPath1 = "MOCK_MEMCPY_HUGE";
   char record_path1[MMPA_MAX_PATH] = {"1"};
   mmSetEnv(kEnvRecordPath1, &record_path1[0U], MMPA_MAX_PATH);
-
+GTEST_LOG_(INFO) << "===== Start Test: 3 =====";
   std::map<std::string, std::string> options_map;
   options_map["ge.exec.hostInputIndexes"] = "0;1;2";
   GetThreadLocalContext().SetGraphOption(options_map);
-
+GTEST_LOG_(INFO) << "===== Start Test: 4 =====";
   GeModelPtr ge_model = MakeShared<GeModel>();
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
   ge_model->SetGraph(graph);
   AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2150419968);
   AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
   AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 2150415872);
-
+GTEST_LOG_(INFO) << "===== Start Test: 5 =====";
   shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   ge_model->SetModelTaskDef(model_task_def);
-
+GTEST_LOG_(INFO) << "===== Start Test: 6 =====";
   GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
   TensorUtils::SetSize(tensor, 512);
   {
@@ -8639,6 +8644,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
     op_desc->SetOutputOffset({4000});
     NodePtr node = graph->AddNode(op_desc);
   }
+  GTEST_LOG_(INFO) << "===== Start Test: 7 =====";
   {
     OpDescPtr op_desc = CreateOpDesc("data1", DATA);
     op_desc->AddInputDesc(tensor);
@@ -8647,6 +8653,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
     op_desc->SetOutputOffset({8000});
     NodePtr node = graph->AddNode(op_desc);
   }
+  GTEST_LOG_(INFO) << "===== Start Test: 8 =====";
   {
     GeTensorDesc tensor_1(GeShape({4200000,4,4,8}), FORMAT_NCHW, DT_FLOAT);
     OpDescPtr op_desc = CreateOpDesc("data2", DATA);
@@ -8656,6 +8663,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
     op_desc->SetOutputOffset({10000});
     NodePtr node = graph->AddNode(op_desc);
   }
+  GTEST_LOG_(INFO) << "===== Start Test: 9 =====";
   {
     OpDescPtr op_desc = CreateOpDesc("memcpy0", MEMCPYASYNC);
     op_desc->AddInputDesc(tensor);
@@ -8664,7 +8672,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
     op_desc->SetOutputOffset({512});
     AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
     NodePtr node = graph->AddNode(op_desc);
-
+GTEST_LOG_(INFO) << "===== Start Test: 10 =====";
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
     task_def->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
@@ -8676,6 +8684,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
     memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
     memcpy_async->set_op_index(op_desc->GetId());
   }
+  GTEST_LOG_(INFO) << "===== Start Test: 11 =====";
   {
     OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
     op_desc->AddInputDesc(tensor);
@@ -8684,11 +8693,13 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
     op_desc->SetSrcIndex( { 0 } );
     NodePtr node = graph->AddNode(op_desc);  // op_index = 3
   }
-
+GTEST_LOG_(INFO) << "===== Start Test: 12 =====";
   DavinciModel model(0, nullptr);
+  GTEST_LOG_(INFO) << "===== Start Test: 12-1 =====";
   model.Assign(ge_model);
+  GTEST_LOG_(INFO) << "===== Start Test: 12-2 =====";
   EXPECT_EQ(model.Init(), SUCCESS);
-
+GTEST_LOG_(INFO) << "===== Start Test: 13 =====";
   // 获取model args manager 地址
   auto &model_update_data = model.args_manager_.update_policies_to_model_data_[1];
   EXPECT_NE(model_update_data, nullptr);
@@ -8698,11 +8709,11 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
   uint64_t host_input_len = model_update_data->h2d_copy_datas[0].len;
   EXPECT_EQ(host_input_host_addr != nullptr, true);
   EXPECT_GE(host_input_len, 1024);
-
+GTEST_LOG_(INFO) << "===== Start Test: 14 =====";
   // io段的active地址已经更新为model args mnanager的物理地址
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], host_input_device_addr);
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr + 512);
-
+GTEST_LOG_(INFO) << "===== Start Test: 15 =====";
   rtStream_t stream = nullptr;
   InputData input_buffer;
   input_buffer.index = 0U;
@@ -8710,7 +8721,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
   OutputData output_buffer;
   output_buffer.index = 0U;
   output_buffer.model_id = 0;
-
+GTEST_LOG_(INFO) << "===== Start Test: 16 =====";
   std::vector<GeTensor> input_tensor;
   GeTensor ge_tensor_i_0;
   GeTensorDesc tensor_desc_i_0(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
@@ -8719,7 +8730,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
   std::vector<int32_t> input_data_0(1 * 4 * 4 * 8, 0);
   ge_tensor_i_0.SetData(reinterpret_cast<uint8_t *>(input_data_0.data()), input_data_0.size() * sizeof(int32_t));
   input_tensor.push_back(ge_tensor_i_0);
-
+GTEST_LOG_(INFO) << "===== Start Test: 17 =====";
   GeTensor ge_tensor_i_1;
   GeTensorDesc tensor_desc_i_1(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
   tensor_desc_i_1.SetPlacement(kPlacementHost);
@@ -8727,15 +8738,19 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
   std::vector<int32_t> input_data_1(1 * 4 * 4 * 8, 1);
   ge_tensor_i_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
   input_tensor.push_back(ge_tensor_i_1);
-
+GTEST_LOG_(INFO) << "===== Start Test: 18 =====";
   GeTensor ge_tensor_i_2;
   GeTensorDesc tensor_desc_i_2(GeShape({4200000,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  GTEST_LOG_(INFO) << "===== Start Test: 18-1 =====";
   tensor_desc_i_1.SetPlacement(kPlacementHost);
   ge_tensor_i_2.SetTensorDesc(tensor_desc_i_2);
+  GTEST_LOG_(INFO) << "===== Start Test: 18-2 =====";
   std::vector<int32_t> input_data_2(4200000 * 4 * 4 * 8, 2);
+  GTEST_LOG_(INFO) << "===== Start Test: 18-3 =====";
   ge_tensor_i_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  GTEST_LOG_(INFO) << "===== Start Test: 18-4 =====";
   input_tensor.push_back(ge_tensor_i_2);
-
+GTEST_LOG_(INFO) << "===== Start Test: 19 =====";
   std::vector<GeTensor> output_tensor;
   GeTensor ge_tensor_o;
   GeTensorDesc tensor_desc_o(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
@@ -8743,9 +8758,9 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
   std::vector<int32_t> output_data(1 * 4 * 4 * 8, 0);
   ge_tensor_o.SetData(reinterpret_cast<uint8_t *>(output_data.data()), output_data.size() * sizeof(int32_t));
   output_tensor.push_back(ge_tensor_o);
-
+GTEST_LOG_(INFO) << "===== Start Test: 20 =====";
   EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
-
+GTEST_LOG_(INFO) << "===== Start Test: 21 =====";
   // 判断model args manger host地址是否被刷新
   for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
     uint64_t dst_address = PtrToValue(args.dst_address);
@@ -8756,12 +8771,13 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
       EXPECT_EQ(std::memcmp(input2_addr, (void*)input_data_2.data(), 2150400000), 0);
     }
   }
-
+GTEST_LOG_(INFO) << "===== Start Test: 22 =====";
   options_map.clear();
   GetThreadLocalContext().SetGraphOption(options_map);
   unsetenv(kEnvRecordPath1);
   mmSetEnv(kEnvRecordPath, "", 1);
   runtime_stub.Clear();
+  GTEST_LOG_(INFO) << "===== Start Test: 23 =====";
 }
 
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GertTensor_OK) {
