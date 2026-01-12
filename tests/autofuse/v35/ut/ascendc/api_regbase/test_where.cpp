@@ -403,4 +403,30 @@ TEST_F(TestRegbaseApiWhereUT, Where_int16_normal) {
   WhereNormalTest<int16_t, 2>(71, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
   WhereNormalTest<int16_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t));
 }
+
+// 场景5: bf16 测试
+TEST_F(TestRegbaseApiWhereUT, Where_bf16_count) {
+  WhereNormalTest<bfloat16_t, 1>(1, ONE_BLK_SIZE / sizeof(bfloat16_t));
+  WhereNormalTest<bfloat16_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(bfloat16_t));
+  WhereNormalTest<bfloat16_t, 1>(1, (ONE_BLK_SIZE - sizeof(bfloat16_t)) / sizeof(bfloat16_t));
+}
+
+TEST_F(TestRegbaseApiWhereUT, Where_bf16_normal) {
+  WhereNormalTest<bfloat16_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(bfloat16_t));
+  WhereNormalTest<bfloat16_t, 2>(71, (ONE_BLK_SIZE - sizeof(bfloat16_t)) / sizeof(bfloat16_t));
+  WhereNormalTest<bfloat16_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(bfloat16_t));
+}
+
+// 场景6: int8 测试
+TEST_F(TestRegbaseApiWhereUT, Where_int8_count) {
+  WhereNormalTest<int8_t, 1>(1, ONE_BLK_SIZE / sizeof(int8_t));
+  WhereNormalTest<int8_t, 1>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int8_t));
+  WhereNormalTest<int8_t, 1>(1, (ONE_BLK_SIZE - sizeof(int8_t)) / sizeof(int8_t));
+}
+
+TEST_F(TestRegbaseApiWhereUT, Where_int8_normal) {
+  WhereNormalTest<int8_t, 2>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int8_t));
+  WhereNormalTest<int8_t, 2>(71, (ONE_BLK_SIZE - sizeof(int8_t)) / sizeof(int8_t));
+  WhereNormalTest<int8_t, 2>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int8_t));
+}
 }  // namespace ge
