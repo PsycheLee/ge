@@ -123,11 +123,13 @@ Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &lis
   }
   run_flag_ = true;
   listener_ = listener;
-  future_ = std::async(std::launch::async, [&](const struct error_message::ErrorManagerContext &error_context) -> Status {
+  future_ = std::async(std::launch::async, [this, context_copy = *executor_->GetContext()->ge_context]
+    (const struct error_message::ErrorManagerContext &error_context) -> Status {
     error_message::SetErrMgrContext(error_context);
     // rt1 return non-nullptr, rt2 and pipeline will return nullptr
     if (executor_->GetContext() != nullptr) {
-      GetThreadLocalContext() = *executor_->GetContext()->ge_context;
+      // context_copy使用值捕获，为了避免主线程中销毁executor_->GetContext()->ge_context后导致访问野指针
+      GetThreadLocalContext() = context_copy;
       GetContext().SetSessionId(executor_->GetContext()->session_id);
       GetContext().SetContextId(executor_->GetContext()->context_id);
     }
@@ -136,11 +138,13 @@ Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &lis
 
   GE_CHK_BOOL_RET_STATUS(future_.valid(), INTERNAL_ERROR,
                          "[Check][RunState] Failed to start, model_id:%u.", model_id_);
-  future_v2_ = std::async(std::launch::async, [&](const struct error_message::ErrorManagerContext &error_context) -> Status {
+  future_v2_ = std::async(std::launch::async, [this, context_copy = *executor_->GetContext()->ge_context]
+    (const struct error_message::ErrorManagerContext &error_context) -> Status {
     error_message::SetErrMgrContext(error_context);
     // rt1 return non-nullptr, rt2 and pipeline will return nullptr
     if (executor_->GetContext() != nullptr) {
-      GetThreadLocalContext() = *executor_->GetContext()->ge_context;
+      // context_copy使用值捕获，为了避免主线程中销毁executor_->GetContext()->ge_context后导致访问野指针
+      GetThreadLocalContext() = context_copy;
       GetContext().SetSessionId(executor_->GetContext()->session_id);
       GetContext().SetContextId(executor_->GetContext()->context_id);
     }

@@ -1083,17 +1083,17 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   return true;
 }
 
-uint32_t AscBackendFusionDecider::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+FusionPriority AscBackendFusionDecider::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
   for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
     if (fusion_strategy != nullptr) {
-      auto priority = fusion_strategy->GetFusionPairPriority(node1, node2);
-      if (priority != kDefaultFusionPriority) {
+      const auto priority = fusion_strategy->GetFusionPairPriority(node1, node2);
+      if (priority != FusionPriority::DEFAULT) {
         return priority;
       }
     }
   }
-  return kDefaultFusionPriority;
+  return FusionPriority::DEFAULT;
 }
 
 Status AscBackendFusionDecider::GetPossibleFuseNodePairFromSubgraph(

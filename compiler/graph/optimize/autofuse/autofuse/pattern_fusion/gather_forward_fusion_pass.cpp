@@ -159,6 +159,7 @@ graphStatus GatherForwardFusionPass::Run(const ComputeGraphPtr &graph) const {
     GELOGD("Graph modification is complete. Gather node %s can be forward fused with the elementwise node before it", node->GetName().c_str());
   }
   GE_ASSERT_GRAPH_SUCCESS(graph->TopologicalSorting());
+  std::reverse(forward_fused_pointwise_nodes.begin(), forward_fused_pointwise_nodes.end());
   for(const auto &node:forward_fused_pointwise_nodes) {
     GE_ASSERT_GRAPH_SUCCESS(ShapeRefiner::InferShapeAndType(node));
   }

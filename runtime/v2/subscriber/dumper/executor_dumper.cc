@@ -173,7 +173,8 @@ bool IsDavinciModelExecute(const char *const kernel_type) {
 }
 bool IsNeedCheckOverflowNode(const char *const node_type) {
   return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) || IsLaunchFFTSPlusTaskNode(node_type) ||
-         IsExecuteOpFuncNode(node_type) || IsExecuteOplaunchNode(node_type) || IsDavinciModelExecute(node_type);
+         IsExecuteOpFuncNode(node_type) || IsExecuteOplaunchNode(node_type) || IsDavinciModelExecute(node_type) ||
+         IsCustomOpFuncNode(node_type);
 }
 ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_overflow) {
   auto timeout = ge::GetContext().StreamSyncTimeout();

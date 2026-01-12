@@ -260,9 +260,8 @@ ge::Status HcomOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
 HcclResult HcomOpsKernelBuilder::TaskDefSetBlockDim(const ge::Node &node, domi::TaskDef &taskDef,
     const std::string sCollectiveType, const u32 aivCoreLimit)
 {
-    return HCCL_SUCCESS;
     // 离线模式不设置核数
-    if(IsOfflineCompilation()){
+    if (IsOfflineCompilation()) {
         HCCL_DEBUG("[TaskDefSetBlockDim] IsOfflineCompilation, not set blockDim");
         return HCCL_SUCCESS;
     }
@@ -277,7 +276,7 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetBlockDim(const ge::Node &node, domi::
 
     auto opDescPtr = node.GetOpDesc();
     if (!opDescPtr) {
-        HCCL_WARNING("desc of node[%s] is null.", node.GetName().c_str());
+        HCCL_ERROR("desc of node[%s] is null.", node.GetName().c_str());
         return HCCL_E_PARA;
     }
 
@@ -298,16 +297,39 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetBlockDim(const ge::Node &node, domi::
         CHK_RET(HcomOpUtils::GetReduction(opDescPtr, reduction));
     }
 
-    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+    void* counts = nullptr;
+    if (opType == HcclCMDType::HCCL_CMD_ALLGATHER_V) {
+        std::vector<int64_t> sendCounts;
+        std::vector<int64_t> recvCounts;
+        std::vector<int64_t> recvDispls;
+        HcomOpUtils::GetAllGatherVCountsDispl(const_cast<ge::Node&>(node), sendCounts, recvCounts, recvDispls);
+        counts = recvCounts.data();
+        if (counts == nullptr){
+          HCCL_ERROR("[TaskDefSetBlockDim], counts is nullptr");
+          return HCCL_E_PTR;
+        }
+    } else if (opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER_V) {
+        std::vector<int64_t> sendCounts;
+        std::vector<int64_t> sendDispls;
+        std::vector<int64_t> recvCount;
+        HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node&>(node), sendCounts, sendDispls, recvCount);
+        counts = sendCounts.data();
+        if (counts == nullptr){
+          HCCL_ERROR("[TaskDefSetBlockDim], counts is nullptr");
+          return HCCL_E_PTR;
+        }
+    }
+
+    CHK_RET(HcomSelectAlg(comm, group.c_str(), count, counts, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
 
     // 非AIV算法不设置核数
-    if (!ifAiv){
+    if (!ifAiv) {
         HCCL_DEBUG("[TaskDefSetBlockDim] not Aiv, do not set blockDim");
         return HCCL_SUCCESS;
     }
 
-    u32 blockDim;
-    CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, dataType, aivCoreLimit, algName, &blockDim));
+    u32 blockDim = 0;
+    CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, counts, dataType, aivCoreLimit, algName, &blockDim));
 
     domi::KernelHcclDef *kernelDefHccl = taskDef.mutable_kernel_hccl();
     CHK_PRT_RET((kernelDefHccl == nullptr),
@@ -315,6 +337,7 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetBlockDim(const ge::Node &node, domi::
               HCCL_E_PTR);
 
     kernelDefHccl->set_aiv_block_dim(blockDim);
+    HCCL_INFO("[TaskDefSetBlockDim] %s set blockdim %d success", sCollectiveType.c_str(), blockDim);
     return HCCL_SUCCESS;
 }
 

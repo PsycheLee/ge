@@ -27,7 +27,7 @@ constexpr int32_t kReduceOpMean = 6;
 
 template <typename T, int reduce_type>
 inline __aicore__ T GetPaddingValue() {
-    T paddingValue = 1;
+    T paddingValue;
     if constexpr (reduce_type == kReduceOpMin) {
         paddingValue = INFINITY;
     } else if constexpr (reduce_type == kReduceOpMax) {
@@ -47,7 +47,70 @@ inline __aicore__ T GetPaddingValue() {
 }
 
 template <typename T>
-__aicore__ inline void ReduceInitAlignImpl(__local_mem__ T* dstUb, uint32_t repeatTimesAlign, uint32_t pad_length_total,
+__simd_vf__ inline void OptImpl(__ubuf__ T* dst, __ubuf__ uint32_t *maskBuf, uint32_t dim_a, uint32_t dim_r, 
+                                uint32_t dim_r_current, uint16_t outterLoopRepeat, uint16_t innerLoopRepeat, 
+                                uint16_t tailBlockCount, uint16_t dataBlockStride, uint16_t repeatStride, 
+                                uint16_t inner_r_upper, uint16_t inner_r_down, T padValue)
+{
+    MicroAPI::RegTensor<T> mainPadReg;
+    MicroAPI::RegTensor<T> tailPadReg;
+    MicroAPI::MaskReg mainBlockPreg;
+    MicroAPI::MaskReg tailBlockPreg;
+
+    MicroAPI::LoadAlign(mainBlockPreg, maskBuf);
+    MicroAPI::LoadAlign(tailBlockPreg, maskBuf + 8);
+    MicroAPI::Duplicate<T>(mainPadReg, padValue, mainBlockPreg);
+    MicroAPI::Duplicate<T>(tailPadReg, padValue, tailBlockPreg);
+
+    for (uint16_t i = 0; i < outterLoopRepeat; i++) {
+        for (uint16_t j = 0; j < innerLoopRepeat; j++) {
+            AscendC::MicroAPI::StoreAlign<T, AscendC::MicroAPI::DataCopyMode::DATA_BLOCK_COPY>(
+                dst + inner_r_down + i * inner_r_upper + 8 * j * dim_r,
+                mainPadReg,
+                uint32_t(dataBlockStride),
+                mainBlockPreg
+            );
+        }
+            if (tailBlockCount != 0) {
+                AscendC::MicroAPI::StoreAlign<T, AscendC::MicroAPI::DataCopyMode::DATA_BLOCK_COPY>(
+                    dst + inner_r_down + i * inner_r_upper + 8 * innerLoopRepeat * dim_r,
+                    tailPadReg,
+                    dataBlockStride,
+                    tailBlockPreg
+                );
+            }
+        }
+    }
+
+__simd_vf__ inline void MaskDupVF(__ubuf__ uint32_t *maskBuf, uint32_t count, uint32_t value)
+{
+    MicroAPI::RegTensor<uint32_t> dupVreg;
+    MicroAPI::MaskReg preg;
+    MicroAPI::MaskReg mask;
+    mask = MicroAPI::UpdateMask<uint32_t>(count);
+    preg = pset_b8(PAT_ALL);
+    MicroAPI::Duplicate(dupVreg, value, mask);
+    MicroAPI::DataCopy(maskBuf, dupVreg, preg);
+}
+
+template <typename T>
+__aicore__ inline bool MaskPreprocess(__ubuf__ uint32_t *maskBuf, uint32_t dim_a, uint32_t inner_r, uint32_t inner_r_down)
+{
+    uint16_t shift_length = (inner_r - inner_r_down) * sizeof(T);
+    uint32_t full_mask_u32 = (shift_length == 0) ? 0x00000000: 0xffffffff;
+    if (full_mask_u32 == 0x00000000) {
+        return false;
+    }
+    uint32_t pad_mask = full_mask_u32 << shift_length;
+    uint32_t count = dim_a;
+    uint32_t count_tail = dim_a % 8;
+    uint32_t count_total = 8 + count_tail;
+    MaskDupVF(maskBuf, count_total, pad_mask);
+    return true;
+}
+
+template <typename T>
+__simd_vf__ inline void ReduceInitAlignImpl(__local_mem__ T* dstUb, uint32_t repeatTimesAlign, uint32_t pad_length_total,
                                       uint32_t inner_r_offset, uint32_t stride_element, uint32_t tail_pad_count, uint32_t tail_ctrl,
                                       T padValue, uint32_t dim_a, uint32_t dim_r) {
     MicroAPI::MaskReg fullMask = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
@@ -70,57 +133,51 @@ __aicore__ inline void ReduceInitAlignImpl(__local_mem__ T* dstUb, uint32_t repe
     }
 }
 
-template <typename T>
-__aicore__ inline void ReduceInitUnalignImpl(__local_mem__ T* dstUb, uint32_t repeatTimesAlign, uint32_t pad_length_total,
-                                      uint32_t inner_r_offset, uint32_t stride_element, uint32_t tail_pad_count, uint32_t tail_ctrl,
-                                      T padValue, uint32_t dim_a, uint32_t dim_r, uint32_t sreg, uint32_t baseOffset, 
-                                      uint32_t inner_r_repeat_times, uint32_t inner_r_up) {
-    MicroAPI::MaskReg fullMask = MicroAPI::CreateMask<T, MicroAPI::MaskPattern::ALL>();
-    MicroAPI::RegTensor<T> srcVreg;
-    MicroAPI::MaskReg preg_pad;
-    MicroAPI::MaskReg preg = AscendC::MicroAPI::UpdateMask<T>(sreg);
-    MicroAPI::MaskNot(preg_pad, preg, fullMask);
-    uint32_t copy_out_num = inner_r_up - baseOffset;
-    MicroAPI::MaskReg preg_out = AscendC::MicroAPI::UpdateMask<T>(copy_out_num);
-
-    for (uint32_t j = 0; j < static_cast<uint32_t>(dim_a); ++j) {
-        for (uint32_t i = 0; i < static_cast<uint32_t>(inner_r_repeat_times); ++i) {
-            MicroAPI::DataCopy<T>(srcVreg, dstUb + baseOffset + i * inner_r_up + j * dim_r);
-            MicroAPI::Duplicate<T, AscendC::MicroAPI::MaskMergeMode::MERGING>(srcVreg, padValue, preg_pad);
-            MicroAPI::DataCopy<T>(dstUb + baseOffset + i * inner_r_up + j * dim_r, srcVreg, preg_out);
-        }
-    } 
-    ReduceInitAlignImpl<T>(dstUb, repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
-}
-
 template <typename T, int32_t ReduceType, bool isTailLast>
 __aicore__ inline void ReduceInit(const LocalTensor<T> &dstTensor, const uint32_t dim_a, const uint32_t dim_r,
                                   const uint32_t dim_r_current, const uint32_t inner_r){
     static_assert(SupportType<T, half, float, uint8_t, int8_t, uint16_t, int16_t, uint32_t, int32_t, uint64_t, int64_t>());
-    __local_mem__ T* dstUb = (__local_mem__ T*)dstTensor.GetPhyAddr();
+    uint16_t inner_r_upper;
+    uint16_t inner_r_down;
+    uint32_t alignCount = 32 / sizeof(T);
+    inner_r_upper = CeilDivision(inner_r, alignCount) * alignCount;
+    inner_r_down = (inner_r / alignCount) * alignCount;
+
+    uint32_t blockCountOp0 = dim_a;
+    uint32_t blockCountOp1 = dim_r_current / inner_r_upper;
+
+    constexpr uint16_t BLOCK_COUNT_PER_REPEAT = 8;
+    uint16_t outterLoopRepeat = static_cast<uint16_t>(dim_r_current / inner_r_upper);
+    uint16_t innerLoopRepeat = static_cast<uint16_t>(dim_a / BLOCK_COUNT_PER_REPEAT);
+    uint16_t tailBlockCount = dim_a % BLOCK_COUNT_PER_REPEAT;
+    uint16_t dataBlockStride = dim_r * sizeof(T) / 32;
+    uint16_t repeatStride = dataBlockStride * 8;
     T padValue = GetPaddingValue<T, ReduceType>();
-    bool is_inner_r_align = (inner_r * sizeof(T) % AscendC::ONE_BLK_SIZE == 0);
-    // unalign 
-    uint32_t baseOffset = (inner_r * sizeof(T) / AscendC::ONE_BLK_SIZE) * AscendC::ONE_BLK_SIZE;
-    baseOffset = baseOffset / sizeof(T);
-    uint32_t sreg = inner_r - baseOffset;
-    uint32_t inner_r_up = (inner_r * sizeof(T) + AscendC::ONE_BLK_SIZE - 1) / AscendC::ONE_BLK_SIZE * AscendC::ONE_BLK_SIZE / sizeof(T);
-    uint32_t inner_r_repeat_times = dim_r_current / inner_r_up;
 
-    // align
-    uint32_t pad_length_tail = dim_r -dim_r_current;
-    uint32_t pad_length_head = dim_r_current % inner_r_up;
-    uint32_t pad_length_total = pad_length_tail + pad_length_head;
-    uint32_t repeatTimesAlign = pad_length_total * sizeof(T) / VECTOR_REG_WIDTH;
-    uint32_t inner_r_offset = dim_r_current / inner_r_up * inner_r_up;
-    uint32_t stride_element = VECTOR_REG_WIDTH / sizeof(T);
-    uint32_t tail_pad_count = pad_length_total % stride_element;
-    uint32_t tail_ctrl = (tail_pad_count == 0) ? 0 : 1;
-
-    if (is_inner_r_align) {
-        VF_CALL<ReduceInitAlignImpl<T>>(dstUb, repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
-    } else {
-        VF_CALL<ReduceInitUnalignImpl<T>>(dstUb, repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r, sreg, baseOffset, inner_r_repeat_times, inner_r_up);
+    __ubuf__ uint32_t *maskBuf = nullptr;
+    maskBuf = AscendCUtils::GetTemporaryBufferAddr<uint32_t>(TMP_UB_OFFSET, 64);
+    bool need_exec = MaskPreprocess<T>(maskBuf, dim_a, inner_r, inner_r_down);
+    if (dim_r > dim_r_current) {
+        uint32_t inner_r_up = (inner_r * sizeof(T) + AscendC::ONE_BLK_SIZE - 1) / AscendC::ONE_BLK_SIZE * AscendC::ONE_BLK_SIZE / sizeof(T);
+        uint32_t pad_length_tail = dim_r -dim_r_current;
+        uint32_t pad_length_head = dim_r_current % inner_r_up;
+        uint32_t pad_length_total = pad_length_tail + pad_length_head;
+        uint32_t repeatTimesAlign = pad_length_total * sizeof(T) / VECTOR_REG_WIDTH;
+        uint32_t inner_r_offset = dim_r_current / inner_r_up * inner_r_up;
+        uint32_t stride_element = VECTOR_REG_WIDTH / sizeof(T);
+        uint32_t tail_pad_count = pad_length_total % stride_element;
+        uint32_t tail_ctrl = (tail_pad_count == 0) ? 0 : 1;
+        ReduceInitAlignImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), repeatTimesAlign, pad_length_total, inner_r_offset, stride_element, tail_pad_count, tail_ctrl, padValue, dim_a, dim_r);
     }
+
+    if (!need_exec) {
+        AscendC::AscendCUtils::FreeTemporaryBuffer<uint32_t>(maskBuf);
+        return;
+    }
+
+    OptImpl<T>((__ubuf__ T*)dstTensor.GetPhyAddr(), maskBuf, dim_a, dim_r, dim_r_current, outterLoopRepeat,
+                innerLoopRepeat, tailBlockCount, dataBlockStride, repeatStride, inner_r_upper, inner_r_down, padValue);
+    AscendC::AscendCUtils::FreeTemporaryBuffer<uint32_t>(maskBuf);
+    // align
 }
 #endif

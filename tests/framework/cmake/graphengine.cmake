@@ -125,6 +125,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/api/aclgrph/*.cc"
     "${AIR_CODE_DIR}/api/atc/*.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/*.cc"
+    "${AIR_CODE_DIR}/compiler/engines/custom_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/plugin/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/npu/*.cc"
@@ -384,7 +385,7 @@ target_link_libraries(graphengine PUBLIC
     ${STUB_LIBS}
     metadef_graph
     crypto_static
-    aihacb_autofusion_stub
+    aihacb_autofusion_stub -lstdc++fs
 )
 
 add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_priority_pbtxt)

@@ -992,7 +992,8 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   if (fuse_attrs->HasFuseType(loop::FuseType::kCube)) {
     return IsCubeSkipLifting(node, min_compute_nodes, fuse_attrs, GetInterAttrs(fuse_attrs).is_fuse_from_lowering);
   }
-  if (!GetInterAttrs(fuse_attrs).is_fuse_from_lowering) {
+  auto &inner_fuse_attr = GetInterAttrs(fuse_attrs);
+  if (inner_fuse_attr.split_global_id == kNonSplitGlobalId && !inner_fuse_attr.is_fuse_from_lowering) {
     GELOGI("Skip lifting node:%s, as it is fused from can_fuse.", node->GetName().c_str());
     return true;
   }

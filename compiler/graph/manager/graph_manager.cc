@@ -118,11 +118,13 @@
 #include "api/aclgrph/option_utils.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "common/helper/file_saver.h"
+#include "common/helper/model_save_helper.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "framework/executor/ge_executor.h"
 #include "graph/utils/math_util.h"
 #include "graph/build/model_cache.h"
+#include "generator/ge_generator.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
@@ -372,6 +374,34 @@ TensorDesc GetTensorDescFromGertTensor(const gert::Tensor &gert_tensor) {
   tensor_desc.SetOriginFormat(gert_tensor.GetOriginFormat());
   tensor_desc.SetOriginShape(origin_shape);
   return tensor_desc;
+}
+
+Status SaveRootModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff) {
+  GeGenerator::SetModelNameForDump(ge_root_model);
+  bool is_unknown_shape = false;
+  GE_ASSERT_SUCCESS(ge_root_model->CheckIsUnknownShape(is_unknown_shape),
+                    "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
+  GELOGD("begin save root model, cur model is %s", (is_unknown_shape ? "unknown shape model" : "known shape model"));
+  GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
+                   REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
+                   return FAILED, "[Get][SubModel] ge root model has no sub model");
+  GeModelPtr model_root = nullptr;
+  if (is_unknown_shape) {
+    auto name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
+    model_root = name_to_ge_model[ge_root_model->GetRootGraph()->GetName()];
+  } else {
+    model_root = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
+  }
+  GE_CHECK_NOTNULL(model_root);
+
+  const auto model_save_helper =
+    ModelSaveHelperFactory::Instance().Create(OfflineModelFormat::OM_FORMAT_DEFAULT);
+  GE_CHECK_NOTNULL(model_save_helper);
+  model_save_helper->SetSaveMode(false);
+  GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, ge_root_model->GetModelName(),
+    model_buff, is_unknown_shape),
+                    "SaveToOmRootModel failed, model id:%u", ge_root_model->GetModelId());
+  return SUCCESS;
 }
 }  // namespace
 GraphManager::~GraphManager() {
@@ -1899,7 +1929,7 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<gert::T
   }
   GE_CHECK_NOTNULL(graph_node->GetGraph());
   UpdateLocalOmgContext(graph_id);
-
+  GetThreadLocalContext().SetGraphOption(graph_node->GetOptions());
   // set graph's run flag
   graph_node->SetRunFlag(true);
   GE_MAKE_GUARD(run_flag_guard, [&graph_node] () { graph_node->SetRunFlag(false); });
@@ -2617,6 +2647,51 @@ Status GraphManager::GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) co
   }
   out = iter->second;
   return SUCCESS;
+}
+
+Status GraphManager::GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get run graph mode failed, graph_id: %u", graph_id);
+  mode = graph_node->GetRunGraphMode();
+  return SUCCESS;
+}
+
+Status GraphManager::SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "set run graph mode failed, graph_id: %u", graph_id);
+  graph_node->SetRunGraphMode(mode);
+  return SUCCESS;
+}
+
+Status GraphManager::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer) {
+  GELOGI("Start to get the compiled model. graph_id: %u.", graph_id);
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+  GetThreadLocalContext().SetGraphOption(graph_node->GetOptions());
+  if (!graph_node->GetBuildFlag()) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph is not compiled, graph_id:%u", graph_id);
+    GELOGE(PARAM_INVALID, "[Check][CompileFlag] Graph is not compiled, graph_id:%u", graph_id);
+    return PARAM_INVALID;
+  }
+  std::string options;
+  (void)GetContext().GetOption("ge.exec.variable_acc", options);
+  if (options == "True") {
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::OPTION_EXEC_VARIABLE_ACC, "True",
+        "This interface is incompatible with the configuration where 'option ge.exec.variable_acc' is set to \"True\","
+        " Please set the option to \"False\" and try again."}));
+    GELOGE(UNSUPPORTED, "This interface is incompatible with the configuration where"
+        " 'option ge.exec.variable_acc' is set to \"True\". Please set the option to \"False\" and try again.");
+    return UNSUPPORTED;
+  }
+  const auto ge_root_model = graph_node->GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model, "graph_id:%u", graph_id);
+  return SaveRootModel(ge_root_model, model_buffer);
 }
 
 Status GraphManager::GetVariable(const std::string &name, Tensor &val) const {
@@ -3465,7 +3540,7 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 
 // run graph async on session
 Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> inputs,
-    uint64_t session_id, RunAsyncCallbackV2 callback) {
+    uint64_t session_id, const RunAsyncCallbackV2 &callback) {
   GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
 
   GraphNodePtr graph_node = nullptr;
@@ -4895,6 +4970,7 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id, const 
   GE_ASSERT_SUCCESS(TranFrameOp(graph_node));
 
   UpdateLocalOmgContext(graph_id);
+  GetThreadLocalContext().SetGraphOption(graph_node->GetOptions());
   graph_node->SetRunFlag(true);
   GE_MAKE_GUARD(run_flag_guard, [&graph_node] () { graph_node->SetRunFlag(false); });
 

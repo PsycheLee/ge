@@ -7,9 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-#MESSAGE("copy partition ut run data from ${AIR_CODE_DIR}/tests/ut/ge/partition/data to ${CMAKE_CURRENT_BINARY_DIR}/")
-#file(COPY ${AIR_CODE_DIR}/tests/ut/ge/partition/data DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
-
 set(PROTO_LIST
     "${METADEF_PROTO_DIR}/om.proto"
     "${METADEF_PROTO_DIR}/ge_ir.proto"
@@ -349,6 +346,9 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/api/atc/omg.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/ops_kernel_builder_manager.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/ops_kernel_manager.cc"
+    "${AIR_CODE_DIR}/compiler/engines/custom_engine/custom_graph_optimizer.cc"
+    "${AIR_CODE_DIR}/compiler/engines/custom_engine/custom_ops_kernel_info_store.cc"
+    "${AIR_CODE_DIR}/compiler/engines/custom_engine/custom_ops_kernel_builder.cc"
     "${AIR_CODE_DIR}/compiler/opt_info/ge_opt_info.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/engine/dnnengines.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/engine/engine_manager.cc"
