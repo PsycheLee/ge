@@ -15,7 +15,7 @@
 #include "graph/ge_context.h"
 
 namespace gert {
-void RtSession::DestroyResources() {
+void RtSession::DestroyResources() const {
   // 原来是在ge_executor的unload和rt2的unload单独调用，但因为bundle场景下多个模型是共享同一份rtsession
   // 卸载单个模型不能释放rtsession粒度的资源
   // 所以提供该接口由创建管理rtsession方调用（当前主要是离线场景acl), 类比在线场景下的innersession的销毁

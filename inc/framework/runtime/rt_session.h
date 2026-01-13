@@ -58,7 +58,7 @@ class RtSession {
     external_var_size = external_var_size_;
   }
 
-  void DestroyResources();
+  void DestroyResources() const;
 
  private:
   uint64_t session_id_;
