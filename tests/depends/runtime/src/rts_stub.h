@@ -37,7 +37,7 @@ typedef enum {
 
 typedef union {
   uint8_t schemMode;
-  uint32_t localMemorySize;
+  uint32_t dynUBufSize;
   rtEngineType engineType;
   uint32_t blockDimOffset;
   uint8_t isBlockTaskPrefetch;  // 任务下发时判断是否sqe后续需要刷新标记（tiling key依赖下沉场景）0:disable 1:enable
