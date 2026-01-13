@@ -282,7 +282,7 @@ ge::graphStatus aclStub::LoadDataFromFileV2(const char *path, ge::ModelData &mod
     return GRAPH_SUCCESS;
 }
 
-void gert::RtSession::DestroyResources() {
+void gert::RtSession::DestroyResources() const {
   return;
 }
 
