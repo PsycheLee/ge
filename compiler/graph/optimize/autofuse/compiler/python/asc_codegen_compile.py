@@ -1058,7 +1058,6 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
         for name, value in [("CV_AIC_NUM", cube_block_dim), ("CV_AIV_NUM", vec_block_dim), ("CV_VEC_WSS", wss)]:
             if value >= 0:
                 tiling_info.file_content += f"\n#define {name} {value}\n"
-        tiling_info.file_content += device_tiling_data
     else:
         logger.info("CV fusion op, entering UB fusion mode.")
         tiling_info.file_content += "\n#define CV_UB_FUSION 1\n"
@@ -1068,6 +1067,7 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
             tiling_info.file_content += "\n#define CV_UB_DB 1\n"
 
     # 写入device端文件
+    tiling_info.file_content += device_tiling_data
     device_tiling_content = tiling_info.file_content
     generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
     generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
