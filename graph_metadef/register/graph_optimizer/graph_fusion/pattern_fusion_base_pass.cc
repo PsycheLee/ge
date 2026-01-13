@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 #include "mmpa/mmpa_api.h"
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "graph/utils/graph_utils.h"
 #include "register/graph_optimizer/fusion_common/fusion_statistic_recorder.h"
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"

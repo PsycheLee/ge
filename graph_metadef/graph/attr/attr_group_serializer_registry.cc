@@ -8,7 +8,7 @@
 * ===================================================================================================================*/
 
 #include "graph/attribute_group/attr_group_serializer_registry.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/ge_common/debug/ge_log.h"
 namespace ge {
 
 AttrGroupSerializerRegistry &AttrGroupSerializerRegistry::GetInstance() {

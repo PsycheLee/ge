@@ -19,7 +19,9 @@
 
 #include "base/err_msg.h"
 #include "dlog_pub.h"
-#include "common/ge_common/error_codes_define.h"
+#include "common/ge_common/string_util.h"
+#include "ge_common/ge_api_error_codes.h"
+#include "common/ge_common/ge_inner_error_codes.h"
 
 #ifdef __GNUC__
 #include <unistd.h>
