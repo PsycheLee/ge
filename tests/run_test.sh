@@ -565,7 +565,7 @@ main() {
       if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_PYTHON" = "Xon" ] && [ "X$ENABLE_PARSER" = "Xon" ] && [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -t -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -T -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
         bash scripts/build_fwk.sh -L -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
@@ -610,9 +610,11 @@ main() {
         bash scripts/build.sh -u -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -k -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_AICPU" = "Xon"  ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -a -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
@@ -635,9 +637,11 @@ main() {
         bash scripts/build.sh -s -n -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_DVPP" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -k -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_AICPU" = "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -a -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_FFTS" = "Xon" ]; then

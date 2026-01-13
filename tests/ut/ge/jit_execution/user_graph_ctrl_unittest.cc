@@ -60,13 +60,14 @@ TEST_F(UserGraphControlUT, AddGraphInstance_Success) {
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }
 
-TEST_F(UserGraphControlUT, GetSetCompiledFlag_Failed) {
+TEST_F(UserGraphControlUT, GetSetCompiledFlag_Success) {
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
   EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
+  graph_manager.AddGraph(user_graph_id, *graph.get(), {}, OmgContext());
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   CompileContext compile_context(graph_manager);
 
@@ -74,10 +75,9 @@ TEST_F(UserGraphControlUT, GetSetCompiledFlag_Failed) {
   EXPECT_NE(ctrl, nullptr);
   EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
 
-  bool flag = false;
-  EXPECT_EQ(ctrl->GetCompiledFlag(user_graph_id, flag), SUCCESS);
-  EXPECT_FALSE(flag);
-  EXPECT_EQ(ctrl->SetCompiledFlag(user_graph_id, true), SUCCESS);
+  EXPECT_FALSE(ctrl->GetCompiledFlag());
+  ctrl->SetCompiledFlag(true);
+  EXPECT_TRUE(ctrl->GetCompiledFlag());
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
 }

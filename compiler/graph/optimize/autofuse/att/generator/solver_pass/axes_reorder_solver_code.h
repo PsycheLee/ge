@@ -192,9 +192,6 @@ private:
   inline std::pair<int64_t, int64_t> BinaryFindLowerBoundSatisfiedCoreNum(TilingVariable *var, uint32_t idx,
                                                                           int64_t lower_bound);
   bool TuneNotailVar(TilingVariable *var);
-  bool SatisfyCons(ConstraintType cons_type);
-  bool SatisfyCons(TilingVariable *var, ConstraintType cons_type, double ratio = 1.0);
-  bool SatisfyMCCons();
   bool InitLocalBufferVars();
   bool InitMulticoreVars();
   bool GetMinMulticoreVars();
@@ -204,12 +201,14 @@ private:
   bool BinaryLocalBufTiling();
   void ApplyPromptAlign(TilingVariable *var);
   bool LocalBufTiling(const bool is_tuning, const bool block_loop_auto_tune);
-  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item,
-                                           std::vector<std::vector<uint32_t>> &ans, int64_t step_max = 16);
+protected:
+  bool SatisfyCons(ConstraintType cons_type);
+  bool SatisfyCons(TilingVariable *var, ConstraintType cons_type, double ratio = 1.0);
+  bool SatisfyMCCons();
 )";
 }
 
-inline std::string GenAxesReorderSolver(int64_t pgo_step_max) {
+inline std::string GenAxesReorderSolver() {
   std::string codes;
   codes += "class AxesReorderSolver {\n";
   codes += "public:\n";
@@ -217,8 +216,6 @@ inline std::string GenAxesReorderSolver(int64_t pgo_step_max) {
   codes += GenDestructor();
   std::string function_define = R"(
   bool Run(const bool is_trade_off, const bool block_loop_auto_tune, const bool enable_auto_tune);
-  bool PgoSolverGenerateAllTilingData();
-  std::vector<std::vector<uint32_t>> GetTilingDataList() {return availiable_tiling_data_list_;}
 protected:
   virtual bool CalUsedCoreNum(double &used_core_num) = 0;
   virtual bool CalRealUsedCoreNum(int64_t &used_core_num) = 0;
@@ -226,10 +223,8 @@ protected:
   virtual bool SatisfyThresholdUBSize() = 0;
   virtual bool SatisfyUBSizeCacheLine(uint32_t idx) = 0;
   AxesReorderSolverInput input_;
-  std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;
 )";
   codes += function_define;
-  codes += "int64_t pgo_step_max_{" + std::to_string(pgo_step_max) + "};";
   codes += GenAxesReorderSolverPrivateFuncDefine();
   codes += "};\n\n";
   return codes;
@@ -715,7 +710,7 @@ bool AxesReorderSolver::LocalBufTiling(const bool is_tuning, const bool block_lo
 }
 
 inline std::string GenPgoSolverGenerateAllTilingDataHead() {
-  std::string codes = R"(bool AxesReorderSolver::PgoSolverGenerateAllTilingData() {
+  std::string codes = R"(bool AxesReorderPgoSolver::PgoSolverGenerateAllTilingData() {
   uint32_t index = 0;
   std::vector<uint32_t> ans_item(input_.tiling_vars_size);
   std::vector<std::vector<uint32_t>> ans;
@@ -736,7 +731,7 @@ inline std::string GenPgoSolverGenerateAllTilingDataHead() {
 }
 
 inline std::string GenPgoSolverGenerateAllTilingDataBody() {
-  std::string codes = R"(void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans, int64_t step_max) {
+  std::string codes = R"(void AxesReorderPgoSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans, int64_t step_max) {
   if (index >= input_.tiling_vars_size) {
     if (!SatisfyMCCons()) {
       return;
@@ -1268,7 +1263,7 @@ bool AxesReorderSolver::Run(const bool is_trade_off, const bool is_block_loop_au
   return codes;
 }
 
-inline std::string GetAxesSolverSolverHead(int64_t pgo_step_max) {
+inline std::string GetAxesSolverSolverHead() {
   std::string general_solver;
   general_solver += GenConstraintType();
   general_solver += GenStructDef();
@@ -1276,8 +1271,25 @@ inline std::string GetAxesSolverSolverHead(int64_t pgo_step_max) {
   general_solver += GenConstraint();
   general_solver += GenTilingVariable();
   general_solver += GenAxesReorderSolverInput();
-  general_solver += GenAxesReorderSolver(pgo_step_max);
+  general_solver += GenAxesReorderSolver();
   return general_solver;
+}
+
+inline std::string GetAxesSolverPgoSolverHead(int64_t pgo_step_max) {
+  std::string codes;
+  codes += "class AxesReorderPgoSolver : public AxesReorderSolver {\n";
+  codes += "public:\n";
+  codes += "  explicit AxesReorderPgoSolver(const AxesReorderSolverInput &input) : AxesReorderSolver(input) {}\n";
+  codes += "  ~AxesReorderPgoSolver() = default;\n";
+  codes += "  bool PgoSolverGenerateAllTilingData();\n";
+  codes += "  std::vector<std::vector<uint32_t>> GetTilingDataList() { return availiable_tiling_data_list_; }\n";
+  codes += "private:\n";
+  codes += "  std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;\n";
+  codes += "  int64_t pgo_step_max_{" + std::to_string(pgo_step_max) + "};\n";
+  codes += "  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item,\n";
+  codes += "                                           std::vector<std::vector<uint32_t>> &ans, int64_t step_max = 16);\n";
+  codes += "};\n";
+  return codes;
 }
 
 inline std::string GenIsSatisfyCons() {
@@ -1430,7 +1442,6 @@ inline std::string GetAxesSolverSolverFunc() {
   general_solver += GenNaiveLocalBufTiling();
   general_solver += GenBinaryLocalBufTiling();
   general_solver += GenLocalBufTiling();
-  general_solver += GenPgoSolverGenerateAllTilingData();
   general_solver += GenGetTiling();
   general_solver += GenGetMaxBlockDimTiling();
   general_solver += GenFindNextUpperBlockDim();
@@ -1445,6 +1456,14 @@ inline std::string GetAxesSolverSolverFunc() {
   return general_solver;
 }
 
+inline std::string GetAxesSolverPgoSolverFunc() {
+  std::string pgo_solver;
+  pgo_solver += GenPgoSolverGenerateAllTilingData();
+  return pgo_solver;
+}
+
+inline const std::string AXES_SOLVER_CODE_HEAD = GetAxesSolverSolverHead();
 inline const std::string AXES_SOLVER_CODE_FUNC = GetAxesSolverSolverFunc();
+inline const std::string AXES_SOLVER_PGO_CODE_FUNC = GetAxesSolverPgoSolverFunc();
 }
 #endif

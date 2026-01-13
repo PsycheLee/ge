@@ -2267,4 +2267,33 @@ REGISTER_LOWERING(Axpy) {
   loop::Store(node->GetOutDataAnchor(0), loop::Axpy(x1, x2, alpha));
   return GRAPH_SUCCESS;
 }
+
+REGISTER_LOWERING(Log1p) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  GE_WARN_ASSERT((dtype == DT_FLOAT) || (dtype == DT_FLOAT16),
+                 "Skip lowering node %s, as: dtype only support FLOAT16 and FLOAT.", node->GetNamePtr());
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
+                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  auto one = ScalarBroadcast2Size("1.0", dtype, dims.size());
+  auto neg_one = ScalarBroadcast2Size("-1.0", dtype, dims.size());
+  auto inf = ScalarBroadcast2Size("inf", dtype, dims.size());
+  auto input_add_one = loop::Add(x, one);
+  auto input_mid = loop::Add(input_add_one, neg_one);
+  input_mid = loop::Div(x, input_mid);
+  auto output = loop::Ln(input_add_one);
+  output = loop::Mul(output, input_mid);
+  output = loop::Where(loop::Ne(input_add_one, one), output, x);
+  output = loop::Where(loop::Ne(input_add_one, inf), output, input_mid);
+  loop::Store(node->GetOutDataAnchor(0), output);
+  return GRAPH_SUCCESS;
+}
 }

@@ -7,7 +7,7 @@
 ## 实现步骤
 
 1. 实现`src`目录下`[your_op].cpp`
-    1. 实现继承类 `class MyCustomOp : public BaseCustomOp`
+    1. 实现继承类 `class MyCustomOp : public EagerExecuteOp`
     2. 注册宏 `REG_AUTO_MAPPING_OP(OP_CLASS)` 注意: OP_CLASS为类名, 命名空间需注意, 因为宏注册时直接将OP_CLASS作为字符串传入作为Key值.
        
 2. 执行`bash run.sh`
@@ -17,7 +17,7 @@
    export ASCEND_CUSTOM_OPP_PATH=${CUSTOM_INSTALL_PATH}:$ASCEND_CUSTOM_OPP_PATH
     ```
 ## 生成产物
-- npu_supported_ops.json - 用于TensorflowAscend加载自定义算子支持
+- npu_supported_ops.json - 用于TensorflowAdapter加载自定义算子支持
   `${CUSTOM_INSTALL_PATH}/framework/tensorflow/npu_supported_ops.json`
 - libcust_opapi.so - 用于GE注册自定义算子
   `${CUSTOM_INSTALL_PATH}/libcust_opapi.so`

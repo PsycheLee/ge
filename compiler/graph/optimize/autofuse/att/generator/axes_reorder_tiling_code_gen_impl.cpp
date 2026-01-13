@@ -21,10 +21,16 @@
 
 namespace att {
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
-  std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead(config_.pgo_step_max);
+  std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead();
   tiling_head_.AddLine(basic_solvers_head);
   std::string basic_solvers_func = SolverPassManager::GenAxesReorderBaseClassesFunc();
   tiling_func_.AddLine(basic_solvers_func);
+  if (config_.enable_autofuse_pgo) {
+    std::string pgo_solver_head = SolverPassManager::GenAxesReorderPgoClassesHead(config_.pgo_step_max);
+    tiling_head_.AddLine(pgo_solver_head);
+    std::string pgo_solver_func = SolverPassManager::GenAxesReorderPgoClassesFunc();
+    tiling_func_.AddLine(pgo_solver_func);
+  }
   return ge::SUCCESS;
 }
 

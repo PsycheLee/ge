@@ -275,6 +275,7 @@ TEST_F(UTestAscirPerfV1, TestGetUb2ubApiPerf) {
 TEST_F(UTestAscirPerfV1, TestDefaultGetPerf) {
   std::vector<TensorShapeInfo> input_shapes;
   std::vector<TensorShapeInfo> output_shapes;
+  NodeInfo node;
   PerfOutputInfo res;
-  EXPECT_EQ(DefaultGetPerf(input_shapes, output_shapes, nullptr, res), ge::SUCCESS);
+  EXPECT_EQ(DefaultGetPerf(input_shapes, output_shapes, node, res), ge::SUCCESS);
 }

@@ -6,9 +6,10 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-
+#include <cmath>
 #include "graph/custom_op.h"
 #include "acl/acl_rt.h"
+
 using namespace ge;
 /*
 AddCustom:用户的自定义 Triton 算子的实现类，重点实现 Execute 函数
@@ -51,23 +52,26 @@ class AddCustom : public EagerExecuteOp {
     const gert::Tensor *input_y = ctx->GetInputTensor(1);
 
     // 申请输出内存
-    StorageShape &output_shape = input_x->GetShape();
+    const gert::StorageShape &output_shape = input_x->GetShape();
     size_t tensor_size = input_x->GetSize();
     DataType data_type = input_x->GetDataType();
-    const StorageFormat &format = input_x->GetFormat();
+    const gert::StorageFormat &format = input_x->GetFormat();
     gert::Tensor *output_z =
         ctx->MallocOutputTensor(0, output_shape, format, data_type, tensor_size);
     void *z_addr = output_z->GetAddr();
 
     // 获取需处理的元素个数和 grid
     int64_t n_elements = input_x->GetShapeSize();
-    int32_t grid_x = 16;
+    // 核函数实现中指定的一次性处理的数据块大小
+    const int32_t BLOCK_SIZE_VALUE = 1024;
+    // 向量加法按照1维网格的方式分块处理，因此需要计算grid_x的值，grid_y/grid_z默认为1
+    int32_t grid_x = std::ceil(static_cast<double>(n_elements) / (BLOCK_SIZE_VALUE));
     int32_t grid_y = 1;
     int32_t grid_z = 1;
     int32_t block_num = grid_x * grid_y * grid_z;
 
     // 拼装 args
-    // args 的前3个参数和后3个参数是固定的，中间的是用户自定义的，要求是和kernel函数的签名以及类型严格一致
+    // args 的前3个参数和后3个参数是固定的，中间的是用户自定义的，要求是和核函数的签名里的变量顺序以及类型严格一致
     struct __attribute__((packed)) {
       void *ffts_addr __attribute__((aligned(8)));
       void *sync_block_lock __attribute__((aligned(8)));

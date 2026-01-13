@@ -817,7 +817,6 @@ Status InnerSession::CompileGraph(uint32_t graph_id) {
     GE_ASSERT_NOTNULL(user_graphs_manager_);
     const auto ret = user_graphs_manager_->CompileGraph(graph_id, session_id_);
     GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
-    user_graphs_manager_->SetCompiledFlag(graph_id, true);
   }
   GELOGI("[InnerSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
   return SUCCESS;

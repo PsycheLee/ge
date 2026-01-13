@@ -588,7 +588,8 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo>
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Build graph failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Incompatible with API CompileGraph, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "Build graph failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
   GELOGT(TRACE_INIT, "start to build graph, session_id: %lu, graph_id: %u, input size %zu",
          sessionId_, graph_id, inputs.size());
 
@@ -611,7 +612,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
-  GE_ASSERT_SUCCESS(check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_ASSERT_SUCCESS(check_ret, "Load graph failed, graph needs to be compiled first, graph_id=%u", graph_id);
 
   const auto ret = inner_session->LoadGraph(graph_id, options, stream);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u",
@@ -634,7 +635,8 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inp
   auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Build graph failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Check compiled flag failed, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "Build graph failed, check compiled flag failed, graph_id=%u", graph_id);
 
   const auto ret = inner_session->BuildGraph(graph_id, inputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Build graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
@@ -878,6 +880,7 @@ Status Session::CompileGraph(uint32_t graph_id) {
       "[Compile][Graph]Compile graph failed, set compiled flag failed, session_id:%lu, graph_id:%u",
       sessionId_, graph_id);
   GELOGT(TRACE_STOP, "Compile graph success, graph_id: %u.", graph_id);
+  GELOGI("Compile graph success, graph_id: %u.", graph_id);
   return SUCCESS;
 }
 
@@ -887,7 +890,7 @@ CompiledGraphSummaryPtr Session::GetCompiledGraphSummary(uint32_t graph_id) {
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][User Graph]Failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
-  GE_ASSERT_SUCCESS(check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_ASSERT_SUCCESS(check_ret, "[Get][Summary]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
   auto ret = inner_session->GetCompiledGraphSummary(graph_id, summary);
   GE_ASSERT_SUCCESS(ret, "[Get][Summary]Failed, error code:%u, session_id:%lu, graph_id:%u", ret, sessionId_, graph_id);
   return summary;
@@ -906,7 +909,8 @@ Status Session::SetGraphConstMemoryBase(uint32_t graph_id, const void *const mem
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "[Set][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
 
   const auto ret = inner_session->SetGraphConstMemoryBase(graph_id, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Set][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
@@ -926,7 +930,8 @@ Status Session::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *cons
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "[Update][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
 
   const auto ret = inner_session->UpdateGraphFeatureMemoryBase(graph_id, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Update][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
@@ -951,7 +956,8 @@ Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, Memory
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "[Set][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
 
   const auto ret = inner_session->SetGraphFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Set][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, type:%d,"
@@ -971,7 +977,8 @@ Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret, "Graph needs to be compiled first, graph_id=%u", graph_id);
+  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+    "[Update][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
 
   const auto ret = inner_session->UpdateGraphRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_ASSERT_SUCCESS(ret, "[Update][Memory]Failed, error code:%u, session_id:%lu, graph_id:%u, memory:%p, size:%zu",

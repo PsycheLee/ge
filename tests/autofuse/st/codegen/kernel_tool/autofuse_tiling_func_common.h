@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <sstream>
 #include <cmath>
+#include <vector>
 #include "autofuse_tiling_data.h"
 #ifndef __CCE_KT_TEST__
 #include "exe_graph/runtime/infer_shape_context.h"
@@ -12,27 +13,6 @@
 #include "platform_ascendc.h"
 #endif
 
-#include <cfloat>
-#include <vector>
-
-typedef long int (*ProfilingCallback)(void* input0, void* input1, void* output0, void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
-typedef long int (*ProfilingBatchCallback)(void* input0, void* input1, void* output0, void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
-class PgoConfig {
-public:
-  static PgoConfig& Instance() {
-    static PgoConfig instance;
-    return instance;
-  }
-  ProfilingCallback single_callback;
-  ProfilingBatchCallback batch_callback;
-  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
-  bool need_change_solver_run = false;
-private:
-  PgoConfig() = default;
-  ~PgoConfig() = default;
-  PgoConfig(const PgoConfig &) = delete;
-  PgoConfig &operator=(const PgoConfig &) = delete;
-};
 
 #include <cfloat>
 
