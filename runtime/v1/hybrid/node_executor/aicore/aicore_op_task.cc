@@ -625,7 +625,7 @@ Status AiCoreOpTask::UpdateArgs(TaskContext &task_context) {
 
 Status AiCoreOpTask::LaunchKernel(const rtStream_t stream) {
   rtTaskCfgInfo_t cfg = {};
-  cfg.localMemorySize = local_memory_size_;
+  cfg.dynUBufSize = local_memory_size_;
 
   if (handle_ != nullptr) {
     GELOGD("AiCoreOpTask rtKernelLaunchWithHandleV2(tiling key = %lu, block dim = %u, local memory size = %u).",

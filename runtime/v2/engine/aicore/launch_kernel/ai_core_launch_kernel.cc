@@ -208,7 +208,7 @@ std::vector<std::string> PrintLaunchArgs(const KernelContext *context) {
   ss << "Launch function arguments: "
      << "Handle " << std::hex << handle << ", block dim " << *block_dim << ", args " << args->GetBase() << ", stream "
      << stream << ", schedule mode: " << std::to_string(cfg->schemMode) << ", local mem size: "
-     << std::to_string(cfg->localMemorySize);
+     << std::to_string(cfg->dynUBufSize);
   msgs.emplace_back(ss.str());
   msgs.emplace_back(PrintStreamIdAndTaskId(context));
   msgs.emplace_back(PrintArgsGeneralInfo(args));
@@ -630,7 +630,7 @@ ge::graphStatus AiCoreLaunchKernelWithHandle(KernelContext *context) {
   auto local_mem_size = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kLocalMemSize));
   FE_ASSERT_NOTNULL(args);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
-  cfg->localMemorySize = local_mem_size;
+  cfg->dynUBufSize = local_mem_size;
   int32_t addr_start = static_cast<int32_t>(WithHandle::kIoAddrs);
   FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
   auto ret = rtKernelLaunchWithHandleV2(handle, dev_fun, *block_dim, args->GetBase(), nullptr, stream, cfg);
@@ -659,7 +659,7 @@ ge::graphStatus AiCoreLaunchMixKernelWithHandle(KernelContext *context) {
   auto schedule_mode = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kScheduleMode));
   auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   auto local_mem_size = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kLocalMemSize));
-  cfg->localMemorySize = local_mem_size;
+  cfg->dynUBufSize = local_mem_size;
   FE_ASSERT_NOTNULL(args);
   cfg->schemMode = static_cast<uint8_t>(schedule_mode & k2BitsMask);
   int32_t addr_start = static_cast<int32_t>(WithHandle::kIoAddrs);
@@ -699,7 +699,7 @@ ge::graphStatus AiCoreLaunchKernelWithFlag(KernelContext *context) {
   auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   auto local_mem_size = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kLocalMemSize));
-  cfg->localMemorySize = local_mem_size;
+  cfg->dynUBufSize = local_mem_size;
   int32_t addr_start = static_cast<int32_t>(WithArgs::kIoAddrs);
   FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
   FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
@@ -721,7 +721,7 @@ ge::graphStatus AiCoreLaunchMixKernelWithFlag(KernelContext *context) {
   auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   auto local_mem_size = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kLocalMemSize));
-  cfg->localMemorySize = local_mem_size;
+  cfg->dynUBufSize = local_mem_size;
   int32_t addr_start = static_cast<int32_t>(WithArgs::kIoAddrs);
   FE_RETURN_IF_ERROR(UpdateArgs(context, addr_start, *args));
   auto ret = ProcMixVectorCoreTask(context, {false, handle, 0U, *block_dim, args->GetBase(), nullptr,
@@ -780,7 +780,7 @@ ge::graphStatus AtomicAiCoreLaunchKernelWithFlag(KernelContext *context) {
   auto args = context->MutableInputPointer<RtKernelLaunchArgsEx>(static_cast<size_t>(InputCommon::kRtArg));
   FE_ASSERT_NOTNULL(args);
   auto local_mem_size = context->GetInputValue<uint32_t>(static_cast<uint32_t>(InputCommon::kLocalMemSize));
-  cfg->localMemorySize = local_mem_size;
+  cfg->dynUBufSize = local_mem_size;
   FE_RETURN_IF_ERROR(UpdateAtomicArgs(context, static_cast<int32_t>(WithAtomic::kIoAddrs), static_cast<int32_t>(WithAtomic::kWorkspaceIndex), *args));
   FE_CHK_RT_RET(rtKernelLaunchWithFlagV2(handle, *block_dim, args->GetBase(), nullptr, stream, 0U, cfg));
   return ge::GRAPH_SUCCESS;
