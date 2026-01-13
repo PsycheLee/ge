@@ -140,13 +140,9 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_utils.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
-        DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
@@ -280,12 +276,8 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_external_weight_desc.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
-        DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_mdl.h
                   ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_base_mdl.h

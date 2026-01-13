@@ -13,12 +13,8 @@
     </dir_info>
     <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/ge" install_path="$(TARGET_ENV)/include/ge" install_type="devel" install_mod="440" feature="comm">
         <file value="ge_api_error_codes.h"/>
-        <file value="ge_error_codes.h"/>
         <file value="ge_api_types.h"/>
         <file value="ge_external_weight_desc.h"/>
-    </file_info>
-    <file_info value="include" copy_type="source" src_path="include/external/ge" dst_path="include/acl/error_codes" install_path="$(TARGET_ENV)/include/acl/error_codes" install_type="devel" install_mod="440" feature="comm">
-        <file value="ge_error_codes.h" pkg_feature=";nano;nano_liteos"/>
     </file_info>
     <file_info value="include" copy_type="source" src_path="include/external/acl" dst_path="include/acl" install_path="$(TARGET_ENV)/include/acl" install_type="devel" install_mod="440" feature="comm">
         <file value="acl_mdl.h"/>
