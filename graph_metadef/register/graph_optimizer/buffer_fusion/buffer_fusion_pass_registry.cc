@@ -13,7 +13,7 @@
 #include <mutex>
 #include <utility>
 #include <vector>
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 
 namespace fe {
 class BufferFusionPassRegistry::BufferFusionPassRegistryImpl {

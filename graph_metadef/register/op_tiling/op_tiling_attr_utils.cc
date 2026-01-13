@@ -10,7 +10,7 @@
 #include "register/op_tiling_attr_utils.h"
 #include <vector>
 #include <functional>
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "op_tiling/op_tiling_utils.h"
 #include "common/util/tiling_utils.h"
 

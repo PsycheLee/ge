@@ -32,10 +32,8 @@ copy_dir_files() {
   if [ -d ${src_dir} ]; then
     if [ -d ${dst_dir} ]; then
       mv ${dst_dir}/CMakeLists.txt ${dst_dir}/CMakeLists.txt_bak
-      mv ${dst_dir}/graph/debug/ge_util.h ${dst_dir}/graph/debug/ge_util.h_bak
       cp -rf ${src_dir}/* ${dst_dir}
       mv ${dst_dir}/CMakeLists.txt_bak ${dst_dir}/CMakeLists.txt
-      mv ${dst_dir}/graph/debug/ge_util.h_bak ${dst_dir}/graph/debug/ge_util.h
     fi
   fi
 }
