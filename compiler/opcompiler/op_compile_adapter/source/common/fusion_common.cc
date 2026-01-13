@@ -110,6 +110,39 @@ bool SetContextItem(PyObject *pyContextDict, const std::string &optKey, const st
     return true;
 }
 
+void GenerateExtraInfoForFusionOpContext(const std::vector<ge::Node *> &oriNodes, PyObject *pyContextDict) {
+    std::string maxCustAicNum = "-1";
+    std::string maxCustAivNum = "-1";
+    for (const auto &node : oriNodes) {
+        const auto opDescPtr = node->GetOpDesc();
+        std::string custAicNum;
+        ge::AttrUtils::GetStr(opDescPtr, kAicCntKeyOp, custAicNum);
+        if (custAicNum != "" && std::stoi(custAicNum) >= 0  && std::stoi(custAicNum) > std::stoi(maxCustAicNum)) {
+            maxCustAicNum = custAicNum;
+        }
+        std::string custAivNum;
+        ge::AttrUtils::GetStr(opDescPtr, kAivCntKeyOp, custAivNum);
+        if (custAivNum != "" && std::stoi(custAivNum) >= 0 && std::stoi(custAivNum) > std::stoi(maxCustAivNum)) {
+            maxCustAivNum = custAivNum;
+        }
+    }
+
+    if (maxCustAicNum == "-1" && maxCustAivNum == "-1") {
+        TE_INFOLOG("Both custAicNum and custAivNum attr are empty, skipping set pyContextDict");
+        return;
+    }
+
+    TE_INFOLOG("maxCustAicNum is [%s], maxCustAivNum is [%s]", maxCustAicNum.c_str(), maxCustAivNum.c_str());
+
+    TE_FUSION_CHECK(!SetContextItem(pyContextDict, kAicCntKeyOp, maxCustAicNum), {
+        TE_ERRLOG("Failed to set context value [%s].", kAicCntKeyOp);
+    });
+
+    TE_FUSION_CHECK(!SetContextItem(pyContextDict, kAivCntKeyOp, maxCustAivNum), {
+        TE_ERRLOG("Failed to set context value [%s].", kAivCntKeyOp);
+    });
+}
+
 void GenerateExtraInfoForContext(const TbeOpInfo &opInfo, const ge::OpDescPtr &opDescPtr, PyObject *pyContextDict)
 {
     std::string custAicNum;
