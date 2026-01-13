@@ -641,6 +641,9 @@ Status KernelTaskInfo::Distribute() {
          op_desc_->GetName().c_str(), task_id_, stub_func_, block_dim_, stream_id_, stream_, dump_flag_);
   if (!domi::GetContext().is_online_model) {
     op_desc_.reset(); // Release OpDesc after Distribute.
+    operator_.reset();
+    super_kernel_op_desc_.reset();
+    sk_sub_operator_.reset();
   }
   return SUCCESS;
 }
