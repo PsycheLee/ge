@@ -11,7 +11,7 @@
 
 #include <cmath>
 
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/debug/ge_attr_define.h"

@@ -9,7 +9,7 @@
 
 #include "tiling_cache.h"
 
-#include "framework/common/debug/ge_log.h"
+#include "graph/debug/ge_log.h"
 #include "graph/utils/hash_utils.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
 #include "mmpa/mmpa_api.h"
