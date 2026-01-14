@@ -476,7 +476,7 @@ std::string AxesReorderSolverGen::GenGetObjStaticInputParam(bool no_type) {
   if (no_type) {
     type_prefix = "";
   }
-  for (const auto &arg : input_args_) {
+  for (const auto& arg : input_args_) {
     std::string arg_str = Str(arg);
     if (arg_str == "block_dim") {
       continue;
@@ -484,11 +484,11 @@ std::string AxesReorderSolverGen::GenGetObjStaticInputParam(bool no_type) {
     std::string param = type_prefix + arg_str;
     param_set.insert(param);
   }
-  for (const auto &arg : mc_args_) {
+  for (const auto& arg : mc_args_) {
     std::string param = type_prefix + Str(arg);
     param_set.insert(param);
   }
-  for (const auto &var : local_buffer_tiling_vars_) {
+  for (const auto& var : local_buffer_tiling_vars_) {
     std::string param = type_prefix + Str(var);
     param_set.insert(param);
   }
@@ -502,15 +502,13 @@ std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
   std::string codes;
   std::string pipe_obj;
   std::vector<Expr> funcs;
-  codes += "double AxesReorderSolver" + tiling_case_id_ + "::GetPerfStatic(const PipeType &pipe_type, " +
-           GenGetObjStaticInputParam() + ") {\n";
+  codes += "double AxesReorderSolver" + tiling_case_id_ + "::GetPerfStatic(const PipeType &pipe_type, " + GenGetObjStaticInputParam() + ") {\n";
   for (const auto &pair : pipe_2_obj_map_) {
     auto iter = kPipetypeNameMap.find(pair.first);
     if (iter != kPipetypeNameMap.end()) {
       funcs.emplace_back(pair.second);
       expression = CreateExpr(iter->second.c_str());
-      pipe_obj +=
-          "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
+      pipe_obj += "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
       pipe_obj += "  if (pipe_type == PipeType::" + Str(expression) + ") {\n    return " + Str(expression) + ";\n  }\n";
     }

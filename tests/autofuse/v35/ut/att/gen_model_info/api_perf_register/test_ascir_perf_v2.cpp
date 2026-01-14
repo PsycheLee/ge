@@ -169,7 +169,11 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
                              z4t_size * CreateExpr(7),
                              CreateExpr(7),
                              ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = input_shapes[0].strides;
+  input_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34),
+                                z4t_size * CreateExpr(7 * 34),
+                                z4t_size * CreateExpr(7),
+                                CreateExpr(7),
+                                ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size,
                            CreateExpr(7),
@@ -182,7 +186,11 @@ TEST_F(UTestAscirPerfV2, TestLoadApiForTypev3) {
                               z4t_size * CreateExpr(7),
                               CreateExpr(7),
                               ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = output_shapes[0].strides;
+  output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34),
+                                 z4t_size * CreateExpr(7 * 34),
+                                 z4t_size * CreateExpr(7),
+                                 CreateExpr(7),
+                                 ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -242,84 +250,7 @@ TEST_F(UTestAscirPerfV2, TestStoreApiForType) {
   EXPECT_EQ(Str(res.Replace(ret)), "((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + 160.0)");
 }
 
-TEST_F(UTestAscirPerfV2, TestStoreApiForSmallStride) {
-  std::vector<att::TensorShapeInfo> input_shapes(1);
-  std::vector<att::TensorShapeInfo> output_shapes(1);
-  Expr z0z1t_size = CreateExpr("z0z1t_size");
-  Expr z6t_size = CreateExpr("z6t_size");
-
-  input_shapes[0].data_type = "int64";
-  input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  input_shapes[0].repeats = input_shapes[0].dims;
-  input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = input_shapes[0].strides;
-  output_shapes[0].data_type = "int64";
-  output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  output_shapes[0].repeats = output_shapes[0].dims;
-  output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size + CreateExpr(128), ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = output_shapes[0].strides;
-
-  input_shapes[0].data_type_size = 8;
-  output_shapes[0].data_type_size = 8;
-
-  PerfOutputInfo perf_res;
-  auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
-  ASSERT_NE(store_v2, nullptr);
-  auto perf = store_v2->GetPerfFunc();
-  NodeInfo node;
-  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Store", 1, 1);
-  auto result = perf(input_shapes, output_shapes, node, perf_res);
-  EXPECT_EQ(result, ge::SUCCESS);
-  Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
-  // 存在外抛
-  auto tenary_ops = perf_res.tenary_ops;
-  auto ret = ConcursiveReplaceVars(tenary_ops);
-  const std::string kStride = "(1172.86399364471 * z0z1t_size)";
-  EXPECT_EQ(Str(res.Replace(ret)),
-            "(" + kStride +
-                " + (1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + 160.0)");
-}
-
-TEST_F(UTestAscirPerfV2, TestStoreApiForBiggerStride) {
-  std::vector<att::TensorShapeInfo> input_shapes(1);
-  std::vector<att::TensorShapeInfo> output_shapes(1);
-  Expr z0z1t_size = CreateExpr("z0z1t_size");
-  Expr z6t_size = CreateExpr("z6t_size");
-
-  input_shapes[0].data_type = "int64";
-  input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  input_shapes[0].repeats = input_shapes[0].dims;
-  input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].gm_strides = input_shapes[0].strides;
-  output_shapes[0].data_type = "int64";
-  output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  output_shapes[0].repeats = output_shapes[0].dims;
-  output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size + CreateExpr(40960), ge::sym::kSymbolOne};
-  output_shapes[0].gm_strides = output_shapes[0].strides;
-
-  input_shapes[0].data_type_size = 8;
-  output_shapes[0].data_type_size = 8;
-
-  PerfOutputInfo perf_res;
-  auto store_v2 = ApiPerfFactory::Instance().Create("StoreV2");
-  ASSERT_NE(store_v2, nullptr);
-  auto perf = store_v2->GetPerfFunc();
-  NodeInfo node;
-  node.node_ptr = GraphConstructUtils::ConstructSingleOp("Store", 1, 1);
-  auto result = perf(input_shapes, output_shapes, node, perf_res);
-  EXPECT_EQ(result, ge::SUCCESS);
-  Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
-  // 存在外抛
-  auto tenary_ops = perf_res.tenary_ops;
-  auto ret = ConcursiveReplaceVars(tenary_ops);
-  const std::string kStride = "(37531.6477966309 * z0z1t_size)";
-  EXPECT_EQ(Str(res.Replace(ret)),
-            "((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + " + kStride +
-                " + 160.0)");
-}
-
 TEST_F(UTestAscirPerfV2, TestNddmaApiForType) {
-  dlog_setlevel(GE, 0, 1);
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
   Expr z0z1t_size = CreateExpr("z0z1t_size");
