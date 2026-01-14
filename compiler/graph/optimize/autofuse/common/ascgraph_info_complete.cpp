@@ -182,7 +182,8 @@ void AscGraphInfoComplete::AppendOriginalSizeVar(const ge::AscGraph &graph, Size
   }
   auto all_nodes = graph.GetAllNodes();
   for (const auto &node : all_nodes) {
-    if (!ge::ops::IsOps<Store>(node) && !ge::ops::IsOps<Load>(node) && !ge::ops::IsOps<Gather>(node)) {
+    if (!ge::ops::IsOps<Nddma>(node) && !ge::ops::IsOps<Store>(node) && !ge::ops::IsOps<Load>(node) &&
+        !ge::ops::IsOps<Gather>(node)) {
       continue;
     }
 
