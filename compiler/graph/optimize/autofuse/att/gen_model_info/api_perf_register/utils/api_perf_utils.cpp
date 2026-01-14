@@ -77,25 +77,13 @@ ge::Status LoadStoreStrideFunc(const std::map<std::string, float> &param_map, co
 ge::Status LoadStoreStrideV2Func(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
                                  const Expr &stride, Expr &res) {
   GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
-  const auto k_iter = param_map.find("k");
-  const auto u_iter = param_map.find("u");
-  GE_ASSERT_TRUE(k_iter != param_map.end(), "Param k not found in param_map.");
-  GE_ASSERT_TRUE(u_iter != param_map.end(), "Param u not found in param_map.");
-  Expr k = CreateExpr(k_iter->second);
-  Expr upper_val = CreateExpr(u_iter->second);
+  GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
+  Expr k = CreateExpr(param_map.at("k"));
   Expr block_count = accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; });
   Expr op1 = ge::sym::Mul(k, block_count);
-  const auto is_over_upper_bound = ge::sym::Gt(stride, upper_val);
-  bool is_over_upper_bound_val = false;
-  Expr stride_used = stride;
-  // 当前静态shape下，stride大于upper_val时，使用upper_val，动态shape下，不额外增加计算
-  if (is_over_upper_bound.IsConstExpr()) {
-    is_over_upper_bound.GetConstValue(is_over_upper_bound_val);
-    stride_used = is_over_upper_bound_val ? upper_val : stride;
-  }
-  res = ge::sym::Mul(op1, stride_used);
-  GELOGD("stride[%s], k[%s], block_count[%s], perf_res[%s], stride_used[%s]", Str(stride).c_str(), Str(k).c_str(),
-         Str(block_count).c_str(), Str(res).c_str(), Str(stride_used).c_str());
+  res = ge::sym::Mul(op1, stride);
+  GELOGD("stride[%s], k[%s], block_count[%s], perf_res[%s]", Str(stride).c_str(), Str(k).c_str(),
+         Str(block_count).c_str(), Str(res).c_str());
   return ge::SUCCESS;
 }
 
