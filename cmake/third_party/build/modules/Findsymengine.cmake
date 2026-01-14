@@ -48,6 +48,7 @@ else()
                 -DBOOST_ROOT=${CMAKE_THIRD_PARTY_LIB_DIR}/boost
                 -DBUILD_TESTS=off
                 -DCMAKE_CXX_STANDARD=17
+                -DCMAKE_POLICY_VERSION_MINIMUM=3.5
                 -DWITH_SYMENGINE_THREAD_SAFE:BOOL=ON
                 -DCMAKE_CXX_EXTENSIONS=OFF
                 -DCMAKE_CXX_FLAGS=${SYMENGINE_CXXFLAGS}

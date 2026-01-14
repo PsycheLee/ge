@@ -32,7 +32,9 @@ ExternalProject_Add(cares_build
                     URL ${REQ_URL}
                     TLS_VERIFY OFF
                     ${CARES_EXTRA_ARGS}
-                    CONFIGURE_COMMAND ""
+                    CONFIGURE_COMMAND  ${CMAKE_COMMAND}
+                      -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+                      <SOURCE_DIR>
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
                     EXCLUDE_FROM_ALL TRUE
