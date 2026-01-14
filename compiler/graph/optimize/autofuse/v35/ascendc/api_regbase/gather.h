@@ -116,26 +116,6 @@ inline __aicore__ void GetMagicShiftForVectiorizedSize(DECLARE_VECTORIZED_AXIS_M
   }
 }
 
-template <uint32_t VECTORIZED_AXIS_SIZE>
-inline __aicore__ uint32_t GetYLastAxisIndexInVectorizedAxis(const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(1), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(2),
-                                                            const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(3), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(4),
-                                                            const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(5), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(6),
-                                                            const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(7), const uint32_t &Y_VECTORIZED_AXIS_SIZE_STRIDE(8)) {
-  for (uint32_t i = 0; i < VECTORIZED_AXIS_SIZE; i++) {
-    switch (i) {
-      case 0: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(1) == 1) return 0; break;
-      case 1: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(2) == 1) return 1; break;
-      case 2: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(3) == 1) return 2; break;
-      case 3: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(4) == 1) return 3; break;
-      case 4: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(5) == 1) return 4; break;
-      case 5: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(6) == 1) return 5; break;
-      case 6: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(7) == 1) return 6; break;
-      case 7: if (Y_VECTORIZED_AXIS_SIZE_STRIDE(8) == 1) return 7; break;
-    }
-  }
-  return 0;
-}
-
 template <typename INDEX_SIZE_T, uint32_t VECTORIZED_AXIS_SIZE>
 inline __aicore__ void ComputeDestPositionAndSrcPosition(INDEX_SIZE_T &v_offset, INDEX_SIZE_T &src_positon, INDEX_SIZE_T &dest_position,
                                                         const uint32_t &vectorized_axis_size_m, const uint32_t &vectorized_axis_size_shift, const uint32_t &vectorized_axis_size,
@@ -180,14 +160,6 @@ inline __aicore__ void ComputeDestPositionAndSrcPosition(INDEX_SIZE_T v_offset, 
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
-inline __aicore__ void CopyInCase1CalOffset(__gm__ T2 *x2_gm, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset, T2 &param_offset) {
-  param_offset = x2_gm[y_offset];
-  if (unlikely(param_offset < 0)) {
-    param_offset += x1_gather_dim_size;
-  }
-}
-
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CommonCalOffset(uint32_t &dst_p, INDEX_SIZE_T &param_offset) {
   if constexpr (SRC_NUMBER == 2) {
     param_offset = param_offset >> 1;
@@ -202,81 +174,43 @@ inline __aicore__ void CommonCalOffset(uint32_t &dst_p, INDEX_SIZE_T &param_offs
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
-inline __aicore__ void CopyInCase2CalOffset(__gm__ T2 *x2_gm, uint32_t &dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
-                                  const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride,
-                                  INDEX_SIZE_T &param_offset, T2 &index_value) {
-  INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
-  index_value = x2_gm[index_idx];
-  if (unlikely(index_value < 0)) {
-    index_value += x1_gather_dim_size;
-  }
-  param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
-  CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
-}
-
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
-inline __aicore__ void CopyInCase3CalOffset(__gm__ T2 *x2_gm, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
-                                  const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
-                                  INDEX_SIZE_T &param_offset, T2 &index_value) {
-  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
-  INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
-  index_value = x2_gm[index_idx];
-  if (unlikely(index_value < 0)) {
-    index_value += x1_gather_dim_size;
-  }
-  param_offset = tmp * x1_gather_dim_size + index_value;
-}
-
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
-inline __aicore__ void CopyInCase4CalOffset(__gm__ T2 *x2_gm, uint32_t &dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
-                                  const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
-                                  const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride,
-                                  INDEX_SIZE_T &param_offset, T2 &index_value) {
-  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
-  INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
-  INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
-  index_value = x2_gm[index_idx];
-  if (unlikely(index_value < 0)) {
-    index_value += x1_gather_dim_size;
-  }
-  param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
-         x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
-  CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
-}
-
-template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase1(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
-  T2 param_offset;
-  CopyInCase1CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, x1_gather_dim_size, y_offset, param_offset);
-  dst[dst_p] = param_offset >= 0 ? x1_gm[param_offset] : 0;
+  T2 param_offset = x2_gm[y_offset];
+  dst[dst_p] = param_offset < 0 || param_offset >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase2(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
-  INDEX_SIZE_T param_offset;
-  T2 index_value;
-  CopyInCase2CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, dst_p, x1_gather_dim_size, y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride, param_offset, index_value);
-  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+  INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
+  T2 index_value = x2_gm[index_idx];
+  INDEX_SIZE_T param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
+  CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
+  dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase3(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size) {
-  INDEX_SIZE_T param_offset;
-  T2 index_value;
-  CopyInCase3CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, x1_gather_dim_size, y_offset, x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size, param_offset, index_value);
-  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
+  INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
+  T2 index_value = x2_gm[index_idx];
+  INDEX_SIZE_T param_offset = tmp * x1_gather_dim_size + index_value;
+  dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase4(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
-  INDEX_SIZE_T param_offset;
-  T2 index_value;
-  CopyInCase4CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, dst_p, x1_gather_dim_size, y_offset, x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size, x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride, param_offset, index_value);
-  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
+  INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
+  INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
+  T2 index_value = x2_gm[index_idx];
+  INDEX_SIZE_T param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
+         x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
+  CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
+  dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER>
@@ -314,37 +248,42 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimt(__ubuf
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase1ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
-  T2 param_offset;
-  CopyInCase1CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, x1_gather_dim_size, y_offset, param_offset);
-  dst[dst_p] = param_offset >= 0 ? x1_gm[param_offset] : 0;
+  T2 param_offset = x2_gm[y_offset];
+  dst[dst_p] = param_offset < 0 || param_offset >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase2ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
-  INDEX_SIZE_T param_offset;
-  T2 index_value;
-  CopyInCase2CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, dst_p, x1_gather_dim_size, y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride, param_offset, index_value);
-  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+  INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
+  T2 index_value = x2_gm[index_idx];
+  INDEX_SIZE_T param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
+  CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
+  dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase3ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size) {
-  INDEX_SIZE_T param_offset;
-  T2 index_value;
-  CopyInCase3CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, x1_gather_dim_size, y_offset, x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size, param_offset, index_value);
-  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
+  INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
+  T2 index_value = x2_gm[index_idx];
+  INDEX_SIZE_T param_offset = tmp * x1_gather_dim_size + index_value;
+  dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase4ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset,
                                   const INDEX_SIZE_T &x2_tensor_size_m, const INDEX_SIZE_T &x2_tensor_size_shift, const INDEX_SIZE_T &x2_tensor_size,
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
-  INDEX_SIZE_T param_offset;
-  T2 index_value;
-  CopyInCase4CalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(x2_gm, dst_p, x1_gather_dim_size, y_offset, x2_tensor_size_m, x2_tensor_size_shift, x2_tensor_size, x1_gather_dim_stride_m, x1_gather_dim_stride_shift, x1_gather_dim_stride, param_offset, index_value);
-  dst[dst_p] = index_value >= 0 ? x1_gm[param_offset] : 0;
+  INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
+  INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
+  INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
+  T2 index_value = x2_gm[index_idx];
+  INDEX_SIZE_T param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
+         x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
+  CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
+  dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t CASE, int32_t VECTORIZED_AXIS_SIZE, uint32_t SRC_NUMBER>
@@ -425,14 +364,14 @@ inline __aicore__ void GatherExtendDefault(AscendC::LocalTensor<T1> &dst, const 
 
 /**************************************************************************************** 模板2 长连续数据搬运模板 *********************************************************************/
 template <typename T1>
-__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimtContinuous(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, uint32_t ub_actual_size, uint32_t dst_p, uint64_t param_offset){
+__simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimtContinuous(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, uint32_t ub_actual_size, uint32_t dst_p, uint64_t param_offset, bool is_out){
     for (uint32_t i = Simt::GetThreadIdx(); i < ub_actual_size; i += Simt::GetThreadNum<0>()) {
-      dst[i + dst_p] = x1_gm[i + param_offset];
+      dst[i + dst_p] = is_out ? 0 : x1_gm[i + param_offset];
     }
 }
 
 template <typename T1>
-inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, uint32_t dst_p, uint64_t src_p, uint64_t length) {
+inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const AscendC::GlobalTensor<T1> &src1, uint32_t dst_p, uint64_t src_p, uint64_t length, bool is_out) {
   if (length <= 0) {
     return;
   }
@@ -445,16 +384,25 @@ inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const Asc
     int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
     AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
-    AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, src_p);
+    AscendC::Simt::VF_CALL<GatherSimtContinuous<T1>>(AscendC::Simt::Dim3(128), dst_p1, x1_gm, padding / sizeof(T1), dst_p, src_p, is_out);
     dst_p += padding / sizeof(T1);
     src_p += padding / sizeof(T1);
     length -= padding / sizeof(T1);
-    if (length > 0) {
-      GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+    if (unlikely(is_out) && length > 0) {
+      T1 value {};
+      AscendC::Duplicate(dst[dst_p], value, length);
+      return;
+    } else if (length > 0) {
+       GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
     }
   }
   else {
-    GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+    if (unlikely(is_out)) {
+      T1 value {};
+      AscendC::Duplicate(dst[dst_p], value, length);
+    } else {
+      GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
+    }
   }
 }
 
@@ -475,24 +423,32 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
         uint64_t back_gather_idx_last = (offset + ub_actual_size - 1) % x1_gather_dim_stride;
         uint64_t dst_p = 0;
         T2 index_value = src2.GetValue(index_idx_from);
+        index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
+        bool is_out = index_value < 0 || index_value >= x1_gather_dim_size;
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride + back_gather_idx_first;
-        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, x1_gather_dim_stride - back_gather_idx_first);
+        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, x1_gather_dim_stride - back_gather_idx_first, is_out);
         dst_p += (x1_gather_dim_stride - back_gather_idx_first);
         for (int i = index_idx_from + 1; i < index_idx_to; i++) {
           index_value = src2.GetValue(i);
+          index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
+          is_out = index_value < 0 || index_value >= x1_gather_dim_size;
           param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-          DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, x1_gather_dim_stride);
+          DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, x1_gather_dim_stride, is_out);
           dst_p += x1_gather_dim_stride;
         }
         index_value = src2.GetValue(index_idx_to);
+        index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
+        is_out = index_value < 0 || index_value >= x1_gather_dim_size;
         param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride;
-        DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, back_gather_idx_last + 1);
+        DataCopySimdSimt<T1>(dst, src1, dst_p, param_offset, back_gather_idx_last + 1, is_out);
       }
       else if (pre_gather_idx_from == pre_gather_idx_to && index_idx_from == index_idx_to) {
         T2 index_value = src2.GetValue(index_idx_from);
+        index_value = index_value < 0 ? index_value + x1_gather_dim_size : index_value;
+        bool is_out = index_value < 0 || index_value >= x1_gather_dim_size;
         uint64_t back_gather_idx_first = offset % x1_gather_dim_stride;
         uint64_t param_offset = pre_gather_idx_from * x1_gather_dim_size * x1_gather_dim_stride + index_value * x1_gather_dim_stride + back_gather_idx_first;
-        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, ub_actual_size);
+        DataCopySimdSimt<T1>(dst, src1, 0, param_offset, ub_actual_size, is_out);
       }
       else {
         GatherExtendDefault<T1, T2, CASE, VECTORIZED_AXIS_SIZE>(dst, src1, src2, ub_actual_size, offset, x2_tensor_size, x1_gather_dim_size, x1_gather_dim_stride,
