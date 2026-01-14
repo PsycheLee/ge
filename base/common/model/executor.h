@@ -33,7 +33,7 @@ struct RunArgsV2 {
   GraphId graph_id;
   uint64_t session_id;
   error_message::ErrorManagerContext error_context;
-  std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> input_tensor;
   GEThreadLocalContext context;
   RunAsyncCallbackV2 callback;
 };

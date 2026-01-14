@@ -5492,7 +5492,7 @@ void DavinciModel::RunV2() {
 
     SetRunningFlag(true);
     InputData current_data;
-    const std::vector<gert::Tensor> &inputs = args->inputs;
+    const std::vector<gert::Tensor> &inputs = args->input_tensor;
     current_data.blobs.reserve(inputs.size());
     current_data.shapes.reserve(inputs.size());
     for (size_t i = 0U; i < inputs.size(); ++i) {

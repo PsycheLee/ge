@@ -206,35 +206,28 @@ std::vector<int64_t> TensorTransUtils::GetDimsFromGertShape(const gert::Shape &g
   return dims;
 }
 
-Status TensorTransUtils::TransHostGertTensorsToDevice(Allocator *allocator,
-    const std::vector<gert::Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
-    std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy) {
+Status TensorTransUtils::TransHostTensorsToDeviceGertTensors(Allocator *allocator, const std::vector<Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
+                                                             std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy) {
   MemcpyBatchParam memcpy_batch_param;
   int32_t device_id = -1;
   (void)rtGetDevice(&device_id);
   memcpy_batch_param.device_id = device_id;
   size_t attr_idx = 0;
-  GE_ASSERT_TRUE(dst_tensors.empty(), "dst_tensors is not empty");
-  dst_tensors.resize(src_tensors.size());
   for (size_t i = 0U; i < src_tensors.size(); ++i) {
     size_t aligned_size = 0U;
-    dst_tensors[i].MutableFormat() = src_tensors[i].GetFormat();
-    dst_tensors[i].MutableOriginShape() = src_tensors[i].GetOriginShape();
-    dst_tensors[i].MutableStorageShape() = src_tensors[i].GetStorageShape();
-    dst_tensors[i].SetDataType(src_tensors[i].GetDataType());
-    dst_tensors[i].SetPlacement(gert::TensorPlacement::kOnDeviceHbm);
+    GE_ASSERT_SUCCESS(TensorTransUtils::FillRtTensorDesc(src_tensors[i], dst_tensors[i]));
     GE_ASSERT_SUCCESS(TensorTransUtils::AllocDeviceMemory(
         allocator, src_tensors[i].GetSize(), dst_tensors[i], inputs_memblocks[i], aligned_size));
 
     const size_t src_size = src_tensors[i].GetSize();
-    const void *host_addr = src_tensors[i].GetAddr();
+    const void *host_addr = reinterpret_cast<const void *>(src_tensors[i].GetData());
     if (src_size <= 0U) {
       continue;
     }
 
     if (enable_input_batch_cpy) {
       // rts 底层需要 void*, 不会修改，所以 const_cast 是安全的
-      MemcpyParam memcpy_param {dst_tensors[i].GetAddr(), aligned_size, const_cast<void *>(host_addr), src_size, attr_idx++}; // NOLINT(*)
+      MemcpyParam memcpy_param {dst_tensors[i].GetAddr(),aligned_size, const_cast<void *>(host_addr), src_size, attr_idx++}; // NOLINT(*)
       AddMemcpyBatchParam(memcpy_param, memcpy_batch_param);
     } else {
       GE_ASSERT_RT_OK(rtMemcpy(dst_tensors[i].GetAddr(), aligned_size, host_addr, src_size,
@@ -384,7 +377,6 @@ Status TensorTransUtils::GertTensor2GeTensor(const gert::Tensor &gert_tensor, Ge
 Status TensorTransUtils::GertTensors2GeTensors(const std::vector<gert::Tensor> &gert_tensors,
   std::vector<GeTensor> &ge_tensors) {
   GE_ASSERT_TRUE(ge_tensors.empty());
-  ge_tensors.reserve(gert_tensors.size());
   for (const auto &gert_tensor : gert_tensors) {
     GeTensor ge_tensor;
     GE_ASSERT_SUCCESS(GertTensor2GeTensor(gert_tensor, ge_tensor));

@@ -427,7 +427,6 @@ TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_GertTensor_Invalid3) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetGraph(graph_ptr);
 
-  std::vector<gert::Tensor> inputs(1);
   std::shared_ptr<RunArgsV2> arg;
   arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
@@ -435,7 +434,7 @@ TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_GertTensor_Invalid3) {
   arg->session_id = session_id;
   arg->error_context = error_context;
   arg->context = context;
-  arg->inputs = std::move(inputs);
+  arg->input_tensor.resize(1);
   arg->graph_node = graph_node;
   arg->callback = [&](Status status, std::vector<gert::Tensor> &outputs) {};
 
