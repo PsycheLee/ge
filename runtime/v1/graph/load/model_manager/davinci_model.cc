@@ -48,6 +48,8 @@
 #include "hcom/hcom_topo_info.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
+#include "platform/soc_spec.h"
 
 namespace ge {
 namespace {
@@ -77,7 +79,7 @@ constexpr int32_t kDynamicOutInfoMinSize = 2; // 0 is output index, 1 is branch 
 constexpr int32_t kBase = 10;
 constexpr int32_t kDefaultTimeout = -1;
 const std::string kGetDynamicDimsName = "ascend_mbatch_get_dynamic_dims_node";
-const std::string kAddrRefreshOpPath = "/UpdateModelParam";
+const std::string kAddrRefreshOpPath = "/UpdateModelParam_dav";
 const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
 const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
@@ -951,7 +953,7 @@ void DavinciModel::SetStaticModelShapeConfig() {
   }
 }
 
-std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& short_soc_version) const {
+std::string DavinciModel::FindKernelInPath(const std::string& path, const std::string& npu_arch) const {
   std::regex pattern(R"((?:.*/)?(cann-[^/]+/lib64|runtime/lib64)(?:/.*)?)", std::regex::icase);
   std::smatch match;
   if (!std::regex_match(path, match, pattern)) {
@@ -968,7 +970,7 @@ std::string DavinciModel::FindKernelInPath(const std::string& path, const std::s
     matched_dir.pop_back();
   }
 
-  std::string full_path = matched_dir + kAddrRefreshOpPath + "_" + short_soc_version + ".o";
+  std::string full_path = matched_dir + kAddrRefreshOpPath + "_" + npu_arch + ".o";
   std::ifstream file(full_path.c_str());
   if (!file.good()) {
     GELOGW("Addr refresh kernel file not found at: %s", full_path.c_str());
@@ -978,7 +980,7 @@ std::string DavinciModel::FindKernelInPath(const std::string& path, const std::s
   return full_path;
 }
 
-std::string DavinciModel::FindAddrRefreshKernelFile(const std::string& short_soc_version) const {
+std::string DavinciModel::FindAddrRefreshKernelFile(const std::string& npu_arch) const {
   const char_t* lib_path = nullptr;
   MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, lib_path);
 
@@ -1003,7 +1005,7 @@ std::string DavinciModel::FindAddrRefreshKernelFile(const std::string& short_soc
   }
 
   for (const auto& path : search_paths) {
-    std::string found_file = FindKernelInPath(path, short_soc_version);
+    std::string found_file = FindKernelInPath(path, npu_arch);
     if (!found_file.empty()) {
       return found_file;
     }
@@ -1050,17 +1052,15 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
     return SUCCESS;
   }
 
-  std::string soc_version;
-  (void)ge::GetContext().GetOption(ge::SOC_VERSION, soc_version);
-  std::string short_soc_version = ge::PlatformInfoUtil::ParseShortSocVersion(soc_version);
-  if (short_soc_version != "ascend910b" && short_soc_version != "ascend910_93") {
-    GELOGW("Short soc version does not support addrs refresh op. short soc_version is %s.",
-            short_soc_version.c_str());
+  std::string npu_arch;
+  (void)PlatformInfoUtil::GetSocSpec("version", "NpuArch", npu_arch);
+  GELOGI("Current NpuArch is [%s]", npu_arch.c_str());
+  if (npu_arch != NPUARCH_TO_STR(NpuArch::DAV_2201)) {
+    GELOGW("Npu arch [%s] does not support address-refresh op", npu_arch.c_str());
     return SUCCESS;
   }
 
-  short_soc_version = (short_soc_version == "ascend910b") ? "ascend910B" : short_soc_version;
-  std::string kernel_file_path = FindAddrRefreshKernelFile(short_soc_version);
+  std::string kernel_file_path = FindAddrRefreshKernelFile(npu_arch);
   if (kernel_file_path.empty()) {
     return SUCCESS;
   }

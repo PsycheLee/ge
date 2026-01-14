@@ -115,7 +115,6 @@ struct SubAxis {
   std::vector<SubAxis *> parent_axis;
 
   std::string basic;
-  std::map<uint32_t, std::vector<int64_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };
 
 struct Tensor {
@@ -274,7 +273,6 @@ struct TuningSpace {
   std::map<int64_t, Expr> workspace_size_map;
   std::vector<std::vector<SubAxis *>> block_dims; // block outer轴大小
   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
-  GraphInputInfo graph_input_infos; // graph输入信息
   std::map<int64_t, Expr> tmp_buffer; // 临时空间
   std::map<std::string, uint32_t> reserve_ub; // 预留空间
   Expr builtin_tmp_buffer; // kernel内部申请的tmp buffer（这部分会在计算UB Size的时候使用，但不需要申请TilingData）

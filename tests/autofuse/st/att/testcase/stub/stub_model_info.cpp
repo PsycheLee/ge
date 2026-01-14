@@ -77,7 +77,6 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   test_optional.data_type = "int32_t";
   test_optional.min_value = "1";
   test_optional.max_value = "100";
-  model_info.graph_input_infos.optional_atts[1U] = test_optional;
   
   // set n
   Expr expr_n = CreateExpr("n_size");

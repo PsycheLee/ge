@@ -384,5 +384,5 @@ TEST(CodegenKernel, CastMicroApiCall_half_2_float) {
 
   std::string result;
   vf_cast.Generate(tensor_mng, tpipe, cp, result);
-  EXPECT_EQ(result, std::string{"AscendC::MicroAPI::Cast<float, half, cast_trait_none>(vreg_1, vreg_0, p_reg);\n"});
+  EXPECT_EQ(result, std::string{"AscendC::MicroAPI::Cast<float, half, cast_trait_bf16_2_float>(vreg_1, vreg_0, p_reg);\n"});
 }

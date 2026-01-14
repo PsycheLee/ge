@@ -113,7 +113,7 @@ ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context,
   GE_ASSERT_NOTNULL(ws);
   std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
                                   ge::PtrAdd(reinterpret_cast<const size_t *>(ws->GetData()), std::numeric_limits<size_t>::max(), ws->GetSize()));
-  
+
   run_info.SetWorkspaces(workspaces);
   run_info.SetTilingCond(tiling_context->GetTilingCond());
   run_info.SetScheduleMode(tiling_context->GetScheduleMode());
@@ -705,6 +705,45 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::Plat
   return ge::GRAPH_SUCCESS;
 }
 
+static ge::graphStatus HandleMatmulTilingCallback(gert::KernelContext *kernel_context, OpRunInfoV2 &run_info,
+                                                  size_t &wk_size, uint32_t &aic_num) {
+  auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
+  GE_ASSERT_NOTNULL(tiling_context);
+  size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1);
+  GE_ASSERT_NOTNULL(workspaces_size);
+  wk_size = *(workspaces_size);
+  run_info.SetTilingKey(tiling_context->GetTilingKey());
+  aic_num = tiling_context->GetBlockDim();
+  run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
+  run_info.SetClearAtomic(tiling_context->NeedAtomic());
+  auto tiling_data = tiling_context->GetRawTilingData();
+  run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
+  return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus HandleAutofuseTilingCallback(gert::KernelContext *kernel_context, OpRunInfoV2 &run_info,
+                                                    size_t &wk_size, uint32_t &aiv_num, const ge::OpDescPtr &op_desc) {
+  auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
+  GE_ASSERT_NOTNULL(tiling_context);
+  size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1);
+  GE_ASSERT_NOTNULL(workspaces_size);
+  GELOGI("Get autofuse matmul op(%s) cube wss: %zu, vector wss: %zu, total workspaces_size: %zu",
+         op_desc->GetName().c_str(), wk_size, *workspaces_size, wk_size + *(workspaces_size));
+  wk_size += *(workspaces_size);
+  *(workspaces_size) = wk_size;
+  auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
+  GE_ASSERT_NOTNULL(ws);
+  std::vector<int64_t> workspaces(
+      reinterpret_cast<const size_t *>(ws->GetData()),
+      ge::PtrAdd(reinterpret_cast<const size_t *>(ws->GetData()), std::numeric_limits<size_t>::max(), ws->GetSize()));
+  run_info.SetWorkspaces(workspaces);
+  run_info.SetTilingCond(tiling_context->GetTilingCond());
+  run_info.SetScheduleMode(tiling_context->GetScheduleMode());
+  run_info.SetLocalMemorySize(tiling_context->GetLocalMemorySize());
+  aiv_num = tiling_context->GetBlockDim();
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
                                              OpRunInfoV2 &run_info, ge::ConstNodePtr node) {
   ge::Operator matmul_op = ge::OpDescUtils::CreateOperatorFromNode(node);
@@ -713,40 +752,22 @@ ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::P
       static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
   GE_ASSERT_NOTNULL(space_registry);
   size_t wk_size = 0U;
-  const auto callback1 = [&run_info, &wk_size](gert::KernelContext *kernel_context) -> ge::graphStatus {
-    auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
-    GE_ASSERT_NOTNULL(tiling_context);
-    size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1); // for get workapce
-    GE_ASSERT_NOTNULL(workspaces_size);
-    wk_size = *(workspaces_size); // 有的cube模版会申请workspace，获取cube申请的workspace大小
-    run_info.SetTilingKey(tiling_context->GetTilingKey());
-    run_info.SetBlockDim(tiling_context->GetBlockDim());
-    run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
-    run_info.SetClearAtomic(tiling_context->NeedAtomic());
-    auto tiling_data = tiling_context->GetRawTilingData();
-    run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
-    return ge::GRAPH_SUCCESS;
+  uint32_t aic_num = 0U;
+  uint32_t aiv_num = 0U;
+  const auto callback1 = [&run_info, &wk_size, &aic_num](gert::KernelContext *kernel_context) -> ge::graphStatus {
+    return HandleMatmulTilingCallback(kernel_context, run_info, wk_size, aic_num);
   };
   (void)RtParseAndTiling(matmul_op, kCompileInfoTmpName.c_str(), ge_platform_infos, callback1, space_registry);
-
-  const auto callback2 = [&run_info, &wk_size](gert::KernelContext *kernel_context) -> ge::graphStatus {
-    auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
-    GE_ASSERT_NOTNULL(tiling_context);
-    size_t *workspaces_size = tiling_context->GetWorkspaceSizes(1); // for set workapce
-    GE_ASSERT_NOTNULL(workspaces_size);
-    *(workspaces_size) = wk_size; // 有的cube模版会申请workspace，把cube申请的workspace大小刷新到run_info
-    auto ws = kernel_context->GetOutputPointer<gert::ContinuousVector>(gert::TilingContext::kOutputWorkspace);
-    GE_ASSERT_NOTNULL(ws);
-    std::vector<int64_t> workspaces(reinterpret_cast<const size_t *>(ws->GetData()),
-                                    ge::PtrAdd(reinterpret_cast<const size_t *>(ws->GetData()), std::numeric_limits<size_t>::max(), ws->GetSize()));
-    run_info.SetWorkspaces(workspaces);
-    run_info.SetTilingCond(tiling_context->GetTilingCond());
-    run_info.SetScheduleMode(tiling_context->GetScheduleMode());
-    run_info.SetLocalMemorySize(tiling_context->GetLocalMemorySize());
-    return ge::GRAPH_SUCCESS;
+  const auto callback2 = [&run_info, &wk_size, &aiv_num,
+                          &op_desc](gert::KernelContext *kernel_context) -> ge::graphStatus {
+    return HandleAutofuseTilingCallback(kernel_context, run_info, wk_size, aiv_num, op_desc);
   };
   (void)AutofuseNodeTiling(op, ge_platform_infos, callback2);
-  GELOGI("Get autofuse matmul tiling key: %llu", run_info.GetTilingKey());
+  uint32_t new_block_dim = aic_num * 2 < aiv_num ? (aiv_num + 1) / 2 : aic_num;
+  GELOGI("Get autofuse matmul op(%s) tiling key: %llu aic_num: %u, aiv_num: %u, fuse_op_block_dim: %u",
+         op_desc->GetName().c_str(), run_info.GetTilingKey(), aic_num, aiv_num, new_block_dim);
+  GE_ASSERT_TRUE(new_block_dim > 0U);
+  run_info.SetBlockDim(new_block_dim);
   return ge::GRAPH_SUCCESS;
 }
 

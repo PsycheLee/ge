@@ -16,6 +16,7 @@
 #include "ascgen_log.h"
 #include "common/platform_context.h"
 #include "runtime_stub.h"
+#include "common_utils.h"
 
 class TestBackendMatmulEleBrc : public testing::Test {
  protected:
@@ -38,8 +39,8 @@ TEST_F(TestBackendMatmulEleBrc, MatmulEleBrcCodegen) {
 
   std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
-  std::string kernel_src_file_name = "matmul_elemwise_brc_test_kernel.cpp";   // matmul_elemwise_brc_test_kernel.cpp
-  std::string tiling_src_file_name = "matmul_elemwise_brc_test_tiling.cpp";   // matmul_elemwise_brc_test_tiling.cpp
+  std::string kernel_src_file_name = "matmul_elemwise_brc_test_kernel_ub.cpp";   // matmul_elemwise_brc_test_kernel_ub.cpp
+  std::string tiling_src_file_name = "matmul_elemwise_brc_test_tiling_ub.cpp";   // matmul_elemwise_brc_test_tiling_ub.cpp
   std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
@@ -55,10 +56,33 @@ TEST_F(TestBackendMatmulEleBrc, MatmulEleBrcCodegen) {
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result),0);
+    ::ascir::FusedScheduledResult ub_schedule_result = fused_schedule_result;
+    ::ascir::FusedScheduledResult common_schedule_result = fused_schedule_result;
+    if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result)) {
+      // 过滤CVFusion的UBResult ub模板结果
+      ascgen_utils::FilterCVFusionUBResult(ub_schedule_result);
+      // 过滤CVFusion的CommonResult 兜底模板结果
+      ascgen_utils::FilterCVFusionCommonResult(common_schedule_result);
+    }
+
+    // 分别生成ub和common模板的kernel和tiling
+    EXPECT_EQ(codegen.Generate(shape_info, ub_schedule_result, result),0);
     kernel_file << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
+
+    kernel_src_file_name = "matmul_elemwise_brc_test_kernel_common.cpp";   // matmul_elemwise_brc_test_kernel_common.cpp
+    tiling_src_file_name = "matmul_elemwise_brc_test_tiling_common.cpp";   // matmul_elemwise_brc_test_tiling_common.cpp
+    tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
+    std::fstream kernel_file_common(kernel_src_file_name, std::ios::out);
+    std::fstream tiling_file_common(tiling_src_file_name, std::ios::out);
+    std::fstream tiling_data_file_common(tiling_data_src_file_name, std::ios::out);
+    codegen::CodegenResult result_common;
+    EXPECT_EQ(codegen.Generate(shape_info, common_schedule_result, result_common),0);
+    kernel_file_common << result_common.kernel;
+    tiling_file_common << result_common.tiling;
+    tiling_data_file_common << result_common.tiling_data;
+
   } catch (...) {
     gen_success = false;
   }

@@ -1,3 +1,15 @@
+/**
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
+* This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+* CANN Open Software License Agreement Version 2.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#ifndef UTILS_COMMON_DFX_H_
+#define UTILS_COMMON_DFX_H_
 #include <cinttypes>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -5,7 +17,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <map>
+#include <securec.h>
 #include "dlog_pub.h"
+#include "err_mgr.h"
 
 #define GE_MODULE_NAME static_cast<int32_t>(45)
 inline bool IsLogPrintStdout() {
@@ -22,10 +36,35 @@ inline uint64_t GetTid() {
    return static_cast<uint64_t>(syscall(__NR_gettid));
 }
 
-#define GELOGE(ERROR_CODE, fmt, ...)                                                                               \
+inline std::vector<char> CreateErrorMsg(const char *format, ...) {
+  va_list args;
+  va_start(args, format);
+  va_list args_copy;
+  va_copy(args_copy, args);
+  constexpr int32_t kZeroBufSize = 0;
+  char tmp_buf[kZeroBufSize]{};
+  const int64_t len = vsnprintf_s(tmp_buf, kZeroBufSize, 0, format, args_copy);
+  va_end(args_copy);
+  if (len <= 0) {
+    return std::vector<char>{};
+  }
+  std::vector<char> msg(len + 1U, '\0');
+  const auto ret = vsnprintf_s(msg.data(), len + 1, len, format, args);
+  va_end(args);
+  return (ret > 0) ? msg : std::vector<char>{};
+}
+
+#define GE_ONLY_LOGE(ERROR_CODE, fmt, ...)                                                                         \
   do {                                                                                                             \
     dlog_error(GE_MODULE_NAME, "%" PRIu64 " %s: ErrorNo: %" PRIuLEAST8 "(%s) %s" fmt, GetTid(), &__FUNCTION__[0U], \
                (ERROR_CODE), "", "", ##__VA_ARGS__);                                                               \
+  } while (false)
+
+#define GELOGE(ERROR_CODE, fmt, ...)                           \
+  do {                                                         \
+    auto msg = CreateErrorMsg(fmt, ##__VA_ARGS__);                  \
+    REPORT_INNER_ERR_MSG("E19999", "%s", msg.data());          \
+    GE_ONLY_LOGE(ERROR_CODE, "%s", msg.empty() ? "" : msg.data()); \
   } while (false)
 
 #define GELOGW(fmt, ...)                                                                          \
@@ -51,3 +90,4 @@ inline uint64_t GetTid() {
       dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__);              \
     }                                                                                                            \
   } while (false)
+#endif

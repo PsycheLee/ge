@@ -68,10 +68,10 @@ struct AttAxis {
   bool is_node_innerest_dim;  // 是否是某个node的最内轴，用于决定轴的搜索优先级
   bool is_concat_outer_dim; // 是否是concat node的concat dim外轴
   bool is_concat_inner_dim; // 是否是concat node的concat dim尾轴
+  size_t order{0UL};  // 轴排序的优先级，值越小优先级越高，默认为0
   SymInfoPtr size;  // 用于表达轴的size
   std::vector<AttAxis *> orig_axis;  // 原始轴的信息
   std::vector<AttAxis *> from_axis;  // 父轴的信息
-  std::map<uint32_t, std::vector<int64_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };
 
 using AttAxisPtr = std::shared_ptr<AttAxis>;
@@ -90,12 +90,6 @@ struct Optional {
 
 struct InputTensor {
   int32_t data_type;
-  int32_t format;
-};
-
-struct GraphInputInfo {
-  std::map<uint32_t, Optional> optional_atts; // graph的可选属性信息 key:index
-  std::map<uint32_t, InputTensor> input_atts; // graph的输入tensor信息 key:index
 };
 
 struct ScheduleGroupIdent {
@@ -222,7 +216,6 @@ struct ModelInfo {
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
   Expr head_cost{CreateExpr(0)}; // 用于描述多核头开销
-  GraphInputInfo graph_input_infos; // graph输入信息
   ScheduleGroupIdent schedule_group_ident; // 标记graph的schedule group信息
   ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息
   ExprExprMap variable_expr_map; //用于记录tensor的表达式

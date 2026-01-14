@@ -1,16 +1,16 @@
 #include <fstream>
 #include <regex>
 #include "gtest/gtest.h"
-#include "base/base_types.h"
 #include "base/model_info.h"
-#include "generator/preprocess/args_manager.h"
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
+#include "result_checker_utils.h"
 
 using namespace att;
 
 extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
+
 class TestAttLog : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -37,12 +37,19 @@ class TestAttLog : public ::testing::Test {
     config.tiling_data_type_name = "MMTilingData";
     (void)ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos);
     generator.GenTilingCode(op_name, modelInfos, config);
+    if (ResultCheckerUtils::ReplaceLogMacros()) {
+      std::cout << "Replace log macros successfully" << std::endl;
+    } else {
+      std::cout << "Replace log macros failed" << std::endl;
+    }
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
-    std::system("g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -I ./ -o tiling_func_log_main");
+    std::string build_cmd = "g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*_tiling_func.cpp -DLOG_CPP -I ./";
+    build_cmd.append(ResultCheckerUtils::GetDependAscendIncPath()).append(" -o tiling_func_log_main");
+    std::system(build_cmd.c_str());
   }
 
   void TearDown() override {
@@ -72,8 +79,8 @@ TEST_F(TestAttLog, test_att_logd)
   auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
-//  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]Start initializing the input."));
-//  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]The solver executed successfully."));
+  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]Start initializing the input."));
+  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]The solver executed successfully."));
 }
 
 TEST_F(TestAttLog, test_att_logi)
@@ -81,7 +88,7 @@ TEST_F(TestAttLog, test_att_logi)
   auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
-//  EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest6\\]The user didn't specify tilingCaseId, iterate all templates."));
+  EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest6\\]The user didn't specify tilingCaseId, iterate all templates."));
 }
 
 TEST_F(TestAttLog, test_att_logw)
@@ -89,7 +96,7 @@ TEST_F(TestAttLog, test_att_logw)
   auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
-//  EXPECT_TRUE(CheckOutput("\\[WARNING\\]\\[OpTest6\\]The solver executed failed."));
+  EXPECT_TRUE(CheckOutput("\\[WARNING\\]\\[OpTest6\\]The solver executed failed."));
 }
 
 TEST_F(TestAttLog, test_att_loge)
@@ -97,5 +104,5 @@ TEST_F(TestAttLog, test_att_loge)
   auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./att_info.log");
   EXPECT_EQ(ret, 0);
 
-//  EXPECT_TRUE(CheckOutput("\\[ERROR\\]\\[OpTest6\\]Failed to execute tiling func."));
+  EXPECT_TRUE(CheckOutput("\\[ERROR\\]\\[OpTest6\\]Failed to execute tiling func."));
 }

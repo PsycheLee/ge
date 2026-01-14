@@ -115,19 +115,9 @@ private:
 
   ge::Status CheckAxisIdValid(std::vector<int64_t> &axis_ids);
 
-  // 获取node上设置的属性信息
-  ge::Status ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
-                           std::vector<std::vector<int64_t>> &axis_continuous_map,
-                           int32_t &format) const;
-
-  // 解析图输入节点dtype、format、axis map信息
-  ge::Status ParserGraphInputInfos(const ge::AscGraph &graph);
   void SaveTmpBufferInfos(const std::string &node_name, std::map<int64_t, Expr> &max_tmp_buffers_map,
                           std::vector<ge::TmpBuffer> &tmp_buffers) const;
   void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) const;
-  
-  // 校验axis map信息是否配置正确
-  ge::Status CheckGraphInputInfos();
 
   // 打印tuning space信息
   std::string TuningSpacePrint(const SubAxis &sub_axis) const;

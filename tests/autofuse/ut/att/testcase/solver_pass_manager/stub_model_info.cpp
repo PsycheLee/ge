@@ -36,9 +36,6 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   m->bind_multicore = false;
   m->is_last = false;
   m->is_node_innerest_dim = false;
-  m->axis_continuous_map[0] = {0, -2};
-  m->axis_continuous_map[1] = {0, -2};
-  m->axis_continuous_map[2] = {INT64_MAX};
   sym_m->value_range.first = 1;
   sym_m->value_range.second = 10000;
   sym_m->align = ge::Symbol(m_align);
@@ -48,7 +45,6 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   map_info[1] = {INT64_MAX};
   map_info[2] = {3};
   map_info[3] = {4};
-  m->axis_continuous_map = map_info;
   
   tilem->name = "tilem";
   tilem->axis_pos = AxisPosition::INNER;
@@ -85,11 +81,8 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   test_optional.data_type = "int32_t";
   test_optional.min_value = "1";
   test_optional.max_value = "100";
-  model_info.graph_input_infos.optional_atts[1U] = test_optional;
   InputTensor input_tensor;
   input_tensor.data_type = 1;
-  input_tensor.format = 2;
-  model_info.graph_input_infos.input_atts[1U] = input_tensor;
 
   // set n
   Expr expr_n = is_const ? default_expr : CreateExpr("n_size");
@@ -116,9 +109,6 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   n->is_last = false;
   n->is_node_innerest_dim = false;
   n->size = sym_n;
-  n->axis_continuous_map[0] = {-1};
-  n->axis_continuous_map[1] = {-1};
-  n->axis_continuous_map[2] = {INT64_MAX};
   
   tilen->name = "tilen";
   tilen->axis_pos = AxisPosition::INNER;

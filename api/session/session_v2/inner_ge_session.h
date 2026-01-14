@@ -109,7 +109,6 @@ class InnerGeSession {
   GraphManager graph_manager_;
   ModelExecutor model_executor_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
-  std::mutex build_run_mutex_;  // BuildGraph and RunGraph use
   Status InitializeVarManager() const;
   static bool is_dump_server_inited_;
   std::mutex set_mutex_;

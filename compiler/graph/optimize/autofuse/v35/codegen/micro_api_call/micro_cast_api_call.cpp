@@ -15,15 +15,24 @@ using namespace ascgen_utils;
 
 namespace {
   const std::map<std::pair<ge::DataType, ge::DataType>, std::string> trait_map = {
-    {{ge::DT_FLOAT, ge::DT_FLOAT16}, "cast_trait_float_2_half"},
-    {{ge::DT_FLOAT, ge::DT_INT64}, "cast_trait_float_2_int64"},
-    {{ge::DT_FLOAT, ge::DT_INT16}, "cast_trait_float_2_int64"},
-    {{ge::DT_FLOAT, ge::DT_INT32}, "cast_trait_float_2_int32"},
-    {{ge::DT_FLOAT16, ge::DT_UINT8}, "cast_trait_float_2_int64"},
-    {{ge::DT_INT32, ge::DT_FLOAT}, "cast_trait_int32_2_float"},
-    {{ge::DT_INT32, ge::DT_INT16}, "cast_trait_int32_2_int16"},
-    {{ge::DT_INT64, ge::DT_INT32}, "cast_trait_int32_2_int16"},
-    {{ge::DT_INT64, ge::DT_FLOAT}, "cast_trait_int64_2_float"},
+    {{ge::DT_FLOAT,   ge::DT_FLOAT16}, "cast_trait_float_2_half"},
+    {{ge::DT_FLOAT,   ge::DT_INT64},   "cast_trait_float_2_int64"},
+    {{ge::DT_FLOAT,   ge::DT_INT16},   "cast_trait_float_2_int64"},
+    {{ge::DT_FLOAT,   ge::DT_INT32},   "cast_trait_float_2_int32"},
+    {{ge::DT_FLOAT16, ge::DT_UINT8},   "cast_trait_float_2_int64"},
+    {{ge::DT_INT32,   ge::DT_FLOAT},   "cast_trait_int32_2_float"},
+    {{ge::DT_INT32,   ge::DT_INT16},   "cast_trait_int32_2_int16"},
+    {{ge::DT_INT64,   ge::DT_INT32},   "cast_trait_int32_2_int16"},
+    {{ge::DT_INT64,   ge::DT_FLOAT},   "cast_trait_int64_2_float"},
+    {{ge::DT_BF16,    ge::DT_FLOAT},   "cast_trait_bf16_2_float"},
+    {{ge::DT_FLOAT,   ge::DT_BF16},    "cast_trait_float_2_bf16"},
+    {{ge::DT_UINT8,   ge::DT_FLOAT16}, "cast_trait_bf16_2_float"},
+    {{ge::DT_INT8,    ge::DT_FLOAT16}, "cast_trait_bf16_2_float"},
+    {{ge::DT_FLOAT16, ge::DT_INT8},    "cast_trait_half_2_int8"},
+    {{ge::DT_INT16,   ge::DT_FLOAT},   "cast_trait_bf16_2_float"},
+    {{ge::DT_FLOAT16, ge::DT_FLOAT},   "cast_trait_bf16_2_float"},
+    {{ge::DT_INT8,    ge::DT_INT16},   "cast_trait_bf16_2_float"},
+    {{ge::DT_INT16,   ge::DT_UINT8},   "cast_trait_int16_2_uint8"},
   };
 }
 

@@ -13,7 +13,7 @@
 #include "kernel_operator.h"
 using namespace AscendC;
 
-template <typename InT, typename OutT>  
+template <typename InT, typename OutT>
 __simd_callee__ inline constexpr AscendC::RoundMode GetCastRoundMode()
 {
     bool getRint = SupportType<Tuple<OutT, InT>, Tuple<half, int16_t>, Tuple<bfloat16_t, float>>();
@@ -56,6 +56,8 @@ __simd_callee__ inline void GenLoadInstr(MicroAPI::RegTensor<InT> &srcVreg, __ub
         MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK_B8>(srcVreg, srcAddr);
     } else if constexpr (sizeof(InT) == 2 && sizeof(OutT) == 4) {
         MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK_B16>(srcVreg, srcAddr);
+    } else if constexpr (sizeof(InT) == 1 && sizeof(OutT) == 4) {
+        MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK4_B8>(srcVreg, srcAddr);
     } else {
         MicroAPI::DataCopy(srcVreg, srcAddr);
     }
@@ -75,6 +77,8 @@ __simd_callee__ inline void GenStoreInstr(__ubuf__ OutT *dstAddr, MicroAPI::RegT
         MicroAPI::DataCopy<OutT, MicroAPI::StoreDist::DIST_PACK_B16>(dstAddr, dstVreg, maskReg);
     } else if constexpr (sizeof(OutT) == 2 && sizeof(InT) == 4) {
         MicroAPI::DataCopy<OutT, MicroAPI::StoreDist::DIST_PACK_B32>(dstAddr, dstVreg, maskReg);
+    } else if constexpr (sizeof(OutT) == 1 && sizeof(InT) == 4) {
+        MicroAPI::DataCopy<OutT, MicroAPI::StoreDist::DIST_PACK4_B32>(dstAddr, dstVreg, maskReg);
     } else {
         MicroAPI::DataCopy(dstAddr, dstVreg, maskReg);
     }
@@ -84,8 +88,10 @@ template <typename InT, typename OutT, AscendC::RoundMode roundMode>
 inline __simd_vf__ void CastExtendCommon(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
     uint32_t repeatTimes, uint32_t innerLoopStride)
 {
-    static constexpr MicroAPI::CastTrait cast_trait = { MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
-        MicroAPI::MaskMergeMode::ZEROING, roundMode };
+    static constexpr MicroAPI::CastTrait castTrait0 = {MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
+        MicroAPI::MaskMergeMode::ZEROING, roundMode};
+    static constexpr MicroAPI::CastTrait castTrait1 = {MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::UNKNOWN,
+        MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::UNKNOWN};
 
     uint32_t sreg = static_cast<uint32_t>(count);
     MicroAPI::RegTensor<InT> srcVreg;
@@ -104,12 +110,14 @@ inline __simd_vf__ void CastExtendCommon(__ubuf__ OutT *dstUb, __ubuf__ InT *src
         }
         GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
         if constexpr (std::is_same_v<InT, int32_t> && std::is_same_v<OutT, half>) {
-            MicroAPI::Cast<float, InT, cast_trait>((MicroAPI::RegTensor<float> &)dstVreg, srcVreg, exMaskReg);
-            MicroAPI::Cast<OutT, float, cast_trait>(dstVreg, (MicroAPI::RegTensor<float> &)dstVreg, exMaskReg);
+            MicroAPI::Cast<float, InT, castTrait0>((MicroAPI::RegTensor<float> &)dstVreg, srcVreg, exMaskReg);
+            MicroAPI::Cast<OutT, float, castTrait0>(dstVreg, (MicroAPI::RegTensor<float> &)dstVreg, exMaskReg);
         } else if constexpr (std::is_same_v<InT, float> && std::is_same_v<OutT, float>) {
             MicroAPI::Truncate<InT, roundMode>(dstVreg, srcVreg, exMaskReg);
+        } else if constexpr (std::is_same_v<InT, bfloat16_t> && std::is_same_v<OutT, float>) {
+            MicroAPI::Cast<OutT, InT, castTrait1>(dstVreg, srcVreg, exMaskReg);
         } else {
-            MicroAPI::Cast<OutT, InT, cast_trait>(dstVreg, srcVreg, exMaskReg);
+            MicroAPI::Cast<OutT, InT, castTrait0>(dstVreg, srcVreg, exMaskReg);
         }
         GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
     }
@@ -199,45 +207,171 @@ inline __simd_vf__ void CastExtendB8(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, 
 }
 
 template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __simd_vf__ void CastExtendInt8ToFloat(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
+    uint32_t repeatTimes, uint32_t innerLoopStride)
+{
+    static constexpr MicroAPI::CastTrait castTrait = {MicroAPI::RegLayout::ZERO,
+        MicroAPI::SatMode::UNKNOWN, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::UNKNOWN};
+
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::RegTensor<half> tmpVreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+
+    for (uint32_t i = 0; i < repeatTimes; i++) {
+        stMaskReg = MicroAPI::UpdateMask<OutT>(sreg);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Cast<half, InT, castTrait>(tmpVreg, srcVreg, exMaskReg);
+        MicroAPI::Cast<OutT, half, castTrait>(dstVreg, tmpVreg, exMaskReg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+}
+
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __simd_vf__ void CastExtendFloatToInt8(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
+    uint32_t repeatTimes, uint32_t innerLoopStride)
+{
+    static constexpr MicroAPI::CastTrait castTraitFloatToHalf = {MicroAPI::RegLayout::ZERO,
+        MicroAPI::SatMode::SAT, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
+
+    static constexpr MicroAPI::CastTrait castTraitHalfToInt8 = {MicroAPI::RegLayout::ZERO,
+        MicroAPI::SatMode::SAT, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_TRUNC};
+
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::RegTensor<half> tmpVreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+
+    for (uint32_t i = 0; i < repeatTimes; i++) {
+        stMaskReg = MicroAPI::UpdateMask<InT>(sreg);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Cast<half, InT, castTraitFloatToHalf>(tmpVreg, srcVreg, exMaskReg);
+        MicroAPI::Cast<OutT, half, castTraitHalfToInt8>(dstVreg, tmpVreg, exMaskReg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+}
+
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __simd_vf__ void CastExtendInt8ToInt16(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
+    uint32_t repeatTimes, uint32_t innerLoopStride)
+{
+    static constexpr MicroAPI::CastTrait castTrait = {MicroAPI::RegLayout::ZERO,
+        MicroAPI::SatMode::UNKNOWN, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::UNKNOWN};
+
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+
+    for (uint32_t i = 0; i < repeatTimes; i++) {
+        stMaskReg = MicroAPI::UpdateMask<OutT>(sreg);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Cast<OutT, InT, castTrait>(dstVreg, srcVreg, exMaskReg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+}
+
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __simd_vf__ void CastExtendInt16ToInt8(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
+    uint32_t repeatTimes, uint32_t innerLoopStride)
+{
+    static constexpr MicroAPI::CastTrait castTraitHalfToInt8 = {MicroAPI::RegLayout::ZERO,
+        MicroAPI::SatMode::SAT, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_TRUNC};
+
+    static constexpr MicroAPI::CastTrait castTraitInt16ToHalf = {MicroAPI::RegLayout::UNKNOWN,
+        MicroAPI::SatMode::UNKNOWN, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
+
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::RegTensor<half> tmpVreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+
+    for (uint32_t i = 0; i < repeatTimes; i++) {
+        stMaskReg = MicroAPI::UpdateMask<InT>(sreg);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Cast<half, InT, castTraitInt16ToHalf>(tmpVreg, srcVreg, exMaskReg);
+        MicroAPI::Cast<OutT, half, castTraitHalfToInt8>(dstVreg, tmpVreg, exMaskReg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+}
+
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
+inline __simd_vf__ void CastExtendInt16ToUint8(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
+    uint32_t repeatTimes, uint32_t innerLoopStride)
+{
+    static constexpr MicroAPI::CastTrait castTrait = {MicroAPI::RegLayout::ZERO,
+        MicroAPI::SatMode::SAT, MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::UNKNOWN};
+
+    uint32_t sreg = static_cast<uint32_t>(count);
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::MaskReg stMaskReg, exMaskReg;
+    exMaskReg = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
+
+    for (uint32_t i = 0; i < repeatTimes; i++) {
+        stMaskReg = MicroAPI::UpdateMask<InT>(sreg);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Cast<OutT, InT, castTrait>(dstVreg, srcVreg, exMaskReg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
+    }
+}
+
+template <typename InT, typename OutT, AscendC::RoundMode roundMode>
 inline __simd_vf__ void CastExtendB64(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
     uint32_t repeatTimes, uint32_t innerLoopStride)
 {
-    static constexpr MicroAPI::CastTrait cast_trait = { MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
-        MicroAPI::MaskMergeMode::ZEROING, roundMode };
-    uint32_t sreg = static_cast<uint32_t>(count);
-    uint32_t b64_sreg = static_cast<uint32_t>(2 * count);
-    MicroAPI::RegTensor<InT> srcVreg;
-    MicroAPI::RegTensor<OutT> dstVreg;
-    MicroAPI::RegTensor<uint32_t> zeroVreg, tmpVreg;
-    MicroAPI::MaskReg maskReg, b64MaskReg;
-    constexpr uint8_t elePerBlkInT = GetDataBlockSizeInBytes() / sizeof(InT);
-    constexpr uint8_t elePerBlkOutT = GetDataBlockSizeInBytes() / sizeof(OutT);
-    MicroAPI::MaskReg fullMask = MicroAPI::CreateMask<uint32_t, MicroAPI::MaskPattern::ALL>();
-    MicroAPI::Duplicate(zeroVreg, 0, fullMask);
+    static constexpr MicroAPI::CastTrait cast_trait_b64 = { MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
+        MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_TRUNC };
 
-    for (uint32_t i = 0; i < repeatTimes; i++) {
-        maskReg = MicroAPI::UpdateMask<uint32_t>(sreg);
-        b64MaskReg = MicroAPI::UpdateMask<uint32_t>(b64_sreg);
-        if constexpr (sizeof(OutT) == sizeof(int64_t)) {
-            MicroAPI::DataCopy((MicroAPI::RegTensor<uint32_t> &)srcVreg,
-                (__ubuf__ uint32_t *&)srcUb + innerLoopStride * i);
-            MicroAPI::Interleave((MicroAPI::RegTensor<uint32_t> &)srcVreg, tmpVreg,
-                (MicroAPI::RegTensor<uint32_t> &)srcVreg, zeroVreg);
+    uint32_t b64_sreg = GetVecLen() / sizeof(int64_t);
+    uint32_t b32_sreg = GetVecLen() / sizeof(int64_t);
+    uint32_t tailnum = count % innerLoopStride;
+    uint32_t tailCtrl = (tailnum >= 0) ? 1 : 0;
+    tailnum = (tailnum == 0) ? innerLoopStride : tailnum;
+
+    MicroAPI::RegTensor<InT> srcVreg;
+    MicroAPI::RegTensor<OutT> dstVreg, tmpoutVreg;
+    MicroAPI::MaskReg maskReg, b64MaskReg, b32MaskReg, tailMaskReg;
+    MicroAPI::MaskReg fullMask = MicroAPI::CreateMask<uint32_t, MicroAPI::MaskPattern::ALL>();
+
+    b64MaskReg = MicroAPI::UpdateMask<int64_t>(b64_sreg);
+    b32MaskReg = MicroAPI::UpdateMask<int32_t>(b32_sreg);
+
+    MicroAPI::MaskReg fullMask2 = MicroAPI::CreateMask<uint64_t, MicroAPI::MaskPattern::ALL>();
+
+    for (uint32_t i = 0; i < (repeatTimes - 1); i++) {
+        if constexpr (sizeof(InT) < sizeof(OutT)) {
+            MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK_B32>(srcVreg, srcUb + innerLoopStride * i);
+            MicroAPI::Cast<OutT, InT, cast_trait_b64>(dstVreg, srcVreg, fullMask);
+            MicroAPI::DataCopy(dstUb + innerLoopStride * i, dstVreg, b64MaskReg);
         } else {
-            MicroAPI::DataCopy((MicroAPI::RegTensor<uint32_t> &)srcVreg,
-                (__ubuf__ uint32_t *&)srcUb + innerLoopStride * i * 2);
+            MicroAPI::DataCopy((MicroAPI::RegTensor<int64_t> &)srcVreg,
+                (__ubuf__ int64_t *&)srcUb + innerLoopStride * i);
+            MicroAPI::Cast<OutT, InT, cast_trait_b64>(tmpoutVreg, srcVreg, fullMask2);
+            MicroAPI::Pack((MicroAPI::RegTensor<uint32_t> &)dstVreg, (MicroAPI::RegTensor<InT> &)tmpoutVreg);
+            MicroAPI::DataCopy((__ubuf__ OutT *&)dstUb + innerLoopStride * i, (MicroAPI::RegTensor<OutT> &)dstVreg, b32MaskReg);
         }
-        MicroAPI::Cast<OutT, InT, cast_trait>(dstVreg, srcVreg, b64MaskReg);
-        if constexpr (sizeof(OutT) == sizeof(int64_t)) {
-            // MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_STORE>();
-            MicroAPI::DataCopy<uint32_t>((__ubuf__ uint32_t *&)dstUb + innerLoopStride * i * 2,
-                (MicroAPI::RegTensor<uint32_t> &)dstVreg, b64MaskReg);
+    }
+
+    tailMaskReg = MicroAPI::UpdateMask<OutT>(tailnum);
+    for (uint32_t i = 0; i < tailCtrl; i++) {
+        if constexpr (sizeof(InT) < sizeof(OutT)) {
+            MicroAPI::DataCopy<InT, MicroAPI::LoadDist::DIST_UNPACK_B32>(srcVreg, srcUb + innerLoopStride * (repeatTimes -1) + innerLoopStride * i);
+            MicroAPI::Cast<OutT, InT, cast_trait_b64>(dstVreg, srcVreg, fullMask);
+            MicroAPI::DataCopy(dstUb + innerLoopStride * (repeatTimes -1) + innerLoopStride * i, dstVreg, tailMaskReg);
         } else {
-            MicroAPI::DeInterleave((MicroAPI::RegTensor<uint32_t> &)dstVreg, tmpVreg,
-                (MicroAPI::RegTensor<uint32_t> &)dstVreg, zeroVreg);
-            MicroAPI::LocalMemBar<MicroAPI::MemType::VEC_STORE, MicroAPI::MemType::VEC_STORE>();
-            MicroAPI::DataCopy((__ubuf__ uint32_t *&)dstUb + innerLoopStride * i,
-                (MicroAPI::RegTensor<uint32_t> &)dstVreg, b64MaskReg);
+            MicroAPI::DataCopy((MicroAPI::RegTensor<int64_t> &)srcVreg,
+                (__ubuf__ int64_t *&)srcUb + innerLoopStride * i + innerLoopStride * (repeatTimes -1));
+            MicroAPI::Cast<OutT, InT, cast_trait_b64>(tmpoutVreg, srcVreg, fullMask2);
+            MicroAPI::Pack((MicroAPI::RegTensor<uint32_t> &)dstVreg, (MicroAPI::RegTensor<InT> &)tmpoutVreg);
+            MicroAPI::DataCopy((__ubuf__ OutT *&)dstUb + innerLoopStride * (repeatTimes -1) + innerLoopStride * i, (MicroAPI::RegTensor<OutT> &)dstVreg, tailMaskReg);
         }
     }
 }
@@ -318,116 +452,40 @@ inline __simd_vf__ void CastExtendInT(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb,
         (MicroAPI::RegTensor<OutT> &)srcVreg, tailBlockMask);
 }
 
-template <typename InT>
-inline __simd_callee__ void ProcessOneFullVecLen(MicroAPI::RegTensor<int16_t> &tmp16Vreg4,
-                                                 MicroAPI::RegTensor<int16_t> &tmp16Vreg5, __ubuf__ InT *srcUb,
-                                                 uint32_t i, uint32_t innerLoopStride, MicroAPI::MaskReg &fullMask) 
-{
-    MicroAPI::RegTensor<InT> srcVreg;
-    MicroAPI::RegTensor<int32_t> tmp32Vreg, tmp32Vreg1, tmp32Vreg2, tmp32Vreg3, tmp32Vreg4, tmp32Vreg5, tmp32Vreg6, tmp32Vreg7;
-    MicroAPI::RegTensor<int16_t> tmp16Vreg, tmp16Vreg1, tmp16Vreg2, tmp16Vreg3, tmp16Vreg7;
-    static constexpr MicroAPI::CastTrait castTrait0 = {MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::SAT, 
-                                                       MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
-    static constexpr MicroAPI::CastTrait castTrait1 = {MicroAPI::RegLayout::ONE, MicroAPI::SatMode::SAT, 
-                                                       MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
-
-    //s64->s32
-    MicroAPI::DataCopy(srcVreg, srcUb + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait0>(tmp32Vreg, srcVreg, fullMask);
-    MicroAPI::DataCopy(srcVreg, srcUb + 2 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait1>(tmp32Vreg2, srcVreg, fullMask);
-    MicroAPI::Or(tmp32Vreg, tmp32Vreg, tmp32Vreg2, fullMask);
-
-    MicroAPI::DataCopy(srcVreg, srcUb + 1 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait0>(tmp32Vreg1, srcVreg, fullMask);
-    MicroAPI::DataCopy(srcVreg, srcUb + 3 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait1>(tmp32Vreg3, srcVreg, fullMask);
-    MicroAPI::Or(tmp32Vreg1, tmp32Vreg1, tmp32Vreg3, fullMask);
-
-    MicroAPI::DeInterleave(tmp32Vreg4, tmp32Vreg5, tmp32Vreg, tmp32Vreg1);
-
-    MicroAPI::DataCopy(srcVreg, srcUb + 4 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait0>(tmp32Vreg, srcVreg, fullMask);
-    MicroAPI::DataCopy(srcVreg, srcUb + 6 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait1>(tmp32Vreg2, srcVreg, fullMask);
-    MicroAPI::Or(tmp32Vreg, tmp32Vreg, tmp32Vreg2, fullMask);   
-
-    MicroAPI::DataCopy(srcVreg, srcUb + 5 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait0>(tmp32Vreg1, srcVreg, fullMask);
-    MicroAPI::DataCopy(srcVreg, srcUb + 7 * innerLoopStride + 2 * GetVecLen() * i);
-    MicroAPI::Cast<int32_t, InT, castTrait1>(tmp32Vreg3, srcVreg, fullMask);
-    MicroAPI::Or(tmp32Vreg1, tmp32Vreg1, tmp32Vreg3, fullMask);  
-
-    MicroAPI::DeInterleave(tmp32Vreg6, tmp32Vreg7, tmp32Vreg, tmp32Vreg1);
-
-    //s32->s16
-    MicroAPI::Cast<int16_t, int32_t, castTrait0>(tmp16Vreg, tmp32Vreg4, fullMask);
-    MicroAPI::Cast<int16_t, int32_t, castTrait1>(tmp16Vreg1, tmp32Vreg6, fullMask);
-    MicroAPI::Or(tmp16Vreg, tmp16Vreg, tmp16Vreg1, fullMask);   
-
-    MicroAPI::Cast<int16_t, int32_t, castTrait0>(tmp16Vreg2, tmp32Vreg5, fullMask);
-    MicroAPI::Cast<int16_t, int32_t, castTrait1>(tmp16Vreg3, tmp32Vreg7, fullMask);
-    MicroAPI::Or(tmp16Vreg2, tmp16Vreg2, tmp16Vreg3, fullMask);  
-
-    MicroAPI::DeInterleave(tmp16Vreg4, tmp16Vreg5, tmp16Vreg, tmp16Vreg2);
-}
-
 template <typename InT, typename OutT, AscendC::RoundMode roundMode>
 __simd_vf__ inline void CastExtendS64U8(__ubuf__ OutT *dstUb, __ubuf__ InT *srcUb, const int64_t count,
                                         uint32_t repeatTimesUnRoll, uint32_t innerLoopStride, uint32_t tailCount, 
                                         uint32_t repeatTimes, uint32_t tailBlockCtrl)
 {
-    static constexpr MicroAPI::CastTrait castTrait0 = { MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::SAT,
-        MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
-    static constexpr MicroAPI::CastTrait castTrait1 = { MicroAPI::RegLayout::ONE, MicroAPI::SatMode::SAT,
-        MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_RINT};
+    static constexpr MicroAPI::CastTrait cast_trait = { MicroAPI::RegLayout::ZERO, MicroAPI::SatMode::NO_SAT,
+        MicroAPI::MaskMergeMode::ZEROING, AscendC::RoundMode::CAST_TRUNC};
+
+    uint32_t sreg = 32;
 
     MicroAPI::RegTensor<InT> srcVreg;
-    MicroAPI::RegTensor<OutT> dstVreg, dstGatherVreg, dstVreg1, dstVreg2, dstVreg3, dstVreg4, dstVreg5;
-    MicroAPI::RegTensor<int32_t> tmp32Vreg, tmp32Vreg1, tmp32Vreg2, tmp32Vreg3, tmp32Vreg4, tmp32Vreg5, tmp32Vreg6,
-        tmp32Vreg7;
-    MicroAPI::RegTensor<int16_t> tmp16Vreg4, tmp16Vreg5, tmp16Vreg6, tmp16Vreg7;
+    MicroAPI::RegTensor<OutT> dstVreg;
+    MicroAPI::RegTensor<uint32_t> tmp32Vreg;
+    MicroAPI::RegTensor<uint16_t> tmp16Vreg;
 
-    MicroAPI::MaskReg mainBlockMaskInT, mainBlockMaskOutT, tailBlockMaskOutT, fullMask;
-    uint32_t mainBlockCountInT = innerLoopStride;
-    uint32_t mainBlockCountOutT = innerLoopStride;
-    mainBlockMaskInT = MicroAPI::UpdateMask<InT>(mainBlockCountInT);
-    mainBlockMaskOutT = MicroAPI::UpdateMask<OutT>(mainBlockCountOutT);
+    MicroAPI::MaskReg stMaskReg, tailMaskReg;
 
+    stMaskReg = MicroAPI::UpdateMask<OutT>(sreg);
 
-    fullMask = MicroAPI::CreateMask<uint8_t, MicroAPI::MaskPattern::ALL>();
-    //Process 2*VL bytes per loop: 16 load, 2 store
-    for (uint32_t i = 0; i < repeatTimesUnRoll; i++) {
-        ProcessOneFullVecLen(tmp16Vreg4, tmp16Vreg5, srcUb, i, innerLoopStride, fullMask);
-        ProcessOneFullVecLen(tmp16Vreg6, tmp16Vreg7, srcUb + GetVecLen(), i, innerLoopStride, fullMask);
-        MicroAPI::Cast<uint8_t, int16_t, castTrait0>(dstVreg, tmp16Vreg4, fullMask);
-        MicroAPI::Cast<uint8_t, int16_t, castTrait1>(dstVreg1, tmp16Vreg6, fullMask);
-        MicroAPI::Or(dstVreg, dstVreg, dstVreg1, fullMask);
-
-        MicroAPI::Cast<uint8_t, int16_t, castTrait0>(dstVreg2, tmp16Vreg5, fullMask);
-        MicroAPI::Cast<uint8_t, int16_t, castTrait1>(dstVreg3, tmp16Vreg7, fullMask);
-        MicroAPI::Or(dstVreg2, dstVreg2, dstVreg3, fullMask);
-        MicroAPI::DeInterleave(dstVreg4, dstVreg5, dstVreg, dstVreg2);
-        MicroAPI::DataCopy(dstUb + 2 * GetVecLen() * i, dstVreg4, fullMask);
-        MicroAPI::DataCopy(dstUb + 2 * GetVecLen() * i + innerLoopStride * 8, dstVreg5, fullMask);
+    for (uint32_t i = 0; i < repeatTimes; i++) {
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * i);
+        MicroAPI::Pack<uint32_t, int64_t, MicroAPI::HighLowPart::LOWEST>(tmp32Vreg, srcVreg);
+        MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>(tmp16Vreg, tmp32Vreg);
+        MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>(dstVreg, tmp16Vreg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * i, dstVreg, stMaskReg);
     }
-    for (uint16_t j = 0; j < repeatTimes; ++j) {
-        MicroAPI::DataCopy(srcVreg, srcUb + innerLoopStride * j + repeatTimesUnRoll * 2 * GetVecLen());
-        MicroAPI::Cast<int32_t, InT, castTrait0>(tmp32Vreg, srcVreg, fullMask);
-        MicroAPI::Cast<OutT, int32_t, castTrait0>(dstVreg, tmp32Vreg, fullMask);
-        MicroAPI::GatherMask(dstGatherVreg, dstVreg, mainBlockMaskInT);
-        MicroAPI::DataCopy(dstUb + innerLoopStride * j + repeatTimesUnRoll * 2 * GetVecLen(), dstGatherVreg, mainBlockMaskOutT);
-    }
-    for (uint16_t j = 0; j < tailBlockCtrl; ++j) {
-        tailBlockMaskOutT = MicroAPI::UpdateMask<OutT>(tailCount);
-        MicroAPI::DataCopy(
-            srcVreg, srcUb + innerLoopStride * j + repeatTimesUnRoll * 2 * GetVecLen() + innerLoopStride * repeatTimes);
-        MicroAPI::Cast<int32_t, InT, castTrait0>(tmp32Vreg, srcVreg, fullMask);
-        MicroAPI::Cast<OutT, int32_t, castTrait0>(dstVreg, tmp32Vreg, fullMask);
-        MicroAPI::GatherMask(dstGatherVreg, dstVreg, mainBlockMaskInT);
-        MicroAPI::DataCopy(
-            dstUb + innerLoopStride * j + repeatTimesUnRoll * 2 * GetVecLen() + innerLoopStride * repeatTimes,
-            dstGatherVreg, tailBlockMaskOutT);
+
+    for (uint32_t i = 0; i < tailBlockCtrl; i++) {
+        tailMaskReg = MicroAPI::UpdateMask<OutT>(tailCount);
+        GenLoadInstr<InT, OutT>(srcVreg, srcUb + innerLoopStride * repeatTimes + innerLoopStride * i);
+        MicroAPI::Pack<uint32_t, int64_t, MicroAPI::HighLowPart::LOWEST>(tmp32Vreg, srcVreg);
+        MicroAPI::Pack<uint16_t, uint32_t, MicroAPI::HighLowPart::LOWEST>(tmp16Vreg, tmp32Vreg);
+        MicroAPI::Pack<uint8_t, uint16_t, MicroAPI::HighLowPart::LOWEST>(dstVreg, tmp16Vreg);
+        GenStoreInstr<InT, OutT>(dstUb + innerLoopStride * repeatTimes + innerLoopStride * i, dstVreg, tailMaskReg);
     }
 }
 
@@ -583,7 +641,28 @@ __aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
             CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
                 output_dims, output_stride, input_stride);
         }
+    } else if constexpr (SupportType<Tuple<OutT, InT>, Tuple<float, int8_t>>()) {
+        constexpr auto func = CastExtendInt8ToFloat<InT, OutT, roundMode>;
+        CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
+            output_dims, output_stride, input_stride);
+    } else if constexpr (SupportType<Tuple<OutT, InT>, Tuple<int8_t, float>>()) {
+        constexpr auto func = CastExtendFloatToInt8<InT, OutT, roundMode>;
+        CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
+            output_dims, output_stride, input_stride);
+    } else if constexpr (SupportType<Tuple<OutT, InT>, Tuple<int16_t, int8_t>>()) {
+        constexpr auto func = CastExtendInt8ToInt16<InT, OutT, roundMode>;
+        CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
+            output_dims, output_stride, input_stride);
+    } else if constexpr (SupportType<Tuple<OutT, InT>, Tuple<int8_t, int16_t>>()) {
+        constexpr auto func = CastExtendInt16ToInt8<InT, OutT, roundMode>;
+        CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
+            output_dims, output_stride, input_stride);
+    } else if constexpr (SupportType<Tuple<OutT, InT>, Tuple<uint8_t, int16_t>>()) {
+        constexpr auto func = CastExtendInt16ToUint8<InT, OutT, roundMode>;
+        CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
+            output_dims, output_stride, input_stride);
     } else {
+        AscendC::SetCtrlSpr<60, 60>(0);
         constexpr auto func = CastExtendCommon<InT, OutT, roundMode>;
         CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
             output_dims, output_stride, input_stride);

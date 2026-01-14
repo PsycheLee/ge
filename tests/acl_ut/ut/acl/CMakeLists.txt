@@ -120,7 +120,6 @@ target_include_directories(ut_acl_model_src PRIVATE
     ${BASE_DIR}/api/acl
     ${BASE_DIR}/api/acl/acl_model
     ${BASE_DIR}/api/acl/common
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include
@@ -166,7 +165,6 @@ target_include_directories(ut_acl_cblas_src PRIVATE
     ${BASE_DIR}/inc/external/acl
     ${BASE_DIR}/api/acl
     ${BASE_DIR}/api/acl/acl_cblas
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include/acl
@@ -217,7 +215,6 @@ target_include_directories(ut_acl_op_exec_src PRIVATE
     ${BASE_DIR}/api/acl/acl_op_executor
     ${BASE_DIR}/api/acl/common
     ${BASE_DIR}/api/acl/acl_model
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include/acl
@@ -268,7 +265,6 @@ target_include_directories(ut_acl_op_compiler_src PRIVATE
     ${BASE_DIR}/api/acl/acl_op_compiler
     ${BASE_DIR}/api/acl/common
     ${BASE_DIR}/api/acl/acl_op_executor/single_op
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include
@@ -320,7 +316,6 @@ target_include_directories(acl_utest PRIVATE
     ${BASE_DIR}/api/acl/acl_op_compiler
     ${BASE_DIR}/api/acl/acl_op_executor
     ${BASE_DIR}/api/acl/acl_op_executor/single_op
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include

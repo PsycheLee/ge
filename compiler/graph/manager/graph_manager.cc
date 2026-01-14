@@ -1723,18 +1723,6 @@ Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph
 }
 
 Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) const {
-  Status ret = GetGraphNode(graph_id, graph_node);
-  if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
-    GELOGE(ret, "[Get][GraphNode] failed, Run graph with stream async, graph does not exist, graph id = %u.", graph_id);
-    return ret;
-  }
-  if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
-    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Run graph with stream async, graph node is NULL, "
-           "graph id = %u.", graph_id);
-    return GE_GRAPH_GRAPH_NODE_NULL;
-  }
   if (graph_node->GetRunFlag()) {
     REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph id = %u, "
                        "check invalid.", graph_id);
@@ -1763,8 +1751,6 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
 Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream,
                                                  const std::vector<gert::Tensor> &inputs,
                                                  std::vector<gert::Tensor> &outputs) {
-  std::lock_guard<std::mutex> lock(run_mutex_);
-
   if (inputs.empty()) {
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("Execute graph with stream async, initialize sub graph has no inputs.");
@@ -1773,6 +1759,22 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
   
   // find graph
   GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, Execute graph with stream async, graph does not exist, "
+      "graph id = %u.", graph_id);
+    return ret;
+  }
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Execute graph with stream async, graph node is NULL, "
+           "graph id = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  std::lock_guard<std::mutex> lock(graph_node->GetRunMutex());
+
   Status checkStatus = CheckGraphVaildBeforeExecute(graph_id, graph_node);
   if (checkStatus != SUCCESS) {
     return checkStatus;
@@ -1789,7 +1791,6 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
 
 Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
                                              const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
-  std::lock_guard<std::mutex> lock(run_mutex_);
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
 
   if (inputs.empty()) {
@@ -1812,6 +1813,9 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
            "graph id = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
+
+  std::lock_guard<std::mutex> lock(graph_node->GetRunMutex());
+
   if (graph_node->GetRunFlag()) {
     REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph id = %u, "
                        "check invalid.", graph_id);
@@ -1889,8 +1893,6 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<Tensor>
   GE_ASSERT_SUCCESS(TensorTransUtils::AsTensorsView(inputs, tensors_view));
   std::vector<gert::Tensor> gert_outputs;
   ret = RunGraph(graph_id, tensors_view, gert_outputs);
-  domi::GetContext().out_nodes_map.clear();
-  domi::GetContext().user_out_nodes.clear();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][Graph]failed, session_id:%lu graph_id=%u.", session_id, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "GraphManager RunGraph failed, session_id:%lu graph_id=%u.", session_id, graph_id);
@@ -1905,7 +1907,6 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<Tensor>
 // 本接口内不会再编译
 Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<gert::Tensor> &inputs,
                               std::vector<gert::Tensor> &outputs) {
-  std::lock_guard<std::mutex> lock(run_mutex_);
   GELOGI("[RunGraph] start to run graph, graph_id = %u, is_train_graph: %d", graph_id, GetTrainFlag());
 
   if (inputs.empty()) {
@@ -1916,6 +1917,9 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<gert::T
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node));
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  std::lock_guard<std::mutex> lock(graph_node->GetRunMutex());
+
   if (graph_node->GetRunFlag()) {
     REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid",
       graph_id);

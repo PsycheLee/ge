@@ -71,17 +71,6 @@ TEST_F(TestSolverPassManager, TEST_IS_NEED_SOLVER)
   EXPECT_EQ(is_need, true);
 }
 
-TEST_F(TestSolverPassManager, TEST_GET_INPUT_ATTS)
-{
-  ModelInfo modelInfo = CreateModelInfo();
-  ArgsManager args_manager(modelInfo);
-  auto input_atts = args_manager.GetInputAtts();
-  EXPECT_EQ(input_atts.size(), 1);
-
-  EXPECT_EQ(input_atts[1U].data_type, 1);
-  EXPECT_EQ(input_atts[1U].format, 2);
-}
-
 TEST_F(TestSolverPassManager, case0)
 {
   ModelInfo modelInfo = CreateModelInfo();

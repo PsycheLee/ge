@@ -183,6 +183,8 @@ namespace ascgen_utils {
   bool CanUseTilingKey(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsJustCubeFixpip(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
+  bool IsCubeUBFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
+  bool IsCubeCommonFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
   bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
@@ -191,7 +193,10 @@ namespace ascgen_utils {
   ge::Status GetMutmulOutputTypeSize(const ascir::NodeView &node, uint32_t &length);
   ge::Status GetMutmulInputNum(const ascir::NodeView &node, uint32_t &num);
   ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result);
+  ge::Status CreateCVFusionCommonResult(ascir::FusedScheduledResult &elemwise_schedule_result);
   bool IsCVFusionUBGraph(const ascir::ImplGraph &impl_graph, ascir::CubeTemplateType cv_fusion_type);
+  ge::Status FilterCVFusionUBResult(ascir::FusedScheduledResult &ub_schedule_result);
+  ge::Status FilterCVFusionCommonResult(ascir::FusedScheduledResult &common_schedule_result);
 }  // namespace ascgen_utils
 
 #endif

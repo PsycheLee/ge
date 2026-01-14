@@ -18,13 +18,14 @@
 #define ARG_LIST_REORDER_H_
 
 #include <vector>
-#include <unordered_map>
-#include <iostream>
+#include <map>
+#include <set>
 #include <queue>
-#include <stdexcept>
+#include <list>
 #include "parser/tuning_space.h"
 #include "base/model_info.h"
 #include "common/util/mem_utils.h"
+#include "util/att_utils.h"
 
 namespace att {
 // 表征轴优先级的图结构， a->b表示a的优先级高于b
@@ -180,6 +181,19 @@ class ArgListReorder {
   ge::Status SortArgList(vector<AttAxisPtr> &arg_list, vector<AttAxisPtr> &tiling_R_arg_list);
 
  private:
+  // 轴属性枚举
+  enum class AxisProperty : uint8_t { kReduce, kBroadcast };
+
+  // 轴分类结果结构体
+  struct AxisCategories {
+    std::vector<std::string> reduce_arg_names;
+    std::vector<std::string> non_reduce_arg_names;
+    std::vector<std::string> broadcast_arg_names;
+    std::vector<std::string> non_broadcast_arg_names;
+    std::vector<std::string> innermost_dim_arg_names;
+    std::vector<std::string> non_innermost_dim_arg_names;
+  };
+
   // 核心函数保持原名
   ge::Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list, bool tiling_R = false);
   ge::Status InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
@@ -189,6 +203,7 @@ class ArgListReorder {
   std::map<std::string, bool> reduce_map_;
   std::map<std::string, bool> broadcast_map_;
   std::map<std::string, bool> innermost_dim_map_;
+  std::set<std::string> load_store_inner_most_dims_;  // 搬运类节点Tile切分轴的order值
   TuningSpacePtr tuning_space_;
   ArgPriorityGraphPtr graph_;
   bool tiling_R_ = false;
@@ -198,8 +213,22 @@ class ArgListReorder {
                    const std::vector<TensorPtr> &output_tensors);
   bool CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride,
                       const std::vector<TensorPtr> &output_tensors);
-  void FindSpecialArgs(const vector<AttAxisPtr> &arg_list);
+  bool CheckAxisProperty(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                         const std::vector<TensorPtr> &output_tensors, AxisProperty property);
+  void FindSpecialArgs();
   ge::Status AddEdgeGroups(const std::vector<std::string> &from_axes_group, const std::vector<std::string> &to_axes_group);
+  bool IsReduceAxisBlockSplit(const std::vector<SubAxisPtr> &all_axes, const std::set<std::string> &reduce_axis_ori_axes_set);
+  void SaveReduceAxisOrig(SubAxis *reduce_axis, std::set<std::string> &reduce_axis_ori_axes_set) const;
+  AxisCategories CategorizeAxesByProperty(const vector<AttAxisPtr> &arg_list);
+  ge::Status ApplyPriorityRules(bool tiling_R, const AxisCategories &categories);
+  std::vector<AttAxisPtr> GetNewArgList(const std::vector<size_t> &topo_order,
+                                        const std::vector<AttAxisPtr> &arg_list) const;
+  void MakeSureLoadStoreInnerestSameOrder(const std::vector<AttAxisPtr> &arg_list) const;
+  bool HandleProperty(const SubAxis *dim, att::ArgListReorder::AxisProperty property, bool is_reduce,
+                      bool is_broadcast);
+  void RecordSpecialArgs(const NodeInfo &node, const TensorPtr &tensor, size_t id,
+                         const std::vector<TensorPtr> &output_tensors, std::set<std::string> &reduce_axis_ori_axes_set);
 };
+
 }  // namespace att
 #endif

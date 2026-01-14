@@ -41,7 +41,6 @@ class TestAscendcApiPerf : public ::testing::Test {
 
 namespace {
 ge::AscNodePtr ConstructLoadOp() {
-  dlog_setlevel(GE, 0 ,1);
   GraphBuilder graph_builder("test");
   auto data = graph_builder.AddNode("data", "Data", 1, 1);
   auto load = graph_builder.AddNode("load", "Load", 1, 1);
