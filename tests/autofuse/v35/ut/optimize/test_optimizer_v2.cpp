@@ -2057,8 +2057,8 @@ TEST_F(TestOptimizerV2, LoadCastTransposeCase) {
   cast1.attr.sched.axis = {z0.id, z1.id};
   *cast1.y.axis = {z0.id, z1.id};
   cast1.y.dtype = ge::DT_FLOAT;
-  *cast1.y.repeats = {One, One};
-  *cast1.y.strides = {Zero, Zero};
+  *cast1.y.repeats = {s0, s1};
+  *cast1.y.strides = {s1, One};
 
   Transpose transpose("transpose");
   transpose.x = cast1.y;
