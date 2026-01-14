@@ -450,11 +450,12 @@ Status InnerGeSession::RegisterCallBackFunc(
   return SUCCESS;
 }
 
-Status InnerGeSession::RunGraphAsync(uint32_t graph_id, std::vector<gert::Tensor> &&inputs,
-      std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback) {
+Status InnerGeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+      const RunAsyncCallbackV2 &callback) {
   GELOGI("[InnerGeSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
   UpdateGlobalSessionContext();
-  Status ret = graph_manager_.RunGraphAsync(graph_id, std::move(inputs), session_id_, callback);
+  auto inputs_share = TensorTransUtils::ShareFromGertTenosrs(inputs);
+  Status ret = graph_manager_.RunGraphAsync(graph_id, std::move(inputs_share), session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerGeSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",

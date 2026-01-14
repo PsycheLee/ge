@@ -2385,9 +2385,8 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1_gerttensor) {
   std::shared_ptr<RunArgsV2> arg;
   arg = std::make_shared<RunArgsV2>();
   ASSERT_TRUE(arg != nullptr);
-  std::vector<gert::Tensor> inputs(1);
-  inputs[0].MutableStorageShape().AppendDim(1);
-  arg->inputs = std::move(inputs);
+  arg->input_tensor.resize(1);
+  arg->input_tensor[0].MutableStorageShape().AppendDim(1);
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
   Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);

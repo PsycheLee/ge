@@ -58,7 +58,7 @@ class InnerSession {
 
   Status BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
 
-  Status RunGraphAsync(uint32_t graph_id, std::vector<gert::Tensor> &&inputs, const RunAsyncCallbackV2 &callback);
+  Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback);
 
   Status Finalize();
 

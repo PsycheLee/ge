@@ -50,7 +50,6 @@
 #include "common/option_supportion_checker.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
-#include "common/memory/tensor_trans_utils.h"
 
 namespace {
 constexpr int32_t kMaxStrLen = 128;
@@ -80,17 +79,15 @@ std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
 };
 
 // dfx for RunGraphAsync, log error on error return
-void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<gert::Tensor> &outputs,
-                           const ge::RunAsyncCallback &callback) {
+void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<ge::Tensor> &outputs,
+                           ge::RunAsyncCallback callback) {
   if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
     GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id,
                        graph_id);
   }
   if (callback != nullptr) {
-    std::vector<ge::Tensor> ge_tensors;
-    (void) ge::TensorTransUtils::GertTensors2Tensors(outputs, ge_tensors);
-    callback(ret, ge_tensors);
+    callback(ret, outputs);
   }
   GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
 }
@@ -664,7 +661,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
       " graph_id: %u", graph_id);
 
   const uint64_t session_id = sessionId_;
-  auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<gert::Tensor> &outputs) -> void {
+  auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
     RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
   };
 
@@ -681,9 +678,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
     REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
     return check_ret;
   }
-  std::vector<gert::Tensor> tensors_view;
-  GE_ASSERT_SUCCESS(TensorTransUtils::AsTensorsView(inputs, tensors_view));
-  ret = inner_session->RunGraphAsync(graph_id, std::move(tensors_view), callback_wrapper);
+  ret = inner_session->RunGraphAsync(graph_id, inputs, callback_wrapper);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   GELOGD("RunGraphAsync finished in Session, graph_id: %u", graph_id);

@@ -155,9 +155,8 @@ class GraphManager {
   /// @param [in] inputs input data
   /// @param [out] callback: callback while run graph async finish
   /// @return Status result of function
-  Status RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> &&inputs,
+  Status RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> inputs,
                        uint64_t session_id, const RunAsyncCallbackV2 &callback);
-
   /// @ingroup ge_graph
   /// @brief me register the callback function to get the result of summary or checkpoin
   /// @param [in] key: summary or checkpoint

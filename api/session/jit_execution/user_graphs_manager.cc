@@ -14,6 +14,22 @@
 #include "api/aclgrph/option_utils.h"
 
 namespace ge {
+namespace {
+void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_id, std::vector<gert::Tensor> &outputs,
+                           ge::RunAsyncCallback callback) {
+  if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
+    GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret,
+                         session_id, graph_id);
+  }
+  if (callback != nullptr) {
+    std::vector<ge::Tensor> ge_tensors;
+    (void) ge::TensorTransUtils::GertTensors2Tensors(outputs, ge_tensors);
+    callback(ret, ge_tensors);
+  }
+  GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
+}
+}
 Status UserGraphsManager::AddGraph(uint32_t user_graph_id, const Graph &graph,
   const std::map<std::string, std::string> &options) {
   if (!EnableSliceSchedule()) {
@@ -47,11 +63,16 @@ Status UserGraphsManager::BuildGraph(uint32_t user_graph_id, const std::vector<G
   return SUCCESS;
 }
 
-Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, std::vector<gert::Tensor> &&inputs,
-    uint64_t session_id, const RunAsyncCallbackV2 &callback) {
-
+Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs,
+    uint64_t session_id, RunAsyncCallback callback) {
   if (!EnableSliceSchedule()) {
-    return graph_manager_.RunGraphAsync(user_graph_id, std::move(inputs), session_id, callback);
+    auto callback_wrapper = [session_id, user_graph_id, callback](Status ret, std::vector<gert::Tensor> &outputs) -> void {
+      RunGraphAsyncCallback(ret, session_id, user_graph_id, outputs, callback);
+    };
+
+    std::vector<gert::Tensor> tensors_view;
+    GE_ASSERT_SUCCESS(ge::TensorTransUtils::AsTensorsView(inputs, tensors_view));
+    return graph_manager_.RunGraphAsync(user_graph_id, std::move(tensors_view), session_id, callback_wrapper);
   }
   UserGraphControl *user_graph_control = nullptr;
   {
@@ -62,8 +83,8 @@ Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, std::vector<gert
   }
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
 
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(inputs), callback, session_id);
-  GE_ASSERT_NOTNULL(exe_task);
+  // 下一步将UserGraphExecution也改为gert::Tensor
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback, session_id);
   user_graph_control->RunGraphAsync(exe_task);
   return SUCCESS;
 }
@@ -116,10 +137,12 @@ Status UserGraphsManager::ExecuteGraphWithStreamAsync(uint32_t user_graph_id, vo
   }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, nullptr, session_id);
+  std::vector<Tensor> jit_input;
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(jit_input), nullptr, session_id);
   GE_ASSERT_NOTNULL(exe_task);
   exe_task->stream = stream;
   exe_task->session_id = session_id;
+  exe_task->external_rt_inputs = &inputs;
   exe_task->rt_outputs = &outputs;
   exe_task->load_options = user_graph_control->GetLoadOptions();
   GE_ASSERT_SUCCESS(user_graph_control->ExecuteGraphWithStreamAsync(std::move(exe_task)));
