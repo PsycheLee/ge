@@ -45,6 +45,16 @@ const char_t *const kPartSrcGraph = "part_src_graph";
 
 namespace {
 constexpr int32_t kInvalidIndex = -1;
+
+const std::unordered_set<std::string> kMultiBranchControlFlowOps = [] {
+  std::unordered_set<std::string> s;
+  s.insert(kIfOpTypes.begin(), kIfOpTypes.end());
+  s.insert(kWhileOpTypes.begin(), kWhileOpTypes.end());
+  s.insert(kForOpTypes.begin(), kForOpTypes.end());
+  s.insert(kSwitchOpTypes.begin(), kSwitchOpTypes.end());
+  return s;
+}();
+
 bool OpShapeIsUnknown(const OpDescPtr &desc) {
   for (const auto &ptr : desc->GetAllInputsDescPtr()) {
     const auto ge_shape = ptr->GetShape();
@@ -720,6 +730,58 @@ NodePtr NodeUtils::GetParentInput(const Node &node) {
 NodePtr NodeUtils::GetParentInput(const NodePtr &node) {
   return (node == nullptr) ? node : GetParentInput(*node);
 }
+
+bool NodeUtils::IsWrapperNode(const NodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  const auto op_desc = node->GetOpDesc();
+  if (op_desc == nullptr) {
+    return false;
+  }
+  return !op_desc->GetSubgraphInstanceNames().empty();
+}
+
+NodePtr NodeUtils::GetParentNode(const Node &node) {
+  const ComputeGraphPtr &graph = node.GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(graph, "Owner compute graph is null for DATA node: %s", node.GetNamePtr());
+  NodePtr parent_node = graph->GetParentNode();
+  return parent_node;
+}
+
+NodePtr NodeUtils::GetParentNode(const NodePtr &node) {
+  return (node == nullptr) ? node : GetParentNode(*node);
+}
+
+InDataAnchorPtr NodeUtils::GetParentInDataAnchor(const NodePtr &node) {
+  if (node == nullptr) {
+    return nullptr;
+  }
+
+  // 1. 获取映射索引
+  uint32_t parent_index = 0U;
+  if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
+    return nullptr;
+  }
+
+  // 2. 获取父图 Wrapper 节点
+  const auto &graph = node->GetOwnerComputeGraph();
+  if (graph == nullptr) {
+    return nullptr;
+  }
+
+  const auto parent_node = graph->GetParentNode();
+  if (parent_node == nullptr) {
+    // 可能是根图，没有父节点
+    return nullptr;
+  }
+
+  // 3. 获取 Wrapper 对应的输入锚点
+  const auto parent_in_anchor = parent_node->GetInDataAnchor(static_cast<int32_t>(parent_index));
+
+  return parent_in_anchor;
+}
+
 NodeToOutAnchor NodeUtils::GetParentInputAndAnchor(const NodePtr &node) {
   uint32_t parent_index = 0U;
   if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
@@ -1117,6 +1179,32 @@ graphStatus NodeUtils::GetInNodeCrossPartionedCallNode(const NodePtr &node, uint
     }
   }
   return GRAPH_SUCCESS;
+}
+
+bool NodeUtils::IsNodeInRootGraph(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);  
+
+  const auto owner_graph = node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(owner_graph);
+
+  const auto root_graph = ge::GraphUtils::FindRootGraph(owner_graph);
+  GE_ASSERT_NOTNULL(root_graph);
+
+  if (owner_graph == root_graph) {
+    GELOGD("Node [%s] is in root graph [%s].", node->GetName().c_str(), root_graph->GetName().c_str());
+    return true;
+  }
+  GELOGD("Node [%s] is in sub graph [%s], root graph is [%s].", node->GetName().c_str(),
+         owner_graph->GetName().c_str(), root_graph->GetName().c_str());
+  return false;
+}
+
+bool NodeUtils::IsMultiBranchControlFlowOp(const NodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+  const std::string &type = node->GetType();
+  return kMultiBranchControlFlowOps.count(type) > 0;
 }
 
 graphStatus NodeUtils::SetNodeParallelGroup(Node &node, const char_t *const group_name) {
