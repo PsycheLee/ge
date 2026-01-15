@@ -52,9 +52,9 @@ class LLMDataDistV2STest : public ::testing::Test {
                                                                  const std::string &deploy_cluster_info) {
     char_t numa_config_path[4096];
     if (role == "Prompt") {
-      (void)mmRealPath("../tests/st/testcase/llm_datadist/json_file/numa_config_prompt.json", numa_config_path, 4096);
+      (void)mmRealPath("../tests/dflow/llm_datadist/st/testcase/llm_datadist/json_file/numa_config_prompt.json", numa_config_path, 4096);
     } else {
-      (void)mmRealPath("../tests/st/testcase/llm_datadist/json_file/numa_config_decoder.json", numa_config_path, 4096);
+      (void)mmRealPath("../tests/dflow/llm_datadist/st/testcase/llm_datadist/json_file/numa_config_decoder.json", numa_config_path, 4096);
     }
     LLMLOGI("numa_config_path:%s", numa_config_path);
     std::map<ge::AscendString, ge::AscendString> options = {
@@ -80,7 +80,7 @@ TEST_F(LLMDataDistV2STest, Prompt) {
   // for dynamic shape test
 
   char_t flow_func_workspace[4096];
-  (void)realpath("../runtime/llm_datadist/flow_func/", flow_func_workspace);
+  (void)realpath("../dflow/llm_datadist/flow_func/", flow_func_workspace);
   setenv("LLM_ENGINE_WORKSPACE", flow_func_workspace, 1);
   llm::LLMDataDist llm_engine(prompt_cluster_id);
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(llm_options), ge::SUCCESS);
@@ -120,7 +120,7 @@ TEST_F(LLMDataDistV2STest, Decoder) {
   // for dynamic shape test
 
   char_t flow_func_workspace[4096];
-  (void)realpath("../runtime/llm_datadist/flow_func/", flow_func_workspace);
+  (void)realpath("../dflow/llm_datadist/flow_func/", flow_func_workspace);
   setenv("LLM_ENGINE_WORKSPACE", flow_func_workspace, 1);
   llm::LLMDataDist llm_engine(prompt_cluster_id);
   EXPECT_EQ(llm_engine.LLMDataDistInitialize(llm_options), ge::SUCCESS);
