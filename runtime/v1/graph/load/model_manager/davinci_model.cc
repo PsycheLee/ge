@@ -681,7 +681,8 @@ Status DavinciModel::InitRuntimeParams() {
 ///
 Status DavinciModel::BindModelStream() {
   // Stream not in active_stream_indication_ is active stream.
-  if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty())) {
+  bool is_software_queue = !is_hw_q_ && ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()));
+  if (is_software_queue) {
     for (size_t i = 0UL; i < stream_list_.size(); ++i) {
       if (active_stream_indication_.count(static_cast<uint32_t>(i)) == 0U) {
         active_stream_list_.push_back(stream_list_[i]);
@@ -836,6 +837,8 @@ Status DavinciModel::DoTaskSink() {
   GE_CHK_STATUS_RET(UpdateStaticModelArgsByFm());
 
   GE_CHK_RT_RET(rtModelLoadComplete(rt_model_handle_));
+
+  GE_CHK_STATUS_RET(LoadWithHardwareQueue(), "[Init][LoadWithHardwareQueue] failed, model_id: %u.", model_id_);
 
   GE_ASSERT_SUCCESS(SetCopyOnlyOutput());
 
@@ -3092,6 +3095,47 @@ Status DavinciModel::SetQueIds(const std::vector<QueueAttrs> &input_queue_attrs,
   return SUCCESS;
 }
 
+Status DavinciModel::SetQueueType() {
+    std::vector<QueueAttrs> all_queues;
+    all_queues.reserve(input_queue_attrs_.size() + output_queue_attrs_.size());
+    std::copy(input_queue_attrs_.begin(), input_queue_attrs_.end(), std::back_inserter(all_queues));
+    std::copy(output_queue_attrs_.begin(), output_queue_attrs_.end(), std::back_inserter(all_queues));
+
+    if (all_queues.empty()) {
+        GELOGD("No queues to check, return success directly.");
+        return SUCCESS;
+    }
+
+    uint32_t first_entity_type = 0;
+    uint32_t out_len = sizeof(uint32_t);
+    GE_CHK_RT_RET(rtMemQueueQuery(device_id_, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE,
+                                  &all_queues[0].queue_id, sizeof(uint32_t),
+                                  &first_entity_type, &out_len));
+    bool first_is_hwq = (first_entity_type != 0);
+    for (size_t i = 1; i < all_queues.size(); ++i) {
+        uint32_t current_entity_type = 0;
+        GE_CHK_RT_RET(rtMemQueueQuery(device_id_, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE,
+                                      &all_queues[i].queue_id, sizeof(uint32_t),
+                                      &current_entity_type, &out_len));
+        bool current_is_hwq = (current_entity_type != 0);
+
+        // 类型不一致则打印错误日志并返回失败
+        if (current_is_hwq != first_is_hwq) {
+            GELOGE(ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID, "Queue types are not consistent. "
+                  "Entity type of queue (ID: %u) is %u, but entity type of queue (ID: %u) is %u.",
+                  all_queues[0].queue_id,
+                  first_entity_type,
+                  all_queues[i].queue_id,
+                  current_entity_type);
+            return ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID;
+        }
+    }
+    is_hw_q_ = first_is_hwq;
+    GELOGI("All %zu queues are %s queue.",  all_queues.size(), is_hw_q_ ? "hardware" : "software");
+
+    return SUCCESS;
+}
+
 void DavinciModel::SetStatusQueue(const QueueAttrs &status_output_queue) {
   status_output_queue_ = status_output_queue;
 }
@@ -3120,6 +3164,10 @@ void DavinciModel::SetInputFusionOffsets(const std::vector<int32_t> &fusion_offs
 /// @return: 0 for success / others for failed
 ///
 Status DavinciModel::LoadWithQueue() {
+  if (is_hw_q_) {
+    GELOGI("This is hardware queue.");
+    return SUCCESS;
+  }
   if (input_queue_attrs_.empty() && output_queue_attrs_.empty()) {
     return SUCCESS;
   }
@@ -3212,6 +3260,108 @@ Status DavinciModel::LoadWithQueue() {
   }
   GE_CHK_STATUS_RET(CpuModelRepeat(), "[Call][CpuModelRepeat] failed, model_id: %u", model_id_);
 
+  return SUCCESS;
+}
+
+Status DavinciModel::LaunchDqsTask(rtDqsTaskType task_type, void* cfg) {
+  rtDqsTaskCfg_t task_cfg {};
+  task_cfg.type = task_type;
+  task_cfg.cfg = cfg;
+  GE_ASSERT_RT_OK(rtLaunchDqsTask(rt_entry_stream_, &task_cfg));
+  return SUCCESS;
+}
+
+Status DavinciModel::LoadWithHardwareQueue() {
+  if (!is_hw_q_) {
+    return SUCCESS;
+  }
+  GELOGI("this is hardware queue, use runtime api");
+  // create control stream
+  GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
+                                                                    RT_STREAM_DQS_CTRL));
+  // single input or multi input
+  rtDqsSchedConfig_t cfg {};
+  cfg.type = static_cast<uint8_t>(RT_DQS_SCHED_TYPE_NN);
+  cfg.reserve = 0;
+  cfg.inputQueueNum = input_queue_attrs_.size();
+  cfg.outputQueueNum = output_queue_attrs_.size();
+  for (size_t i = 0; i < input_queue_attrs_.size(); ++i) {
+    GELOGI("input %zu queue id is %u", i, input_queue_attrs_[i].queue_id);
+    cfg.inputQueueIds[i] = input_queue_attrs_[i].queue_id;
+  }
+  for (size_t i = 0; i < output_queue_attrs_.size(); ++i) {
+    GELOGI("output %zu queue id is %u", i, output_queue_attrs_[i].queue_id);
+    cfg.outputQueueIds[i] = output_queue_attrs_[i].queue_id;
+  }
+
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_SCHED_CONFIG, &cfg));
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_NOTIFY_WAIT));
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_DEQUEUE));
+
+  GE_ASSERT_SUCCESS(LaunchInputZeroCpyCfg());
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_PREPARE_OUT));
+  GE_ASSERT_SUCCESS(LaunchOutputZeroCpyCfg());
+
+  GE_ASSERT_RT_OK(rtModelExecute(rt_model_handle_, rt_entry_stream_, 0));
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_FREE));
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_ENQUEUE));
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_SCHED_END));
+  return SUCCESS;
+}
+
+Status DavinciModel::GetZcpyReplaceAddrsMap(const std::map<uint32_t, ZeroCopyOffset> &outside_addrs,
+    std::map<size_t, std::vector<uint64_t>> &replace_addrs_map) {
+  for (const auto &addrs : outside_addrs) {
+    const size_t data_idx = addrs.first;
+    const auto &addrrs_mapping_list = addrs.second.GetOutsideAddrs();
+    GE_ASSERT_TRUE(!addrrs_mapping_list.empty());
+    for (size_t count = 0U; count < addrrs_mapping_list.size(); ++count) {
+      for (const auto &virtual_args : addrrs_mapping_list[count]) {
+        for (size_t i = 0U; i < virtual_args.second.size(); ++i) {
+          const uintptr_t virtual_addr = virtual_args.second[i];
+          replace_addrs_map[data_idx].emplace_back(virtual_addr);
+          GELOGI("Index[%zu] addr %p will be repalced", data_idx, ValueToPtr(virtual_addr));
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status DavinciModel::LaunchInputZeroCpyCfg() {
+  std::map<size_t, std::vector<uint64_t>> replace_addrs_map;
+  GE_ASSERT_SUCCESS(GetZcpyReplaceAddrsMap(input_data_info_, replace_addrs_map));
+  for (auto &ele : replace_addrs_map) {
+    const size_t input_id = ele.first;
+    GE_ASSERT_TRUE(input_id < input_queue_attrs_.size());
+    rtDqsZeroCopyCfg_t input_zcpy_cfg {};
+    input_zcpy_cfg.copyType = RT_DQS_ZERO_COPY_INPUT;
+    input_zcpy_cfg.queueId = input_queue_attrs_[input_id].queue_id;
+    input_zcpy_cfg.count = ele.second.size();
+    input_zcpy_cfg.dest = ele.second.data();
+    std::vector<uint64_t> offset(input_zcpy_cfg.count, 0);
+    input_zcpy_cfg.offset = offset.data();
+    GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_ZERO_COPY, &input_zcpy_cfg));
+  }
+  return SUCCESS;
+}
+
+Status DavinciModel::LaunchOutputZeroCpyCfg() {
+  const auto zero_copy_addrs = FilterZeroCopyAddrs();
+  std::map<size_t, std::vector<uint64_t>> replace_addrs_map;
+  GE_ASSERT_SUCCESS(GetZcpyReplaceAddrsMap(zero_copy_addrs, replace_addrs_map));
+  for (auto &ele : replace_addrs_map) {
+    const size_t output_id = ele.first;
+    GE_ASSERT_TRUE(output_id < output_queue_attrs_.size());
+    rtDqsZeroCopyCfg_t output_zcpy_cfg {};
+    output_zcpy_cfg.copyType = RT_DQS_ZERO_COPY_OUTPUT;
+    output_zcpy_cfg.queueId = output_queue_attrs_[output_id].queue_id;
+    output_zcpy_cfg.count = ele.second.size();
+    output_zcpy_cfg.dest = ele.second.data();
+    std::vector<uint64_t> offset(output_zcpy_cfg.count, 0);
+    output_zcpy_cfg.offset = offset.data();
+    GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_ZERO_COPY, &output_zcpy_cfg));
+  }
   return SUCCESS;
 }
 

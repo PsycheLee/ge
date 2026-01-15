@@ -52,6 +52,8 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "model_kernel_handles_manager.h"
 #include "graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.h"
+#include "runtime/rts/rts_dqs.h"
+
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -184,6 +186,8 @@ class DavinciModel {
   /// @return: 0 for success / others for fail
   Status SetQueIds(const std::vector<QueueAttrs> &input_queue_attrs,
                    const std::vector<QueueAttrs> &output_queue_attrs);
+
+  Status SetQueueType();
 
   void SetStatusQueue(const QueueAttrs &status_output_queue);
 
@@ -948,6 +952,7 @@ class DavinciModel {
   // 纯静态图GE实际分配的内存大小
   std::vector<std::pair<uint8_t *, size_t>> active_memorys_;
 
+  bool is_hw_q_{false};
   bool is_inner_mem_base_{false};
   bool is_inner_weight_base_{false};
   // input data manager
@@ -1186,6 +1191,17 @@ class DavinciModel {
   /// @brief ACL, Load task list with queue entrance.
   /// @return: 0 for success / others for fail
   Status LoadWithQueue();
+
+  Status LaunchDqsTask(rtDqsTaskType task_type, void* cfg = nullptr);
+
+  Status LoadWithHardwareQueue();
+
+  Status GetZcpyReplaceAddrsMap(const std::map<uint32_t, ZeroCopyOffset> &outside_addrs,
+                                std::map<size_t, std::vector<uint64_t>> &replace_addrs_map);
+
+  Status LaunchInputZeroCpyCfg();
+
+  Status LaunchOutputZeroCpyCfg();
 
   /// @ingroup ge
   /// @brief ACL, Bind Data Op addr to input queue.

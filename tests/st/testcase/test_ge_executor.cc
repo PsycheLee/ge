@@ -11,6 +11,7 @@
 #include "init_ge.h"
 #include "utils/bench_env.h"
 #include "ge_graph_dsl/graph_dsl.h"
+#include <cstdlib>
 
 #include "macro_utils/dt_public_scope.h"
 #include "ut/ge/test_tools_task_info.h"
@@ -2500,6 +2501,75 @@ TEST_F(GeExecutorTest, testConstructActiveMemBaseAddrs) {
     model.logical_mem_allocations_.emplace_back(mem_allocation0);
 
     EXPECT_EQ(model.Init(), SUCCESS);
+  }
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  graph_options[AICORE_NUM] = "";
+  graph_options[kVectorcoreNum] = "";
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+TEST_F(GeExecutorTest, testHWQ) {
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  graph_options[AICORE_NUM] = "2";
+  graph_options[kVectorcoreNum] = "2";
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "1";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  {
+    setenv("HW_QUEUE", "true", 1);
+    ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model = MakeShared<GeModel>();
+    ge_model->SetGraph(graph);
+
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 5120));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 1024));
+    std::vector<std::vector<int64_t>> sub_memory_infos;
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 0, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 1024, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 2048, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 3072, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 4096, 1024});
+    (void) AttrUtils::SetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+    const auto model_def = MakeShared<domi::ModelTaskDef>();
+    ge_model->SetModelTaskDef(model_def);
+    DavinciModel model(0, nullptr);
+    model.SetId(1);
+    model.Assign(ge_model);
+    model.isGraphLevelSat_ = true;
+
+    domi::ModelTaskDef model_task_def;
+    domi::TaskDef *task = model_task_def.add_task();
+    task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
+    rtStream_t stream = nullptr;
+    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+    model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+    model.stream_list_ = { stream };
+    TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+    model.task_list_.push_back(task_info);
+
+    MemAllocation mem_allocation0 = {};
+    mem_allocation0.data_size = 25600U + 32U; // random value for test
+    mem_allocation0.tensor_size = 25600U; // random value for test
+    mem_allocation0.logical_addr = 30902000U; // random value for test
+    mem_allocation0.type = MemAllocation::Type::INPUT;
+    model.logical_mem_allocations_.emplace_back(mem_allocation0);
+    QueueAttrs inputQueue1 = {0, 0, 0, 0U};
+    QueueAttrs outputQueue1 = {1, 0, 0, 0U};
+    model.input_queue_attrs_.emplace_back(inputQueue1);
+    model.output_queue_attrs_.emplace_back(outputQueue1);
+    ZeroCopyOffset zero_copy_offset;
+    std::map<uintptr_t, std::vector<uintptr_t>> virtual_addr_out_data;
+    virtual_addr_out_data[0x1111].emplace_back(0x1111111);
+    zero_copy_offset.outside_addrs_.emplace_back(virtual_addr_out_data);
+    model.input_data_info_[0] = zero_copy_offset;
+    model.output_data_info_[0] = zero_copy_offset;
+    SetMemQueueEntityType(1);
+    EXPECT_EQ(model.SetQueueType(), SUCCESS);
+    EXPECT_EQ(model.Init(), SUCCESS);
+    unsetenv("HW_QUEUE");
+    SetMemQueueEntityType(0);
   }
   graph_options[STATIC_MEMORY_POLICY] = "";
   graph_options[AICORE_NUM] = "";
