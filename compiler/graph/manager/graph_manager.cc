@@ -128,7 +128,6 @@
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
-#include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
 
 namespace ge {
 namespace {
@@ -404,23 +403,6 @@ Status SaveRootModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model
                     "SaveToOmRootModel failed, model id:%u", ge_root_model->GetModelId());
   return SUCCESS;
 }
-
-Status OptimizeTensorMove(ge::ComputeGraphPtr &compute_graph) {
-  NamesToPass names_to_passes;
-  TensorMoveDeletePass tensor_move_delete_pass;
-
-  names_to_passes.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
-  GE_TRACE_START(names_to_passes);
-  auto ret = GEPass(compute_graph).Run(names_to_passes);
-  GE_COMPILE_TRACE_TIMESTAMP_END(names_to_passes, "TensorMoveDeletePass");
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Run][GEPasses] optimize for tensor move failed, ret:%d.", ret);
-    return ret;
-  }
-
-  return SUCCESS;
-}
-
 }  // namespace
 GraphManager::~GraphManager() {
   // set threal local omg_contex to defaut, to avoid other use invalid memory
@@ -1143,7 +1125,6 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
     GM_RUN_AND_DUMP_PERF("OptimizeGraphBeforeBuild",
                         GetCompilerStages(graph_node->GetGraphId()).optimizer.OptimizeGraphBeforeBuild,
                         compute_graph);
-    GM_RUN_AND_DUMP_PERF("OptimizeTensorMove", OptimizeTensorMove, compute_graph);
     GM_RUN_AND_DUMP_PERF("MemConflictProc", MemConflictProc, compute_graph);
     Status ret = compute_graph->TopologicalSorting();
     if (ret != SUCCESS) {

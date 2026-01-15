@@ -157,8 +157,7 @@ const std::set<std::string> ir_builder_global_options = {CORE_TYPE,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
   configure_option::INPUT_BATCH_CPY,
-  OPTIMIZATION_SWITCH,
-  OPTION_OUTPUT_REUSE_MEM_INDEXES
+  OPTIMIZATION_SWITCH
 };
 }  // namespace ir_option
 
@@ -787,8 +786,7 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   "ge.inputHintShape",
   configure_option::INPUT_BATCH_CPY,
   OPTIMIZATION_SWITCH,
-  OUTPUT_DATATYPE,
-  OPTION_OUTPUT_REUSE_MEM_INDEXES
+  OUTPUT_DATATYPE
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,

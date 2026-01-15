@@ -272,7 +272,6 @@ set(COMPILER_SRC_LIST
     "graph/passes/shape_optimize/reshape_recovery_pass.cc"
     "graph/passes/shape_optimize/reshape_remove_pass.cc"
     "graph/passes/standard_optimize/same_transdata_breadth_fusion_pass.cc"
-    "graph/passes/standard_optimize/tensor_move_delete_pass.cc"
     "graph/passes/standard_optimize/save_pass.cc"
     "graph/passes/memory_conflict/set_input_output_offset_pass.cc"
     "graph/passes/shape_optimize/shape_operate_op_remove_pass.cc"
