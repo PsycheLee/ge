@@ -266,6 +266,7 @@ if(NOT BUILD_PKG_COMPONENT)
         ${METADEF_DIR}/inc/register/op_impl_space_registry.h
         ${METADEF_DIR}/inc/register/op_impl_registry_base.h
         ${METADEF_DIR}/inc/external/register/register.h
+        ${METADEF_DIR}/inc/external/register/tilingdata_base.h
         ${GE_METADEF_INC_DIR}/register/op_lib_register_impl.h
         ${GE_METADEF_INC_DIR}/register/optimization_option_registry.h
         ${GE_METADEF_INC_DIR}/register/core_num_utils.h
@@ -275,7 +276,6 @@ if(NOT BUILD_PKG_COMPONENT)
         ${GE_METADEF_INC_DIR}/external/register/register_base.h
         ${GE_METADEF_INC_DIR}/external/register/op_tiling_info.h
         ${GE_METADEF_INC_DIR}/external/register/op_tiling_registry.h
-        ${GE_METADEF_INC_DIR}/external/register/tilingdata_base.h
         ${GE_METADEF_INC_DIR}/external/register/tuning_bank_key_registry.h
         ${GE_METADEF_INC_DIR}/external/register/tuning_tiling_registry.h
         ${GE_METADEF_INC_DIR}/external/register/hidden_input_func_registry.h
@@ -286,6 +286,7 @@ if(NOT BUILD_PKG_COMPONENT)
 else()
     set(STUB_HEADER_LIST
         ${ASCEND_INSTALL_PATH}/include/register/op_impl_registry.h
+        ${ASCEND_INSTALL_PATH}/include/register/tilingdata_base.h
         ${GE_METADEF_INC_DIR}/register/register.h
         ${GE_METADEF_INC_DIR}/register/op_lib_register_impl.h
         ${GE_METADEF_INC_DIR}/register/optimization_option_registry.h
@@ -297,7 +298,6 @@ else()
         ${GE_METADEF_INC_DIR}/external/register/op_lib_register.h
         ${GE_METADEF_INC_DIR}/external/register/op_tiling_info.h
         ${GE_METADEF_INC_DIR}/external/register/op_tiling_registry.h
-        ${GE_METADEF_INC_DIR}/external/register/tilingdata_base.h
         ${GE_METADEF_INC_DIR}/external/register/register_base.h
         ${GE_METADEF_INC_DIR}/external/register/tuning_bank_key_registry.h
         ${GE_METADEF_INC_DIR}/external/register/tuning_tiling_registry.h
