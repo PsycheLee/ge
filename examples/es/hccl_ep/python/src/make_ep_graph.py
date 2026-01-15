@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+# -*- coding: UTF-8 -*-
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+import numpy as np
+import os
+import sys
+
+from ge.es import GraphBuilder
+from ge.graph import Tensor, DumpFormat
+from ge.graph.types import DataType, Format
+from ge.ge_global import GeApi
+from ge.session import Session
+from ge.es.all import *
+
+# 定义常量
+LOCAL_BATCH = 4      # 本地batch size
+HIDDEN_SIZE = 512    # 隐藏层大小
+NUM_EXPERTS = 8      # 专家数量
+TOP_K = 2            # top-k专家
+
+
+def build_ep_graph():
+    # 1、创建图构建器
+    builder = GraphBuilder("MakeEPGraph")
+
+    # 2、定义输入配置 (name, shape, dtype)
+    input_configs = [
+        ("hidden_states", [LOCAL_BATCH, HIDDEN_SIZE], DataType.DT_FLOAT),
+        ("gate_weight", [HIDDEN_SIZE, NUM_EXPERTS], DataType.DT_FLOAT),
+        ("finished", [], DataType.DT_INT32),
+        ("shared_output", [LOCAL_BATCH, HIDDEN_SIZE], DataType.DT_FLOAT),
+        ("expert_weight", [NUM_EXPERTS, HIDDEN_SIZE, HIDDEN_SIZE], DataType.DT_INT8),  # INT8 for W8A8
+        ("group_list", [NUM_EXPERTS], DataType.DT_INT32)
+    ]
+
+    # 3、批量创建输入节点
+    inputs = []
+    for idx, (name, shape, dtype) in enumerate(input_configs):
+        input_node = builder.create_input(
+            index=idx,
+            name=name,
+            data_type=dtype,
+            shape=shape
+        )
+        inputs.append(input_node)
+
+    # 解包输入
+    hidden_states, gate_weight, finished, shared_output, expert_weight, group_list = inputs
+
+    # 4、构建核心计算图
+    # DynamicQuant: hidden_states -> (hidden_states_int8, pertoken_scale)
+    hidden_states_int8, pertoken_scale = DynamicQuant(
+        hidden_states,
+        scale=None,
+        offset=None,
+        dst_type=DataType.DT_INT8
+    )
+
+    # 通信: AllGather 收集 hidden_states_int8 (单机双卡)
+    group = "hccl_world_group"
+    rank_size = 2
+    global_hidden_states = HcomAllGather(
+        hidden_states_int8,
+        rank_size=rank_size,
+        group=group,
+        rank_id=0,
+        fusion=-1
+    )
+
+    # Gate计算: MatMul + MoeGatingTopKSoftmax
+    router_logits = MatMul(hidden_states, gate_weight, bias=None, transpose_x1=False, transpose_x2=False)
+    topk_weights, topk_ids, row_idx = MoeGatingTopKSoftmax(router_logits, finished, k=TOP_K)
+
+    # 准备topk信息拼接
+    # Cast topk_ids to float
+    topk_ids_float = Cast(topk_ids, dst_type=DataType.DT_FLOAT)
+
+    # Unsqueeze pertoken_scale: [batch] -> [batch, 1]
+    pertoken_scale_unsqueezed = Unsqueeze(pertoken_scale, axes=[-1])
+
+    # Concat: [topk_weights, topk_ids_float, pertoken_scale]
+    topk_cat = ConcatV2([topk_weights, topk_ids_float, pertoken_scale_unsqueezed], concat_dim=-1, N=3)
+
+    # 通信: AllGather 收集 topk_cat (单机双卡)
+    topk_all = HcomAllGather(
+        topk_cat,
+        rank_size=rank_size,
+        group=group,
+        rank_id=0,
+        fusion=-1
+    )
+
+    # SplitV: topk_all -> [topk_weights, topk_ids_float, pertoken_scale]
+    # size_splits = [TOP_K, TOP_K, 1] = [2, 2, 1]
+    size_splits = builder.create_vector_int64([TOP_K, TOP_K, 1])
+    split_results = SplitV(topk_all, size_splits=size_splits, split_dim=-1, num_split=3)
+    global_topk_weights = split_results[0]
+    global_topk_ids_float = split_results[1]
+    global_pertoken_scale = split_results[2]
+
+    # Round and Cast topk_ids back to int32
+    topk_ids_rounded = Round(global_topk_ids_float, decimals=0)
+    global_topk_ids = Cast(topk_ids_rounded, dst_type=DataType.DT_INT32)
+
+    # Reshape pertoken_scale: [batch*2, 1] -> [batch*2]
+    reshape_shape = builder.create_vector_int64([-1])
+    global_pertoken_scale_squeezed = Reshape(global_pertoken_scale, reshape_shape)
+
+    # MoE计算: GroupedMatmulFinalizeRouting (W8A8模式)
+    # global_hidden_states 已经是 int8, expert_weight 也是 int8
+    moe_output = GroupedMatmulFinalizeRouting(
+        global_hidden_states,            # x (int8)
+        expert_weight,                   # w
+        scale=None,
+        bias=None,
+        pertoken_scale=global_pertoken_scale_squeezed,
+        group_list=group_list,
+        shared_input=None,
+        logit=global_topk_weights,
+        row_index=global_topk_ids,
+        offset=None,
+        dtype=DataType.DT_FLOAT,
+        shared_input_weight=0.0,
+        shared_input_offset=0,
+        transpose_x=False,
+        transpose_w=False,
+        output_bs=0,
+        group_list_type=1
+    )
+
+    # 通信: ReduceScatter (单机双卡, sum归约)
+    reduction = "sum"
+    final_hidden_states = HcomReduceScatter(
+        moe_output,
+        reduction=reduction,
+        group=group,
+        rank_size=rank_size,
+        rank_id=0,
+        fusion=-1
+    )
+
+    # Add shared_output
+    final_output = Add(final_hidden_states, shared_output)
+
+    # 5、设置图输出节点
+    builder.set_graph_output(final_output, 0)
+
+    # 6、构建图
+    return builder.build_and_reset()
+
+
+def dump_ep_graph(graph):
+    graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_ep_graph")
+
+
+def run_graph(graph, device_id="0") -> int:
+    # 1. 初始化GE环境
+    # 获取环境变量
+    rank_id = os.environ.get("RANK_ID", None)
+    rank_table_file = os.environ.get("RANK_TABLE_FILE", None)
+
+    # 构建配置字典
+    config = {
+        "ge.exec.deviceId": str(device_id),
+        "ge.graphRunMode": "0"  # 0: 图模式, 1: 单算子模式
+    }
+
+    # 如果是多卡模式，需要添加HCCL相关配置
+    if rank_id is not None and rank_table_file is not None:
+        config["ge.exec.rankTableFile"] = rank_table_file
+        config["ge.exec.rankId"] = rank_id
+        print(f"[Info] 多卡模式 - RANK_ID: {rank_id}, RANK_TABLE_FILE: {rank_table_file}")
+    else:
+        print("[Info] 单卡模式 - 未检测到RANK_ID和RANK_TABLE_FILE环境变量")
+
+    ge_api = GeApi()
+    ret = ge_api.ge_initialize(config)
+    if ret != 0:
+        print(f"[Error] GE初始化失败，返回码: {ret}")
+        return ret
+
+    print(f"[Info] GE环境初始化成功 (Device ID: {device_id}, RANK_ID: {rank_id if rank_id else 'N/A'})")
+
+    try:
+        # 2. 创建Session
+        session = Session()
+
+        # 3. 添加图到Session
+        graph_id = 1
+        ret = session.add_graph(graph_id, graph)
+        if ret != 0:
+            print(f"[Error] 添加图失败，返回码: {ret}")
+            return ret
+        print(f"[Info] 图已添加到Session (Graph ID: {graph_id})")
+
+        # 4. 准备输入数据
+        # 定义输入数据配置 (shape, init_value, dtype)
+        input_data_configs = [
+            ([LOCAL_BATCH, HIDDEN_SIZE], 1.0, np.float32),         # hidden_states
+            ([HIDDEN_SIZE, NUM_EXPERTS], 0.1, np.float32),         # gate_weight
+            ([], 0, np.int32),                                      # finished (scalar)
+            ([LOCAL_BATCH, HIDDEN_SIZE], 0.5, np.float32),         # shared_output
+            ([NUM_EXPERTS, HIDDEN_SIZE, HIDDEN_SIZE], 1, np.int8),  # expert_weight (INT8 for W8A8)
+            ([NUM_EXPERTS], None, np.int32)                         # group_list
+        ]
+
+        # 批量创建Tensor对象
+        inputs = []
+        for idx, (shape, init_value, dtype) in enumerate(input_data_configs):
+            if idx == 5:  # group_list 特殊处理
+                data = np.arange(NUM_EXPERTS, dtype=dtype)
+            else:
+                if shape:
+                    data = np.full(shape, init_value, dtype=dtype)
+                else:  # scalar
+                    data = np.array(init_value, dtype=dtype)
+
+            # 确定DataType
+            if dtype == np.float32:
+                data_type = DataType.DT_FLOAT
+            elif dtype == np.int8:
+                data_type = DataType.DT_INT8
+            else:
+                data_type = DataType.DT_INT32
+
+            tensor = Tensor(
+                data.flatten().tolist(),
+                None,
+                data_type,
+                Format.FORMAT_ND,
+                list(data.shape)
+            )
+            inputs.append(tensor)
+
+        print(f"[Info] 输入数据已准备，共{len(inputs)}个输入tensor")
+
+        # 5. 运行图
+        ret = session.run_graph(graph_id, inputs)
+        print("[Info] 图运行成功！")
+        for idx, tensor in enumerate(ret, start=1):
+            print(f"Tensor{idx}详情：", {tensor})
+        return 0
+
+    except Exception as e:
+        print(f"[Error] 执行过程中出错: {e}")
+        import traceback
+        traceback.print_exc()
+        return -1
+
+    finally:
+        # 6. 清理GE环境
+        print("[Info] 清理GE环境...")
+        ge_api.ge_finalize()
+        print("[Success] GE环境已清理")
+
+
+if __name__ == "__main__":
+    # 构建图
+    graph = build_ep_graph()
+
+    # 先dump图（生成pbtxt文件用于可视化）
+    dump_ep_graph(graph)
+
+    # 运行图（从命令行参数获取device_id，默认为"0"）
+    device_id = sys.argv[1] if len(sys.argv) > 1 else "0"
+    ret = run_graph(graph, device_id)
+    sys.exit(ret)
