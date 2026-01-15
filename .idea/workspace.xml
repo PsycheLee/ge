@@ -1,0 +1,1979 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="BackendCodeEditorMiscSettings">
+    <option name="/Default/Housekeeping/FeatureSuggestion/FeatureSuggestionManager/DisabledSuggesters/=SwitchToGoToActionSuggester/@EntryIndexedValue" value="true" type="bool" />
+    <option name="/Default/Housekeeping/GlobalSettingsUpgraded/IsUpgraded/@EntryValue" value="true" type="bool" />
+    <option name="/Default/RiderDebugger/RiderRestoreDecompile/RestoreDecompileSetting/@EntryValue" value="false" type="bool" />
+  </component>
+  <component name="CMakePresetLoader"><![CDATA[{
+  "useNewFormat": true
+}]]></component>
+  <component name="CMakeProjectFlavorService">
+    <option name="flavorId" value="CMakePlainProjectFlavor" />
+  </component>
+  <component name="CMakeReloadState">
+    <option name="reloaded" value="true" />
+  </component>
+  <component name="CMakeRunConfigurationManager">
+    <generated>
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalUpdate" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="host_cpu_executor_main" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fusion_pass" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_local_opskernel_builder_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="local_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_jit_execution" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_distinct_load_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_stubs" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hcom_graph_adaptor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="nnengine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_label_maker_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_others_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="constant_folding_ops_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_mmpa_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="helper_runtime" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="graph_engine_compile_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="rts_kernel_builder_host_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="monitor.sh" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="compressweight_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_parser_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fwk_atc.bin" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_graph_dsl" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_protos" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hybrid_model_async_exec_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="select_targets" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hccl_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalSubmit" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_expression" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_dvpp_runtime2_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_runtime_bin" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="util" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="eager_style_graph_builder_base_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_parser_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_common_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_graph_library_proto_obj" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert_op_impl" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="aicpu_const_folding" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ffts_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="opskernel" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlySubmit" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="df_memset_stubs" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="stub_gert" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalBuild" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="data_flow_base" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousCoverage" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="flow_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_ut_common_format" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="geir_collector" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_local_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousUpdate" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="flow_graph_protos_obj" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_ut_parser" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="mmpa_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="aihacb_autofusion_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_fast_runtime2_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="compress" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyUpdate" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_tensorflow_protos_obj" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousTest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="model_deployer" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_caffe_proto_obj" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ascendalog" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="generate_es_ut_test_code" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_dvpp_runtime2_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="helper_runtime_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_build_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="deployer_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_local_opskernel_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_executor_shared" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="npu_executor_main" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_llm_engine_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyMemoryCheck" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="eager_style_graph_builder_base" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fmk_onnx_parser_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalMemCheck" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="compressweight" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="helper_ut_runtime" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_parser" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_ascendc_ir" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_fast_runtime2_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="Nightly" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_register" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyStart" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_ut_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="rts_engine_atc" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_flow_func_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="runtime_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="stackcore" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_manual_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_multiparts_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="dflow_wrapper" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gen_esb_impl" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="eager_graph_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="graph_wrapper" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousSubmit" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hybrid_executor_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="df_st_stubs" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyConfigure" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fwk_stub_ge_runner" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="atc_ge_local_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="dflow_runner" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="aicpu_tf_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="aicpu_ascend_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="llm_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="switch_by_index" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ffts.ini" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="graphtuner_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="Experimental" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousMemCheck" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ascir_builtin_ops_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gen_esb" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fwk_stub_ge_runner_v2" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="llm_datadist_python_v1" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="reader_writer" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert_op_impl_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="generate_es_ut_test_whl" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="helper_runtime_no_grpc" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_eager_style_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_flow_func_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hcom_opskernel_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="jit_exe" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_common_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="llm_engine_base" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fmk_parser" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="davinci_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="llm_wrapper" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="profiler_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_runtime_benchmark" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="dataflow_python" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="atc_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="compress_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_runner" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ffts" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_single_op" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_helper_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyMemCheck" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_parser_register" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ascir_ops_header_generator" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousConfigure" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="stub_ge_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_parser_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="generate_install_script_air" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_symbol_infer_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="autofuse_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="mmpa_stub2" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="install_ge_py_for_tests" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_graph_dsl_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_running_env_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="dvpp_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_running_env" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fusion_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="flowfunc_wrapper" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_built_in_flow_func" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalCoverage" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="cpu_compiler" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ascendcl_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_parser_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousStart" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fe_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fmk_parser_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalTest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="optimizer_priority_pbtxt" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="aicore_utils" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="memset_stubs" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="es_ut_test_so" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="udf_compiler" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_runner_v2" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hybrid_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="kernel_load_platform" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="llm_mmpa_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_common_base" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="udf_profiling" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="Continuous" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_parser_register" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_fusion_model_protos_obj" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_exe_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="udf_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hcom_gradient_split_tune" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="op_compile_adapter" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="atc_atc.bin" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_common_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_runtime_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="aicpu_engine_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="udf_dump" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="graph_engine_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="host_cpu_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_prepare_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="build_es_ut_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_proto_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="slice" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libge_kernel_utest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="stub_geir_ops" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_parser_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="slog_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_flow_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_pass_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="llm_engine_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalStart" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="deployer_daemon" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="parser_onnx_protos_obj" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="slice_autofuse_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="atc_ge_local_opskernel_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="rts_engine_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="cmd_flag_info_static" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="atc_stub_ge_compiler" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="data_flow_base_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fmk_onnx_parser" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="stub_hybrid_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="mdat" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyTest" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="graphengine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyBuild" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hcom_executor" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert_op_impl2" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="npu_sched_model_loader" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_compiler" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="built_in_flowfunc" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="attr_util_stub" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_parser_common" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_sc_check" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hcom_graph_adaptor_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ContinuousBuild" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_libgraph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ExperimentalConfigure" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="data_flow_protos" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="_caffe_parser" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="autofuse_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="optimizer_priority.pbtxt" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="engine_conf_json" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="install_es_ut_test" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="graphengine_protos" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fe.ini" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="rts_engine" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="engine_conf.json" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_python" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="metadef_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="data_wrapper" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_graph_construction" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="st_parser" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="runtime_update_model_param_ascend910B" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="easy_graph" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="gert_proto" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ge_davinci_model" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="runtime_update_model_param_ascend910_93" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="host_cpu_opskernel_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="hcom_gradtune_opskernel_builder" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="flow_func" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="ut_built_in_flow_func" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="fe" />
+      <config projectName="CANN-GRAPH-ENGINE" targetName="NightlyCoverage" />
+    </generated>
+  </component>
+  <component name="CMakeSettings">
+    <configurations>
+      <configuration PROFILE_NAME="GCOV" ENABLED="true" CONFIG_NAME="Debug" GENERATION_OPTIONS="-DASCEND_INSTALL_PATH=/home/xr/Ascend/cann/ -DASCEND_3RD_LIB_PATH=/home/xr/Ascend/3rd/ -DENABLE_OPEN_SRC=True -DENABLE_GE_UT=ON -DENABLE_GE_ST=ON -DENABLE_TEST=True -DENABLE_PKG=on -DENABLE_GE_TEST=on -DENABLE_LLT_PKG=ON" />
+    </configurations>
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="cd58d8d3-1878-4128-a129-3f5eba3b6b38" name="Changes" comment="" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ClangdSettings">
+    <option name="formatViaClangd" value="false" />
+  </component>
+  <component name="ExecutionTargetManager" SELECTED_TARGET="CMakeBuildProfile:GCOV" />
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="MacroExpansionManager">
+    <option name="directoryName" value="gcpvflAA" />
+  </component>
+  <component name="McpProjectServerCommands">
+    <commands />
+    <urls />
+  </component>
+  <component name="ProjectApplicationVersion">
+    <option name="ide" value="CLion" />
+    <option name="majorVersion" value="2025" />
+    <option name="minorVersion" value="3.2" />
+    <option name="productBranch" value="Classic" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 6
+}]]></component>
+  <component name="ProjectId" id="38uizS0ctrtgUyzrCh6oe8o6uxY" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.MCP Project settings loaded": "true",
+    "RunOnceActivity.RadMigrateCodeStyle": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "RunOnceActivity.west.config.association.type.startup.service": "true",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "com.google.cloudcode.ide_session_index": "20260129_0001",
+    "ctest.advertisement.all.test.configuration.is.created": "true",
+    "git-widget-placeholder": "master",
+    "org.rust.first.attach.projects": "true",
+    "vue.rearranger.settings.migration": "true"
+  }
+}]]></component>
+  <component name="RunManager" selected="CMake Application.atc_atc.bin">
+    <configuration name="autofuse_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="autofuse_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="autofuse_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_graph_dsl_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_graph_dsl_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ge_graph_dsl_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_manual_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_manual_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ge_manual_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_running_env_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_running_env_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ge_running_env_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="graph_engine_compile_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="graph_engine_compile_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="graph_engine_compile_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="graph_engine_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="graph_engine_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="graph_engine_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="helper_runtime_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="helper_runtime_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="helper_runtime_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hybrid_model_async_exec_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hybrid_model_async_exec_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="hybrid_model_async_exec_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="llm_engine_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="llm_engine_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="llm_engine_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_built_in_flow_func" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_built_in_flow_func" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="st_built_in_flow_func" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_dvpp_runtime2_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_dvpp_runtime2_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="st_dvpp_runtime2_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_fast_runtime2_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_fast_runtime2_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="st_fast_runtime2_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_flow_func_executor" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_flow_func_executor" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="st_flow_func_executor" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_parser" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_parser" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="st_parser" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_ascendc_ir" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_ascendc_ir" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_ascendc_ir" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_built_in_flow_func" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_built_in_flow_func" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_built_in_flow_func" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_dvpp_runtime2_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_dvpp_runtime2_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_dvpp_runtime2_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_eager_style_builder" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_eager_style_builder" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_eager_style_builder" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_exe_graph" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_exe_graph" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_exe_graph" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_expression" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_expression" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_expression" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_fast_runtime2_test" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_fast_runtime2_test" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_fast_runtime2_test" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_flow_func_executor" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_flow_func_executor" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_flow_func_executor" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_flow_graph" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_flow_graph" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_flow_graph" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_graph" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_graph" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_graph" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_graph_construction" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_graph_construction" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_graph_construction" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_jit_execution" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_jit_execution" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_jit_execution" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_common_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_common_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_common_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_distinct_load_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_distinct_load_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_distinct_load_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_helper_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_helper_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_helper_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_kernel_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_kernel_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_kernel_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_label_maker_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_label_maker_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_label_maker_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_multiparts_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_multiparts_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_multiparts_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_others_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_others_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_others_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libge_symbol_infer_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libge_symbol_infer_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libge_symbol_infer_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_libgraph" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_libgraph" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_libgraph" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_llm_engine_utest" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_llm_engine_utest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_llm_engine_utest" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_parser" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_parser" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_parser" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_register" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_register" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_register" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_sc_check" type="CMakeGoogleTestRunConfigurationType" factoryName="Google Test" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_sc_check" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ut_sc_check" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="Continuous" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="Continuous" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousBuild" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousBuild" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousBuild">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousConfigure" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousConfigure" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousConfigure">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousCoverage" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousCoverage" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousCoverage">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousMemCheck" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousMemCheck" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousMemCheck">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousStart" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousStart" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousStart">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousSubmit" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousSubmit" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousSubmit">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousTest" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousTest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousTest">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ContinuousUpdate" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ContinuousUpdate" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ContinuousUpdate">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="Experimental" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="Experimental" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalBuild" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalBuild" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalBuild">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalConfigure" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalConfigure" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalConfigure">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalCoverage" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalCoverage" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalCoverage">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalMemCheck" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalMemCheck" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalMemCheck">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalStart" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalStart" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalStart">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalSubmit" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalSubmit" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalSubmit">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalTest" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalTest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalTest">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ExperimentalUpdate" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ExperimentalUpdate" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ExperimentalUpdate">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="Nightly" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="Nightly" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyBuild" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyBuild" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyBuild">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyConfigure" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyConfigure" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyConfigure">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyCoverage" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyCoverage" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyCoverage">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyMemCheck" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyMemCheck" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyMemCheck">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyMemoryCheck" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyMemoryCheck" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyMemoryCheck">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyStart" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyStart" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyStart">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlySubmit" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlySubmit" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlySubmit">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyTest" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyTest" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyTest">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="NightlyUpdate" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="NightlyUpdate" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="NightlyUpdate">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="_caffe_parser" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="_caffe_parser" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration default="true" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="aicore_utils" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="aicore_utils" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="aicpu_ascend_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="aicpu_ascend_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="aicpu_const_folding" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="aicpu_const_folding" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="aicpu_engine_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="aicpu_engine_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="aicpu_tf_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="aicpu_tf_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="aihacb_autofusion_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="aihacb_autofusion_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ascendalog" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ascendalog" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ascendcl_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ascendcl_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ascir_builtin_ops_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ascir_builtin_ops_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ascir_ops_header_generator" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ascir_ops_header_generator" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ascir_ops_header_generator">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="atc_atc.bin" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="atc_atc.bin" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="atc_atc.bin">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="atc_ge_local_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="atc_ge_local_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="atc_ge_local_opskernel_builder" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="atc_ge_local_opskernel_builder" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="atc_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="atc_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="atc_stub_ge_compiler" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="atc_stub_ge_compiler" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="attr_util_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="attr_util_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="autofuse_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="autofuse_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="build_es_ut_test" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="build_es_ut_test" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="built_in_flowfunc" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="built_in_flowfunc" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="cmd_flag_info_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="cmd_flag_info_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="compress" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="compress" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="compress_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="compress_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="compressweight" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="compressweight" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="compressweight_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="compressweight_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="constant_folding_ops_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="constant_folding_ops_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="cpu_compiler" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="cpu_compiler" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="data_flow_base" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="data_flow_base" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="data_flow_base_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="data_flow_base_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="data_flow_protos" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="data_flow_protos" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="data_wrapper" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="data_wrapper" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="dataflow_python" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="dataflow_python" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="davinci_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="davinci_executor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="deployer_daemon" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="deployer_daemon" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="deployer_daemon">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="deployer_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="deployer_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="df_memset_stubs" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="df_memset_stubs" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="df_st_stubs" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="df_st_stubs" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="dflow_runner" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="dflow_runner" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="dflow_wrapper" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="dflow_wrapper" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="dvpp_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="dvpp_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="eager_graph_builder" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="eager_graph_builder" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="eager_style_graph_builder_base" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="eager_style_graph_builder_base" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="eager_style_graph_builder_base_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="eager_style_graph_builder_base_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="easy_graph" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="easy_graph" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="engine_conf.json" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="engine_conf.json" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="engine_conf_json" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="engine_conf_json" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="es_ut_test_so" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="es_ut_test_so" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fe" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fe" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fe.ini" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fe.ini" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fe_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fe_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ffts" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ffts" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ffts.ini" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ffts.ini" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ffts_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ffts_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="flow_func" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="flow_func" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="flow_graph" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="flow_graph" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="flow_graph_protos_obj" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="flow_graph_protos_obj" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="flowfunc_wrapper" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="flowfunc_wrapper" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fmk_onnx_parser" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fmk_onnx_parser" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fmk_onnx_parser_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fmk_onnx_parser_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fmk_parser" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fmk_parser" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fmk_parser_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fmk_parser_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fusion_pass" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fusion_pass" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fusion_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fusion_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fwk_atc.bin" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fwk_atc.bin" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="fwk_atc.bin">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fwk_stub_ge_runner" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fwk_stub_ge_runner" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="fwk_stub_ge_runner_v2" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="fwk_stub_ge_runner_v2" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_build_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_build_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_common_base" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_common_base" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_common_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_common_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_common_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_common_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_compiler" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_compiler" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_davinci_model" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_davinci_model" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_executor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_executor_shared" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_executor_shared" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_fusion_model_protos_obj" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_fusion_model_protos_obj" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_graph_dsl" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_graph_dsl" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_local_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_local_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_local_opskernel_builder" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_local_opskernel_builder" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_local_opskernel_builder_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_local_opskernel_builder_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_pass_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_pass_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_prepare_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_prepare_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_proto_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_proto_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_python" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_python" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_runner" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_runner" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_runner_v2" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_runner_v2" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_running_env" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_running_env" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_runtime_benchmark" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_runtime_benchmark" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ge_runtime_benchmark">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_runtime_bin" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_runtime_bin" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="ge_runtime_bin">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_runtime_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_runtime_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_single_op" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_single_op" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_ut_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_ut_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_ut_common_format" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_ut_common_format" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ge_ut_parser" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ge_ut_parser" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="geir_collector" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="geir_collector" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gen_esb" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gen_esb" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="gen_esb">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gen_esb_impl" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gen_esb_impl" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="generate_es_ut_test_code" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="generate_es_ut_test_code" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="generate_es_ut_test_whl" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="generate_es_ut_test_whl" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="generate_install_script_air" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="generate_install_script_air" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert_op_impl" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert_op_impl" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert_op_impl2" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert_op_impl2" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert_op_impl_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert_op_impl_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="gert_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="gert_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="graph_wrapper" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="graph_wrapper" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="graphengine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="graphengine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="graphengine_protos" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="graphengine_protos" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="graphtuner_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="graphtuner_executor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hccl_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hccl_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hcom_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hcom_executor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hcom_gradient_split_tune" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hcom_gradient_split_tune" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hcom_gradtune_opskernel_builder" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hcom_gradtune_opskernel_builder" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hcom_graph_adaptor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hcom_graph_adaptor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hcom_graph_adaptor_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hcom_graph_adaptor_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hcom_opskernel_builder" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hcom_opskernel_builder" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="helper_runtime" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="helper_runtime" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="helper_runtime_no_grpc" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="helper_runtime_no_grpc" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="helper_ut_runtime" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="helper_ut_runtime" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="host_cpu_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="host_cpu_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="host_cpu_executor_main" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="host_cpu_executor_main" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="host_cpu_executor_main">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="host_cpu_opskernel_builder" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="host_cpu_opskernel_builder" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hybrid_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hybrid_executor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="hybrid_executor_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="hybrid_executor_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="install_es_ut_test" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="install_es_ut_test" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="install_ge_py_for_tests" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="install_ge_py_for_tests" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="jit_exe" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="jit_exe" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="kernel_load_platform" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="kernel_load_platform" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="llm_datadist_python_v1" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="llm_datadist_python_v1" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="llm_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="llm_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="llm_engine_base" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="llm_engine_base" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="llm_mmpa_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="llm_mmpa_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="llm_wrapper" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="llm_wrapper" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="local_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="local_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="mdat" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="mdat" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="memset_stubs" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="memset_stubs" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="metadef_graph" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="metadef_graph" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="mmpa_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="mmpa_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="mmpa_stub2" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="mmpa_stub2" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="model_deployer" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="model_deployer" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="monitor.sh" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="monitor.sh" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="nnengine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="nnengine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="npu_executor_main" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="npu_executor_main" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="npu_executor_main">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="npu_sched_model_loader" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="npu_sched_model_loader" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="op_compile_adapter" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="op_compile_adapter" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="opskernel" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="opskernel" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="optimizer_priority.pbtxt" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="optimizer_priority.pbtxt" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="optimizer_priority_pbtxt" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="optimizer_priority_pbtxt" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_caffe_proto_obj" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_caffe_proto_obj" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_graph_library_proto_obj" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_graph_library_proto_obj" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_mmpa_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_mmpa_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_onnx_protos_obj" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_onnx_protos_obj" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_protos" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_protos" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="parser_tensorflow_protos_obj" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="parser_tensorflow_protos_obj" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="profiler_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="profiler_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="reader_writer" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="reader_writer" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="rts_engine" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="rts_engine" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="rts_engine_atc" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="rts_engine_atc" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="rts_engine_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="rts_engine_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="rts_kernel_builder_host_static" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="rts_kernel_builder_host_static" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="runtime_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="runtime_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="runtime_update_model_param_ascend910B" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="runtime_update_model_param_ascend910B" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="runtime_update_model_param_ascend910_93" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="runtime_update_model_param_ascend910_93" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="select_targets" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="select_targets" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="slice" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="slice" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="slice_autofuse_stub" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="slice_autofuse_stub" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="slog_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="slog_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_parser_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_parser_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_parser_graph" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_parser_graph" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_parser_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_parser_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_parser_register" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_parser_register" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="st_stubs" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="st_stubs" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="stackcore" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="stackcore" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="stub_ge_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="stub_ge_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="stub_geir_ops" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="stub_geir_ops" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="stub_gert" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="stub_gert" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="stub_hybrid_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="stub_hybrid_executor" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="switch_by_index" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="switch_by_index" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="udf_compiler" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="udf_compiler" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="udf_dump" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="udf_dump" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="udf_executor" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="udf_executor" CONFIG_NAME="GCOV" RUN_TARGET_PROJECT_NAME="CANN-GRAPH-ENGINE" RUN_TARGET_NAME="udf_executor">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="udf_profiling" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="udf_profiling" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_parser_common" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_parser_common" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_parser_graph" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_parser_graph" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_parser_proto" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_parser_proto" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ut_parser_register" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="ut_parser_register" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="util" type="CMakeRunConfiguration" factoryName="Application" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" PASS_PARENT_ENVS_2="true" PROJECT_NAME="CANN-GRAPH-ENGINE" TARGET_NAME="util" CONFIG_NAME="GCOV">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="All CTest" type="CTestRunConfiguration" factoryName="CTestRun" PROGRAM_PARAMS="--extra-verbose" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" WORKING_DIR="file://$CMakeCurrentLocalGenerationDir$" PASS_PARENT_ENVS_2="true" RUN_PATH="$CTestCurrentExecutableName$" EXPLICIT_BUILD_TARGET_NAME="all" TEST_MODE="SUITE_TEST">
+      <method v="2">
+        <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
+        <option name="BeforeTestRunTask" enabled="true" />
+      </method>
+    </configuration>
+    <list>
+      <item itemvalue="CMake Application.generate_install_script_air" />
+      <item itemvalue="CMake Application.select_targets" />
+      <item itemvalue="CMake Application.atc_atc.bin" />
+      <item itemvalue="CMake Application.atc_static" />
+      <item itemvalue="CMake Application.cmd_flag_info_static" />
+      <item itemvalue="CMake Application.fwk_atc.bin" />
+      <item itemvalue="CMake Application.ge_python" />
+      <item itemvalue="CMake Application.graph_wrapper" />
+      <item itemvalue="CMake Application.llm_datadist_python_v1" />
+      <item itemvalue="CMake Application.ge_runner" />
+      <item itemvalue="CMake Application.ge_runner_v2" />
+      <item itemvalue="CMake Application.jit_exe" />
+      <item itemvalue="CMake Application.atc_stub_ge_compiler" />
+      <item itemvalue="CMake Application.fwk_stub_ge_runner" />
+      <item itemvalue="CMake Application.fwk_stub_ge_runner_v2" />
+      <item itemvalue="CMake Application.ge_stub" />
+      <item itemvalue="CMake Application.ge_common" />
+      <item itemvalue="CMake Application.ge_common_base" />
+      <item itemvalue="CMake Application.ge_common_static" />
+      <item itemvalue="CMake Application.ge_common_stub" />
+      <item itemvalue="CMake Application.stub_ge_common" />
+      <item itemvalue="CMake Application.slice" />
+      <item itemvalue="CMake Application.engine_conf.json" />
+      <item itemvalue="CMake Application.ge_compiler" />
+      <item itemvalue="CMake Application.ge_fusion_model_protos_obj" />
+      <item itemvalue="CMake Application.ge_proto_common" />
+      <item itemvalue="CMake Application.graphengine_protos" />
+      <item itemvalue="CMake Application.optimizer_priority.pbtxt" />
+      <item itemvalue="CMake Application.aicpu_engine_common" />
+      <item itemvalue="CMake Application.aicpu_ascend_engine" />
+      <item itemvalue="CMake Application.aicpu_const_folding" />
+      <item itemvalue="CMake Application.host_cpu_engine" />
+      <item itemvalue="CMake Application.host_cpu_opskernel_builder" />
+      <item itemvalue="CMake Application.constant_folding_ops_stub" />
+      <item itemvalue="CMake Application.aicpu_tf_engine" />
+      <item itemvalue="CMake Application.dvpp_engine" />
+      <item itemvalue="CMake Application.ffts" />
+      <item itemvalue="CMake Application.ffts.ini" />
+      <item itemvalue="CMake Application.ffts_proto" />
+      <item itemvalue="CMake Application.hcom_gradient_split_tune" />
+      <item itemvalue="CMake Application.hcom_executor" />
+      <item itemvalue="CMake Application.hcom_gradtune_opskernel_builder" />
+      <item itemvalue="CMake Application.hcom_graph_adaptor" />
+      <item itemvalue="CMake Application.hcom_graph_adaptor_proto" />
+      <item itemvalue="CMake Application.hcom_opskernel_builder" />
+      <item itemvalue="CMake Application.atc_ge_local_engine" />
+      <item itemvalue="CMake Application.atc_ge_local_opskernel_builder" />
+      <item itemvalue="CMake Application.ge_local_engine" />
+      <item itemvalue="CMake Application.ge_local_opskernel_builder" />
+      <item itemvalue="CMake Application.ge_local_opskernel_builder_static" />
+      <item itemvalue="CMake Application.engine" />
+      <item itemvalue="CMake Application.fusion_pass" />
+      <item itemvalue="CMake Application.fusion_proto" />
+      <item itemvalue="CMake Application.opskernel" />
+      <item itemvalue="CMake Application.fe" />
+      <item itemvalue="CMake Application.fe.ini" />
+      <item itemvalue="CMake Application.fe_proto" />
+      <item itemvalue="CMake Application.aicore_utils" />
+      <item itemvalue="CMake Application.rts_engine" />
+      <item itemvalue="CMake Application.rts_engine_atc" />
+      <item itemvalue="CMake Application.rts_engine_proto" />
+      <item itemvalue="CMake Application.rts_kernel_builder_host_static" />
+      <item itemvalue="CMake Application.switch_by_index" />
+      <item itemvalue="CMake Application.compress" />
+      <item itemvalue="CMake Application.compress_static" />
+      <item itemvalue="CMake Application.compressweight" />
+      <item itemvalue="CMake Application.compressweight_static" />
+      <item itemvalue="CMake Application.eager_style_graph_builder_base" />
+      <item itemvalue="CMake Application.eager_style_graph_builder_base_static" />
+      <item itemvalue="CMake Application.geir_collector" />
+      <item itemvalue="CMake Application.gen_esb" />
+      <item itemvalue="CMake Application.gen_esb_impl" />
+      <item itemvalue="CMake Application.op_compile_adapter" />
+      <item itemvalue="CMake Application.data_flow_base" />
+      <item itemvalue="CMake Application.data_flow_base_proto" />
+      <item itemvalue="CMake Application.dflow_runner" />
+      <item itemvalue="CMake Application.cpu_compiler" />
+      <item itemvalue="CMake Application.udf_compiler" />
+      <item itemvalue="CMake Application.deployer_daemon" />
+      <item itemvalue="CMake Application.deployer_proto" />
+      <item itemvalue="CMake Application.host_cpu_executor_main" />
+      <item itemvalue="CMake Application.model_deployer" />
+      <item itemvalue="CMake Application.monitor.sh" />
+      <item itemvalue="CMake Application.npu_executor_main" />
+      <item itemvalue="CMake Application.npu_sched_model_loader" />
+      <item itemvalue="CMake Application.flow_graph" />
+      <item itemvalue="CMake Application.llm_engine" />
+      <item itemvalue="CMake Application.data_flow_protos" />
+      <item itemvalue="CMake Application.flow_graph_protos_obj" />
+      <item itemvalue="CMake Application.dataflow_python" />
+      <item itemvalue="CMake Application.data_wrapper" />
+      <item itemvalue="CMake Application.dflow_wrapper" />
+      <item itemvalue="CMake Application.flowfunc_wrapper" />
+      <item itemvalue="CMake Application.udf_executor" />
+      <item itemvalue="CMake Application.built_in_flowfunc" />
+      <item itemvalue="CMake Application.flow_func" />
+      <item itemvalue="CMake Application.reader_writer" />
+      <item itemvalue="CMake Application.stackcore" />
+      <item itemvalue="CMake Application.udf_dump" />
+      <item itemvalue="CMake Application.udf_profiling" />
+      <item itemvalue="CMake Application._caffe_parser" />
+      <item itemvalue="CMake Application.parser_caffe_proto_obj" />
+      <item itemvalue="CMake Application.parser_graph_library_proto_obj" />
+      <item itemvalue="CMake Application.parser_onnx_protos_obj" />
+      <item itemvalue="CMake Application.parser_protos" />
+      <item itemvalue="CMake Application.parser_tensorflow_protos_obj" />
+      <item itemvalue="CMake Application.fmk_parser" />
+      <item itemvalue="CMake Application.fmk_parser_stub" />
+      <item itemvalue="CMake Application.parser_common" />
+      <item itemvalue="CMake Application.util" />
+      <item itemvalue="CMake Application.fmk_onnx_parser" />
+      <item itemvalue="CMake Application.fmk_onnx_parser_stub" />
+      <item itemvalue="CMake Application.runtime_update_model_param_ascend910_93" />
+      <item itemvalue="CMake Application.runtime_update_model_param_ascend910B" />
+      <item itemvalue="CMake Application.gert_stub" />
+      <item itemvalue="CMake Application.stub_gert" />
+      <item itemvalue="CMake Application.davinci_executor" />
+      <item itemvalue="CMake Application.ge_executor" />
+      <item itemvalue="CMake Application.ge_executor_shared" />
+      <item itemvalue="CMake Application.hybrid_executor" />
+      <item itemvalue="CMake Application.hybrid_executor_stub" />
+      <item itemvalue="CMake Application.stub_hybrid_executor" />
+      <item itemvalue="CMake Application.gert" />
+      <item itemvalue="CMake Application.gert_proto" />
+      <item itemvalue="CMake Application.gert_static" />
+      <item itemvalue="CMake Application.ge_runtime_benchmark" />
+      <item itemvalue="CMake Application.ge_runtime_bin" />
+      <item itemvalue="CMake Application.aihacb_autofusion_stub" />
+      <item itemvalue="CMake Application.ascir_builtin_ops_stub" />
+      <item itemvalue="CMake Application.ascir_ops_header_generator" />
+      <item itemvalue="CMake Application.mdat" />
+      <item itemvalue="CMake Application.ascendcl_stub" />
+      <item itemvalue="CMake Application.graphtuner_executor" />
+      <item itemvalue="CMake Application.hccl_stub" />
+      <item itemvalue="CMake Application.llm_engine_base" />
+      <item itemvalue="CMake Application.llm_mmpa_stub" />
+      <item itemvalue="CMake Application.mmpa_stub" />
+      <item itemvalue="CMake Application.mmpa_stub2" />
+      <item itemvalue="CMake Application.autofuse_stub" />
+      <item itemvalue="CMake Application.gert_op_impl" />
+      <item itemvalue="CMake Application.gert_op_impl2" />
+      <item itemvalue="CMake Application.gert_op_impl_static" />
+      <item itemvalue="CMake Application.slice_autofuse_stub" />
+      <item itemvalue="CMake Application.kernel_load_platform" />
+      <item itemvalue="CMake Application.profiler_stub" />
+      <item itemvalue="CMake Application.llm_wrapper" />
+      <item itemvalue="CMake Application.runtime_stub" />
+      <item itemvalue="CMake Application.ascendalog" />
+      <item itemvalue="CMake Application.slog_common" />
+      <item itemvalue="CMake Application.df_memset_stubs" />
+      <item itemvalue="CMake Application.df_st_stubs" />
+      <item itemvalue="CMake Application.helper_ut_runtime" />
+      <item itemvalue="CMake Application.engine_conf_json" />
+      <item itemvalue="CMake Application.ge" />
+      <item itemvalue="CMake Application.graphengine" />
+      <item itemvalue="CMake Application.helper_runtime" />
+      <item itemvalue="CMake Application.helper_runtime_no_grpc" />
+      <item itemvalue="CMake Application.local_engine" />
+      <item itemvalue="CMake Application.metadef_graph" />
+      <item itemvalue="CMake Application.nnengine" />
+      <item itemvalue="CMake Application.optimizer_priority_pbtxt" />
+      <item itemvalue="CMake Application.eager_graph_builder" />
+      <item itemvalue="CMake Application.easy_graph" />
+      <item itemvalue="CMake Application.ge_graph_dsl" />
+      <item itemvalue="CMake Application.Continuous" />
+      <item itemvalue="CMake Application.ContinuousBuild" />
+      <item itemvalue="CMake Application.ContinuousConfigure" />
+      <item itemvalue="CMake Application.ContinuousCoverage" />
+      <item itemvalue="CMake Application.ContinuousMemCheck" />
+      <item itemvalue="CMake Application.ContinuousStart" />
+      <item itemvalue="CMake Application.ContinuousSubmit" />
+      <item itemvalue="CMake Application.ContinuousTest" />
+      <item itemvalue="CMake Application.ContinuousUpdate" />
+      <item itemvalue="CMake Application.Experimental" />
+      <item itemvalue="CMake Application.ExperimentalBuild" />
+      <item itemvalue="CMake Application.ExperimentalConfigure" />
+      <item itemvalue="CMake Application.ExperimentalCoverage" />
+      <item itemvalue="CMake Application.ExperimentalMemCheck" />
+      <item itemvalue="CMake Application.ExperimentalStart" />
+      <item itemvalue="CMake Application.ExperimentalSubmit" />
+      <item itemvalue="CMake Application.ExperimentalTest" />
+      <item itemvalue="CMake Application.ExperimentalUpdate" />
+      <item itemvalue="CMake Application.Nightly" />
+      <item itemvalue="CMake Application.NightlyBuild" />
+      <item itemvalue="CMake Application.NightlyConfigure" />
+      <item itemvalue="CMake Application.NightlyCoverage" />
+      <item itemvalue="CMake Application.NightlyMemCheck" />
+      <item itemvalue="CMake Application.NightlyMemoryCheck" />
+      <item itemvalue="CMake Application.NightlyStart" />
+      <item itemvalue="CMake Application.NightlySubmit" />
+      <item itemvalue="CMake Application.NightlyTest" />
+      <item itemvalue="CMake Application.NightlyUpdate" />
+      <item itemvalue="CMake Application.ge_running_env" />
+      <item itemvalue="CMake Application.ge_runtime_stub" />
+      <item itemvalue="CMake Application.memset_stubs" />
+      <item itemvalue="CMake Application.st_stubs" />
+      <item itemvalue="CMake Application.ge_build_common" />
+      <item itemvalue="CMake Application.ge_davinci_model" />
+      <item itemvalue="CMake Application.ge_pass_common" />
+      <item itemvalue="CMake Application.ge_prepare_common" />
+      <item itemvalue="CMake Application.ge_single_op" />
+      <item itemvalue="CMake Application.ge_ut_common" />
+      <item itemvalue="CMake Application.ge_ut_common_format" />
+      <item itemvalue="CMake Application.ge_ut_parser" />
+      <item itemvalue="CMake Application.build_es_ut_test" />
+      <item itemvalue="CMake Application.es_ut_test_so" />
+      <item itemvalue="CMake Application.generate_es_ut_test_code" />
+      <item itemvalue="CMake Application.generate_es_ut_test_whl" />
+      <item itemvalue="CMake Application.install_es_ut_test" />
+      <item itemvalue="CMake Application.stub_geir_ops" />
+      <item itemvalue="CMake Application.install_ge_py_for_tests" />
+      <item itemvalue="CMake Application.attr_util_stub" />
+      <item itemvalue="CMake Application.parser_mmpa_stub" />
+      <item itemvalue="CMake Application.st_parser_common" />
+      <item itemvalue="CMake Application.st_parser_graph" />
+      <item itemvalue="CMake Application.st_parser_proto" />
+      <item itemvalue="CMake Application.st_parser_register" />
+      <item itemvalue="CMake Application.ut_parser_common" />
+      <item itemvalue="CMake Application.ut_parser_graph" />
+      <item itemvalue="CMake Application.ut_parser_proto" />
+      <item itemvalue="CMake Application.ut_parser_register" />
+      <item itemvalue="CTest Application.All CTest" />
+      <item itemvalue="Google Test.ut_flow_graph" />
+      <item itemvalue="Google Test.llm_engine_test" />
+      <item itemvalue="Google Test.ut_llm_engine_utest" />
+      <item itemvalue="Google Test.helper_runtime_test" />
+      <item itemvalue="Google Test.ut_libge_helper_utest" />
+      <item itemvalue="Google Test.st_built_in_flow_func" />
+      <item itemvalue="Google Test.st_flow_func_executor" />
+      <item itemvalue="Google Test.ut_built_in_flow_func" />
+      <item itemvalue="Google Test.ut_flow_func_executor" />
+      <item itemvalue="Google Test.ge_graph_dsl_test" />
+      <item itemvalue="Google Test.ge_running_env_test" />
+      <item itemvalue="Google Test.hybrid_model_async_exec_test" />
+      <item itemvalue="Google Test.graph_engine_compile_test" />
+      <item itemvalue="Google Test.graph_engine_test" />
+      <item itemvalue="Google Test.autofuse_test" />
+      <item itemvalue="Google Test.st_fast_runtime2_test" />
+      <item itemvalue="Google Test.st_dvpp_runtime2_test" />
+      <item itemvalue="Google Test.ut_libgraph" />
+      <item itemvalue="Google Test.ge_manual_test" />
+      <item itemvalue="Google Test.ut_eager_style_builder" />
+      <item itemvalue="Google Test.ut_jit_execution" />
+      <item itemvalue="Google Test.ut_libge_common_utest" />
+      <item itemvalue="Google Test.ut_libge_distinct_load_utest" />
+      <item itemvalue="Google Test.ut_libge_kernel_utest" />
+      <item itemvalue="Google Test.ut_libge_label_maker_utest" />
+      <item itemvalue="Google Test.ut_libge_multiparts_utest" />
+      <item itemvalue="Google Test.ut_libge_others_utest" />
+      <item itemvalue="Google Test.ut_libge_symbol_infer_utest" />
+      <item itemvalue="Google Test.ut_graph_construction" />
+      <item itemvalue="Google Test.ut_fast_runtime2_test" />
+      <item itemvalue="Google Test.ut_dvpp_runtime2_test" />
+      <item itemvalue="Google Test.ut_sc_check" />
+      <item itemvalue="Google Test.ut_ascendc_ir" />
+      <item itemvalue="Google Test.ut_exe_graph" />
+      <item itemvalue="Google Test.ut_expression" />
+      <item itemvalue="Google Test.ut_graph" />
+      <item itemvalue="Google Test.ut_register" />
+      <item itemvalue="Google Test.st_parser" />
+      <item itemvalue="Google Test.ut_parser" />
+    </list>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="cd58d8d3-1878-4128-a129-3f5eba3b6b38" name="Changes" comment="" />
+      <created>1769656119092</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1769656119092</updated>
+      <workItem from="1769656120641" duration="125000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="VCPKGProject">
+    <isAutomaticCheckingOnLaunch value="false" />
+    <isAutomaticFoundErrors value="true" />
+    <isAutomaticReloadCMake value="true" />
+  </component>
+</project>
