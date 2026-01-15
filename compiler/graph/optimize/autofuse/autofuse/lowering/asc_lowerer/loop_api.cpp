@@ -424,6 +424,28 @@ bool IsStaticShape(std::vector<Expression> output_dims) {
   return true;
 }
 
+bool IsSameBatchSize(const std::vector<std::vector<Expression>> &input_dims) {
+  if (input_dims.size() < 2U) {
+    return false;
+  }
+  // 前两个是matmul的输入矩阵
+  const auto &input1 = input_dims[0];
+  const auto &input2 = input_dims[1];
+  Expression batch_size1 = Symbol(1);
+  Expression batch_size2 = Symbol(1);
+  // 两个矩阵的 batch size 必须相同才lowering
+  for (size_t i = 0U; i < input1.size() - 2U; i++) {
+    batch_size1 = batch_size1 * input1[i];
+  }
+  for (size_t i = 0U; i < input2.size() - 2U; ++i) {
+    batch_size2 = batch_size2 * input2[i];
+  }
+  if (ge::SymbolicUtils::StaticCheckEq(batch_size1, batch_size2) != ge::TriBool::kTrue) {
+    return false;
+  }
+  return true;
+}
+
 KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
                       const MatMulAttr &matmul_attr) {
   if ((inputs.size() <= 1U) || (inputs.size() > 4U)) {
@@ -465,6 +487,11 @@ KernelBox StoreMatMul(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
       }
     }
   }
+  if (!IsSameBatchSize(input_dims)) {
+    GELOGI("Drop lower result of %s as it has different batch size", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+
   if (!IsStaticShape(dims)) {
     GELOGI("Drop lower result of %s as it is not static shape", BufferName(dst).c_str());
     return StoreExtern(dst);

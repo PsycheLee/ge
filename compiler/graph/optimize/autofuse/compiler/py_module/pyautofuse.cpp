@@ -38,37 +38,6 @@ class DumpGraphGuard {
     ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();
   }
 };
-// RAII辅助类，用于自动管理Python对象的生命周期
-class PyObjGuard {
- public:
-  explicit PyObjGuard(PyObject *obj = nullptr) : obj_(obj) {}
-  ~PyObjGuard() {
-    if (obj_ != nullptr) {
-      Py_DECREF(obj_);
-    }
-  }
-
-  // 禁止拷贝和移动
-  PyObjGuard(const PyObjGuard &) = delete;
-  PyObjGuard &operator=(const PyObjGuard &) = delete;
-  PyObjGuard(PyObjGuard &&) = delete;
-  PyObjGuard &operator=(PyObjGuard &&) = delete;
-
-  // 获取内部对象
-  PyObject *get() const {
-    return obj_;
-  }
-
-  // 释放对象的所有权
-  PyObject *release() {
-    PyObject *temp = obj_;
-    obj_ = nullptr;
-    return temp;
-  }
-
- private:
-  PyObject *obj_;
-};
 }  // namespace
 class AutofuserOptions {
 public:
@@ -627,13 +596,13 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   if (ub_dict == nullptr) {
     return ge::FAILED;
   }
-  PyObjGuard ub_dict_guard(ub_dict);
+  GE_DISMISSABLE_GUARD(ub_dict_guard, [ub_dict]() { Py_DECREF(ub_dict); });
 
   PyObject *common_dict = PyDict_New();
   if (common_dict == nullptr) {
     return ge::FAILED;
   }
-  PyObjGuard common_dict_guard(common_dict);
+  GE_DISMISSABLE_GUARD(common_dict_guard, [common_dict]() { Py_DECREF(common_dict); });
 
   // 将UB模板的结果添加到内层字典中
   for (const auto &[key, value] : ub_tiling_file_name_to_content) {
@@ -650,8 +619,8 @@ ge::Status CodeGen::HandleHostCodeGenForCVFusion(CodeGen::Object *self,
   PyDict_SetItemString(py_tilings, "common", common_dict);
 
   // 释放内层字典的所有权，因为外层字典已经持有引用
-  ub_dict_guard.release();
-  common_dict_guard.release();
+  GE_DISMISS_GUARD(ub_dict_guard);
+  GE_DISMISS_GUARD(common_dict_guard);
 
   return ge::SUCCESS;
 }
@@ -669,7 +638,7 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
   if (default_dict == nullptr) {
     return ge::FAILED;
   }
-  PyObjGuard default_dict_guard(default_dict);
+  GE_DISMISSABLE_GUARD(default_dict_guard, [default_dict]() { Py_DECREF(default_dict); });
 
   for (const auto &[key, value] : tiling_file_name_to_content) {
     PyDict_SetItemString(default_dict, key.c_str(), PyUnicode_FromString(value.c_str()));
@@ -678,7 +647,7 @@ ge::Status CodeGen::HandleHostCodeGenForNonCVFusion(CodeGen::Object *self,
   PyDict_SetItemString(py_tilings, "default", default_dict);
 
   // 释放内层字典的所有权，因为外层字典已经持有引用
-  default_dict_guard.release();
+  GE_DISMISS_GUARD(default_dict_guard);
 
   return ge::SUCCESS;
 }
@@ -700,13 +669,13 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
   if (tiling_dict == nullptr) {
     return PyErr_NoMemory();
   }
-  PyObjGuard tiling_dict_guard(tiling_dict);
+  GE_DISMISSABLE_GUARD(tiling_dict_guard, [tiling_dict]() { Py_DECREF(tiling_dict); });
 
   PyObject *kernel_dict = PyDict_New();
   if (kernel_dict == nullptr) {
     return PyErr_NoMemory();
   }
-  PyObjGuard kernel_dict_guard(kernel_dict);
+  GE_DISMISSABLE_GUARD(kernel_dict_guard, [kernel_dict]() { Py_DECREF(kernel_dict); });
 
   ge::Status ret = ge::FAILED;
 
@@ -728,8 +697,10 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
 
   DumpGraphGuard::ReInit();
 
-  // 返回释放字典的所有权
-  return Py_BuildValue("OO", tiling_dict_guard.release(), kernel_dict_guard.release());
+  // 释放字典的所有权
+  GE_DISMISS_GUARD(tiling_dict_guard);
+  GE_DISMISS_GUARD(kernel_dict_guard);
+  return Py_BuildValue("OO", tiling_dict, kernel_dict);
 }
 
 PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
@@ -768,7 +739,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   if (py_tilings == nullptr) {
     return PyErr_NoMemory();
   }
-  PyObjGuard py_tilings_guard(py_tilings);
+  GE_DISMISSABLE_GUARD(py_tilings_guard, [py_tilings]() { Py_DECREF(py_tilings); });
 
   try {
     std::map<std::string, std::string> symbol_source_info;
@@ -788,8 +759,9 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
                                    "codegen generate host fail");
 
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
-    // 返回释放字典的所有权
-    return Py_BuildValue("(NO)", py_tilings_guard.release(), PyUnicode_FromString(infer_shape.c_str()));
+    // 释放字典的所有权
+    GE_DISMISS_GUARD(py_tilings_guard);
+    return Py_BuildValue("(NO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()));
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
     return PyErr_Format(PyExc_ValueError, "codegen generate host fail: %s", e.what());

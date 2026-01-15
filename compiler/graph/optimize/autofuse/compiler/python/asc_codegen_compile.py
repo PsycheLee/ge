@@ -34,6 +34,14 @@ from tbe.tikcpp import OpInfo
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 timestamp_list = []
+CV_COMMON_MIX_WHITE_LIST = [
+    4096, 4097, 4112, 4113, 4160, 4161, 4176, 4177,
+    1114113, 1114129, 1114177, 1114193,
+    2162689, 2162705, 2162753, 2162769,
+    4194304, 4194305, 4194320, 4194321, 4194368, 4194369, 4194384, 4194385,
+    4198400, 4198401, 4198416, 4198417, 4198464, 4198465, 4198480, 4198481,
+    8388608, 8388609, 8388624, 8388625, 8388672, 8388673, 8388688, 8388689
+]
 
 
 def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape):
@@ -1045,10 +1053,11 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
                                                         graph_name=graph_name)
     device_tiling_data = "\n#include \"matmul_tiling_data.h\"\n"
     logger.info("CV fusion op, get vector tilingkey(%s)", tiling_key)
-    if use_cv_common is None:
-        use_cv_common = [False]
+    use_cv_common = use_cv_common or [False]
 
     if (tiling_key == -1 or tiling_info.tiling_key != 1):
+        if tiling_info.tiling_key in CV_COMMON_MIX_WHITE_LIST:
+            tiling_info.file_content += "\n#define CV_SAFETY_FUSION_MIX_MODE 1\n"
         logger.info("CV fusion op, entering safety fusion mode. vector_tiling_key=%s, is_batch=%s, cube_tiling_key=%s",
                     tiling_key, is_batch, tiling_info.tiling_key)
         tiling_info.file_content += "\n#define CV_SAFETY_FUSION 1\n"
