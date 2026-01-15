@@ -34,7 +34,8 @@ static aclError AippInputFormatCheck(const enum CceAippInputFormat inputFormat, 
     }
 
     if (npuArch == NPUARCH_TO_STR(NpuArch::DAV_1001) || npuArch == NPUARCH_TO_STR(NpuArch::DAV_3002) ||
-        npuArch == NPUARCH_TO_STR(NpuArch::DAV_2002)) {
+        npuArch == NPUARCH_TO_STR(NpuArch::DAV_2002) || npuArch == NPUARCH_TO_STR(NpuArch::DAV_2201) ||
+        npuArch == NPUARCH_TO_STR(NpuArch::DAV_3510)) {
         flag = ((inputFormat != CCE_YUV420SP_U8) && (inputFormat != CCE_XRGB8888_U8) &&
                (inputFormat != CCE_RGB888_U8) && (inputFormat != CCE_YUV400_U8));
         if (flag) {
@@ -245,7 +246,8 @@ aclError GetAippOutputHW(const aclmdlAIPP *const aippParmsSet, const size_t batc
 	aippOutputH += aippParmsSet->aippBatchPara[batchIndex].paddingSizeTop
 	    + aippParmsSet->aippBatchPara[batchIndex].paddingSizeBottom;
         const bool flag =
-            (npuArch == NPUARCH_TO_STR(NpuArch::DAV_1001)) || (npuArch == NPUARCH_TO_STR(NpuArch::DAV_2002));
+            (npuArch == NPUARCH_TO_STR(NpuArch::DAV_1001)) || (npuArch == NPUARCH_TO_STR(NpuArch::DAV_2002)) ||
+            (npuArch == NPUARCH_TO_STR(NpuArch::DAV_2201)) || (npuArch == NPUARCH_TO_STR(NpuArch::DAV_3510));
         if (flag) {
             ACL_CHECK_WITH_INNER_MESSAGE_AND_RETURN(aippOutputW <= 1080, ACL_ERROR_INVALID_PARAM,
 	              "[Check][Params]after padding, aipp output W[%d] should be less than or equal to 1080 for arch[%s]",
