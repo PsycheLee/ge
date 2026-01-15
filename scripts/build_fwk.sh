@@ -370,7 +370,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/exe_graph/ut_exe_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/register/ut_register ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/graph_metadef/ut/expression/ut_expression ${OUTPUT_PATH}
-      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/dflow/llm_datadist/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/engine/dvpp/dvpp_rtkernel/ut_dvpp_runtime2_test ${OUTPUT_PATH}
       echo "Begin to run tests with leaks check"
@@ -464,7 +464,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
 
       lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
               -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
-              -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/runtime/llm_datadist -d ${BUILD_PATH}/api/python \
+              -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/dflow/llm_datadist -d ${BUILD_PATH}/api/python \
               -d ${BUILD_PATH}/api/python/llm_datadist_v1 -d ${BUILD_PATH}/api/python/llm_wrapper \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
       if [ ! -s "cov/tmp.info" ] || ! grep -q "SF:" "cov/tmp.info"; then
@@ -533,7 +533,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       echo "Run tests with leaks check"
       RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_running_env/tests/ge_running_env_test --gtest_output=xml:${report_dir}/st/ge_running_env_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_graph_dsl/tests/ge_graph_dsl_test --gtest_output=xml:${report_dir}/st/ge_graph_dsl_test.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/llm_engine_test --gtest_output=xml:${report_dir}/st/llm_engine_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/dflow/llm_datadist/st/testcase/llm_engine_test --gtest_output=xml:${report_dir}/st/llm_engine_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/autofuse/autofuse_test --gtest_output=xml:${report_dir}/st/autofuse_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/st/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest --gtest_output=xml:${report_dir}/st/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
@@ -644,7 +644,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_eager_style_builder.dir \
               -d ${BUILD_PATH}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/ut_graph_construction.dir \
               -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir \
-              -d ${BUILD_PATH}/tests/st/testcase/CMakeFiles/llm_engine_test.dir \
+              -d ${BUILD_PATH}/tests/dflow/llm_datadist/st/testcase/CMakeFiles/llm_engine_test.dir \
               -d ${BUILD_PATH}/tests/st/testcase/autofuse/CMakeFiles/autofuse_test.dir \
               -d ${BUILD_PATH}/tests/parser/st \
               -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
