@@ -18,7 +18,6 @@ python/
 ## 3、使用方法
 
 ### 3.1、准备cann包
-### 3.1、准备cann包
 - 通过安装指导 [环境准备](../../../../docs/build.md#2-安装软件包)正确安装`toolkit`和`ops`包
 - 设置环境变量 (假设包安装在/usr/local/Ascend/)
 ```
@@ -55,7 +54,6 @@ bash run_sample.sh -t sample_and_run_python
 
 执行成功后会在当前目录生成以下文件：
 - `ge_onnx_MakePfaHcomGraph.pbtxt` - 图结构的protobuf文本格式，可用netron查看
-- `PfaHcomTP_*.data` - 输出tensor数据文件
 
 ### 3.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh -t sample_and_run_python之前设置如下环境变量来让日志打印到屏幕
