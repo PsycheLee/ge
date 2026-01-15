@@ -1602,18 +1602,6 @@ Status DavinciModel::ProcessFileConstantNode(const NodePtr &node, const ModelPar
   GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
                     "Failed to get file constant tensor size, node: %s.", op_desc->GetNamePtr());
 
-  void *user_device_mem = nullptr;
-  GE_ASSERT_SUCCESS(GetUserDeviceMemForFileConstant(op_desc, weights_size, user_device_mem),
-                    "node %s get user address failed", op_desc->GetName().c_str());
-
-  if (user_device_mem != nullptr) {
-    runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(user_device_mem);
-    VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
-    GELOGI("FileConstant node %s found user device memory (addr:%p, logic addr:%" PRId64 "), no need to copy weight,"
-           " set var ready", op_desc->GetNamePtr(), user_device_mem, v_output_offset[0]);
-    return SUCCESS;
-  }
-
   const auto v_output_size = ModelUtils::GetOutputSize(op_desc);
   if (v_output_size.empty()) {
     GELOGE(PARAM_INVALID, "Output size is empty");
@@ -1640,23 +1628,43 @@ Status DavinciModel::ProcessFileConstantNode(const NodePtr &node, const ModelPar
   return SUCCESS;
 }
 
-Status DavinciModel::HandleCombinedWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
-                                           const std::string &combined_weight_file) {
+Status DavinciModel::AllocateCombinedWeightMemory(const std::string &combined_weight_file,
+                                                  const void *&real_dev_addr,
+                                                  int64_t &file_size,
+                                                  bool &is_user_mem) {
+  // 获取归一权重文件名用于查找用户内存
+  std::string file_constant_file_name;
+  std::string file_dir;
+  SplitFilePath(combined_weight_file, file_dir, file_constant_file_name);
+  (void)file_dir;
+
+  // 查询用户是否为归一权重文件提供了内存
+  const auto user_device_mem = GetFileConstantUserDeviceMem(file_constant_file_name);
+  if (user_device_mem != nullptr) {
+    // 用户提供了内存，使用用户内存
+    GE_ASSERT_NOTNULL(user_device_mem->device_mem,
+                      "Error: The address set by the user via aclmdlSetExternalWeightAddress"
+                      " for the file %s is a null pointer.", file_constant_file_name.c_str());
+    file_size = user_device_mem->mem_size;
+    real_dev_addr = user_device_mem->device_mem;
+    is_user_mem = true;
+    GELOGI("GE found user device memory from file: %s, addr: %p", file_constant_file_name.c_str(), real_dev_addr);
+    return SUCCESS;
+  }
+
+  // 用户未提供内存，GE自行分配
   const std::string real_path = RealPath(combined_weight_file.c_str());
   std::ifstream ifs(real_path, std::ifstream::binary);
   if (!ifs.is_open()) {
-    GELOGE(FAILED, "[Open][File] %s failed.", combined_weight_file.c_str());
+    GELOGE(FAILED, "[Open][File] %s failed.", real_path.c_str());
     REPORT_PREDEFINED_ERR_MSG("E13001", std::vector<const char *>({"file", "errmsg"}),
-                              std::vector<const char *>({combined_weight_file.c_str(), "Open file failed"}));
+                              std::vector<const char *>({real_path.c_str(), "Open file failed"}));
     return FAILED;
   }
-
   ifs.seekg(0, std::ios::end);
-  int64_t file_size = static_cast<int64_t>(ifs.tellg());
+  file_size = static_cast<int64_t>(ifs.tellg());
   ifs.seekg(0, std::ios::beg);
-
-  size_t left_size = file_size;
-  const void *real_dev_addr = MallocFileConstantMem(static_cast<size_t>(file_size));
+  real_dev_addr = MallocFileConstantMem(static_cast<size_t>(file_size));
   if (real_dev_addr == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "MallocFileConstantMem fail, weights_size:%" PRId64 ", model_id:%u, check invalid",
                          file_size, model_id_);
@@ -1664,12 +1672,30 @@ Status DavinciModel::HandleCombinedWeights(const std::map<NodePtr, std::pair<siz
            file_size, model_id_);
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
-
   dev_mem_statistic_.alloc_size += file_size;
+  is_user_mem = false;
+  GELOGI("GE allocated device memory for combined weights, addr: %p, size: %" PRId64, real_dev_addr, file_size);
+
+  size_t left_size = file_size;
   Status ret = FileConstantUtils::CopyOneWeightFromFileWithFilehandler(real_dev_addr, real_path, 0, file_size, left_size, ifs);
   ifs.close();
-  GE_ASSERT_SUCCESS(ret, "copy weight from file[%s] to addr[%p] failed, file size[%d]", real_path.c_str(), real_dev_addr, file_size);
+  if (ret != SUCCESS) {
+    // 复制失败，需要释放已分配的内存
+    auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+    GE_CHK_STATUS(mem_instance.FreeMemory(const_cast<void*>(real_dev_addr), device_id_),
+                  "Failed to free memory after copy failure");
+    dev_mem_statistic_.alloc_size -= file_size;  // 从统计中移除
+    GELOGE(ret, "copy weight from file[%s] to addr[%p] failed, file size[%" PRId64 "]", real_path.c_str(), real_dev_addr, file_size);
+    return ret;
+  }
 
+  return SUCCESS;
+}
+
+Status DavinciModel::MapNodeAddressesToCombinedWeight(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
+                                                      const void *base_addr,
+                                                      int64_t file_size,
+                                                      const std::string &file_path) {
   for (const auto &item : node_to_offset_and_size) {
     const auto &op_desc = item.first->GetOpDesc();
     const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();
@@ -1678,18 +1704,72 @@ Status DavinciModel::HandleCombinedWeights(const std::map<NodePtr, std::pair<siz
              op_desc->GetNamePtr(), v_output_offset.size());
       return PARAM_INVALID;
     }
+    int64_t weights_size;
+    int64_t weights_offset = item.second.first;
     const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
-    GE_CHK_BOOL_RET_STATUS(static_cast<int64_t>(item.second.first) < file_size, PARAM_INVALID,
-                          "Weight offset[%zu] exceeds the file size[%" PRId64 "] for file: %s.",
-                          item.second.first, file_size, real_path.c_str());
-    runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(real_dev_addr) + item.second.first;
+    GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
+                      "Failed to get file constant tensor size, node: %s.", op_desc->GetNamePtr());
+    bool not_exceeds = (file_size >= weights_offset) && (file_size - weights_offset >= weights_size);
+    GE_CHK_BOOL_RET_STATUS(not_exceeds, PARAM_INVALID,
+                          "Weight offset[%" PRId64 "], size[%" PRId64 "] exceeds the file size[%" PRId64 "] for file: %s.",
+                          weights_offset, weights_size, file_size, file_path.c_str());
+    runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(base_addr) + weights_offset;
     VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
     GELOGI("FileConstant node %s malloc device memory (addr: %p, offset: %" PRId64 ")",
            op_desc->GetNamePtr(), runtime_param_.fileconstant_addr_mapping[v_output_offset[0]], v_output_offset[0]);
   }
-  is_external_weight_combined_ = true;
-  external_weight_combined_mem_addr_ = reinterpret_cast<uintptr_t>(real_dev_addr);
+  return SUCCESS;
+}
 
+Status DavinciModel::HandleCombinedWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
+                                           const std::string &combined_weight_file) {
+  GELOGI("Handle combined weights in file[%s].", combined_weight_file.c_str());
+  if (node_to_offset_and_size.empty()) {
+    GELOGI("There is no node need alloc memory.");
+    return SUCCESS;
+  }
+
+  const void *real_dev_addr = nullptr;
+  bool is_user_mem = false;
+  int64_t file_size = 0;
+  Status ret = AllocateCombinedWeightMemory(combined_weight_file, real_dev_addr, file_size, is_user_mem);
+  GE_CHK_STATUS_RET(ret, "Failed to allocate combined weight memory for file: %s", combined_weight_file.c_str());
+
+  std::string file_constant_file_name;
+  std::string file_dir;
+  SplitFilePath(combined_weight_file, file_dir, file_constant_file_name);
+
+  ret = MapNodeAddressesToCombinedWeight(node_to_offset_and_size, real_dev_addr, file_size, file_constant_file_name);
+  if (ret != SUCCESS) {
+    if (!is_user_mem && real_dev_addr != nullptr) {
+      // 复制失败，需要释放已分配的内存
+      auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+      (void)mem_instance.FreeMemory(const_cast<void*>(real_dev_addr), device_id_);
+      dev_mem_statistic_.alloc_size -= file_size;  // 从统计中移除
+    }
+    GELOGE(ret, "Failed to map node addresses to combined weight for file: %s", combined_weight_file.c_str());
+    return ret;
+  }
+
+  auto device_id = device_id_;
+  if (is_user_mem) {
+    external_weight_combined_mem_addr_ = std::unique_ptr<void, std::function<void(void*)>>(
+      const_cast<void*>(real_dev_addr),
+      [file_constant_file_name](void* ptr) {
+        GELOGI("User-managed combined weight memory at %p for file %s, no need to free by GE.",
+               ptr, file_constant_file_name.c_str());
+      });
+  } else {
+    external_weight_combined_mem_addr_ = std::unique_ptr<void, std::function<void(void*)>>(
+      const_cast<void*>(real_dev_addr),
+      [device_id](void* ptr) {
+        if (ptr != nullptr) {
+          auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+          (void)mem_instance.FreeMemory(ptr, device_id);
+          GELOGI("Freed GE-managed combined weight memory at %p", ptr);
+        }
+      });
+  }
   return SUCCESS;
 }
 
@@ -1704,6 +1784,22 @@ Status DavinciModel::HandleIndividualWeights(const std::map<NodePtr, std::pair<s
     }
     const int64_t orig_output_offset = v_output_offset[0];
     const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
+    GE_CHECK_NOTNULL(tensor_desc);
+    int64_t weights_size = 0;
+    GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, weights_size),
+                      "Failed to get file constant tensor size, node: %s.", op_desc->GetNamePtr());
+    void *user_device_mem = nullptr;
+    GE_ASSERT_SUCCESS(GetUserDeviceMemForFileConstant(op_desc, weights_size, user_device_mem),
+                      "node %s get user address failed", op_desc->GetName().c_str());
+
+    if (user_device_mem != nullptr) {
+      runtime_param_.fileconstant_addr_mapping[v_output_offset[0]] = reinterpret_cast<uintptr_t>(user_device_mem);
+      VarManager::Instance(session_id_)->SetVarIsReady(op_desc->GetName(), *tensor_desc, device_id_);
+      GELOGI("FileConstant node %s found user device memory (addr:%p, logic addr:%" PRId64 "), no need to copy weight,"
+             " set var ready", op_desc->GetNamePtr(), user_device_mem, v_output_offset[0]);
+      continue;
+    }
+
     const auto alloc_size = item.second.second;
     const uintptr_t real_dev_addr =
         static_cast<uintptr_t>(PtrToValue(MallocFileConstantMem(static_cast<size_t>(alloc_size))));
@@ -8085,19 +8181,19 @@ void DavinciModel::FreeFileConstantMem() {
     GELOGI("Need not to free fileconstant memory.");
     return;
   }
-  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
-  // 外置权重归一场景，内存一次性申请全部内存，并一次性释放
-  if (is_external_weight_combined_ && external_weight_combined_mem_addr_ != 0U) {
-    GE_CHK_STATUS(mem_instance.FreeMemory(ValueToPtr(static_cast<uint64_t>(external_weight_combined_mem_addr_)), GetDeviceId()),
-                    "failed to free fileconstant combined weight memory");
-    is_external_weight_combined_ = false;
-    external_weight_combined_mem_addr_ = 0U;
-    GELOGD("Finish to free fileconstant combined weight memory. addr:0x%" PRIx64,
-           external_weight_combined_mem_addr_);
+
+  // 外置权重归一场景：智能指针会在析构函数中自动释放内存（通过自定义deleter）
+  if (external_weight_combined_mem_addr_ != nullptr) {
+    GELOGI("Combined external weight memory will be automatically freed by smart pointer.");
     return;
   }
+
+  // 非归一场景：遍历各个FileConstant节点，检查是否为用户内存，仅释放GE分配的内存
+  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
   for (const auto &addr_pair : runtime_param_.fileconstant_addr_mapping) {
     if (IsUserDeviceMemForFileConstant(addr_pair.second)) {
+      // 用户管理的内存，跳过释放
+      GELOGI("Skipping user-managed FileConstant memory at addr:0x%" PRIx64, addr_pair.second);
       continue;
     }
     if (addr_pair.second != 0UL) {
