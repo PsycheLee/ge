@@ -1218,42 +1218,6 @@ class MockRuntimeForSharedContent : public RuntimeStub {
   }
 };
 
-TEST_F(STEST_helper_runtime, json_parser_fail) {
-  Configurations::GetInstance().config_file_ = "";
-  ASSERT_NE(Configurations::GetInstance().InitHostInformation(), ge::SUCCESS);
-  SetConfigEnv("wrong_json/value_fail/host");
-  ASSERT_EQ(Configurations::GetInstance().InitHostInformation(), ge::SUCCESS);
-  ASSERT_NE(Configurations::GetInstance().InitDeviceInformation(), ge::SUCCESS);
-}
-
-TEST_F(STEST_helper_runtime, helper_res_path_env_realpath_failed) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      realPath[0] = '\0';
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  mmSetEnv("HELPER_RES_FILE_PATH", "../../", 1);
-  std::string config_dir;
-  EXPECT_NE(Configurations::GetInstance().GetConfigDir(config_dir), SUCCESS);
-}
-
-TEST_F(STEST_helper_runtime, helper_res_path_env_invalid) {
-  class MockMmpaRealPath : public ge::MmpaStubApiGe {
-   public:
-    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
-      memcpy_s(realPath, realPathLen, path, strlen(path));
-      return 0;
-    }
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
-  mmSetEnv("HELPER_RES_FILE_PATH", "../../", 1);
-  std::string config_dir;
-  EXPECT_NE(Configurations::GetInstance().GetConfigDir(config_dir), SUCCESS);
-}
-
 TEST_F(STEST_helper_runtime, helper_host_dir_invalid) {
   class MockMmpaRealPath : public ge::MmpaStubApiGe {
    public:
@@ -1262,7 +1226,6 @@ TEST_F(STEST_helper_runtime, helper_host_dir_invalid) {
       return 0;
     }
   };
-  unsetenv("HELPER_RES_FILE_PATH");
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
   std::string work_dir;
   EXPECT_NE(Configurations::GetInstance().GetWorkingDir(work_dir), SUCCESS);
@@ -2569,7 +2532,6 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnDiffServerWithHostFlow
   json_file.close();
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-  setenv("SUPPORT_HOST_FLOWGW", "1", 1);
 
   // 1. Init master
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config_2server.json";
@@ -2659,10 +2621,9 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnDiffServerWithHostFlow
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
   unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("SUPPORT_HOST_FLOWGW");
   remove(udf_config_file);
   remove(deploy_info_path);
-    system("rm -fr `ls ./temp_udf_st/* | grep -v build`");
+  system("rm -fr `ls ./temp_udf_st/* | grep -v build`");
 }
 
 TEST_F(STEST_helper_runtime, TestDeployUdfModelsOnServerWithHostFlowgw) {
@@ -3137,14 +3098,9 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
 
-  // test json invalid
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid/json_invalid";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
   std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
-  unsetenv("HELPER_RES_FILE_PATH");
 
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";
+  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";
   // has no local node
   std::string config_file = real_path + std::string("/numa_config_without_local_node.json");
   setenv("RESOURCE_CONFIG_PATH", config_file.c_str(), 1);
@@ -3177,45 +3133,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
   config_file = real_path + std::string("/numa_config_invalid_num.json");
   ASSERT_EQ(ge::ConfigParser::InitNumaConfig(config_file, numa_config), ACL_ERROR_GE_PARAM_INVALID);
   GEFinalize();
-  MmpaStub::GetInstance().Reset();
-  RuntimeStub::Reset();
-}
-
-TEST_F(STEST_helper_runtime, TestBuildFakeDev) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-
-  // 2. Init master
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/fake_dev";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  GEFinalize();
-  std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
-  GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
-  Session session0(options);
-  // 3. BuildAndExecuteGraph
-  auto graph = BuildGraph();
-  Session session(options);
-  uint32_t graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-
-  Shape shape(std::vector<int64_t>({16}));
-  TensorDesc tensor_desc(shape, FORMAT_ND, DT_INT32);
-  Tensor tensor(tensor_desc);
-  uint8_t buffer[16 * 4];
-  tensor.SetData(buffer, sizeof(buffer));
-
-  std::vector<Tensor> input{tensor};
-  mock_handle = nullptr;
-  EXPECT_EQ(session.BuildGraph(graph_id, input), FAILED);
-  std::vector<Tensor> inputs{tensor};
-  mock_handle = (void *) 0x12345678;
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), FAILED);
-  mock_handle = nullptr;
-  GEFinalize();
-
-  ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
 }

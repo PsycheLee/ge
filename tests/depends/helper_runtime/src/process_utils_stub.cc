@@ -37,6 +37,7 @@ Status ProcessUtils::System(const std::string &cmd, bool print_err) {
 }
 
 Status ProcessUtils::GetIpaddr(const std::string &name, std::string &ipaddr) {
+  ipaddr = "127.0.0.1";
   return SUCCESS;
 }
 
