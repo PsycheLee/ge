@@ -1,10 +1,10 @@
 /**
- * This program is free software, you can redistribute it and/or modify.
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 2.0 (the "License").
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
@@ -46,6 +46,7 @@ public:
     int64_t mainBatchLoop_{1};
     int64_t mainTailBatch_{1};
     int64_t mainTailBlock_{1};
+    L2CacheMode l2CacheDisable_{L2CacheMode::L2_CACHE_DEFAULT};
 
     using BlockShape = Shape<int64_t, int64_t, int64_t, int64_t>;
     using BlockCoord = Coord<int64_t, int64_t, int64_t, int64_t>;
@@ -69,6 +70,7 @@ public:
         kL1_ = params.tilingData->kL1;
         baseK_ = params.tilingData->baseK;
         isHf32_ = params.tilingData->isHf32;
+        l2CacheDisable_ = params.tilingData->l2CacheDisable;
         blockNum_ = blockNum;
         // 做负载均衡
         int64_t mainBatchNum = b_ / batchAL1_;
@@ -153,6 +155,18 @@ public:
             }
         }
         return {0, 0, 0, tileIdx * batchAL1_};
+    }
+
+    __aicore__ inline bool GetAL2CacheDisable()
+    {
+        return (l2CacheDisable_ == L2CacheMode::ALL_L2_CACHE_DISABLE ||
+                l2CacheDisable_ == L2CacheMode::A_L2_CACHE_DISABLE);
+    }
+
+    __aicore__ inline bool GetBL2CacheDisable()
+    {
+        return (l2CacheDisable_ == L2CacheMode::ALL_L2_CACHE_DISABLE ||
+                l2CacheDisable_ == L2CacheMode::B_L2_CACHE_DISABLE);
     }
 };
 

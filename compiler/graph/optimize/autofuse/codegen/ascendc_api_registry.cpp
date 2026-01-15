@@ -167,10 +167,6 @@ Register::Register() {
 #include "mat_mul_asw_block_str.h"
 
   };
-  const std::string kAscendcmat_mul_dasw_block = {
-#include "mat_mul_dasw_block_str.h"
-
-  };
   const std::string kAscendcmat_mul_asw_kernel = {
 #include "mat_mul_asw_kernel_str.h"
 
@@ -211,8 +207,8 @@ Register::Register() {
 #include "block_scheduler_streamk_str.h"
 
   };
-  const std::string kAscendcmat_mul_fixpipe_opti_basic_act = {
-#include "mat_mul_fixpipe_opti_basic_act_str.h"
+  const std::string kAscendcmat_mul_fixpipe_opti_basic_cmct = {
+#include "mat_mul_fixpipe_opti_basic_cmct_str.h"
 
   };
   const std::string kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler = {
@@ -223,24 +219,24 @@ Register::Register() {
 #include "batch_mat_mul_v3_mergebatch_basicapi_block_scheduler_str.h"
 
   };
-  const std::string kAscendcbatch_mat_mul_v3_mergebatch_basicapi_act = {
-#include "batch_mat_mul_v3_mergebatch_basicapi_act_str.h"
+  const std::string kAscendcbatch_mat_mul_v3_mergebatch_basicapi_cmct = {
+#include "batch_mat_mul_v3_mergebatch_basicapi_cmct_str.h"
 
   };
-  const std::string kAscendcbatch_mat_mul_v3_matmul2mul_act = {
-#include "batch_mat_mul_v3_matmul2mul_act_str.h"
+  const std::string kAscendcbatch_mat_mul_v3_matmul2mul_cmct = {
+#include "batch_mat_mul_v3_matmul2mul_cmct_str.h"
 
   };
-  const std::string kAscendcmat_mul_pingpong_basic_act = {
-#include "mat_mul_pingpong_basic_act_str.h"
+  const std::string kAscendcmat_mul_pingpong_basic_cmct = {
+#include "mat_mul_pingpong_basic_cmct_str.h"
 
   };
   const std::string kAscendcmat_mul_input_k_eq_zero_clear_output = {
 #include "mat_mul_input_k_eq_zero_clear_output_str.h"
 
   };
-  const std::string kAscendcmat_mul_streamk_basic_act = {
-#include "mat_mul_streamk_basic_act_str.h"
+  const std::string kAscendcmat_mul_streamk_basic_cmct = {
+#include "mat_mul_streamk_basic_cmct_str.h"
 
   };
   const std::string kAscendcbatch_mat_mul_v3_asw_kernel_advanced = {
@@ -249,10 +245,6 @@ Register::Register() {
   };
   const std::string kAscendcbatch_mat_mul_v3_asw_block_advanced = {
 #include "batch_mat_mul_v3_asw_block_advanced_str.h"
-
-  };
-  const std::string kAscendcbatch_mat_mul_v3_dasw_block_advanced = {
-#include "batch_mat_mul_v3_dasw_block_advanced_str.h"
 
   };
   const std::string kAscendcbatch_mat_mul_v3_asw_al1_full_load_kernel_advanced = {
@@ -275,8 +267,8 @@ Register::Register() {
 #include "batch_mat_mul_v3_iterbatch_basicapi_block_scheduler_str.h"
 
   };
-  const std::string kAscendcbatch_mat_mul_v3_iterbatch_basicapi_act = {
-#include "batch_mat_mul_v3_iterbatch_basicapi_act_str.h"
+  const std::string kAscendcbatch_mat_mul_v3_iterbatch_basicapi_cmct = {
+#include "batch_mat_mul_v3_iterbatch_basicapi_cmct_str.h"
 
   };
   const std::string kAscendcbatch_matmul = {
@@ -321,7 +313,6 @@ Register::Register() {
       {"mat_mul_tiling_data.h", kAscendcmat_mul_tiling_data},
       {"batch_mat_mul_v3_tiling_key.h", kAscendcbatch_mat_mul_v3_tiling_key},
       {"mat_mul_asw_block.h", kAscendcmat_mul_asw_block},
-      {"mat_mul_dasw_block.h", kAscendcmat_mul_dasw_block},
       {"mat_mul_asw_kernel.h", kAscendcmat_mul_asw_kernel},
       {"mat_mul_stream_k_block.h", kAscendcmat_mul_stream_k_block},
       {"mat_mul_stream_k_kernel.h", kAscendcmat_mul_stream_k_kernel},
@@ -332,17 +323,16 @@ Register::Register() {
       {"mat_mul_fixpipe_opti.h", kAscendcmat_mul_fixpipe_opti},
       {"block_scheduler_aswt.h", kAscendcblock_scheduler_aswt},
       {"block_scheduler_streamk.h", kAscendcblock_scheduler_streamk},
-      {"mat_mul_fixpipe_opti_basic_act.h", kAscendcmat_mul_fixpipe_opti_basic_act},
+      {"mat_mul_fixpipe_opti_basic_cmct.h", kAscendcmat_mul_fixpipe_opti_basic_cmct},
       {"batch_mat_mul_v3_matmul2mul_block_scheduler.h", kAscendcbatch_mat_mul_v3_matmul2mul_block_scheduler},
       {"batch_mat_mul_v3_mergebatch_basicapi_block_scheduler.h", kAscendcbatch_mat_mul_v3_mergebatch_basicapi_block_scheduler},
-      {"batch_mat_mul_v3_mergebatch_basicapi_act.h", kAscendcbatch_mat_mul_v3_mergebatch_basicapi_act},
-      {"batch_mat_mul_v3_matmul2mul_act.h", kAscendcbatch_mat_mul_v3_matmul2mul_act},
-      {"mat_mul_pingpong_basic_act.h", kAscendcmat_mul_pingpong_basic_act},
+      {"batch_mat_mul_v3_mergebatch_basicapi_cmct.h", kAscendcbatch_mat_mul_v3_mergebatch_basicapi_cmct},
+      {"batch_mat_mul_v3_matmul2mul_cmct.h", kAscendcbatch_mat_mul_v3_matmul2mul_cmct},
+      {"mat_mul_pingpong_basic_cmct.h", kAscendcmat_mul_pingpong_basic_cmct},
       {"mat_mul_input_k_eq_zero_clear_output.h", kAscendcmat_mul_input_k_eq_zero_clear_output},
-      {"mat_mul_streamk_basic_act.h", kAscendcmat_mul_streamk_basic_act},
+      {"mat_mul_streamk_basic_cmct.h", kAscendcmat_mul_streamk_basic_cmct},
       {"batch_mat_mul_v3_asw_kernel_advanced.h", kAscendcbatch_mat_mul_v3_asw_kernel_advanced},
       {"batch_mat_mul_v3_asw_block_advanced.h", kAscendcbatch_mat_mul_v3_asw_block_advanced},
-      {"batch_mat_mul_v3_dasw_block_advanced.h", kAscendcbatch_mat_mul_v3_dasw_block_advanced},
       {"batch_mat_mul_v3_asw_al1_full_load_kernel_advanced.h",
        kAscendcbatch_mat_mul_v3_asw_al1_full_load_kernel_advanced},
       {"batch_mat_mul_v3_asw_bl1_full_load_kernel_advanced.h",
@@ -351,7 +341,7 @@ Register::Register() {
       {"batch_mat_mul_v3_iterbatch_kernel_advanced.h", kAscendcbatch_mat_mul_v3_iterbatch_kernel_advanced},
       {"batch_mat_mul_v3_iterbatch_basicapi_block_scheduler.h",
        kAscendcbatch_mat_mul_v3_iterbatch_basicapi_block_scheduler},
-      {"batch_mat_mul_v3_iterbatch_basicapi_act.h", kAscendcbatch_mat_mul_v3_iterbatch_basicapi_act},
+      {"batch_mat_mul_v3_iterbatch_basicapi_cmct.h", kAscendcbatch_mat_mul_v3_iterbatch_basicapi_cmct},
       {"batch_matmul.h", kAscendcbatch_matmul}};
 
   AscendCApiRegistry::GetInstance().RegisterApi(api_to_file);
