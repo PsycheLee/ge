@@ -198,7 +198,7 @@ graphStatus IRDataTypeSymbolStore::GetPromoteIrInputList(std::vector<std::vector
 }
 
 SymDtype *IRDataTypeSymbolStore::DeclareSymbol(const string &sym_id, const OrderedTensorTypeList &types) {
-  GELOGI("Bind symbol %s with ordered list-dtypes %s", sym_id.c_str(), types.ToString().c_str());
+  GELOGD("Bind symbol %s with ordered list-dtypes %s", sym_id.c_str(), types.ToString().c_str());
   auto *sym = GetOrCreateSymbol(sym_id);
   GE_ASSERT_NOTNULL(sym);
   GE_ASSERT_TRUE(named_syms_.emplace(sym_id, sym).second, "Symbol %s has been declared", sym_id.c_str());
