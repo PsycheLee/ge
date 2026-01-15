@@ -219,8 +219,8 @@ REG_ASC_IR(Neg)
 REG_ASC_IR(LogicalNot)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LogicalNotAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::LogicalNotAscIrCodegenImplV2>(),
-                            {{"T1", OrderedTensorTypeList{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32}},
-                             {"T2", OrderedTensorTypeList{DT_UINT8,   DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8}}}});
+                            {{"T1", OrderedTensorTypeList{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32, DT_INT8, DT_INT64}},
+                             {"T2", OrderedTensorTypeList{DT_UINT8,   DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8}}}});
 
 REG_ASC_IR(Max)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MaxAscIrAttImplV2>(),
@@ -285,12 +285,12 @@ REG_ASC_IR(Mul)
 REG_ASC_IR(Minimum)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MinimumAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MinimumAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_BF16, DT_INT8, DT_INT16, DT_INT64, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8}}}});
 
 REG_ASC_IR(Maximum)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::MaximumAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MaximumAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT}}}});
+                            {{"T", TensorType{DT_BF16, DT_INT8, DT_INT16, DT_INT64, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8}}}});
 
 REG_ASC_IR(TrueDiv)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::TrueDivAscIrAttImplV2>(),
@@ -299,17 +299,18 @@ REG_ASC_IR(TrueDiv)
 
 // todo:LogicalOr DT_INT64 后面根据需要放开
 REG_ASC_IR(LogicalOr)
-    .Impl(v2_soc_versions,
-          {ge::ascir::AscIrImplCreator<ge::ascir::LogicalOrAscIrAttImplV2>(),
-           ge::ascir::AscIrImplCreator<ge::ascir::LogicalOrAscIrCodegenImplV2>(),
-           {{"T1", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8}}, {"T2", TensorType{DT_UINT8}}}});
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LogicalOrAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::LogicalOrAscIrCodegenImplV2>(),
+                            {{"T1", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT8, DT_INT64}},
+                             {"T2", TensorType{DT_UINT8}}}});
 
 // todo:LogicalAnd DT_INT64 后面根据需要放开
 REG_ASC_IR(LogicalAnd)
-    .Impl(v2_soc_versions,
-          {ge::ascir::AscIrImplCreator<ge::ascir::LogicalAndAscIrAttImplV2>(),
-           ge::ascir::AscIrImplCreator<ge::ascir::LogicalAndAscIrCodegenImplV2>(),
-           {{"T1", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8}}, {"T2", TensorType{DT_UINT8}}}});
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LogicalAndAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::LogicalAndAscIrCodegenImplV2>(),
+                            {{"T1", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT8, DT_INT64,
+                                               DT_UINT32, DT_BF16}},
+                             {"T2", TensorType{DT_UINT8}}}});
 
 REG_ASC_IR(Pow)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::PowAscIrAttImplV2>(),
@@ -352,7 +353,9 @@ REG_ASC_IR(Le)
 REG_ASC_IR(Lt)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::LtAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::LtAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64}}, {"T2", TensorType{DT_UINT8}}}});
+                            {{"T1", TensorType{DT_BF16, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_INT16, DT_INT32,
+                                               DT_INT64, DT_UINT8}},
+                            {"T2", TensorType{DT_UINT8}}}});
 
 // todo:Concat DT_INT64 后面根据需要放开
 REG_ASC_IR(Concat)
