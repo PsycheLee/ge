@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-# 黄区构建代码适配
+# 开发环境构建代码适配
 set -e
 
 TOP_DIR="$1"
