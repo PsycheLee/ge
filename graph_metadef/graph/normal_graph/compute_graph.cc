@@ -12,11 +12,10 @@
 #include <deque>
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
-#include "debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "debug/ge_op_types.h"
 #include "graph/debug/ge_util.h"
 #include "common/checker.h"
-#include "common/ge_common/debug/ge_log.h"
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "graph/utils/ge_ir_utils.h"
 #include "graph/utils/graph_utils.h"

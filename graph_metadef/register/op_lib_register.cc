@@ -11,7 +11,7 @@
 #include "graph/debug/ge_util.h"
 
 #include "mmpa/mmpa_api.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "common/ge_common/string_util.h"
 #include "common/checker.h"
 #include "common/plugin/plugin_manager.h"
