@@ -614,4 +614,35 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_AbnormalMaxGraphParallelModelNum_fail
   options.clear();
   ge::GetThreadLocalContext().SetGraphOption(options);
 }
+
+TEST_F(UtestHybridModelAsyncExecutor, TestExecutor_Ok_TwoModelUseDifferentStream) {
+  auto graph = ShareGraph::SimpleFooGraph();
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == "Foo") {
+      MockLessImportantNodeKernel(node);
+    }
+  }
+
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+
+  domi::GetContext().is_online_model = true;
+
+  HybridModelAsyncExecutor executor(&hybrid_model);
+  executor.SetModelId(0);
+  EXPECT_EQ(executor.Init(), SUCCESS);
+
+  HybridModelAsyncExecutor executor_1(&hybrid_model);
+  executor_1.SetModelId(1);
+  EXPECT_EQ(executor_1.Init(), SUCCESS);
+  // 为model_0和model_1分别创建默认流
+  EXPECT_TRUE(HybridModelAsyncExecutor::default_stream_by_dev_.count(std::make_pair(0, 0)) > 0);
+  EXPECT_TRUE(HybridModelAsyncExecutor::default_stream_by_dev_.count(std::make_pair(0, 1)) > 0);
+
+  domi::GetContext().is_online_model = false;
+}
 }  // namespace ge
