@@ -129,7 +129,6 @@ set(cpu_engine_src_files
 )
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
-    # 蓝区编译
     set(cpu_engine_includes
         ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/
@@ -142,7 +141,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         ${METADEF_DIR}/inc
     )
 else ()
-    # 黄区编译
     set(cpu_engine_includes
         ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
         ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/
@@ -334,7 +332,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         mmpa
     )
 else ()
-    # 黄区编译
     target_link_libraries(cpu_engine_utest PRIVATE
         intf_pub
         msprof_headers

@@ -425,7 +425,7 @@ def add_bios_header(item_size_set, sign_file_dir, bios_tool_path, sign_tool_path
             if conf_item.position != "":
                 cmd = cmd + " -position %s" % (conf_item.position)
         elif add_sign == "true" and conf_item.type != "":
-            # 原代码支持/分割多种签名方式，实际只能一种，暂时保持不变，后续统一黄区代码时再优化
+            # 原代码支持/分割多种签名方式，实际只能一种，暂时保持不变，后续统一开发环境代码时再优化
             for sign in conf_item.type.split('/'):
                 cmd = cmd + " -raw_img %s -out_img %s -version %s -nvcnt %s -tag %s %s" \
                       % (input_file, input_file, conf_item.version, conf_item.nvcnt, conf_item.tag, add_cmd)

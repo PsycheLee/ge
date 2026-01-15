@@ -15,13 +15,14 @@ include(ExternalProject)
 
 find_path(ZLIB_INCLUDE
     NAMES zlib.h
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+    PATH_SUFFIXES include
+    PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
+    NO_DEFAULT_PATH)
 find_library(ZLIB_LIBRARY
     NAMES libz.a
     PATH_SUFFIXES lib lib64
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+    PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
+    NO_DEFAULT_PATH)
 
 if(ZLIB_INCLUDE AND ZLIB_LIBRARY)
     set(zlib_FOUND TRUE)
@@ -30,9 +31,12 @@ else()
 endif()
 
 if(zlib_FOUND AND NOT FORCE_REBUILD_CANN_3RD)
-    message(STATUS "[zlib] zlib found.")
+    message(STATUS "[zlib] zlib inc found in ${ZLIB_INCLUDE}, zlib lib found in ${ZLIB_LIBRARY}.")
 else()
     message(STATUS "[zlib] zlib_FOUND:${zlib_FOUND}, FORCE_REBUILD_CANN_3RD:${FORCE_REBUILD_CANN_3RD}")
+    if(zlib_FOUND)
+        message(STATUS "[zlib] zlib inc found in ${ZLIB_INCLUDE}, zlib lib found in ${ZLIB_LIBRARY}.")
+    endif()
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/zlib/zlib-1.2.13.tar.xz")
     set(REQ_URL_BACK "${CMAKE_THIRD_PARTY_LIB_DIR}/zlib/zlib-1.2.13.tar.gz")
     if(EXISTS ${REQ_URL})
