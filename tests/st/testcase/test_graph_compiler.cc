@@ -1140,6 +1140,12 @@ class RuntimeMock910B1 : public RuntimeStub {
     (void)strcpy_s(version, maxLen, "Ascend910B1");
     return RT_ERROR_NONE;
   }
+  rtError_t rtGetSocSpec(const char* label, const char* key, char* val, const uint32_t maxLen) {
+    (void)label;
+    (void)key;
+    (void)strcpy_s(val, maxLen, "2201");
+    return RT_ERROR_NONE;
+  }
 };
 
 void SetTensorSize(const GeShape &shape,
