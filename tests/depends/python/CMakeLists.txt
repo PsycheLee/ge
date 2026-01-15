@@ -25,8 +25,8 @@ target_include_directories(llm_wrapper PRIVATE
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
+        ${AIR_CODE_DIR}/dflow/llm_datadist/v1
+        ${AIR_CODE_DIR}/dflow/llm_datadist/v1/common
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${AIR_CODE_DIR}/api/session
