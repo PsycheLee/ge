@@ -219,13 +219,13 @@ void MultiGroupDoScheduler(ascir::FusedScheduledResult &fused_schedule_result, s
 }
 
 /**
- *         Output0     
- *           |   
- *        AscBc2 
- *        /    \ 
+ *         Output0
+ *           |
+ *        AscBc2
+ *        /    \
  *     data1  AscBc1
- *              |   
- *            data0  
+ *              |
+ *            data0
  */
 void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &fused_schedule_result) {
   ge::AscGraph impl_graph1("AscBc1");
@@ -371,6 +371,39 @@ TEST_F(ScheduleMultiGoupTest, ScheduleMultiGoupCodegen) {
   }
   catch (...) {
    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}
+
+TEST_F(ScheduleMultiGoupTest, ScheduleMultiGoupCodegen_EnableGroupParallel) {
+  bool gen_success = true;
+  ge::AscGraph graph("schedule_multi_group");
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString("schedule_multi_group");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
+)";
+  std::vector<ge::AscGraph> impl_graphs;
+
+  ConstructMultiGroupGraph(graph, fused_schedule_result);
+  auto &schedule_result = fused_schedule_result.node_idx_to_scheduled_results.front().front();
+  schedule_result.enable_group_parallel = true;
+  schedule_result.schedule_groups.emplace_back(schedule_result.schedule_groups[0]);
+  schedule_result.schedule_groups.emplace_back(schedule_result.schedule_groups[0]);
+  schedule_result.schedule_groups.emplace_back(schedule_result.schedule_groups[0]);
+  schedule_result.schedule_groups.emplace_back(schedule_result.schedule_groups[0]);
+
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
+
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(fused_schedule_result, result),0);
+  }
+  catch (...) {
+    gen_success = false;
   }
 
   EXPECT_EQ(gen_success, true);

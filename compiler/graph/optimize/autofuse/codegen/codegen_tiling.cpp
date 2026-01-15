@@ -1110,14 +1110,35 @@ extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_s
   return find_cv_tiling_func;
 }
 
+std::string TilingLib::GenTilingDataBlockDimAndWss() const {
+  std::string get_block_dim_and_wss = R"(
+extern "C" int GenTilingDataValueBlockDimAndWss(char* config_file, uint32_t aiv_num, uint32_t ub_size, uint32_t* workspace_size, uint32_t* block_dim) {
+    ResLimit limit;
+    limit.aiv_num = aiv_num;
+    limit.ub_size = ub_size - 256;
+    auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, workspace_size, block_dim, &limit);
+    if (ret == -1) {
+        OP_LOGI(OP_NAME, "get_block_dim_and_wss return -1");
+        return -1;
+    } else {
+        return 0;
+    }
+}
+)";
+  return get_block_dim_and_wss;
+}
+
 std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
                                                                const std::map<std::string, std::string> &shape_info,
                                                                const std::string &pgo_dir,
                                                                const std::string &core_num) const {
   std::map<std::string, std::string> tiling_file_name_to_content;
   ascir::FusedScheduledResult elemwise_schedule_result = fused_schedule_result;
-
-  GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionResult(elemwise_schedule_result));
+  if (ascgen_utils::IsCubeUBFusedScheduled(elemwise_schedule_result)) {
+    GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionResult(elemwise_schedule_result));
+  } else if (ascgen_utils::IsCubeCommonFusedScheduled(elemwise_schedule_result)) {
+    GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionCommonResult(elemwise_schedule_result));
+  }
   tiling_file_name_to_content = GetTilingHeaders(elemwise_schedule_result, false, true);
 
   for (const auto &iter : tiling_file_name_to_content) {
@@ -1136,23 +1157,26 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   if (is_static) {
     ss << GenCVTilingFunc();
     // 还得增加判断是ub复用模板
-    std::stringstream get_cv_ub_stage_size_name;
-    get_cv_ub_stage_size_name << std::endl;
-    get_cv_ub_stage_size_name << "extern \"C\" const char* GetCVUBFusionStageSizeName() {" << std::endl;
-    if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
-        (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
-        (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U) &&
-        (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size() == 1U)) {
-      auto graph = elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
-      for (auto axis : graph.GetAllAxis()) {
-        if (axis->type == ascir::Axis::Type::kAxisTypeTileInner) {
-          get_cv_ub_stage_size_name << "  return \"" << axis->name << "_size\";" <<std::endl;
-          GELOGD("gen GetCVUBFusionStageSizeName axis name:%s", axis->name.c_str());
+    if (ascgen_utils::IsCubeUBFusedScheduled(elemwise_schedule_result)) {
+      std::stringstream get_cv_ub_stage_size_name;
+      get_cv_ub_stage_size_name << std::endl;
+      get_cv_ub_stage_size_name << "extern \"C\" const char* GetCVUBFusionStageSizeName() {" << std::endl;
+      if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size() == 1U)) {
+        auto graph = elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+        for (auto axis : graph.GetAllAxis()) {
+          if (axis->type == ascir::Axis::Type::kAxisTypeTileInner) {
+            get_cv_ub_stage_size_name << "  return \"" << axis->name << "_size\";" << std::endl;
+            GELOGD("gen GetCVUBFusionStageSizeName axis name:%s", axis->name.c_str());
+          }
         }
       }
+      get_cv_ub_stage_size_name << "}" << std::endl;
+      ss << get_cv_ub_stage_size_name.str();
     }
-    get_cv_ub_stage_size_name << "}" << std::endl;
-    ss << get_cv_ub_stage_size_name.str();
+    ss << GenTilingDataBlockDimAndWss();
   }
 
   ss << kTilingHeadCceKtTestGuard << std::endl;
@@ -2119,7 +2143,7 @@ static std::string GenWorkspaceNodeCheckCode(const ascir::FusedScheduledResult &
   ss << "schedule_result_has_workspace_node.count(tiling_data->graph0_tiling_key) > 0) {" << std::endl;
   ss << "    context->SetScheduleMode(1);" << std::endl;
   ss << "  }" << std::endl;
-  
+
   return ss.str();
 }
 
@@ -2149,9 +2173,10 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   ss << shape_dim_param.str();
   ss << "tiling_data, &workspace_size, &block_dim, &limit);" << std::endl;
   ss << "  context->SetBlockDim(block_dim);" << std::endl;
-  // CV融合的没有额外的workspace空间
+
   if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result) &&
-      !ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
+      !ascgen_utils::IsJustCubeFixpip(fused_schedule_result) &&
+      !ascgen_utils::IsCubeCommonFusedScheduled(fused_schedule_result)) {
     ss << "  *context->GetWorkspaceSizes(1) = 16 * 1024 * 1024;" << std::endl;
   } else {
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;

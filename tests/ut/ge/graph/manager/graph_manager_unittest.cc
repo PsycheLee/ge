@@ -1980,6 +1980,18 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync3) {
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync4) {
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  GraphId graph_id = 1;
+  const std::vector<gert::Tensor> inputs;
+  std::vector<gert::Tensor> outputs;
+  rtStream_t stream = nullptr;
+  EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs),
+            GE_GRAPH_GRAPH_NOT_EXIST);
+}
+
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync_without_executor) {
   GraphManager graph_manager;
   graph_manager.executor_ = nullptr;

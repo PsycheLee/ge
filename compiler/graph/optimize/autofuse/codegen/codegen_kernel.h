@@ -563,7 +563,9 @@ class Kernel {
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenCubeTilingFuncCall(bool is_batch) const;
-  std::string GenCubeTilingSingleFuncCall(bool is_batch, bool is_cv_fuse) const;
+  std::string GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse) const;
+  ge::Status GenCubeCommonTiling(std::stringstream &ss, const bool is_batch) const;
+  std::string GenCubeCommonTilingSingleFuncCall(const bool is_batch) const;
   static std::string KernelFuncDeclare(const std::string &graph_name,
                                        const ascir::FusedScheduledResult &fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);
@@ -600,9 +602,8 @@ class Kernel {
                                       const std::vector<Variable> &kernel_args,
                                       const std::vector<std::string> &func_names);
   static std::string PackingFuncDeclare(const std::string &func_name, const std::vector<Variable> &kernel_args);
-  static void AppendFuncCall(std::stringstream &ss,
-                             std::vector<std::vector<std::string>>::const_iterator begin,
-                             std::vector<std::vector<std::string>>::const_iterator end);
+  static void AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::string>>::const_iterator begin,
+                             std::vector<std::vector<std::string>>::const_iterator end, bool need_sync_all = true);
   static void AppendFuncCall(std::stringstream &ss,std::vector<std::vector<TilingFuncCall>> &per_group_func_calls,
                              std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key, bool is_cube = false);
   static std::vector<Variable> PackingFuncArgs(const std::string &tiling_data_type,
@@ -643,8 +644,29 @@ class Kernel {
                                                  const CodegenConfig& config, std::stringstream &ss,
                                                  std::stringstream &ss1, bool use_list_tensor);
   static int64_t GetMaxGroupPerCompileUnit(bool enable_parallel_compile);
+  static Status GenCubeCommonFuncOfCVFusion(const ascir::FusedScheduledResult &fused_schedule_result,
+                                            const size_t graph_id, const size_t common_index,
+                                            const CodegenConfig &config, std::stringstream &ss, std::stringstream &ss1,
+                                            const bool use_list_tensor,
+                                            std::unordered_set<const std::string *> &kernel_file_ptr);
+  static Status GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                  const size_t graph_id, const size_t common_index,
+                                                  const size_t group_index, const CodegenConfig &config,
+                                                  std::stringstream &ss, std::stringstream &res_ss,
+                                                  const bool use_list_tensor,
+                                                  std::unordered_set<const std::string *> &kernel_file_ptr);
 
  private:
+  static Status GenCubeCommonFuncForAIV(const ascir::FusedScheduledResult &fused_schedule_result, size_t graph_id,
+                                        const size_t common_index, const size_t group_index,
+                                        const CodegenConfig &config, std::stringstream &ss, std::stringstream &vec_ss,
+                                        const bool use_list_tensor,
+                                        std::unordered_set<const std::string *> &kernel_file_ptr);
+  static Status GenCubeCommonFuncForAIC(const ascir::FusedScheduledResult &fused_schedule_result, size_t graph_id,
+                                        const size_t common_index, const size_t group_index,
+                                        const CodegenConfig &config, std::stringstream &ss, std::stringstream &cube_ss,
+                                        const bool use_list_tensor,
+                                        std::unordered_set<const std::string *> &kernel_file_ptr);
   std::map<std::string, size_t> input_name_to_index_;
   std::map<std::string, size_t> output_name_to_index_;
   bool use_list_tensor_ = false;

@@ -598,7 +598,8 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
   configure_option::INPUT_BATCH_CPY,
   OPTION_ALLOW_MULTI_GRAPH_PARALLEL_COMPILE,
-  OPTIMIZATION_SWITCH
+  OPTIMIZATION_SWITCH,
+  OUTPUT_DATATYPE
 };
 
 const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
@@ -784,7 +785,8 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   OPTION_EXEC_HOST_INPUT_INDEXES,
   "ge.inputHintShape",
   configure_option::INPUT_BATCH_CPY,
-  OPTIMIZATION_SWITCH
+  OPTIMIZATION_SWITCH,
+  OUTPUT_DATATYPE
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,

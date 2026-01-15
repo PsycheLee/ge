@@ -168,22 +168,6 @@ public:
    */
   std::vector<Expr> GetNodeInnerestDimSizes() const;
   /**
-   * @brief 获取轴信息属性
-   */
-  std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> GetAxisMap() const;
-  /**
-   * @brief 获取不定轴信息属性
-   */
-  std::map<uint32_t, std::vector<std::vector<int64_t>>> GetAxisContinousMap() const;  
-  /**
-   * @brief 获取graph可选参数属性
-   */
-  const std::map<uint32_t, Optional> &GetOptionalAtts() const;
-  /**
-   * @brief 获取input参数属性
-   */
-  const std::map<uint32_t, InputTensor> &GetInputAtts() const;
-  /**
    * @brief 获取tensor表达式
    */
   const ExprExprMap &GetContainerMap() const;

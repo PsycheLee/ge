@@ -47,6 +47,7 @@
 #include "runtime_stub.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "ge_runtime_stub/include/common/env_path.h"
 
 using namespace std;
 
@@ -694,6 +695,10 @@ class UtestDavinciModel : public testing::Test {
     g_runtime_stub_mock.clear();
     RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
     RTS_STUB_SETUP();
+    const ::testing::TestInfo *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
+    test_case_name =  test_info->test_case_name();
+    test_work_dir = EnvPath().GetOrCreateCaseTmpPath(test_case_name);
+
   }
 
   void TearDown() {
@@ -703,7 +708,11 @@ class UtestDavinciModel : public testing::Test {
     ProfilingTestUtil::Instance().Clear();
     RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
     RTS_STUB_TEARDOWN();
+    EnvPath().RemoveRfCaseTmpPath(test_case_name);
   }
+protected:
+  std::string test_case_name;
+  std::string test_work_dir;
 };
 
 TEST_F(UtestDavinciModel, davinci_init_with_sub_memory_info) {
@@ -3656,9 +3665,8 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   model.Assign(ge_model);
   dlog_setlevel(0, 0, 0);
   std::string soc_version = "Ascend910B1";
-  std::string short_soc_version = "ascend910B";
-  std::string lib_path = "runtime/lib64";
-  std::string lib_path_cann = "cann-8.5.0/lib64";
+  std::string lib_path = PathUtils::Join({test_work_dir, "runtime/lib64"});
+  std::string lib_path_cann = PathUtils::Join({test_work_dir, "cann-8.5.0/lib64"});
   std::string lib_path_null = "";
   std::string lib_path_error = "runtime/lib64/UpdateModelParam";
   // set extend size static memory option
@@ -3679,7 +3687,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   setenv("LD_LIBRARY_PATH", path_error, 1);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
   setenv("LD_LIBRARY_PATH", path_cann, 1);
-  std::string save_path_cann = lib_path_cann + "/UpdateModelParam_ascend910B.o";
+  std::string save_path_cann = lib_path_cann + "/UpdateModelParam_dav_2201.o";
     DEF_GRAPH(g2) {
       CHAIN(NODE("cons2", "Const")->NODE("add2", "Add")->NODE("NetOutput", "NetOutput"));
     };
@@ -3696,7 +3704,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   TBEHandleStore::GetInstance().bin_key_to_handle_.clear();
 
   setenv("LD_LIBRARY_PATH", path, 1);
-  std::string save_path = lib_path + "/UpdateModelParam_ascend910B.o";
+  std::string save_path = lib_path + "/UpdateModelParam_dav_2201.o";
   DEF_GRAPH(g1) {
       CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
     };
@@ -3768,8 +3776,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
   model.Assign(ge_model);
   dlog_setlevel(0, 0, 0);
   std::string soc_version = "Ascend910B1";
-  std::string short_soc_version = "ascend910B";
-  std::string lib_path = "runtime/lib64";
+  std::string lib_path = PathUtils::Join({test_work_dir, "runtime/lib64"});
   // set extend size static memory option
   std::map<std::string, std::string> graph_options;
   graph_options.emplace(make_pair(ge::SOC_VERSION, soc_version));
@@ -3777,7 +3784,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
   char *path = (char *)lib_path.c_str();
   GetThreadLocalContext().SetGraphOption(graph_options);
   setenv("LD_LIBRARY_PATH", path, 1);
-  std::string save_path = lib_path + "/UpdateModelParam_ascend910B.o";
+  std::string save_path = lib_path + "/UpdateModelParam_dav_2201.o";
   DEF_GRAPH(g1) {
       CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
     };

@@ -477,8 +477,6 @@ class GraphManager {
   std::map<GraphId, CompilerStages> compiler_stages_;
   Executor *executor_{nullptr};
 
-  std::mutex run_mutex_;
-
   mutable std::mutex member_mutex_;
   std::mutex unload_model_mutex_;
   // avoid repeatively add same graph (owns same graph id)

@@ -61,6 +61,34 @@ constexpr static AscendC::MicroAPI::CastTrait cast_trait_int64_2_float = {
   AscendC::RoundMode::CAST_RINT,
 };
 
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_bf16_2_float = {
+  AscendC::MicroAPI::RegLayout::ZERO,
+  AscendC::MicroAPI::SatMode::UNKNOWN,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::UNKNOWN,
+};
+
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_float_2_bf16 = {
+  AscendC::MicroAPI::RegLayout::ZERO,
+  AscendC::MicroAPI::SatMode::NO_SAT,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::CAST_RINT,
+};
+
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_half_2_int8 = {
+  AscendC::MicroAPI::RegLayout::ZERO,
+  AscendC::MicroAPI::SatMode::NO_SAT,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::CAST_TRUNC,
+};
+
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_int16_2_uint8 = {
+  AscendC::MicroAPI::RegLayout::ZERO,
+  AscendC::MicroAPI::SatMode::NO_SAT,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::UNKNOWN,
+};
+
 static constexpr MicroAPI::DivSpecificMode high_precision_div_mode = {MicroAPI::MaskMergeMode::ZEROING, true};
 
 }

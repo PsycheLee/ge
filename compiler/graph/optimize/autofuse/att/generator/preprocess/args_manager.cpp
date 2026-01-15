@@ -373,7 +373,7 @@ void ArgsManager::SetOrigExprs() {
     tenary_op_[pair.first] = pair.second.DeepCopy();
   }
   for (const auto &var_info : vars_infos_) {
-    if (var_info.second.is_input_var == false) {
+    if (!var_info.second.is_input_var) {
       ori_var_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
       ori_var_max_values_[var_info.first] = GetMaxValue(var_info.first);
       ori_var_align_values_[var_info.first] = var_info.second.align;
@@ -640,14 +640,6 @@ uint32_t ArgsManager::GetTilingCaseId() const {
   return tiling_case_id;
 }
 
-const std::map<uint32_t, Optional> &ArgsManager::GetOptionalAtts() const {
-  return model_info_.graph_input_infos.optional_atts;
-}
-
-const std::map<uint32_t, InputTensor> &ArgsManager::GetInputAtts() const {
-  return model_info_.graph_input_infos.input_atts;
-}
-
 const ExprExprMap &ArgsManager::GetContainerMap() const {
   return model_info_.variable_expr_map;
 }
@@ -677,34 +669,6 @@ Expr ArgsManager::GetHeadCost() const {
   }
   GELOGW("CoreNum is not found, HeadCost is zero.");
   return CreateExpr(0);
-}
-
-std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ArgsManager::GetAxisMap() const {
-  std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> ret;
-  for (const auto &arg_axis : model_info_.arg_list) {
-    std::map<uint32_t, std::vector<int64_t>> valid_axis_map;
-    for (const auto &pair : arg_axis->axis_continuous_map) {
-      if (pair.second.size() == 1 && pair.second[0] == INT64_MAX) {
-        continue;
-      }
-      valid_axis_map[pair.first] = pair.second;
-    }
-    ret[Str(arg_axis->size->symbol_expr)] = valid_axis_map;
-  }
-  return ret;
-}
-
-std::map<uint32_t, std::vector<std::vector<int64_t>>> ArgsManager::GetAxisContinousMap() const {
-  std::map<uint32_t, std::vector<std::vector<int64_t>>> ret;
-  for (const auto &arg_axis : model_info_.arg_list) {
-    for (const auto &pair : arg_axis->axis_continuous_map) {
-      if (pair.second[0] == INT64_MAX) {
-        continue;
-      }
-      ret[pair.first].emplace_back(pair.second);
-    }
-  }
-  return ret;
 }
 
 ExprUintMap ArgsManager::GetAxesPriority() const {

@@ -409,6 +409,13 @@ rtError_t RuntimeStub::rtMbufFree(rtMbufPtr_t mbuf) {
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStub::rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen) {
+  if ((strcmp(label, "version") == 0) && (strcmp(key, "NpuArch") == 0)) {
+    (void)strcpy_s(value, maxLen, "2201");
+  }
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStub::rtGetSocVersion(char *version, const uint32_t maxLen) {
   (void)strcpy_s(version, maxLen, "Ascend910");
   return RT_ERROR_NONE;
@@ -1378,6 +1385,13 @@ rtError_t rtSetSocVersion(const char *version)
 rtError_t rtGetSocVersion(char *version, const uint32_t maxLen)
 {
   return ge::RuntimeStub::GetInstance()->rtGetSocVersion(version, maxLen);
+}
+
+rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen) {
+  if ((strcmp(label, "version") == 0) && (strcmp(key, "NpuArch") == 0)) {
+    (void)strcpy_s(value, maxLen, "2201");
+  }
+  return ge::RuntimeStub::GetInstance()->rtGetSocSpec(label, key, value, maxLen);
 }
 
 rtError_t rtGetAiCoreCount(uint32_t *aiCoreCnt)

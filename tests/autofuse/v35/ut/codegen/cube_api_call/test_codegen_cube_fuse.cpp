@@ -1,11 +1,11 @@
 /* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-* This file is a part of the CANN Open Software.
-* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-* Please refer to the License for details. You may not use this file except in compliance with the License.
-* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-* See LICENSE in the root of the software repository for the full text of the License.
-* ===================================================================================================================*/
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
 
 #include "gtest/gtest.h"
 #include "node_utils_ex.h"
@@ -213,7 +213,7 @@ static void CreateMatmulElewiseBrcGraph(ge::AscGraph &graph) {
   *store_op.y.axis = {z0.id, z1.id};
   store_op.y.dtype = ge::DT_FLOAT;
   *store_op.y.repeats = {s0, s1};
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
 
   ge::ascir_op::Output output_op("output");
   output_op.x = store_op.y;
@@ -373,7 +373,7 @@ static void CreateMatmulCompareScalarGraph(ge::AscGraph &graph) {
   store_op.y.dtype = ge::DT_FLOAT;
   *store_op.y.axis = {z0.id, z1.id};
   *store_op.y.repeats = {s0, s1};
-  *store_op.y.strides = {s1 ,ge::ops::One};
+  *store_op.y.strides = {s1, ge::ops::One};
 
   ge::ascir_op::Output output_op("output");
   output_op.x = store_op.y;
@@ -418,7 +418,7 @@ static ge::ComputeGraphPtr LoadMatmulCompareScalarFusedGraph() {
 }
 
 class CubeFuseTest : public ::testing::Test {
-protected:
+ protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     ge::PlatformContext::GetInstance().Reset();
@@ -433,7 +433,7 @@ protected:
 
 /* cube CodeGen UT测试用例 */
 TEST_F(CubeFuseTest, CubeElewiseBrcTest) {
-  bool gen_success= true;
+  bool gen_success = true;
   const std::map<std::string, std::string> shape_info;
   auto graph = LoadMatmulElewiseBrcFusedGraph();
 
@@ -445,8 +445,18 @@ TEST_F(CubeFuseTest, CubeElewiseBrcTest) {
     ::ascir::FusedScheduledResult fused_schedule_result;
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
-    codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result),0);
+    codegen::CodegenResult ub_result;
+    codegen::CodegenResult common_result;
+    ::ascir::FusedScheduledResult ub_schedule_result = fused_schedule_result;
+    ::ascir::FusedScheduledResult common_schedule_result = fused_schedule_result;
+    if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result)) {
+      // 过滤CVFusion的UBResult ub模板结果
+      ascgen_utils::FilterCVFusionUBResult(ub_schedule_result);
+      // 过滤CVFusion的CommonResult 兜底模板结果
+      ascgen_utils::FilterCVFusionCommonResult(common_schedule_result);
+    }
+    EXPECT_EQ(codegen.Generate(shape_info, ub_schedule_result, ub_result), 0);
+    EXPECT_EQ(codegen.Generate(shape_info, common_schedule_result, common_result), 0);
   } catch (...) {
     gen_success = false;
   }
@@ -455,7 +465,7 @@ TEST_F(CubeFuseTest, CubeElewiseBrcTest) {
 }
 
 TEST_F(CubeFuseTest, CubeCompareScalarTest) {
-  bool gen_success= true;
+  bool gen_success = true;
   const std::map<std::string, std::string> shape_info;
   auto graph = LoadMatmulCompareScalarFusedGraph();
 
@@ -467,12 +477,22 @@ TEST_F(CubeFuseTest, CubeCompareScalarTest) {
     ::ascir::FusedScheduledResult fused_schedule_result;
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
-    codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result),0);
+    codegen::CodegenResult ub_result;
+    codegen::CodegenResult common_result;
+    ::ascir::FusedScheduledResult ub_schedule_result = fused_schedule_result;
+    ::ascir::FusedScheduledResult common_schedule_result = fused_schedule_result;
+    if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result)) {
+      // 过滤CVFusion的UBResult ub模板结果
+      ascgen_utils::FilterCVFusionUBResult(ub_schedule_result);
+      // 过滤CVFusion的CommonResult 兜底模板结果
+      ascgen_utils::FilterCVFusionCommonResult(common_schedule_result);
+    }
+    EXPECT_EQ(codegen.Generate(shape_info, ub_schedule_result, ub_result), 0);
+    EXPECT_EQ(codegen.Generate(shape_info, common_schedule_result, common_result), 0);
   } catch (...) {
     gen_success = false;
   }
 
   EXPECT_EQ(gen_success, true);
 }
-} // namespace ge
+}  // namespace ge

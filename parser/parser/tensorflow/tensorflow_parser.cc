@@ -2560,10 +2560,6 @@ Status TensorFlowModelParser::LoadCustomOpsLibrary(const std::string &so_path) {
     return FAILED;
   }
   RegisteredTfaOps();
-  if (dlclose(handle) != 0) {
-    const char *dlerr = dlerror();
-    GELOGW("dlclose failed: %s", (dlerr ? dlerr : "unknown"));
-  }
   return SUCCESS;
 }
 

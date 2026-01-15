@@ -96,7 +96,6 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
   arg_info->is_node_innerest_dim = sub_axis->is_node_innerest_dim;
   arg_info->bind_multicore = sub_axis->is_bind_multi_core;
   arg_info->is_last = sub_axis->is_last;
-  arg_info->axis_continuous_map = sub_axis->axis_continuous_map;
   arg_info->is_concat_outer_dim = sub_axis->is_concat_vec_axis && !sub_axis->is_node_innerest_dim;
   arg_info->is_concat_inner_dim = sub_axis->is_concat_vec_axis && sub_axis->is_node_innerest_dim;
 
@@ -304,7 +303,6 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   if (!model_info.enable_group_parallel) {
     UpdateNeedUBMCTradeoff(model_info);
   }
-  model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return ge::SUCCESS;
 }
 
