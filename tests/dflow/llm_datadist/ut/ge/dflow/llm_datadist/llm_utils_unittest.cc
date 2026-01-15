@@ -1,12 +1,11 @@
-/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
- * CANN Open Software License Agreement Version 2.0 (the "License").
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- */
+ * ===================================================================================================================*/
 
 #include <memory>
 #include <vector>
@@ -51,7 +50,7 @@ class LLMUtilsTest : public ::testing::Test {
       }
     }
     char_t deploy_cluster_path[4096]{};
-    (void)realpath("../tests/ge/ut/ge/runtime/llm_datadist/json_file/deploy_cluster_info.json", deploy_cluster_path);
+    (void)realpath("../tests/dflow/llm_datadist/ut/ge/dflow/llm_datadist/json_file/deploy_cluster_info.json", deploy_cluster_path);
     std::map<ge::AscendString, ge::AscendString> options = {
         {"ge.exec.deviceId", "0"},
         {"ge.socVersion", "TestSocType1"},
@@ -93,7 +92,17 @@ TEST_F(LLMUtilsTest, TestFileSaver) {
   ret = llm::LLMFileSaver::SaveToFile(err_file_path, buf.c_str(), MMPA_MAX_PATH + 1);
   EXPECT_NE(ret, ge::SUCCESS);
 
+  const std::string err_file_path2 = "/testFileSaver\testFileSaver@^#*/testFileSaver";
+  ret = TestLLMFileSaver::OpenFile(fd, err_file_path2);
+  EXPECT_NE(ret, ge::SUCCESS);
+
   ret = TestLLMFileSaver::WriteData(buf.c_str(), MMPA_MAX_PATH + 1, fd);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  ret = llm::LLMFileSaver::SaveToFile(err_file_path2, buf.c_str(), 0);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  ret = llm::LLMFileSaver::SaveToFile(err_file_path2, buf.c_str(), MMPA_MAX_PATH + 1);
   EXPECT_NE(ret, ge::SUCCESS);
 }
 
