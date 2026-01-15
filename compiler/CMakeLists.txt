@@ -411,6 +411,10 @@ target_compile_options(ge_compiler PRIVATE
     -fvisibility=default
 )
 
+target_include_directories(ge_compiler  PRIVATE
+    ${AIR_CODE_DIR}/inc/graph_metadef
+)
+
 target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
@@ -423,7 +427,6 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
-    ${AIR_CODE_DIR}/inc/graph_metadef
     ${METADEF_DIR}/base/registry
     ${METADEF_DIR}/register
     ${METADEF_DIR}/pkg_inc
