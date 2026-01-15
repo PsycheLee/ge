@@ -10,6 +10,8 @@ add_library(test_regbase_ascendc OBJECT
     ./test_min.cpp
     ./test_where.cpp
     ./test_reduce_init.cpp
+    ./test_add.cpp
+    ./test_bitwise_and.cpp
     )
 target_link_libraries(test_regbase_ascendc
     ascendc_api_regbase_extend
