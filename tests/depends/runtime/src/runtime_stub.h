@@ -399,6 +399,9 @@ extern "C" {
 #endif
 void rtStubTearDown();
 
+// Control rtMemQueueQuery return value for testing
+void SetMemQueueEntityType(uint32_t type);
+
 #define RTS_STUB_SETUP()    \
 do {                        \
   rtStubTearDown();         \

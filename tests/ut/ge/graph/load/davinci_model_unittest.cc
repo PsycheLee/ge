@@ -2778,6 +2778,37 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlOutputWithDummyQ) {
   rtStreamDestroy(active_stream);
 }
 
+TEST_F(UtestDavinciModel, LoadWithQueue_HWQ_ReportStatus_succ) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.is_hw_q_ = true;
+  QueueAttrs inputQueue1 = {0, 0, 0, 0U};
+  QueueAttrs outputQueue1 = {1, 0, 0, 0U};
+  model.input_queue_attrs_.emplace_back(inputQueue1);
+  model.output_queue_attrs_.emplace_back(outputQueue1);
+  rtStream_t active_stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  rtStreamCreate(&active_stream, 0);
+  model.active_stream_list_ = {active_stream};
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
+  model.need_report_status_ = true;
+  ZeroCopyOffset zero_copy_offset;
+  std::map<uintptr_t, std::vector<uintptr_t>> virtual_addr_out_data;
+  virtual_addr_out_data[0x1111].emplace_back(0x1111111);
+  zero_copy_offset.outside_addrs_.emplace_back(virtual_addr_out_data);
+  model.input_data_info_[0] = zero_copy_offset;
+  model.output_data_info_[0] = zero_copy_offset;
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
+  EXPECT_EQ(model.LoadWithHardwareQueue(), SUCCESS);
+  rtStreamDestroy(active_stream);
+}
+
 TEST_F(UtestDavinciModel, CpuModelDequeue_WithInputAlignAttrs) {
   DavinciModel model(0, nullptr);
   model.ge_model_ = MakeShared<GeModel>();
