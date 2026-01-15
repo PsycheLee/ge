@@ -1096,6 +1096,15 @@ class DavinciModel {
   Status ProcessFileConstantNode(const NodePtr &node, const ModelParam &param, bool &var_resource_inited,
                                  bool &is_weight_combined, std::string &combined_weight_file,
                                  std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size);
+  Status AllocateCombinedWeightMemory(const std::string &combined_weight_file,
+                                      const void *&real_dev_addr,
+                                      int64_t &file_size,
+                                      bool &is_user_mem);
+  Status MapNodeAddressesToCombinedWeight(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
+                                         const void *base_addr,
+                                         int64_t file_size,
+                                         const std::string &file_path);
+
   Status HandleCombinedWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
                                const std::string &combined_weight_file);
   Status HandleIndividualWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size);
@@ -1431,8 +1440,9 @@ class DavinciModel {
   // user set FileConstant device memory, key is file name
   std::map<std::string, FileConstantMem> file_constant_user_device_mems_;
 
-  bool is_external_weight_combined_{false};
-  uintptr_t external_weight_combined_mem_addr_{0U};
+  // 使用智能指针管理外置权重的归一内存，通过自定义deleter实现自动释放
+  // 若用户提供了内存，则deleter为空操作；否则deleter调用MemManager::FreeMemory
+  std::unique_ptr<void, std::function<void(void*)>> external_weight_combined_mem_addr_;
 
   uint32_t version_{0U};
   GeModelPtr ge_model_;  // release after DavinciModel::Init
