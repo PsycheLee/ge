@@ -260,10 +260,32 @@ class ComputeGraph : public std::enable_shared_from_this<ComputeGraph>, public A
   void SetAllNodesInfo(const std::map<OperatorImplPtr, NodePtr> &nodes);
 
   void SetGraphOutNodesInfo(std::vector<std::pair<NodePtr, int32_t>> &out_nodes_info);
+
+  /**
+   * @brief 设置图的输出节点和输出节点索引，并且创建或更新NetOutput
+   * @param out_nodes_info 图的所有输出节点和节点的索引，容器为有序容器，顺序代表图的输出顺序
+   * @return graphStatus 成功返回GRAPH_SUCCESS，失败返回其他
+   */
+  graphStatus SetOutputsInfoAndUpsertNetOutput(const std::vector<std::pair<NodePtr, int32_t>> &out_nodes_info);
+
+  /**
+   * @brief 创建或更新NetOutput
+   * @return graphStatus 成功返回GRAPH_SUCCESS，失败返回其他
+   */
+  graphStatus CreateOrUpdateNetoutput();
   void AppendGraphOutNodesInfo(std::vector<std::pair<NodePtr, int32_t>> &out_nodes_info);
   const std::vector<std::pair<NodePtr, int32_t>> &GetGraphOutNodesInfo() const;
 
   void SetGraphTargetNodesInfo(const std::vector<NodePtr> &target_nodes_info);
+
+  bool GraphLintCheck() const;
+
+  /**
+   * @brief 设置图的结束节点，并且创建或更新NetOutput
+   * @param target_nodes_info 图的所有结束节点，容器为有序容器，顺序代表图的结束节点顺序
+   * @return graphStatus 成功返回GRAPH_SUCCESS，失败返回其他
+   */
+  graphStatus SetGraphTargetNodesInfoAndUpsertNetOutput(const std::vector<NodePtr> &target_nodes_info);
   const std::vector<NodePtr> &GetGraphTargetNodesInfo() const;
 
   void SetSessionID(const uint64_t session_id);

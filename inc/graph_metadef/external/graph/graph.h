@@ -68,6 +68,12 @@ class GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY Graph {
 
   Graph &SetTargets(const std::vector<Operator> &targets);
 
+  /**
+   * @brief 校验图上輸入或者输出节点是否合法，依赖先调用SetInputs和SetOutputs
+   * @return true表示合法，false表示非法
+   */
+  bool GraphLintCheck() const;
+
   bool IsValid() const;
   graphStatus SetValid();
 

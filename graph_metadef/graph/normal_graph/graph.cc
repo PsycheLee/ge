@@ -138,7 +138,7 @@ class GraphImpl {
     }
     compute_graph_->SetUserDefOutput(output_name_);
     compute_graph_->SetOutputSize(static_cast<uint32_t>(output_indexs.size()));
-    compute_graph_->SetGraphOutNodesInfo(output_nodes);
+    GE_ASSERT_SUCCESS(compute_graph_->SetOutputsInfoAndUpsertNetOutput(output_nodes));
     return GRAPH_SUCCESS;
   }
 
@@ -195,7 +195,7 @@ class GraphImpl {
       output_name_ = output_name_.substr(0U, output_name_.length() - 1U);
     }
     compute_graph_->SetOutputSize(static_cast<uint32_t>(outputs.size()));
-    compute_graph_->SetGraphOutNodesInfo(output_nodes);
+    GE_ASSERT_SUCCESS(compute_graph_->SetOutputsInfoAndUpsertNetOutput(output_nodes));
     GELOGI("********************SetOutputs Success***********************");
     GE_IF_BOOL_EXEC(!output_name_.empty(), GELOGI(" NetOutputs: (%s)", output_name_.c_str()));
 
@@ -208,7 +208,7 @@ class GraphImpl {
     for (const auto &item : outputs) {
       output_node_and_index.emplace_back(NodeAdapter::GNode2Node(item.first), item.second);
     }
-    compute_graph_->SetGraphOutNodesInfo(output_node_and_index);
+    GE_ASSERT_SUCCESS(compute_graph_->SetOutputsInfoAndUpsertNetOutput(output_node_and_index));
     return GRAPH_SUCCESS;
   }
 
@@ -230,10 +230,14 @@ class GraphImpl {
       }
       target_nodes.push_back(node);
     }
-    compute_graph_->SetGraphTargetNodesInfo(target_nodes);
+    GE_ASSERT_SUCCESS(compute_graph_->SetGraphTargetNodesInfoAndUpsertNetOutput(target_nodes));
     return GRAPH_SUCCESS;
   }
   bool IsValid() const { return (compute_graph_ != nullptr); }
+
+  bool GraphLintCheck() const {
+      return compute_graph_->GraphLintCheck();
+  }
 
   graphStatus AddOp(const ge::Operator &op) {
     AscendString name;
@@ -525,6 +529,11 @@ bool Graph::IsValid() const {
     return false;
   }
   return impl_->IsValid();
+}
+
+bool Graph::GraphLintCheck() const {
+  GE_ASSERT(IsValid(), "Graph is not valid, call SetValid() first.");
+  return impl_->GraphLintCheck();
 }
 
 void Graph::SetNeedIteration(bool need_iteration) {

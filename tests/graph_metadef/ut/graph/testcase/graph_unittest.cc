@@ -33,6 +33,7 @@
 #include "graph/ge_attr_value.h"
 #include "ge_ir.pb.h"
 #include "common/ge_common/ge_inner_error_codes.h"
+#include "framework/common/types.h"
 #include "graph/tensor.h"
 #include "graph/ascend_string.h"
 #include "graph/types.h"
@@ -65,6 +66,30 @@ std::string GetSpecificFilePath(const std::string &file_path, const string &suff
   }
   closedir(dir);
   return "";
+}
+
+ComputeGraphPtr BuildComputeGraphWithoutNetOutput() {
+  ut::GraphBuilder builder = ut::GraphBuilder("graph");
+  auto data1 = builder.AddNode("Data1", "Data", 0, 1);
+  auto transdata1 = builder.AddNode("Transdata1", "Transdata", 1, 1);
+  builder.AddDataEdge(data1, 0, transdata1, 0);
+
+  auto data2 = builder.AddNode("Data2", "Data", 0, 1);
+  auto transdata2 = builder.AddNode("Transdata2", "Transdata", 1, 1);
+  builder.AddDataEdge(data2, 0, transdata2, 0);
+  auto graph = builder.GetGraph();
+  return graph;
+}
+
+ComputeGraphPtr BuildGraphWithInputLinkOutput() {
+  ut::GraphBuilder builder = ut::GraphBuilder("graph");
+  auto data1 = builder.AddNode("Data1", "Data", 0, 1);
+  auto transdata1 = builder.AddNode("Transdata1", "Transdata", 1, 1);
+  builder.AddDataEdge(data1, 0, transdata1, 0);
+
+  auto data2 = builder.AddNode("Data2", "Data", 0, 1);
+  auto graph = builder.GetGraph();
+  return graph;
 }
 } // namespace
 class UtestGraph : public testing::Test {
@@ -583,6 +608,57 @@ TEST_F(UtestGraph, SetOutputs_ops) {
   // EXPECT_TRUE(graph.impl_->output_name_.empty()); // impl缺少头文件，找不到声明
 }
 
+TEST_F(UtestGraph, SetTargetsAndSetOutputs) {
+  auto compute_graph = BuildComputeGraphWithoutNetOutput();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto transdata1 = compute_graph->FindNode("Transdata1");
+  auto transdata2 = compute_graph->FindNode("Transdata2");
+  auto transdata1_op = OpDescUtils::CreateOperatorFromNode(transdata1);
+  auto transdata2_op = OpDescUtils::CreateOperatorFromNode(transdata2);
+
+  graph.SetTargets({transdata1_op}).SetOutputs({transdata2_op});
+  auto net_output = compute_graph->FindFirstNodeMatchType(NETOUTPUT);
+  ASSERT_NE(net_output, nullptr);
+  ASSERT_EQ(net_output->GetInDataNodes().size(), 1U);
+  ASSERT_EQ(net_output->GetInDataNodes().at(0)->GetName(), "Transdata2");
+  ASSERT_EQ(net_output->GetInControlNodes().size(), 1U);
+}
+
+TEST_F(UtestGraph, RemoveOutput_GraphLintCheckInvalid) {
+  auto compute_graph = BuildGraphWithInputLinkOutput();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto transdata1 = compute_graph->FindNode("Transdata1");
+  auto data1 = compute_graph->FindNode("Data1");
+  auto data2 = compute_graph->FindNode("Data2");
+  auto transdata1_op = OpDescUtils::CreateOperatorFromNode(transdata1);
+  auto data1_op = OpDescUtils::CreateOperatorFromNode(data1);
+  auto data2_op = OpDescUtils::CreateOperatorFromNode(data2);
+
+  auto data2_gnode = graph.FindNodeByName("Data2");
+
+  graph.SetOutputs({transdata1_op, data2_op});
+  graph.RemoveNode(*data2_gnode);
+
+  EXPECT_EQ(graph.GraphLintCheck(), false);
+}
+
+TEST_F(UtestGraph, RemoveInput_GraphLintCheckInvalid) {
+  Graph graph("test");
+  auto data1_op = Operator(DATA);
+  AscendString data1_name;
+  data1_op.GetName(data1_name);
+  auto data2_op = Operator(DATA);
+  auto transdata_op = Operator(TRANSDATA);
+  graph.SetInputs({data1_op, data2_op});
+  auto data1 = graph.FindNodeByName(data1_name);
+
+  auto transdata = graph.AddNodeByOp(transdata_op);
+  graph.SetOutputs({transdata_op});
+  graph.RemoveNode(*data1);
+
+  EXPECT_EQ(graph.GraphLintCheck(), false);
+}
+
 TEST_F(UtestGraph, SetOutputs_string) {
   using std::make_pair;
   ge::OpDescPtr add_op(new ge::OpDesc("add_0", "add"));
@@ -648,7 +724,7 @@ TEST_F(UtestGraph, SetOutputs_Index) {
     make_pair(op2, vec_index2),  make_pair(op3, vec_index3)};
   graph2.SetOutputs(outputs);
   graph.SetOutputs(outputs);
-  EXPECT_EQ(graph.GetAllNodes().size(), 1);
+  EXPECT_EQ(graph.GetAllNodes().size(), 2); // add + netoutput
 }
 
 TEST_F(UtestGraph, SetTargets) {
@@ -671,7 +747,7 @@ TEST_F(UtestGraph, SetTargets) {
 
   graph2.SetTargets(targets);
   graph.SetTargets(targets);
-  EXPECT_EQ(graph.GetAllNodes().size(), 1);
+  EXPECT_EQ(graph.GetAllNodes().size(), 2); // add + netoutput
 }
 
 TEST_F(UtestGraph, SetNeedIteration) {
