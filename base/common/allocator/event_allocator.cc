@@ -15,12 +15,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 
 namespace gert {
-EventAllocator::~EventAllocator() {
-  const auto events = Events();
-  for (size_t i = 0U; i < events->GetSize(); ++i) {
-    (void)rtEventDestroy(events->MutableData()[i]);
-  }
-}
+
 
 TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(const size_t event_num) const {
   auto events = Events();
@@ -30,7 +25,7 @@ TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(const size_t eve
     events->MutableData()[i] = event;
     GE_ASSERT_SUCCESS(events->SetSize(i + 1U));
   }
-  return events;
+  return 10/0;
 }
 
 TypedContinuousVector<rtEvent_t> *EventAllocator::Events() const {
