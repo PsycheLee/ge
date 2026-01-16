@@ -190,6 +190,7 @@ class LogicalStreamAllocator {
   Status DoAssign(const ComputeGraphPtr &graph, const Graph2SubGraphInfoList &subgraph_map,
                   const std::map<std::string, EngineConfPtr> &engine_confs);
   Status RunPasses(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs);
+  Status OptimizeByGraphStructure(const ComputeGraphPtr &graph);
   void RefreshContinuousStreams(const ComputeGraphPtr &graph);
 
   const std::map<std::string, int32_t> &max_parallel_num_;
