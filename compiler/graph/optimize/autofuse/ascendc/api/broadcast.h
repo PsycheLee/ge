@@ -386,6 +386,7 @@ inline __aicore__ void BroadcastInt64LastDim(const LocalTensor<int32_t> &dst_int
   constexpr uint32_t one_loop_offset = ONE_BLK_SIZE / sizeof(int32_t);
   uint32_t src_offset = 0;
   AscendC::SetFlag<HardEvent::V_S>(event_id_vs);
+  
  	AscendC::WaitFlag<HardEvent::V_S>(event_id_vs);
   for (uint32_t loop = 0; loop < loop_cnt; loop++) {
     int32_t calc_element_1 = src_int32.GetValue(src_offset++);
