@@ -13,8 +13,7 @@ if (GE_DT)
     message(STATUS "GE DT mode")
     include(cmake/create_headers.cmake)
     find_package(cce MODULE REQUIRED)
-    # 社区包里面ascend_hal_headers缺少UDF DT所需的头文件，所以DT场景下用dflow/udf/stubs/driver打桩的头文件代替
-    # find_package(ascend_hal MODULE REQUIRED)
+    find_package(ascend_hal MODULE REQUIRED)
 
     set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
     if (NOT BUILD_METADEF)

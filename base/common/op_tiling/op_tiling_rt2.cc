@@ -16,7 +16,7 @@
 #include "graph/def_types.h"
 #include "graph/op_desc.h"
 #include "graph/compute_graph.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"

@@ -54,7 +54,7 @@ ATT提供一套端到端流程的验证工程，用户可以将工程部署到�
 ```shell
 bash build_third_party.sh
 ```
-注意：在黄区使用时需要配置代理：
+注意：在开发环境使用时需要配置代理：
 ```shell
 export http_proxy=http://域账号:域密码@proxy.huawei.com:8080
 export https_proxy=$http_proxy

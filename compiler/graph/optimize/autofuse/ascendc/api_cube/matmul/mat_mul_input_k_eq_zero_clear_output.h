@@ -15,6 +15,7 @@
 #ifndef MAT_MUL_INPUT_K_EQ_ZERO_CLEAR_OUTPUT_H
 #define MAT_MUL_INPUT_K_EQ_ZERO_CLEAR_OUTPUT_H
 
+// 和act差异保持差异
 #include "kernel_tiling/kernel_tiling.h"
 #include "kernel_operator.h"
 #include "lib/matmul_intf.h"
@@ -22,7 +23,7 @@
 namespace MatmulV3Advanced{
 
 using namespace matmul;
-template <class DTYPE_X1, class DTYPE_X2, class DTYPE_Y, class DTYPE_BIAS>
+template <class DTYPE_X1, class DTYPE_X2, class DTYPE_Y, class DTYPE_BIAS> // 和act差异保持差异
 __aicore__ inline void MatMulInputKEqZeroClearOutput(GM_ADDR biasGM, GM_ADDR cGM, const MatMulV3KEqZeroBasicTilingData& tilingData)
 {
     if ASCEND_IS_AIC {

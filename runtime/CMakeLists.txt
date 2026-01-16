@@ -10,7 +10,6 @@
 add_subdirectory(v1)
 add_subdirectory(v2)
 add_subdirectory(stub)
-add_subdirectory(llm_datadist)
 if(NOT DEFINED BUILD_COMPONENT AND NOT ENABLE_PKG AND NOT ENABLE_LLT_PKG)
     add_subdirectory(c)
 endif()

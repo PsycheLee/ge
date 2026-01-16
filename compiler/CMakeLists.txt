@@ -10,11 +10,9 @@
 add_subdirectory(engines)
 add_subdirectory(graph/eager_style_graph_builder)
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
-    # 蓝区编译
     add_subdirectory(graph/common/compress)
     add_subdirectory(opcompiler/op_compile_adapter/source)
 else()
-    # 黄区编译
 endif()
 if (BUILD_METADEF)
     add_subdirectory(graph/optimize/autofuse)
@@ -411,6 +409,10 @@ target_compile_options(ge_compiler PRIVATE
     -fvisibility=default
 )
 
+target_include_directories(ge_compiler  PRIVATE
+    ${AIR_CODE_DIR}/inc/graph_metadef
+)
+
 target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
@@ -423,7 +425,6 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
-    ${AIR_CODE_DIR}/inc/graph_metadef
     ${METADEF_DIR}/base/registry
     ${METADEF_DIR}/register
     ${METADEF_DIR}/pkg_inc

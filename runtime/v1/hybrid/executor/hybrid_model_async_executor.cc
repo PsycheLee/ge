@@ -55,7 +55,8 @@ ge::graphStatus GetGraphMaxParallelModeNum(int32_t &max_parallel_num) {
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace
-std::map<uint32_t, HybridModelAsyncExecutor::DefaultStreamGuarder> HybridModelAsyncExecutor::default_stream_by_dev_;
+std::map<std::pair<uint32_t, uint32_t>, HybridModelAsyncExecutor::DefaultStreamGuarder>
+    HybridModelAsyncExecutor::default_stream_by_dev_;
 std::mutex HybridModelAsyncExecutor::mu_for_guarder_;
 HybridModelAsyncExecutor::HybridModelAsyncExecutor(HybridModel *const model)
     : model_(model), run_flag_(false) {
@@ -447,7 +448,7 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<gert::Tensor> &inputs
 
 HybridModelAsyncExecutor::DefaultStreamGuarder &HybridModelAsyncExecutor::GetDefaultStreamGuarder() const {
   const std::lock_guard<std::mutex> lk(mu_for_guarder_);
-  return default_stream_by_dev_[device_id_];
+  return default_stream_by_dev_[std::make_pair(device_id_, model_id_)];
 }
 }  // namespace hybrid
 }  // namespace ge

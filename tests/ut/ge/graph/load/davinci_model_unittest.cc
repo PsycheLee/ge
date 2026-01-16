@@ -1688,6 +1688,74 @@ TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_UserDeviceMem) {
   free(reinterpret_cast<void*>(model.weights_mem_base_));
 }
 
+TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Success_UserDeviceMem_HandleIndividualWeights) {
+  DavinciModel model(0, g_local_call_back);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.session_id_ = 2;
+  model.runtime_param_.mem_size = 51200;
+  model.weights_mem_base_ = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
+  model.file_constant_weight_dir_ = "./weight/";
+  const size_t mem_size = 64U;
+  uint8_t user_mem_1[mem_size];
+  uint8_t user_mem_2[mem_size];
+  FileConstantMem file_conststant_mem1{"weight_21323451.bin", user_mem_1, mem_size};
+  FileConstantMem file_conststant_mem2{"weight_21323452.bin", user_mem_2, mem_size};
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  OpDescPtr op_desc = CreateOpDesc("FileConstant", FILECONSTANT);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_PATH, "./weight_21323451.bin");
+  std::vector<int64_t> shape = {2,2,2,2};
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, "shape", shape));
+  GeTensorDesc tensor_desc(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc, 128);
+  op_desc->AddOutputDesc(tensor_desc);
+  op_desc->SetOutputOffset({0});
+  graph->AddNode(op_desc);
+
+  OpDescPtr op_desc2 = CreateOpDesc("FileConstant", FILECONSTANT);
+  AttrUtils::SetStr(op_desc2, ATTR_NAME_FILE_PATH, "./weight_21323452.bin");
+
+  EXPECT_TRUE(AttrUtils::SetDataType(op_desc2, "dtype", DT_INT32));
+  EXPECT_TRUE(AttrUtils::SetStr(op_desc2, ATTR_NAME_FILE_CONSTANT_ID, "file"));
+  EXPECT_TRUE(AttrUtils::SetListInt(op_desc2, "shape", shape));
+  GeTensorDesc tensor_desc2(GeShape(shape), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor_desc2, 128);
+  op_desc2->AddOutputDesc(tensor_desc2);
+  op_desc2->SetOutputOffset({1});
+  graph->AddNode(op_desc2);
+
+  std::unique_ptr<float[]> float_buf(new float[512 / sizeof(float)]);
+  std::string file_name = "weight_21323451.bin";
+  std::ofstream out1(file_name, std::ios::binary);
+  EXPECT_TRUE(out1.is_open());
+  out1.write((char *)float_buf.get(), 512);
+  out1.close();
+  file_name = "weight_21323452.bin";
+  std::ofstream out2(file_name, std::ios::binary);
+  EXPECT_TRUE(out2.is_open());
+  out2.write((char *)float_buf.get(), 512);
+  out2.close();
+
+  (void)remove("weight_21323451.bin");
+  (void)remove("weight_21323452.bin");
+
+  model.SetFileConstantUserDeviceMem({file_conststant_mem1, file_conststant_mem2});
+  auto status  = model.PreProcessFileConstants(graph, default_parm);
+  EXPECT_EQ(status, SUCCESS);
+  auto iter = model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(0));
+  ASSERT_NE(iter, model.runtime_param_.fileconstant_addr_mapping.end());
+  auto iter1 = model.runtime_param_.fileconstant_addr_mapping.find(static_cast<int64_t>(1));
+  ASSERT_NE(iter1, model.runtime_param_.fileconstant_addr_mapping.end());
+
+  EXPECT_EQ(iter->second, reinterpret_cast<uintptr_t>(user_mem_1));
+  EXPECT_EQ(iter1->second, reinterpret_cast<uintptr_t>(user_mem_2));
+  free(reinterpret_cast<void*>(model.weights_mem_base_));
+}
+
 TEST_F(UtestDavinciModel, Preprocess_Fileconstant_Failed_UserDeviceMemSizeInvalid) {
   DavinciModel model(0, g_local_call_back);
   model.ge_model_ = MakeShared<GeModel>();
@@ -2775,6 +2843,37 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ControlOutputWithDummyQ) {
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS);
   EXPECT_TRUE(model.use_control_output_queue_);
   ge::ExecutionRuntimeUtils::in_heterogeneous_executor_ = false;
+  rtStreamDestroy(active_stream);
+}
+
+TEST_F(UtestDavinciModel, LoadWithQueue_HWQ_ReportStatus_succ) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();
+  model.is_hw_q_ = true;
+  QueueAttrs inputQueue1 = {0, 0, 0, 0U};
+  QueueAttrs outputQueue1 = {1, 0, 0, 0U};
+  model.input_queue_attrs_.emplace_back(inputQueue1);
+  model.output_queue_attrs_.emplace_back(outputQueue1);
+  rtStream_t active_stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  rtStreamCreate(&active_stream, 0);
+  model.active_stream_list_ = {active_stream};
+  ge::ExecutionRuntimeUtils::EnableInHeterogeneousExecutor();
+  model.need_report_status_ = true;
+  ZeroCopyOffset zero_copy_offset;
+  std::map<uintptr_t, std::vector<uintptr_t>> virtual_addr_out_data;
+  virtual_addr_out_data[0x1111].emplace_back(0x1111111);
+  zero_copy_offset.outside_addrs_.emplace_back(virtual_addr_out_data);
+  model.input_data_info_[0] = zero_copy_offset;
+  model.output_data_info_[0] = zero_copy_offset;
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
+  EXPECT_EQ(model.LoadWithHardwareQueue(), SUCCESS);
   rtStreamDestroy(active_stream);
 }
 

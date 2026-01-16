@@ -19,6 +19,7 @@
 #include "aicpu/aicpu_schedule/aicpusd_info.h"
 #include "rt_error_codes.h"
 #include <iostream>
+#include "runtime/rts/rts_dqs.h"
 
 extern std::string g_runtime_stub_mock;
 extern std::string g_runtime_stub_mock_v2;
@@ -31,6 +32,7 @@ static int32_t g_free_event_num = 2048;
 static int32_t g_cnt_rtStreamSynchronize_over_flow = 0;
 static int32_t g_cnt_rtStreamSynchronize_fail = 0;
 static uint32_t g_rt_model_id = 0;
+static uint32_t g_mock_entity_type = 0;
 
 #define ADD_STUB_RETURN_VALUE(FUNC, TYPE) std::vector<TYPE> g_Stub_##FUNC##_RETURN
 
@@ -2026,6 +2028,23 @@ rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim,
 
 rtError_t rtsGetHardwareSyncAddr(void **addr) {
   return ge::RuntimeStub::GetInstance()->rtsGetHardwareSyncAddr(addr);
+}
+
+rtError_t rtLaunchDqsTask(const rtStream_t stm, const rtDqsTaskCfg_t * const taskCfg) {
+  return RT_ERROR_NONE;
+}
+
+void SetMemQueueEntityType(uint32_t type) {
+  g_mock_entity_type = type;
+}
+
+rtError_t rtMemQueueQuery(int32_t devId, rtMemQueueQueryCmd_t cmd, const void *inBuff, uint32_t inLen,
+  void *outBuff, uint32_t *outLen) {
+  if (cmd == RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE && outBuff != nullptr) {
+    uint32_t *entity_type = static_cast<uint32_t*>(outBuff);
+    *entity_type = g_mock_entity_type;
+  }
+  return RT_ERROR_NONE;
 }
 
 #ifdef __cplusplus

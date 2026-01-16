@@ -52,6 +52,8 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "model_kernel_handles_manager.h"
 #include "graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.h"
+#include "runtime/rts/rts_dqs.h"
+
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -184,6 +186,8 @@ class DavinciModel {
   /// @return: 0 for success / others for fail
   Status SetQueIds(const std::vector<QueueAttrs> &input_queue_attrs,
                    const std::vector<QueueAttrs> &output_queue_attrs);
+
+  Status SetQueueType();
 
   void SetStatusQueue(const QueueAttrs &status_output_queue);
 
@@ -948,6 +952,7 @@ class DavinciModel {
   // 纯静态图GE实际分配的内存大小
   std::vector<std::pair<uint8_t *, size_t>> active_memorys_;
 
+  bool is_hw_q_{false};
   bool is_inner_mem_base_{false};
   bool is_inner_weight_base_{false};
   // input data manager
@@ -1091,6 +1096,15 @@ class DavinciModel {
   Status ProcessFileConstantNode(const NodePtr &node, const ModelParam &param, bool &var_resource_inited,
                                  bool &is_weight_combined, std::string &combined_weight_file,
                                  std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size);
+  Status AllocateCombinedWeightMemory(const std::string &combined_weight_file,
+                                      const void *&real_dev_addr,
+                                      int64_t &file_size,
+                                      bool &is_user_mem);
+  Status MapNodeAddressesToCombinedWeight(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
+                                         const void *base_addr,
+                                         int64_t file_size,
+                                         const std::string &file_path);
+
   Status HandleCombinedWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size,
                                const std::string &combined_weight_file);
   Status HandleIndividualWeights(const std::map<NodePtr, std::pair<size_t, int64_t>> &node_to_offset_and_size);
@@ -1186,6 +1200,17 @@ class DavinciModel {
   /// @brief ACL, Load task list with queue entrance.
   /// @return: 0 for success / others for fail
   Status LoadWithQueue();
+
+  Status LaunchDqsTask(rtDqsTaskType task_type, void* cfg = nullptr);
+
+  Status LoadWithHardwareQueue();
+
+  Status GetZcpyReplaceAddrsMap(const std::map<uint32_t, ZeroCopyOffset> &outside_addrs,
+                                std::map<size_t, std::vector<uint64_t>> &replace_addrs_map);
+
+  Status LaunchInputZeroCpyCfg();
+
+  Status LaunchOutputZeroCpyCfg();
 
   /// @ingroup ge
   /// @brief ACL, Bind Data Op addr to input queue.
@@ -1415,8 +1440,9 @@ class DavinciModel {
   // user set FileConstant device memory, key is file name
   std::map<std::string, FileConstantMem> file_constant_user_device_mems_;
 
-  bool is_external_weight_combined_{false};
-  uintptr_t external_weight_combined_mem_addr_{0U};
+  // 使用智能指针管理外置权重的归一内存，通过自定义deleter实现自动释放
+  // 若用户提供了内存，则deleter为空操作；否则deleter调用MemManager::FreeMemory
+  std::unique_ptr<void, std::function<void(void*)>> external_weight_combined_mem_addr_;
 
   uint32_t version_{0U};
   GeModelPtr ge_model_;  // release after DavinciModel::Init

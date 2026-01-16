@@ -45,6 +45,7 @@ include(Findslog.cmake)
 include(Findsecurec.cmake)
 include(${TOP_DIR}/cmake/air_headers.cmake)
 include(${TOP_DIR}/cmake/modules/Findmetadef.cmake)
+include(${TOP_DIR}/cmake/sub_modules/Findascend_hal.cmake)
 
 add_subdirectory(${TOP_DIR}/dflow/udf ${CMAKE_BINARY_DIR}/udf_device)
 

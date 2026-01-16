@@ -2093,6 +2093,16 @@ TEST_F(UTEST_ACL_Model, AippParamsCheck)
     ret = AippParamsCheck(aippDynamicSet, archVersion);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
+    // aipp arch 2201 not support ACL_ARGB8888_U8
+    archVersion = "2201";
+    ret = ::AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // aipp arch 3510 not support ACL_ARGB8888_U8
+    archVersion = "3510";
+    ret = ::AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
     // aipp arch 2002 not support ACL_ARGB8888_U8
     archVersion = "2002";
     ret = AippParamsCheck(aippDynamicSet, archVersion);
