@@ -1116,11 +1116,15 @@ def ascbc_cube_kernel_tiling_pro(
     mm_input_num = cube_attributes.get("input_num", 0)
     _origin_inputs_, _origin_outputs_, _inputs_ = \
         _build_args(args_list, input_num=mm_input_num)
+    is_batch = cube_attributes.get("is_batch", False)
 
     mm_attr1 = {"name" : "transpose_x1", "dtype" : "bool", "value" : cube_attributes.get("transpose_x1", False)}
     mm_attr2 = {"name" : "transpose_x2", "dtype" : "bool", "value" : cube_attributes.get("transpose_x2", False)}
     mm_attr3 = {"name" : "offset_x", "dtype" : "int", "value" : cube_attributes.get("offset_x", 0)}
-    mm_attr4 = {"name" : "enable_hf32", "dtype" : "bool", "value" : cube_attributes.get("enable_hf32", False)}
+    if is_batch:
+        mm_attr4 = {"name": "enable_hf32", "dtype": "bool", "value": cube_attributes.get("enable_hf32", False)}
+    else:
+        mm_attr4 = {"name": "opImplMode", "dtype": "int", "value": cube_attributes.get("enable_hf32", 0x1)}
 
     attrs = [mm_attr1, mm_attr2, mm_attr3, mm_attr4]
     tiling_info = TilingInfo()

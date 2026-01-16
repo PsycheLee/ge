@@ -997,6 +997,129 @@ class TestAutofuseLoadMatMulStoreNew():
             assert isinstance(value, dict), f"Value for key {key} should be a dictionary"
 
 
+class TestCubeAttributes:
+    @staticmethod
+    def construct_graph_with_cube_matmul():
+        graph = ascir.HintGraph("LoadCubeStoreTest")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        # 创建矩阵乘法所需的轴
+        m = graph.create_axis("m", s0)
+        k = graph.create_axis("k", s1)
+        n = graph.create_axis("n", s2)
+
+        # 创建缓冲区轴
+        buf_m = graph.create_axis("buf_m", s0)
+        buf_k = graph.create_axis("buf_k", s1)
+        buf_n = graph.create_axis("buf_n", s2)
+
+        # 创建输入矩阵X1 (m x k)
+        data_x1 = ascir.ops.Data("data_x1", graph)
+        data_x1.attr.ir_attr.index = 0
+        data_x1.attr.sched.axis = [m, k]
+        data_x1.y.dtype = ascir.dtypes.float16
+        data_x1.y.axis = [m, k]
+        data_x1.y.size = [s0, s1]
+        data_x1.y.strides = [s1, ascir.SizeExpr(1)]
+
+        # 创建输入矩阵X2 (k x n)
+        data_x2 = ascir.ops.Data("data_x2", graph)
+        data_x2.attr.ir_attr.index = 1
+        data_x2.attr.sched.axis = [k, n]
+        data_x2.y.dtype = ascir.dtypes.float16
+        data_x2.y.axis = [k, n]
+        data_x2.y.size = [s1, s2]
+        data_x2.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建Load操作读取X1
+        load_x1 = ascir.ops.Load("load_x1")
+        load_x1.attr.ir_attr.offset = ascir.SizeExpr(0)
+        load_x1.x = data_x1
+        load_x1.attr.sched.axis = [m, k]
+        load_x1.y.dtype = ascir.dtypes.float16
+        load_x1.y.axis = [m, k]
+        load_x1.y.size = [s0, s1]
+        load_x1.y.strides = [s1, ascir.SizeExpr(1)]
+
+        # 创建Load操作读取X2
+        load_x2 = ascir.ops.Load("load_x2")
+        load_x2.attr.ir_attr.offset = ascir.SizeExpr(0)
+        load_x2.x = data_x2
+        load_x2.attr.sched.axis = [k, n]
+        load_x2.y.dtype = ascir.dtypes.float16
+        load_x2.y.axis = [k, n]
+        load_x2.y.size = [s1, s2]
+        load_x2.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建MatMul操作，设置为cube类型
+        matmul_op = ascir.ops.MatMul("matmul")
+        matmul_op.x1 = load_x1
+        matmul_op.x2 = load_x2
+        matmul_op.attr.sched.axis = [m, n, k]
+        matmul_op.attr.api.compute_type = "cube"  # 确保设置为cube类型
+        matmul_op.attr.ir_attr.enable_hf32 = 1  # 启用hf32
+        matmul_op.attr.ir_attr.transpose_x1 = 0  # X1不转置
+        matmul_op.attr.ir_attr.transpose_x2 = 1  # X2转置
+        matmul_op.attr.ir_attr.has_relu = 1  # 使用ReLU
+        matmul_op.attr.ir_attr.offset_x = 2  # 偏移量为2
+        matmul_op.y.dtype = ascir.dtypes.float16
+        matmul_op.y.axis = [m, n]
+        matmul_op.y.size = [s0, s2]
+        matmul_op.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建Store操作
+        store = ascir.ops.Store("store")
+        store.attr.ir_attr.offset = ascir.SizeExpr(0)
+        store.x = matmul_op
+        store.attr.sched.axis = [m, n]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [m, n]
+        store.y.size = [s0, s2]
+        store.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 创建输出节点
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.attr.ir_attr.index = 0
+        buf1.x = store
+        buf1.attr.sched.axis = [m, n]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [m, n]
+        buf1.y.size = [s0, s2]
+        buf1.y.strides = [s2, ascir.SizeExpr(1)]
+
+        # 设置轴映射
+        graph.set_axis_map({m: [buf_m], k: [buf_k], n: [buf_n]})
+        return graph
+
+    def test_cube_attributes_extraction(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph_with_cube_matmul()
+        schedule_results = fuser.schedule(hint_graph)
+
+        # 验证是cube类型，当前schedule result 不支持构造cube结果，暂时不验证is_cube结果，待支持后再验证
+        # is_cube = schedule_results.is_cube_type()
+        # assert is_cube, "Graph should be of cube type"
+
+        # 获取cube属性
+        cube_attrs = schedule_results.get_cube_attributes()
+        assert isinstance(cube_attrs, dict), "Cube attributes should be a dictionary"
+        # assert "cube_attributes" in cube_attrs, "Cube attributes should contain 'cube_attributes' key"
+
+        # 验证具体属性，当前schedule result 不支持构造cube结果，暂时不验证具体值
+        # attr_dict = cube_attrs["cube_attributes"]
+        # assert attr_dict["has_relu"] == True, "has_relu should be True"
+        # assert attr_dict["transpose_x1"] == False, "transpose_x1 should be False"
+        # assert attr_dict["transpose_x2"] == True, "transpose_x2 should be True"
+        # assert attr_dict["offset_x"] == 2, "offset_x should be 2"
+        # assert attr_dict["enable_hf32"] == 1, "enable_hf32 should be 1"
+        # assert attr_dict["type_size"] == 2, "type_size should be 2 for float16"
+        # assert attr_dict["input_num"] == 2, "input_num should be 2"
+
+
 class TestAutofuseGatherAbsStore():
     @staticmethod
     def construct_graph():

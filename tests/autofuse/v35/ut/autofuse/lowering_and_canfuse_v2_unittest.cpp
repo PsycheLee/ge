@@ -77,6 +77,7 @@ class UTestLoweringAndCanfuseV2 : public testing::Test {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
     AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_split = true;
+    AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_matmul = true;
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();

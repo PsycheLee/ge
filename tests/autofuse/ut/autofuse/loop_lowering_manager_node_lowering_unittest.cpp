@@ -83,7 +83,7 @@ TEST_F(LoopNodeLoweringUT, MatMulLowering1) {
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto mm = cg->FindNode("MatMul_0");
   ASSERT_NE(mm, nullptr);
-
+  ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_matmul = true;
   ASSERT_EQ(LoweringManager::Lowering(mm), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
   ASSERT_TRUE(kernel.IsCube());
@@ -91,7 +91,8 @@ TEST_F(LoopNodeLoweringUT, MatMulLowering1) {
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Load(\"data1:0\")\n"
             "tmp2 = ops.StoreMatMul(\"MatMul_0:0\", [tmp0, tmp1], transpose_x1=0, transpose_x2=0, offset_x=0, "
-            "enable_hf32=0, has_bias=0, has_offset_w=0)\n");
+            "enable_hf32=1, has_bias=0, has_offset_w=0)\n");
+  ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_matmul = false;
 }
 
 TEST_F(LoopNodeLoweringUT, In2Out1WithBroadcastCase1Lowering) {

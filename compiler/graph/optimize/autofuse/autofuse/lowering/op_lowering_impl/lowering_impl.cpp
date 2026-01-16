@@ -979,16 +979,19 @@ graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
   (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x1", matmul_attr.transpose_x1);
   (void)AttrUtils::GetBool(node->GetOpDesc(), "transpose_x2", matmul_attr.transpose_x2);
   (void)AttrUtils::GetInt(node->GetOpDesc(), "offset_x", matmul_attr.offset_x);
-  (void)AttrUtils::GetBool(node->GetOpDesc(), "enable_hf32", matmul_attr.enable_hf32);
   (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x1", matmul_attr.adj_x1);
   (void)AttrUtils::GetBool(node->GetOpDesc(), "adj_x2", matmul_attr.adj_x2);
 
   if (is_batch) {
+    bool enable_hf32 = false;
+    (void)AttrUtils::GetBool(node->GetOpDesc(), "enable_hf32", enable_hf32);
+    matmul_attr.enable_hf32 = static_cast<int64_t>(enable_hf32);
     if (TryLowerBatchMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
       GELOGI("batch matmul lowrring to elemwise.");
       return GRAPH_SUCCESS;
     }
   } else {
+    (void)AttrUtils::GetInt(node->GetOpDesc(), "opImplMode", matmul_attr.enable_hf32);
     if (TryLowerMatMulToVector(node, matmul_attr) == GRAPH_SUCCESS) {
       GELOGI("matmul lowrring to elemwise.");
       return GRAPH_SUCCESS;
@@ -1028,7 +1031,7 @@ graphStatus InnerLowerMatMul(const NodePtr &node, bool is_batch) {
     inputs.emplace_back(in_anchor);
   }
   GELOGI(
-      "matmul input info, is_batch=%d, transpose_x1=%d, transpose_x2=%d, offset_x=%ld, enable_hf32=%d, adj_x1=%d, "
+      "matmul input info, is_batch=%d, transpose_x1=%d, transpose_x2=%d, offset_x=%ld, enable_hf32=%ld, adj_x1=%d, "
       "adj_x2=%d, input num=%zu, has_bias=%d, "
       "has_offset_w=%d.",
       matmul_attr.is_batch, matmul_attr.transpose_x1, matmul_attr.transpose_x2, matmul_attr.offset_x,

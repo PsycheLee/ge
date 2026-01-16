@@ -41,7 +41,7 @@ namespace loop {
     GET_IR_ATTR(OpType, Obj.Src())->SetAdj_x1(static_cast<int64_t>(Attr.adj_x1)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetAdj_x2(static_cast<int64_t>(Attr.adj_x2)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(static_cast<int64_t>(Attr.enable_hf32)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(Attr.enable_hf32); \
     GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(0);
 
 #define SET_MATMUL_ATTRS(OpType, Obj, Attr) \
@@ -49,7 +49,7 @@ namespace loop {
     GET_IR_ATTR(OpType, (Obj).Src())->SetTranspose_x1(static_cast<int64_t>((Attr).transpose_x1)); \
     GET_IR_ATTR(OpType, (Obj).Src())->SetTranspose_x2(static_cast<int64_t>((Attr).transpose_x2)); \
     GET_IR_ATTR(OpType, Obj.Src())->SetOffset_x(Attr.offset_x); \
-    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(static_cast<int64_t>(Attr.enable_hf32)); \
+    GET_IR_ATTR(OpType, Obj.Src())->SetEnable_hf32(Attr.enable_hf32); \
     GET_IR_ATTR(OpType, Obj.Src())->SetHas_relu(0);
 
 template <typename T>
