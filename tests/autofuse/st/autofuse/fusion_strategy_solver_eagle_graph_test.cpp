@@ -19,6 +19,7 @@
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "op_creator_register.h"
+#include "attribute_group/attr_group_shape_env.h"
 #include "lowering/asc_lowerer/loop_api.h"
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
@@ -45,6 +46,17 @@ class FusionStrategySolverST : public testing::Test {
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;
 };
+
+template <typename T>
+es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
+  auto result = es::FileConstant(graph, dims, dtype);
+  GeTensorDesc desc(GeShape(dims), ge::FORMAT_ND, dtype);
+  GeTensorPtr tensor =
+      std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(value.data()), sizeof(T) * value.size());
+  AttrUtils::SetTensor(result.GetEsbTensor()->GetProducer()->GetOpDesc(), "value", tensor);
+  result.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+  return result;
+}
 
 TEST_F(FusionStrategySolverST, ReduceAndConcatCanNotfuse) {
   [this]() {
@@ -191,5 +203,26 @@ TEST_F(FusionStrategySolverST, SliceEndDimIsOneNotCanfuse) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   ASSERT_EQ(cg->GetAllNodesSize(), 3U);
+}
+TEST_F(FusionStrategySolverST, ZerolikeHorizonFuseWithTransposeNotCanfuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"165", "22", "34"});
+    auto zero_like = es::ZerosLike(data0);
+    zero_like.SetSymbolShape({"165", "22", "34"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{1, 2, 0});
+    auto trans = es::Transpose(zero_like, perms);
+    trans.SetSymbolShape({"22", "34", "165"});
+    es_graph_->SetOutput(trans, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(cg->GetAllNodesSize(), 4U);
 }
 }  // namespace ge

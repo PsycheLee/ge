@@ -667,6 +667,12 @@ class Kernel {
                                         const CodegenConfig &config, std::stringstream &ss, std::stringstream &cube_ss,
                                         const bool use_list_tensor,
                                         std::unordered_set<const std::string *> &kernel_file_ptr);
+  static Status GenCubeCommonFuncForAICMix(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                   const size_t graph_id, const size_t common_index,
+                                                   const size_t group_index, const CodegenConfig &config,
+                                                   std::stringstream &ss, std::stringstream &cube_ss,
+                                                   const bool use_list_tensor,
+                                                   std::unordered_set<const std::string *> &kernel_file_ptr);
   std::map<std::string, size_t> input_name_to_index_;
   std::map<std::string, size_t> output_name_to_index_;
   bool use_list_tensor_ = false;

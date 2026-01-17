@@ -213,8 +213,8 @@ class SymbolProcessor {
     if (!name_to_soc_to_sym_dtype_.empty()) {
       // get soc version.
       ss << "    char soc_version[128] = {};" << std::endl;
-      ss << "    auto res = rtGetSocVersion(soc_version, 128U);" << std::endl;
-      ss << R"(    GE_ASSERT_TRUE(res == RT_ERROR_NONE, "Failed to get soc version str.");)" << std::endl;
+      ss << R"(    auto res = rtGetSocSpec("version", "NpuArch", soc_version, 128U);)" << std::endl;
+      ss << R"(    GE_ASSERT_TRUE(res == RT_ERROR_NONE, "Failed to get npu arch str.");)" << std::endl;
       ss << "    auto soc_str = std::string(soc_version);" << std::endl;
     }
     return SUCCESS;
@@ -947,8 +947,8 @@ class SocOrderedSymbolProcessor : public SymbolProcessor {
     std::ostringstream oss;
     // get soc version.
     oss << "    char soc_version[128] = {};" << std::endl;
-    oss << "    auto res = rtGetSocVersion(soc_version, 128U);" << std::endl;
-    oss << R"(    GE_ASSERT_TRUE(res == RT_ERROR_NONE, "Failed to get soc version str.");)" << std::endl;
+    oss << R"(    auto res = rtGetSocSpec("version", "NpuArch", soc_version, 128U);)" << std::endl;
+    oss << R"(    GE_ASSERT_TRUE(res == RT_ERROR_NONE, "Failed to get npu arch str.");)" << std::endl;
     oss << "    auto soc_str = std::string(soc_version);" << std::endl;
 
     container_type_ = GetContainerType(meta);
@@ -1778,7 +1778,7 @@ void GenAll(std::stringstream &ss) {
   ss << R"(#include "utils/cg_utils.h")" << std::endl << std::endl;
   ss << R"(#include "graph/type/tensor_type_impl.h")" << std::endl << std::endl;
   ss << R"(#include "graph/type/sym_dtype.h")" << std::endl << std::endl;
-  ss << R"(#include "runtime/dev.h")" << std::endl << std::endl;
+  ss << R"(#include "runtime/base.h")" << std::endl << std::endl;
   ss << "#include <variant>" << std::endl;
   ss << "#include <type_traits>" << std::endl;
   ss << "#include <tuple>" << std::endl << std::endl;

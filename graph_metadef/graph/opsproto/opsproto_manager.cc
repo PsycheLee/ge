@@ -10,8 +10,7 @@
 #include "graph/opsproto_manager.h"
 #include <cstdlib>
 #include <functional>
-#include "common/ge_common/debug/ge_log.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "graph/types.h"
 #include "graph/def_types.h"
 #include "graph/operator_factory_impl.h"

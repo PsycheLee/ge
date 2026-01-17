@@ -584,7 +584,7 @@ main() {
       if [ "X$ENABLE_GE_COMMON" = "Xon" ] && [ "X$ENABLE_RT" = "Xon" ] && [ "X$ENABLE_HETERO" = "Xon" ] && [ "X$ENABLE_PYTHON" == "Xon" ] && [ "X$ENABLE_PARSER" == "Xon" ] && [ "X$ENABLE_DFLOW" == "Xon" ]; then
         bash scripts/build_fwk.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_GE_COMMON" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -O -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_RT" = "Xon" ]; then
         bash scripts/build_fwk.sh -R -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_HETERO" = "Xon" ]; then
@@ -592,7 +592,7 @@ main() {
       elif [ "X$ENABLE_PYTHON" = "Xon" ]; then
         bash scripts/build_fwk.sh -P -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_PARSER" = "Xon" ]; then
-        ONLY_BUILD=$ENABLE_PKG bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
+        bash scripts/build_fwk.sh -n -j $THREAD_NUM $VERBOSE $COVERAGE
       elif [ "X$ENABLE_DFLOW" = "Xon" ]; then
         bash scripts/build_fwk.sh -D -j $THREAD_NUM $VERBOSE $COVERAGE
       else

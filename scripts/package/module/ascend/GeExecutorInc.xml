@@ -61,7 +61,6 @@
         <file value="op_def.h"/>
         <file value="op_def_registry.h"/>
         <file value="op_def_factory.h"/>
-        <file value="tilingdata_base.h"/>
     </file_info>
     <file_info value="include" copy_type="source" dst_path="include/register/scope" install_path="$(TARGET_ENV)/include/register/scope" install_type="devel" install_mod="440">
         <file value="scope_fusion_pass_register.h"/>

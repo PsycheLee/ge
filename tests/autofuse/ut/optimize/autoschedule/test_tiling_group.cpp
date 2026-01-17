@@ -574,57 +574,6 @@ TEST_F(TilingGroupUT, transpose_axis_group3) {
   EXPECT_EQ(res.n_group, golden_n);
 }
 
-TEST_F(TilingGroupUT, transpose_axis_group4) {
-  ge::AscGraph graph("test_graph");
-  graph.SetGraphType(ge::AscGraphType::kImplGraph);
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-
-  ge::ascir_op::Data data_i("data_i", graph);
-  data_i.attr.sched.axis = {z0.id, z1.id, z2.id};
-  data_i.y.dtype = ge::DT_FLOAT16;
-  *data_i.y.axis = {z0.id, z1.id, z2.id};
-
-  ge::ascir_op::Load load_i("load_i");
-  load_i.x = data_i.y;
-  load_i.attr.sched.axis = {z0.id, z1.id, z2.id};
-  load_i.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
-  *load_i.y.axis = {z0.id, z1.id, z2.id};
-  *load_i.y.repeats = {s0, s1, s2};
-  *load_i.y.strides = {s1 * s2, s2, ge::ops::One};
-
-  ge::ascir_op::Transpose transpose("transpose");
-  transpose.x = {load_i.y};
-  transpose.attr.sched.axis = {z0.id, z1.id, z2.id};
-  transpose.y.dtype = ge::DT_FLOAT16;
-  *transpose.y.axis = {z1.id, z0.id, z2.id};
-  *transpose.y.repeats = {s1, s0, s2};
-  *transpose.y.strides = {s2 * s0, s2, ge::ops::One};
-
-  ge::ascir_op::Store store("store");
-  store.x = transpose.y;
-  store.attr.sched.axis = {z0.id, z1.id, z2.id, };
-  store.y.dtype = ge::DT_FLOAT16;
-  *store.y.axis = {z1.id, z0.id, z2.id};
-  *store.y.repeats = {s1, s0, s2};
-  *store.y.strides = {s2 * s0, s2, ge::ops::One};
-
-  ge::ascir_op::Output y("y");
-  y.x = store.y;
-  y.attr.sched.axis = {z1.id, z0.id, z2.id};
-  y.y.dtype = ge::DT_FLOAT16;
-  *y.y.axis = {z1.id, z0.id, z2.id};
-  // 找不到load节点，失败
-  auto transpose_node = graph.FindNode("transpose");
-  AxisGroup res;
-  EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::FAILED);
-}
-
 TEST_F(TilingGroupUT, transpose_axis_group5) {
   ge::AscGraph graph("test_graph");
   graph.SetGraphType(ge::AscGraphType::kImplGraph);

@@ -336,6 +336,8 @@ class ScheduleUtils {
     const int32_t idx = 0);
   static bool IsOutNodeWithMultiInputs(const ge::AscNodePtr &node);
   static Status ResolveDiffDim(const ge::AscNodePtr &node, size_t &diff_dim, bool &is_first_dim);
+  static Status RecalculateStridesFromRepeats(const std::vector<ge::Expression> &repeats,
+                                       std::vector<ge::Expression> &strides);
   static bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 };
 }  // namespace optimize

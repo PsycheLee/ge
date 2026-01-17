@@ -82,7 +82,7 @@ class HybridModelAsyncExecutor {
 
   DefaultStreamGuarder &GetDefaultStreamGuarder() const;
 
-  static std::map<uint32_t, DefaultStreamGuarder> default_stream_by_dev_;
+  static std::map<std::pair<uint32_t, uint32_t>, DefaultStreamGuarder> default_stream_by_dev_;
   static std::mutex mu_for_guarder_;
 
   HybridModel *model_;

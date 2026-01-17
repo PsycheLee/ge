@@ -182,15 +182,8 @@ Status JsonParser::ParseNodeConfig(const nlohmann::json &js, NodeConfig &node_co
     GE_CHK_STATUS_RET(GetIntValue(js.at("port"), port), "The port of the configuration file is wrong");
   }
   node_config.port = static_cast<int32_t>(port);
-  uint32_t chip_count = 0U;
-  if (js.contains("chip_count")) {
-    GE_CHK_STATUS_RET(GetIntValue(js.at("chip_count"), chip_count),
-                      "The chip count of the configuration file is wrong");
-  }
-  node_config.chip_count = chip_count;
   GE_CHK_STATUS_RET(ParseDeployResPath(js, node_config.deploy_res_path), "Failed to parse deploy res path.");
-  GELOGI("Parsing node config complete, ipaddr = %s, port = %d, chip count = %u",
-         node_config.ipaddr.c_str(), node_config.port, node_config.chip_count);
+  GELOGI("Parsing node config complete, ipaddr = %s, port = %d", node_config.ipaddr.c_str(), node_config.port);
   return SUCCESS;
 }
 

@@ -176,6 +176,9 @@ inline __aicore__ void CommonCalOffset(uint32_t &dst_p, INDEX_SIZE_T &param_offs
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase1(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
   T2 param_offset = x2_gm[y_offset];
+  if (unlikely(param_offset < 0)) {
+    param_offset += x1_gather_dim_size;
+  }
   dst[dst_p] = param_offset < 0 || param_offset >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
@@ -184,6 +187,9 @@ inline __aicore__ void CopyInCase2(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
   INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
   T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
   INDEX_SIZE_T param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
   CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
@@ -195,6 +201,9 @@ inline __aicore__ void CopyInCase3(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
   INDEX_SIZE_T param_offset = tmp * x1_gather_dim_size + index_value;
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
@@ -207,6 +216,9 @@ inline __aicore__ void CopyInCase4(__ubuf__ T1 *dst, __gm__ T1 *x1_gm, __gm__ T2
   INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
   INDEX_SIZE_T param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
          x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
   CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
@@ -249,6 +261,9 @@ __simt_vf__ __aicore__ LAUNCH_BOUND(THREAD_NUMBER) inline void GatherSimt(__ubuf
 template <typename T1, typename T2, typename INDEX_SIZE_T, int32_t SRC_NUMBER>
 inline __aicore__ void CopyInCase1ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x1_gm, __gm__ T2 *x2_gm, uint32_t dst_p, const INDEX_SIZE_T & x1_gather_dim_size, const INDEX_SIZE_T &y_offset) {
   T2 param_offset = x2_gm[y_offset];
+  if (unlikely(param_offset < 0)) {
+    param_offset += x1_gather_dim_size;
+  }
   dst[dst_p] = param_offset < 0 || param_offset >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
 
@@ -257,6 +272,9 @@ inline __aicore__ void CopyInCase2ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
                                   const INDEX_SIZE_T &x1_gather_dim_stride_m, const INDEX_SIZE_T &x1_gather_dim_stride_shift, const INDEX_SIZE_T &x1_gather_dim_stride) {
   INDEX_SIZE_T index_idx = Simt::UintDiv(y_offset, x1_gather_dim_stride_m, x1_gather_dim_stride_shift);
   T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
   INDEX_SIZE_T param_offset = index_value * x1_gather_dim_stride + (y_offset - index_idx * x1_gather_dim_stride);
   CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
@@ -268,6 +286,9 @@ inline __aicore__ void CopyInCase3ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   INDEX_SIZE_T tmp = Simt::UintDiv(y_offset, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = y_offset - tmp * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
   INDEX_SIZE_T param_offset = tmp * x1_gather_dim_size + index_value;
   dst[dst_p] = index_value < 0 || index_value >= x1_gather_dim_size ? 0 : x1_gm[param_offset];
 }
@@ -280,6 +301,9 @@ inline __aicore__ void CopyInCase4ParamFullLoad(__ubuf__ T1 *dst, __ubuf__ T1 *x
   INDEX_SIZE_T tmp1 = Simt::UintDiv(tmp, x2_tensor_size_m, x2_tensor_size_shift);
   INDEX_SIZE_T index_idx = tmp - tmp1 * x2_tensor_size;
   T2 index_value = x2_gm[index_idx];
+  if (unlikely(index_value < 0)) {
+    index_value += x1_gather_dim_size;
+  }
   INDEX_SIZE_T param_offset =  tmp1 * x1_gather_dim_size * x1_gather_dim_stride + index_value * \
          x1_gather_dim_stride + (y_offset - tmp * x1_gather_dim_stride);
   CommonCalOffset<T1, T2, INDEX_SIZE_T, SRC_NUMBER>(dst_p, param_offset);
@@ -388,13 +412,15 @@ inline __aicore__ void DataCopySimdSimt(AscendC::LocalTensor<T1> &dst, const Asc
     dst_p += padding / sizeof(T1);
     src_p += padding / sizeof(T1);
     length -= padding / sizeof(T1);
-    if (unlikely(is_out) && length > 0) {
+    if (length <= 0) {
+      return;
+    }
+    if (unlikely(is_out)) {
       T1 value {};
       AscendC::Duplicate(dst[dst_p], value, length);
       return;
-    } else if (length > 0) {
-       GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
     }
+    GatherDataCopyPadExtend(dst[dst_p], src1[src_p], 1, length , 0, 0);
   }
   else {
     if (unlikely(is_out)) {

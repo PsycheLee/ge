@@ -1203,6 +1203,7 @@ REGISTER_LOWERING(SigmoidGrad) {
   GE_ASSERT_NOTNULL(src->GetOwnerNode());
   GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
   auto dtype = desc->GetDataType();
   auto sub_x = loop::Sub(loop::Scalar("1", dtype), loop::Load(x));
   auto mul_x = loop::Mul(loop::Load(x), sub_x);

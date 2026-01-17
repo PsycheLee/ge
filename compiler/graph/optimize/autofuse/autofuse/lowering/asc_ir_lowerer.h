@@ -28,8 +28,6 @@ class AscIrLowerer {
   graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
   graphStatus DfxForAscBackendOp(const ComputeGraphPtr &graph) const;
 
-  graphStatus ProcessNodeInControl(const NodePtr &node);
-  graphStatus ProcessNodeOutControl(const NodePtr &node);
   graphStatus ProcessControlEdge(const ComputeGraphPtr &graph);
   graphStatus RecoverInitControlEdge(const ComputeGraphPtr &graph);
   std::set<NodePtr> replaced_nodes_;

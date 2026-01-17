@@ -10,8 +10,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(CANN-GRAPH-ENGINE)
 
-set(CMAKE_C_FLAGS_RELEASE "")
-set(CMAKE_CXX_FLAGS_RELEASE "")
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
@@ -187,7 +185,6 @@ else ()
 endif ()
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
-    # 蓝区编译
     if (NOT DEFINED HI_PYTHON)
         set(HI_PYTHON python3)
     endif()
@@ -203,7 +200,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
 else ()
-    # 黄区编译
     set(PARSER_DIR ${TOP_DIR}/parser)
     set(METADEF_DIR ${TOP_DIR}/metadef)
     set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
@@ -470,7 +466,7 @@ if (NOT BUILD_OPEN_PROJECT)
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
                 ge_runner_v2 dflow_runner
                 ge_compiler aicore_utils slice air_headers
-                # 黄区某些没有下载parser目录
+                # 开发环境某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk

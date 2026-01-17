@@ -9,6 +9,8 @@
 
 #include "auto_fuse_config.h"
 #include "auto_fuse_config_parser.h"
+#include "common/ge_common/util.h"
+
 namespace att {
 namespace {
 const int32_t kBaseOfIntegerValue = 10;

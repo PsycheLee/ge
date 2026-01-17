@@ -1655,7 +1655,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
     GELOGE(ret, "[Set][Ids] for model queue failed, ret:%d, model_id:%u.", ret, model_id);
     return ret;
   }
-
+  GE_CHK_STATUS_RET(davinci_model->SetQueueType(), "Set queue type failed!");
   // set dynamic sched info
   davinci_model->SetNeedModelConfig(model_queue_param.need_model_config);
   davinci_model->SetModelUuid(model_queue_param.model_uuid);

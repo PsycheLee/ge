@@ -574,6 +574,7 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/format_optimize/transop_without_reshape_fusion_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/format_optimize/transop_nearby_allreduce_fusion_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/same_transdata_breadth_fusion_pass.cc"
+    "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/tensor_move_delete_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/compile_nodes_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/flow_ctrl_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/parallel_group_pass.cc"
@@ -935,6 +936,7 @@ set(PASS_TEST_FILES
     "graph/passes/stop_gradient_pass_unittest.cc"
     "graph/passes/prevent_gradient_pass_unittest.cc"
     "graph/passes/identity_pass_unittest.cc"
+    "graph/passes/tensor_move_delete_pass_unittest.cc"
     "graph/passes/global_step_insert_pass_unittest.cc"
     "graph/passes/placeholder_with_default_pass_unittest.cc"
     "graph/passes/snapshot_pass_unittest.cc"
@@ -1989,74 +1991,6 @@ target_link_libraries(ge_manual_test
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
         )
 
-# test files
-set(LLM_ENGINE_TEST_FILES
-        "runtime/llm_datadist/llm_datadist_v2_unittest.cc"
-        "runtime/llm_datadist/llm_utils_unittest.cc"
-        "runtime/llm_datadist/llm_datadist_v1_api_unittest.cc"
-)
-
-# ut_llm_engine_utest
-add_executable(ut_llm_engine_utest
-        ${LLM_ENGINE_TEST_FILES}
-        )
-
-target_compile_options(ut_llm_engine_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
-        -Werror=format
-        -Wno-deprecated-declarations
-        -Wall -Wfloat-equal -Werror
-        )
-
-target_compile_definitions(ut_llm_engine_utest PRIVATE
-        google=ascend_private
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-        )
-
-target_include_directories(ut_llm_engine_utest PRIVATE
-        ${DFLOW_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/base
-        ${AIR_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/inc/framework
-        ${AIR_CODE_DIR}/tests/depends/llm_datadist
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
-        ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
-        ${ASCEND_3RD_LIB_PATH}/json/include
-        ${ASCGEN_DIR}/inc
-        #for session_util.h
-        ${AIR_CODE_DIR}/api/session
-        )
-
-target_link_options(ut_llm_engine_utest PRIVATE
-    -Wl,--disable-new-dtags
-    -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
-)
-
-target_link_libraries(ut_llm_engine_utest
-        c_sec_headers
-        mmpa_headers
-        runtime_headers
-        ascendcl_headers
-        msprof_headers
-        air_headers
-        slog_headers
-        metadef_headers
-        c_sec
-        slog_stub
-        error_manager
-        json
-        runtime_stub
-        mmpa_stub2
-        intf_pub
-        ascendcl_stub
-        llm_engine_base
-        ${AIR_COMMON_LINK_OPTION}
-        -Wl,--whole-archive
-        -Wl,--no-whole-archive
-        GTest::gtest GTest::gtest_main GTest::gmock_main
-        -lrt -ldl -lpthread -lgcov
-        -Wl,--no-as-needed unified_dlog GTest::gmock -Wl,--as-needed
-        )
 
 file(GLOB_RECURSE JIT_EXECUTION_TEST_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/*.cc")
 file(GLOB_RECURSE JIT_EXECUTION_UTIL_SRC_FILES CONFIGURE_DEPENDS "graph/passes/graph_builder_utils.cc")
