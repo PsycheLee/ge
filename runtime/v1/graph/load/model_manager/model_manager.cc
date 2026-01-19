@@ -33,6 +33,7 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/manager/mem_manager.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -431,14 +432,14 @@ ModelManager::ModelManager() {
 
 Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_type, const uint64_t session_id,
                                     const uint32_t model_id, const uint32_t sub_model_id) {
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   std::vector<void *> allocated_mem;
   GE_MAKE_GUARD(kernel_launch_release, [&]() {
     for (auto &mem : allocated_mem) {
       GE_CHK_RT(rtFree(mem));
     }
     if (stream != nullptr) {
-      GE_CHK_RT(rtStreamDestroy(stream));
+      GE_CHK_RT(aclrtDestroyStream(stream));
     }
   });
 
@@ -477,9 +478,9 @@ Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_t
   allocated_mem.emplace_back(device_base);
   GE_CHK_RT_RET(rtMemcpy(device_base, op_kernel_size, &param_base, op_kernel_size, RT_MEMCPY_HOST_TO_DEVICE));
 
-  GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+  GE_CHK_RT_RET(aclrtCreateStream(&stream));
   GE_CHK_RT_RET(rtKernelLaunchEx(device_base, op_kernel_size, 0U, stream));
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   return SUCCESS;
 }
 
@@ -489,7 +490,7 @@ Status ModelManager::DestroyAicpuSessionForDevice(const uint64_t session_id,
   GELOGI("DestroyAicpuSession device id:%u", device_id);
   if (need_set_device) {
     GELOGI("Set device %u.", device_id);
-    GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+    GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   }
 
   const auto ret = KernelLaunchEx(aicpu::FWKAdapter::FWKOperateType::FWK_ADPT_SESSION_DESTROY, session_id, 0U, 0U);
@@ -499,7 +500,7 @@ Status ModelManager::DestroyAicpuSessionForDevice(const uint64_t session_id,
 
   if (need_set_device) {
     GELOGI("Reset device %u.", device_id);
-    GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(device_id)));
+    GE_CHK_RT_RET(aclrtResetDevice(static_cast<int32_t>(device_id)));
   }
   return ret;
 }
@@ -516,8 +517,8 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
     GELOGI("The session : %" PRIu64 " not created", session_id);
     return;
   }
-  rtContext_t ctx = nullptr;
-  const bool has_ctx = (rtCtxGetCurrent(&ctx) == RT_ERROR_NONE);
+  aclrtContext ctx = nullptr;
+  const bool has_ctx = (aclrtGetCurrentContext(&ctx) == ACL_SUCCESS);
   if (single_device) {
     if (iter->second.find(device_id) == iter->second.cend()) {
       GELOGI("The session:%" PRIu64 " not create on device:%u", session_id, device_id);
@@ -543,7 +544,7 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
       (void) sess_id_to_device_ids_.erase(iter);
     }
     if (has_ctx) {
-      (void) rtCtxSetCurrent(ctx);
+      (void) aclrtSetCurrentContext(ctx);
     }
   }
 }
@@ -635,7 +636,7 @@ Status ModelManager::DoLoadHybridModelOnline(const uint32_t model_id,
                                              const uint32_t device_id,
                                              const GeRootModelPtr &ge_root_model,
                                              const std::shared_ptr<ModelListener> &listener,
-                                             const rtStream_t stream) {
+                                             const aclrtStream stream) {
   auto hybrid_model = hybrid::HybridDavinciModel::Create(ge_root_model);
   GE_CHECK_NOTNULL(hybrid_model);
   hybrid_model->SetListener(listener);
@@ -667,7 +668,7 @@ bool ModelManager::IsNeedHybridLoad(const GeRootModel &ge_root_model) const {
 ///
 Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model,
                                      const GraphNodePtr &graph_node, const uint32_t device_id,
-                                     const rtStream_t stream) {
+                                     const aclrtStream stream) {
   std::shared_ptr<ModelListener> listener;
   if (graph_node->IsAsync()) {
     listener = MakeShared<RunAsyncListener>();
@@ -822,7 +823,7 @@ std::shared_ptr<DavinciModel> ModelManager::GetModel(const uint32_t id) {
 Status ModelManager::RecoverAllModel(const int32_t device_id) {
   // 校验device_id是否正确
   int32_t current_device_id = -1;
-  GE_ASSERT_RT_OK(rtGetDevice(&current_device_id));
+  GE_ASSERT_RT_OK(aclrtGetDevice(&current_device_id));
   GE_ASSERT_TRUE(current_device_id == device_id);
   const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
 
@@ -877,9 +878,9 @@ Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector
   const auto &model = GetModel(model_id);
   GE_CHECK_NOTNULL(model);
   const auto device_id = model->GetDeviceId();
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
-    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+    GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(device_id)));
   });
   GE_CHK_STATUS_RET(model->NnExecute(nullptr, false, inputs, outputs));
   GELOGI("Execute model %u success, device id is %d.", model_id, device_id);
@@ -1411,7 +1412,7 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
   GE_CHK_STATUS_RET(FileConstantUtils::RefreshRelativePath(model_helper.GetGeRootModel()->GetRootGraph()),
                     "Failed to refresh relative path, model_id:%u.", model_id);
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   (void)MsprofSetDeviceIdByGeModelIdx(model_id, static_cast<uint32_t>(device_id));
   /// In multi-threaded inference,  using the same session_id among multiple threads may cause some threads to fail.
   /// These session_ids come from the same model, so the values of session_id are the same.
@@ -1562,7 +1563,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
   GenModelId(model_id);
   davinci_model->SetId(model_id);
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   GELOGD("Get device_id %d success", device_id);
   davinci_model->SetDeviceId(static_cast<uint32_t>(device_id));
   ret = davinci_model->SetQueIds(model_queue_param.input_queues_attrs, model_queue_param.output_queues_attrs);
@@ -1636,7 +1637,7 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
   davinci_model->SetDumpProperties(dump_properties_);
   davinci_model->SetNeedModelConfig(true);
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   GELOGD("Get device_id %d success", device_id);
   davinci_model->SetDeviceId(static_cast<uint32_t>(device_id));
   GE_CHK_STATUS_RET(davinci_model->InitSpaceRegistry(root_model), "Get space registry failed!");
@@ -1669,7 +1670,7 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
 /// @param [out] output_data  output data
 /// @param [out] output_desc  description of output data
 ///
-Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+Status ModelManager::ExecuteModel(const uint32_t model_id, const aclrtStream stream, const bool async_mode,
                                   const InputData &input_data, const std::vector<GeTensorDesc> &input_desc,
                                   OutputData &output_data, std::vector<GeTensorDesc> &output_desc,
                                   const std::vector<GeTensor> &input_tensor,
@@ -1749,7 +1750,7 @@ void GetGeTensorDescs(const std::vector<GeTensor> &tensors, std::vector<GeTensor
 }
 }
 
-Status ModelManager::ExecuteModelAsync(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+Status ModelManager::ExecuteModelAsync(const uint32_t model_id, const aclrtStream stream, const bool async_mode,
                                        const std::vector<GeTensor> &input_tensor,
                                        std::vector<GeTensor> &output_tensor) {
   InputData input_buffer;
@@ -1787,7 +1788,7 @@ Status ModelManager::ExecuteModelAsync(const uint32_t model_id, const rtStream_t
   return status;
 }
 
-Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+Status ModelManager::ExecuteModel(const uint32_t model_id, const aclrtStream stream, const bool async_mode,
                                   const std::vector<GeTensor> &input_tensor,
                                   std::vector<GeTensor> &output_tensor) {
   GE_ASSERT_SUCCESS(ExecuteModelAsync(model_id, stream, async_mode,
@@ -1800,7 +1801,7 @@ Status ModelManager::ExecuteModel(const uint32_t model_id, const rtStream_t stre
   return SUCCESS;
 }
 
-Status ModelManager::ExecuteModelWithStream(const uint32_t model_id, const rtStream_t stream, const bool async_mode,
+Status ModelManager::ExecuteModelWithStream(const uint32_t model_id, const aclrtStream stream, const bool async_mode,
                                   const std::vector<gert::Tensor> &input_tensor,
                                   std::vector<gert::Tensor> &output_tensor) {
   const auto &davinci_model = GetModel(model_id);
@@ -1812,7 +1813,7 @@ Status ModelManager::ExecuteModelWithStream(const uint32_t model_id, const rtStr
 
 Status ModelManager::ExecuteModelWithStreamAsync(const uint32_t model_id, const GraphNodePtr &graph_node,
                                                  const std::vector<GeTensor> &input_tensor,
-                                                 std::vector<GeTensor> &output_tensor, const rtStream_t stream) {
+                                                 std::vector<GeTensor> &output_tensor, const aclrtStream stream) {
   // ExecuteModelWithStreamAsync: dynamic model should return output tensor to usr
   const auto &hybrid_davinci_model = GetHybridModel(model_id);
   if (hybrid_davinci_model != nullptr) {
@@ -1843,7 +1844,7 @@ Status ModelManager::ExecuteModelWithStreamAsync(const uint32_t model_id, const 
 
 Status ModelManager::ExecuteModelWithStreamAsync(const uint32_t model_id, const GraphNodePtr &graph_node,
                                                  const std::vector<gert::Tensor> &input_tensor,
-                                                 std::vector<gert::Tensor> &output_tensor, const rtStream_t stream) {
+                                                 std::vector<gert::Tensor> &output_tensor, const aclrtStream stream) {
   // ExecuteModelWithStreamAsync: dynamic model should return output tensor to usr
   const auto &hybrid_davinci_model = GetHybridModel(model_id);
   if (hybrid_davinci_model != nullptr) {
@@ -1875,7 +1876,7 @@ Status ModelManager::CreateAicpuSession(const uint64_t session_id) {
   const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
   auto &device_ids = sess_id_to_device_ids_[session_id];
   int32_t device_id = 0;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   GELOGI("CreateAicpuSession device id:%d", device_id);
   const auto &it = device_ids.find(static_cast<uint32_t>(device_id));
   // never been created by any model
@@ -1903,8 +1904,8 @@ Status ModelManager::LoadCustAicpuSo(const CustAICPUKernelPtr &aicpu_kernel, con
   }
 
   // get current context
-  rtContext_t rt_cur_ctx = nullptr;
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
+  aclrtContext rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(aclrtGetCurrentContext(&rt_cur_ctx));
 
   // use current context as resource key
   const std::lock_guard<std::mutex> lk(cust_aicpu_mutex_);
@@ -1944,8 +1945,8 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
     return SUCCESS;
   }
   // get current context
-  rtContext_t rt_cur_ctx = nullptr;
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
+  aclrtContext rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(aclrtGetCurrentContext(&rt_cur_ctx));
 
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
   const auto it = cust_aicpu_so_.find(resource_id);
@@ -1969,14 +1970,14 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
     }
   }
 
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   std::vector<void *> allocated_mem;
   const std::function<void()> callback = [&stream, &allocated_mem]() {
     for (auto &mem : allocated_mem) {
       GE_CHK_RT(rtFree(mem));
     }
     if (stream != nullptr) {
-      GE_CHK_RT(rtStreamDestroy(stream));
+      GE_CHK_RT(aclrtDestroyStream(stream));
     }
   };
   GE_MAKE_GUARD(release, callback);
@@ -2028,7 +2029,7 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   GE_ASSERT_EOK(strcpy_s(batch_cust_so.kernel_name, sizeof(batch_cust_so.kernel_name), kernel_name.c_str()));
 
   constexpr uint32_t batch_args_size = static_cast<uint32_t>(sizeof(BatchLoadOpFromBufArgs));
-  GE_CHK_RT(rtStreamCreate(&stream, 0));
+  GE_CHK_RT(aclrtCreateStream(&stream));
   rtAicpuArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<void *>(&batch_cust_so));
   args_info.argsSize = batch_args_size;
@@ -2043,7 +2044,7 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   GELOGI("Load cust so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
          args_info.kernelNameAddrOffset, args_info.timeout);
 
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   GELOGI("Cpu kernel launch task success.");
   return SUCCESS;
 }
@@ -2062,8 +2063,8 @@ Status ModelManager::LaunchCustAicpuSo() {
 
 Status ModelManager::GetPlatformInfosSoName(std::string &so_name) {
   // get current context
-  rtContext_t rt_cur_ctx = nullptr;
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
+  aclrtContext rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(aclrtGetCurrentContext(&rt_cur_ctx));
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
   std::vector<std::string> v_so_name;
   {
@@ -2187,7 +2188,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
     return SUCCESS;
   }
 
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   void *d_aicpu_data = nullptr;
   void *d_so_name = nullptr;
   const std::function<void()> callback = [&stream, &d_aicpu_data, &d_so_name]() -> void {
@@ -2198,7 +2199,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
       GE_CHK_RT(rtFree(d_so_name));
     }
     if (stream != nullptr) {
-      GE_CHK_RT(rtStreamDestroy(stream));
+      GE_CHK_RT(aclrtDestroyStream(stream));
     }
   };
   GE_MAKE_GUARD(release, callback);
@@ -2220,7 +2221,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
     GE_ASSERT_EOK(strcpy_s(aicpu_so_buf.so_name, sizeof(aicpu_so_buf.so_name), kLibAicpuExtendKernelsSo.c_str()));
     GE_ASSERT_EOK(strcpy_s(aicpu_so_buf.kernel_name, sizeof(aicpu_so_buf.kernel_name), kernel_name.c_str()));
 
-    GE_CHK_RT(rtStreamCreate(&stream, 0));
+    GE_CHK_RT(aclrtCreateStream(&stream));
     rtAicpuArgsEx_t args_info = {};
     args_info.args = static_cast<void *>(&aicpu_so_buf);
     args_info.argsSize = static_cast<uint32_t>(sizeof(LoadSoFromBufArgs));
@@ -2238,7 +2239,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
            kernel_name.c_str(), PtrToValue(stream));
     GELOGI("Load build in so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
            args_info.kernelNameAddrOffset, args_info.timeout);
-    GE_CHK_RT_RET(rtStreamSynchronize(stream));
+    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
   }
   return SUCCESS;
 }
@@ -2366,9 +2367,9 @@ Status ModelManager::SyncExecuteHybridModel(const uint32_t model_id, const std::
   const auto &model = GetHybridModel(model_id);
   GE_ASSERT_NOTNULL(model);
   const auto device_id = model->GetDeviceId();
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
-    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+    GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(device_id)));
   });
   return model->Execute(inputs, outputs);
 }
@@ -2492,10 +2493,10 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
                  sizeof(SysOpCheckResp));
   GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "[Memcpy] Call memcpy failed from src op_check_info_res, ret=%d", ret);
 
-  rtStream_t stream = nullptr;
-  GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+  aclrtStream stream = nullptr;
+  GE_CHK_RT_RET(aclrtCreateStream(&stream));
   GE_MAKE_GUARD(stream_guard, [&stream]() {
-    GE_CHK_RT(rtStreamDestroy(stream));
+    GE_CHK_RT(aclrtDestroyStream(stream));
   });
   rtArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<void *>(args.get()));
@@ -2504,7 +2505,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
   GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
       kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
-  GE_CHK_RT_RET(rtStreamSynchronize(stream));
+  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
 
   // Check the response
   const void *const d_op_check_info_res = ValueToPtr(PtrToValue(args.get()) + op_check_info_req.offSetLen);
@@ -2717,14 +2718,14 @@ Status ModelManager::UnloadTaskForDavinciModel(const DumpProperties &dump_proper
     const auto davinci_model = model.second;
     int32_t device_id = 0;
     bool is_set = false;
-    if ((rtGetDevice(&device_id) != RT_ERROR_NONE) || (device_id < 0)) {
+    if ((aclrtGetDevice(&device_id) != ACL_SUCCESS) || (device_id < 0)) {
       device_id = static_cast<int32_t>(davinci_model->GetDeviceId());
-      GE_CHK_RT_RET(rtSetDevice(device_id));
+      GE_CHK_RT_RET(aclrtSetDevice(device_id));
       is_set = true;
     }
     davinci_model->UnloadDumpInfo();
     if (is_set) {
-      GE_CHK_RT(rtDeviceReset(device_id));
+      GE_CHK_RT(aclrtResetDevice(device_id));
     }
   }
   return SUCCESS;
@@ -2745,7 +2746,7 @@ Status ModelManager::SetCallBackFuncForDumpManager() {
 }
 
 Status ModelManager::ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id,
-                                             const GraphNodePtr &graph_node, const rtStream_t stream) {
+                                             const GraphNodePtr &graph_node, const aclrtStream stream) {
   if (stream == nullptr) {
     return SUCCESS;
   }

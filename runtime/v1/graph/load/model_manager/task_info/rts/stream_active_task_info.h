@@ -13,6 +13,7 @@
 
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/op_desc.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 class StreamActiveTaskInfo : public TaskInfo {
@@ -28,7 +29,7 @@ class StreamActiveTaskInfo : public TaskInfo {
   Status Distribute() override;
 
  private:
-  rtStream_t active_stream_{nullptr};
+  aclrtStream active_stream_{nullptr};
   uint32_t active_stream_id_{0U};
   uint32_t op_index_{0U};
   OpDescPtr op_desc_{nullptr};

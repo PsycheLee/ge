@@ -98,6 +98,7 @@ class UserHybridGraphManagerlUT : public testing::Test {
   void SetUp() override {
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(nullptr); // gert的rts stub不能在多线程环境下工作，因此使用默认rts stub
+    AclRuntimeStub::Install(nullptr);
   }
   void TearDown() override {
     gert_stub_.Clear();
@@ -321,6 +322,7 @@ TEST_F(UserHybridGraphManagerlUT, RunGraphAsyncTest) {
   EXPECT_TRUE(session.IsGraphNeedRebuild(graph_id));
   EXPECT_EQ(GEFinalize(), SUCCESS);
   RuntimeStub::Reset();
+  AclRuntimeStub::Reset();
   ge_env.Reset();
 }
 

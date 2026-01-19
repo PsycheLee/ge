@@ -128,14 +128,14 @@ Status EnsureModelVarMemoryMalloced(const GeRootModelPtr &model, const std::shar
   return SUCCESS;
 }
 
-ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
+ge::Status DoRtStreamSyncWithTimeout(aclrtStream stream) {
   auto timeout = ge::GetContext().StreamSyncTimeout();
-  auto rt_ret = rtStreamSynchronizeWithTimeout(stream, timeout);
+  auto rt_ret = aclrtSynchronizeStreamWithTimeout(stream, timeout);
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
-    GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
-           rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
-                      timeout, rt_ret);
+    GELOGE(rt_ret, "[Invoke][aclrtSynchronizeStreamWithTimeout] failed, stream synchronize timeout:%d, ret:%d.",
+        timeout, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "aclrtSynchronizeStreamWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+        timeout, rt_ret);
     return ge::FAILED;
   } else if (rt_ret == ACL_ERROR_RT_END_OF_SEQUENCE) {
     GELOGD("SyncStream return END_OF_SEQUENCE");
@@ -339,10 +339,10 @@ Status GraphVarVisitor::AssembleDeviceSharedConstants(const vector<ge::NodePtr> 
 
 Status GraphVarVisitor::CopySharedConstant(const std::shared_ptr<ge::VarManager> &var_manager, uint32_t device_id,
                                            const std::vector<SharedConstantCopyHelper> &helpers) const {
-  // every thread needs to rtSetDevice
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  // every thread needs to aclrtSetDevice
+  GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
-      GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+      GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(device_id)));
   });
 
   for (const auto &helper : helpers) {
@@ -505,10 +505,10 @@ Status GraphVarVisitor::PreLoadFileConstant(const ge::OpDescPtr &op_desc, const 
 
 Status GraphVarVisitor::LoadFileConstantToDevice(const ExternalWeightManagerPtr &manager, const uint32_t device_id,
                                                  std::vector<H2DCopyHelper> &node_infos) const {
-  // every thread needs to rtSetDevice
-  GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+  // every thread needs to aclrtSetDevice
+  GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
   GE_MAKE_GUARD(reset_device, [device_id]() {
-    GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
+    GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(device_id)));
   });
 
   for (auto &helper : node_infos) {
@@ -624,7 +624,7 @@ Status GraphVarVisitor::GetVarShapeAndMemory(const std::string &id, gert::Storag
   return SUCCESS;
 }
 
-HybridModelRtV2Executor::HybridModelRtV2Executor(HybridModel *const model, uint32_t device_id, const rtStream_t stream)
+HybridModelRtV2Executor::HybridModelRtV2Executor(HybridModel *const model, uint32_t device_id, const aclrtStream stream)
     : HybridModelExecutor(model, device_id, stream), num_inputs_(0U), num_outputs_(0U) {
 }
 
@@ -911,14 +911,14 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
  * rt_outputs_保存gert::Tensor裸指针，指向outputs中的对象。outputs.clear()会触发内存释放，
  * 因此rt_outputs_中变成了无效指针，在为外部StepDoneV2中会赋值为null。
  */
-Status HybridModelRtV2Executor::RecycleOutputs(std::vector<gert::Tensor> &outputs, const rtStream_t stream) const {
+Status HybridModelRtV2Executor::RecycleOutputs(std::vector<gert::Tensor> &outputs, const aclrtStream stream) const {
   GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
   outputs.clear();
   GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
   return SUCCESS;
 }
 
-Status HybridModelRtV2Executor::AllocatorRecycle(const rtStream_t stream) const {
+Status HybridModelRtV2Executor::AllocatorRecycle(const aclrtStream stream) const {
   const auto allocators = const_cast<ScalableAllocatorManager *>(&allocator_manager_)->GetAllocator("", stream);
   if (allocators != nullptr) {
     auto *allocator =
@@ -1024,7 +1024,7 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
   return SUCCESS;
 }
 
-Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t stream) {
+Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const aclrtStream stream) {
   bool update_stream_core_num = false;
   if (!run_ctx_.aicore_num_str_.empty()) {
     int32_t aicore_num = -1;
@@ -1053,7 +1053,7 @@ Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t strea
 }
 
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
-                                                       std::vector<gert::Tensor> &outputs, const rtStream_t stream) {
+                                                       std::vector<gert::Tensor> &outputs, const aclrtStream stream) {
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
@@ -1112,7 +1112,7 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
 }
 
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs,
-                                                       std::vector<GeTensor> &outputs, const rtStream_t stream) {
+                                                       std::vector<GeTensor> &outputs, const aclrtStream stream) {
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
@@ -1261,7 +1261,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   int32_t cur_device_id = -1;
   if (run_ctx_.enable_input_batch_cpy_) {
     ResetMemcpyBatchParams();
-    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
   }
   size_t idx = 0;
   for (size_t i = 0U; i < num_inputs_; ++i) {
@@ -1407,7 +1407,7 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
   int32_t cur_device_id = -1;
   if (run_ctx_.enable_input_batch_cpy_) {
     ResetMemcpyBatchParams();
-    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
   }
   size_t idx = 0;
   for (size_t i = 0U; i < num_inputs_; ++i) {

@@ -16,6 +16,7 @@
 #include "graph/manager/mem_manager.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "runtime/stream.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 Status SingleOpManager::GetOpFromModel(const std::string &model_name, const ModelData &model_data,
@@ -62,7 +63,7 @@ Status SingleOpManager::ReleaseResource(const void *const stream) {
   return SUCCESS;
 }
 
-StreamResource *SingleOpManager::GetResource(const uintptr_t resource_id, rtStream_t const stream) {
+StreamResource *SingleOpManager::GetResource(const uintptr_t resource_id, aclrtStream const stream) {
   const std::lock_guard<std::recursive_mutex> lk(mutex_);
   const auto it = stream_resources_.find(resource_id);
   StreamResource *res = nullptr;
@@ -138,12 +139,12 @@ void SingleOpManager::RegisterTilingFunc() {
   tiling_func_registered_ = true;
 }
 
-Status SingleOpManager::GetResourceId(rtStream_t const stream, uintptr_t &resource_id) {
+Status SingleOpManager::GetResourceId(aclrtStream const stream, uintptr_t &resource_id) {
   // runtime uses NULL to denote a default stream for each device
   if (stream == nullptr) {
     // get current context default stream
-    rtStream_t curCtxDefaultStream = nullptr;
-    GE_CHK_RT_RET(rtCtxGetCurrentDefaultStream(&curCtxDefaultStream));
+    aclrtStream curCtxDefaultStream = nullptr;
+    GE_CHK_RT_RET(aclrtCtxGetCurrentDefaultStream(&curCtxDefaultStream));
     GELOGI("use current context default stream as resource index");
     resource_id = static_cast<uintptr_t>(PtrToValue(curCtxDefaultStream));
   } else {
@@ -154,7 +155,7 @@ Status SingleOpManager::GetResourceId(rtStream_t const stream, uintptr_t &resour
   return SUCCESS;
 }
 
-Status SingleOpManager::SetAllocator(rtStream_t const stream, Allocator *const allocator) {
+Status SingleOpManager::SetAllocator(aclrtStream const stream, Allocator *const allocator) {
   uintptr_t resource_id = 0U;
   GE_ASSERT_SUCCESS(GetResourceId(stream, resource_id));
   auto res = GetResource(resource_id, stream);

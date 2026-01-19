@@ -9,7 +9,6 @@
  */
 
 #include "common/dump/dump_op.h"
-
 #include <array>
 #include "common/dump/dump_manager.h"
 #include "common/plugin/datatype_util.h"
@@ -258,7 +257,7 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
 
 void DumpOp::SetDumpInfo(const DumpProperties &dump_properties, const OpDescPtr &op_desc,
                          const std::vector<uintptr_t> &input_addrs, const std::vector<uintptr_t> &output_addrs,
-                         rtStream_t const stream) {
+                         aclrtStream const stream) {
   dump_properties_ = dump_properties;
   op_desc_ = op_desc;
   input_addrs_ = input_addrs;
@@ -528,7 +527,7 @@ Status DumpOp::BuildFftsSubOpTask(toolkit::aicpu::dump::OpMappingInfo &op_mappin
 Status DumpOp::GenerateFftsDump(const DumpProperties &dump_properties, void *&load_dump_info, uint32_t &load_dump_len,
                                 void *&unload_dump_info, uint32_t &unload_dump_len, const bool is_single_op_dump) {
   int32_t device_id = 0;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   GE_RETURN_WITH_LOG_IF_TRUE(device_id < 0, "Check device_id %d failed", device_id);
   dump_properties_ = dump_properties;
 
@@ -618,10 +617,10 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
          op_desc_->GetName().c_str(), static_cast<int32_t>(is_single_op_dump), static_cast<int32_t>(need_device_args));
 
   int32_t device_id = 0;
-  const rtError_t rt_ret = rtGetDevice(&device_id);
-  if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtGetDevice]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "[Call][rtGetDevice]Failed, ret %d", rt_ret);
+  const aclError rt_ret = aclrtGetDevice(&device_id);
+  if (rt_ret != ACL_SUCCESS) {
+    GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][aclrtGetDevice]Failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "[Call][aclrtGetDevice]Failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if (device_id < 0) {
@@ -648,9 +647,9 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   GELOGI("Dump step is %s, dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
          dump_path.c_str());
   if ((task_id_ == 0U) || (stream_id_ == 0U)) {
-    GE_CHK_RT(rtsGetThreadLastTaskId(&task_id_));
+    GE_CHK_RT(aclrtGetThreadLastTaskId(&task_id_));
     int32_t temp_stream_id;
-    GE_CHK_RT(rtsStreamGetId(stream_, &temp_stream_id));
+    GE_CHK_RT(aclrtStreamGetId(stream_, &temp_stream_id));
     stream_id_ = static_cast<uint32_t>(temp_stream_id);
   }
   int32_t bit_width;

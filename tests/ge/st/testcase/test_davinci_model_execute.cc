@@ -3500,14 +3500,15 @@ TEST_F(DavinciModelTest, GetEventIdForBlockingAicpuOp_fail) {
   uint32_t event_id = 0;
 
   model.stream_2_event_[stream] = (rtEvent_t)2;
-  g_runtime_stub_mock = "rtGetEventID";
+  g_acl_stub_mock = "aclrtGetEventId";
   EXPECT_NE(model.GetEventIdForBlockingAicpuOp(op_desc, stream, event_id), SUCCESS);
 
   model.stream_2_event_.clear();
   EXPECT_NE(model.GetEventIdForBlockingAicpuOp(op_desc, stream, event_id), SUCCESS);
 
-  g_runtime_stub_mock = "rtEventCreateWithFlag";
-  EXPECT_EQ(model.GetEventIdForBlockingAicpuOp(op_desc, stream, event_id), SUCCESS); //??
+  g_acl_stub_mock = "aclrtCreateEventWithFlag";
+  EXPECT_NE(model.GetEventIdForBlockingAicpuOp(op_desc, stream, event_id), SUCCESS);
+  g_acl_stub_mock = "";
 }
 
 /**
@@ -3546,7 +3547,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_su
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
   uint32_t stream_num_dev_avail;
-  (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+  (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
@@ -3593,7 +3594,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_stream_resource_fa
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
   uint32_t stream_num_dev_avail;
-  (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+  (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 33));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), FAILED);
   EXPECT_EQ(model_mgr.model_map_.size(), 0);
@@ -3648,7 +3649,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
   uint32_t event_num_dev_avail;
-  (void)rtGetAvailEventNum(&event_num_dev_avail);
+  (void)aclrtGetEventAvailNum(&event_num_dev_avail);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_EVENT_NUM, event_num_dev_avail + 32 + 2)); // 32：model event 2：kfc stream event
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
@@ -3754,7 +3755,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_multi_model_stream
   (void)BuildGraphNode(graph_id_3, graph_node_3, flow_root_model_3, ge_model_3);
 
   uint32_t stream_num_dev_avail;
-  (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+  (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_3, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 32 + 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_3, graph_node_3), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
@@ -3803,7 +3804,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
   uint32_t stream_num_dev_avail;
-  (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+  (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
@@ -3871,7 +3872,7 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_model_stream_resou
   (void)BuildGraphNode(graph_id_2, graph_node_2, flow_root_model_2, ge_model_2);
 
   uint32_t stream_num_dev_avail;
-  (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+  (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), FAILED);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);

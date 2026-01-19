@@ -29,7 +29,6 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "runtime/mem.h"
 #include "api/aclgrph/option_utils.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/profiling_init.h"
@@ -44,7 +43,7 @@
 #include "register/core_num_utils.h"
 
 namespace ge {
-void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
+void CopyGeOutputsMemToUserOutputs(const aclrtStream stream, const std::vector<GeTensor> &ge_outputs,
                                    std::vector<Tensor> &outputs) {
   // if alloc output memory by external allocator, should copy to user.
   AllocatorPtr external_allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
@@ -64,7 +63,6 @@ void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<Ge
 namespace {
 constexpr int32_t kDumpStatus = 0;
 constexpr int32_t kDecimalSystem = 10;
-constexpr int32_t kSocVersionLen = 50;
 
 Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options) {
   auto iter = options.find(OPTION_EXEC_DISABLE_REUSED_MEMORY);
@@ -172,11 +170,10 @@ Status InnerSession::Initialize() {
 
   const std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
   if (it == options_.cend()) {
-    char version[kSocVersionLen] = {0};
-    rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
-    GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-        REPORT_INNER_ERR_MSG("E19999", "rtGetSocVersion failed.");
-        GELOGE(rt_ret, "[Get][SocVersion]rtGetSocVersion failed");
+    const char *version = aclrtGetSocName();
+    GE_IF_BOOL_EXEC(version == nullptr,
+        REPORT_INNER_ERR_MSG("E19999", "aclrtGetSocName failed.");
+        GELOGE(FAILED, "[Get][SocVersion]aclrtGetSocName failed");
         return FAILED;)
     GELOGI("Succeeded in getting SOC_VERSION[%s] from runtime in InnerSession::Initialize.", version);
     options_.insert(std::make_pair(ge::SOC_VERSION, version));
@@ -215,7 +212,7 @@ Status InnerSession::Initialize() {
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
   SetSessionDeviceId();
-  GE_CHK_STATUS_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
+  GE_CHK_STATUS_RET(aclrtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
 
   ModelHelper model_helper;
   GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
@@ -256,7 +253,7 @@ Status InnerSession::Finalize() {
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
   if (dflow_session_impl_ != nullptr) {
-    // must call before rtDeviceReset.
+    // must call before aclrtResetDevice.
     GE_CHK_STATUS_RET(dflow_session_impl_->Finalize(), "[Finalize][DflowSession] failed.");
   }
   if (user_hybrid_graph_manager_ != nullptr) {
@@ -276,7 +273,7 @@ Status InnerSession::Finalize() {
   // release analyzer saved info(Session Level)
   Analyzer::GetInstance()->DestroySessionJsonObject(session_id_);
 
-  GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
+  GE_CHK_RT(aclrtResetDevice(static_cast<int32_t>(GetContext().DeviceId())));
   GE_CHK_STATUS_RET(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
   VarManagerPool::Instance().RemoveVarManager(session_id_);
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
@@ -439,6 +436,8 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
   }
 }
 
+
+
 Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
                                std::vector<gert::Tensor> &outputs) {
   GELOGI("[InnerSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
@@ -454,7 +453,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor>
   }
 }
 
-Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
+Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const aclrtStream stream,
                                                  const std::vector<gert::Tensor> &inputs,
                                                  std::vector<gert::Tensor> &outputs) {
   if (logLevel_ <= DLOG_INFO) {
@@ -480,7 +479,7 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
   return SUCCESS;
 }
 
-Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream,
+Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, aclrtStream stream,
                                              const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Run graph with stream begin, session id = %lu, graph id = %u,"

@@ -21,6 +21,8 @@
 #include "common/profiling_definitions.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "formats/utils/formats_trans_utils.h"
+#include "acl/acl_rt.h"
+
 namespace ge {
 namespace {
 InputData GetInputDataFromGertTensors(const std::vector<gert::Tensor> &inputs) {
@@ -59,7 +61,7 @@ Status TensorValue2GeTensor(ge::hybrid::TensorValue &&tensor_value, const ConstG
 }
 namespace hybrid {
 HybridModelRtV1Executor::HybridModelRtV1Executor(HybridModel *const model, const uint32_t device_id,
-                                                 const rtStream_t stream, ThreadPool *const thread_pool)
+                                                 const aclrtStream stream, ThreadPool *const thread_pool)
     : HybridModelExecutor(model, device_id, stream),
       executor_(model_->GetRootGraphItem(), &context_, false, thread_pool),
       data_dumper_(nullptr) {}
@@ -284,8 +286,8 @@ Status HybridModelRtV1Executor::Cleanup() {
 }
 
 Status HybridModelRtV1Executor::InitExecutionContext(CallbackManager *const callback_manager) {
-  GE_CHK_RT_RET(rtCtxGetCurrent(&context_.rt_context));
-  GE_CHK_RT_RET(rtCtxSetCurrent(context_.rt_context));
+  GE_CHK_RT_RET(aclrtGetCurrentContext(&context_.rt_context));
+  GE_CHK_RT_RET(aclrtSetCurrentContext(context_.rt_context));
 
   context_.is_host_cpu = ::ge::GetContext().GetHostExecFlag();
   context_.global_step = model_->GetGlobalStep();

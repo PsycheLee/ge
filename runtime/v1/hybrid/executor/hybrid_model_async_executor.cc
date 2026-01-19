@@ -29,7 +29,6 @@ namespace ge {
 namespace hybrid {
 namespace {
 const size_t kMinimumPiplineStages = 2U;
-const uint64_t kStopOnFailure = 1U;
 
 Status CheckBlockingOp(const ComputeGraphPtr &graph, bool &has_blocking_op) {
   GE_CHECK_NOTNULL(graph);
@@ -69,12 +68,12 @@ HybridModelAsyncExecutor::~HybridModelAsyncExecutor() {
   if (stream_ != nullptr) {
     if (owner_stream_) {
       NpuMemoryAllocator::ClearStream(stream_);
-      GE_CHK_RT(rtStreamDestroy(stream_));
+      GE_CHK_RT(aclrtDestroyStream(stream_));
     } else if (default_stream_guarder.default_stream != nullptr) {
       default_stream_guarder.stream_ref_count--;
       if (default_stream_guarder.stream_ref_count == 0U) {
         NpuMemoryAllocator::ClearStream(default_stream_guarder.default_stream);
-        GE_CHK_RT(rtStreamDestroy(default_stream_guarder.default_stream));
+        GE_CHK_RT(aclrtDestroyStream(default_stream_guarder.default_stream));
         default_stream_guarder.default_stream = nullptr;
       }
     } else {
@@ -149,14 +148,14 @@ Status HybridModelAsyncExecutor::Stop() {
   if (stream_ != nullptr) {
     if (owner_stream_) {
       NpuMemoryAllocator::ClearStream(stream_);
-      GE_CHK_RT(rtStreamSynchronize(stream_));
-      GE_CHK_RT(rtStreamDestroyForce(stream_));
+      GE_CHK_RT(aclrtSynchronizeStream(stream_));
+      GE_CHK_RT(aclrtDestroyStreamForce(stream_));
     } else if (default_stream_guarder.default_stream != nullptr) {
       default_stream_guarder.stream_ref_count--;
       if (default_stream_guarder.stream_ref_count == 0U) {
         NpuMemoryAllocator::ClearStream(default_stream_guarder.default_stream);
-        GE_CHK_RT(rtStreamSynchronize(default_stream_guarder.default_stream));
-        GE_CHK_RT(rtStreamDestroyForce(default_stream_guarder.default_stream));
+        GE_CHK_RT(aclrtSynchronizeStream(default_stream_guarder.default_stream));
+        GE_CHK_RT(aclrtDestroyStreamForce(default_stream_guarder.default_stream));
         default_stream_guarder.default_stream = nullptr;
       }
     } else {
@@ -183,7 +182,7 @@ Status HybridModelAsyncExecutor::BuildExecutor() {
   return SUCCESS;
 }
 
-Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
+Status HybridModelAsyncExecutor::Init(const aclrtStream stream) {
   data_inputer_ = MakeUnique<DataInputer>();
   GE_CHECK_NOTNULL(data_inputer_);
   // 如果用户传入了stream，将stream设置为用户传入的, 更新own_stream_为true。
@@ -210,16 +209,15 @@ Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
       auto &default_stream_guarder = GetDefaultStreamGuarder();
       const std::lock_guard<std::mutex> lk(default_stream_guarder.mu);
       if (default_stream_guarder.default_stream == nullptr) {
-        GE_CHK_RT_RET(rtStreamCreateWithFlags(&default_stream_guarder.default_stream,
-                                              static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
-        GE_CHK_RT_RET(rtStreamSetMode(default_stream_guarder.default_stream, kStopOnFailure));
+        GE_CHK_RT_RET(aclrtCreateStreamWithConfig(&default_stream_guarder.default_stream, 0U, stream_flags));
+        GE_CHK_RT_RET(aclrtSetStreamFailureMode(default_stream_guarder.default_stream, ACL_STOP_ON_FAILURE));
         GELOGD("Create default stream=%p, device id = %u", default_stream_guarder.default_stream, device_id_);
       }
       default_stream_guarder.stream_ref_count++;
       stream_ = default_stream_guarder.default_stream;
     } else {
-      GE_CHK_RT_RET(rtStreamCreateWithFlags(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
-      GE_CHK_RT_RET(rtStreamSetMode(stream_, kStopOnFailure));
+      GE_CHK_RT_RET(aclrtCreateStreamWithConfig(&stream_, 0U, stream_flags));
+      GE_CHK_RT_RET(aclrtSetStreamFailureMode(stream_, ACL_STOP_ON_FAILURE));
       GELOGD("Create stream=%p, device id = %u", stream_, device_id_);
       owner_stream_ = true;
     }
@@ -232,9 +230,9 @@ Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
 Status HybridModelAsyncExecutor::RunInternal() {
   const auto device_id = static_cast<int32_t>(device_id_);
   GELOGD("Hybrid model start. model_id = %u, device_id = %u", model_id_, device_id_);
-  GE_CHK_RT_RET(rtSetDevice(device_id));
+  GE_CHK_RT_RET(aclrtSetDevice(device_id));
   // DeviceReset before thread run finished!
-  GE_MAKE_GUARD(not_used_var, [&device_id] { GE_CHK_RT(rtDeviceReset(device_id)); });
+  GE_MAKE_GUARD(not_used_var, [&device_id] { GE_CHK_RT(aclrtResetDevice(device_id)); });
 
   while (run_flag_) {
     // Model has not indeedly started running before received data
@@ -265,7 +263,7 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<DataBuffer> &inputs,
                                          const std::vector<GeTensorDesc> &input_desc,
                                          std::vector<DataBuffer> &outputs,
                                          std::vector<GeTensorDesc> &output_desc,
-                                         rtStream_t stream) {
+                                         aclrtStream stream) {
   GELOGI("Start to execute model.");
   output_cache_.clear();
   HybridModelExecutor::ExecuteArgs args;
@@ -312,13 +310,13 @@ Status HybridModelAsyncExecutor::Execute(const std::vector<DataBuffer> &inputs,
 
 Status HybridModelAsyncExecutor::ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs,
                                                         std::vector<GeTensor> &outputs,
-                                                        rtStream_t stream) {
+                                                        aclrtStream stream) {
     return executor_->ExecuteWithStreamAsync(inputs, outputs, stream);
 }
 
 Status HybridModelAsyncExecutor::ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
                                                         std::vector<gert::Tensor> &outputs,
-                                                        rtStream_t stream) {
+                                                        aclrtStream stream) {
     return executor_->ExecuteWithStreamAsync(inputs, outputs, stream);
 }
 
