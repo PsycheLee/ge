@@ -125,6 +125,8 @@ target_link_options(register PRIVATE
 )
 
 target_link_libraries(register
+    PUBLIC
+        metadef_headers
     PRIVATE
         intf_pub
         msprof_headers
@@ -144,8 +146,7 @@ target_link_libraries(register
         static_mmpa
         -Wl,--as-needed
         json
-    PUBLIC
-        metadef_headers
+
 )
 
 ############ libregister.a ############
