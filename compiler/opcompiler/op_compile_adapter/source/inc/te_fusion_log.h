@@ -18,7 +18,7 @@
 #include "dlog_pub.h"
 #include "securec.h"
 #include "inc/te_fusion_error_code.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 namespace te {
 namespace fusion {
@@ -144,13 +144,13 @@ constexpr const int MAX_LOG_SIZE = 8192;
 
 #define REPORT_TE_INNER_ERROR(format, ...)                              \
     do {                                                                \
-        REPORT_INNER_ERROR(EM_INNER_ERROR, format, ##__VA_ARGS__);      \
+        REPORT_INNER_ERR_MSG(EM_INNER_ERROR, format, ##__VA_ARGS__);      \
         TE_ERRLOGF(format, ##__VA_ARGS__);                              \
     } while (0)
 
 #define REPORT_TE_INNER_WARN(format, ...)                                \
     do {                                                                 \
-        REPORT_INNER_ERROR(EM_INNER_WARNING, format, ##__VA_ARGS__);     \
+        REPORT_INNER_ERR_MSG(EM_INNER_WARNING, format, ##__VA_ARGS__);     \
         TE_WARNLOGF(format, ##__VA_ARGS__);                              \
     } while (0)
 
