@@ -276,6 +276,7 @@ target_link_libraries(llm_engine_test
 )
 
 add_subdirectory(fast_runtime_v2)
+add_subdirectory(fast_runtime_v2/dvpp/dvpp_rtkernel)
 add_subdirectory(autofuse)
 
 add_test(NAME llm_engine_test COMMAND llm_engine_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/llm_engine_test.xml)
