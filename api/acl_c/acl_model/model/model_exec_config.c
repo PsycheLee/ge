@@ -13,6 +13,7 @@
 #include "framework/executor_c/ge_executor.h"
 #include "log_inner.h"
 #include "model_desc_internal.h"
+#include "acl/acl_mdl.h"
 
 typedef aclError (*CheckMdlExecConfigFunc)(const void *const, const size_t);
 typedef aclError (*SetMdlExecConfigFunc)(aclmdlExecConfigHandle *const, const void *const);
