@@ -13,6 +13,7 @@
 
 #include <map>
 #include <mutex>
+#include "acl/acl_rt.h"
 #include "runtime/rt.h"
 #include "framework/common/debug/ge_log.h"
 
@@ -26,7 +27,7 @@ enum class MngActionType : uint32_t {
 
 typedef union {
   rtStream_t stream;
-  rtContext_t context;
+  aclrtContext context;
   int32_t device_id;
 } MngResourceHandle;
 
