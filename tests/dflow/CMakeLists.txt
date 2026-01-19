@@ -10,3 +10,4 @@
 add_subdirectory(udf)
 add_subdirectory(runner)
 add_subdirectory(flow_graph)
+add_subdirectory(llm_datadist)
