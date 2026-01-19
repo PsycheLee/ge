@@ -13,6 +13,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "graph/ge_context.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -29,8 +30,8 @@ Status RtContextUtil::SetRtContext(const uint64_t session_id, const uint32_t gra
   GELOGI("set rt_context, session id: %lu, graph id: %u, mode %d, device id:%u.", session_id,
          graph_id, static_cast<int32_t>(mode), ge::GetContext().DeviceId());
 
-  GE_CHK_STATUS_RET(rtCtxCreate(&rt_context, mode, device_id));
-  GE_CHK_RT_RET(rtCtxSetCurrent(rt_context));
+  GE_CHK_STATUS_RET(aclrtCreateContext(&rt_context, device_id));
+  GE_CHK_RT_RET(aclrtSetCurrentContext(rt_context));
   RtContextUtil::GetInstance().AddRtContext(session_id, graph_id, rt_context);
 
   return SUCCESS;
@@ -85,7 +86,7 @@ void RtContextUtil::DestroyRtContexts(uint64_t session_id, int64_t graph_id,
                                       std::vector<rtContext_t> &contexts) const {
   GELOGI("Destroy %zu rts contexts for graph %ld of session %lu.", contexts.size(), graph_id, session_id);
   for (auto &rtContext : contexts) {
-    (void)rtCtxDestroy(rtContext);
+    (void)aclrtDestroyContext(rtContext);
   }
   contexts.clear();
 }
