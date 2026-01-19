@@ -58,6 +58,8 @@ public:
     void SetOppBinFlag(bool flag);
 
 private:
+    void GetAllOpsPathNamePrefix(const std::string &binaryConfigJsonPath,
+                                 std::vector<std::string> &binaryConfigPathPrefix);
     void InsertBinaryInfoIntoMap(const std::string opType, const SimpleKeyModeType simpleKeyMode,
                                 const std::string &optionalInputMode, const std::string &dynamicParamMode,
                                 const std::unordered_map<std::string, std::string> &simpleKeyInfoMap);
