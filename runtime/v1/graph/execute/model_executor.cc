@@ -845,7 +845,7 @@ Status ModelExecutor::CheckAndReleaseStream(const GeRootModelPtr &ge_root_model,
 
   uint32_t free_stream_num = 0U;
   GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-  GE_CHK_RT_RET(aclrtGetStreamAvailableNum(&free_stream_num));
+  GE_CHK_RT_RET(rtGetAvailStreamNum(RT_NORMAL_STREAM, &free_stream_num));
 
   if (required_stream_num <= free_stream_num) {
     GELOGI("Graph id[%u] no need to unload other models, required stream num[%u], free stream num[%u]",
@@ -873,7 +873,7 @@ Status ModelExecutor::CheckAndReleaseStream(const GeRootModelPtr &ge_root_model,
     it.second->SetLoadCount(it.second->GetLoadRecord());
     it.second->SetLoadRecord(kNeverLoaded);
 
-    GE_CHK_RT_RET(aclrtGetStreamAvailableNum(&free_stream_num));
+    GE_CHK_RT_RET(rtGetAvailStreamNum(RT_NORMAL_STREAM, &free_stream_num));
     if (required_stream_num <= free_stream_num) {
       GE_CHK_RT_RET(aclrtResetDevice(static_cast<int32_t>(GetContext().DeviceId())));
       return SUCCESS;
