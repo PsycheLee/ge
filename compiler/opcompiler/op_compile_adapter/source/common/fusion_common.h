@@ -29,6 +29,8 @@ std::string GetNodesName(const std::vector<ge::Node *> &nodes);
 
 PyObject *GenerateDictFromContext();
 
+void GenerateExtraInfoForFusionOpContext(const std::vector<ge::Node *> &oriNodes, PyObject *pyContextDict);
+
 void GenerateExtraInfoForContext(const TbeOpInfo &opInfo, const ge::OpDescPtr &opDescPtr, PyObject *pyContextDict);
 
 bool SetContextItem(PyObject *pyContextDict, const std::string &contextKey,
