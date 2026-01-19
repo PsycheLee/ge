@@ -559,6 +559,9 @@ target_include_directories(hybrid_executor_stub PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}/pkg_inc
+    ${TOP_DIR}/metadef/inc
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl/error_codes
 )
 
 target_link_libraries(hybrid_executor_stub PRIVATE
