@@ -100,23 +100,6 @@ Status SwapTensorInfo(const std::vector<std::pair<int64_t, int64_t>> &transpose_
   return SUCCESS;
 }
 
-Status UpdateContinueStrides(const std::vector<ge::Expression> &repeats, std::vector<ge::Expression> &strides) {
-  auto size = repeats.size();
-  if (size > 0U) {
-    strides[size - 1U] = kSymbolOne;
-    for (auto index = 0U; index < size - 1U; index++) {
-      auto sub_index = size - 1U - index;
-      strides[sub_index - 1U] = repeats[sub_index] * strides[sub_index];
-    }
-    for (auto index = 0U; index < size - 1U; index++) {
-      if (repeats[index] == kSymbolOne) {
-        strides[index] = kSymbolZero;
-      }
-    }
-  }
-  return SUCCESS;
-}
-
 bool CheckValidTranspose(const ComputeGraphPtr &graph, const std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
   auto graph_attr = graph->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
@@ -151,6 +134,23 @@ Status GetCurAscLoadNode(const ComputeGraphPtr &graph, const int32_t index, Node
   return SUCCESS;
 }
 }  // namespace
+
+Status BackendUtils::UpdateContinueStrides(const std::vector<ge::Expression> &repeats, std::vector<ge::Expression> &strides) {
+  auto size = repeats.size();
+  if (size > 0U) {
+    strides[size - 1U] = kSymbolOne;
+    for (auto index = 0U; index < size - 1U; index++) {
+      auto sub_index = size - 1U - index;
+      strides[sub_index - 1U] = repeats[sub_index] * strides[sub_index];
+    }
+    for (auto index = 0U; index < size - 1U; index++) {
+      if (repeats[index] == kSymbolOne) {
+        strides[index] = kSymbolZero;
+      }
+    }
+  }
+  return SUCCESS;
+}
 
 Status BackendUtils::SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                                    std::vector<AxisPtr> &axis) {
