@@ -178,6 +178,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string GenExternTilingFuncBody(const ::ascir::FusedScheduledResult &fused_schedule_result,
                                         const std::map<std::string, std::string> &shape_info, const std::string &tiling,
                                         const std::string &pgo_dir) const;
+    std::string GenAscirTilingAndLaunchFunc(const ::ascir::FusedScheduledResult &fused_schedule_result) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
     bool enable_autofuse_pgo{false};
   };

@@ -3580,7 +3580,7 @@ std::string Kernel::GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &
 }
 
 std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
-                                      const std::string &kernel_task_type, bool use_tensor_desc) {
+                                      const std::string &kernel_task_type, bool use_tensor_desc, bool is_inductor) {
   std::stringstream ss;
 
   ss << Kernel::GetIncludeApiHeaderFiles(fused_schedule_result);
@@ -3591,7 +3591,9 @@ std::string Kernel::IncludeAndDefines(const ascir::FusedScheduledResult &fused_s
   ss << std::endl;
   ss << "using namespace AscendC;" << std::endl;
   ss << std::endl;
-  ss << "KERNEL_TASK_TYPE_DEFAULT(" << kernel_task_type << ");" << std::endl;
+  if (!is_inductor) {
+    ss << "KERNEL_TASK_TYPE_DEFAULT(" << kernel_task_type << ");" << std::endl;
+  }
   ss << std::endl;
 
   const static string kAscendcUtilsExtend = {
@@ -4215,12 +4217,14 @@ std::string Kernel::GenCubeTilingFuncCall(bool is_batch) const {
 }
 
 Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss,
-                                        bool use_list_tensor, const CodegenConfig& config) {
+                                        bool use_list_tensor, const CodegenConfig& config,
+                                        const std::string &kernel_task_type) {
   std::stringstream ss1;
   std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
   if (config.is_inductor) {
     ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
         << std::endl;
+    ss1 << "    KERNEL_TASK_TYPE_DEFAULT(" << kernel_task_type << ");" << std::endl;
   } else {
     ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
         << std::endl;
