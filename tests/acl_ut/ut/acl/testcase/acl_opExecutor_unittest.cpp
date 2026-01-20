@@ -519,13 +519,13 @@ TEST_F(OpExecutorTest, TestExecutors)
     ASSERT_NE(exec, nullptr);
     ASSERT_EQ(exec, Executors::GetOrCreate(nullptr, nullptr));
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtCtxGetCurrentDefaultStream(_))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCtxGetCurrentDefaultStream(_))
         .WillRepeatedly(Return(ACL_ERROR_INVALID_PARAM));
     exec = Executors::GetOrCreate(nullptr, nullptr);
     ASSERT_EQ(exec, nullptr);
     Executors::RemoveExecutor(nullptr);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtCtxGetCurrentDefaultStream(_))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCtxGetCurrentDefaultStream(_))
         .WillOnce(Return(ACL_RT_SUCCESS));
     Executors::RemoveExecutor(nullptr);
 }

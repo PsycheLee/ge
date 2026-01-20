@@ -13,7 +13,6 @@
 #include "acl_resource_manager.h"
 #include "acl_model_error_codes_inner.h"
 #include "acl_model_json_parser.h"
-#include "runtime/rts/rts_stream.h"
 
 namespace {
 void HandleReleaseSourceByDevice(int32_t deviceId, aclrtDeviceState state, void *args)

@@ -1356,7 +1356,7 @@ TEST(UTEST_ACL_Resource_Manager, RegisterModelTest_SameDynamicCache)
 TEST(UTEST_ACL_Resource_Manager, GetAllocators_Fail_DeviceAllocatorIsNull)
 {
     auto &instance = AclResourceManager::GetInstance();
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtAllocatorGetByStreamImpl(_,_,_,_,_,_,_))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtAllocatorGetByStream(_,_,_,_,_,_,_))
         .WillOnce(Return(false));
     aclrtStream stream = (aclrtStream)0x2233;
     auto allocators = instance.GetAllocators(stream, true).get();
@@ -1366,13 +1366,13 @@ TEST(UTEST_ACL_Resource_Manager, GetAllocators_Fail_DeviceAllocatorIsNull)
 TEST(UTEST_ACL_Resource_Manager, GetKeyByStreamOrDefaultStreamTest)
 {
     auto &instance = AclResourceManager::GetInstance();
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtCtxGetCurrentDefaultStream(_))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCtxGetCurrentDefaultStream(_))
         .WillOnce(Return(ACL_ERROR_RT_FAILURE));
     aclrtStream stream = nullptr;
     auto retStream = instance.GetKeyByStreamOrDefaultStream(stream);
     EXPECT_EQ(retStream, nullptr);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtCtxGetCurrentDefaultStream(_))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCtxGetCurrentDefaultStream(_))
         .WillRepeatedly(Return(ACL_RT_SUCCESS));
     stream = (aclrtStream)0x2233;
     retStream = instance.GetKeyByStreamOrDefaultStream(stream);

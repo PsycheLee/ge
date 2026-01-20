@@ -575,56 +575,55 @@ public:
     virtual INT32 mmDladdr(VOID *addr, mmDlInfo *info);
 
     // acl_rt
-    virtual aclError aclrtCreateEventWithFlagImpl(aclrtEvent *event, uint32_t flag);
-    virtual aclError aclrtFreeImpl(void *devPtr);
-    virtual aclError aclrtMallocImpl(void **devPtr, size_t size, aclrtMemMallocPolicy policy);
-    virtual aclError aclrtGetEventIdImpl(aclrtEvent event, uint32_t *eventId);
-    virtual aclError aclrtResetEventImpl(aclrtEvent event, aclrtStream stream);
-    virtual aclError aclrtDestroyEventImpl(aclrtEvent event);
-    virtual aclError aclrtStreamWaitEventImpl(aclrtStream stream, aclrtEvent event);
-    virtual aclError aclrtGetRunModeImpl(aclrtRunMode *runMode);
-    virtual aclError aclrtMemcpyImpl(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind);
-    virtual aclError aclrtCreateStreamImpl(aclrtStream *stream);
-    virtual aclError aclrtMemcpyAsyncImpl(void *dst, size_t destMax, const void *src, size_t count,
-        aclrtMemcpyKind kind, aclrtStream stream);
-    virtual aclError aclrtDestroyStreamImpl(aclrtStream stream);
-    virtual aclError aclrtSynchronizeStreamImpl(aclrtStream stream);
+    virtual aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag);
     virtual aclError aclrtFree(void *devPtr);
-    virtual aclError aclrtGetNotifyIdImpl(aclrtNotify notify, uint32_t *notifyId);
-    virtual aclError aclrtUnSubscribeReportImpl(uint64_t threadId, aclrtStream stream);
-    virtual aclError aclrtSubscribeReportImpl(uint64_t threadId, aclrtStream stream);
-    virtual aclError aclrtMemsetImpl(void *devPtr, size_t maxCount, int32_t value, size_t count);
-    virtual aclError aclrtGetCurrentContextImpl(aclrtContext *context);
-    virtual aclError aclrtSetCurrentContextImpl(aclrtContext context);
-    virtual aclError aclrtLaunchCallbackImpl(aclrtCallback fn, void *userData,
+    virtual aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy);
+    virtual aclError aclrtGetEventId(aclrtEvent event, uint32_t *eventId);
+    virtual aclError aclrtResetEvent(aclrtEvent event, aclrtStream stream);
+    virtual aclError aclrtDestroyEvent(aclrtEvent event);
+    virtual aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event);
+    virtual aclError aclrtGetRunMode(aclrtRunMode *runMode);
+    virtual aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind);
+    virtual aclError aclrtCreateStream(aclrtStream *stream);
+    virtual aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t count,
+        aclrtMemcpyKind kind, aclrtStream stream);
+    virtual aclError aclrtDestroyStream(aclrtStream stream);
+    virtual aclError aclrtSynchronizeStream(aclrtStream stream);
+    virtual aclError aclrtGetNotifyId(aclrtNotify notify, uint32_t *notifyId);
+    virtual aclError aclrtUnSubscribeReport(uint64_t threadId, aclrtStream stream);
+    virtual aclError aclrtSubscribeReport(uint64_t threadId, aclrtStream stream);
+    virtual aclError aclrtMemset(void *devPtr, size_t maxCount, int32_t value, size_t count);
+    virtual aclError aclrtDeviceGetStreamPriorityRange(int32_t *leastPriority, int32_t *greatestPriority);
+    virtual aclError aclrtCtxGetCurrentDefaultStream(aclrtStream *stream);
+    virtual aclError aclrtRegStreamStateCallback(const char *regName, aclrtStreamStateCallback callback, void *args);
+    virtual aclError aclrtRegDeviceStateCallback(const char *regName, aclrtDeviceStateCallback callback, void *args);
+    virtual aclError aclrtLaunchCallback(aclrtCallback fn, void *userData,
         aclrtCallbackBlockType blockType, aclrtStream stream);
-    virtual aclError aclrtGetDeviceImpl(int32_t *deviceId);
+    virtual aclError aclrtGetDevice(int32_t *deviceId);
     virtual aclDataBuffer *aclCreateDataBuffer(void *data, size_t size);
     virtual void *aclGetDataBufferAddr(const aclDataBuffer *dataBuffer);
-    virtual void *aclGetDataBufferAddrImpl(const aclDataBuffer *dataBuffer);
     virtual aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer);
     // virtual hi_s32 hi_mpi_vpc_equalize_hist_for_acl(hi_s32 chn, const hi_vpc_pic_info* source_pic,
     //     hi_vpc_pic_info* dest_pic, const hi_vpc_lut_remap* hist_config_ptr, DvppStream stream);
     virtual size_t aclDataTypeSize(aclDataType dataType);
-    virtual aclError aclrtSynchronizeStreamWithTimeoutImpl(aclrtStream stream, int32_t timeout);
-    virtual size_t aclGetDataBufferSizeV2Impl(const aclDataBuffer *dataBuffer);
-    virtual aclError aclrtAllocatorGetByStreamImpl(aclrtStream stream,
+    virtual aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stream, int32_t timeout);
+    virtual aclError aclrtAllocatorGetByStream(aclrtStream stream,
                                     aclrtAllocatorDesc *allocatorDesc,
                                     aclrtAllocator *allocator,
                                     aclrtAllocatorAllocFunc *allocFunc,
                                     aclrtAllocatorFreeFunc *freeFunc,
                                     aclrtAllocatorAllocAdviseFunc *allocAdviseFunc,
                                     aclrtAllocatorGetAddrFromBlockFunc *getAddrFromBlockFunc);
-    virtual aclError aclInitCallbackRegisterImpl(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc,
+    virtual aclError aclInitCallbackRegister(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc,
                                                             void *userData);
-    virtual aclError aclInitCallbackUnRegisterImpl(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc);
-    virtual aclError aclFinalizeCallbackRegisterImpl(aclRegisterCallbackType type,
+    virtual aclError aclInitCallbackUnRegister(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc);
+    virtual aclError aclFinalizeCallbackRegister(aclRegisterCallbackType type,
                                                                 aclFinalizeCallbackFunc cbFunc, void *userData);
-    virtual aclError aclFinalizeCallbackUnRegisterImpl(aclRegisterCallbackType type,
+    virtual aclError aclFinalizeCallbackUnRegister(aclRegisterCallbackType type,
                                                                 aclFinalizeCallbackFunc cbFunc);
     virtual size_t aclGetDataBufferSizeV2(const aclDataBuffer *dataBuffer);
     virtual uint32_t aclGetDataBufferSize(const aclDataBuffer *dataBuffer);
-    virtual const char *aclrtGetSocNameImpl();
+    virtual const char *aclrtGetSocName();
     virtual aclError aclDumpSetCallbackRegister(aclDumpSetCallbackFunc cbFunc);
     virtual aclError aclDumpSetCallbackUnRegister();
     virtual aclError aclDumpUnsetCallbackRegister(aclDumpUnsetCallbackFunc cbFunc);
@@ -1113,52 +1112,51 @@ public:
     MOCK_METHOD2(mmDladdr, INT32(VOID *addr, mmDlInfo *info));
 
     // acl_rt
-    MOCK_METHOD2(aclrtCreateEventWithFlagImpl, aclError(aclrtEvent *event, uint32_t flag));
-    MOCK_METHOD1(aclrtFreeImpl, aclError(void *devPtr));
-    MOCK_METHOD3(aclrtMallocImpl, aclError(void **devPtr, size_t size, aclrtMemMallocPolicy policy));
-    MOCK_METHOD2(aclrtGetEventIdImpl, aclError(aclrtEvent event, uint32_t *eventId));
-    MOCK_METHOD2(aclrtResetEventImpl, aclError(aclrtEvent event, aclrtStream stream));
-    MOCK_METHOD1(aclrtDestroyEventImpl, aclError(aclrtEvent event));
-    MOCK_METHOD2(aclrtStreamWaitEventImpl, aclError(aclrtStream stream, aclrtEvent event));
-    MOCK_METHOD1(aclrtGetRunModeImpl, aclError(aclrtRunMode *runMode));
-    MOCK_METHOD5(aclrtMemcpyImpl, aclError(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind));
-    MOCK_METHOD1(aclrtCreateStreamImpl, aclError(aclrtStream *stream));
-    MOCK_METHOD6(aclrtMemcpyAsyncImpl, aclError(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream));
-    MOCK_METHOD1(aclrtDestroyStreamImpl, aclError(aclrtStream stream));
-    MOCK_METHOD1(aclrtSynchronizeStreamImpl, aclError(aclrtStream stream));
+    MOCK_METHOD2(aclrtCreateEventWithFlag, aclError(aclrtEvent *event, uint32_t flag));
     MOCK_METHOD1(aclrtFree, aclError(void *devPtr));
-    MOCK_METHOD2(aclrtGetNotifyIdImpl, aclError(aclrtNotify notify, uint32_t *notifyId));
-    MOCK_METHOD2(aclrtUnSubscribeReportImpl, aclError(uint64_t threadId, aclrtStream stream));
-    MOCK_METHOD2(aclrtSubscribeReportImpl, aclError(uint64_t threadId, aclrtStream stream));
-    MOCK_METHOD4(aclrtMemsetImpl, aclError(void *devPtr, size_t maxCount, int32_t value, size_t count));
-    MOCK_METHOD1(aclrtGetCurrentContextImpl, aclError(aclrtContext *context));
-    MOCK_METHOD1(aclrtSetCurrentContextImpl, aclError(aclrtContext context));
-    MOCK_METHOD4(aclrtLaunchCallbackImpl, aclError(aclrtCallback fn, void *userData, aclrtCallbackBlockType blockType, aclrtStream stream));
-    MOCK_METHOD1(aclrtGetDeviceImpl, aclError(int32_t *deviceId));
+    MOCK_METHOD3(aclrtMalloc, aclError(void **devPtr, size_t size, aclrtMemMallocPolicy policy));
+    MOCK_METHOD2(aclrtGetEventId, aclError(aclrtEvent event, uint32_t *eventId));
+    MOCK_METHOD2(aclrtResetEvent, aclError(aclrtEvent event, aclrtStream stream));
+    MOCK_METHOD1(aclrtDestroyEvent, aclError(aclrtEvent event));
+    MOCK_METHOD2(aclrtStreamWaitEvent, aclError(aclrtStream stream, aclrtEvent event));
+    MOCK_METHOD1(aclrtGetRunMode, aclError(aclrtRunMode *runMode));
+    MOCK_METHOD5(aclrtMemcpy, aclError(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind));
+    MOCK_METHOD1(aclrtCreateStream, aclError(aclrtStream *stream));
+    MOCK_METHOD6(aclrtMemcpyAsync, aclError(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream));
+    MOCK_METHOD1(aclrtDestroyStream, aclError(aclrtStream stream));
+    MOCK_METHOD1(aclrtSynchronizeStream, aclError(aclrtStream stream));
+    MOCK_METHOD2(aclrtGetNotifyId, aclError(aclrtNotify notify, uint32_t *notifyId));
+    MOCK_METHOD2(aclrtUnSubscribeReport, aclError(uint64_t threadId, aclrtStream stream));
+    MOCK_METHOD2(aclrtSubscribeReport, aclError(uint64_t threadId, aclrtStream stream));
+    MOCK_METHOD4(aclrtMemset, aclError(void *devPtr, size_t maxCount, int32_t value, size_t count));
+    MOCK_METHOD2(aclrtDeviceGetStreamPriorityRange, aclError(int32_t *leastPriority, int32_t *greatestPriority));
+    MOCK_METHOD1(aclrtCtxGetCurrentDefaultStream, aclError(aclrtStream *stream));
+    MOCK_METHOD3(aclrtRegStreamStateCallback, aclError(const char *regName, aclrtStreamStateCallback callback, void *args));
+    MOCK_METHOD3(aclrtRegDeviceStateCallback, aclError(const char *regName, aclrtDeviceStateCallback callback, void *args));
+    MOCK_METHOD4(aclrtLaunchCallback, aclError(aclrtCallback fn, void *userData, aclrtCallbackBlockType blockType, aclrtStream stream));
+    MOCK_METHOD1(aclrtGetDevice, aclError(int32_t *deviceId));
     MOCK_METHOD2(aclCreateDataBuffer, aclDataBuffer *(void *data, size_t size));
     MOCK_METHOD1(aclGetDataBufferAddr, void *(const aclDataBuffer *dataBuffer));
-    MOCK_METHOD1(aclGetDataBufferAddrImpl, void *(const aclDataBuffer *dataBuffer));
     MOCK_METHOD1(aclDestroyDataBuffer, aclError(const aclDataBuffer *dataBuffer));
     MOCK_METHOD1(aclDataTypeSize, size_t(aclDataType dataType));
-    MOCK_METHOD2(aclrtSynchronizeStreamWithTimeoutImpl, aclError(aclrtStream stream, int32_t timeout));
-    MOCK_METHOD1(aclGetDataBufferSizeV2Impl, size_t(const aclDataBuffer *dataBuffer));
-    MOCK_METHOD7(aclrtAllocatorGetByStreamImpl, aclError(aclrtStream stream,
+    MOCK_METHOD2(aclrtSynchronizeStreamWithTimeout, aclError(aclrtStream stream, int32_t timeout));
+    MOCK_METHOD7(aclrtAllocatorGetByStream, aclError(aclrtStream stream,
                                     aclrtAllocatorDesc *allocatorDesc,
                                     aclrtAllocator *allocator,
                                     aclrtAllocatorAllocFunc *allocFunc,
                                     aclrtAllocatorFreeFunc *freeFunc,
                                     aclrtAllocatorAllocAdviseFunc *allocAdviseFunc,
                                     aclrtAllocatorGetAddrFromBlockFunc *getAddrFromBlockFunc));
-    MOCK_METHOD3(aclInitCallbackRegisterImpl, aclError(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc,
+    MOCK_METHOD3(aclInitCallbackRegister, aclError(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc,
                                                             void *userData));
-    MOCK_METHOD2(aclInitCallbackUnRegisterImpl, aclError(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc));
-    MOCK_METHOD3(aclFinalizeCallbackRegisterImpl, aclError(aclRegisterCallbackType type,
+    MOCK_METHOD2(aclInitCallbackUnRegister, aclError(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc));
+    MOCK_METHOD3(aclFinalizeCallbackRegister, aclError(aclRegisterCallbackType type,
                                                                 aclFinalizeCallbackFunc cbFunc, void *userData));
-    MOCK_METHOD2(aclFinalizeCallbackUnRegisterImpl, aclError(aclRegisterCallbackType type,
+    MOCK_METHOD2(aclFinalizeCallbackUnRegister, aclError(aclRegisterCallbackType type,
                                                                 aclFinalizeCallbackFunc cbFunc));
     MOCK_METHOD1(aclGetDataBufferSizeV2, size_t(const aclDataBuffer *dataBuffer));
     MOCK_METHOD1(aclGetDataBufferSize, uint32_t(const aclDataBuffer *dataBuffer));
-    MOCK_METHOD0(aclrtGetSocNameImpl, const char *());
+    MOCK_METHOD0(aclrtGetSocName, const char *());
     MOCK_METHOD1(aclDumpSetCallbackRegister, aclError(aclDumpSetCallbackFunc cbFunc));
     MOCK_METHOD0(aclDumpSetCallbackUnRegister, aclError());
     MOCK_METHOD1(aclDumpUnsetCallbackRegister, aclError(aclDumpUnsetCallbackFunc cbFunc));
