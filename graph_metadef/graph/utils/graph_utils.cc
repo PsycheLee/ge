@@ -2535,7 +2535,7 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::ExpandNod
   // 删除原算子
   NodeUtils::UnlinkAll(*target_node);
   GE_ASSERT_SUCCESS(RemoveNodeWithoutRelink(target_graph, target_node));
-  GE_ASSERT_SUCCESS(target_graph->SetGraphOutNodesInfo(new_output_info));
+  GE_ASSERT_SUCCESS(target_graph->SetGraphOutNodesInfo(new_output_info, true));
   return SUCCESS;
 }
 

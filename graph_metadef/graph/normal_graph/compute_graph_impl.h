@@ -240,7 +240,7 @@ class ComputeGraphImpl {
   void EmplaceBackToNodeList(const NodePtr &node);
   void ClearNodeList();
   void ReorderByNodeId();
-  graphStatus CreateOrUpdateNetoutput(const ComputeGraphPtr &compute_graph);
+  graphStatus CreateOrUpdateNetoutput(const ComputeGraphPtr &compute_graph, bool update_data_edge);
 
  private:
   void inline AddInputDataNode(const NodePtr &node);
@@ -285,10 +285,10 @@ class ComputeGraphImpl {
                                                   const ge::NodePtr &net_out_node) const;
   graphStatus AddCtrlEdgeForTargets(const ge::NodePtr &net_out_node);
   graphStatus AddInOutForNetOutputOp(const OpDescPtr &net_output_desc, std::vector<RetvalInfo> &output_nodes_info);
-  graphStatus AddEdgesForNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &net_out_node,
-                                   const std::vector<RetvalInfo> &output_nodes_info);
+  graphStatus AddDataEdgesForNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &net_out_node,
+                                       const std::vector<RetvalInfo> &output_nodes_info);
   graphStatus RemoveUnusedRetvalNode(const ComputeGraphPtr &compute_graph);
-  graphStatus UpdateNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &output_node);
+  graphStatus UpdateNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &output_node, bool update_data_edge);
   graphStatus UpdateNetOutputDesc(const ge::NodePtr &net_output) const;
   graphStatus UnLinkAnchorsOfNetoutput(const ge::NodePtr &net_out_node);
   graphStatus UnLinkDataAnchorOfNetoutput(const ge::NodePtr &net_out_node);

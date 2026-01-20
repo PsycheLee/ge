@@ -1750,7 +1750,7 @@ graphStatus ComputeGraphImpl::AddInOutForNetOutputOp(const ge::OpDescPtr &net_ou
   return GRAPH_SUCCESS;
 }
 
-graphStatus ComputeGraphImpl::AddEdgesForNetOutput(
+graphStatus ComputeGraphImpl::AddDataEdgesForNetOutput(
     const ComputeGraphPtr &compute_graph, const ge::NodePtr &net_out_node,
     const std::vector<ge::ComputeGraphImpl::RetvalInfo> &output_nodes_info) {
   int32_t net_input_index = 0;
@@ -1815,8 +1815,6 @@ graphStatus ComputeGraphImpl::AddEdgesForNetOutput(
   }
   GE_ASSERT_SUCCESS(RemoveUnusedRetvalNode(compute_graph), "[Remove][UnusedNode] from graph:%s failed.",
                     GetName().c_str());
-  GE_ASSERT_SUCCESS(AddCtrlEdgeForTargets(net_out_node), "[Add][CtrlEdge] for targets failed, net_out_node:%s.",
-                    net_out_node->GetName().c_str());
   // Add true stream, netoutput is 0
   GE_IF_BOOL_EXEC(
       !ge::AttrUtils::SetInt(net_out_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0),
@@ -1901,8 +1899,10 @@ graphStatus ComputeGraphImpl::AddNetOutputNodeToGraph(const ComputeGraphPtr &com
   output_node = AddNode(net_output_desc, compute_graph);
   GE_ASSERT_NOTNULL(output_node, "Add node:%s(%s) to graph:%s failed", net_output_desc->GetName().c_str(),
                     net_output_desc->GetType().c_str(), GetName().c_str());
-  GE_ASSERT_SUCCESS(AddEdgesForNetOutput(compute_graph, output_node, output_nodes_info),
+  GE_ASSERT_SUCCESS(AddDataEdgesForNetOutput(compute_graph, output_node, output_nodes_info),
                     "[Add][Edges] for net output node in graph:%s failed.", GetName().c_str());
+  GE_ASSERT_SUCCESS(AddCtrlEdgeForTargets(output_node), "[Add][CtrlEdge] for targets failed, net_out_node:%s.",
+                    output_node->GetName().c_str());
   GE_ASSERT_SUCCESS(AddCtrlEdgesBetweenLeafAndNetOutput(compute_graph, output_node),
                     "[Add][CtrlEdges] between leaf and netoutput in graph:%s failed.", GetName().c_str());
 
@@ -1910,16 +1910,21 @@ graphStatus ComputeGraphImpl::AddNetOutputNodeToGraph(const ComputeGraphPtr &com
   return GRAPH_SUCCESS;
 }
 
-graphStatus ComputeGraphImpl::UpdateNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &output_node) {
+graphStatus ComputeGraphImpl::UpdateNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &output_node,
+                                              bool update_data_edge) {
   GE_ASSERT_SUCCESS(UnLinkAnchorsOfNetoutput(output_node),
                     "[UnLink][Connection] between netoutput node:%s and user set target node",
                     output_node->GetName().c_str());
 
-  std::vector<RetvalInfo> output_nodes_info;
-  GE_ASSERT_SUCCESS(CollectOutputNode(compute_graph, output_nodes_info), "[Get][OutputNode] in graph:%s failed.",
-                    GetName().c_str());
-  GE_ASSERT_SUCCESS(AddEdgesForNetOutput(compute_graph, output_node, output_nodes_info),
-                    "[Add][Edges] for net output node in graph:%s failed.", GetName().c_str());
+  if (update_data_edge) {
+    std::vector<RetvalInfo> output_nodes_info;
+    GE_ASSERT_SUCCESS(CollectOutputNode(compute_graph, output_nodes_info), "[Get][OutputNode] in graph:%s failed.",
+                      GetName().c_str());
+    GE_ASSERT_SUCCESS(AddDataEdgesForNetOutput(compute_graph, output_node, output_nodes_info),
+                      "[Add][Edges] for net output node in graph:%s failed.", GetName().c_str());
+  }
+  GE_ASSERT_SUCCESS(AddCtrlEdgeForTargets(output_node), "[Add][CtrlEdge] for targets failed, net_out_node:%s.",
+                    output_node->GetName().c_str());
   GE_ASSERT_SUCCESS(UpdateNetOutputDesc(output_node), "[Update][NetOutputDesc] for node:%s failed.",
                     output_node->GetName().c_str());
   return GRAPH_SUCCESS;
@@ -2050,14 +2055,14 @@ graphStatus ComputeGraphImpl::UnLinkControlAnchorOfNetoutput(const ge::NodePtr &
   return ret;
 }
 
-graphStatus ComputeGraphImpl::CreateOrUpdateNetoutput(const ComputeGraphPtr &compute_graph) {
+graphStatus ComputeGraphImpl::CreateOrUpdateNetoutput(const ComputeGraphPtr &compute_graph, bool update_data_edge) {
   GELOGI("Run.graph is [%s]", GetName().c_str());
   NodePtr output_node = FindFirstNodeMatchType(NETOUTPUT);
   // If graph already has a netoutput node, doesn't need to create it again.
   if (output_node != nullptr) {
     (void)AttrUtils::SetListStr(output_node->GetOpDesc(), ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
                                 std::move(std::vector<std::string>()));
-    GE_ASSERT_SUCCESS(UpdateNetOutput(compute_graph, output_node),
+    GE_ASSERT_SUCCESS(UpdateNetOutput(compute_graph, output_node, update_data_edge),
                       "[Process][WithNetoutput] failed, output_node:%s, graph:%s.", output_node->GetName().c_str(),
                       GetName().c_str());
     // Add true stream, netoutput is 0
@@ -3216,14 +3221,14 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void ComputeGraph::SetAllNodesInf
   impl_->SetAllNodesInfo(nodes);
 }
 
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus
-ComputeGraph::SetGraphOutNodesInfo(const std::vector<std::pair<NodePtr, int32_t>> &out_nodes_info) {
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus ComputeGraph::SetGraphOutNodesInfo(
+    const std::vector<std::pair<NodePtr, int32_t>> &out_nodes_info, bool update_data_edge) {
   impl_->SetGraphOutNodesInfo(out_nodes_info);
-  return CreateOrUpdateNetoutput();
+  return CreateOrUpdateNetoutput(update_data_edge);
 }
 
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus ComputeGraph::CreateOrUpdateNetoutput() {
-  return impl_->CreateOrUpdateNetoutput(shared_from_this());
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus ComputeGraph::CreateOrUpdateNetoutput(bool update_data_edge) {
+  return impl_->CreateOrUpdateNetoutput(shared_from_this(), update_data_edge);
 }
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY void ComputeGraph::AppendGraphOutNodesInfo(
@@ -3236,8 +3241,8 @@ const std::vector<std::pair<NodePtr, int32_t>> &ComputeGraph::GetGraphOutNodesIn
   return impl_->GetGraphOutNodesInfo();
 }
 
-GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus ComputeGraph::SetGraphTargetNodesInfo(
-    const std::vector<NodePtr> &target_nodes_info) {
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus
+ComputeGraph::SetGraphTargetNodesInfo(const std::vector<NodePtr> &target_nodes_info) {
   impl_->SetGraphTargetNodesInfo(target_nodes_info);
   return CreateOrUpdateNetoutput();
 }

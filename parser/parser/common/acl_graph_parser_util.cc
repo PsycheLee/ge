@@ -607,7 +607,7 @@ domi::Status AclGraphParserUtil::SetOutputNodeInfo(ge::Graph &graph,
     }
   }
   CreateOutputNodesInfo(output_nodes_info, output_nodes_name);
-  compute_graph->SetGraphOutNodesInfo(output_nodes_info);
+  compute_graph->SetGraphOutNodesInfo(output_nodes_info, true);
   ge::GetParserContext().net_out_nodes = output_nodes_name;
   GELOGI("Set graph %s output node success.", compute_graph->GetName().c_str());
   return domi::SUCCESS;

@@ -138,7 +138,7 @@ class GraphImpl {
     }
     compute_graph_->SetUserDefOutput(output_name_);
     compute_graph_->SetOutputSize(static_cast<uint32_t>(output_indexs.size()));
-    GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_nodes));
+    GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_nodes, true));
     return GRAPH_SUCCESS;
   }
 
@@ -195,7 +195,7 @@ class GraphImpl {
       output_name_ = output_name_.substr(0U, output_name_.length() - 1U);
     }
     compute_graph_->SetOutputSize(static_cast<uint32_t>(outputs.size()));
-    GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_nodes));
+    GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_nodes, true));
     GELOGI("********************SetOutputs Success***********************");
     GE_IF_BOOL_EXEC(!output_name_.empty(), GELOGI(" NetOutputs: (%s)", output_name_.c_str()));
 
@@ -208,7 +208,7 @@ class GraphImpl {
     for (const auto &item : outputs) {
       output_node_and_index.emplace_back(NodeAdapter::GNode2Node(item.first), item.second);
     }
-    GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_node_and_index));
+    GE_ASSERT_SUCCESS(compute_graph_->SetGraphOutNodesInfo(output_node_and_index, true));
     return GRAPH_SUCCESS;
   }
 
