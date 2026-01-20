@@ -1,6 +1,11 @@
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2022. All rights reserved.
- * Description:
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include <list>
@@ -128,7 +133,7 @@ TEST_F(MultiInOutSTest, basic_test) {
     halMbufFree(out_mbuf);
   }
 
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
   executor.Destroy();
 }
@@ -193,7 +198,7 @@ TEST_F(MultiInOutSTest, basic_test_need_align) {
     all_out_trans_id_set.insert(trans_id_per_out.cbegin(), trans_id_per_out.cend());
   }
   EXPECT_EQ(trans_id_set, all_out_trans_id_set);
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
   executor.Destroy();
 }
@@ -254,7 +259,7 @@ TEST_F(MultiInOutSTest, basic_test_align_pad_empty_tensor) {
     }
     halMbufFree(out_mbuf);
   }
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
   executor.Destroy();
 }
@@ -383,7 +388,7 @@ TEST_F(MultiInOutSTest, raw_data_basic_test) {
     halMbufFree(out_mbuf);
   }
 
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
   executor.Destroy();
 }
@@ -430,7 +435,7 @@ TEST_F(MultiInOutSTest, multi_loop_test_part_input) {
     CheckMbufData(out_mbuf, shape, TensorDataType::DT_FLOAT, expect_output.data(), expect_output.size());
     halMbufFree(out_mbuf);
   }
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
   executor.Destroy();
 }
@@ -479,7 +484,7 @@ TEST_F(MultiInOutSTest, multi_loop_test_one_by_one) {
       halMbufFree(out_mbuf);
     }
   }
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
   executor.Destroy();
 }

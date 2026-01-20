@@ -1,6 +1,11 @@
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2022. All rights reserved.
- * Description:
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include <list>
@@ -309,7 +314,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -365,7 +370,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_with_valid_buf_cfg) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -415,7 +420,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_with_tensor_list) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -463,7 +468,7 @@ TEST_F(FlowFuncExecutorSTest, ReshapeTest) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -515,7 +520,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_dummy_q) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -558,7 +563,7 @@ TEST_F(FlowFuncExecutorSTest, data_size_over_tensor_size) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -605,7 +610,7 @@ TEST_F(FlowFuncExecutorSTest, data_size_less_than_tensor_size) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -650,7 +655,7 @@ TEST_F(FlowFuncExecutorSTest, shape_negative) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -772,7 +777,7 @@ TEST_F(FlowFuncExecutorSTest, full_to_not_full) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -820,7 +825,7 @@ TEST_F(FlowFuncExecutorSTest, Start_Failed) {
   MOCKER(halEschedSubmitEvent).stubs().will(returnValue(DRV_ERROR_NO_SUBSCRIBE_THREAD));
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_ERR_DRV_ERROR);
-  executor.Stop();
+  executor.Stop(true);
   executor.WaitForStop();
 }
 
@@ -878,7 +883,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_with_exception_msg) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -1005,7 +1010,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_with_suspend_msg) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -1087,7 +1092,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_with_suspend_and_recover_msg) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });
@@ -1203,7 +1208,7 @@ TEST_F(FlowFuncExecutorSTest, basic_test_with_dump) {
   ret = executor.Start();
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ScopeGuard executor_guard([&executor]() {
-    executor.Stop();
+    executor.Stop(true);
     executor.WaitForStop();
     executor.Destroy();
   });

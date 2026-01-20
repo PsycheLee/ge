@@ -1,6 +1,11 @@
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2022. All rights reserved.
- * Description:
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include <thread>
@@ -82,7 +87,7 @@ class TestProcSlow : public MetaFlowFunc {
   }
 
   int32_t Proc(const std::vector<std::shared_ptr<FlowMsg>> &input_tensors) override {
-    sleep(2);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     return FLOW_FUNC_ERR_PROC_PENDING;
   }
 };
@@ -855,7 +860,7 @@ TEST_F(FlowFuncProcessorUTest, with_invoked_model) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
 }
 
-TEST_F(FlowFuncProcessorUTest, scedule_parall_test) {
+TEST_F(FlowFuncProcessorUTest, schedule_parall_test) {
   std::string flow_func_name1 = "TestProcSlow";
   std::string pp_name = "TestProcSlow";
   std::string lib_path = "/xxx";

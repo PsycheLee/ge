@@ -1,3 +1,13 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 #include "gtest/gtest.h"
 
 #include "node_utils_ex.h"
@@ -4440,10 +4450,10 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "\n"
     "/**\n"
     " * Copyright (c) 2025 Huawei Technologies Co., Ltd.\n"
-    " * This file is a part of the CANN Open Software.\n"
-    " * Licensed under CANN Open Software License Agreement Version 1.0 (the \"License\").\n"
+    " * This program is free software, you can redistribute it and/or modify it under the terms and conditions of \n"
+    " * CANN Open Software License Agreement Version 2.0 (the \"License\").\n"
     " * Please refer to the License for details. You may not use this file except in compliance with the License.\n"
-    " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,\n"
+    " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, \n"
     " * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.\n"
     " * See LICENSE in the root of the software repository for the full text of the License.\n"
     " */\n"
@@ -4737,10 +4747,10 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "\n"
     "/**\n"
     " * Copyright (c) 2025 Huawei Technologies Co., Ltd.\n"
-    " * This file is a part of the CANN Open Software.\n"
-    " * Licensed under CANN Open Software License Agreement Version 1.0 (the \"License\").\n"
+    " * This program is free software, you can redistribute it and/or modify it under the terms and conditions of \n"
+    " * CANN Open Software License Agreement Version 2.0 (the \"License\").\n"
     " * Please refer to the License for details. You may not use this file except in compliance with the License.\n"
-    " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,\n"
+    " * THIS SOFTWARE IS PROVIDED ON AN \"AS IS\" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, \n"
     " * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.\n"
     " * See LICENSE in the root of the software repository for the full text of the License.\n"
     " */\n"

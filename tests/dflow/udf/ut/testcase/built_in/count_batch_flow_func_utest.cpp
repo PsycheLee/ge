@@ -1,11 +1,11 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2022. All rights reserved.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- *
- * Description: read file from txt file
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include <string>
@@ -350,7 +350,7 @@ TEST_F(COUNT_BATCH_FLOW_FUNC_UTEST, proc_batchsize_slide_stride) {
 
 TEST_F(COUNT_BATCH_FLOW_FUNC_UTEST, set_output_failed) {
   int64_t batch_size = 5;
-  int64_t timeout = 900;
+  int64_t timeout = 100;
   int64_t slide_stride = 2;
   vector<int64_t> shape = {3, 2};
   MbufHead mbuf_head;
@@ -374,15 +374,15 @@ TEST_F(COUNT_BATCH_FLOW_FUNC_UTEST, set_output_failed) {
   count_batch.start_time_ = 0UL;
   TimerInfo *timer_info = (TimerInfo *)(count_batch.timer_handle_);
   timer_info->timer_callback();
-  sleep(1);
+  usleep(200 * 1000UL);
   timer_info->timer_callback();
-  sleep(1);
+  usleep(200 * 1000UL);
   timer_info->timer_callback();
 }
 
 TEST_F(COUNT_BATCH_FLOW_FUNC_UTEST, proc_batchsize_timeout) {
   int64_t batch_size = 5;
-  int64_t timeout = 900;
+  int64_t timeout = 100;
   int64_t slide_stride = 2;
   vector<int64_t> shape = {3, 2};
   MbufHead mbuf_head;
@@ -406,9 +406,9 @@ TEST_F(COUNT_BATCH_FLOW_FUNC_UTEST, proc_batchsize_timeout) {
   count_batch.start_time_ = 0UL;
   TimerInfo *timer_info = (TimerInfo *)(count_batch.timer_handle_);
   timer_info->timer_callback();
-  sleep(1);
+  usleep(200 * 1000UL);
   timer_info->timer_callback();
-  sleep(1);
+  usleep(200 * 1000UL);
   timer_info->timer_callback();
 }
 }  // namespace FlowFunc
