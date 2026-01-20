@@ -9,7 +9,7 @@
  */
 
 #include "op_task.h"
-#include "runtime/rt.h"
+#include "runtime/kernel.h"
 #include "acl_op_executor_error_codes_inner.h"
 
 namespace acl {

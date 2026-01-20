@@ -9,7 +9,6 @@
  */
 
 #include <stdio.h>
-#include "acl_rt_impl.h"
 #include "acl/acl_rt.h"
 #include "acl_stub.h"
 #include "acl/acl_base_rt.h"
@@ -315,9 +314,6 @@ void MockFunctionTest::ResetToDefaultMock() {
         .WillByDefault([this](void *devPtr) {
           return aclStub::aclrtFree(devPtr);
         });
-    ON_CALL(*this, rtMalloc).WillByDefault([this](void **devPtr, uint64_t size, rtMemType_t type, uint16_t moduleId) {
-          return aclStub::rtMalloc(devPtr, size, type, moduleId);
-        });
     ON_CALL(*this, aclCreateDataBuffer)
         .WillByDefault([this](void *data, size_t size) {
           return aclStub::aclCreateDataBuffer(data, size);
@@ -346,16 +342,6 @@ void MockFunctionTest::ResetToDefaultMock() {
         .WillByDefault([this](void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind) {
           return aclStub::aclrtMemcpy(dst, destMax, src, count, kind);
         });
-    ON_CALL(*this, rtDvppMallocWithFlag)
-        .WillByDefault([this](void **devPtr, uint64_t size, uint32_t flag, uint16_t moduleId) {
-          return aclStub::rtDvppMallocWithFlag(devPtr, size, flag, moduleId);
-        });
-    ON_CALL(*this, rtDvppMalloc).WillByDefault([this](void **devPtr, uint64_t size, uint16_t moduleId) {
-      return aclStub::rtDvppMalloc(devPtr, size, moduleId);
-    });
-    ON_CALL(*this, rtDvppFree).WillByDefault([this](void *devPtr) {
-      return aclStub::rtDvppFree(devPtr);
-    });
 }
 
 aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag)

@@ -81,7 +81,6 @@ target_link_libraries(acl_mdl_impl PRIVATE
     -Wl,--whole-archive
     -Wl,--no-whole-archive
     -Wl,--no-as-needed
-    acl_rt_impl
     acl_rt # needed by dump reg func
     c_sec
     unified_dlog

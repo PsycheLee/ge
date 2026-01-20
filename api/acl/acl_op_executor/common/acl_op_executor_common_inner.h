@@ -14,7 +14,6 @@
 #include <map>
 #include "acl/acl_base.h"
 #include "acl/acl_rt.h"
-#include "runtime/mem_base.h"
 #include "acl_op_executor_log_inner.h"
 
 namespace acl {

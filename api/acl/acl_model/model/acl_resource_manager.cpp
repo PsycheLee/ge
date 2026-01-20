@@ -9,7 +9,6 @@
  */
 
 #include "acl_resource_manager.h"
-#include "runtime/stream.h"
 #include "framework/runtime/gert_api.h"
 #include "framework/common/profiling_definitions.h"
 #include "framework/memory/allocator_desc.h"

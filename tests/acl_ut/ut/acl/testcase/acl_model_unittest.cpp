@@ -17,9 +17,6 @@
 #define private public
 #include "model/acl_resource_manager.h"
 #undef private
-#include "runtime/gert_api.h"
-#include "runtime/stream.h"
-#include "runtime/rt_model.h"
 #include "model/aipp_param_check.h"
 #include "framework/executor/ge_executor.h"
 #include "common/ge_types.h"

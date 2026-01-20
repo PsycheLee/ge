@@ -9,7 +9,6 @@
  */
 
 #include "op_compile_processor.h"
-#include "runtime/dev.h"
 #include "acl_op_resource_manager.h"
 #include "op_compile_service.h"
 #include "ge/ge_api.h"

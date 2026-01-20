@@ -15,7 +15,6 @@
 #include "securec.h"
 #include "utils/acl_op_executor_math_utils.h"
 #include "utils/acl_op_executor_attr_utils.h"
-#include "runtime/stream.h"
 
 namespace acl {
 namespace {

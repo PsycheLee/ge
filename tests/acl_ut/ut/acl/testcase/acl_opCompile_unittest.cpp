@@ -80,8 +80,6 @@ TEST_F(UTEST_ACL_OpCompiler, InitLocalCompiler_SetOptionNameMap) {
 
 TEST_F(UTEST_ACL_OpCompiler, OnlineCompileTest)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtCtxGetCurrent(_))
-        .WillRepeatedly(Return(1));
     LocalCompiler compiler;
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), BuildSingleOpModel(_,_,_,_,_,_))
         .WillOnce(Return(ge::PARAM_INVALID))
@@ -466,8 +464,6 @@ TEST_F(UTEST_ACL_OpCompiler, TestOnlineCompile02)
     std::shared_ptr<void> modelData = nullptr;
     size_t modelSize = 0;
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtCtxGetCurrent(_))
-        .WillRepeatedly(Return(ACL_ERROR_INVALID_PARAM));
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), Initialize(_, _))
         .WillOnce(Return(ge::PARAM_INVALID));
     EXPECT_NE(compiler.OnlineCompileAndDump(param, modelData, modelSize, nullptr, nullptr), ACL_SUCCESS);
