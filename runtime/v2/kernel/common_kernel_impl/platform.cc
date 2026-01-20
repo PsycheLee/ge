@@ -105,10 +105,7 @@ ge::graphStatus AppendCoreTypeToPlatform(KernelContext *context) {
   // 用算子级核数填充第二个输出：CoreNumInfos
   auto out_core_num_infos_holder = context->GetOutputPointer<CoreNumInfos>(1);
   GE_ASSERT_NOTNULL(out_core_num_infos_holder);
-  out_core_num_infos_holder->soc_aicore_num = core_num_infos_holder->soc_aicore_num;
-  out_core_num_infos_holder->soc_vec_core_num = core_num_infos_holder->soc_vec_core_num;
-  out_core_num_infos_holder->global_aicore_num = core_num_infos_holder->global_aicore_num;
-  out_core_num_infos_holder->global_vec_core_num = core_num_infos_holder->global_vec_core_num;
+  *out_core_num_infos_holder = *core_num_infos_holder;
   out_core_num_infos_holder->op_aicore_num = op_ai_core_num_holder;
   out_core_num_infos_holder->op_vec_core_num = op_vector_core_num_holder;
 
