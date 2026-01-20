@@ -31,13 +31,6 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
      libgraph-easy-perl patch
      ```
 
-   - python三方库依赖。
-
-     ```bash
-     # 编译依赖的python三方库在源码根目录下的requirements.txt
-     pip3 install -r requirements.txt
-     ```
-
 #### 方式二：使用 Docker 镜像
 
   **配套 X86 构建镜像地址**：`swr.cn-north-4.myhuaweicloud.com/ci_cann/ubuntu20.04.05_x86:lv1_latest`
@@ -115,6 +108,8 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
   ```bash
   # 下载项目源码，以master分支为例 
   git clone https://gitcode.com/cann/ge.git
+  # 安装根目录下的requirements.txt依赖
+  pip3 install -r requirements.txt
   ```
 
 ### 4. 编译
