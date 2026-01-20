@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -1128,5 +1128,64 @@ TEST_F(TestCreateFusionAndCcuTask, TestSubTaskOrderInFusionTask) {
   // 第四个应该是CCU
   EXPECT_EQ(fusion_task_def.fusion_sub_task_info(3).type(),
             domi::FusionSubTaskInfo::CCU);
+}
+
+// 测试sqe_num的计算逻辑：各种子任务sqe_num的组合
+TEST_F(TestCreateFusionAndCcuTask, TestFusionTaskSqeNumCalculation) {
+  // 场景1：所有子任务sqe_num都为0，融合任务sqe_num应该等于子任务数量
+  {
+    // 创建两个sqe_num为0的AICore任务
+    auto aicore_task_def1 = CreateAicoreTaskDef(op_exe_res_ctx_);
+    aicore_task_def1.set_sqe_num(0); // 明确设置sqe_num为0
+    std::vector<uint8_t> buffer1(aicore_task_def1.ByteSizeLong());
+    aicore_task_def1.SerializeToArray(buffer1.data(), buffer1.size());
+    auto aicore_task1 = KernelLaunchInfo::LoadFromData(op_exe_res_ctx_, buffer1);
+
+    auto aicore_task_def2 = CreateAicoreTaskDef(op_exe_res_ctx_);
+    aicore_task_def2.set_sqe_num(0); // 明确设置sqe_num为0
+    std::vector<uint8_t> buffer2(aicore_task_def2.ByteSizeLong());
+    aicore_task_def2.SerializeToArray(buffer2.data(), buffer2.size());
+    auto aicore_task2 = KernelLaunchInfo::LoadFromData(op_exe_res_ctx_, buffer2);
+
+    std::vector<KernelLaunchInfo> sub_tasks;
+    sub_tasks.push_back(std::move(aicore_task1));
+    sub_tasks.push_back(std::move(aicore_task2));
+
+    auto fusion_task = KernelLaunchInfo::CreateFusionTask(op_exe_res_ctx_, sub_tasks);
+    auto serialized_data = fusion_task.Serialize();
+    domi::TaskDef task_def;
+    ASSERT_TRUE(task_def.ParseFromArray(serialized_data.data(), serialized_data.size()));
+
+    // 两个sqe_num为0的子任务，融合任务sqe_num应该为2（0->按1计算）
+    EXPECT_EQ(task_def.sqe_num(), 2);
+  }
+
+  // 场景2：子任务sqe_num不为0，融合任务sqe_num应该是各子任务sqe_num之和
+  {
+    // 创建两个sqe_num不为0的AICore任务
+    auto aicore_task_def1 = CreateAicoreTaskDef(op_exe_res_ctx_);
+    aicore_task_def1.set_sqe_num(3); // 设置sqe_num为3
+    std::vector<uint8_t> buffer1(aicore_task_def1.ByteSizeLong());
+    aicore_task_def1.SerializeToArray(buffer1.data(), buffer1.size());
+    auto aicore_task1 = KernelLaunchInfo::LoadFromData(op_exe_res_ctx_, buffer1);
+
+    auto aicore_task_def2 = CreateAicoreTaskDef(op_exe_res_ctx_);
+    aicore_task_def2.set_sqe_num(2); // 设置sqe_num为2
+    std::vector<uint8_t> buffer2(aicore_task_def2.ByteSizeLong());
+    aicore_task_def2.SerializeToArray(buffer2.data(), buffer2.size());
+    auto aicore_task2 = KernelLaunchInfo::LoadFromData(op_exe_res_ctx_, buffer2);
+
+    std::vector<KernelLaunchInfo> sub_tasks;
+    sub_tasks.push_back(std::move(aicore_task1));
+    sub_tasks.push_back(std::move(aicore_task2));
+
+    auto fusion_task = KernelLaunchInfo::CreateFusionTask(op_exe_res_ctx_, sub_tasks);
+    auto serialized_data = fusion_task.Serialize();
+    domi::TaskDef task_def;
+    ASSERT_TRUE(task_def.ParseFromArray(serialized_data.data(), serialized_data.size()));
+
+    // 两个sqe_num不为0的子任务，融合任务sqe_num应该为3+2=5
+    EXPECT_EQ(task_def.sqe_num(), 5);
+  }
 }
 }
