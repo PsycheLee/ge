@@ -31,6 +31,8 @@ class ConcatGroupPartitioner {
 
   bool HasRecompute() const;
 
+  Status RecomputeDiffAxes();
+
  private:
   Status Initialize();
   Status IndexIo(std::set<size_t> &multi_ref_input_indices) const;
@@ -52,7 +54,8 @@ class ConcatGroupPartitioner {
   ge::Status RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups, bool &has_recompute) const;
   ge::Status FindFirstMultiOutputAnchors(const ge::InDataAnchorPtr &in_anchor, int32_t end_index,
                                          ge::InDataAnchorPtr &to_split) const;
-  ge::Status CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index, bool &need_split) const;
+  ge::Status CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index,
+                                     const ge::Expression &concat_dim_size, bool &need_split) const;
   ge::Status RecomputeInNodes(const ge::InDataAnchorPtr &in_anchor, size_t index,
                               std::map<std::string, ge::AscNodePtr> &name_to_new_nodes) const;
   Status ParseConcatNode();
@@ -92,6 +95,7 @@ class ConcatGroupPartitioner {
   int64_t known_rows_ = 1L;
   int64_t total_rows_ = 0L;
   int64_t default_cols_per_group_ = 0L;
+  bool single_group_mode_ = false;
   bool has_recompute_ = false;
 };
 }  // namespace optimize
