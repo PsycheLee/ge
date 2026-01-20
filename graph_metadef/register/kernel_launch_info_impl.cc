@@ -86,6 +86,7 @@ KernelLaunchInfoImplPtr KernelLaunchInfoImpl::CreateCcuTask(const gert::ExeResGe
   impl_ptr->task_def_.set_id(static_cast<uint32_t>(context->GetOpId()));
   impl_ptr->task_def_.set_notify_id(UINT32_MAX);
   impl_ptr->task_def_.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CCU_KERNEL));
+  impl_ptr->task_def_.set_sqe_num(TASK_CCU_KERNEL_SQE_NUM);
 
   auto *fusion_task_def = impl_ptr->task_def_.mutable_fusion_task();
   GE_ASSERT_NOTNULL(fusion_task_def);
@@ -136,11 +137,19 @@ bool KernelLaunchInfoImpl::ProcessFusionTask(const gert::ExeResGenerationContext
 
   fusion_task_def->set_op_index(static_cast<uint32_t>(context->GetOpId()));
 
+  uint32_t sqe_num = 0;
   for (const auto& sub_task : sub_tasks) {
     if (!ProcessFusionSubTask(sub_task, fusion_task_def)) {
       return false;
     }
+    uint32_t task_sqe_num = sub_task->task_def_.sqe_num();
+    if (task_sqe_num == 0) {
+      sqe_num++;
+    } else {
+      sqe_num += task_sqe_num;
+    }
   }
+  impl_ptr->task_def_.set_sqe_num(sqe_num);
 
   return true;
 }
