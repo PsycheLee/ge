@@ -32,10 +32,10 @@ __aicore__ inline void SplitCopy(__ubuf__ T *src_addr_base, __ubuf__ T *dst_addr
     AscendC::MicroAPI::UnalignReg u0;
     AscendC::MicroAPI::UnalignReg u1;
     AscendC::MicroAPI::RegTensor<T> vd0;
-    for (uint16_t i = 0; i < num_rows; ++i) {
+    for (uint16_t i = 0; i < num_rows; i++) {
       AscendC::MicroAPI::AddrReg src_offset = AscendC::MicroAPI::CreateAddrReg<T>(i, row_stride);
       AscendC::MicroAPI::DataCopyUnAlignPre(u0, src_addr_base, src_offset);
-      for (uint16_t j = 0; j < repeat_times; ++j) {
+      for (uint16_t j = 0; j < repeat_times; j++) {
         AscendC::MicroAPI::AddrReg srcAddReg = AscendC::MicroAPI::CreateAddrReg<T>(i, row_stride, j, vfLen1);
         AscendC::MicroAPI::DataCopyUnAlign(vd0, u0, src_addr_base, srcAddReg, vfLen1);
         AscendC::MicroAPI::DataCopyUnAlign(dst_addr, vd0, u1, vfLen1);
