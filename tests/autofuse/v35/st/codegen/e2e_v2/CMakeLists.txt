@@ -59,6 +59,7 @@ add_library(e2e_v2_com SHARED
     ./e2e_load_scalar_clip_store.cpp
     ./e2e_load_sub_store.cpp
     ./e2e_load_div_store.cpp
+    ./e2e_load_nan_out_for_store.cpp
     ./e2e_load_scalar_sub_store.cpp
     ./e2e_load_scalar_div_store.cpp
     ./e2e_load_switch_scalar_sub_store.cpp
@@ -81,6 +82,7 @@ add_subdirectory(load_scalar_abs_brc_store_expect_code)
 add_subdirectory(load_scalar_clip_store_expect_code)
 add_subdirectory(load_sub_store_expect_code)
 add_subdirectory(load_div_store_expect_code)
+add_subdirectory(load_nan_out_for_store_expect_code)
 add_subdirectory(load_scalar_sub_store_expect_code)
 add_subdirectory(load_scalar_div_store_expect_code)
 add_subdirectory(load_switch_scalar_sub_store_expect_code)
