@@ -51,12 +51,12 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
   constexpr int64_t kMaxUbThreshold = 100;
   constexpr int64_t kMaxCorenumThreshold = 100;
   constexpr int64_t kMaxScheduleResultNum = 100;
-  AutoFuseConfigValue<std::string> tiling_algorithm_config_val(std::string("HighPerf"),
+  AutoFuseConfigValue<std::string> tiling_algorithm_config_val(std::string("AxesReorder"),
     std::vector<std::string>({std::string("AxesReorder"), std::string("HighPerf")}));
   AutoFuseConfigValue<std::string> force_tiling_case_val("", std::vector<std::string>());
   AutoFuseConfigValue<int64_t> force_schedule_result_val(-1L, std::vector<int64_t>({0, kMaxScheduleResultNum}));
   AutoFuseConfigValue<std::string> force_template_op_name_val("", std::vector<std::string>());
-  AutoFuseConfigValue<int64_t> solution_accuracy_level_config_val(0L, std::vector<int64_t>({0, 1}));
+  AutoFuseConfigValue<int64_t> solution_accuracy_level_config_val(1L, std::vector<int64_t>({0, 1}));
   AutoFuseConfigValue<std::string> enable_small_shape_strategy_config_val(
       std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
   AutoFuseConfigValue<std::string> enable_multicore_ub_tradeoff_val(
