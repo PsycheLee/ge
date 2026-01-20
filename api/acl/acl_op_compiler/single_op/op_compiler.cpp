@@ -17,7 +17,7 @@
 #include "common/prof_api_reg.h"
 #include "types/acl_op.h"
 #include "utils/array_utils.h"
-#include "acl/acl_rt_impl.h"
+#include "acl/acl_rt.h"
 
 namespace {
 constexpr size_t COMPILE_OPT_SIZE = 256U;
@@ -302,7 +302,7 @@ aclError aclGetCompileopt(aclCompileOpt opt, char *value, size_t length)
         return CopyOptValue(value, length, optValue);
     }
     if (opt == ACL_OP_JIT_COMPILE) {
-        const char *socName = aclrtGetSocNameImpl();
+        const char *socName = aclrtGetSocName();
         std::string socVersion;
         if (socName != nullptr) {
             socVersion = std::string(socName);
