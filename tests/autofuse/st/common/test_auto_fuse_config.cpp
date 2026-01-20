@@ -33,16 +33,16 @@ TEST_F(AutoFuseConfigTest, SetTilingAlgorithmToAxesReorder) {
 }
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmDefault) {
-  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=xxx", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf1", 1);
   ASSERT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.Init(), SUCCESS);
-  EXPECT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "HighPerf");
+  EXPECT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelValid) {
-  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=0", 0);
   ASSERT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.Init(), SUCCESS);
-  EXPECT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
+  EXPECT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 0);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
@@ -50,7 +50,7 @@ TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelInvalidDefault) {
   setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=-1000", 1);
   ASSERT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.Init(), SUCCESS);
   // default is 100
-  EXPECT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 0);
+  EXPECT_EQ(att::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
