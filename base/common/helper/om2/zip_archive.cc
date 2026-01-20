@@ -23,7 +23,7 @@
 namespace ge {
 namespace {
 constexpr uint32_t kMaxFileNameLength = 1024U;  // same as UNZ_MAXFILENAMEINZIP
-constexpr size_t kBufSize = 16384UL;            // same as UNZ_BUFSIZE
+constexpr int64_t kBufSize = 16384UL;            // same as UNZ_BUFSIZE
 constexpr uint32_t kMaxWriteSize = std::numeric_limits<uint32_t>::max();
 std::string ParentDirectory(const std::string &filepath) {
   size_t last_slash = filepath.find_last_of('/');
@@ -226,7 +226,7 @@ bool RAIIZipArchive::ExtractToFile(const std::string &entry_name, const std::str
   int32_t bytes_read = 0;
 
   while ((bytes_read = unzReadCurrentFile(zip_handle_, buffer.data(), buffer.size())) > 0) {
-    ofs.write(buffer.data(), static_cast<std::streamsize>(bytes_read));
+    ofs.write(buffer.data(), bytes_read);
     total_read += bytes_read;
   }
   // verify here whether the file has been read correctly to EOF
@@ -340,11 +340,11 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
   GE_MAKE_GUARD(close_file_in_zip, [this]() { (void)zipCloseFileInZip(zip_handle_); });
 
   std::vector<char_t> buffer(kBufSize);
-  size_t remaining = static_cast<size_t>(file_size);
+  auto remaining = static_cast<int64_t>(file_size);
   while (remaining > 0) {
-    const size_t chunk = remaining > kBufSize ? kBufSize : remaining;
+    const int64_t chunk = remaining > kBufSize ? kBufSize : remaining;
     fin.read(buffer.data(), chunk);
-    size_t read_bytes = static_cast<size_t>(fin.gcount());
+    auto read_bytes = fin.gcount();
     GE_ASSERT_TRUE(read_bytes == chunk, "Failed to read from file [%s], expected = %zu bytes, bytes_read = %zu bytes",
                    src_file_path.c_str(), chunk, read_bytes);
 

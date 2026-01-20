@@ -10,9 +10,9 @@
 #ifndef BASE_COMMON_HELPER_OM2_CONTANTS_H
 #define BASE_COMMON_HELPER_OM2_CONTANTS_H
 
-#include <sstream>
 #include <string>
-#include <array>
+#include <vector>
+#include "securec.h"
 
 namespace ge {
 #define FORALL_OM2_CONSTANTS(DO)                                  \
@@ -22,35 +22,32 @@ namespace ge {
   DO(OM2_ATC_COMMAND, "atc_command")                              \
   DO(OM2_MANIFEST_PATH, "manifest.json")                          \
   DO(OM2_DATA_DIR, "data/")                                       \
-  DO(OM2_MODEL_DIR_FORMAT, "data/model_{}/")                      \
-  DO(OM2_MODEL_META_PATH_FORMAT, "data/model_{}/model_meta.json") \
-  DO(OM2_RUNTIME_DIR_FORMAT, "data/model_{}/runtime/")            \
-  DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_{}/")                  \
+  DO(OM2_MODEL_DIR_FORMAT, "data/model_%s/")                      \
+  DO(OM2_MODEL_META_PATH_FORMAT, "data/model_%s/model_meta.json") \
+  DO(OM2_RUNTIME_DIR_FORMAT, "data/model_%s/runtime/")            \
+  DO(OM2_KERNELS_DIR_FORMAT, "data/kernels_%s/")                  \
   DO(OM2_CONSTANTS_DIR, "data/constants/")                        \
   DO(OM2_CONSTANTS_FILE_PREFIX, "constant_")                      \
-  DO(OM2_CONSTANTS_CONFIG_PATH_FORMAT, "data/constants/model_{}_constants_config.json")
+  DO(OM2_CONSTANTS_CONFIG_PATH_FORMAT, "data/constants/model_%s_constants_config.json")
 
 #define DEFINE_OM2_CONST(name, value) inline constexpr const char *name = value;
 FORALL_OM2_CONSTANTS(DEFINE_OM2_CONST)
 #undef DEFINE_OM2_CONST
 
 template <typename... Args>
-std::string FormatOm2Path(const std::string &fmt, Args &&...args) {
-  std::ostringstream oss;
-  const char *p = fmt.c_str();
-  size_t idx = 0;
-  std::array<std::string, sizeof...(Args)> arr{
-      (static_cast<std::ostringstream &&>(std::ostringstream{} << args).str())...};
-
-  while (*p) {
-    if (*p == '{' && *(p + 1) == '}') {
-      oss << arr[idx++];
-      p += 2;
-    } else {
-      oss << *p++;
-    }
+std::string FormatOm2Path(const char *fmt, Args... args) {
+  // 先计算所需长度（不包括终止符）
+  const int32_t len = snprintf(nullptr, 0, fmt, args...);
+  if (len < 0) {
+    return "";
   }
-  return oss.str();
+
+  std::vector<char> buf(len + 1, '\0');
+  if (snprintf_s(buf.data(), buf.size(), buf.size() - 1, fmt, args...) < 0) {
+    return "";
+  }
+
+  return {buf.data()};
 }
 }  // namespace ge
 #endif  // BASE_COMMON_HELPER_OM2_CONTANTS_H
