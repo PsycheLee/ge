@@ -20,6 +20,7 @@
 #include "graph/utils/graph_utils.h"
 #include "post_process/post_process_util.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
+#include "post_process/scheduler_adapter/adaption_optimized_fallback.h"
 
 namespace ge {
 namespace {
@@ -143,27 +144,19 @@ Status InsertBroadcastNode(AscGraph &graph, std::set<int64_t> &broadcast_axis) {
     if (node->GetType() != kStoreType) {
       continue;
     }
-    NodePtr peer_node;
-    GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_node, 0));
-
-    asc_adapt::TensorInfo tensor_info;
-    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfo(peer_node, tensor_info));
-
-    // store前插入broadcast 需要使用ascgraph上的repeats
-    tensor_info.strides.clear();
-    tensor_info.repeats.clear();
-    asc_adapt::TensorInfo graph_tensor_info;
-    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfoFromAscgraph(graph_tensor_info, graph));
-    tensor_info.strides = graph_tensor_info.strides;
-    tensor_info.repeats = graph_tensor_info.repeats;
-    const auto peer_node_opdesc = peer_node->GetOpDesc();
-    GE_ASSERT_NOTNULL(peer_node_opdesc);
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(graph, peer_node, broadcast_info.size()));
-    tensor_info.current_topo_id = peer_node_opdesc->GetId() + broadcast_info.size();
-    tensor_info.broadcast_info = broadcast_info;
-
-    auto connect_node = static_cast<NodePtr>(node);
-    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(graph, node, connect_node, tensor_info));
+    if (!broadcast_info.empty()) {
+      ViewOpAttrInfo attr_info;
+      attr_info.broadcast_info = broadcast_info;
+      NodePtr peer_node;
+      GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_node, 0));
+      TensorAttrInfo temp_cur_attr;
+      GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(node, temp_cur_attr));
+      TensorAttrInfo temp_peer_out_attr;
+      GE_ASSERT_SUCCESS(BackendUtils::GetNodeTensorAttrInfo(peer_node, temp_peer_out_attr));
+      std::pair<int32_t, ViewOpAttrInfo> input_index_to_view_info(0, attr_info);
+      GE_ASSERT_SUCCESS(asc_adapt::InsertBroadcastBeforeNode(graph, node, temp_cur_attr, temp_peer_out_attr,
+                                                             input_index_to_view_info));
+    }
   }
   return SUCCESS;
 }
