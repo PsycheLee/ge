@@ -326,7 +326,7 @@ TEST_F(CalcGatherTmpSizeV2Test, CalcGatherTmpSize_ShouldReturnCorrectSize_WhenNo
   auto node = graph.FindNode("gather");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGatherTmpSizeV2(*node);
   ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(4100));
+  ASSERT_EQ(result[0]->size, ge::Symbol(5124));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -336,7 +336,7 @@ TEST_F(CalcGatherTmpSizeV2Test, CalcGatherTmpSize_ShouldReturnCorrectSize_WhenNo
   auto node = graph.FindNode("gather");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGatherTmpSizeV2(*node);
   ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(4100));
+  ASSERT_EQ(result[0]->size, ge::Symbol(5124));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
