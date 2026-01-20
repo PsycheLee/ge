@@ -567,7 +567,8 @@ class Kernel {
                   const ascir::ImplGraph &graph);
   static std::string GetIncludeApiHeaderFiles(const ascir::FusedScheduledResult &fused_schedule_result);
   static std::string IncludeAndDefines(const ascir::FusedScheduledResult &fused_schedule_result,
-                                       const std::string &kernel_task_type, bool use_tensor_desc = false);
+                                       const std::string &kernel_task_type, bool use_tensor_desc = false,
+                                       bool is_inductor = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;
@@ -585,7 +586,8 @@ class Kernel {
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
   static Status GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
                                          std::stringstream &ss, bool use_list_tensor = false,
-                                         const CodegenConfig& config = {false, true});
+                                         const CodegenConfig& config = {false, true},
+                                         const std::string &kernel_task_type = "");
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, const ascir::TensorView &tensor);
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
