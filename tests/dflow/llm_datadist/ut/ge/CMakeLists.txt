@@ -111,3 +111,6 @@ target_link_libraries(ut_llm_engine_utest
         -lrt -ldl -lpthread -lgcov
         -Wl,--no-as-needed unified_dlog GTest::gmock -Wl,--as-needed
         )
+
+add_test(NAME ut_llm_engine_utest COMMAND ut_llm_engine_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_llm_engine_utest.xml)
+set_tests_properties(ut_llm_engine_utest PROPERTIES LABELS "ut;ge_rt;ut_llm_engine_utest")

@@ -47,6 +47,9 @@ target_link_libraries(ut_dvpp_runtime2_test PRIVATE
         mockcpp_static
         )
 
+add_test(NAME ut_dvpp_runtime2_test COMMAND ut_dvpp_runtime2_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_dvpp_runtime2_test.xml)
+set_tests_properties(ut_dvpp_runtime2_test PROPERTIES LABELS "ut;ge_rt;ut_dvpp_runtime2_test")
+
 include(CTest)
 enable_testing()
 add_test(NAME test COMMAND ut_dvpp_runtime2_test)
