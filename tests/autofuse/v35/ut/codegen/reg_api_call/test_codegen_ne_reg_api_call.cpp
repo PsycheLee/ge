@@ -377,7 +377,7 @@ TEST(NeCompareV2ApiCallTest, Ne_BF16) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "CompareExtend<bfloat16, 2, CMPMODE::ne>(local_3[0], local_0[0], local_1[0], {static_cast<uint16_t>(t->s1), " \
+    "CompareExtend<bfloat16_t, 2, CMPMODE::ne>(local_3[0], local_0[0], local_1[0], {static_cast<uint16_t>(t->s1), " \
     "static_cast<uint16_t>(t->s2)}, {static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)}, " \
     "{static_cast<uint16_t>(t->s2), static_cast<uint16_t>(1)});\n"
   });
