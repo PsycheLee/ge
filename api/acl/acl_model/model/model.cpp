@@ -1872,12 +1872,18 @@ static aclError LoadBundleSubModelFromMem(const void *const currentModePtr, cons
 static aclError BundleInitFromMem(std::shared_ptr<uint8_t> model, size_t modelSize, const std::string &modelPath,
                                   void *varWeightPtr, size_t varWeightSize, uint32_t *bundleId)
 {
-  (void)varWeightPtr;
-  (void)varWeightSize;
   // get bundle num from file header
   std::vector<std::pair<size_t, size_t>> subModelOffsetAndSize;
   size_t varSize = 0;
   ACL_REQUIRES_OK(acl::GetBundleNumAndOffset(model.get(), modelSize, varSize, subModelOffsetAndSize));
+  if ((varWeightPtr != nullptr) && (varWeightSize < varSize)) {
+    ACL_LOG_ERROR("varWeightSize %zu is invalid, it cannot be smaller than model required size %zu", varWeightSize, varSize);
+    const std::string errMsg = "it cannot be smaller than model required size " + std::to_string(varSize);
+    acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+        std::vector<const char *>({"param", "value", "reason"}),
+        std::vector<const char *>({"varWeightSize", std::to_string(varWeightSize).c_str(), errMsg.c_str()}));
+    return ACL_ERROR_INVALID_PARAM;
+  }
   auto rtSession = acl::AclResourceManager::GetInstance().CreateRtSession();
   ACL_REQUIRES_NOT_NULL(rtSession);
   rtSession->SetExternalVar(varWeightPtr, varWeightSize);
