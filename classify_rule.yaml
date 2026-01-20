@@ -32,6 +32,7 @@ graphengine:
       - compiler/api/aclgrph/
       - compiler/engines/local_engine/
       - compiler/engines/custom_engine/
+      - api/acl/
       - api/atc/
       - compiler/engines/manager/opskernel_manager/
       - compiler/opt_info/
@@ -67,6 +68,7 @@ graphengine:
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
+      - tests/acl_ut
       - tests/benchmark
       - tests/bin
       - tests/depends
@@ -112,7 +114,6 @@ graphengine:
       - dflow/flow_graph/data_flow_attr_define.cc
       - compiler/graph/eager_style/eager_style_generator/main.cc
       - examples
-      - api/acl
       - inc/external/acl
       - graph_metadef/graph/attr/ge_attr_define.cc
       - runtime/v2/engine/aicpu
