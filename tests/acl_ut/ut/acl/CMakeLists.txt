@@ -119,8 +119,6 @@ target_include_directories(ut_acl_model_src PRIVATE
     ${BASE_DIR}/inc/external/acl
     ${BASE_DIR}/api/acl/acl_model
     ${BASE_DIR}/api/acl/acl_model/common
-    ${BASE_DIR}/api/acl/include_other_module/acl
-    ${BASE_DIR}/api/acl/include_other_module
     ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}

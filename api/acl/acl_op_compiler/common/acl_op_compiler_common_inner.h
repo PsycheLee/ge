@@ -14,7 +14,6 @@
 #include <map>
 #include "acl/acl_base.h"
 #include "acl/acl_rt.h"
-#include "runtime/mem_base.h"
 #include "log_inner.h"
 
 namespace acl {
@@ -29,12 +28,6 @@ namespace acl {
                                                    bool isPadding,
                                                    const aclrtMemMallocPolicy policy,
                                                    const uint16_t moduleId);
-
-    ACL_FUNC_VISIBILITY aclError aclrtMallocInnerWithCfg(void **devPtr,
-                                                         const size_t size,
-                                                         aclrtMemMallocPolicy policy,
-                                                         rtMallocAdvise advise,
-                                                         aclrtMallocConfig *cfg);
 
     bool GetAclInitFlag();
 
