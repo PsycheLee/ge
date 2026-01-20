@@ -2419,9 +2419,7 @@ Status ModelManager::GetModelMemAndWeightSize(const ModelData &model, size_t &me
 }
 
 void ModelManager::GenModelId(uint32_t &id) {
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
-  ++max_model_id_;
-  id = max_model_id_;
+  id = max_model_id_.fetch_add(1);
 }
 
 Status ModelManager::GetOrigInputInfo(const uint32_t model_id, const uint32_t index,
