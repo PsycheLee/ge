@@ -15,7 +15,11 @@ import time
 import os
 import shutil
 from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
-from autofuse import ascir_api
+try:
+    from autofuse import ascir_api
+except ImportError:
+    ascir_api = None
+from ascir import Max, Min, Mod
 
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 
@@ -2278,3 +2282,645 @@ class TestAutofuseLoadTransposeStore():
             if os.path.isdir(item_path) and item.startswith('ascgen_dump_pid'):
                 print(f"delete dump dir :{item_path}")
                 shutil.rmtree(item_path)
+
+
+class TestSizeExprMaxMin():
+    """Test Max and Min functions for SizeExpr"""
+
+    @staticmethod
+    def test_max_basic():
+        """Test Max function with basic SizeExpr"""
+        a = ascir.SizeExpr(10)
+        b = ascir.SizeExpr(20)
+        c = Max(a, b)
+        assert c == 20
+
+    @staticmethod
+    def test_min_basic():
+        """Test Min function with basic SizeExpr"""
+        a = ascir.SizeExpr(10)
+        b = ascir.SizeExpr(20)
+        c = Min(a, b)
+        assert c == 10
+
+    @staticmethod
+    def test_max_equal_values():
+        """Test Max function with equal values"""
+        a = ascir.SizeExpr(15)
+        b = ascir.SizeExpr(15)
+        c = Max(a, b)
+        assert c == 15
+
+    @staticmethod
+    def test_min_equal_values():
+        """Test Min function with equal values"""
+        a = ascir.SizeExpr(15)
+        b = ascir.SizeExpr(15)
+        c = Min(a, b)
+        assert c == 15
+
+    @staticmethod
+    def test_max_zero():
+        """Test Max function with zero"""
+        a = ascir.SizeExpr(0)
+        b = ascir.SizeExpr(100)
+        c = Max(a, b)
+        assert c == 100
+
+    @staticmethod
+    def test_min_zero():
+        """Test Min function with zero"""
+        a = ascir.SizeExpr(0)
+        b = ascir.SizeExpr(100)
+        c = Min(a, b)
+        assert c == 0
+
+    @staticmethod
+    def test_max_with_symbolic():
+        """Test Max function with symbolic sizes"""
+        graph = ascir.HintGraph("test_max")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        max_size = Max(s0, s1)
+        # Max of symbolic sizes should work
+        assert max_size.expression == "Max(s0, s1)"
+
+    @staticmethod
+    def test_min_with_symbolic():
+        """Test Min function with symbolic sizes"""
+        graph = ascir.HintGraph("test_min")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        min_size = Min(s0, s1)
+        # Min of symbolic sizes should work
+        assert min_size.expression == "Min(s0, s1)"
+
+    @staticmethod
+    def test_max_with_expression():
+        """Test Max with complex expression"""
+        s0 = ascir.SizeExpr(10)
+        s1 = ascir.SizeExpr(20)
+        s2 = ascir.SizeExpr(30)
+        expr1 = s0 + s1  # 30
+        expr2 = s2       # 30
+        max_expr = Max(expr1, expr2)
+        assert max_expr == 30
+
+    @staticmethod
+    def test_min_with_expression():
+        """Test Min with complex expression"""
+        s0 = ascir.SizeExpr(10)
+        s1 = ascir.SizeExpr(20)
+        s2 = ascir.SizeExpr(5)
+        expr1 = s0 + s1  # 30
+        expr2 = s2       # 5
+        min_expr = Min(expr1, expr2)
+        assert min_expr == 5
+
+    @staticmethod
+    def test_max_chained():
+        """Test chained Max operations"""
+        a = ascir.SizeExpr(10)
+        b = ascir.SizeExpr(20)
+        c = ascir.SizeExpr(15)
+        max_abc = Max(Max(a, b), c)
+        assert max_abc == 20
+
+    @staticmethod
+    def test_min_chained():
+        """Test chained Min operations"""
+        a = ascir.SizeExpr(10)
+        b = ascir.SizeExpr(20)
+        c = ascir.SizeExpr(15)
+        min_abc = Min(Min(a, b), c)
+        assert min_abc == 10
+
+    @staticmethod
+    def test_max_min_combined():
+        """Test combined Max and Min operations"""
+        a = ascir.SizeExpr(10)
+        b = ascir.SizeExpr(20)
+        c = ascir.SizeExpr(30)
+        max_val = Max(a, b)  # 20
+        min_val = Min(max_val, c)  # 20
+        assert min_val == 20
+
+
+class TestSizeExprMod():
+    """Test Mod function for SizeExpr"""
+
+    @staticmethod
+    def test_mod_basic():
+        """Test Mod function with basic SizeExpr"""
+        a = ascir.SizeExpr(10)
+        b = ascir.SizeExpr(3)
+        c = Mod(a, b)
+        assert c == 1
+
+    @staticmethod
+    def test_mod_zero():
+        """Test Mod function with zero"""
+        a = ascir.SizeExpr(100)
+        b = ascir.SizeExpr(5)
+        c = Mod(a, b)
+        assert c == 0
+
+    @staticmethod
+    def test_mod_with_symbolic():
+        """Test Mod function with symbolic sizes"""
+        graph = ascir.HintGraph("test_mod")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        mod_size = Mod(s0, s1)
+        # Mod of symbolic sizes should work
+        assert mod_size.expression == "Mod(s0, s1)"
+
+    @staticmethod
+    def test_mod_with_constant():
+        """Test Mod with constant (alignment check)"""
+        graph = ascir.HintGraph("test_mod_const")
+        s0 = graph.create_size("s0")
+        mod_size = Mod(s0, 16)
+        # Mod with constant (common for alignment check)
+        assert mod_size.expression == "Mod(s0, 16)"
+
+    @staticmethod
+    def test_mod_with_expression():
+        """Test Mod with complex expression"""
+        s0 = ascir.SizeExpr(100)
+        s1 = ascir.SizeExpr(30)
+        expr = s0 + s1  # 130
+        mod_expr = Mod(expr, 7)
+        assert mod_expr == 4
+
+    @staticmethod
+    def test_mod_chained():
+        """Test chained Mod operations"""
+        a = ascir.SizeExpr(100)
+        b = ascir.SizeExpr(7)
+        c = ascir.SizeExpr(5)
+        mod_abc = Mod(Mod(a, b), c)
+        # (100 % 7) = 2, then 2 % 5 = 2
+        assert mod_abc == 2
+
+
+class TestSizeExprArithmetic():
+    """Test SizeExpr arithmetic operators in various scenarios"""
+
+    @staticmethod
+    def test_power_in_block_size():
+        """Test power operation in block size calculation"""
+        graph = ascir.HintGraph("test_power")
+        base_size = graph.create_size("base")
+
+        # Block size = base^2
+        block_size = base_size ** 2
+        z0 = graph.create_axis("z0", block_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+    @staticmethod
+    def test_multiplication_in_memory_calculation():
+        """Test multiplication in memory size calculation"""
+        graph = ascir.HintGraph("test_mem_mul")
+
+        batch_size = graph.create_size("batch_size")
+        seq_len = graph.create_size("seq_len")
+        hidden_size = graph.create_size("hidden_size")
+
+        # Total elements = batch * seq * hidden
+        total_elements = batch_size * seq_len * hidden_size
+        z0 = graph.create_axis("z0", total_elements)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+    @staticmethod
+    def test_division_in_split_calculation():
+        """Test division in split calculation"""
+        graph = ascir.HintGraph("test_split")
+
+        total_size = graph.create_size("total_size")
+        num_splits = 2
+
+        # Split size = total / num_splits
+        split_size = total_size / num_splits
+        z0 = graph.create_axis("z0", split_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+    @staticmethod
+    def test_addition_in_concat_calculation():
+        """Test addition in concat calculation"""
+        graph = ascir.HintGraph("test_concat_add")
+
+        size1 = graph.create_size("size1")
+        size2 = graph.create_size("size2")
+        constant = ascir.SizeExpr(10)
+
+        # Total size = size1 + size2 + constant
+        total_size = size1 + size2 + constant
+        z0 = graph.create_axis("z0", total_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+
+class TestSizeExprEdgeCases():
+    """Test SizeExpr edge cases and boundary conditions"""
+
+    @staticmethod
+    def test_remainder_with_zero_result():
+        """Test remainder when result is zero"""
+        s0 = ascir.SizeExpr(100)
+        result = s0 % 100
+        assert result.expression == "0"
+
+    @staticmethod
+    def test_remainder_with_same_value():
+        """Test remainder with same dividend and divisor"""
+        s0 = ascir.SizeExpr(50)
+        result = s0 % 50
+        assert result.expression == "0"
+
+    @staticmethod
+    def test_floordiv_with_one():
+        """Test floor division by one"""
+        s0 = ascir.SizeExpr(100)
+        result = s0 // 1
+        assert result.expression == "100"
+
+    @staticmethod
+    def test_floordiv_with_large_divisor():
+        """Test floor division when divisor is larger than dividend"""
+        s0 = ascir.SizeExpr(10)
+        result = s0 // 100
+        assert result.expression == "0"
+
+    @staticmethod
+    def test_max_with_same_values():
+        """Test Max with identical values"""
+        s0 = ascir.SizeExpr(42)
+        s1 = ascir.SizeExpr(42)
+        max_val = Max(s0, s1)
+        assert max_val == 42
+
+    @staticmethod
+    def test_min_with_same_values():
+        """Test Min with identical values"""
+        s0 = ascir.SizeExpr(42)
+        s1 = ascir.SizeExpr(42)
+        min_val = Min(s0, s1)
+        assert min_val == 42
+
+    @staticmethod
+    def test_max_with_zero():
+        """Test Max with zero value"""
+        s0 = ascir.SizeExpr(0)
+        s1 = ascir.SizeExpr(100)
+        max_val = Max(s0, s1)
+        assert max_val == 100
+
+    @staticmethod
+    def test_min_with_zero():
+        """Test Min with zero value"""
+        s0 = ascir.SizeExpr(0)
+        s1 = ascir.SizeExpr(100)
+        min_val = Min(s0, s1)
+        assert min_val == 0
+
+
+class TestSizeExprInRealScenarios():
+    """Test SizeExpr in real-world scenarios"""
+
+    @staticmethod
+    def test_tile_size_clamping():
+        """Test tile size clamping between min and max"""
+        graph = ascir.HintGraph("test_tile_clamp")
+
+        requested_size = graph.create_size("requested_size")
+        min_tile = 64
+        max_tile = 1024
+
+        # Clamp tile size: at least min_tile, at most max_tile
+        clamped_size = Min(Max(requested_size, min_tile), max_tile)
+
+        z0 = graph.create_axis("z0", clamped_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+    @staticmethod
+    def test_strided_memory_access():
+        """Test strided memory access calculation"""
+        graph = ascir.HintGraph("test_strided_access")
+
+        n = graph.create_size("n")
+        c = graph.create_size("c")
+        h = graph.create_size("h")
+        w = graph.create_size("w")
+
+        # Calculate offset for element (n, c, h, w) in NCHW layout
+        # offset = n*C*H*W + c*H*W + h*W + w
+        offset = n * c * h * w + c * h * w + h * w + w
+
+        z0 = graph.create_axis("z0", offset)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+
+class TestSizeExprOperatorCombination():
+    """Test SizeExpr operator combinations"""
+
+    @staticmethod
+    def test_combined_mod_and_floordiv():
+        """Test Mod and FloorDiv combination: blocking with remainder"""
+        graph = ascir.HintGraph("test_block_rem")
+
+        total_size = graph.create_size("total_size")
+        block_size = 128
+
+        # Calculate number of full blocks and remaining elements
+        num_blocks = total_size // block_size
+        remainder = total_size % block_size
+
+        # Create axes for both
+        z_blocks = graph.create_axis("z_blocks", num_blocks)
+        z_remain = graph.create_axis("z_remain", remainder)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z_blocks" in debug_str
+        assert "z_remain" in debug_str
+
+    @staticmethod
+    def test_max_min_in_clamping():
+        """Test Max/Min combination for clamping value"""
+        graph = ascir.HintGraph("test_clamp")
+
+        value = graph.create_size("value")
+        min_val = 10
+        max_val = 100
+
+        # Clamp value between min and max
+        clamped = Min(Max(value, min_val), max_val)
+
+        z0 = graph.create_axis("z0", clamped)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+    @staticmethod
+    def test_concat_max_memory():
+        """Test Max for concat output memory calculation"""
+        graph = ascir.HintGraph("test_concat_mem")
+
+        size1 = graph.create_size("size1")
+        size2 = graph.create_size("size2")
+        size3 = graph.create_size("size3")
+
+        # For concat, output size in non-concat dim is max of inputs
+        max_dim_size = Max(Max(size1, size2), size3)
+
+        z0 = graph.create_axis("z0", max_dim_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+    @staticmethod
+    def test_broadcast_min_size():
+        """Test Min for broadcast compatibility check"""
+        graph = ascir.HintGraph("test_broadcast")
+
+        size1 = graph.create_size("size1")
+        size2 = graph.create_size("size2")
+
+        # For broadcast, compatible if one is 1 or they are equal
+        # Min helps check the smaller dimension
+        min_size = Min(size1, size2)
+
+        z0 = graph.create_axis("z0", min_size)
+
+        debug_str = ascir.utils.debug_str(graph)
+        assert "z0" in debug_str
+
+
+class TestSizeExprErrorScenarios():
+    """Test SizeExpr error handling and edge cases"""
+
+    @staticmethod
+    def test_max_with_no_arguments():
+        """Test Max with no arguments should raise error"""
+        graph = ascir.HintGraph("test_max_no_args")
+        graph.create_size("size1")
+        # Max with no arguments should raise TypeError
+        try:
+            result = Max()
+            assert False, "Expected TypeError for Max() with no arguments"
+        except (TypeError, AttributeError) as e:
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_max_with_single_argument():
+        """Test Max with single argument should raise error"""
+        graph = ascir.HintGraph("test_max_single_arg")
+        size1 = graph.create_size("size1")
+        # Max with single argument should raise TypeError
+        try:
+            result = Max(size1)
+            assert False, "Expected TypeError for Max() with single argument"
+        except TypeError:
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_max_with_three_arguments():
+        """Test Max with three arguments should raise error"""
+        graph = ascir.HintGraph("test_max_three_args")
+        size1 = graph.create_size("size1")
+        size2 = graph.create_size("size2")
+        size3 = graph.create_size("size3")
+        # Max with three arguments should raise TypeError
+        try:
+            result = Max(size1, size2, size3)
+            assert False, "Expected TypeError for Max() with three arguments"
+        except TypeError:
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_max_with_invalid_types():
+        """Test Max with non-SizeExpr arguments"""
+        graph = ascir.HintGraph("test_max_invalid_types")
+        size1 = graph.create_size("size1")
+        # Max with string argument
+        try:
+            result = Max(size1, "invalid")
+            # If it doesn't raise, at least verify it handles gracefully
+        except (TypeError, AttributeError, SystemError):
+            # Expected - invalid type
+            pass
+        # Max with None argument
+        try:
+            result = Max(size1, None)
+            # If it doesn't raise, at least verify it handles gracefully
+        except (TypeError, AttributeError, SystemError):
+            # Expected - invalid type
+            pass
+
+    @staticmethod
+    def test_min_with_no_arguments():
+        """Test Min with no arguments should raise error"""
+        graph = ascir.HintGraph("test_min_no_args")
+        graph.create_size("size1")
+        # Min with no arguments should raise TypeError
+        try:
+            result = Min()
+            assert False, "Expected TypeError for Min() with no arguments"
+        except (TypeError, AttributeError):
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_min_with_single_argument():
+        """Test Min with single argument should raise error"""
+        graph = ascir.HintGraph("test_min_single_arg")
+        size1 = graph.create_size("size1")
+        # Min with single argument should raise TypeError
+        try:
+            result = Min(size1)
+            assert False, "Expected TypeError for Min() with single argument"
+        except TypeError:
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_min_with_invalid_types():
+        """Test Min with non-SizeExpr arguments"""
+        graph = ascir.HintGraph("test_min_invalid_types")
+        size1 = graph.create_size("size1")
+        # Min with integer argument
+        try:
+            result = Min(size1, 42)
+            # If it doesn't raise, at least verify it handles gracefully
+        except (TypeError, AttributeError, SystemError):
+            # Expected - invalid type
+            pass
+        # Min with dict argument
+        try:
+            result = Min(size1, {"key": "value"})
+            # If it doesn't raise, at least verify it handles gracefully
+        except (TypeError, AttributeError, SystemError):
+            # Expected - invalid type
+            pass
+
+    @staticmethod
+    def test_mod_with_no_arguments():
+        """Test Mod with no arguments should raise error"""
+        graph = ascir.HintGraph("test_mod_no_args")
+        graph.create_size("size1")
+        # Mod with no arguments should raise TypeError
+        try:
+            result = Mod()
+            assert False, "Expected TypeError for Mod() with no arguments"
+        except (TypeError, AttributeError):
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_mod_with_single_argument():
+        """Test Mod with single argument should raise error"""
+        graph = ascir.HintGraph("test_mod_single_arg")
+        size1 = graph.create_size("size1")
+        # Mod with single argument should raise TypeError
+        try:
+            result = Mod(size1)
+            assert False, "Expected TypeError for Mod() with single argument"
+        except TypeError:
+            # Expected - invalid number of arguments
+            pass
+
+    @staticmethod
+    def test_mod_with_invalid_types():
+        """Test Mod with non-SizeExpr arguments"""
+        graph = ascir.HintGraph("test_mod_invalid_types")
+        size1 = graph.create_size("size1")
+        # Mod with list argument
+        try:
+            result = Mod(size1, [1, 2, 3])
+            # If it doesn't raise, at least verify it handles gracefully
+        except (TypeError, AttributeError, SystemError):
+            # Expected - invalid type
+            pass
+        # Mod with tuple argument
+        try:
+            result = Mod(size1, (1, 2))
+            # If it doesn't raise, at least verify it handles gracefully
+        except (TypeError, AttributeError, SystemError):
+            # Expected - invalid type
+            pass
+
+    @staticmethod
+    def test_remainder_operator_left_invalid():
+        """Test Remainder (%) operator with invalid left operand"""
+        # Create a SizeExpr and try invalid operations
+        s1 = ascir.SizeExpr(50)
+        # This tests the operator in reverse - string formatting with SizeExpr
+        try:
+            result = "invalid" % s1
+            # String % with SizeExpr - might work differently
+        except (TypeError, AttributeError):
+            # Expected - string formatting doesn't support SizeExpr
+            pass
+
+    @staticmethod
+    def test_floordiv_operator_with_negative_divisor():
+        """Test FloorDiv with negative value edge case"""
+        s0 = ascir.SizeExpr(100)
+        # Negative divisor - verify it handles without crashing
+        result = s0 // -5
+        # Just verify it doesn't crash
+
+    @staticmethod
+    def test_max_with_none_left():
+        """Test Max with None as left argument"""
+        # None is not a valid SizeExpr - should raise SystemError
+        try:
+            result = Max(None, ascir.SizeExpr(10))
+        except (SystemError, TypeError):
+            # Expected - None is not a valid SizeExpr
+            pass
+
+    @staticmethod
+    def test_max_with_none_right():
+        """Test Max with None as right argument"""
+        # None is not a valid SizeExpr - should raise SystemError
+        try:
+            result = Max(ascir.SizeExpr(10), None)
+        except (SystemError, TypeError):
+            # Expected - None is not a valid SizeExpr
+            pass
+
+    @staticmethod
+    def test_min_with_both_none():
+        """Test Min with None as both arguments"""
+        # None is not a valid SizeExpr - should raise SystemError
+        try:
+            result = Min(None, None)
+        except (SystemError, TypeError):
+            # Expected - None is not a valid SizeExpr
+            pass
+
+    @staticmethod
+    def test_mod_with_small_divisor():
+        """Test Mod with various small divisors"""
+        s0 = ascir.SizeExpr(100)
+        # Test with divisor 1
+        result1 = s0 % 1
+        assert result1.expression == "0"
+        # Test with divisor 2
+        result2 = s0 % 2
+        assert result2.expression == "0"

@@ -43,6 +43,8 @@ class SizeExpr {
   static PyObject *Mul(PyObject *self, PyObject *args);
   static PyObject *Div(PyObject *self, PyObject *args);
   static PyObject *Pow(PyObject *self, PyObject *args, PyObject *modulo);
+  static PyObject *Remainder(PyObject *self, PyObject *args);
+  static PyObject *FloorDiv(PyObject *self, PyObject *args);
   static PyObject *Compare(PyObject *self, PyObject *other, int op);
 };
 
