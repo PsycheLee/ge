@@ -28,6 +28,7 @@
 #include "subscriber/profiler/cann_profiler_v2.h"
 #include "framework/runtime/model_rt_var_manager.h"
 #include "graph/manager/session_id_manager.h"
+#include "acl/acl_rt.h"
 
 namespace gert {
 namespace {
@@ -92,7 +93,7 @@ ge::graphStatus ModelV2Executor::Load(const ModelExecuteArg &arg) {
 }
 
 ge::graphStatus ModelV2Executor::OccupyStreamResource(const ModelExecuteArg &arg,
-                                                      TypedContinuousVector<rtStream_t> *&streams,
+                                                      TypedContinuousVector<aclrtStream> *&streams,
                                                       TypedContinuousVector<rtEvent_t> *&events,
                                                       TypedContinuousVector<rtNotify_t> *&notifies) {
   StreamAllocator *stream_allocator;
@@ -134,7 +135,7 @@ ge::graphStatus ModelV2Executor::OccupyStreamResource(const ModelExecuteArg &arg
 
 ge::graphStatus ModelV2Executor::SpecifyArgsInputs(const ModelExecuteArg &arg, size_t input_num,
                                                    ExeGraphExecutor &graph_executor) {
-  TypedContinuousVector<rtStream_t> *streams = nullptr;
+  TypedContinuousVector<aclrtStream> *streams = nullptr;
   TypedContinuousVector<rtEvent_t> *events = nullptr;
   TypedContinuousVector<rtNotify_t> *notifies = nullptr;
   GE_RETURN_IF_ERROR(OccupyStreamResource(arg, streams, events, notifies));
@@ -201,7 +202,7 @@ ge::graphStatus ModelV2Executor::UnLoad() {
     return ge::PARAM_INVALID;
   }
   if (default_stream_ != nullptr) {
-    (void)rtStreamDestroy(default_stream_);
+    (void)aclrtDestroyStream(default_stream_);
     default_stream_ = nullptr;
   }
   auto ret = graphs_[kMainExeGraph].UnLoad();
@@ -249,8 +250,8 @@ ge::graphStatus ModelV2Executor::Execute(const ModelExecuteArg &arg, Tensor **in
 }
 ge::graphStatus ModelV2Executor::ExecuteSync(Tensor **inputs, size_t input_num, Tensor **outputs, size_t output_num) {
   if (default_stream_ == nullptr) {
-    GE_CHK_RT_RET(rtStreamCreateWithFlags(&default_stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT),
-                                          RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
+    GE_CHK_RT_RET(aclrtCreateStreamWithConfig(&default_stream_, 0U,
+        ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
   }
 
   auto ret = Execute({default_stream_}, inputs, input_num, outputs, output_num);
