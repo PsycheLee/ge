@@ -776,7 +776,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllReduceOpKernel(const ge::GETaskInfo &t
     CHK_RET(GetGroupFromTaskInfo(task, group));
   }
 
-  CHK_RET(GetCountFromTaskInfo(hcclInfo, count));
+  CHK_RET(GetCountFromTaskInfo(task, count));
 
   CHK_RET(GetStreamMainFromTaskInfo(task, streamMain));
 
