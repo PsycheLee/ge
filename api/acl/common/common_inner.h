@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef ACL_OP_COMPILER_COMMON_INNER_API_H_
-#define ACL_OP_COMPILER_COMMON_INNER_API_H_
+#ifndef ACL_COMMON_INNER_API_H_
+#define ACL_COMMON_INNER_API_H_
 
 #include <map>
 #include "acl/acl_base.h"
@@ -35,8 +35,6 @@ namespace acl {
 
     void SetCastHasTruncateAttr(const bool hasTruncate);
 
-    void resetAclJsonHash();
-
     bool GetIfCastHasTruncateAttr();
 
     ACL_FUNC_VISIBILITY void SetGlobalCompileFlag(const int32_t flag);
@@ -54,9 +52,6 @@ namespace acl {
     aclError HandleDefaultDeviceAndStackSize(const char_t *const configPath);
     void HandleReleaseSourceByStream(aclrtStream stream, aclrtStreamState state, void *args);
     void HandleReleaseSourceByDevice(int32_t deviceId, aclrtDeviceState state, void *args);
-
-    ACL_FUNC_VISIBILITY aclError GetAlignedAndPaddingSize(const size_t size, const bool isPadding, size_t &alignedSize);
-
 }
 
-#endif // ACL_OP_COMPILER_COMMON_INNER_API_H_
+#endif // ACL_COMMON_INNER_API_H_

@@ -8,16 +8,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "acl_op_executor_op_attr.h"
+#include "op_attr.h"
 #include <sstream>
 #include "graph/ge_attr_value.h"
-#include "utils/acl_op_executor_attr_utils.h"
-#include "common/acl_op_executor_prof_api_reg.h"
+#include "utils/attr_utils.h"
+#include "common/prof_api_reg.h"
 #include "single_op/acl_op_executor_impl.h"
 
 aclopAttr *aclopCreateAttrImpl()
 {
-    ACL_PROFILING_REG(acl::AclOpExecProfType::AclopCreateAttr);
+    ACL_PROFILING_REG(acl::AclProfType::AclopCreateAttr);
     auto *const attr = new(std::nothrow) aclopAttr();
     if (attr == nullptr) {
         ACL_LOG_INNER_ERROR("[Check][Attr]opAttr memory apply failed");
@@ -28,7 +28,7 @@ aclopAttr *aclopCreateAttrImpl()
 
 void aclopDestroyAttrImpl(const aclopAttr *attr)
 {
-    ACL_PROFILING_REG(acl::AclOpExecProfType::AclopDestroyAttr);
+    ACL_PROFILING_REG(acl::AclProfType::AclopDestroyAttr);
     ACL_DELETE_AND_SET_NULL(attr);
 }
 

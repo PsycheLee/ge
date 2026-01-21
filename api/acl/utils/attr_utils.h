@@ -19,7 +19,7 @@
 #include "graph/op_desc.h"
 #include "graph/utils/attr_utils.h"
 #include "utils/string_utils.h"
-#include "types/acl_op_executor_op_attr.h"
+#include "types/op_attr.h"
 #include "types/acl_op.h"
 #include "types/op_model.h"
 

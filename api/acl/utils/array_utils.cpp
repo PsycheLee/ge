@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "acl_op_executor_array_utils.h"
+#include "array_utils.h"
 #include <map>
 #include <vector>
 #include <set>

@@ -29,17 +29,69 @@ namespace {
         return profilingToStdOut != nullptr;
     }
 
-    static const std::map<acl::AclOpCompileProfType, std::string> OP_COMPILE_PROF_TYPE_TO_NAMES = {
-        {acl::AclOpCompileProfType::AclopCompile,                             "aclopCompile"},
-        {acl::AclOpCompileProfType::AclopCompileAndExecute,                   "aclopCompileAndExecute"},
-        {acl::AclOpCompileProfType::AclopCompileAndExecuteV2,                 "aclopCompileAndExecuteV2"},
-        {acl::AclOpCompileProfType::AclGenGraphAndDumpForOp,                  "aclGenGraphAndDumpForOp"},
-        {acl::AclOpCompileProfType::OpCompile,                                "opCompile"},
-        {acl::AclOpCompileProfType::OpCompileAndDump,                         "opCompileAndDump"},
+    static const std::map<acl::AclProfType, std::string> PROF_TYPE_TO_NAMES = {
+        {acl::AclProfType::AclopLoad,                                "aclopLoad"},
+        {acl::AclProfType::AclopExecute,                             "aclopExecute"},
+        {acl::AclProfType::AclopCreateHandle,                        "aclopCreateHandle"},
+        {acl::AclProfType::AclopDestroyHandle,                       "aclopDestroyHandle"},
+        {acl::AclProfType::AclopExecWithHandle,                      "aclopExecWithHandle"},
+        {acl::AclProfType::AclopExecuteV2,                           "aclopExecuteV2"},
+        {acl::AclProfType::AclopCreateKernel,                        "aclopCreateKernel"},
+        {acl::AclProfType::AclopUpdateParams,                        "aclopUpdateParams"},
+        {acl::AclProfType::AclopInferShape,                          "aclopInferShape"},
+        {acl::AclProfType::AclopCast,                                "aclopCast"},
+        {acl::AclProfType::AclopCreateHandleForCast,                 "aclopCreateHandleForCast"},
+        {acl::AclProfType::AclopCreateAttr,                          "aclopCreateAttr"},
+        {acl::AclProfType::AclopDestroyAttr,                         "aclopDestroyAttr"},
+        {acl::AclProfType::AclopCompile,                             "aclopCompile"},
+        {acl::AclProfType::AclopCompileAndExecute,                   "aclopCompileAndExecute"},
+        {acl::AclProfType::AclopCompileAndExecuteV2,                 "aclopCompileAndExecuteV2"},
+        {acl::AclProfType::AclGenGraphAndDumpForOp,                  "aclGenGraphAndDumpForOp"},
+        {acl::AclProfType::OpCompile,                                "opCompile"},
+        {acl::AclProfType::OpCompileAndDump,                         "opCompileAndDump"},
+        {acl::AclProfType::AclmdlExecute,                            "aclmdlExecute"},
+        {acl::AclProfType::AclmdlLoadFromMemWithQ,                   "aclmdlLoadFromMemWithQ"},
+        {acl::AclProfType::AclmdlLoadFromMemWithMem,                 "aclmdlLoadFromMemWithMem"},
+        {acl::AclProfType::AclmdlGetDesc,                            "aclmdlGetDesc"},
+        {acl::AclProfType::AclmdlLoadFromFile,                       "aclmdlLoadFromFile"},
+        {acl::AclProfType::AclmdlLoadFromFileWithMem,                "aclmdlLoadFromFileWithMem"},
+        {acl::AclProfType::AclmdlLoadFromMem,                        "aclmdlLoadFromMem"},
+        {acl::AclProfType::AclmdlBundleLoadFromFile,                 "aclmdlBundleLoadFromFile"},
+        {acl::AclProfType::AclmdlBundleLoadFromMem,                  "aclmdlBundleLoadFromMem"},
+        {acl::AclProfType::AclmdlBundleLoadModelWithMem,             "aclmdlBundleLoadModelWithMem"},
+        {acl::AclProfType::AclmdlBundleLoadModelWithConfig,          "aclmdlBundleLoadModelWithConfig"},
+        {acl::AclProfType::AclmdlBundleUnload,                       "aclmdlBundleUnload"},
+        {acl::AclProfType::AclmdlBundleUnloadModel,                  "aclmdlBundleUnloadModel"},
+        {acl::AclProfType::AclmdlSetInputAIPP,                       "aclmdlSetInputAIPP"},
+        {acl::AclProfType::AclmdlSetAIPPByInputIndex,                "aclmdlSetAIPPByInputIndex"},
+        {acl::AclProfType::AclmdlExecuteAsync,                       "aclmdlExecuteAsync"},
+        {acl::AclProfType::AclmdlQuerySize,                          "aclmdlQuerySize"},
+        {acl::AclProfType::AclmdlQuerySizeFromMem,                   "aclmdlQuerySizeFromMem"},
+        {acl::AclProfType::AclmdlSetDynamicBatchSize,                "aclmdlSetDynamicBatchSize"},
+        {acl::AclProfType::AclmdlSetDynamicHWSize,                   "aclmdlSetDynamicHWSize"},
+        {acl::AclProfType::AclmdlSetInputDynamicDims,                "aclmdlSetInputDynamicDims"},
+        {acl::AclProfType::AclmdlLoadWithConfig,                     "aclmdlLoadWithConfig"},
+        {acl::AclProfType::AclmdlLoadFromFileWithQ,                  "aclmdlLoadFromFileWithQ"},
+        {acl::AclProfType::AclmdlUnload,                             "aclmdlUnload"},
+        {acl::AclProfType::AclCreateTensorDesc,                      "aclCreateTensorDesc"},
+        {acl::AclProfType::AclDestroyTensorDesc,                     "aclDestroyTensorDesc"},
+        {acl::AclProfType::AclTransTensorDescFormat,                 "aclTransTensorDescFormat"},
+        {acl::AclProfType::AclblasGemmEx,                            "aclblasGemmEx"},
+        {acl::AclProfType::AclblasCreateHandleForGemmEx,             "aclblasCreateHandleForGemmEx"},
+        {acl::AclProfType::AclblasCreateHandleForHgemm,              "aclblasCreateHandleForHgemm"},
+        {acl::AclProfType::AclblasHgemm,                             "aclblasHgemm"},
+        {acl::AclProfType::AclblasS8gemm,                            "aclblasS8gemm"},
+        {acl::AclProfType::AclblasCreateHandleForS8gemm,             "aclblasCreateHandleForS8gemm"},
+        {acl::AclProfType::AclblasGemvEx,                            "aclblasGemvEx"},
+        {acl::AclProfType::AclblasCreateHandleForGemvEx,             "aclblasCreateHandleForGemvEx"},
+        {acl::AclProfType::AclblasHgemv,                             "aclblasHgemv"},
+        {acl::AclProfType::AclblasCreateHandleForHgemv,              "aclblasCreateHandleForHgemv"},
+        {acl::AclProfType::AclblasCreateHandleForS8gemv,             "aclblasCreateHandleForS8gemv"},
+        {acl::AclProfType::AclblasS8gemv,                            "aclblasS8gemv"},
     };
 
     static aclError RegisterProfType() {
-        for (auto &iter : OP_COMPILE_PROF_TYPE_TO_NAMES) {
+        for (auto &iter : PROF_TYPE_TO_NAMES) {
             uint32_t typeId = static_cast<uint32_t>(iter.first);
             const auto ret = MsprofRegTypeInfo(MSPROF_REPORT_ACL_LEVEL, typeId, iter.second.c_str());
             if (ret != MSPROF_ERROR_NONE) {
@@ -155,7 +207,7 @@ namespace {
 }
 namespace acl {
 
-    AclOpCompilerProfilingReporter::AclOpCompilerProfilingReporter(const AclOpCompileProfType apiId) : aclApi_(apiId)
+    AclProfilingReporter::AclProfilingReporter(const AclProfType apiId) : aclApi_(apiId)
     {
         if (g_profRun && (!IsDumpToStdEnabled())) {
             startTime_ = MsprofSysCycleTime();
@@ -163,7 +215,7 @@ namespace acl {
     }
 
 
-    AclOpCompilerProfilingReporter::~AclOpCompilerProfilingReporter() noexcept
+    AclProfilingReporter::~AclProfilingReporter() noexcept
     {
         if (g_profRun && (!IsDumpToStdEnabled()) && (startTime_ != 0UL)) {
             // 1000 ^ 3 converts second to nanosecond

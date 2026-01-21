@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "acl_op_executor_common_inner.h"
+#include "common_inner.h"
 
 namespace {
 bool isCastHasTruncateAttr = false;

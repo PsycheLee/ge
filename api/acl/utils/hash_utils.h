@@ -42,8 +42,6 @@ aclError GetTensorDescHashDynamic(const int32_t num, const aclTensorDesc *const 
 aclError GetAclOpHashDynamic(const AclOp &aclOp, const aclopAttr *const opAttr,
                              const size_t attrDigest, size_t &seed, const uint64_t seq);
 
-aclError CalculateSimpleHash(const char *filePath, std::string &hashResult);
-
 template<typename T>
 bool CheckModelAndAttrMatch(const AclOp &aclOp, const aclopAttr *const opAttr, const T &entry)
 {

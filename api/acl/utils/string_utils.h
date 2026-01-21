@@ -16,7 +16,7 @@
 #include <sstream>
 #include "graph/ascend_limits.h"
 #include "graph/small_vector.h"
-#include "common/acl_op_executor_log_inner.h"
+#include "common/log_inner.h"
 
 namespace acl {
 class StringUtils {
@@ -111,6 +111,8 @@ public:
     static void Trim(std::string &str);
 
     static void Strip(std::string &str, const std::string &sep);
+
+    static bool IsDigit(const std::string &str);
 };
 } // namespace acl
 

@@ -27,8 +27,9 @@ using float32_t = float;
 
 namespace acl {
 constexpr int32_t ACL_MODE_ID = static_cast<int32_t>(ASCENDCL);
-constexpr int32_t APP_MODE_ID = static_cast<int32_t>(APP);
 constexpr uint16_t ACL_MODE_ID_U16 = static_cast<uint16_t>(ASCENDCL);
+constexpr int32_t APP_MODE_ID = static_cast<int32_t>(APP);
+constexpr const char_t *const ACL_MODULE_NAME = "ASCENDCL";
 constexpr const char_t *const INVALID_PARAM_MSG = "EH0001";
 constexpr const char_t *const INVALID_NULL_POINTER_MSG = "EH0002";
 constexpr const char_t *const INVALID_PATH_MSG = "EH0003";
@@ -37,10 +38,24 @@ constexpr const char_t *const INVALID_AIPP_MSG = "EH0005";
 constexpr const char_t *const UNSUPPORTED_FEATURE_MSG = "EH0006";
 
 // first stage
+constexpr const char_t *const ACL_STAGE_SET = "SET";
 constexpr const char_t *const ACL_STAGE_GET = "GET";
+constexpr const char_t *const ACL_STAGE_CREATE = "CREATE";
+constexpr const char_t *const ACL_STAGE_DESTROY = "DESTROY";
+constexpr const char_t *const ACL_STAGE_INFER = "INFER";
+constexpr const char_t *const ACL_STAGE_COMP = "COMP";
 constexpr const char_t *const ACL_STAGE_LOAD = "LOAD";
 constexpr const char_t *const ACL_STAGE_UNLOAD = "UNLOAD";
 constexpr const char_t *const ACL_STAGE_EXEC = "EXEC";
+constexpr const char_t *const ACL_STAGE_COMP_AND_EXEC = "COMP_AND_EXEC";
+constexpr const char_t *const ACL_STAGE_DUMP = "DUMP";
+constexpr const char_t *const ACL_STAGE_DVPP = "DVPP";
+constexpr const char_t *const ACL_STAGE_TDT = "TDT";
+constexpr const char_t *const ACL_STAGE_INIT = "INIT";
+constexpr const char_t *const ACL_STAGE_FINAL = "FINAL";
+constexpr const char_t *const ACL_STAGE_QUEUE = "QUEUE";
+constexpr const char_t *const ACL_STAGE_MBUF = "MBUF";
+constexpr const char_t *const ACL_STAGE_BLAS = "BLAS";
 
 // second stage
 constexpr const char_t *const ACL_STAGE_DEFAULT = "DEFAULT";
@@ -54,12 +69,13 @@ inline const char_t* format_cast(const char_t *const src)
     return static_cast<const char_t *>(src);
 }
 
-ACL_FUNC_VISIBILITY std::string AclGetErrorFormatMessage(const mmErrorMsg errnum);
+std::string AclGetErrorFormatMessage(const mmErrorMsg errnum);
 
 class AclLog {
 public:
     static bool IsLogOutputEnable(const aclLogLevel logLevel);
     static mmPid_t GetTid();
+    static void ACLSaveLog(const aclLogLevel logLevel, const char_t *const strLog);
     static bool IsEventLogOutputEnable();
 private:
     static aclLogLevel GetCurLogLevel();
@@ -186,20 +202,12 @@ public:
     } while (false)
 #endif
 
+#define OFFSET_OF_MEMBER(type, member) reinterpret_cast<size_t>(&((reinterpret_cast<type *>(0))->member))
+
 #define ACL_REQUIRES_OK(expr) \
     do { \
         const aclError __ret = (expr); \
         if (__ret != ACL_SUCCESS) { \
-            return __ret; \
-        } \
-    } \
-    while (false)
-
-#define ACL_REQUIRES_OK_WITH_INNER_MESSAGE(expr, ...) \
-    do { \
-        const aclError __ret = (expr); \
-        if (__ret != ACL_SUCCESS) { \
-            ACL_LOG_INNER_ERROR(__VA_ARGS__); \
             return __ret; \
         } \
     } \
@@ -229,6 +237,27 @@ public:
     } \
     while (false)
 
+#define ACL_REQUIRES_OK_WITH_INNER_MESSAGE(expr, ...) \
+    do { \
+        const aclError __ret = (expr); \
+        if (__ret != ACL_SUCCESS) { \
+            ACL_LOG_INNER_ERROR(__VA_ARGS__); \
+            return __ret; \
+        } \
+    } \
+    while (false)
+
+// Validate whether the expr value is true
+#define ACL_REQUIRES_TRUE(expr, errCode, errDesc) \
+    do { \
+        const bool __ret = (expr); \
+        if (!__ret) { \
+            ACL_LOG_ERROR(errDesc); \
+            return (errCode); \
+        } \
+    } \
+    while (false)
+
 #define ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(val) \
     do { \
     if (UNLIKELY((val) == nullptr)) { \
@@ -242,14 +271,6 @@ public:
     do { \
         if (UNLIKELY((val) == nullptr)) { \
             ACL_LOG_ERROR("[Check][%s]param must not be null.", #val); \
-            return ACL_ERROR_INVALID_PARAM; } \
-        } \
-    while (false)
-
-#define ACL_REQUIRES_NOT_NULL_WITH_INNER_REPORT(val) \
-    do { \
-        if (UNLIKELY((val) == nullptr)) { \
-            ACL_LOG_INNER_ERROR("[Check][%s]param must not be null.", #val); \
             return ACL_ERROR_INVALID_PARAM; } \
         } \
     while (false)
@@ -279,6 +300,14 @@ public:
         } \
     while (false)
 
+#define ACL_CHECK_MALLOC_RESULT(val) \
+    do { \
+        if ((val) == nullptr) { \
+            ACL_LOG_INNER_ERROR("[Check][Malloc]Allocate memory for [%s] failed.", #val); \
+            return ACL_ERROR_BAD_ALLOC; } \
+        } \
+    while (false)
+
 #define ACL_CHECK_RANGE_INT(val, min, max) \
     do { \
         if (((val) < (min)) || ((val) > (max))) { \
@@ -297,18 +326,21 @@ public:
         } \
     while (false)
 
-#define ACL_CHECK_MALLOC_RESULT(val) \
+#define ACL_REQUIRES_NON_NEGATIVE(val) \
     do { \
-        if ((val) == nullptr) { \
-            ACL_LOG_INNER_ERROR("[Check][Malloc]Allocate memory for [%s] failed.", #val); \
-            return ACL_ERROR_BAD_ALLOC; } \
+        if ((val) < 0) { \
+            ACL_LOG_ERROR("[Check][%s]param must be non-negative.", #val); \
+            return ACL_ERROR_INVALID_PARAM; } \
         } \
     while (false)
 
-#define ACL_REQUIRES_POSITIVE(val) \
+#define ACL_REQUIRES_NON_NEGATIVE_WITH_INPUT_REPORT(val) \
     do { \
-        if ((val) <= 0) { \
-            ACL_LOG_ERROR("[Check][%s]param must be positive.", #val); \
+        if ((val) < 0) { \
+            ACL_LOG_ERROR("[Check][%s]param must be non-negative.", #val); \
+            acl::AclErrorLogManager::ReportInputError("EH0001", \
+                std::vector<const char *>({"param", "value", "reason"}), \
+                std::vector<const char *>({#val, std::to_string(val).c_str(), "must be non-negative"})); \
             return ACL_ERROR_INVALID_PARAM; } \
         } \
     while (false)
@@ -324,6 +356,23 @@ public:
         } \
     while (false)
 
+#define ACL_REQUIRES_POSITIVE(val) \
+    do { \
+        if ((val) <= 0) { \
+            ACL_LOG_ERROR("[Check][%s]param must be positive.", #val); \
+            return ACL_ERROR_INVALID_PARAM; } \
+        } \
+    while (false)
+
+#define ACL_CHECK_WITH_MESSAGE_AND_RETURN(exp, ret, ...) \
+    do { \
+        if (!(exp)) { \
+            ACL_LOG_ERROR(__VA_ARGS__); \
+            return (ret); \
+        } \
+    } \
+    while (false)
+
 #define ACL_DELETE(memory) \
     do { \
         delete (memory); \
@@ -336,15 +385,6 @@ public:
         if ((memory) != nullptr) { \
             delete[] static_cast<char_t *>(memory); \
             (memory) = nullptr; \
-        } \
-    } \
-    while (false)
-
-#define ACL_CHECK_WITH_MESSAGE_AND_RETURN(exp, ret, ...) \
-    do { \
-        if (!(exp)) { \
-            ACL_LOG_ERROR(__VA_ARGS__); \
-            return (ret); \
         } \
     } \
     while (false)
@@ -376,14 +416,14 @@ public:
     } \
     while (false)
 
-#define ACL_CHECK_INT32_EQUAL(leftValue, rightValue) \
-    do { \
-        if ((leftValue) != (rightValue)) { \
-            ACL_LOG_INFO("[%d] is not equal to [%d].", (leftValue), (rightValue)); \
-            return false; \
-        } \
-    } \
-    while (false)
+// If make_shared is abnormal, print the log and execute the statement
+#define ACL_MAKE_SHARED(expr0, expr1) \
+    try { \
+        (expr0); \
+    } catch (const std::bad_alloc &) { \
+        ACL_LOG_INNER_ERROR("[Make][Shared]Make shared failed"); \
+        expr1; \
+    }
 
 #define ACL_REQUIRES_EQ(x, y)                                                                                          \
     do {                                                                                                               \
@@ -396,6 +436,15 @@ public:
             return ACL_ERROR_INVALID_PARAM;                                                                            \
         }                                                                                                              \
     } while (false)
+
+#define ACL_CHECK_INT32_EQUAL(leftValue, rightValue) \
+    do { \
+        if ((leftValue) != (rightValue)) { \
+            ACL_LOG_INFO("[%d] is not equal to [%d].", (leftValue), (rightValue)); \
+            return false; \
+        } \
+    } \
+    while (false)
 
 #define ACL_REQUIRES_LE(x, y)                                                                                          \
     do {                                                                                                               \

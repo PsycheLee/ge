@@ -17,6 +17,7 @@
 #include "hash_utils.h"
 
 namespace {
+constexpr float32_t FLOAT_DELTA = 1e-6F;
 constexpr uint32_t FP16_MAX_EXP = 0x001FU;
 constexpr uint32_t FP32_SIGN_INDEX = 31U;
 constexpr uint32_t FP32_MAN_LEN = 23U;
@@ -82,8 +83,6 @@ float32_t Fp16ToFloat(const uint16_t val)
   const auto ret = u.fVal;
   return ret;
 }
-
-constexpr float32_t FLOAT_DELTA = 1e-6F;
 
 template <typename T>
 std::string ScalarAttrToString(const ge::GeAttrValue &attrVal)

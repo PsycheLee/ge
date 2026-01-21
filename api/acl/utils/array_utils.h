@@ -51,13 +51,15 @@ aclError CheckPtrArray(const int32_t size, T *const *const arr)
     return ACL_SUCCESS;
 }
 
-ACL_FUNC_VISIBILITY aclError CheckDataBufferArry(const int32_t size, const aclDataBuffer *const *const arr);
+aclError CheckDataBufferArry(const int32_t size, const aclDataBuffer *const *const arr);
 
-ACL_FUNC_VISIBILITY bool IsAllTensorEmpty(const int32_t size, const aclTensorDesc *const *const arr);
+bool IsAllTensorEmpty(const int32_t size, const aclTensorDesc *const *const arr);
 
 bool IsAllTensorEmpty(const int32_t size, const aclDataBuffer *const *const arr);
 
-ACL_FUNC_VISIBILITY aclError IsHostMemTensorDesc(const int32_t size, const aclTensorDesc *const *const arr);
+aclError IsHostMemTensorDesc(const int32_t size, const aclTensorDesc *const *const arr);
+
+bool GetDynamicInputIndex(const int32_t size, const aclTensorDesc *const *const arr, DynamicInputIndexPair &indexPair);
 } // namespace array_utils
 } // acl
 #endif // ACL_UTILS_ARRAY_UTILS_H

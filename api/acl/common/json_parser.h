@@ -13,7 +13,7 @@
 
 #include "nlohmann/json.hpp"
 #include "acl/acl_base.h"
-#include "acl_op_executor_log_inner.h"
+#include "log_inner.h"
 
 namespace acl {
 class JsonParser {

@@ -8,9 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "acl_op_executor_file_utils.h"
+#include "file_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "common/acl_op_executor_log_inner.h"
+#include "common/log_inner.h"
 
 namespace acl {
 namespace file_utils {

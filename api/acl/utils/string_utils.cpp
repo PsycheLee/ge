@@ -49,4 +49,18 @@ void StringUtils::Strip(std::string &str, const std::string &sep)
     (void) str.erase(0U, str.find_first_not_of(sep));
     (void) str.erase(str.find_last_not_of(sep) + 1U);
 }
+
+bool StringUtils::IsDigit(const std::string &str)
+{
+    if (str.empty()) {
+        return false;
+    }
+
+    for (const char_t &c : str) {
+        if (isdigit(static_cast<int32_t>(c)) == 0) {
+            return false;
+        }
+    }
+    return true;
+}
 } // namespace acl

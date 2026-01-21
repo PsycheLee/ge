@@ -13,7 +13,7 @@
 
 #include <climits>
 #include "acl/acl_base.h"
-#include "common/acl_op_executor_log_inner.h"
+#include "common/log_inner.h"
 
 namespace acl {
 inline aclError CheckSizeTMultiOverflow(const size_t a, const size_t b, size_t &res)
@@ -68,6 +68,14 @@ inline aclError CheckSizeTAddOverflow(const size_t a, const size_t b, size_t &re
             const aclError ret = acl::CheckSizeTAddOverflow((a), (b), (res));   \
             if (ret != ACL_SUCCESS) {                            \
                 return ret;                                         \
+            }                                                       \
+    } while (false)
+
+#define ACL_CHECK_ASSIGN_SIZET_MULTI_RET_NUM(a, b, res)                      \
+    do {                                                             \
+            const aclError ret = acl::CheckSizeTMultiOverflow((a), (b), (res));  \
+            if (ret != ACL_SUCCESS) {                             \
+                return 0U;                                          \
             }                                                       \
     } while (false)
 
