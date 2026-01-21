@@ -35,6 +35,7 @@ constexpr int32_t PARAM_UPPER_LIMIT_MIDDLE_AXIS = 20000;
 constexpr int32_t INDEX_UPPER_LIMIT_MIDDLE_AXIS = 750;
 constexpr int32_t MIN_TEMP_SIZE = 32;
 constexpr int32_t ONE_UNIT = 1024;
+constexpr int32_t EXTRA_REDUNDANCY = 1024;
 Expression CalOneAxisTempSize(Expression param_size, Expression index_size, Expression param_type_size, Expression index_type_size)
 {
   Expression TempSize;
@@ -56,7 +57,7 @@ Expression CalOneAxisTempSize(Expression param_size, Expression index_size, Expr
     Expression indices_tmp = sym::Div(index_size, indices_div);
     Expression param_tmp = sym::Mul(param_size, param_type_size);
     Expression judge_tmp = sym::Add(indices_tmp, param_tmp);
-    TempSize = judge_tmp;
+    TempSize = judge_tmp + Symbol(EXTRA_REDUNDANCY);
     if(SymbolicUtils::StaticCheckGt(judge_tmp, critical_point) == TriBool::kTrue) {
       TempSize = sym::Add(sym::Mul(sym::Mul(sym::Div(param_div, Symbol(TEN)), param_type_size), param_size), sym::Mul(indices_add, Symbol(ONE_UNIT)));
     }

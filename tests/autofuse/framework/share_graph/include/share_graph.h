@@ -75,6 +75,8 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadMatmulElewiseBrcFusedGraph();
   static ge::ComputeGraphPtr LoadMatmulCompareScalarFusedGraph();
   static ge::ComputeGraphPtr DivAbsFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr BF16AddFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr BF16NddmaAddFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

@@ -211,6 +211,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #include "exe_graph/runtime/continuous_vector.h"
 #include "platform/platform_infos_def.h"
 #include "platform_ascendc.h"
+#include "acl/acl.h"
 #endif
 
 #include <iostream>
@@ -1294,6 +1295,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_LambdaWithPGO)
 #include "exe_graph/runtime/continuous_vector.h"
 #include "platform/platform_infos_def.h"
 #include "platform_ascendc.h"
+#include "acl/acl.h"
 #endif
 
 #include <cfloat>

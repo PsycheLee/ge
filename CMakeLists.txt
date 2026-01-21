@@ -128,6 +128,7 @@ cmake_print_variables(BUILD_COMPONENT)
 
 # 新开关适配，完成后删除原开关，从外部传入
 if (ENABLE_TEST)
+    enable_testing()
     set(GE_DT TRUE)
 endif ()
 if (ENABLE_FE_LLT)
@@ -455,7 +456,7 @@ if (NOT BUILD_OPEN_PROJECT)
     # blue zone for ge
     if (ENABLE_OPEN_SRC)
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
-                ge_runner_v2 dflow_runner
+                ge_runner_v2 dflow_runner data_flow_base
                 ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
@@ -465,7 +466,7 @@ if (NOT BUILD_OPEN_PROJECT)
     # yellow zone for ge/fe/others
     else ()
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
-                ge_runner_v2 dflow_runner
+                ge_runner_v2 dflow_runner data_flow_base
                 ge_compiler aicore_utils slice air_headers
                 # 开发环境某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common

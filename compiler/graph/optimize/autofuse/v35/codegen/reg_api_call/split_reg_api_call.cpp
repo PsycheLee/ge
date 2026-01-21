@@ -50,6 +50,21 @@ Status SplitRegApiCall::ParseSplitDim(const Tensor &x, const Tensor &y0, size_t 
   return ge::SUCCESS;
 }
 
+Status SplitFindNonZeroStride(const std::vector<ascir::SizeExpr> &vectorized_strides,
+                              int32_t index,
+                              ge::Expression &stride) {
+  for (int32_t i = index; i >= 0; --i) {
+    stride = vectorized_strides[i];
+    if (ge::SymbolicUtils::StaticCheckEq(stride, ge::ops::Zero) != ge::TriBool::kTrue) {
+      break;
+    }
+  }
+  GE_ASSERT_TRUE(stride != ge::ops::Zero,
+                 "Failed to find non-zero v_stride before index = %d, v_strides = %s",
+                 index, ge::ToString(vectorized_strides).c_str());
+  return ge::SUCCESS;
+}
+
 Status SplitRegApiCall::InitializeTiling(size_t split_dim, const vector<std::reference_wrapper<const Tensor>> &ouputs,
                                        const Tensor &x, SplitRegApiCall::SplitTiling &tiling) {
   auto data_type_size = ge::GetSizeByDataType(x.dtype);
@@ -79,6 +94,9 @@ Status SplitRegApiCall::InitializeTiling(size_t split_dim, const vector<std::ref
       tiling.dst_col_size_exprs[output_index] = tiling.dst_col_size_exprs[output_index] * axis_size_expr;
     }
     auto split_dim_stride_dst = y.vectorized_strides[split_dim];
+    GE_ASSERT_SUCCESS(SplitFindNonZeroStride(y.vectorized_strides,
+                                        static_cast<int32_t>(split_dim),
+                                        split_dim_stride_dst));
     tiling.dst_col_actual_size_exprs[output_index] = y.axis_size[y.vectorized_axis_pos[split_dim]] * split_dim_stride_dst;
   }
   return ge::SUCCESS;

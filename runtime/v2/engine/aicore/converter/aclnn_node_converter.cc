@@ -197,8 +197,12 @@ bg::ValueHolderPtr OpExecute(const ge::NodePtr &node, const LowerInput &lower_in
 
   auto assembled_platform_info_holders = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
   GE_ASSERT(assembled_platform_info_holders.size() == static_cast<size_t>(bg::AssemblePlatformInfoIndex::kNums));
-  op_exe_inputs.emplace_back(assembled_platform_info_holders[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kCoreNumInfos)]);
 
+  auto aclnn_op_fwk_data_holder = bg::ValueHolder::CreateSingleDataOutput(
+      "BuildSingleStageAclnnOpFwkData", {
+          assembled_platform_info_holders[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kCoreNumInfos)]
+      });
+  op_exe_inputs.emplace_back(aclnn_op_fwk_data_holder);
   return bg::ValueHolder::CreateSingleDataOutput("ExecuteOpFunc", op_exe_inputs);
 }
 
@@ -219,7 +223,7 @@ bg::ValueHolderPtr Op2PhaseExecute(const ge::NodePtr &node, const LowerInput &lo
   auto assembled_platform_info_holders = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
   GE_ASSERT(assembled_platform_info_holders.size() == static_cast<size_t>(bg::AssemblePlatformInfoIndex::kNums));
   auto aclnn_op_fwk_data_holder = bg::ValueHolder::CreateSingleDataOutput(
-      "BuildAclnnOpFwkData", {
+      "BuildDualStageAclnnOpFwkData", {
           op_exe_funcs[0],
           op_exe_funcs[1],
           assembled_platform_info_holders[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)],

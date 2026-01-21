@@ -560,7 +560,8 @@ codegen_e2e_st() {
                       load_div_store_expect_code_e2e_v2 \
                       load_scalar_sub_store_expect_code_e2e_v2 \
                       load_scalar_div_store_expect_code_e2e_v2 \
-                      load_switch_scalar_sub_store_expect_code_e2e_v2"
+                      load_switch_scalar_sub_store_expect_code_e2e_v2 \
+                      load_nan_out_for_store_expect_code_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
@@ -682,7 +683,9 @@ build_backend() {
                       scalar_div_inf_test_e2e_v2 \
                       matmul_elemwise_brc_test_e2e_v2 \
                       matmul_compare_scalar_test_e2e_v2 \
-                      div_abs_test_e2e_v2"
+                      div_abs_test_e2e_v2 \
+                      bf16_add_test_e2e_v2 \
+                      bf16_nddma_add_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
