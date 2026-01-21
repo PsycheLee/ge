@@ -69,7 +69,7 @@ inline const char_t* format_cast(const char_t *const src)
     return static_cast<const char_t *>(src);
 }
 
-std::string AclGetErrorFormatMessage(const mmErrorMsg errnum);
+ACL_FUNC_VISIBILITY std::string AclGetErrorFormatMessage(const mmErrorMsg errnum);
 
 class AclLog {
 public:
