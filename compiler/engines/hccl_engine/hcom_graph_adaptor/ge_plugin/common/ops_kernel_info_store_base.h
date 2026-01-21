@@ -44,6 +44,7 @@ class HCCLOpsKernelInfoStore : public ge::OpsKernelInfoStore {
   HcclResult CheckSupportedOP(const std::string &sCollectiveType) const;
   HcclResult GetCollectiveTypeFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, std::string &sCollectiveType);
   HcclResult GetCountFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, u64 &count);
+  HcclResult GetCountFromTaskInfo(const ge::GETaskInfo &taskDef, u64 &count);
   HcclResult GetStreamMainFromTaskInfo(const ge::GETaskInfo &taskDef, rtStream_t &stream);
   HcclResult GetInputAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, uintptr_t &inputAddr);
   HcclResult GetOutputAddrFromTaskInfo(const ge::GETaskKernelHcclInfo &hcclInfo, uintptr_t &outputAddr);

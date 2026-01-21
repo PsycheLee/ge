@@ -198,6 +198,20 @@ ge::Status HcomOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
               HCCL_ERROR("[Generate][Task]errNo[0x%016llx] get shapeType failed.", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
 
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE) {
+    for (u64 i = 0; i < node.GetOpDesc()->GetInputsSize(); i++) {
+      CHK_SMART_PTR_NULL(node.GetOpDesc()->GetInputDescPtr(i));
+      u64 shapeSize = 0;
+      if ((u64)node.GetOpDesc()->GetInputDescPtr(i)->GetShape().IsScalar()) {
+        shapeSize = 1;
+      } else {
+        shapeSize = (u64)node.GetOpDesc()->GetInputDescPtr(i)->GetShape().GetShapeSize();
+      }
+      privateDefBuf.count = privateDefBuf.count + shapeSize;
+    }
+    HCCL_INFO("[Generate][Task] op[%s] get count[%llu] success.", sCollectiveType.c_str(), privateDefBuf.count);
+  }
+
   ret = HcomOpUtils::ConversionOpDataType(node.GetOpDesc(), sCollectiveType, privateDefBuf.dataType);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Generate][Task]errNo[0x%016llx] conversion op data type failed.", HCOM_ERROR_CODE(ret)),
@@ -833,6 +847,16 @@ HcclResult HcomOpsKernelBuilder::GetCountFromOpDesc(const ge::OpDescPtr &op, con
         // 因此，此处每个输入额外多申请 1024 bytes 的workspace memory。
         const u32 paddingLen = 1024;  // 每个输入额外多申请 1024 bytes 的workspace memory。
         blockSize = (shapeSize * dataTypeSize + paddingLen) / rankSize;
+      } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE) {
+        CHK_SMART_PTR_NULL(op->GetInputDescPtr(i));
+        u64 shapeSize = 0;
+        if ((u64)op->GetInputDescPtr(i)->GetShape().IsScalar()) {
+          shapeSize = 1;
+        } else {
+          shapeSize = (u64)op->GetInputDescPtr(i)->GetShape().GetShapeSize();
+        }
+        blockSize = shapeSize * dataTypeSize;
+        HCCL_INFO("[Generate][Task] op[%s] get count[%llu] success.", sCollectiveType.c_str(), blockSize);
       } else {
         const u32 alignSize = 512;  // 以512 Byte 对齐
         int64_t inputSize = 0;
