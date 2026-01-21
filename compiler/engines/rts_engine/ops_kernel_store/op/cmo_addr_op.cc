@@ -70,7 +70,7 @@ Status CmoAddrOp::AddArgsFormatDescInfo(domi::CmoAddrTaskDef * const cmoAddrDef)
     uint32_t len_inner = 0U;
     Status ret = CalculateLenInner(len_inner);
     if (ret != SUCCESS) {
-        RTS_LOGE("CalculateLenInner failed, ret=%#x", ret);
+        RTS_REPORT_INNER_ERROR("CalculateLenInner failed, ret=%#x", ret);
         return ret;
     }
     
@@ -78,7 +78,7 @@ Status CmoAddrOp::AddArgsFormatDescInfo(domi::CmoAddrTaskDef * const cmoAddrDef)
     char_t version[socVersionLen] = {0};
     ret = GetSocVersion(version, socVersionLen);
     if (ret != SUCCESS) {
-        RTS_LOGE("GetSocVersion failed, ret=%#x", ret);
+        RTS_REPORT_INNER_ERROR("GetSocVersion failed, ret=%#x", ret);
         return ret;
     }
     RTS_LOGI("Soc version is [%s]", version);
@@ -113,7 +113,7 @@ Status CmoAddrOp::CalculateLenInner(uint32_t &len_inner) {
     int64_t num_cnt = tensor_desc.GetShape().IsScalar() ? 1 : tensor_desc.GetShape().GetShapeSize();
     int64_t shape_len = GetSizeInBytes(num_cnt, tensor_desc.GetDataType());
     if (shape_len <= 0) {
-        RTS_LOGE("invalid shape_len:%d", shape_len);
+        RTS_REPORT_INNER_ERROR("invalid shape_len:%d", shape_len);
         return FAILED;
     }
     int64_t offset{0};
@@ -121,7 +121,7 @@ Status CmoAddrOp::CalculateLenInner(uint32_t &len_inner) {
     RTS_LOGD("[%s] got offset [%" PRId64 "], size:[%" PRId64 "]", op_desc_->GetNamePtr(), offset, shape_len);
     
     if ((offset < 0) || (offset >= shape_len)) {
-        RTS_LOGE("The offset %" PRId64 " should be within the range of [0, %" PRId64 ").", offset, shape_len);
+        RTS_REPORT_INNER_ERROR("The offset %" PRId64 " should be within the range of [0, %" PRId64 ").", offset, shape_len);
         return FAILED;
     }
     
