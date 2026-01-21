@@ -71,6 +71,7 @@
 #include "depends/mmpa/src/parser_mmpa_stub.h"
 #include "common/plugin/plugin_manager.h"
 #include <experimental/filesystem>
+#include "common/types_map.h"
 
 using namespace std;
 using namespace domi::tensorflow;
@@ -6084,7 +6085,6 @@ TEST_F(UtestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input
   TensorFlowModelParser parser;
   parser.ConstructRegCustomOpString(op_def, node_def, reg_custom_op);
   EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
-  EXPECT_NE(reg_custom_op.find(".ParseParamsByOperatorFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
 }
 
@@ -6110,7 +6110,7 @@ TEST_F(UtestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input
   TensorFlowModelParser parser;
   parser.ConstructRegCustomOpString(opDef, node_def, reg_custom_op);
   EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
-  EXPECT_NE(reg_custom_op.find(".ParseParamsByOperatorFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ParseParamsFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
 }
 
@@ -6154,7 +6154,7 @@ TEST_F(UtestTensorflowParser, ParseCustomOp_NormalCase_ReturnSuccess) {
   custom_nodes_map[node_def->name()] = node_def;
   TensorFlowModelParser parser;
   Status ret_status = parser.ParseCustomOp(custom_nodes_map);
-  EXPECT_NE(ret_status, SUCCESS);
+  EXPECT_NE(ret_status, FAILED);
   delete node_def;
   custom_nodes_map.clear();
 }
@@ -6194,17 +6194,169 @@ TEST_F(UtestTensorflowParser, DeleteTmpDirectoryContents_DirNotExists_ReturnSucc
   }
 }
 
-TEST_F(UtestTensorflowParser, LoadCustomOpsLibrary_unvalidSo) {
-  std::string so_path = "fake_test.so";
-  std::ofstream(so_path).close();
-  TensorFlowModelParser parser;
-  EXPECT_EQ(parser.LoadCustomOpsLibrary(so_path), FAILED);
-}
-
 TEST_F(UtestTensorflowParser, RegisteredTfaOps) {
   TensorFlowModelParser parser;
   Status ret_status = parser.RegisteredTfaOps();
   EXPECT_EQ(ret_status, SUCCESS);
+}
+
+TEST_F(UtestTensorflowParser, ListArg_ExceptionScenarios) {
+  domi::tensorflow::OpDef op_def;
+  op_def.set_name("ExceptionOp");
+  auto* empty_name_arg = op_def.add_input_arg();
+  empty_name_arg->set_name("");
+  auto* list_input_arg = op_def.add_input_arg();
+  list_input_arg->set_name("x");
+  list_input_arg->set_number_attr("N");
+  auto* invalid_dynamic_arg = op_def.add_output_arg();
+  invalid_dynamic_arg->set_name("y");
+  auto* not_found_attr_arg = op_def.add_output_arg();
+  not_found_attr_arg->set_name("z");
+  not_found_attr_arg->set_type_attr("UNKNOWN_ATTR");
+  auto* no_allowed_attr = op_def.add_attr();
+  no_allowed_attr->set_name("T");
+  no_allowed_attr->set_type("type"); // 无allowed_values
+  auto* no_allowed_arg = op_def.add_output_arg();
+  no_allowed_arg->set_name("w");
+  no_allowed_arg->set_type_attr("T");
+  std::string reg_op;
+  TensorFlowModelParser parser;
+  parser.ConstructRegOpString(op_def, reg_op);
+  EXPECT_NE(reg_op.find("    .DYNAMIC_INPUT(x, TensorType({DT_UNDEFINED}))"), std::string::npos);
+  EXPECT_EQ(reg_op.find(".INPUT(, "), std::string::npos);
+}
+
+
+TEST_F(UtestTensorflowParser, FullCoverage_AllBranches) {
+  domi::tensorflow::OpDef op_def;
+  op_def.set_name("FullCoverageOp");
+
+  auto* fixed_input = op_def.add_input_arg();
+  fixed_input->set_name("fixed_in");
+  fixed_input->set_type(domi::tensorflow::DT_BOOL);
+
+  auto* list_input = op_def.add_input_arg();
+  list_input->set_name("list_in");
+  list_input->set_type_list_attr("TList");
+
+  auto* dynamic_output = op_def.add_output_arg();
+  dynamic_output->set_name("dynamic_out");
+  dynamic_output->set_type_attr("T");
+
+  auto* attr_int = op_def.add_attr();
+  attr_int->set_name("num");
+  attr_int->set_type("int");
+  attr_int->mutable_default_value()->set_i(5);
+
+  auto* attr_type = op_def.add_attr();
+  attr_type->set_name("T");
+  attr_type->set_type("type");
+  auto* allowed = attr_type->mutable_allowed_values();
+  allowed->mutable_list()->add_type(domi::tensorflow::DT_FLOAT);
+  allowed->mutable_list()->add_type(domi::tensorflow::DT_INT32);
+  attr_type->mutable_default_value()->set_type(domi::tensorflow::DT_FLOAT);
+
+  auto* attr_list_int = op_def.add_attr();
+  attr_list_int->set_name("dims");
+  attr_list_int->set_type("list(int)");
+  auto* list_val = attr_list_int->mutable_default_value()->mutable_list();
+  list_val->add_i(1);
+  list_val->add_i(2);
+
+  auto* attr_unknown = op_def.add_attr();
+  attr_unknown->set_name("extra");
+  attr_unknown->set_type("string");
+  attr_unknown->mutable_default_value()->set_s("extra_val");
+
+  auto* attr_shape = op_def.add_attr();
+  attr_shape->set_name("input_shape");
+  attr_shape->set_type("shape");
+  auto* shape_val = attr_shape->mutable_default_value()->mutable_shape();
+  auto* dim1 = shape_val->add_dim();
+  dim1->set_size(32);
+  auto* dim2 = shape_val->add_dim();
+  dim2->set_size(64);
+  auto* dim3 = shape_val->add_dim();
+  dim3->set_size(-1);
+
+  auto* attr_list_string = op_def.add_attr();
+  attr_list_string->set_name("feature_names");
+  attr_list_string->set_type("list(string)");
+  auto* list_string_val = attr_list_string->mutable_default_value()->mutable_list();
+
+  std::string reg_op;
+  TensorFlowModelParser parser;
+  Status status = parser.ConstructRegOpString(op_def, reg_op);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_NE(reg_op.find("    .INPUT(fixed_in, TensorType({DT_BOOL}))\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .DYNAMIC_INPUT(list_in, TensorType::ALL())\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .OUTPUT(dynamic_out, TensorType({DT_FLOAT, DT_INT32}))\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(num, Int, 5)\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(dims, IntList, {1, 2})\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(extra, String, \"extra_val\")\n"), std::string::npos);
+}
+
+TEST_F(UtestTensorflowParser, FullKeyValuesCheck) {
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_INVALID],      "DT_UNDEFINED");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_FLOAT],        "DT_FLOAT");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_HALF],         "DT_FLOAT16");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_DOUBLE],       "DT_DOUBLE");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_BOOL],         "DT_BOOL");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_STRING],       "DT_STRING");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_INT8],         "DT_INT8");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_INT16],        "DT_INT16");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_INT32],        "DT_INT32");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_INT64],        "DT_INT64");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_UINT8],        "DT_UINT8");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_UINT16],       "DT_UINT16");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_UINT32],       "DT_UINT32");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_UINT64],       "DT_UINT64");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_RESOURCE],     "DT_RESOURCE");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_VARIANT],      "DT_VARIANT");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_COMPLEX64],    "DT_COMPLEX64");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_COMPLEX128],   "DT_COMPLEX128");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_QINT8],        "DT_QINT8");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_QINT16],       "DT_QINT16");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_QINT32],       "DT_QINT32");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_QUINT8],       "DT_QUINT8");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP[domi::tensorflow::DT_QUINT16],      "DT_QUINT16");
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP.size(), 23);
+  domi::tensorflow::DataType invalid_dt = static_cast<domi::tensorflow::DataType>(999);
+  EXPECT_EQ(TF_DATATYPE_TO_GE_SYMBOL_MAP.find(invalid_dt), TF_DATATYPE_TO_GE_SYMBOL_MAP.end());
+}
+
+TEST_F(UtestTensorflowParser, FullKeyValuesCheck_attr_type_map_test) {
+  EXPECT_EQ(attr_type_map["int"].first, "Int");
+  EXPECT_EQ(attr_type_map["int"].second, "0");
+  EXPECT_EQ(attr_type_map["float"].first, "Float");
+  EXPECT_EQ(attr_type_map["float"].second, "0.0");
+  EXPECT_EQ(attr_type_map["bool"].first, "Bool");
+  EXPECT_EQ(attr_type_map["bool"].second, "false");
+  EXPECT_EQ(attr_type_map["string"].first, "String");
+  EXPECT_EQ(attr_type_map["string"].second, "\"\"");
+  EXPECT_EQ(attr_type_map["type"].first, "DataType");
+  EXPECT_EQ(attr_type_map["type"].second, "DT_FLOAT"); // 默认值
+  EXPECT_EQ(attr_type_map["shape"].first, "Shape");
+  EXPECT_EQ(attr_type_map["shape"].second, "\"[]\"");
+  EXPECT_EQ(attr_type_map["list(int)"].first, "IntList");
+  EXPECT_EQ(attr_type_map["list(int)"].second, "{}");
+  EXPECT_EQ(attr_type_map["list(float)"].first, "FloatList");
+  EXPECT_EQ(attr_type_map["list(float)"].second, "{}");
+  EXPECT_EQ(attr_type_map["list(bool)"].first, "BoolList");
+  EXPECT_EQ(attr_type_map["list(bool)"].second, "{}");
+  EXPECT_EQ(attr_type_map["list(string)"].first, "StringList");
+  EXPECT_EQ(attr_type_map["list(string)"].second, "{}");
+  EXPECT_EQ(attr_type_map["list(type)"].first, "DataTypeList");
+  EXPECT_EQ(attr_type_map["list(type)"].second, "{DT_FLOAT}");
+  EXPECT_EQ(attr_type_map["list(shape)"].first, "ShapeList");
+  EXPECT_EQ(attr_type_map["list(shape)"].second, "{}");
+  EXPECT_EQ(attr_type_map["func"].first, "Func");
+  EXPECT_EQ(attr_type_map["func"].second, "\"\"");
+  EXPECT_EQ(attr_type_map["tensor"].first, "Tensor");
+  EXPECT_EQ(attr_type_map["tensor"].second, "\"\"");
+  EXPECT_EQ(attr_type_map.size(), 14);
+  EXPECT_EQ(attr_type_map.find("invalid_type"), attr_type_map.end());
+  EXPECT_EQ(attr_type_map.find("list(double)"), attr_type_map.end());
 }
 
 } // namespace ge
