@@ -292,7 +292,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_success) {
       case 2: {
         shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
         ge_model->SetModelTaskDef(model_task_def);
-        (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+        (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
         EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 1));
         EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
         break;
@@ -349,13 +349,13 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_failed) {
       case 2: {
         shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
         ge_model->SetModelTaskDef(model_task_def);
-        (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+        (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
         EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 32));
         EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), FAILED);
         break;
       }
       case 3: {
-        (void)rtGetAvailStreamNum(RT_NORMAL_STREAM, &stream_num_dev_avail);
+        (void)aclrtGetStreamAvailableNum(&stream_num_dev_avail);
         EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, stream_num_dev_avail + 32));
         EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), FAILED);
         break;
