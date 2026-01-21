@@ -174,9 +174,9 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
   std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
-  ss << Kernel::IncludeAndDefines(fused_schedule_result, kernel_task_type, use_list_tensor);
-  GE_CHK_STATUS_RET(Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, use_list_tensor, config),
-                    "Generate kernel func by tiling_key failed.");
+  ss << Kernel::IncludeAndDefines(fused_schedule_result, kernel_task_type, use_list_tensor, is_inductor);
+  GE_CHK_STATUS_RET(Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, use_list_tensor, config,
+                    kernel_task_type), "Generate kernel func by tiling_key failed.");
   if (is_inductor) {
     ss << Kernel::GenKernelFuncCallForInductor(fused_schedule_result);
   }

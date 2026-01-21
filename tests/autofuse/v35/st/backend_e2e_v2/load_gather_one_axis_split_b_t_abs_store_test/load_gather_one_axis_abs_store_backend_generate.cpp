@@ -46,7 +46,7 @@ TEST_F(TestBackendGatherOneAxisAbsStoreE2e, LoadGatherOneAxis_B_T_AbsStoreCodege
 )";
   auto graph = ascir::ShareGraph::LoadGatherOneAxisAbsStore(0, ge::DT_FLOAT);
   std::map<std::string, std::string> shape_info(
-      { {"s0", "stub_s0"}, {"s1", "stub_s1"}, {"s2", "stub_s2"}}
+      { {"s0", "stub_s0"}, {"s1", "stub_s1"}}
   );
   std::cout<<"ATT_SO_NAME="<<ATT_SO_NAME<<std::endl;
   std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;

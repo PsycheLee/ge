@@ -415,6 +415,11 @@ checkopts() {
         ;;
       --)
         shift
+        if [ $# -ne 0 ]; then
+          echo "ERROR: Undefined parameter detected: $*"
+          usage
+          exit 1
+        fi
         break
         ;;
       *)

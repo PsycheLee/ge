@@ -487,100 +487,100 @@ inline __aicore__ void GatherExtendDataCopy(AscendC::LocalTensor<T1> &dst, const
 
 /**************************************************************************************** 模板3 微指令处理单轴场景 *********************************************************************/
 template <typename T1, typename T2>
-__aicore__ inline void ConvertNegIndices(const LocalTensor<int32_t> &indicesLocal, int32_t num, int32_t dimSize) {
-        __local_mem__ int32_t *indiceAddr = (__local_mem__ int32_t *)indicesLocal.GetPhyAddr();
-        constexpr int16_t vfLen = AscendC::VECTOR_REG_WIDTH / sizeof(int32_t);
-        uint16_t vfLoopNum = (num + vfLen - 1) / vfLen;
+__aicore__ inline void ConvertNegIndices(const LocalTensor<int32_t> &indicesLocal, int32_t num, int32_t dim_size) {
+        __local_mem__ int32_t *indice_addr = (__local_mem__ int32_t *)indicesLocal.GetPhyAddr();
+        constexpr int16_t vf_len = AscendC::VECTOR_REG_WIDTH / sizeof(int32_t);
+        uint16_t vf_loop_num = (num + vf_len - 1) / vf_len;
         __VEC_SCOPE__
         {
             MicroAPI::RegTensor<int32_t> indice;
             MicroAPI::RegTensor<int32_t> dst;
-            MicroAPI::MaskReg ltPreg;
+            MicroAPI::MaskReg lt_preg;
             uint32_t size = num;
-            __local_mem__ int32_t *curIndiceAddr = indiceAddr;
-            for (uint16_t i = 0; i < vfLoopNum; i++) {
+            __local_mem__ int32_t *cur_indice_addr = indice_addr;
+            for (uint16_t i = 0; i < vf_loop_num; i++) {
                 MicroAPI::MaskReg preg = AscendC::MicroAPI::UpdateMask<int32_t>(size);
-                MicroAPI::DataCopy(indice, curIndiceAddr);
-                MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(ltPreg, indice, 0, preg);
-                MicroAPI::Adds(dst, indice, dimSize, ltPreg);
-                MicroAPI::Copy<int32_t, MicroAPI::MaskMergeMode::MERGING>(indice, dst, ltPreg);
-                MicroAPI::DataCopy(curIndiceAddr, indice, preg);
-                curIndiceAddr += vfLen;
+                MicroAPI::DataCopy(indice, cur_indice_addr);
+                MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(lt_preg, indice, 0, preg);
+                MicroAPI::Adds(dst, indice, dim_size, lt_preg);
+                MicroAPI::Copy<int32_t, MicroAPI::MaskMergeMode::MERGING>(indice, dst, lt_preg);
+                MicroAPI::DataCopy(cur_indice_addr, indice, preg);
+                cur_indice_addr += vf_len;
             }
       }
 }
 
 template <typename TARGET_T, typename ORG_T>
-inline __aicore__ void LoadIndicesORG64(MicroAPI::RegTensor<TARGET_T> &vregIndcie, MicroAPI::MaskReg &gatherMask, __local_mem__ ORG_T *indiceAddr, MicroAPI::MaskReg preg, ORG_T dimsize)
+inline __aicore__ void LoadIndicesORG64(MicroAPI::RegTensor<TARGET_T> &vreg_indice, MicroAPI::MaskReg &gather_mask, __local_mem__ ORG_T *indice_addr, MicroAPI::MaskReg preg, ORG_T dim_size)
 {
     if constexpr (sizeof(TARGET_T) == sizeof(int32_t)) {
-        MicroAPI::RegTensor<int64_t, MicroAPI::RegTraitNumTwo> tmpReg;
-        MicroAPI::DataCopy(tmpReg, indiceAddr);
-        MicroAPI::MaskReg gtPreg;
-        MicroAPI::MaskReg ltPreg;
-        MicroAPI::CompareScalar<int64_t, CMPMODE::GE>(gtPreg, tmpReg, 0, preg);
-        MicroAPI::CompareScalar<int64_t, CMPMODE::LT>(ltPreg, tmpReg, dimsize, preg);
-        MicroAPI::MaskAnd(gatherMask, gtPreg, ltPreg, preg);
-        MicroAPI::Pack((MicroAPI::RegTensor<uint32_t>&)vregIndcie, tmpReg);
+        MicroAPI::RegTensor<int64_t, MicroAPI::RegTraitNumTwo> tmp_reg;
+        MicroAPI::DataCopy(tmp_reg, indice_addr);
+        MicroAPI::MaskReg gt_preg;
+        MicroAPI::MaskReg lt_preg;
+        MicroAPI::CompareScalar<int64_t, CMPMODE::GE>(gt_preg, tmp_reg, 0, preg);
+        MicroAPI::CompareScalar<int64_t, CMPMODE::LT>(lt_preg, tmp_reg, dim_size, preg);
+        MicroAPI::MaskAnd(gather_mask, gt_preg, lt_preg, preg);
+        MicroAPI::Pack((MicroAPI::RegTensor<uint32_t>&)vreg_indice, tmp_reg);
     } else {
-        constexpr int16_t vfLen = AscendC::VECTOR_REG_WIDTH / sizeof(int32_t);
-        MicroAPI::RegTensor<int64_t, MicroAPI::RegTraitNumTwo> tmpReg0, tmpReg1;
-        MicroAPI::RegTensor<int32_t> tmpB32Reg0, tmpB32Reg1;
-        MicroAPI::MaskReg lowPreg, highPreg;
-        MicroAPI::MaskInterleave<int16_t>(lowPreg, highPreg, preg, preg);
-        MicroAPI::DataCopy(tmpReg0, indiceAddr);
-        MicroAPI::DataCopy(tmpReg1, indiceAddr + vfLen);
-        MicroAPI::Pack((MicroAPI::RegTensor<uint32_t>&)tmpB32Reg0, tmpReg0);
-        MicroAPI::Pack((MicroAPI::RegTensor<uint32_t>&)tmpB32Reg1, tmpReg1);
-        MicroAPI::DeInterleave<int16_t>((MicroAPI::RegTensor<int16_t>&)vregIndcie, (MicroAPI::RegTensor<int16_t>&)tmpB32Reg0, (MicroAPI::RegTensor<int16_t>&)tmpB32Reg0, (MicroAPI::RegTensor<int16_t>&)tmpB32Reg1);
-        MicroAPI::MaskReg gtPreg, ltPreg;
-        MicroAPI::CompareScalar<int64_t, CMPMODE::GE>(gtPreg, tmpReg0, 0, lowPreg);
-        MicroAPI::CompareScalar<int64_t, CMPMODE::LT>(ltPreg, tmpReg0, dimsize, lowPreg);
-        MicroAPI::MaskAnd(lowPreg, gtPreg, ltPreg, lowPreg);
-        MicroAPI::CompareScalar<int64_t, CMPMODE::GE>(gtPreg, tmpReg1, 0, highPreg);
-        MicroAPI::CompareScalar<int64_t, CMPMODE::LT>(ltPreg, tmpReg1, dimsize, highPreg);
-        MicroAPI::MaskAnd(highPreg, gtPreg, ltPreg, highPreg);
-        MicroAPI::MaskDeInterleave<int16_t>(gatherMask, ltPreg, lowPreg, highPreg);
+        constexpr int16_t vf_len = AscendC::VECTOR_REG_WIDTH / sizeof(int32_t);
+        MicroAPI::RegTensor<int64_t, MicroAPI::RegTraitNumTwo> tmp_reg0, tmp_reg1;
+        MicroAPI::RegTensor<int32_t> tmp_B32_reg0, tmp_B32_reg1;
+        MicroAPI::MaskReg low_preg, high_preg;
+        MicroAPI::MaskInterleave<int16_t>(low_preg, high_preg, preg, preg);
+        MicroAPI::DataCopy(tmp_reg0, indice_addr);
+        MicroAPI::DataCopy(tmp_reg1, indice_addr + vf_len);
+        MicroAPI::Pack((MicroAPI::RegTensor<uint32_t>&)tmp_B32_reg0, tmp_reg0);
+        MicroAPI::Pack((MicroAPI::RegTensor<uint32_t>&)tmp_B32_reg1, tmp_reg1);
+        MicroAPI::DeInterleave<int16_t>((MicroAPI::RegTensor<int16_t>&)vreg_indice, (MicroAPI::RegTensor<int16_t>&)tmp_B32_reg0, (MicroAPI::RegTensor<int16_t>&)tmp_B32_reg0, (MicroAPI::RegTensor<int16_t>&)tmp_B32_reg1);
+        MicroAPI::MaskReg gt_preg, lt_preg;
+        MicroAPI::CompareScalar<int64_t, CMPMODE::GE>(gt_preg, tmp_reg0, 0, low_preg);
+        MicroAPI::CompareScalar<int64_t, CMPMODE::LT>(lt_preg, tmp_reg0, dim_size, low_preg);
+        MicroAPI::MaskAnd(low_preg, gt_preg, lt_preg, low_preg);
+        MicroAPI::CompareScalar<int64_t, CMPMODE::GE>(gt_preg, tmp_reg1, 0, high_preg);
+        MicroAPI::CompareScalar<int64_t, CMPMODE::LT>(lt_preg, tmp_reg1, dim_size, high_preg);
+        MicroAPI::MaskAnd(high_preg, gt_preg, lt_preg, high_preg);
+        MicroAPI::MaskDeInterleave<int16_t>(gather_mask, lt_preg, low_preg, high_preg);
     }
 }
 template <typename TARGET_T, typename ORG_T>
-inline __aicore__ void LoadIndicesORG32(MicroAPI::RegTensor<TARGET_T> &vregIndcie, MicroAPI::MaskReg &gatherMask, __local_mem__ ORG_T *indiceAddr, MicroAPI::MaskReg preg, ORG_T dimsize)
+inline __aicore__ void LoadIndicesORG32(MicroAPI::RegTensor<TARGET_T> &vreg_indice, MicroAPI::MaskReg &gather_mask, __local_mem__ ORG_T *indice_addr, MicroAPI::MaskReg preg, ORG_T dim_size)
 {
     if constexpr (sizeof(TARGET_T) == sizeof(int32_t)) {
-        MicroAPI::DataCopy((MicroAPI::RegTensor<int32_t>&)vregIndcie, indiceAddr);
-        MicroAPI::MaskReg gtPreg;
-        MicroAPI::MaskReg ltPreg;
-        MicroAPI::CompareScalar<int32_t, CMPMODE::GE>(gtPreg, (MicroAPI::RegTensor<int32_t>&)vregIndcie, 0, preg);
-        MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(ltPreg,(MicroAPI::RegTensor<int32_t>&) vregIndcie, dimsize, preg);
-        MicroAPI::MaskAnd(gatherMask, gtPreg, ltPreg, preg);
+        MicroAPI::DataCopy((MicroAPI::RegTensor<int32_t>&)vreg_indice, indice_addr);
+        MicroAPI::MaskReg gt_preg;
+        MicroAPI::MaskReg lt_preg;
+        MicroAPI::CompareScalar<int32_t, CMPMODE::GE>(gt_preg, (MicroAPI::RegTensor<int32_t>&)vreg_indice, 0, preg);
+        MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(lt_preg,(MicroAPI::RegTensor<int32_t>&) vreg_indice, dim_size, preg);
+        MicroAPI::MaskAnd(gather_mask, gt_preg, lt_preg, preg);
   } else {
-        constexpr int16_t vfLen = AscendC::VECTOR_REG_WIDTH / sizeof(int32_t);
-        MicroAPI::RegTensor<int32_t> tmpReg0, tmpReg1;
-        MicroAPI::RegTensor<int32_t> tmpB32;
-        MicroAPI::MaskReg lowPreg, highPreg;
-        MicroAPI::MaskInterleave<int16_t>(lowPreg, highPreg, preg, preg);
-        MicroAPI::DataCopy(tmpReg0, indiceAddr);
-        MicroAPI::DataCopy(tmpReg1, indiceAddr + vfLen);
+        constexpr int16_t vf_len = AscendC::VECTOR_REG_WIDTH / sizeof(int32_t);
+        MicroAPI::RegTensor<int32_t> tmp_reg0, tmp_reg1;
+        MicroAPI::RegTensor<int32_t> tmp_B32;
+        MicroAPI::MaskReg low_preg, high_preg;
+        MicroAPI::MaskInterleave<int16_t>(low_preg, high_preg, preg, preg);
+        MicroAPI::DataCopy(tmp_reg0, indice_addr);
+        MicroAPI::DataCopy(tmp_reg1, indice_addr + vf_len);
 
-        MicroAPI::DeInterleave<int16_t>((MicroAPI::RegTensor<int16_t>&)vregIndcie, (MicroAPI::RegTensor<int16_t>&)tmpB32, (MicroAPI::RegTensor<int16_t>&)tmpReg0, (MicroAPI::RegTensor<int16_t>&)tmpReg1);
-        MicroAPI::MaskReg gtPreg, ltPreg;
-        MicroAPI::CompareScalar<int32_t, CMPMODE::GE>(gtPreg, tmpReg0, 0, lowPreg);
-        MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(ltPreg, tmpReg0, dimsize, lowPreg);
-        MicroAPI::MaskAnd(lowPreg, gtPreg, ltPreg, lowPreg);
-        MicroAPI::CompareScalar<int32_t, CMPMODE::GE>(gtPreg, tmpReg1, 0, highPreg);
-        MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(ltPreg, tmpReg1, dimsize, highPreg);
-        MicroAPI::MaskAnd(highPreg, gtPreg, ltPreg, highPreg);
-        MicroAPI::MaskDeInterleave<int16_t>(gatherMask, ltPreg, lowPreg, highPreg);
+        MicroAPI::DeInterleave<int16_t>((MicroAPI::RegTensor<int16_t>&)vreg_indice, (MicroAPI::RegTensor<int16_t>&)tmp_B32, (MicroAPI::RegTensor<int16_t>&)tmp_reg0, (MicroAPI::RegTensor<int16_t>&)tmp_reg1);
+        MicroAPI::MaskReg gt_preg, lt_preg;
+        MicroAPI::CompareScalar<int32_t, CMPMODE::GE>(gt_preg, tmp_reg0, 0, low_preg);
+        MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(lt_preg, tmp_reg0, dim_size, low_preg);
+        MicroAPI::MaskAnd(low_preg, gt_preg, lt_preg, low_preg);
+        MicroAPI::CompareScalar<int32_t, CMPMODE::GE>(gt_preg, tmp_reg1, 0, high_preg);
+        MicroAPI::CompareScalar<int32_t, CMPMODE::LT>(lt_preg, tmp_reg1, dim_size, high_preg);
+        MicroAPI::MaskAnd(high_preg, gt_preg, lt_preg, high_preg);
+        MicroAPI::MaskDeInterleave<int16_t>(gather_mask, lt_preg, low_preg, high_preg);
   }
 }
 
 template <typename TARGET_T, typename ORG_T>
-inline __aicore__ void LoadIndices(MicroAPI::RegTensor<TARGET_T> &vregIndcie, MicroAPI::MaskReg &gatherMask, __local_mem__ ORG_T *indiceAddr, MicroAPI::MaskReg preg, ORG_T dimsize)
+inline __aicore__ void LoadIndices(MicroAPI::RegTensor<TARGET_T> &vreg_indice, MicroAPI::MaskReg &gather_mask, __local_mem__ ORG_T *indice_addr, MicroAPI::MaskReg preg, ORG_T dim_size)
 {
     if constexpr (sizeof(ORG_T) == sizeof(int64_t)) {
-      LoadIndicesORG64(vregIndcie, gatherMask, indiceAddr, preg, dimsize);
+      LoadIndicesORG64(vreg_indice, gather_mask, indice_addr, preg, dim_size);
     } else {
-      LoadIndicesORG32(vregIndcie, gatherMask, indiceAddr, preg, dimsize);
+      LoadIndicesORG32(vreg_indice, gather_mask, indice_addr, preg, dim_size);
     }
 }
 
@@ -591,7 +591,7 @@ struct IndexTypeGet {
 
 
 template<typename T1, typename T2>
-inline __aicore__ void VRegGather(__local_mem__ T1 *yAddr, __local_mem__ T1 *xAddr, __local_mem__ int32_t *indiceAddr, uint32_t num_per_loop, int32_t gather_dim_size, int16_t vfLen, uint16_t vfLoopNum)
+inline __aicore__ void VRegGather(__local_mem__ T1 *y_addr, __local_mem__ T1 *x_addr, __local_mem__ int32_t *indice_addr, uint32_t num_per_loop, int32_t gather_dim_size, int16_t vf_len, uint16_t vf_loop_num)
 {
     using indiceType = typename IndexTypeGet<T1>::type;
     __VEC_SCOPE__
@@ -599,29 +599,29 @@ inline __aicore__ void VRegGather(__local_mem__ T1 *yAddr, __local_mem__ T1 *xAd
         using RegDstT = typename std::conditional<sizeof(T1) == sizeof(int64_t), AscendC::MicroAPI::RegTensor<T1, AscendC::MicroAPI::RegTraitNumTwo>,
                                                 AscendC::MicroAPI::RegTensor<T1>>::type;
         RegDstT vd0;
-        AscendC::MicroAPI::RegTensor<indiceType> vregIndcie;
-        AscendC::MicroAPI::MaskReg gatherMask;
+        AscendC::MicroAPI::RegTensor<indiceType> vreg_indice;
+        AscendC::MicroAPI::MaskReg gather_mask;
         uint32_t size = num_per_loop;
-        __local_mem__ int32_t *curIndiceAddr = indiceAddr;
-        for (uint16_t i = 0; i < vfLoopNum; i++) {
+        __local_mem__ int32_t *cur_indice_addr = indice_addr;
+        for (uint16_t i = 0; i < vf_loop_num; i++) {
             MicroAPI::MaskReg preg0 = AscendC::MicroAPI::UpdateMask<indiceType>(size);
-            LoadIndices<indiceType, int32_t>(vregIndcie, gatherMask, curIndiceAddr, preg0, gather_dim_size);
-            curIndiceAddr += vfLen;
-            __local_mem__ T1 *curyAddr = yAddr + i * vfLen;
-            __local_mem__ T1 *curXaddr = xAddr;
+            LoadIndices<indiceType, int32_t>(vreg_indice, gather_mask, cur_indice_addr, preg0, gather_dim_size);
+            cur_indice_addr += vf_len;
+            __local_mem__ T1 *cur_y_addr = y_addr + i * vf_len;
+            __local_mem__ T1 *cur_x_addr = x_addr;
             if constexpr (sizeof(T1) == 1) {
-              AscendC::MicroAPI::DataCopyGather((AscendC::MicroAPI::RegTensor<int16_t>&)vd0, curXaddr, vregIndcie, gatherMask);
+              AscendC::MicroAPI::DataCopyGather((AscendC::MicroAPI::RegTensor<int16_t>&)vd0, cur_x_addr, vreg_indice, gather_mask);
               AscendC::MicroAPI::DataCopy<T1, AscendC::MicroAPI::StoreDist::DIST_PACK_B16>(
-                curyAddr, vd0, preg0);
+                cur_y_addr, vd0, preg0);
             } else {
-              AscendC::MicroAPI::DataCopyGather(vd0, curXaddr, vregIndcie, gatherMask);
-              AscendC::MicroAPI::DataCopy(curyAddr, vd0, preg0);
+              AscendC::MicroAPI::DataCopyGather(vd0, cur_x_addr, vreg_indice, gather_mask);
+              AscendC::MicroAPI::DataCopy(cur_y_addr, vd0, preg0);
             }
        }
     }
 }
 template <typename T1, typename T2>
-inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uint8_t> &tmp_buf, uint32_t gather_dim_size, const AscendC::LocalTensor<T1> &yLocal,  const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2, int32_t cols) {
+inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uint8_t> &tmp_buf, uint32_t gather_dim_size, const AscendC::LocalTensor<T1> &yLocal,  const AscendC::GlobalTensor<T1> &src1, const AscendC::GlobalTensor<T2> &src2, int32_t cols, uint32_t tmp_buf_size) {
 
     LocalTensor<T1> xLocal;
     xLocal = tmp_buf[0].template ReinterpretCast<T1>();
@@ -644,56 +644,61 @@ inline __aicore__ void GatherExtendVReg(int32_t offset, AscendC::LocalTensor<uin
     param_src.srcStride = 0;
     param_src.dstStride = 0;
     AscendC::DataCopyPad(xLocal, src1, param_src, param_src_pad);
-    int32_t maxOutCols;
-    if(cols < 300) {
-      maxOutCols = cols;
+    int32_t max_out_cols;
+    uint32_t limit_size = tmp_buf_size - gather_dim_size * sizeof(T1);
+    uint32_t limit_nums = limit_size / sizeof(T2);
+    if constexpr (sizeof(T2) == sizeof(int64_t)) {
+      limit_nums /= 2;
+    }
+    if(limit_nums < 300) {
+      max_out_cols = limit_nums;
     }
     else {
-      maxOutCols = 8 * (cols / 16);
+      int32_t copy_offset = 32 / sizeof(T1);
+      max_out_cols = copy_offset * (limit_nums / copy_offset);
     }
-    int64_t outLoopNum = (cols + maxOutCols - 1) / maxOutCols;
-    int32_t tailOutCols = cols - (outLoopNum - 1) * maxOutCols;
-    __local_mem__ T1 *yAddr = (__local_mem__ T1 *)yLocal.GetPhyAddr();
-    __local_mem__ T1 *xAddr = (__local_mem__ T1 *)xLocal.GetPhyAddr();
+    int64_t out_loop_num = (cols + max_out_cols - 1) / max_out_cols;
+    int32_t tail_out_cols = cols - (out_loop_num - 1) * max_out_cols;
+    __local_mem__ T1 *y_addr = (__local_mem__ T1 *)yLocal.GetPhyAddr();
+    __local_mem__ T1 *x_addr = (__local_mem__ T1 *)xLocal.GetPhyAddr();
     int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
     int32_t event_id_v_to_mte2 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE2));
 
-    for(int64_t j = 0; j < outLoopNum; j++){
-      int32_t curOutCols = (j == outLoopNum - 1) ? tailOutCols : maxOutCols;
+    for(int64_t j = 0; j < out_loop_num; j++){
+      int32_t cur_out_cols = (j == out_loop_num - 1) ? tail_out_cols : max_out_cols;
       AscendC::DataCopyExtParams indice_src;
       indice_src.blockCount = 1;
-      indice_src.blockLen = curOutCols * sizeof(T2);
+      indice_src.blockLen = cur_out_cols * sizeof(T2);
       indice_src.srcStride = 0;
       indice_src.dstStride = 0;
-      AscendC::DataCopyPad(indicesLocal[0], src2[j * maxOutCols], indice_src, AscendC::DataCopyPadExtParams<T2>());
+      AscendC::DataCopyPad(indicesLocal[0], src2[j * max_out_cols], indice_src, AscendC::DataCopyPadExtParams<T2>());
 
-      __local_mem__ int32_t *indiceAddr;
+      __local_mem__ int32_t *indice_addr;
 
       using indiceType = typename IndexTypeGet<T1>::type;
 
       constexpr static uint32_t VECTOR_LENGTH = AscendC::GetVecLen();
       constexpr static uint32_t SIZE_OF_DTYPE = sizeof(float);
       constexpr static uint32_t ELEMENT_PER_VECTOR_LENGTH = VECTOR_LENGTH / SIZE_OF_DTYPE;
-      uint32_t num_per_loop = curOutCols;
-      constexpr int16_t vfLen = VECTOR_LENGTH / sizeof(indiceType);
-      uint16_t vfLoopNum = (num_per_loop + vfLen - 1) / vfLen;
-      uint16_t vfRowsLoop = 1;
-      int32_t dimSize = gather_dim_size;
+      uint32_t num_per_loop = cur_out_cols;
+      constexpr int16_t vf_len = VECTOR_LENGTH / sizeof(indiceType);
+      uint16_t vf_loop_num = (num_per_loop + vf_len - 1) / vf_len;
+      int32_t dim_size = gather_dim_size;
       AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
       AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
       if constexpr (sizeof(T2) == sizeof(int64_t)) {
           int32_t base_offset = indice_offset + num_per_loop * sizeof(T2);
           int32_t tmp_offset = base_offset + (INT64_OFFSET - base_offset % INT64_OFFSET);
           tmpLocal = tmp_buf[tmp_offset].template ReinterpretCast<int32_t>();
-          Cast(tmpLocal, indicesLocal, AscendC::RoundMode::CAST_NONE, curOutCols);
-          ConvertNegIndices<T1, T2>(tmpLocal, curOutCols, gather_dim_size);
-          indiceAddr = (__local_mem__ int32_t *)tmpLocal[0].GetPhyAddr();
+          Cast(tmpLocal, indicesLocal, AscendC::RoundMode::CAST_NONE, cur_out_cols);
+          ConvertNegIndices<T1, T2>(tmpLocal, cur_out_cols, gather_dim_size);
+          indice_addr = (__local_mem__ int32_t *)tmpLocal[0].GetPhyAddr();
       } else {
-          ConvertNegIndices<T1, T2>(indicesLocal, curOutCols, gather_dim_size);
-          indiceAddr = (__local_mem__ int32_t *)indicesLocal[0].GetPhyAddr();
+          ConvertNegIndices<T1, T2>(indicesLocal, cur_out_cols, gather_dim_size);
+          indice_addr = (__local_mem__ int32_t *)indicesLocal[0].GetPhyAddr();
       }
-      VRegGather<T1, T2>(yAddr, xAddr, indiceAddr, num_per_loop, dimSize, vfLen, vfLoopNum);
-      yAddr += num_per_loop;
+      VRegGather<T1, T2>(y_addr, x_addr, indice_addr, num_per_loop, dim_size, vf_len, vf_loop_num);
+      y_addr += num_per_loop;
       AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
       AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id_v_to_mte2);
     }
@@ -781,7 +786,7 @@ inline __aicore__ void GatherExtend(AscendC::LocalTensor<T1> &dst, const AscendC
   {
     bool run_later = (VECTORIZED_AXIS_SIZE == 1 && param_size <= 30000 && param_axis_size == 1 && tmp_buf_size > 8192);
     if(run_later) {
-      GatherExtendVReg<T1, T2>(offset, tmp_buf, param_size, dst, src1, src2[offset], ub_actual_size);
+      GatherExtendVReg<T1, T2>(offset, tmp_buf, param_size, dst, src1, src2[offset], ub_actual_size, tmp_buf_size);
       return;
     }
   }

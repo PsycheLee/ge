@@ -413,7 +413,7 @@ class ModelManager {
   std::map<uint32_t, std::shared_ptr<DavinciModel>> model_map_;
   std::map<uint32_t, std::shared_ptr<hybrid::HybridDavinciModel>> hybrid_model_map_;
   std::map<std::string, std::vector<uint64_t>> model_aicpu_kernel_;
-  uint32_t max_model_id_ = 0U;
+  std::atomic<uint32_t> max_model_id_ = 1U;
   std::recursive_mutex map_mutex_;
   std::map<uint64_t, std::set<uint32_t>> sess_id_to_device_ids_;
   std::mutex cust_aicpu_mutex_;

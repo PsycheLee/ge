@@ -822,6 +822,50 @@ PyTypeObject ShapeInfo::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 /** FusedScheduledResult */
 namespace pyascir {
+static bool ProcessImplGraphs(PyObject *result_dict, const std::vector<ge::AscGraph> &impl_graphs) {
+  for (auto &impl_graph : impl_graphs) {
+    for (auto node : impl_graph.GetAllNodes()) {
+      if (node->attr.api.compute_type != ge::ComputeType::kComputeCube) {
+        continue;
+      }
+      ascgen_utils::MatMulAttr mm_attr_data;
+      PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::ParseMatmulAttr(node, mm_attr_data));
+      uint32_t length = 0U;
+      PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulOutputTypeSize(node, length));
+      PyObject *attr_dict = PyDict_New();
+      PY_ASSERT_NOTNULL(attr_dict, "attr_dict is not ready");
+
+      // 创建守卫，确保在发生异常时释放attr_dict
+      GE_DISMISSABLE_GUARD(attr_dict_guard, [attr_dict]() { Py_DECREF(attr_dict); });
+
+      PyDict_SetItemString(attr_dict, "has_relu", (mm_attr_data.has_relu != 0) ? Py_True : Py_False);
+      PyDict_SetItemString(attr_dict, "is_batch", mm_attr_data.is_batch ? Py_True : Py_False);
+      PyDict_SetItemString(attr_dict, "transpose_x1",
+                           ((mm_attr_data.transpose_x1 != 0) || (mm_attr_data.adj_x1 != 0)) ? Py_True : Py_False);
+      PyDict_SetItemString(attr_dict, "transpose_x2",
+                           ((mm_attr_data.transpose_x2 != 0) || (mm_attr_data.adj_x2 != 0)) ? Py_True : Py_False);
+      SET_DICT_LONG(attr_dict, "offset_x", mm_attr_data.offset_x);
+      if (mm_attr_data.is_batch) {
+        PyDict_SetItemString(attr_dict, "enable_hf32", mm_attr_data.enable_hf32 != 0 ? Py_True : Py_False);
+      } else {
+        SET_DICT_LONG(attr_dict, "enable_hf32", mm_attr_data.enable_hf32);
+      }
+      SET_DICT_LONG(attr_dict, "type_size", length);
+      uint32_t mm_input_num = 0U;
+      PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulInputNum(node, mm_input_num));
+      SET_DICT_LONG(attr_dict, "input_num", mm_input_num);
+      // 将属性字典添加到结果中
+      PyDict_SetItemString(result_dict, "cube_attributes", attr_dict);
+
+      GE_DISMISS_GUARD(attr_dict_guard);
+      Py_DECREF(attr_dict);
+      // 如果只需要第一个cube节点，可以break，后续要处理多个cube节点时，删除这里
+      return true;
+    }
+  }
+  return false;
+}
+
 void FusedScheduledResult::Dealloc(PyObject *self_pyobject) {
   Py_TYPE(self_pyobject)->tp_free(self_pyobject);
 }
@@ -882,39 +926,8 @@ PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject) {
   PyObject *result_dict = PyDict_New();
   PY_ASSERT_NOTNULL(result_dict, "result_dict is not ready");
 
-  auto process_implgraphs = [&result_dict](const std::vector<ge::AscGraph> &impl_graphs) -> bool {
-    for (auto &impl_graph : impl_graphs) {
-      for (auto node : impl_graph.GetAllNodes()) {
-        if (node->attr.api.compute_type != ge::ComputeType::kComputeCube) {
-          continue;
-        }
-        ascgen_utils::MatMulAttr mm_attr_data;
-        PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::ParseMatmulAttr(node, mm_attr_data));
-        uint32_t length = 0U;
-        PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulOutputTypeSize(node, length));
-        PyObject *attr_dict = PyDict_New();
-        PY_ASSERT_NOTNULL(attr_dict, "attr_dict is not ready");
-        PyDict_SetItemString(attr_dict, "has_relu", (mm_attr_data.has_relu != 0) ? Py_True : Py_False);
-        PyDict_SetItemString(attr_dict, "is_batch", mm_attr_data.is_batch ? Py_True : Py_False);
-        PyDict_SetItemString(attr_dict, "transpose_x1",
-                             ((mm_attr_data.transpose_x1 != 0) || (mm_attr_data.adj_x1 != 0)) ? Py_True : Py_False);
-        PyDict_SetItemString(attr_dict, "transpose_x2",
-                             ((mm_attr_data.transpose_x2 != 0) || (mm_attr_data.adj_x2 != 0)) ? Py_True : Py_False);
-        SET_DICT_LONG(attr_dict, "offset_x", mm_attr_data.offset_x);
-        PyDict_SetItemString(attr_dict, "enable_hf32", mm_attr_data.enable_hf32 != 0 ? Py_True : Py_False);
-        SET_DICT_LONG(attr_dict, "type_size", length);
-        uint32_t mm_input_num = 0U;
-        PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulInputNum(node, mm_input_num));
-        SET_DICT_LONG(attr_dict, "input_num", mm_input_num);
-        // 将属性字典添加到结果中
-        PyDict_SetItemString(result_dict, "cube_attributes", attr_dict);
-        Py_DECREF(attr_dict);
-        // 如果只需要第一个cube节点，可以break，后续要处理多个cube节点时，删除这里
-        return true;
-      }
-    }
-    return false;
-  };
+  // 创建守卫，确保在发生异常时释放result_dict
+  GE_DISMISSABLE_GUARD(result_dict_guard, [result_dict]() { Py_DECREF(result_dict); });
 
   for (auto &scheduled_results : self->fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto &scheduled_result : scheduled_results) {
@@ -922,12 +935,15 @@ PyObject *FusedScheduledResult::GetCubeAttributes(PyObject *self_pyobject) {
         continue;
       }
       for (auto &schedule_group : scheduled_result.schedule_groups) {
-        if (process_implgraphs(schedule_group.impl_graphs)) {
+        if (ProcessImplGraphs(result_dict, schedule_group.impl_graphs)) {
+          GE_DISMISS_GUARD(result_dict_guard);
           return result_dict;
         }
       }
     }
   }
+
+  GE_DISMISS_GUARD(result_dict_guard);
   return result_dict;
 }
 

@@ -198,6 +198,11 @@ checkopts() {
         ;;
       --)
         shift
+        if [ $# -ne 0 ]; then
+          echo "ERROR: Undefined parameter detected: $*"
+          usage
+          exit 1
+        fi
         break
         ;;
       *)
@@ -350,7 +355,7 @@ main() {
   else
     echo "---------------- Build AIR package ----------------"
     mk_dir ${BUILD_OUT_PATH}
-    mk_dir ${OUTPUT_PATH}/package
+    mk_dir ${OUTPUT_PATH}
     build_pkg || { echo "AIR build failed."; exit 1; }
   fi
   echo "---------------- AIR build finished ----------------"

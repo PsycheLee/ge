@@ -357,6 +357,92 @@ static void CreateAddAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        add(bf16)
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+static void CreateBF16AddAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_BF16;
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = add.y;
+  x_out.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        add(bf16)
+ *       /   \
+ *   nddma0  nddma1
+ *     |       |
+ *   data0   data1
+ */
+static void CreateBF16NddmaAddAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_BF16;
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Nddma x1Local("nddma0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Nddma x2Local("nddma1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = add.y;
+  x_out.y.dtype = ge::DT_BF16;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
 static void CreateAddAbsConstAscGraph(ge::AscGraph &graph, size_t dims_size, std::vector<int> dims) {
   ge::ascir_op::Data x1("data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -946,6 +1032,60 @@ ge::ComputeGraphPtr ShareGraph::AddAbsFusedGraph(size_t dims_size) {
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("add_abs");
   CreateAddAbsAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+ge::ComputeGraphPtr ShareGraph::BF16AddFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("bf16_add_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("bf16_add");
+  CreateBF16AddAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+ge::ComputeGraphPtr ShareGraph::BF16NddmaAddFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("bf16_nddma_add_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("bf16_nddma_add");
+  CreateBF16NddmaAddAscGraph(sub_graph, dims_size);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
@@ -5225,62 +5365,81 @@ static void LoadGatherTailAbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t g
    return compute_graph;
  }
 
+static void ConstructVVAscGraphAxisInfoForOneAxisGather(ge::AscGraph &graph, size_t dims_size) {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  auto ONE = Symbol(1);
+
+  // 构造符号、轴信息
+  for (size_t i = 0; i < dims_size; i++) {
+    std::string sym_str = "s" + std::to_string(i);
+    std::string axis_str = "z" + std::to_string(i);
+    const auto sym_s = Symbol(2);
+    auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
+    axis.push_back(aixs_z.id);
+    repeats.push_back(sym_s);
+    strides.push_back(ONE);
+  }
+  // 计算每个轴的stride
+  for (int i = dims_size - 2; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+  }
+  // 将原始轴信息设置到图中所有节点上
+  for (auto node : graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
+      continue;
+    }
+    node->attr.sched.axis = axis;
+    for (auto output_attr : node->outputs()) {
+      output_attr->attr.axis = axis;
+      output_attr->attr.repeats = repeats;
+      output_attr->attr.strides = strides;
+    }
+    if (node->GetName() == "data0") {
+      auto node_output= node->outputs()[0];
+      node_output->attr.dtype = DT_FLOAT;
+    }
+    if (node->GetName() == "data1") {
+      auto node_output= node->outputs()[0];
+      node_output->attr.dtype = DT_INT32;
+    }
+    if (node->GetType() == "Gather") {
+      auto gather_output= node->outputs()[0];
+      gather_output->attr.dtype = DT_FLOAT;
+      auto gather_input0= node->inputs()[0];
+      gather_input0->attr.dtype = DT_FLOAT;
+      auto gather_input1= node->inputs()[1];
+      gather_input1->attr.dtype = DT_INT32;
+      const auto &op = node->GetOpDesc();
+      const auto &attr = op->GetAttrsGroup<AscNodeAttr>();
+      auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
+      gather_ir_attr->SetAxis(0);
+    }
+  }
+}
+
 static void LoadGatherOneAxisAbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather_axis, ge::DataType data_type) {
-   auto s0 = graph.CreateSizeVar("s0");
-   auto s1 = graph.CreateSizeVar("s1");
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
 
-   auto z0 = graph.CreateAxis("z0", s0);
-   auto z1 = graph.CreateAxis("z1", s1);
+  ge::ascir_op::Gather gather("gather");
+  gather.x1 = x1.y;
+  gather.x2 = x2.y;
 
-   ge::ascir_op::Data x1("x1");
-   graph.AddNode(x1);
-   x1.y.dtype = data_type;
-   x1.attr.sched.axis = {z0.id};
-   *x1.y.axis = {z0.id};
-   *x1.y.repeats = {s0};
-   *x1.y.strides = {ge::ops::One};
-   x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Abs abs("abs");
+  abs.x = gather.y;
 
-   ge::ascir_op::Data x2("x2");
-   graph.AddNode(x2);
-   x2.y.dtype = ge::DT_INT32;
-   x2.attr.sched.axis = {z1.id};
-   *x2.y.axis = {z1.id};
-   *x2.y.repeats = {s1};
-   *x2.y.strides = {ge::ops::One};
-   x2.ir_attr.SetIndex(1);
+  ge::ascir_op::Store x_out("store");
+  x_out.x = gather.y;
 
-   ge::ascir_op::Gather gather("gather");
-   graph.AddNode(gather);
-   gather.x1 = x1.y;
-   gather.x2 = x2.y;
-   gather.ir_attr.SetAxis(gather_axis);
-   gather.attr.sched.axis = {z1.id};
-   *gather.y.axis = {z1.id};
-   *gather.y.repeats = {s1};
-   *gather.y.strides = {ge::ops::One};
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
 
-   ge::ascir_op::Abs abs("abs");
-   graph.AddNode(abs);
-   abs.x = gather.y;
-   abs.attr.sched.axis = {z1.id};
-   *abs.y.axis = {z1.id};
-   *abs.y.repeats = {s1};
-   *abs.y.strides = {ge::ops::One};
-
-   ge::ascir_op::Store store("store");
-   graph.AddNode(store);
-   store.x = abs.y;
-   store.attr.sched.axis = {z1.id};
-   *store.y.axis = {z1.id};
-   *store.y.repeats = {s1};
-   *store.y.strides = {ge::ops::One};
-
-   ge::ascir_op::Output y("y");
-   graph.AddNode(y);
-   y.x = store.y;
-   y.y.dtype = data_type;
-   y.ir_attr.SetIndex(0);
+  ConstructVVAscGraphAxisInfoForOneAxisGather(graph, 1);
  }
 
  ge::ComputeGraphPtr ShareGraph::LoadGatherOneAxisAbsStore(int64_t gather_axis, ge::DataType data_type) {

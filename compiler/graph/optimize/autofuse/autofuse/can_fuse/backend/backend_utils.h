@@ -673,6 +673,8 @@ class BackendUtils {
                                std::vector<std::pair<int32_t, int32_t>> &same_input_map_);
   static bool IsSameBroadCastInfo(std::vector<ViewOpAttrInfo> &attr_infos1, std::vector<ViewOpAttrInfo> &attr_infos2);
   static bool IsNodeAllInputsAreSimplestLoad(const NodePtr &node);
+  static Status UpdateContinueStrides(const std::vector<ge::Expression> &repeats,
+                                      std::vector<ge::Expression> &strides);
 
   /**
    * 该函数用于判断指定节点的输入是否为最简单的 Load 操作。它会遍历输入节点的上游节点，

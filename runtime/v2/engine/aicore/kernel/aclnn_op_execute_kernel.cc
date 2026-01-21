@@ -103,8 +103,10 @@ ge::graphStatus ExecuteOpFunc(KernelContext *context) {
 
   const size_t input_num = op_execute_context->GetComputeNodeInputNum();
   const size_t output_num = op_execute_context->GetComputeNodeOutputNum();
-  auto core_num_infos = reinterpret_cast<gert::KernelContext *>(context)->GetInputPointer<CoreNumInfos>(
-      input_num + output_num + static_cast<size_t>(InnerOpExecuteInputExtendIndex::kCoreNumInfos));
+  auto single_stage_aclnn_op_fwk_data = reinterpret_cast<gert::KernelContext *>(context)->GetInputPointer<SingleStageAclnnOpFwkData>(
+      input_num + output_num + static_cast<size_t>(OpExecuteInputExtendIndex::kFwkData));
+  GE_ASSERT_NOTNULL(single_stage_aclnn_op_fwk_data);
+  auto core_num_infos = single_stage_aclnn_op_fwk_data->core_num_infos;
   GE_ASSERT_NOTNULL(core_num_infos);
   const auto stream = op_execute_context->GetStream();
   bool need_set_stream_aicore_num = false;
@@ -115,6 +117,15 @@ ge::graphStatus ExecuteOpFunc(KernelContext *context) {
   FE_ASSERT_SUCCESS(op_execute_func(op_execute_context));
   GE_ASSERT_SUCCESS(ResetStreamCoreNumLimit(stream, core_num_infos->global_aicore_num, core_num_infos->global_vec_core_num,
                                             need_set_stream_aicore_num, need_set_stream_vec_core_num));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus BuildSingleStageAclnnOpFwkData(KernelContext *context) {
+  const auto core_num_infos = context->GetInputValue<CoreNumInfos *>(static_cast<size_t>(SingleStageAclnnOpFwkDataIndex::kCoreNumInfos));
+  GE_ASSERT_NOTNULL(core_num_infos);
+  const auto fwk_data = context->GetOutputPointer<SingleStageAclnnOpFwkData>(0UL);
+  GE_ASSERT_NOTNULL(fwk_data);
+  fwk_data->core_num_infos = core_num_infos;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -143,31 +154,33 @@ static void *GetInputByIndex(KernelContext *context, size_t index) {
 
 ge::graphStatus ExecuteOpPrepare(KernelContext *context) {
   auto *op_prepare_context = reinterpret_cast<OpExecutePrepareContext *>(context);
-  auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
+  auto dual_stage_aclnn_op_fwk_data = reinterpret_cast<DualStageAclnnOpFwkData *>(
       GetInputByIndex(context, static_cast<size_t>(OpExecutePrepareInputExtendIndex::kFwkData)));
-  GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
+  GE_ASSERT_NOTNULL(dual_stage_aclnn_op_fwk_data);
 
   const auto stream = reinterpret_cast<rtStream>(
-      GetInputByIndex(context, static_cast<size_t>(InnerOpExecutePrepareInputExtendIndex::kStream)));
+      GetInputByIndex(context, static_cast<size_t>(OpExecutePrepareInputExtendIndex::kStream)));
 
   bool need_set_stream_aicore_num = false;
   bool need_set_stream_vec_core_num = false;
-  GE_ASSERT_SUCCESS(SetStreamCoreNumLimit(stream, aclnn_op_fwk_data->op_aicore_num, aclnn_op_fwk_data->op_vec_core_num,
+  auto core_num_infos = dual_stage_aclnn_op_fwk_data->core_num_infos;
+  GE_ASSERT_NOTNULL(core_num_infos);
+  GE_ASSERT_SUCCESS(SetStreamCoreNumLimit(stream, core_num_infos->op_aicore_num, core_num_infos->op_vec_core_num,
                                           need_set_stream_aicore_num, need_set_stream_vec_core_num));
 
   const auto op_execute_prepare_func =
-      reinterpret_cast<OpImplRegisterV2::OpExecPrepareFunc>(aclnn_op_fwk_data->op_execute_prepare_func);
+      reinterpret_cast<OpImplRegisterV2::OpExecPrepareFunc>(dual_stage_aclnn_op_fwk_data->op_execute_prepare_func);
   GE_ASSERT_NOTNULL(op_execute_prepare_func);
   GE_ASSERT_SUCCESS(op_execute_prepare_func(op_prepare_context));
 
-  GE_ASSERT_SUCCESS(ResetStreamCoreNumLimit(stream, aclnn_op_fwk_data->global_aicore_num, aclnn_op_fwk_data->global_vec_core_num,
+  GE_ASSERT_SUCCESS(ResetStreamCoreNumLimit(stream, core_num_infos->global_aicore_num, core_num_infos->global_vec_core_num,
                                             need_set_stream_aicore_num, need_set_stream_vec_core_num));
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus ExecuteOpLaunch(KernelContext *context) {
   auto *op_launch_context = reinterpret_cast<OpExecuteLaunchContext *>(context);
-  auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
+  auto aclnn_op_fwk_data = reinterpret_cast<DualStageAclnnOpFwkData *>(
       GetInputByIndex(context, static_cast<size_t>(OpExecuteLaunchInputIndex::kFwkData)));
   GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
   const auto op_execute_launch_func =
@@ -177,47 +190,54 @@ ge::graphStatus ExecuteOpLaunch(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus BuildAclnnOpFwkData(KernelContext *context) {
+ge::graphStatus BuildDualStageAclnnOpFwkData(KernelContext *context) {
   const auto execute_op_prepare_func =
-      context->GetInputValue<void *>(static_cast<size_t>(AclnnOpFwkDataInput::kExecutePrepareFunc));
+      context->GetInputValue<void *>(static_cast<size_t>(DualStageAclnnOpFwkDataIndex::kExecutePrepareFunc));
   GE_ASSERT_NOTNULL(execute_op_prepare_func);
   const auto execute_op_launch_func =
-      context->GetInputValue<void *>(static_cast<size_t>(AclnnOpFwkDataInput::kExecuteLaunchFunc));
+      context->GetInputValue<void *>(static_cast<size_t>(DualStageAclnnOpFwkDataIndex::kExecuteLaunchFunc));
   GE_ASSERT_NOTNULL(execute_op_launch_func);
   const auto platform_info =
-      context->GetInputValue<fe::PlatFormInfos *>(static_cast<size_t>(AclnnOpFwkDataInput::kPlatformInfo));
+      context->GetInputValue<fe::PlatFormInfos *>(static_cast<size_t>(DualStageAclnnOpFwkDataIndex::kPlatformInfo));
   GE_ASSERT_NOTNULL(platform_info);
-  const auto core_num_infos = context->GetInputValue<CoreNumInfos *>(static_cast<size_t>(AclnnOpFwkDataInput::kCoreNumInfos));
+  const auto core_num_infos = context->GetInputValue<CoreNumInfos *>(static_cast<size_t>(DualStageAclnnOpFwkDataIndex::kCoreNumInfos));
   GE_ASSERT_NOTNULL(core_num_infos);
-  const auto fwk_data = context->GetOutputPointer<AclnnOpFwkData>(0UL);
+  const auto fwk_data = context->GetOutputPointer<DualStageAclnnOpFwkData>(0UL);
   GE_ASSERT_NOTNULL(fwk_data);
   fwk_data->op_execute_prepare_func = execute_op_prepare_func;
   fwk_data->op_execute_launch_func = execute_op_launch_func;
   fwk_data->platform_info = platform_info;
-  fwk_data->op_aicore_num = core_num_infos->op_aicore_num;
-  fwk_data->op_vec_core_num = core_num_infos->op_vec_core_num;
-  fwk_data->global_aicore_num = core_num_infos->global_aicore_num;
-  fwk_data->global_vec_core_num = core_num_infos->global_vec_core_num;
+  fwk_data->core_num_infos = core_num_infos;
   return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus CreateAclnnOpFwkDataOutput(const ge::FastNode *node, KernelContext *context) {
+static ge::graphStatus CreateSingleStageAclnnOpFwkDataOutput(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   auto fwk_data_av = context->GetOutput(0UL);
   GE_ASSERT_NOTNULL(fwk_data_av);
-  auto fwk_data_ptr = new (std::nothrow) AclnnOpFwkData();
+  auto fwk_data_ptr = new (std::nothrow) SingleStageAclnnOpFwkData();
+  fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
+  return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus CreateDualStageAclnnOpFwkDataOutput(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto fwk_data_av = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(fwk_data_av);
+  auto fwk_data_ptr = new (std::nothrow) DualStageAclnnOpFwkData();
   fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
   return ge::GRAPH_SUCCESS;
 }
 
 REGISTER_KERNEL(FindOpExeFunc).RunFunc(FindOpExeFunc);
 REGISTER_KERNEL(FindOpExe2PhaseFunc).RunFunc(FindOpExe2PhaseFunc);
+REGISTER_KERNEL(BuildSingleStageAclnnOpFwkData).RunFunc(BuildSingleStageAclnnOpFwkData).OutputsCreator(CreateSingleStageAclnnOpFwkDataOutput);
 REGISTER_KERNEL(ExecuteOpFunc)
     .RunFunc(ExecuteOpFunc)
     .OutputsCreator(CreateBlockMemoryOutput)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
 REGISTER_KERNEL(ExecuteOpPrepare).RunFunc(ExecuteOpPrepare);
 REGISTER_KERNEL(ExecuteOpLaunch).RunFunc(ExecuteOpLaunch);
-REGISTER_KERNEL(BuildAclnnOpFwkData).RunFunc(BuildAclnnOpFwkData).OutputsCreator(CreateAclnnOpFwkDataOutput);
+REGISTER_KERNEL(BuildDualStageAclnnOpFwkData).RunFunc(BuildDualStageAclnnOpFwkData).OutputsCreator(CreateDualStageAclnnOpFwkDataOutput);
 }  // namespace kernel
 }  // namespace gert

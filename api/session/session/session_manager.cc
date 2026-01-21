@@ -32,7 +32,7 @@ Status SessionManager::Finalize() {
     GELOGW("Session Manager has not been initialized.");
     return SUCCESS;
   }
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::unique_lock<std::shared_mutex> lock(mutex_);
   for (auto iter = session_manager_map_.cbegin(); iter != session_manager_map_.cend(); ++iter) {
     (void)iter->second->Finalize();
   }
@@ -62,7 +62,7 @@ Status SessionManager::CreateSession(const std::map<std::string, std::string> &o
 
   SessionId next_session_id = 0;
 
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::unique_lock<std::shared_mutex> lock(mutex_);
   const auto nextSessionIdRet = GetNextSessionId(next_session_id);
   if (nextSessionIdRet != SUCCESS) {
     return nextSessionIdRet;
@@ -92,7 +92,7 @@ Status SessionManager::DestroySession(SessionId session_id) {
     GELOGW("[Destroy][Session]Session manager is not initialized, session_id:%lu.", session_id);
     return SUCCESS;
   }
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::unique_lock<std::shared_mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
   if (it == session_manager_map_.end()) {
     return GE_SESSION_NOT_EXIST;
@@ -117,7 +117,7 @@ SessionPtr SessionManager::GetSession(SessionId session_id) {
     REPORT_INNER_ERR_MSG("E19999", "GetSession fail for Session manager is not initialized, session_id:%lu.", session_id);
     return nullptr;
   }
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::shared_lock<std::shared_mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
   if (it == session_manager_map_.end()) {
     GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerSession] fail for %lu does not exist", session_id);
@@ -197,7 +197,7 @@ Status SessionManager::GetVariables(SessionId session_id, const std::vector<std:
 }
 
 size_t SessionManager::NumSessions() {
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::shared_lock<std::shared_mutex> lock(mutex_);
   return session_manager_map_.size();
 }
 }  // namespace ge

@@ -1259,17 +1259,6 @@ TEST_F(MasterModelDeployerTest, TestHeartbeatMonitorWithMulRootModel_Success) {
   unsetenv("HELPER_RES_FILE_PATH");
 }
 
-TEST_F(MasterModelDeployerTest, TestGetMonitorFilePathWithConfigInstallPathEnv) {
-  unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("HELPER_RES_FILE_PATH");
-  MasterModelDeployer deploy_model;
-  std::string file_path;
-  ASSERT_EQ(deploy_model.abnormal_status_handler_.GetMonitorFilePath(file_path), SUCCESS);
-  printf("kConfigInstallPathEnv %s\n", file_path.c_str());
-  unsetenv("RESOURCE_CONFIG_PATH");
-  unsetenv("HELPER_RES_FILE_PATH");
-}
-
 TEST_F(MasterModelDeployerTest, TestFindAbnormalDeviceOnServer) {
   DeployerProxy::GetInstance().Finalize();
   ResourceManager::GetInstance().Finalize();

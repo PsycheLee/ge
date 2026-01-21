@@ -155,7 +155,7 @@ TEST_F(AclnnNodeConverterUT, TestHgl_Twostages) {
                                                                   {"Const", 9},
                                                                   {"AllocBatchHbm", 1},
                                                                   {"AllocMemHbm", 1},
-                                                                  {"BuildAclnnOpFwkData", 1},
+                                                                  {"BuildDualStageAclnnOpFwkData", 1},
                                                                   {"BuildRefTensor", 3},
                                                                   {"CalcTensorSizeFromShape", 1},
                                                                   {"CalcTensorSizeFromStorage", 2},

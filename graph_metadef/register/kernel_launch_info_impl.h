@@ -15,6 +15,7 @@
 #include "proto/task.pb.h"
 
 namespace ge {
+constexpr uint32_t TASK_CCU_KERNEL_SQE_NUM = 4;
 class KernelLaunchInfoImpl {
  public:
   ~KernelLaunchInfoImpl() = default;

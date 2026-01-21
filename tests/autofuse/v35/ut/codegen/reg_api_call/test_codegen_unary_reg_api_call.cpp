@@ -102,6 +102,99 @@ TEST(CodegenKernel, UnaryApicallIsNan) {
   delete call;
 }
 
+TEST(CodegenKernel, UnaryApicallIsNanThrowingFor) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Isnan isnan("isnan");
+  graph.AddNode(load_op);
+  graph.AddNode(isnan);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id};
+  *load_op.y.repeats = {s0, s1, s2};
+  *load_op.y.strides = {s1*s2, s2, One};
+
+  isnan.x = load_op.y;
+  *isnan.y.axis = {z0.id, z1.id, z2.id};
+  *isnan.y.repeats = {s0, s1, s2};
+  *isnan.y.strides = {s1*s2, s2, One};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT16);
+  load->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+  load->outputs[0].attr.vectorized_strides = {ge::sym::Align(z2.size, 16), One};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+
+  auto isnan_node = graph.FindNode("isnan");
+  isnan_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  isnan_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  isnan_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  isnan_node->attr.sched.loop_axis = z0.id;
+  isnan_node->attr.tmp_buffers = {{{ge::Symbol(8192), -1}, ge::MemAttr(), 0}};
+  isnan_node->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+  isnan_node->outputs[0].attr.vectorized_strides = {ge::sym::Align(z2.size, 16), One};
+  isnan_node->outputs[0].attr.dtype = ge::DT_INT16;
+  isnan_node->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  isnan_node->outputs[0].attr.mem.tensor_id = 3;
+  isnan_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  isnan_node->outputs[0].attr.que.id = 2;
+  isnan_node->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.CollectQues(graph);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(isnan_node->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+  std::vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
+
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::UnaryBitWidthChangeApiCallV2 call("IsNan");
+  EXPECT_EQ(call.Init(isnan_node), 0);
+  call.inputs.push_back(&x1);
+
+  std::string result;
+  call.Generate(tpipe, current_axis, result);
+  std::cout << result << std::endl;
+  EXPECT_EQ(result, std::string{
+    "LocalTensor<bool> local_3_cast = local_3.template ReinterpretCast<bool>();\n"
+    "for(int outer_for_0 = 0; outer_for_0 < t->s1; outer_for_0++) {\n"
+    "IsNan(local_3_cast[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)))))], local_0[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t->s2)))))], KernelUtils::BlkAlign<float>(t->s2));\n\n"
+    "}\n"
+  });
+}
+
 TEST(CodegenKernel, UnaryApicallIsFinite) {
   ge::AscGraph graph("test_graph");
 

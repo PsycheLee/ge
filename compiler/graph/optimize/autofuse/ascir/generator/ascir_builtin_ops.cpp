@@ -30,7 +30,7 @@ REG_ASC_IR(Data)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::DataAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::DataAscIrCodegenImpl>(),
                             {{"T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64,
-                                              DT_UINT64, DT_FLOAT16, DT_FLOAT}}}});
+                                              DT_UINT64, DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(VectorFunc)
     .DynamicInput("x", "T")
@@ -76,7 +76,7 @@ REG_ASC_IR(Output)
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::OutputAscIrAttImpl>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::OutputAscIrCodegenImpl>(),
                             {{"T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64,
-                                              DT_UINT64, DT_FLOAT16, DT_FLOAT}}}});
+                                              DT_UINT64, DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(Workspace)
     .Input("x", "T")
