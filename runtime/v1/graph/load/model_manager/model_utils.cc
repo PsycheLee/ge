@@ -1164,7 +1164,7 @@ Status ModelUtils::SetDevice(const uint32_t device_id) {
 /// @return Status
 ///
 Status ModelUtils::ResetDevice(const uint32_t device_id) {
-  const rtError_t rt_ret = aclrtResetDevice(static_cast<int32_t>(device_id));
+  const aclError rt_ret = aclrtResetDevice(static_cast<int32_t>(device_id));
   if (rt_ret != ACL_SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtResetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
     GELOGE(RT_FAILED, "[Call][aclrtResetDevice] failed, device_id:%u, ret:%d", device_id, rt_ret);
