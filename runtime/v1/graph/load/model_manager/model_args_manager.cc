@@ -692,7 +692,7 @@ void ModelArgsManager::InitForUpdate() {
   }
 }
 
-Status ModelArgsManager::TaskArgsVa2PaAssociatedWithModelIO(rtStream_t const stm) const {
+Status ModelArgsManager::TaskArgsVa2PaAssociatedWithModelIO(aclrtStream const stm) const {
   auto &model_update_data = update_policies_to_model_data_[kUpdateModelIo];
   GE_ASSERT_NOTNULL(model_update_data, "Failed to exe model args va 2 pa, policy %s does not exist",
                     GetUpdatePolicyStr(kUpdateModelIo));
@@ -759,7 +759,7 @@ void ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
   return;
 }
 
-Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
+Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(aclrtStream const stm) {
   uint32_t active_mem_base_addr_size = davinci_model_->GetLogicalMemAllocation().size();
   uint32_t active_mem_base_addr_len_align32b = AlignUp(active_mem_base_addr_size * sizeof(uint64_t), kAlign32B);
   active_mem_base_addr_len_align32b = active_mem_base_addr_len_align32b + host_input_size_;
@@ -868,7 +868,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
   return ge::SUCCESS;
 }
 
- Status ModelArgsManager::UpdateForExecute(uint32_t &up, rtStream_t const stm, const uint32_t model_execute_stage) {
+ Status ModelArgsManager::UpdateForExecute(uint32_t &up, aclrtStream const stm, const uint32_t model_execute_stage) {
   GetStageTimeInfo(kStageCalcUpdatePolicyBegin);
   uint64_t active_mem_base_addr_len = davinci_model_->GetLogicalMemAllocation().size() * sizeof(uint64_t);
   uint64_t *active_mem_base_addr = GetActivateMemBaseAddrs();
