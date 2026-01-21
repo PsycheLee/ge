@@ -21,10 +21,12 @@ struct NodeDetail {
   std::string optype;
   std::vector<std::string> input_dtype{};
   std::vector<std::string> output_dtype{};
-  std::vector<Expr> input_dims{};
-  std::vector<Expr> output_dims{};
+  std::vector<Expr> repeats{}; // 合轴前
+  std::vector<Expr> input_dims{}; // 合轴后
+  std::vector<Expr> output_dims{}; // 合轴后
   Expr gm_stride{CreateExpr(0)};
   Expr ub_stride{CreateExpr(0)};
+  int32_t block_count_idx{0};  // 用于 LoadStoreStrideV2Func，表示发生非连续的轴索引
 
   std::string ToString() const {
     std::string res = name + "[" + optype + "]";

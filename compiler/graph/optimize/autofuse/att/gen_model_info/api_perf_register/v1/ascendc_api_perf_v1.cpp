@@ -81,10 +81,11 @@ ge::Status GetStorePerf(const NodeDetail &node_info, Expr &res_normal, Expr &res
   Expr res_stride;
   Expr res_continuous;
   GE_ASSERT_SUCCESS(GetPerf(
-      {kMoveUbToGm, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride},
+      {kMoveUbToGm, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride,
+       node_info.block_count_idx},
       res_continuous));
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, node_info.gm_stride},
+                             node_info.input_dims, node_info.gm_stride, node_info.block_count_idx},
                             res_stride));
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "LargeBlk", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.input_dims, node_info.gm_stride},
@@ -114,9 +115,9 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_continuous));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, node_info.gm_stride}, res_stride));
+                             node_info.input_dims, node_info.gm_stride, node_info.block_count_idx}, res_stride));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "UbStride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, CreateExpr(0)}, res_ub_stride));
+                             node_info.input_dims, CreateExpr(0), node_info.block_count_idx}, res_ub_stride));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_small_blk));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, data_size, use_case));

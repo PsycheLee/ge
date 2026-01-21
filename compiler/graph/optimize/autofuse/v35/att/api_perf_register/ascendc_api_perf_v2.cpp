@@ -65,7 +65,7 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_small_blk));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, node_info.gm_stride}, res_stride));
+                             node_info.input_dims, node_info.gm_stride, node_info.block_count_idx}, res_stride));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, blk, use_case));
   GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
   if (use_case == kCaseOne) {
@@ -94,7 +94,7 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_normal));
   GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                             node_info.input_dims, node_info.gm_stride}, res_stride));
+                             node_info.repeats, node_info.gm_stride, node_info.block_count_idx}, res_stride));
   GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
   perf.pipe_res[PipeType::AIV_MTE3] = res_normal + res_stride;
   return ge::SUCCESS;
@@ -145,6 +145,7 @@ ge::Status ExpandBlockLen(const NodeDetail &node_info, PerfOutputInfo &perf, std
 
 ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
+  Expr res_stride;
   GELOGD("Dma with nddma: %s", node_info.ToString().c_str());
   std::vector<Expr> dims{node_info.input_dims};
   // 将block_len先扩展到cache line再计算性能
@@ -153,8 +154,10 @@ ge::Status NddmaPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
                     node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(
       GetPerf({kNddma, node_info.input_dtype[0], node_info.output_dtype[0], dims, node_info.gm_stride}, res_normal));
+  GE_ASSERT_SUCCESS(GetPerf({kNddma + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.repeats, node_info.gm_stride, node_info.block_count_idx}, res_stride));
   GE_ASSERT_SUCCESS(GetBlockCount(node_info, perf.cache_line_config));
-  perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
+  perf.pipe_res[PipeType::AIV_MTE2] = res_normal + res_stride;
   return ge::SUCCESS;
 }
 

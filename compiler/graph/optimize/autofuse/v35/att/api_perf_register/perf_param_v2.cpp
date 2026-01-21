@@ -806,11 +806,21 @@ const std::string kParamV2Info = R"(
     "LoadStride": {
         "model_type": "LoadStoreStrideV2Func",
         "model_params": {
-            "int64toint64": {"k": 0.043, "u": 4096.0},
-            "float16tofloat16": {"k": 0.043, "u": 4096.0},
-            "float32tofloat32": {"k": 0.043, "u": 4096.0},
-            "uint8touint8": {"k": 0.043, "u": 4096.0},
-            "bfloat16tobfloat16": {"k": 0.043, "u": 4096.0}
+            "int64toint64": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
+            "float16tofloat16": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
+            "float32tofloat32": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
+            "uint8touint8": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0},
+            "bfloat16tobfloat16": {"k": 0.005, "u": 4096.0, "penalty_coeff": 0.0}
+        }
+    },
+    "NddmaStride": {
+        "model_type": "LoadStoreStrideV2WithPenaltyFunc",
+        "model_params": {
+            "int64toint64": {"k": 0.005, "u": 4096.0, "penalty_coeff": 4.0},
+            "float16tofloat16": {"k": 0.005, "u": 4096.0, "penalty_coeff": 4.0},
+            "float32tofloat32": {"k": 0.005, "u": 4096.0, "penalty_coeff": 4.0},
+            "uint8touint8": {"k": 0.005, "u": 4096.0, "penalty_coeff": 4.0},
+            "bfloat16tobfloat16": {"k": 0.005, "u": 4096.0, "penalty_coeff": 4.0}
         }
     },
     "Store": {
@@ -826,11 +836,11 @@ const std::string kParamV2Info = R"(
     "StoreStride": {
         "model_type": "LoadStoreStrideV2Func",
         "model_params": {
-            "int64toint64": {"k": 0.0385, "u": 4096.0},
-            "float16tofloat16": {"k": 0.0385, "u": 4096.0},
-            "float32tofloat32": {"k": 0.0385, "u": 4096.0},
-            "uint8touint8": {"k": 0.0385, "u": 4096.0},
-            "bfloat16tobfloat16": {"k": 0.0385, "u": 4096.0}
+            "int64toint64": {"k": 0.0385, "u": 4096.0, "penalty_coeff": 0.0},
+            "float16tofloat16": {"k": 0.0385, "u": 4096.0, "penalty_coeff": 0.0},
+            "float32tofloat32": {"k": 0.0385, "u": 4096.0, "penalty_coeff": 0.0},
+            "uint8touint8": {"k": 0.0385, "u": 4096.0, "penalty_coeff": 0.0},
+            "bfloat16tobfloat16": {"k": 0.0385, "u": 4096.0, "penalty_coeff": 0.0}
         }
     },
     "Nddma": {
