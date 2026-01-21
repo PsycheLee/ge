@@ -33,7 +33,7 @@ class FusionCaseGenerator {
     for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
       const auto &graph = optimize_graphs[i];
       ScheduleTask task{graph, {}, score_funcs[i]};
-      task.is_transpose_task = IsTransposeTask();
+      task.has_load_store_conversion = HasLoadStoreConversion();
       GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
                         "Failed to partition graph");
       tasks.emplace_back(std::move(task));
@@ -51,7 +51,7 @@ class FusionCaseGenerator {
     return ge::SUCCESS;
   }
 
-  virtual bool IsTransposeTask() const {
+  virtual bool HasLoadStoreConversion() const {
     return false;
   }
 };

@@ -59,6 +59,9 @@ class SplitFusionCaseGenerator : public FusionCaseGenerator {
   ascir::AxisId split_axis_id_ = -1;
   size_t split_dim_ = std::numeric_limits<size_t>::max();
   ge::AscNodePtr split_node_;
+  [[nodiscard]] bool HasLoadStoreConversion() const override {
+    return true;
+  }
 };
 }  // namespace optimize
 

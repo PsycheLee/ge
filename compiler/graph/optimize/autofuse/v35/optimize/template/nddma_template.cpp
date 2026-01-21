@@ -377,8 +377,9 @@ bool NddmaTemplate::NeedDropBasedCase(const ge::AscGraph &origin_graph, [[maybe_
 }
 
 bool IsValidNode(const ge::AscNodePtr &node) {
-  return ScheduleUtils::IsIOBuffer(node) || ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsElewise(node) ||
-         ScheduleUtils::IsBroadcast(node) || ScheduleUtils::IsLoad(node) || ScheduleUtils::IsStore(node);
+  return (ScheduleUtils::IsIOBuffer(node) || ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsElewise(node) ||
+          ScheduleUtils::IsBroadcast(node) || ScheduleUtils::IsLoad(node) || ScheduleUtils::IsStore(node)) &&
+         node->attr.type != "Split";
 }
 
 bool IsValidDataType(const ge::AscNodePtr &node) {
