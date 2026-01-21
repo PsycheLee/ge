@@ -18,7 +18,7 @@ set(CMAKE_MODULE_PATH
 
 include(CMakePrintHelpers)
 include(CMakePackageConfigHelpers)
-
+message("11111111111test time")
 message(STATUS "[Third part build] Variables for third_party packages:")
 cmake_print_variables(CMAKE_THIRD_PARTY_LIB_DIR)
 cmake_print_variables(CMAKE_BUILD_COMPONENT)
