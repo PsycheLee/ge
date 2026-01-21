@@ -22,6 +22,8 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "graph/utils/tensor_adapter.h"
+#include "acl/acl_rt.h"
+
 namespace ge {
 namespace {
 constexpr uint8_t kNeverLoaded = 0U;
@@ -135,7 +137,7 @@ void ModelExecutor::RemoveGraphNode(const GraphId graph_id) {
 /// @return Status result of function
 ///
 Status ModelExecutor::LoadGraph(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
-                                const rtStream_t stream) {
+                                const aclrtStream stream) {
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(ge_root_model);
   return ModelLoad(ge_root_model, graph_node, stream);
@@ -305,7 +307,7 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
 /// @return Status result of function
 ///
 Status ModelExecutor::RunGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
-                                         rtStream_t const stream, const std::vector<GeTensor> &inputs,
+                                         aclrtStream const stream, const std::vector<GeTensor> &inputs,
                                          std::vector<GeTensor> &outputs) {
   const auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
@@ -320,7 +322,7 @@ Status ModelExecutor::RunGraphWithStream(const GraphNodePtr &graph_node, const G
 }
 
 Status ModelExecutor::ExecuteGraphWithStream(const GraphNodePtr &graph_node, const GraphId graph_id,
-                                         rtStream_t const stream, const std::vector<gert::Tensor> &inputs,
+                                         aclrtStream const stream, const std::vector<gert::Tensor> &inputs,
                                          std::vector<gert::Tensor> &outputs) {
   auto ge_root_model = graph_node->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
@@ -363,7 +365,7 @@ Status ModelExecutor::UpdateFeatureMemoryBase(const GraphNodePtr &graph_node, co
  */
 Status ModelExecutor::MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_node,
                                                      const GeRootModelPtr &ge_root_model,
-                                                     const rtStream_t stream) const {
+                                                     const aclrtStream stream) const {
   if (!ge_root_model->IsNeedMallocFixedFeatureMem()) {
     return SUCCESS;
   }
@@ -399,7 +401,7 @@ Status ModelExecutor::MallocFixedFeatureMemoryIfNeed(const GraphNodePtr &graph_n
 }
 
 Status ModelExecutor::MallocByDiffAllocator(const uint64_t session_id,
-                                            const rtStream_t stream,
+                                            const aclrtStream stream,
                                             const FeatureMemoryPtr &fixed_feature_mem,
                                             const rtMemType_t rt_mem_type,
                                             const GeRootModelPtr &ge_root_model) {
@@ -480,7 +482,7 @@ Status ModelExecutor::FreeFixedFeatureMemoryIfNeed(const GeRootModelPtr &ge_root
 }
 
 Status ModelExecutor::ModelLoad(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
-                                const rtStream_t stream) {
+                                const aclrtStream stream) {
   uint32_t model_id = INVALID_MODEL_ID;
   GE_CHECK_NOTNULL(ge_root_model);
   const auto root_graph = ge_root_model->GetRootGraph();
@@ -844,7 +846,7 @@ Status ModelExecutor::CheckAndReleaseStream(const GeRootModelPtr &ge_root_model,
 
   uint32_t free_stream_num = 0U;
   GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-  GE_CHK_RT_RET(rtGetAvailStreamNum(RT_NORMAL_STREAM, &free_stream_num));
+  GE_CHK_RT_RET(aclrtGetStreamAvailableNum(&free_stream_num));
 
   if (required_stream_num <= free_stream_num) {
     GELOGI("Graph id[%u] no need to unload other models, required stream num[%u], free stream num[%u]",
@@ -872,7 +874,7 @@ Status ModelExecutor::CheckAndReleaseStream(const GeRootModelPtr &ge_root_model,
     it.second->SetLoadCount(it.second->GetLoadRecord());
     it.second->SetLoadRecord(kNeverLoaded);
 
-    GE_CHK_RT_RET(rtGetAvailStreamNum(RT_NORMAL_STREAM, &free_stream_num));
+    GE_CHK_RT_RET(aclrtGetStreamAvailableNum(&free_stream_num));
     if (required_stream_num <= free_stream_num) {
       GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
       return SUCCESS;

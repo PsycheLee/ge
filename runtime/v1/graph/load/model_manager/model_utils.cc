@@ -26,6 +26,7 @@
 #include "graph/utils/graph_utils.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "base/err_msg.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
