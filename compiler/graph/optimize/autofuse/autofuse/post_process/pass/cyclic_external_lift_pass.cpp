@@ -104,6 +104,24 @@ Status GetViewOpSpecialIndex(const AscGraph &graph, const std::vector<Expression
   return SUCCESS;
 }
 
+bool IsDtypeNotSupport(const AscGraph &graph, DataType &output_dtype) {
+  bool is_not_support = false;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() != kStoreType) {
+      continue;
+    }
+    std::vector<DataType> input_dtypes;
+    std::vector<DataType> expect_output_dtypes;
+    GeTensorDescPtr output_tensor_desc;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc));
+    output_dtype = output_tensor_desc->GetDataType();
+    expect_output_dtypes.push_back(output_dtype);
+    input_dtypes.push_back(output_dtype);
+    is_not_support = ge::ascir::CommonInferDtype(kBroadcastType, input_dtypes, expect_output_dtypes) != SUCCESS;
+  }
+  return is_not_support;
+}
+
 Status DelBroadcastInfo(const AscGraph &graph, const std::set<size_t> &axis_index) {
   // 删除broadcast node
   std::vector<NodePtr> del_nodes;
@@ -234,6 +252,14 @@ Status CyclicExternalLift(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_n
   // 搬运类算子轴在Broadcast轴中无法循环外提
   if (!special_index.empty() && (*special_index.begin() <= *axis_index.rbegin())) {
     GELOGI("Graph %s have some view op axis in broadcast axis.", graph.GetName().c_str());
+    return SUCCESS;
+  }
+
+  DataType output_dtype;
+  if (IsDtypeNotSupport(graph, output_dtype)) {
+    // Broadcast不支持的dtype不进行外提
+    GELOGI("Graph %s can not do cyclic external lift with dtype(%s)", graph.GetName().c_str(),
+           TypeUtils::DataTypeToSerialString(output_dtype).c_str());
     return SUCCESS;
   }
 
