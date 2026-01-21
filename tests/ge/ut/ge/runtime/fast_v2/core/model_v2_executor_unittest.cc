@@ -655,7 +655,7 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithExternalStreamAllocator) {
 
   GertRuntimeStub rts_stub;
   {
-    ASSERT_EQ(rts_stub.GetRtsRuntimeStub().GetAllRtStreams().size(), 0);
+    ASSERT_EQ(rts_stub.GetAclRuntimeStub().GetAllRtStreams().size(), 0);
     // load model v2 executor
     auto model_data = ModelDataFaker().GeRootModel(ge_root_model).BuildUnknownShape();
     ge::graphStatus error_code;
@@ -669,7 +669,7 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithExternalStreamAllocator) {
 
     ASSERT_EQ(executor->GetModelDesc().GetReusableStreamNum(), 2);
     ASSERT_EQ(executor->GetModelDesc().GetReusableEventNum(), 2 + 1);     // origin 2 event, last sync 1 event
-    ASSERT_EQ(rts_stub.GetRtsRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream
+    ASSERT_EQ(rts_stub.GetAclRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream
 
     rtStream_t stream = 0;
     // execute
@@ -683,7 +683,7 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithExternalStreamAllocator) {
 
     executor->Execute(arg, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(), outputs.size());
     // no more stream acquired during executing with same stream allocator
-    ASSERT_EQ(rts_stub.GetRtsRuntimeStub().GetAllRtStreams().size(), 1);
+    ASSERT_EQ(rts_stub.GetAclRuntimeStub().GetAllRtStreams().size(), 1);
   }
 }
 
@@ -719,7 +719,7 @@ TEST_F(ExecutorUnitTest, LoadExecutorFromModelDataWithOnlyExternalStreamAllocato
 
     ASSERT_EQ(executor->GetModelDesc().GetReusableStreamNum(), 2);
     ASSERT_EQ(executor->GetModelDesc().GetReusableEventNum(), 2 + 1);     // origin 2 event, last sync 1 event
-    ASSERT_EQ(rts_stub.GetRtsRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream
+    ASSERT_EQ(rts_stub.GetAclRuntimeStub().GetAllRtStreams().size(), 1);  // require 1 sub stream
 
     rtStream_t stream = 0;
     // execute
