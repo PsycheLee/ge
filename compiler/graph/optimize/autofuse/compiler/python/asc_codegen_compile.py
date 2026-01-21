@@ -374,6 +374,8 @@ def static_shape_cv_common_compile(kernel_name, temp_dir, graph_name):
     lib = ctypes.CDLL(host_so)
     CommonUtility.print_compile_log("", f"static shape cv compile", AscendCLogLevel.LOG_INFO)
     ascendc_clean(temp_dir)
+    vec_block_dim = -1
+    wss = -1
     if hasattr(lib, 'GenTilingDataValueBlockDimAndWss'):
         # 创建变量接收返回值
         workspace_size = ctypes.c_uint32()
@@ -387,9 +389,6 @@ def static_shape_cv_common_compile(kernel_name, temp_dir, graph_name):
         if ret != -1:
             vec_block_dim = block_dim.value
             wss = workspace_size.value
-        else:
-            vec_block_dim = -1
-            wss = -1
     return vec_block_dim, wss
 
 
