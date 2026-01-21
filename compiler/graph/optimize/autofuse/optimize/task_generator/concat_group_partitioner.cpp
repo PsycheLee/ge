@@ -344,22 +344,17 @@ ge::Status ConcatGroupPartitioner::FindFirstMultiOutputAnchors(const ge::InDataA
                                                                ge::InDataAnchorPtr &to_split) const {
   std::vector<const ge::Node *> root_nodes;
   std::vector<ge::InDataAnchorPtr> in_anchors{in_anchor};
-  const auto &concat_dim_size = concat_node_->inputs[in_anchor->GetIdx()].attr.repeats[concat_dim_];
   while (!in_anchors.empty()) {
     const auto cur_in_anchor = in_anchors.back();
     in_anchors.pop_back();
     auto out_anchor = cur_in_anchor->GetPeerOutAnchor();
-    if (out_anchor == nullptr || out_anchor->GetOwnerNode() == nullptr) {
+    if (out_anchor == nullptr) {
       continue;
     }
-    std::set<ge::NodePtr> out_nodes;
-    for (const auto &out_node : out_anchor->GetOwnerNode()->GetOutDataNodes()) {
-      out_nodes.emplace(out_node);
-    }
-    if (out_nodes.size() > 1UL) {
+    if (out_anchor->GetPeerAnchorsSize() > 1UL) {
       bool need_split = false;
-      GE_ASSERT_SUCCESS(CheckIsAncestorOfConcat(out_anchor, end_index, concat_dim_size, need_split));
-      GELOGD("%s has multi-ref output, end_index = %d, need_split = %d", out_anchor->GetOwnerNode()->GetNamePtr(),
+      GE_ASSERT_SUCCESS(CheckIsAncestorOfConcat(out_anchor, end_index, need_split));
+      GELOGD("%s has multi-ref output, end_index = %zu, need_split = %d", out_anchor->GetOwnerNode()->GetNamePtr(),
              end_index, need_split);
       if (need_split) {
         to_split = cur_in_anchor;
@@ -378,7 +373,6 @@ ge::Status ConcatGroupPartitioner::FindFirstMultiOutputAnchors(const ge::InDataA
 }
 
 ge::Status ConcatGroupPartitioner::CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index,
-                                                           const ge::Expression &concat_dim_size,
                                                            bool &need_split) const {
   std::vector<const ge::Node *> nodes;
   std::set<const ge::Node *> visited;
@@ -398,9 +392,7 @@ ge::Status ConcatGroupPartitioner::CheckIsAncestorOfConcat(const ge::OutDataAnch
     nodes.pop_back();
     for (const auto &[out_node, in_anchor] : cur_node->GetOutDataNodesAndAnchors()) {
       if (out_node == concat_node_) {
-        const auto &size = concat_node_->inputs[in_anchor->GetIdx()].attr.repeats[concat_dim_];
-        if ((in_anchor->GetIdx() >= start_index) &&
-            ((!single_group_mode_) || ge::SymbolicUtils::StaticCheckEq(size, concat_dim_size) != ge::TriBool::kTrue)) {
+        if (in_anchor->GetIdx() >= start_index) {
           need_split = true;
           return ge::SUCCESS;
         }
@@ -531,15 +523,5 @@ uint32_t ConcatGroupPartitioner::MaxInputNumPerGroup() const {
   const auto min_group_size = concat_by_transpose_ ? 32U : 16U;
   const uint32_t max_input_num = (concat_dim_sizes_.size() >= kLargeInputNum) ? kMaxInputNum : min_group_size;
   return max_input_num;
-}
-
-Status ConcatGroupPartitioner::RecomputeDiffAxes() {
-  single_group_mode_ = true;
-  const auto num_inputs = concat_node_->inputs.Size();
-  for (uint32_t i = 0U; i < num_inputs; ++i) {
-    groups_.emplace_back(ConcatGroup{i, i + 1, kGroupTypeDefault, 0});
-  }
-  GE_ASSERT_SUCCESS(RecomputeNodesCrossGroups(groups_, has_recompute_));
-  return ge::SUCCESS;
 }
 }  // namespace optimize
