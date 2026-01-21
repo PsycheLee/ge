@@ -50,8 +50,6 @@ namespace acl {
     int32_t UpdateOpSystemRunCfg(void *cfgAddr, uint32_t cfgLen);
 
     aclError HandleDefaultDeviceAndStackSize(const char_t *const configPath);
-    void HandleReleaseSourceByStream(aclrtStream stream, aclrtStreamState state, void *args);
-    void HandleReleaseSourceByDevice(int32_t deviceId, aclrtDeviceState state, void *args);
 }
 
 #endif // ACL_COMMON_INNER_API_H_

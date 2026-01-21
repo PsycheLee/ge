@@ -28,16 +28,17 @@
 #include "framework/common/ge_types.h"
 #include "framework/runtime/model_v2_executor.h"
 #include "framework/runtime/gert_api.h"
+#include "framework/runtime/subscriber/global_profiler.h"
+#include "utils/math_utils.h"
+#include "utils/string_utils.h"
+#include "model_config.h"
+#include "acl_resource_manager.h"
 #include "graph/ge_local_context.h"
 #include "graph/ge_context.h"
 #include "graph/def_types.h"
 #include "types/acl_model_tensor_desc_internal.h"
 #include "types/acl_model_data_buffer_internal.h"
 #include "acl_model_impl.h"
-#include "acl_resource_manager.h"
-#include "utils/math_utils.h"
-#include "utils/string_utils.h"
-#include "model_config.h"
 
 namespace {
 constexpr size_t MIN_OUTPUT_SHAPE_INFO_SIZE = 2U;
