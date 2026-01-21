@@ -14,7 +14,6 @@
 #include "runtime/rt.h"
 #include "single_op/single_op_model.h"
 #include "framework/runtime/device_memory_recorder.h"
-#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -147,11 +146,11 @@ DynamicSingleOp *StreamResource::GetDynamicOperator(const uint64_t key) {
   return it->second.get();
 }
 
-rtStream_t StreamResource::GetStream() const {
+aclrtStream StreamResource::GetStream() const {
   return stream_;
 }
 
-void StreamResource::SetStream(const rtStream_t stream) {
+void StreamResource::SetStream(const aclrtStream stream) {
   stream_ = stream;
 }
 
