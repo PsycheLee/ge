@@ -2019,6 +2019,7 @@ add_executable(ut_jit_execution
         ${JIT_EXECUTION_TEST_FILES}
         ${JIT_EXECUTION_UTIL_SRC_FILES}
         "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
+        "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
         )
 
 target_compile_options(ut_jit_execution PRIVATE ${AIR_COMMON_COMPILE_OPTION}

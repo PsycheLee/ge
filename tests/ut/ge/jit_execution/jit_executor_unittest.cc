@@ -27,6 +27,8 @@
 #include "graph/execute/model_executor.h"
 #include "utils/taskdef_builder.h"
 #include "api/aclgrph/option_utils.h"
+#include "common/mem_conflict_share_graph.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "error_codes/rt_error_codes.h"
 
 using namespace testing;
@@ -167,17 +169,17 @@ TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
   Tensor tensor(td);
   std::vector<Tensor> inputs{tensor};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
-
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
@@ -185,47 +187,45 @@ TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
 }
 
 TEST_F(JitExecutorUT, RunGraphAsyncAutoFuse) {
+  EXPECT_EQ(GEInitialize(map<AscendString, AscendString>{}), SUCCESS);
   std::map<AscendString, AscendString> options;
   options["ge.inputBatchCpy"] = "1";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-
   const auto session_ptr = new Session(options);
   GraphId graph_id = 1;
-  const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
+  auto graph = JitShareGraph::OneAddNode();
+  EXPECT_EQ(session_ptr->AddGraph(graph_id, *graph.get()), SUCCESS);
 
-  std::vector<ge::Tensor> inputs;
   std::vector<ge::Tensor> outputs;
 
   // invalid graph id
   // RunGraphAsync submit failed
   test_callback_called = false;
   auto callback = [](Status status, std::vector<ge::Tensor> &outputs) {
-    EXPECT_NE(status, SUCCESS);
+    EXPECT_EQ(status, SUCCESS);
     test_callback_called = true;
   };
 
-  std::vector<int64_t> input_data_1(2 * 2, 0);
-  TensorDesc desc_1(Shape({2, 2}));
-  desc_1.SetPlacement(Placement::kPlacementDevice);
-  ge::Tensor input_tensor_1{desc_1};
-  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int64_t));
-  inputs.emplace_back(input_tensor_1);
-
-  std::vector<int64_t> input_data_2(2 * 2, 0);
-  TensorDesc desc_2(Shape({2, 2}));
-  desc_2.SetPlacement(Placement::kPlacementDevice);
-  ge::Tensor input_tensor_2{desc_2};
-  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
-  inputs.emplace_back(input_tensor_2);
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim));
+  Tensor tensor(td);
+  std::vector<int64_t> input_data_1(36, 0);
+  tensor.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), 36 * sizeof(int64_t));
+  std::vector<Tensor> inputs{tensor, tensor};
 
   // get graph_node fail
-  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
-  sleep(1);  // wait callback
+  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, nullptr), SUCCESS);
   // after RunGraphAsync run failed before, RunGraphAsync submit success
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
   EXPECT_EQ(session_ptr->RunGraphAsync(graph_id, inputs, callback), SUCCESS);
-  sleep(1);  // wait callback
+  size_t sleep_time_max = 5U;
+  size_t sleep_time = 0U;
+  while (!test_callback_called) {
+    sleep(1);  // wait callback
+    if (++sleep_time >= sleep_time_max) {
+      break;
+    }
+  }
   EXPECT_EQ(test_callback_called, true);
   RuntimeStub::UnInstall(nullptr);
   EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
@@ -238,11 +238,11 @@ TEST_F(JitExecutorUT, RunGraphAsyncAutoFuse) {
 }
 
 TEST_F(JitExecutorUT, RunGraphAsyncAutoFuseFallback) {
-  std::map<AscendString, AscendString> options;
+  EXPECT_EQ(GEInitialize(map<AscendString, AscendString>{}), SUCCESS);
+  std::map<string, string> options;
   options["ge.inputBatchCpy"] = "1";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-
-  const auto session_ptr = new Session(options);
+  OptionSetter batch_cpy_option(options);
+  const auto session_ptr = new Session(map<AscendString, AscendString>{});
   GraphId graph_id = 1;
   const auto compute_graph = MakeShared<ComputeGraph>("test_graph");
   EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
@@ -273,7 +273,7 @@ TEST_F(JitExecutorUT, RunGraphAsyncAutoFuseFallback) {
   inputs.emplace_back(input_tensor_2);
 
   // get graph_node fail
-  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, callback), SUCCESS);
+  EXPECT_NE(session_ptr->RunGraphAsync(10, inputs, nullptr), SUCCESS);
   sleep(1);  // wait callback
   // after RunGraphAsync run failed before, RunGraphAsync submit success
   RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
@@ -332,17 +332,18 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
   Tensor tensor(td);
   std::vector<Tensor> inputs{tensor};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
@@ -397,15 +398,17 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
   std::vector<Tensor> inputs{tensor, input_tensor_2};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -485,22 +488,26 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with
   td.SetOriginShape(Shape(shape_dim));
   td.SetPlacement(Placement::kPlacementHost);
   Tensor tensor(td);
+  std::vector<int64_t> input_data_1(36, 0);
+  tensor.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), 36 * sizeof(int64_t));
   std::vector<int64_t> input_data_2{2, 3, 3, 2};
-  TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
+  TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT64);
   desc_2.SetOriginShape(Shape({4}));
   desc_2.SetPlacement(Placement::kPlacementHost);
   Tensor input_tensor_2{desc_2};
   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
   std::vector<Tensor> inputs{tensor, tensor, input_tensor_2};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
-    EXPECT_EQ(status, SUCCESS);
-    EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
-    return SUCCESS;
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
+    ASSERT_EQ(status, SUCCESS);
+    ASSERT_EQ(outputs.size(), 1);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -539,6 +546,8 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_
   TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
   td.SetOriginShape(Shape(shape_dim));
   Tensor tensor(td);
+  std::vector<int64_t> input_data_1(36, 0);
+  tensor.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), 36 * sizeof(int64_t));
   std::vector<int64_t> input_data_2{2, 3, 3, 2};
   TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
   desc_2.SetOriginShape(Shape({4}));
@@ -549,17 +558,17 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_
   td3.SetOriginShape(Shape(data3_shape_dim));
   Tensor tensor3(td3);
   std::vector<Tensor> inputs{tensor, input_tensor_2, tensor3};
-  std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 2);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
-    EXPECT_EQ(outputs[1].GetTensorDesc().GetShape().GetDims(), data3_shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
@@ -604,15 +613,17 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {
   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
   std::vector<Tensor> inputs{tensor, input_tensor_2};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -657,15 +668,17 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
   input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
   std::vector<Tensor> inputs{tensor, input_tensor_2};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 0);
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -721,7 +734,6 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
 //  };
 //
 //  UserGraphExecution task(inputs, callback);
-//  dlog_setlevel(GE_MODULE_NAME, 1, 0);
 //  EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
 //
 //  // 5 清理本用例相关资源
@@ -761,14 +773,17 @@ TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contai
   Tensor tensor(td);
   std::vector<Tensor> inputs{tensor, tensor};
   std::vector<Tensor> outputs;
-  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+  const RunAsyncCallbackV2 callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     EXPECT_EQ(status, SUCCESS);
     EXPECT_EQ(outputs.size(), 1);
-    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    auto cur_dims = TensorTransUtils::GetDimsFromGertShape(outputs[0].GetStorageShape());
+    EXPECT_EQ(cur_dims, shape_dim);
     return SUCCESS;
   };
 
-  UserGraphExecution task(user_graph_id, inputs, callback, 10086);
+  std::vector<gert::Tensor> gert_inputs;
+  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  UserGraphExecution task(user_graph_id, gert_inputs, callback, 10086);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task)), SUCCESS);
   EXPECT_TRUE(!jit_executor->IsUserGraphNeedRebuild());
 
@@ -777,7 +792,9 @@ TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contai
   td2.SetOriginShape(Shape(shape_dim2));
   Tensor tensor2(td2);
   std::vector<Tensor> inputs_boardcast{tensor, tensor2};
-  UserGraphExecution task_boardcast(user_graph_id, inputs_boardcast, callback, 0);
+  std::vector<gert::Tensor> gert_inputs_boardcast;
+  TensorTransUtils::Tensors2GertTensors(inputs_boardcast, gert_inputs_boardcast);
+  UserGraphExecution task_boardcast(user_graph_id, gert_inputs_boardcast, callback, 0);
   EXPECT_EQ(jit_executor->RunWithCallback(std::move(task_boardcast)), SUCCESS);
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);

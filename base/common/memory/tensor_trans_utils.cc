@@ -48,8 +48,7 @@ std::string GeTensorDescToString(const GeTensorDesc &tensor_desc) {
 }
 template <class T>
 class TensorWrapper {
-  static_assert(std::is_same_v<T, ge::Tensor> || std::is_same_v<T, ge::GeTensor>,
-                "T must be either ge::Tensor or ge::GeTensor");
+  static_assert(std::is_same_v<T, ge::GeTensor>, "T must be ge::GeTensor");
 public:
   explicit TensorWrapper(std::shared_ptr<T> tensor) : tensor_(std::move(tensor)) {}
 
@@ -207,28 +206,35 @@ std::vector<int64_t> TensorTransUtils::GetDimsFromGertShape(const gert::Shape &g
   return dims;
 }
 
-Status TensorTransUtils::TransHostTensorsToDeviceGertTensors(Allocator *allocator, const std::vector<Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
-                                                             std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy) {
+Status TensorTransUtils::TransHostGertTensorsToDevice(Allocator *allocator,
+    const std::vector<gert::Tensor> &src_tensors, std::vector<gert::Tensor> &dst_tensors,
+    std::vector<MemBlock *> &inputs_memblocks, bool enable_input_batch_cpy) {
   MemcpyBatchParam memcpy_batch_param;
   int32_t device_id = -1;
   (void)rtGetDevice(&device_id);
   memcpy_batch_param.device_id = device_id;
   size_t attr_idx = 0;
+  GE_ASSERT_TRUE(dst_tensors.empty(), "dst_tensors is not empty");
+  dst_tensors.resize(src_tensors.size());
   for (size_t i = 0U; i < src_tensors.size(); ++i) {
     size_t aligned_size = 0U;
-    GE_ASSERT_SUCCESS(TensorTransUtils::FillRtTensorDesc(src_tensors[i], dst_tensors[i]));
+    dst_tensors[i].MutableFormat() = src_tensors[i].GetFormat();
+    dst_tensors[i].MutableOriginShape() = src_tensors[i].GetOriginShape();
+    dst_tensors[i].MutableStorageShape() = src_tensors[i].GetStorageShape();
+    dst_tensors[i].SetDataType(src_tensors[i].GetDataType());
+    dst_tensors[i].SetPlacement(gert::TensorPlacement::kOnDeviceHbm);
     GE_ASSERT_SUCCESS(TensorTransUtils::AllocDeviceMemory(
         allocator, src_tensors[i].GetSize(), dst_tensors[i], inputs_memblocks[i], aligned_size));
 
     const size_t src_size = src_tensors[i].GetSize();
-    const void *host_addr = reinterpret_cast<const void *>(src_tensors[i].GetData());
+    const void *host_addr = src_tensors[i].GetAddr();
     if (src_size <= 0U) {
       continue;
     }
 
     if (enable_input_batch_cpy) {
       // rts 底层需要 void*, 不会修改，所以 const_cast 是安全的
-      MemcpyParam memcpy_param {dst_tensors[i].GetAddr(),aligned_size, const_cast<void *>(host_addr), src_size, attr_idx++}; // NOLINT(*)
+      MemcpyParam memcpy_param {dst_tensors[i].GetAddr(), aligned_size, const_cast<void *>(host_addr), src_size, attr_idx++}; // NOLINT(*)
       AddMemcpyBatchParam(memcpy_param, memcpy_batch_param);
     } else {
       GE_ASSERT_RT_OK(rtMemcpy(dst_tensors[i].GetAddr(), aligned_size, host_addr, src_size,
@@ -378,6 +384,7 @@ Status TensorTransUtils::GertTensor2GeTensor(const gert::Tensor &gert_tensor, Ge
 Status TensorTransUtils::GertTensors2GeTensors(const std::vector<gert::Tensor> &gert_tensors,
   std::vector<GeTensor> &ge_tensors) {
   GE_ASSERT_TRUE(ge_tensors.empty());
+  ge_tensors.reserve(gert_tensors.size());
   for (const auto &gert_tensor : gert_tensors) {
     GeTensor ge_tensor;
     GE_ASSERT_SUCCESS(GertTensor2GeTensor(gert_tensor, ge_tensor));
@@ -493,23 +500,58 @@ Status TensorTransUtils::AsTensorsView(const std::vector<Tensor> &ge_tensors,
   return SUCCESS;
 }
 
-Status TensorTransUtils::TransGertTensorToHost(const gert::Tensor &device_tensor, gert::Tensor &host_tensor) {
-  GeTensor ge_tensor;
-  const auto aligned_ptr = MakeShared<AlignedPtr>(device_tensor.GetSize(), kValAlignment);
-  GE_CHECK_NOTNULL(aligned_ptr);
-  auto data_buf = aligned_ptr->MutableGet();
-  GE_CHECK_NOTNULL(data_buf);
-  GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(device_tensor.GetSize()), device_tensor.GetAddr(),
-                         static_cast<uint64_t>(device_tensor.GetSize()), RT_MEMCPY_DEVICE_TO_HOST));
-  ge_tensor.SetData(aligned_ptr, device_tensor.GetSize());
-  GE_ASSERT_SUCCESS(GeTensor2GertTensor(ge_tensor, host_tensor));
-
+Status TensorTransUtils::TransGertTensorToHost(const gert::Tensor &src_tensor, gert::Tensor &dst_tensor) {
   // shape, format, data type
-  host_tensor.MutableFormat() = device_tensor.GetFormat();
-  host_tensor.SetDataType(device_tensor.GetDataType());
-  host_tensor.MutableOriginShape() = device_tensor.GetOriginShape();
-  host_tensor.MutableStorageShape() = device_tensor.GetStorageShape();
-  host_tensor.MutableTensorData().SetPlacement(gert::TensorPlacement::kOnHost);
+  dst_tensor.MutableFormat() = src_tensor.GetFormat();
+  dst_tensor.SetDataType(src_tensor.GetDataType());
+  dst_tensor.MutableOriginShape() = src_tensor.GetOriginShape();
+  dst_tensor.MutableStorageShape() = src_tensor.GetStorageShape();
+  dst_tensor.MutableTensorData().SetPlacement(gert::TensorPlacement::kOnHost);
+
+  const auto shape = ContructGeShapeFromRtShape(src_tensor.GetShape().GetStorageShape());
+  int64_t output_size = -1;
+  if (src_tensor.GetDataType() == DT_STRING) {
+    output_size = static_cast<int64_t>(src_tensor.GetSize());
+  } else {
+    GE_ASSERT_SUCCESS((TensorUtils::CalcTensorMemSize(shape, src_tensor.GetFormat().GetStorageFormat(),
+      src_tensor.GetDataType(), output_size)));
+  }
+  GE_CHECK_GE(output_size, 0L);
+  if (output_size > 0L) {
+    auto aligned_ptr = MakeShared<AlignedPtr>(output_size, kValAlignment);
+    GE_CHECK_NOTNULL(aligned_ptr);
+    auto data_buf = aligned_ptr->MutableGet();
+    GE_CHECK_NOTNULL(data_buf);
+    GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(output_size), src_tensor.GetAddr(),
+                           static_cast<uint64_t>(output_size), RT_MEMCPY_DEVICE_TO_HOST));
+
+    // 创建 GeTensor 来持有数据，并使用 TensorWrapper 管理生命周期
+    auto ge_tensor = ge::MakeShared<GeTensor>();
+    GE_ASSERT_NOTNULL(ge_tensor);
+    ge_tensor->SetData(aligned_ptr, static_cast<size_t>(output_size));
+
+    auto tensor_wrapper = new (std::nothrow) TensorWrapper<GeTensor>(ge_tensor);
+    GE_ASSERT_NOTNULL(tensor_wrapper);
+    GE_DISMISSABLE_GUARD(free_if_failed, [tensor_wrapper]() { delete tensor_wrapper; });
+    GE_ASSERT_GRAPH_SUCCESS(dst_tensor.MutableTensorData().SetAddr(reinterpret_cast<void *>(tensor_wrapper),
+      &TensorWrapper<GeTensor>::Manager));
+    dst_tensor.MutableTensorData().SetSize(static_cast<size_t>(output_size));
+    GE_DISMISS_GUARD(free_if_failed);
+  } else {
+    dst_tensor.MutableTensorData().SetAddr(nullptr, nullptr);
+    dst_tensor.MutableTensorData().SetSize(0);
+  }
+  return SUCCESS;
+}
+
+Status TensorTransUtils::TransGertTensorsToHost(const std::vector<gert::Tensor> &device_tensors,
+    std::vector<gert::Tensor> &host_tensors) {
+  host_tensors.reserve(device_tensors.size());
+  for (const auto &src : device_tensors) {
+    gert::Tensor dst;
+    GE_ASSERT_SUCCESS(TransGertTensorToHost(src, dst));
+    host_tensors.emplace_back(std::move(dst));
+  }
   return SUCCESS;
 }
 

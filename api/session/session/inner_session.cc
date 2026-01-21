@@ -659,15 +659,15 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
   return ret;
 }
 
-Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs,
-                                   RunAsyncCallback callback) {
+Status InnerSession::RunGraphAsync(uint32_t graph_id, std::vector<gert::Tensor> &&inputs,
+                                   const RunAsyncCallbackV2 &callback) {
   GELOGI("[InnerSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
   GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
 
   GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
-  Status ret = user_hybrid_graph_manager_->RunGraphAsync(graph_id, inputs, session_id_, callback);
+  Status ret = user_hybrid_graph_manager_->RunGraphAsync(graph_id, std::move(inputs), session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",

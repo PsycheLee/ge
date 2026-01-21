@@ -785,7 +785,8 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
       "The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
       " graph_id: %u", graph_id);
 
-  ret = inner_session->RunGraphAsync(graph_id, inputs, callback);
+  auto inputs_share = TensorTransUtils::ShareFromGertTenosrs(inputs);
+  ret = inner_session->RunGraphAsync(graph_id, std::move(inputs_share), callback);
   const auto set_result = inner_session->SetRunGraphMode(graph_id, RunGraphMode::kRunGraphAsync);
   GE_CHK_BOOL_RET_STATUS(set_result == SUCCESS, set_result, "Run graph async failed,"
     " set run graph mode failed, session_id:%lu, graph_id:%u.", GetSessionId(), graph_id);
