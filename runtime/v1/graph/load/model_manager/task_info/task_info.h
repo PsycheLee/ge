@@ -498,7 +498,7 @@ class TaskInfo {
  protected:
   TaskInfo(const TaskInfo &) = default;
   TaskInfo &operator=(const TaskInfo &) & = default;
-  Status SetStream(const uint32_t stream_id, const std::vector<rtStream_t> &stream_list);
+  Status SetStream(const uint32_t stream_id, const std::vector<aclrtStream> &stream_list);
   static void SetTaskTag(const char_t *const op_name);
 
   void *stream_{nullptr};
