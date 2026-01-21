@@ -126,7 +126,7 @@ UINT32 OpTilingStubNew(gert::TilingContext *kernel_context) {
   auto ci = kernel_context->GetCompileInfo();
   EXPECT_EQ(reinterpret_cast<const StubCompileInfo *>(ci)->stub_, 1);
 
-  EXPECT_EQ(kernel_context->GetAttrs()->GetAttrNum(), 4);
+  EXPECT_EQ(kernel_context->GetAttrs()->GetAttrNum(), 5);
   std::vector<int64_t> expect_attr = {1, 2, 3, 4};
   for (size_t i = 0UL; i < 4UL; ++i) {
     EXPECT_EQ(reinterpret_cast<const int64_t *>(
@@ -134,6 +134,13 @@ UINT32 OpTilingStubNew(gert::TilingContext *kernel_context) {
               expect_attr[i]);
   }
   EXPECT_EQ(*kernel_context->GetAttrs()->GetAttrPointer<int8_t>(1), 99);
+
+  std::vector<int64_t> expect_attr3 = {2147483647, 2147483648, 9223372036854775807};
+  for (size_t i = 0UL; i < 2UL; ++i) {
+    EXPECT_EQ(reinterpret_cast<const int64_t *>(
+                  kernel_context->GetAttrs()->GetAttrPointer<gert::ContinuousVector>(3)->GetData())[i],
+              expect_attr3[i]);
+  }
   kernel_context->SetBlockDim(2);
   kernel_context->SetAicpuBlockDim(4);
   kernel_context->SetNeedAtomic(true);
@@ -1100,6 +1107,7 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok) {
 { "name": "attr_0","dtype": "list_int64","value": [1,2, 3, 4]},
 { "name": "attr_1","dtype": "int","value": 99},
 { "name": "attr_2","dtype": "list_int32","value": [1, 2, 3, 4]},
+{ "name": "attr_3","dtype": "list_int","value": [2147483647, 2147483648, 9223372036854775807]},
 { "name": "op_para_size", "dtype": "int", "value": 50}])"_json;
   std::string attrs_str = attrs.dump();
   const char *op_type = "TestReluV2";
