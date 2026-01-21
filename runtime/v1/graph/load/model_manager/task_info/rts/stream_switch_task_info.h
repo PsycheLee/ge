@@ -43,7 +43,7 @@ class StreamSwitchTaskInfo : public TaskInfo {
   void *input_ptr_{nullptr};
   aclrtCondition cond_{ACL_RT_EQUAL};
   void *value_ptr_{nullptr};
-  rtStream_t true_stream_{nullptr};
+  aclrtStream true_stream_{nullptr};
   uint32_t true_stream_id_{0U};
   aclrtCompareDataType data_type_{ACL_RT_SWITCH_INT32};
   uint32_t op_index_{0U};
