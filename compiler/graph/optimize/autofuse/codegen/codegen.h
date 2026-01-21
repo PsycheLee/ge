@@ -53,8 +53,7 @@ class Codegen {
   std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                  const std::map<std::string, std::string> &shape_info) const;
 
-  std::string GeneratorPgo(const ::ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir,
-                           const std::string &vector_core_num, const std::string &ub_size, const std::string &device_id) const;
+  std::string GeneratorPgo(const ::ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir) const;
 
  private:
   TilingLib tiling_lib_;

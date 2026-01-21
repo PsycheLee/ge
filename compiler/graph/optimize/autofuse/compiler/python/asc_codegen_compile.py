@@ -525,22 +525,53 @@ def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
     graph_name = gen_valid_name(schedule_results.get_name())
     graph_name = camel_to_snake(graph_name)
 
+    kernel_file_path = None
+    json_file_path = None
+    target_lib_path = None
+
     try:
         kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
             input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
             impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
             enable_parallel_compile=enable_parallel_compile)
+        kernel_file_path = os.path.join(pgo_dir, os.path.basename(kernel_file))
+        json_file_path = os.path.join(pgo_dir, os.path.basename(json_file))
+        shutil.copy(kernel_file, kernel_file_path)
+        shutil.copy(json_file, json_file_path)
     except Exception as e:
         msg = f"pgo kernel compile for {kernel_name} failed: {str(e)}. skip pgo tune."
         CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_ERROR)
-        return False
+        return False, []
     get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
     ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, False)
     source_lib_path = os.path.join(host_build_dir, f"lib{kernel_name}.so")
     target_lib_path = os.path.join(pgo_dir, f"lib{graph_name}.so")
     shutil.copy(source_lib_path, target_lib_path)
-    return True
+    return True, [kernel_file_path, json_file_path, target_lib_path]
+
+
+def pgo_cleanup_kernel_and_json(pgo_temp_files, config_path=None):
+    """清理PGO流程中生成的其他中间文件"""
+    if config_path is not None:
+        if os.path.exists(config_path):
+            os.remove(config_path)
+
+    from autofuse.compile_adapter import get_debug_flag
+    compile_debug = get_debug_flag()
+    if compile_debug:
+        return
+    if not pgo_temp_files:
+        return
+    for item in pgo_temp_files:
+        if not item:
+            continue
+        try:
+            if os.path.exists(item):
+                os.remove(item)
+                logger.info("[PGO] cleanup file: %s", item)
+        except Exception as e:
+            logger.warn("[PGO] cleanup file failed: %s, err: %s", item, str(e))
 
 
 def check_dir_permissions(path):
@@ -588,46 +619,60 @@ def replace_kernel(kernel_build_dir, graph_name):
 def generate_pgo_code(params, code_gen, pgo_dir, host_build_dir):
     """生成PGO代码"""
     schedule_results = params['schedule_results']
-    device_id = params['device_id']
-    device_id = "0" if device_id is None or not device_id.isdigit() else device_id
     graph_name = gen_valid_name(schedule_results.get_name())
     graph_name = camel_to_snake(graph_name)
-    soc_vector_core_cnt = int(get_soc_spec('vector_core_cnt'))
-    param_vector_core_num = soc_vector_core_cnt if params['vector_core_num'] is None else int(params['vector_core_num'])
-    vector_core_num = str(min(param_vector_core_num, soc_vector_core_cnt))
-    msg = f"[PGO] device_id:{device_id}, graph_name:{graph_name}, vector_core_num:{vector_core_num}"
-    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
-    pgo_src = code_gen.pgo_code_generator(schedule_results, pgo_dir, vector_core_num, str(get_soc_spec('ub_size')), device_id)
+    pgo_src = code_gen.pgo_code_generator(schedule_results, pgo_dir)
     generate_file(host_build_dir, graph_name + "_pgo.cpp", pgo_src)
 
 
-def build_pgo_compile_command(source_file, output_file):
+def pgo_get_mspti_config():
+    """获取PGO依赖的mspti相关配置"""
+    mspti_dir = os.path.join(ASCEND_PATH, "tools", "mspti")
+    mspti_lib64_dir = os.path.join(mspti_dir, "lib64")
+    mspti_so = os.path.join(mspti_lib64_dir, "libmspti.so")
+    libprof_common_so = os.path.join(mspti_lib64_dir, "libprof_common.so")
+
+    if not os.path.exists(mspti_so):
+        return None
+
+    has_prof_common = os.path.exists(libprof_common_so)
+    preload_so_paths = [libprof_common_so, mspti_so] if has_prof_common else [mspti_so]
+
+    link_flags = [f"-L{mspti_lib64_dir}", "-lmspti"]
+    if has_prof_common:
+        link_flags.append("-lprof_common")
+
+    return mspti_dir, preload_so_paths, link_flags
+
+
+def build_pgo_compile_command(source_file, output_file, mspti_dir, mspti_link_flags):
     """构建PGO编译命令"""
-    mspti_dir = f"{ASCEND_PATH}/tools/mspti"
+    machine = platform.machine()
     base_cmd = ["g++", "-std=c++17", "-O2", "-fPIC"]
     includes = [
         f"-I{ASCEND_PATH}/include/",
         f"-I{ASCEND_PATH}/pkg_inc/base",
         f"-I{ASCEND_PATH}/include/experiment/runtime",
         f"-I{ASCEND_PATH}/include/experiment/msprof",
+        f"-I{ASCEND_PATH}/{machine}-linux/include/toolchain",
         f"-I{mspti_dir}/include"
     ]
     libs = [
-        f"-L{ASCEND_PATH}/lib64", "-lascendcl", "-lruntime",
-        f"-L{mspti_dir}/lib64", "-lmspti",
+        f"-L{ASCEND_PATH}/lib64", "-lascendcl", "-lruntime", "-lunified_dlog",
+        *mspti_link_flags,
         "-ldl"
     ]
     cmd = base_cmd + [source_file, "-o", output_file] + includes + libs
     return cmd
 
 
-def pgo_compile(graph_name, host_build_dir):
+def pgo_compile(graph_name, host_build_dir, mspti_dir, mspti_link_flags):
     """编译PGO代码"""
     pgo_source_file = os.path.join(host_build_dir, f"{graph_name}_pgo.cpp")
     output_file = os.path.join(host_build_dir, "pgo")
 
-    cmd = build_pgo_compile_command(pgo_source_file, output_file)
+    cmd = build_pgo_compile_command(pgo_source_file, output_file, mspti_dir, mspti_link_flags)
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         msg = "cmd = " + ' '.join(cmd) + "\n"
@@ -638,31 +683,37 @@ def pgo_compile(graph_name, host_build_dir):
     return output_file
 
 
-def pgo_program_exec(temp_dir, exec_type=0):
+def pgo_program_exec(temp_dir, exec_type=0, *, pgo_exec_params, mspti_so_list):
     """执行PGO, 0表示首次动态调优，1表示二次调优"""
     host_build_dir = os.path.join(temp_dir, "host")
     pgo_file = os.path.join(host_build_dir, "pgo")
-    mspti_dir = f"{ASCEND_PATH}/tools/mspti"
+    device_id = pgo_exec_params.get("device_id")
+    aiv_num = pgo_exec_params.get("aiv_num")
+    ub_size = pgo_exec_params.get("ub_size")
+    kernel_name = pgo_exec_params.get("kernel_name")
     try:
-        logger.debug("start pgo exec")
+        graph_so = f"{ASCEND_PATH}/lib64/libgraph.so"
+        ld_preload_items = [graph_so] + mspti_so_list
+        existing_ld_preload = os.environ.get("LD_PRELOAD")
+        if existing_ld_preload:
+            ld_preload_items.append(existing_ld_preload)
+        ld_preload = ":".join([p for p in ld_preload_items if p])
         result = subprocess.run(
             [
                 pgo_file,
-                str(exec_type)
+                str(exec_type),
+                str(device_id),
+                str(aiv_num),
+                str(ub_size),
+                str(kernel_name),
             ],
             text=True,
-            stderr=subprocess.PIPE,
             env={
-                "LD_PRELOAD": mspti_dir + "/lib64/libmspti.so",
-                **dict(os.environ)
+                **dict(os.environ),
+                "LD_PRELOAD": ld_preload,
             },
             timeout=1800 # 暂定，设置超时时间为1800秒，防止大解集case提前退出
         )
-        # pgo目前仍有部分日志通过stderr输出，后续统一整改为slog
-        if result.stderr:
-            for line in result.stderr.splitlines():
-                logger.debug(line)
-        logger.debug("end pgo exec")
         if result.returncode != 0:
             msg = f"pgo exec fail, return code: {result.returncode}\n"
             # 执行失败时，回退原始解，不打断模型正常执行流程
@@ -674,20 +725,42 @@ def pgo_program_exec(temp_dir, exec_type=0):
         return False
 
 
-def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
+def get_pgo_exec_params(*args, params):
+    """提取PGO执行所需的基础参数。
+
+    Returns:
+        dict: {"device_id": str, "aiv_num": str, "ub_size": str, "kernel_name": str}
+    """
+    device_id = params.get('device_id')
+    device_id = "0" if device_id is None or not str(device_id).isdigit() else str(device_id)
+
+    soc_vector_core_cnt = int(get_soc_spec('vector_core_cnt'))
+    param_vector_core_num = soc_vector_core_cnt if params['vector_core_num'] is None else int(params['vector_core_num'])
+    aiv_num = str(min(param_vector_core_num, soc_vector_core_cnt))
+    ub_size = str(get_soc_spec('ub_size'))
+    kernel_name = args[-1]
+
+    return {
+        "device_id": device_id,
+        "aiv_num": aiv_num,
+        "ub_size": ub_size,
+        "kernel_name": kernel_name,
+    }
+
+
+def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, mspti_so_list):
     """静态tiling的二次调优"""
     from autofuse.compile_adapter import pgo_get_top_result, pgo_write_config, pgo_generate_config
 
-    kernel_name = args[-1]
+    pgo_exec_params = get_pgo_exec_params(*args, params=params)
+    kernel_name = pgo_exec_params["kernel_name"]
     schedule_results = params['schedule_results']
-    graph_name = gen_valid_name(schedule_results.get_name())
-    graph_name = camel_to_snake(graph_name)
+    graph_name = camel_to_snake(gen_valid_name(schedule_results.get_name()))
     input_num = schedule_results.get_input_num()
     output_num = schedule_results.get_output_num()
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
     kernel_build_dir = os.path.join(temp_dir, "device")
-    host_build_dir = os.path.join(temp_dir, "host")
     pgo_dir = get_pgo_dir(temp_dir)
     config_path = os.path.join(pgo_dir, f"{graph_name}_config.txt")
     search_path = os.path.join(pgo_dir, f"{graph_name}_search.txt")
@@ -698,26 +771,24 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
         return False
 
     def comile_and_exec(config_line):
+        tiling_key_list, kernel_type_list = [-1], ["KERNEL_TYPE_AIV_ONLY"]
         pgo_write_config(config_path, config_line)
-        static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
+        static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
+                             tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list)
         try:
             kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
                 input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
                 impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
-                enable_parallel_compile=enable_parallel_compile)
+                enable_parallel_compile=enable_parallel_compile, tiling_key=tiling_key_list[0],
+                kernel_type=kernel_type_list[0], is_cube=False)
+            shutil.copy(kernel_file, os.path.join(pgo_dir, os.path.basename(kernel_file)))
+            shutil.copy(json_file, os.path.join(pgo_dir, os.path.basename(json_file)))
         except Exception as e:
-            msg = f"pgo second optimization kernel compile for {kernel_name} failed: {str(e)}. revert pgo tune."
-            CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_ERROR)
+            logger.error("[pgo] kernel compile for %s failed: %s. revert pgo tune.", kernel_name, str(e))
             return False
-        get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
-        generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-        ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, True)
 
-        source_lib_path = os.path.join(host_build_dir, f"lib{kernel_name}.so")
-        target_lib_path = os.path.join(pgo_dir, f"lib{graph_name}.so")
-        shutil.copy(source_lib_path, target_lib_path)
-
-        result = pgo_program_exec(temp_dir=temp_dir, exec_type=1)
+        result = pgo_program_exec(temp_dir=temp_dir, exec_type=1, mspti_so_list=mspti_so_list,
+                      pgo_exec_params=pgo_exec_params)
         return result
 
     for line in top_lines:
@@ -736,48 +807,63 @@ def pgo_second_optimization(*args, temp_dir, params, op_kernel_src, code_gen):
 def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
     """执行PGO"""
     schedule_results = params['schedule_results']
-    graph_name = gen_valid_name(schedule_results.get_name())
-    graph_name = camel_to_snake(graph_name)
+    graph_name = camel_to_snake(gen_valid_name(schedule_results.get_name()))
+    logger.info(f"[PGO] Start PGO tuning for graph: {graph_name}")
+    mspti_cfg = pgo_get_mspti_config()
+    if mspti_cfg is None:
+        logger.warn("[PGO] libmspti.so not installed, skip pgo tuning")
+        return
+    mspti_dir, mspti_so_list, mspti_link_flags = mspti_cfg
+
     pgo_dir = get_pgo_dir(temp_dir)
-    host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(pgo_dir, exist_ok=True)
+    host_build_dir = os.path.join(temp_dir, "host")
+
+    pgo_temp_files = []
 
     config_path = os.path.join(pgo_dir, f"{graph_name}_config.txt")
     if os.path.exists(config_path):
-        CommonUtility.print_compile_log("", f"{config_path} exist, skip pgo tuning", AscendCLogLevel.LOG_DEBUG)
+        logger.info(f"[PGO] {config_path} exist, skip pgo tuning")
         return
 
     timestamp_set(True, graph_name, "CompileKernelForPGO")
-    result = pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
-    timestamp_set(False, graph_name, "CompileKernelForPGO", True)
+    result, pgo_temp_files = pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src,
+                                                code_gen=code_gen)
+    timestamp_set(False, graph_name, "CompileKernelForPGO")
     if result is False:
+        pgo_cleanup_kernel_and_json(pgo_temp_files)
         return
 
     timestamp_set(True, graph_name, "GenerateForPGO")
     generate_pgo_code(params=params, code_gen=code_gen, pgo_dir=pgo_dir, host_build_dir=host_build_dir)
-    timestamp_set(False, graph_name, "GenerateForPGO", True)
+    timestamp_set(False, graph_name, "GenerateForPGO")
 
     timestamp_set(True, graph_name, "CompilePGO")
-    output = pgo_compile(graph_name=graph_name, host_build_dir=host_build_dir)
-    timestamp_set(False, graph_name, "CompilePGO", True)
-
+    output = pgo_compile(graph_name=graph_name, host_build_dir=host_build_dir,
+                         mspti_dir=mspti_dir, mspti_link_flags=mspti_link_flags)
+    timestamp_set(False, graph_name, "CompilePGO")
     if output is None:
+        pgo_cleanup_kernel_and_json(pgo_temp_files)
         return
+
     timestamp_set(True, graph_name, "RunForPGO")
-    result = pgo_program_exec(temp_dir=temp_dir)
-    timestamp_set(False, graph_name, "RunForPGO", True)
+    pgo_exec_params = get_pgo_exec_params(*args, params=params)
+    result = pgo_program_exec(temp_dir=temp_dir, exec_type=0, mspti_so_list=mspti_so_list,
+                              pgo_exec_params=pgo_exec_params)
+    timestamp_set(False, graph_name, "RunForPGO")
     if result is False:
-        if os.path.exists(config_path):
-            os.remove(config_path)
+        pgo_cleanup_kernel_and_json(pgo_temp_files, config_path=config_path)
         return
 
     timestamp_set(True, graph_name, "SecondOptimizeForPGO")
-    result = pgo_second_optimization(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
-    timestamp_set(False, graph_name, "SecondOptimizeForPGO", True)
+    result = pgo_second_optimization(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src,
+                                     mspti_so_list=mspti_so_list)
+    timestamp_set(False, graph_name, "SecondOptimizeForPGO")
     if result is False:
-        if os.path.exists(config_path):
-            os.remove(config_path)
+        pgo_cleanup_kernel_and_json(pgo_temp_files, config_path=config_path)
         return
+
+    pgo_cleanup_kernel_and_json(pgo_temp_files)
 
 
 def _build_args(args_list, input_num):
