@@ -57,7 +57,7 @@ ge::Status StageState::Load(const gert::ModelExecuteArg &arg, const gert::ModelL
   ModelDescToTensorSpec(model_output_desc, num_outputs_, stage_outputs_);
 
   if (daemon) {
-    GE_ASSERT_RT_OK(rtStreamCreate(&execute_arg_.stream, 0));  // Daemon load on stage-owned stream
+    GE_ASSERT_RT_OK(aclrtCreateStream(&execute_arg_.stream));  // Daemon load on stage-owned stream
   } else {
     execute_arg_ = arg;  // Non daemon stage will use model stream
   }
@@ -129,7 +129,7 @@ ge::Status StageState::Stop() {
     notification_->Notify(args);
     worker_.join();
     if (execute_arg_.stream != nullptr) {
-      (void)rtStreamDestroy(execute_arg_.stream);
+      (void)aclrtDestroyStream(execute_arg_.stream);
       execute_arg_.stream = nullptr;
     }
     GELOGI("Worker thread for stage %s exited", id_.c_str());

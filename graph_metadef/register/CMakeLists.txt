@@ -116,6 +116,7 @@ target_include_directories(register PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${ASCEND_INSTALL_PATH}/include/graph
+    ${ASCEND_INSTALL_PATH}/pkg_inc/runtime
     ${TOP_DIR}/runtime/pkg_inc
     ${TOP_DIR}/metadef/inc
 )
