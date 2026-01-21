@@ -52,6 +52,7 @@ aclLogLevel AclLog::GetCurLogLevel()
 
 bool AclLog::IsEventLogOutputEnable()
 {
+    (void)AclLog::GetCurLogLevel();
     return isEnableEvent_;
 }
 
