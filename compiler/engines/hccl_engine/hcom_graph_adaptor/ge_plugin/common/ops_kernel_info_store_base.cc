@@ -104,6 +104,13 @@ HcclResult HCCLOpsKernelInfoStore::GetCountFromTaskInfo(const ge::GETaskKernelHc
   return HCCL_SUCCESS;
 }
 
+HcclResult HCCLOpsKernelInfoStore::GetCountFromTaskInfo(const ge::GETaskInfo &taskDef, u64 &count) {
+  HCCL_KERNEL_INFO_PRIVATE_DEF *privateDefBuf = reinterpret_cast<HCCL_KERNEL_INFO_PRIVATE_DEF *>(taskDef.privateDef);
+  count = privateDefBuf->count;
+  HCCL_INFO("get count[%llu] from task info success.", count);
+  return HCCL_SUCCESS;
+}
+
 HcclResult HCCLOpsKernelInfoStore::GetStreamMainFromTaskInfo(const ge::GETaskInfo &taskDef, rtStream_t &stream) {
   stream = taskDef.stream;
   CHK_PRT_RET((stream == nullptr),

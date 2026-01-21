@@ -171,6 +171,7 @@ using HCCL_KERNEL_INFO_PRIVATE_DEF = struct hcclKernelInfoPrivateDef {
   bool isOfflineComp = false;                 // 是否是离线编译
   DevType devType = DevType::DEV_TYPE_COUNT;  // 只有离线编译时需要，在loadtask的时候校验一致性
   u32 aivCoreLimit = 0;
+  u64 count = 0;
 };
 
 using HCCL_ALLTOALLV_KERNEL_INFO_PRIVATE_DEF = struct hcclAlltoallvKernelInfoPrivateDef : HCCL_KERNEL_INFO_PRIVATE_DEF {
