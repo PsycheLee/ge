@@ -57,7 +57,7 @@ Status ProfilerTraceTaskInfo::Distribute() {
   }
 
   int64_t userdata[] = {1, model_id_, static_cast<int64_t>(log_id_)};
- 	const rtError_t rt_ret = aclrtProfTrace(userdata, sizeof(userdata) / sizeof(int64_t) , stream_);
+ 	const aclError rt_ret = aclrtProfTrace(userdata, sizeof(userdata) / sizeof(int64_t) , stream_);
   if (rt_ret != ACL_SUCCESS) {
     GELOGE(ge::RT_FAILED, "[Call][aclrtProfTrace]Failed, ret %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call aclrtProfTrace failed, ret %d", rt_ret);
