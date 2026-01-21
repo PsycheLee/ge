@@ -61,7 +61,9 @@
 #include "common/checker.h"
 #include "common/op_registration_tbe.h"
 #include "graph/custom_op_factory.h"
+#include "graph/opsproto_manager.h"
 #include <experimental/filesystem>
+#include "common/types_map.h"
 
 using ge::OpParserFactory;
 using ge::Pb2Json;
@@ -2276,45 +2278,100 @@ Status TensorFlowWeightsParser::Parse(const char *file, ge::Graph &graph) {
 }
 
 std::string TfDTypeToGeSymbol(domi::tensorflow::DataType dt) {
-  std::unordered_map<domi::tensorflow::DataType, std::string> dtype_map = {
-    {domi::tensorflow::DT_FLOAT,    "DT_FLOAT"},
-    {domi::tensorflow::DT_DOUBLE,   "DT_DOUBLE"},
-    {domi::tensorflow::DT_INT8,     "DT_INT8"},
-    {domi::tensorflow::DT_INT16,    "DT_INT16"},
-    {domi::tensorflow::DT_INT32,    "DT_INT32"},
-    {domi::tensorflow::DT_INT64,    "DT_INT64"},
-    {domi::tensorflow::DT_UINT8,    "DT_UINT8"},
-    {domi::tensorflow::DT_UINT16,   "DT_UINT16"},
-    {domi::tensorflow::DT_UINT32,   "DT_UINT32"},
-    {domi::tensorflow::DT_UINT64,   "DT_UINT64"},
-    {domi::tensorflow::DT_BOOL,     "DT_BOOL"},
-    {domi::tensorflow::DT_STRING,   "DT_STRING"},
-    {domi::tensorflow::DT_HALF,     "DT_FLOAT16"},
-    {domi::tensorflow::DT_BFLOAT16, "DT_BF16"}
-  };
-  auto it = dtype_map.find(dt);
-  return (it != dtype_map.end()) ? it->second : "";
+  auto it = TF_DATATYPE_TO_GE_SYMBOL_MAP.find(dt);
+  return (it != TF_DATATYPE_TO_GE_SYMBOL_MAP.end()) ? it->second : "";
 }
 
-const std::unordered_map<std::string, std::pair<std::string, std::string>> attr_type_map = {
-  {"int", {"Int",    "0"}},
-  {"float", {"Float",  "0.0"}},
-  {"bool", {"Bool",   "false"}},
-  {"string", {"String", "\"\""}}
-};
+template <typename T>
+std::string   FormatListValue(const google::protobuf::RepeatedField<T>& list_vals, const std::string& type) {
+  std::ostringstream oss;
+  oss << "{";
+  for (int i = 0; i < list_vals.size(); ++i) {
+    if (i > 0) oss << ", ";
+    if (type == "int") {
+      oss << list_vals.Get(i);
+    }
+    if (type == "float") {
+      oss << list_vals.Get(i);
+    }
+    if (type == "string") {
+      oss << "\"" << list_vals.Get(i) << "\"";
+    }
+    if (type == "type") {
+      auto dt = static_cast<domi::tensorflow::DataType>(list_vals.Get(i));
+      auto it = TF_DATATYPE_TO_GE_SYMBOL_MAP.find(dt);
+      oss << (it != TF_DATATYPE_TO_GE_SYMBOL_MAP.end() ? it->second : "DT_FLOAT");
+    }
+  }
+  oss << "}";
+  return oss.str();
+}
+
+std::string FormatListValue(const ascend_private::protobuf::RepeatedPtrField<std::string>& list_vals, const std::string& type) {
+  std::ostringstream oss;
+  oss << "{";
+  int i = 0;
+  for (const auto& val : list_vals) {
+    if (i > 0) oss << ", ";
+    if (type == "string") {
+      oss << "\"" << val << "\"";
+    }
+    i++;
+  }
+  oss << "}";
+  return oss.str();
+}
+
+std::string FormatShapeValue(const domi::tensorflow::TensorShapeProto& shape) {
+  std::ostringstream oss;
+  oss << "\"[";
+  for (int i = 0; i < shape.dim_size(); ++i) {
+    if (i > 0) oss << ", ";
+    oss << shape.dim(i).size();
+  }
+  oss << "]\"";
+  return oss.str();
+}
 
 std::string GetAttrDefaultValue(const domi::tensorflow::AttrValue& default_val, const std::string& attr_type) {
-  if (attr_type == "i") {
+  if (attr_type == "int") {
     return std::to_string(default_val.i());
-  } else if (attr_type == "f") {
-    return std::to_string(default_val.f());
-  } else if (attr_type == "b") {
-    return default_val.b() ? "true" : "false";
-  } else if (attr_type == "s") {
-    return "\"" + default_val.s() + "\"";
-  } else {
-    return "\"\"";
   }
+  if (attr_type == "float") {
+    return std::to_string(default_val.f());
+  }
+  if (attr_type == "bool") {
+    return default_val.b() ? "true" : "false";
+  }
+  if (attr_type == "string") {
+    return "\"" + default_val.s() + "\"";
+  }
+  if (attr_type == "type") {
+    auto dt = static_cast<domi::tensorflow::DataType>(default_val.type());
+    auto it = TF_DATATYPE_TO_GE_SYMBOL_MAP.find(dt);
+    return (it != TF_DATATYPE_TO_GE_SYMBOL_MAP.end()) ? it->second : "DT_FLOAT";
+  }
+  if (attr_type == "shape") {
+    return FormatShapeValue(default_val.shape());
+  }
+  const auto& list_val = default_val.list();
+  if (attr_type == "list(int)") {
+    return FormatListValue(list_val.i(), "int");
+  }
+  if (attr_type == "list(float)") {
+    return FormatListValue(list_val.f(), "float");
+  }
+  if (attr_type == "list(bool)") {
+    return FormatListValue(list_val.b(), "bool");
+  }
+  if (attr_type == "list(string)") {
+    return FormatListValue(list_val.s(), "string");
+  }
+  if (attr_type == "list(type)") {
+    return FormatListValue(list_val.type(), "type");
+  }
+  GELOGW("Unsupported attr type: %s, return empty string", attr_type.c_str());
+  return "\"\"";
 }
 
 bool ArgHasFixedType(const domi::tensorflow::OpDef::ArgDef &arg) {
@@ -2337,40 +2394,55 @@ std::string FormatTensorTypeExpr(const std::vector<std::string> &syms) {
   if (syms.empty()) {
     return "TensorType::ALL()";
   }
-  std::string s = "TensorType({";
+  std::ostringstream oss;
+  oss << "TensorType({";
   for (size_t i = 0; i < syms.size(); ++i) {
-    s += syms[i];
-    if (i + 1 < syms.size()) s += ", ";
+    if (i > 0) {
+      oss << ", ";
+    }
+    oss << syms[i];
   }
-  s += "})";
-  return s;
+  oss << "})";
+  return oss.str();
 }
 
 std::vector<std::string> CollectAllowedTypeSyms(
     const domi::tensorflow::OpDef::ArgDef &arg,
     const std::unordered_map<std::string, const domi::tensorflow::OpDef::AttrDef*> &attr_map) {
   std::vector<std::string> out;
+  // Handling fixed type parameters
   if (ArgHasFixedType(arg)) {
     const std::string sym = TfDTypeToGeSymbol(static_cast<domi::tensorflow::DataType>(arg.type()));
-    if (!sym.empty()) out.push_back(sym);
+    if (!sym.empty()) {
+      out.push_back(sym);
+    }
     return out;
   }
-  const std::string &ref =
-      !arg.type_attr().empty() ? arg.type_attr() : arg.type_list_attr();
+  // Handling dynamically typed parameters (associated properties)
+  const std::string &ref = !arg.type_attr().empty() ? arg.type_attr() : arg.type_list_attr();
+  if (ref.empty()) {
+    GELOGW("Arg %s has no type_attr/type_list_attr", arg.name().c_str());
+    return out;
+  }
+  auto it = attr_map.find(ref);
+  if (it == attr_map.end() || it->second == nullptr) {
+    GELOGW("Attr %s not found in attr_map for arg %s", ref.c_str(), arg.name().c_str());
+    return out;
+  }
+  const auto &attr_def = *(it->second);
+  if (!attr_def.has_allowed_values()) {
+    GELOGW("Attr %s has no allowed_values for arg %s", ref.c_str(), arg.name().c_str());
+    return out;
+  }
 
-  if (!ref.empty()) {
-    auto it = attr_map.find(ref);
-    if (it != attr_map.end() && it->second != nullptr) {
-      const auto &attr_def = *(it->second);
-      if (attr_def.has_allowed_values()) {
-        const auto &lv = attr_def.allowed_values().list();
-        for (int i = 0; i < lv.type_size(); ++i) {
-          const std::string sym = TfDTypeToGeSymbol(static_cast<domi::tensorflow::DataType>(lv.type(i)));
-          if (!sym.empty()) out.push_back(sym);
-        }
-      }
+  const auto &lv = attr_def.allowed_values().list();
+  for (int i = 0; i < lv.type_size(); ++i) {
+    const std::string sym = TfDTypeToGeSymbol(static_cast<domi::tensorflow::DataType>(lv.type(i)));
+    if (!sym.empty()) {
+      out.push_back(sym);
     }
   }
+
   return out;
 }
 
@@ -2384,39 +2456,59 @@ BuildAttrDefMap(const domi::tensorflow::OpDef &opdef) {
   return m;
 }
 
+void ProcessArg(std::string &reg_op, const std::string &indent,
+                const domi::tensorflow::OpDef::ArgDef &arg,
+                const std::unordered_map<std::string, const domi::tensorflow::OpDef::AttrDef*> &attr_map,
+                bool is_input) {
+  if (arg.name().empty()) {
+    GELOGW("Empty arg name found, skip processing");
+    return;
+  }
+  const auto type_syms = CollectAllowedTypeSyms(arg, attr_map);
+  const auto type_expr = FormatTensorTypeExpr(type_syms);
+  const std::string arg_type = IsListArg(arg) ? (is_input ? "DYNAMIC_INPUT" : "DYNAMIC_OUTPUT")
+                                              : (is_input ? "INPUT" : "OUTPUT");
+  std::ostringstream oss;
+  oss << "." << arg_type << "(" << arg.name() << ", " << type_expr << ")";
+  AppendLine(reg_op, indent, oss.str());
+}
+
+std::unordered_set<std::string> CollectTypeAttrNames(const domi::tensorflow::OpDef& opdef) {
+  std::unordered_set<std::string> type_attr_names;
+  for (const auto& input_arg : opdef.input_arg()) {
+    if (!input_arg.type_attr().empty()) {
+      type_attr_names.insert(input_arg.type_attr());
+    }
+  }
+  for (const auto& output_arg : opdef.output_arg()) {
+    if (!output_arg.type_attr().empty()) {
+      type_attr_names.insert(output_arg.type_attr());
+    }
+  }
+  return type_attr_names;
+}
+
 Status TensorFlowModelParser::ConstructRegOpString(const domi::tensorflow::OpDef &opdef, std::string &reg_op) {
   const std::string &op_type = opdef.name();
   reg_op.reserve(reg_op.size() + 2048);
-  reg_op.append("REG_OP(").append(op_type).append(")\n");
+  std::ostringstream oss_header;
+  oss_header << "REG_OP(" << opdef.name() << ")\n";
+  reg_op.append(oss_header.str());
   const std::string indent = "    ";
   const auto attr_map = BuildAttrDefMap(opdef);
+  const auto type_attr_names = CollectTypeAttrNames(opdef);
   for (const auto &input_arg : opdef.input_arg()) {
-    const std::string &name = input_arg.name();
-    const auto type_syms = CollectAllowedTypeSyms(input_arg, attr_map);
-    auto type_expr = FormatTensorTypeExpr(type_syms);
-    if (IsListArg(input_arg)) {
-      AppendLine(reg_op, indent, ".DYNAMIC_INPUT(" + name + ", " + type_expr + ")");
-    } else {
-      AppendLine(reg_op, indent, ".INPUT(" + name + ", " + type_expr + ")");
-    }
+    ProcessArg(reg_op, indent, input_arg, attr_map, true);
   }
   for (const auto &output_arg : opdef.output_arg()) {
-    const std::string &name = output_arg.name();
-    const auto type_syms = CollectAllowedTypeSyms(output_arg, attr_map);
-    auto type_expr = FormatTensorTypeExpr(type_syms);
-
-    if (IsListArg(output_arg)) {
-      AppendLine(reg_op, indent, ".DYNAMIC_OUTPUT(" + name + ", " + type_expr + ")");
-    } else {
-      AppendLine(reg_op, indent, ".OUTPUT(" + name + ", " + type_expr + ")");
-    }
+    ProcessArg(reg_op, indent, output_arg, attr_map, false);
   }
-
   for (const auto &attr : opdef.attr()) {
     const std::string &attr_name = attr.name();
     const std::string &attr_type = attr.type();
-    if (attr_name.empty() || attr_type.empty()) continue;
-
+    if (attr_name.empty() || attr_type.empty() || type_attr_names.count(attr_name)) {
+      continue;
+    }
     std::string ge_attr_type = "String";
     std::string default_val = "\"\"";
     auto it = attr_type_map.find(attr_type);
@@ -2440,8 +2532,7 @@ Status TensorFlowModelParser::ConstructRegCustomOpString(const domi::tensorflow:
   if (has_dynamic) {
     std::string fn = opdef.name();
     parse_fn = "AutoMappingFnCustomDynamic_" + fn;
-    reg_op_custom_string.append("Status ").append(parse_fn)
-             .append("(const google::protobuf::Message* op_src, ge::Operator& op) {\n");
+    reg_op_custom_string.append("Status ").append(parse_fn).append("(const google::protobuf::Message* op_src, ge::Operator& op) {\n");
     AppendLine(reg_op_custom_string, "  ", "map<string, pair<string, string>> value;");
     for (const auto &arg : opdef.input_arg()) {
       const bool is_list = (!arg.number_attr().empty() || !arg.type_list_attr().empty());
@@ -2452,8 +2543,7 @@ Status TensorFlowModelParser::ConstructRegCustomOpString(const domi::tensorflow:
       if (list_attr.empty()) continue;
       std::string line;
       line.reserve(128);
-      line.append("value[\"in").append("\"] = pair<string, string>(\"")
-          .append(tensor_name).append("\", \"").append(list_attr).append("\");");
+      line.append("value[\"in").append("\"] = pair<string, string>(\"").append(tensor_name).append("\", \"").append(list_attr).append("\");");
       AppendLine(reg_op_custom_string, "  ", line);
     }
     for (const auto &arg : opdef.output_arg()) {
@@ -2465,8 +2555,7 @@ Status TensorFlowModelParser::ConstructRegCustomOpString(const domi::tensorflow:
       if (list_attr.empty()) continue;
       std::string line;
       line.reserve(128);
-      line.append("value[\"out").append("\"] = pair<string, string>(\"")
-          .append(tensor_name).append("\", \"").append(list_attr).append("\");");
+      line.append("value[\"out").append("\"] = pair<string, string>(\"").append(tensor_name).append("\", \"").append(list_attr).append("\");");
       AppendLine(reg_op_custom_string, "  ", line);
     }
     AppendLine(reg_op_custom_string, "  ", "AutoMappingFnDynamic(op_src, op, value);");
@@ -2476,7 +2565,11 @@ Status TensorFlowModelParser::ConstructRegCustomOpString(const domi::tensorflow:
   reg_op_custom_string.append("REGISTER_CUSTOM_OP(\"").append(node_def.op()).append("\")\n");
   AppendLine(reg_op_custom_string, "    ", ".FrameworkType(TENSORFLOW)");
   reg_op_custom_string.append("    .OriginOpType(\"").append(node_def.op()).append("\")\n");
-  reg_op_custom_string.append("    .ParseParamsByOperatorFn(").append(parse_fn).append(")\n");
+  if (has_dynamic) {
+    reg_op_custom_string.append("    .ParseParamsFn(").append(parse_fn).append(")\n");
+  } else {
+    reg_op_custom_string.append("    .ParseParamsByOperatorFn(").append(parse_fn).append(")\n");
+  }
   AppendLine(reg_op_custom_string, "    ", ".ImplyType(ImplyType::TVM);");
   return SUCCESS;
 }
@@ -2554,13 +2647,9 @@ Status TensorFlowModelParser::RegisteredTfaOps() {
 }
 
 Status TensorFlowModelParser::LoadCustomOpsLibrary(const std::string &so_path) {
-  void *handle = dlopen(so_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-  if (handle == nullptr) {
-    const char *dlerr = dlerror();
-    GELOGE(FAILED, "dlopen failed for %s: %s", so_path.c_str(), (dlerr ? dlerr : "unknown"));
-    return FAILED;
-  }
-  RegisteredTfaOps();
+  ge::OpsProtoManager* const protoManager = ge::OpsProtoManager::Instance();
+  protoManager->LoadOpsProtoPluginSo(so_path);
+  GE_ASSERT_SUCCESS(RegisteredTfaOps());
   return SUCCESS;
 }
 
