@@ -458,6 +458,15 @@ TEST_F(DynamicKnownTest, execute_known_from_dynamic) {
 
   {
     // Test LoadModelOnline: -> DoLoadHybridModelOnline.
+    for (const auto &node : graph->GetAllNodes()) {
+      auto op_desc = node->GetOpDesc();
+      AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+      AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, node->GetName() + "_fake_id");
+      const char kernel_bin[] = "kernel_bin";
+      vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
+      ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>(op_desc->GetName(), std::move(buffer));
+      op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
+    }
     EXPECT_EQ(KnownDynamicExecute(graph, ge_root_model), SUCCESS);
     EXPECT_EQ(KnownDynamicRunSync(graph, ge_root_model), SUCCESS);
   }
