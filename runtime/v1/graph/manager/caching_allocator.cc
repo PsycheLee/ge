@@ -19,7 +19,6 @@
 #include "common/debug/log.h"
 #include "common/math/math_util.h"
 #include "common/ge_common/util.h"
-#include "acl/acl_rt.h"
 
 namespace ge {
 namespace {
@@ -408,7 +407,7 @@ void CachingAllocator::TryFreeBlocks() {
   PrintStatics(GeLogLevel::kEvent);
 }
 
-Status CachingAllocator::FreeBlocksAfterSynchronize(rtStream_t const stream) {
+Status CachingAllocator::FreeBlocksAfterSynchronize(aclrtStream const stream) {
   GELOGW("Stream synchronize and try free blocks! stream: %p.", stream);
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   GE_CHK_RT_RET(aclrtSynchronizeStream(stream));

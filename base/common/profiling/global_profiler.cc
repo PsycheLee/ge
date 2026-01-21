@@ -585,9 +585,9 @@ ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t step_id, cons
          model_id, static_cast<uint32_t>(tag_id));
   const auto begin_time = MsprofSysCycleTime();
   int64_t userdata[] = {static_cast<int64_t>(step_id), model_id, tag_id};
- 	const rtError_t rt_ret = aclrtProfTrace(userdata, sizeof(userdata) / sizeof(int64_t), stream);
+ 	const aclError rt_ret = aclrtProfTrace(userdata, sizeof(userdata) / sizeof(int64_t), stream);
   const auto end_time = MsprofSysCycleTime();
-  if (rt_ret != RT_ERROR_NONE) {
+  if (rt_ret != ACL_SUCCESS) {
     GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);

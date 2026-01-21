@@ -23,7 +23,7 @@ namespace hybrid {
 
 struct PipeExecutionConfig {
   uint32_t device_id;
-  rtContext_t rt_context;
+  aclrtContext rt_context;
   int32_t num_executors;
   int32_t num_stages;
   int64_t iteration_end;
@@ -53,7 +53,7 @@ class StageSubject {
 class StageExecutor {
  public:
   struct StageTask {
-    rtEvent_t event = nullptr;
+    aclrtEvent event = nullptr;
     int32_t stage = 0;
     int64_t iteration = 0;
     bool is_eos = false;
@@ -100,13 +100,13 @@ class StageExecutor {
   GraphExecutionContext context_;
   StageExecutor *next_executor_ = nullptr;
 
-  rtStream_t stream_ = nullptr;
-  rtStream_t hccl_stream_ = nullptr;
+  aclrtStream stream_ = nullptr;
+  aclrtStream hccl_stream_ = nullptr;
 };
 
 class HybridModelPipelineExecutor : public HybridModelExecutor {
  public:
-  HybridModelPipelineExecutor(HybridModel *const model, const uint32_t device_id, const rtStream_t stream);
+  HybridModelPipelineExecutor(HybridModel *const model, const uint32_t device_id, const aclrtStream stream);
 
   ~HybridModelPipelineExecutor() override;
 
