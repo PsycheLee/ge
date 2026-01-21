@@ -12,24 +12,25 @@
 #define AIR_CXX_RUNTIME_STREAM_ALLOCATOR_H_
 
 #include <memory>
-#include "runtime/stream.h"
+#include "acl/acl_rt.h"
 #include "common/ge_visibility.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "exe_graph/runtime/continuous_vector.h"
+
 namespace gert {
 class VISIBILITY_EXPORT StreamAllocator {
  public:
   static constexpr size_t kMaxStreamNum = 2024U;
-  explicit StreamAllocator(int32_t priority = RT_STREAM_PRIORITY_DEFAULT, uint32_t flags = RT_STREAM_DEFAULT);
+  explicit StreamAllocator(int32_t priority = 0, uint32_t flags = 0);
   StreamAllocator(const StreamAllocator &) = delete;
   StreamAllocator &operator=(const StreamAllocator &) = delete;
 
   ~StreamAllocator();
 
-  TypedContinuousVector<rtStream_t> *AcquireStreams(size_t stream_num) const;
+  TypedContinuousVector<aclrtStream> *AcquireStreams(size_t stream_num) const;
 
  private:
-  TypedContinuousVector<rtStream_t> *Streams() const;
+  TypedContinuousVector<aclrtStream> *Streams() const;
 
  private:
   std::unique_ptr<uint8_t[]> streams_holder_;
