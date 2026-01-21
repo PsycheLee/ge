@@ -25,17 +25,17 @@
 
 namespace acl {
 namespace attr_utils {
-ACL_FUNC_VISIBILITY std::string GeAttrValueToString(const ge::GeAttrValue &val);
+std::string GeAttrValueToString(const ge::GeAttrValue &val);
 
-ACL_FUNC_VISIBILITY std::string AttrMapToString(const std::map<std::string, ge::GeAttrValue> &attrMap);
+std::string AttrMapToString(const std::map<std::string, ge::GeAttrValue> &attrMap);
 
-ACL_FUNC_VISIBILITY size_t AttrMapToDigest(const std::map<std::string, ge::GeAttrValue> &attrMap);
+size_t AttrMapToDigest(const std::map<std::string, ge::GeAttrValue> &attrMap);
 
-ACL_FUNC_VISIBILITY bool AttrValueEquals(const ge::GeAttrValue &lhs, const ge::GeAttrValue &rhs);
+bool AttrValueEquals(const ge::GeAttrValue &lhs, const ge::GeAttrValue &rhs);
 
-ACL_FUNC_VISIBILITY bool OpAttrEquals(const aclopAttr *const lhs, const aclopAttr *const rhs);
+bool OpAttrEquals(const aclopAttr *const lhs, const aclopAttr *const rhs);
 
-ACL_FUNC_VISIBILITY uint64_t GetCurrentTimestamp();
+uint64_t GetCurrentTimestamp();
 
 bool ValueRangeCheck(const std::map<AttrRangeType, ge::GeAttrValue> &valueRange,
                      const aclDataBuffer *const dataBuffer, const aclDataType dataType);

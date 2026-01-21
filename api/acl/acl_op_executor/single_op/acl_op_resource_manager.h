@@ -24,7 +24,6 @@
 #include "types/op_model.h"
 #include "types/acl_op.h"
 #include "single_op/op_model_cache.h"
-#include "single_op/compile/op_compiler.h"
 #include "utils/map.h"
 #include "utils/string_utils.h"
 #include "framework/runtime/mem_allocator.h"
