@@ -8,21 +8,21 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_CUST_AICPU_KERBEL_HANDLES_MANAGER_H
-#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_CUST_AICPU_KERBEL_HANDLES_MANAGER_H
+#ifndef BASE_COMMON_KERNEL_HANDLES_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
+#define BASE_COMMON_KERNEL_HANDLES_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
 
 #include "kernel_handles_manager.h"
 
 namespace ge {
-class CustAicpuKernelHandlesManager : public KernelHandlesManager {
+class AicoreKernelHandlesManager : public KernelHandlesManager {
  public:
-  CustAicpuKernelHandlesManager() = default;
-  ~CustAicpuKernelHandlesManager() override = default;
+  AicoreKernelHandlesManager() = default;
+  ~AicoreKernelHandlesManager() override = default;
   std::string GenerateKey(const KernelRegisterInfo &register_info) override;
  protected:
   rtBinHandle RegisterKernel(const KernelRegisterInfo &register_info,
       const std::string &bin_name) override;
 };
 } // namespace ge
-
-#endif // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MANAGER_CUST_AICPU_KERBEL_HANDLES_MANAGER_H
+ 
+#endif // BASE_COMMON_KERNEL_HANDLES_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
