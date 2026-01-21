@@ -214,11 +214,12 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
     if (attr2->HasFuseType(loop::FuseType::kSliceSplit)) {
       std::set prev_load_types = {LoadViewType::NonViewLoad, LoadViewType::ViewLoadBroadcast, LoadViewType::ViewLoadTranspose};
       std::set post_load_types = {LoadViewType::ViewLoadSlice};
-      if (!CheckIfSubGraphLinksHaveSpecifiedLoadTypePairs(node1, node2, prev_load_types, post_load_types)) {
+      if (CheckIfSubGraphLinksHaveSpecifiedLoadTypePairs(node1, node2, prev_load_types, post_load_types)) {
         GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In slice/split fusion occasion, "
                "node2 %s(%s) connected input contains slice/split]", node1->GetNamePtr(), node1->GetType().c_str(),
                node2->GetName().c_str(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kNodeInputHasSplit),
                node2->GetNamePtr(), node2->GetType().c_str());
+        return false;
       }
     }
     const auto backend_spec = optimize::BackendSpec::GetInstance();
