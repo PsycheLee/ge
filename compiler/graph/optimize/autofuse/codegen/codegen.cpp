@@ -154,9 +154,8 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
   return gen.GenInferShapeFunc(symbol_shape_str, shape_info);
 }
 
-std::string Codegen::GeneratorPgo(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir,
-                                  const std::string &vector_core_num, const std::string &ub_size, const std::string &device_id) const {
-  return this->tiling_lib_.GenerateForPgo(fused_schedule_result, pgo_dir, vector_core_num, ub_size, device_id);
+std::string Codegen::GeneratorPgo(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir) const {
+  return this->tiling_lib_.GenerateForPgo(fused_schedule_result, pgo_dir);
 }
 
 Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule_result, std::string &result,

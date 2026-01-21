@@ -78,7 +78,7 @@ TEST_F(TestBackendPgoAddAbsE2e, PgoAddAbsE2eCodegen) {
     std::string tiling_data;
     tiling_data = codegen.GenerateTilingData(fused_schedule_result);
     std::string pgo_src;
-    pgo_src = codegen.GeneratorPgo(fused_schedule_result, ".", "48", "196608", "0");
+    pgo_src = codegen.GeneratorPgo(fused_schedule_result, ".");
     EXPECT_EQ(pgo_src.empty(), false);
 
     std::map<std::string, std::string> tiling_file_name_to_content;

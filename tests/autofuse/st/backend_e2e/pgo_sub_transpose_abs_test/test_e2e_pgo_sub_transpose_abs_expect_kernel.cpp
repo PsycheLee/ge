@@ -136,12 +136,12 @@ TEST_P(E2E_BackendSubTransposeAbs_Code, PgoByCoreNum) {
 
 TEST_P(E2E_BackendSubTransposeAbs_Code, PgoByFilter) {
   uint32_t ws_size = 0;
-  setenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM", "0", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "autofuse_pgo_algo=pruning", 1);
   int result = PgoTilingSearch("./tests/autofuse/st/backend_e2e/pgo_sub_transpose_abs_test/search.txt",
                                "./tests/autofuse/st/backend_e2e/pgo_sub_transpose_abs_test/config.txt", &tiling_data, &ws_size, &block_dim,
                                &g_no_limit_res, (void *)input1, (void *)input2, (void *)y, nullptr, StubPgoGetProfiling,
                                StubPgoGetProfilingBatch);
-  unsetenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
   EXPECT_EQ(result, 0);
 }
 

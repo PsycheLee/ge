@@ -797,19 +797,15 @@ PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, c
 
   PyObject *list_result_result = nullptr;
   const char* pgo_dir = nullptr;
-  const char *vector_core_num = nullptr;
-  const char *ub_size = nullptr;
-  const char *device_id = nullptr;
   std::string pgo_src;
-  if (PyArg_ParseTuple(
-          args, "Ossss", &list_result_result, &pgo_dir, &vector_core_num, &ub_size, &device_id) == kPythonFail) {
+  if (PyArg_ParseTuple(args, "Os", &list_result_result, &pgo_dir) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
   auto fused_schedule_result = reinterpret_cast<pyascir::FusedScheduledResult::Object *>(list_result_result);
 
   ge::Status ret = ge::SUCCESS;
-  pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir, vector_core_num, ub_size, device_id);
+  pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir);
   if (pgo_src == "") {
     ret = ge::FAILED;
   }
