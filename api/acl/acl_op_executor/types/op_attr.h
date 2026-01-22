@@ -18,6 +18,7 @@
 struct ACL_FUNC_VISIBILITY aclopAttr {
     aclopAttr() = default;
     aclopAttr(const aclopAttr &opAttr);
+    aclopAttr& operator=(const aclopAttr &opAttr) = delete;
 
     ~aclopAttr() = default;
 

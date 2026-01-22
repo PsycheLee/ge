@@ -36,16 +36,15 @@ public:
                      aclrtAllocatorAllocFunc allocFunc,
                      aclrtAllocatorFreeFunc freeFunc,
                      aclrtAllocatorAllocAdviseFunc allocAdviseFunc,
-                     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunc)
-    {
-        this->obj = allocator;
-        this->allocFunc = allocFunc;
-        this->freeFunc = freeFunc;
-        this->allocAdviseFunc = allocAdviseFunc;
-        this->getAddrFromBlockFunc = getAddrFromBlockFunc;
-    }
+                     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunc):
+                     obj(allocator),
+                     allocFunc(allocFunc),
+                     freeFunc(freeFunc),
+                     allocAdviseFunc(allocAdviseFunc),
+                     getAddrFromBlockFunc(getAddrFromBlockFunc) {}
     ~ExternalAllocatorDesc() {}
-    bool operator==(const ExternalAllocatorDesc &allocatorDesc) {
+    bool operator==(const ExternalAllocatorDesc &allocatorDesc) const
+    {
         return obj == allocatorDesc.obj &&
                 allocFunc == allocatorDesc.allocFunc &&
                 freeFunc == allocatorDesc.freeFunc &&
