@@ -8,8 +8,8 @@
 # ======================================================================================================================
 
 include_directories(${AIR_CODE_DIR}/tests/)
-include_directories(${AIR_CODE_DIR}/tests/ut)
-include_directories(${AIR_CODE_DIR}/tests/ut/ge)
+include_directories(${AIR_CODE_DIR}/tests/ge/ut)
+include_directories(${AIR_CODE_DIR}/tests/ge/ut/ge)
 
 ################################################################################
 # build llm_engine_test

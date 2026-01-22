@@ -13,7 +13,7 @@ set(BENCHMARK_TEST  "compute_graph_base_unittest.cc")
 add_executable(fast_graph_benchmark ${BENCHMARK_TEST})
 
 target_include_directories(fast_graph_benchmark PRIVATE
-        ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
+        ${AIR_CODE_DIR}/tests/ge/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/inc/framework
         ${METADEF_DIR}/inc
