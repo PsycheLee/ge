@@ -19,7 +19,7 @@ target_link_libraries(ge_runtime_bin PUBLIC ge_runtime_v2 ge_graph_dsl ge_runtim
 target_compile_options(ge_runtime_bin PRIVATE -O2)
 
 target_include_directories(ge_runtime_bin PUBLIC
-        ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
+        ${AIR_CODE_DIR}/tests/ge/ut/ge/runtime/fast_v2
         )
 
 

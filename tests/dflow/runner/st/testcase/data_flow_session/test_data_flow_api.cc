@@ -13,7 +13,7 @@
 #include <fstream>
 #include "nlohmann/json.hpp"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "st/stubs/utils/mock_execution_runtime.h"
+#include "ge/st/stubs/utils/mock_execution_runtime.h"
 
 #include "dflow/compiler/session/dflow_api.h"
 #include "graph/operator_factory_impl.h"

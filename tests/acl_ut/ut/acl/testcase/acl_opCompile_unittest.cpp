@@ -680,7 +680,7 @@ TEST_F(UTEST_ACL_OpCompiler, aclopCompileAndExecuteTest)
                 opPath, stream);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
-    opPath = "tests/ut/";
+    opPath = "tests/ge/ut/";
     ret = aclopCompileAndExecute(opType, numInputs, inputDesc, inputs,
                 numOutputs, outputDesc, outputs, &attr, engineType, compileFlag,
                 opPath, stream);
@@ -790,7 +790,7 @@ TEST_F(UTEST_ACL_OpCompiler, aclopCompileAndExecuteV2Test)
                 opPath, stream);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
-    opPath = "tests/ut/";
+    opPath = "tests/ge/ut/";
     ret = aclopCompileAndExecuteV2(opType, numInputs, inputDesc, inputs,
                 numOutputs, outputDesc, outputs, &attr, engineType, compileFlag,
                 opPath, stream);
