@@ -2456,7 +2456,8 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, finalize_success2)
 TEST_F(STEST_fusion_engine_fe_graph_optimizer, finalize_session_info_success1)
 {
   auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
-  Status status = fe_graph_optimizer_ptr->FinalizeSessionInfo("1_0");
+  auto graph = std::make_shared<ComputeGraph>("test");
+  Status status = fe_graph_optimizer_ptr->FinalizeSessionInfo(*graph);
 
   EXPECT_EQ(fe::SUCCESS, status);
 }
