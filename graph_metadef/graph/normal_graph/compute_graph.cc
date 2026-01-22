@@ -2057,21 +2057,26 @@ graphStatus ComputeGraphImpl::UnLinkControlAnchorOfNetoutput(const ge::NodePtr &
 
 graphStatus ComputeGraphImpl::CreateOrUpdateNetoutput(const ComputeGraphPtr &compute_graph, bool update_data_edge) {
   GELOGI("Run.graph is [%s]", GetName().c_str());
-  NodePtr output_node = FindFirstNodeMatchType(NETOUTPUT);
-  // If graph already has a netoutput node, doesn't need to create it again.
+  auto output_node = FindFirstNodeMatchType("Output");
   if (output_node != nullptr) {
-    (void)AttrUtils::SetListStr(output_node->GetOpDesc(), ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
+    GELOGI("Graph %s has Output node, no need to create or update NetOutput node.", GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
+  NodePtr net_output_node = FindFirstNodeMatchType(NETOUTPUT);
+  // If graph already has a netoutput node, doesn't need to create it again.
+  if (net_output_node != nullptr) {
+    (void)AttrUtils::SetListStr(net_output_node->GetOpDesc(), ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
                                 std::move(std::vector<std::string>()));
-    GE_ASSERT_SUCCESS(UpdateNetOutput(compute_graph, output_node, update_data_edge),
-                      "[Process][WithNetoutput] failed, output_node:%s, graph:%s.", output_node->GetName().c_str(),
+    GE_ASSERT_SUCCESS(UpdateNetOutput(compute_graph, net_output_node, update_data_edge),
+                      "[Process][WithNetoutput] failed, output_node:%s, graph:%s.", net_output_node->GetName().c_str(),
                       GetName().c_str());
     // Add true stream, netoutput is 0
-    GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::SetInt(output_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0), FAILED,
+    GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::SetInt(net_output_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0), FAILED,
                            "Failed to set attr[%s] to op:%s(%s).", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
-                           output_node->GetName().c_str(), output_node->GetType().c_str());
+                           net_output_node->GetName().c_str(), net_output_node->GetType().c_str());
   } else {
-    GE_ASSERT_SUCCESS(AddNetOutputNodeToGraph(compute_graph, output_node), "[Add][NetOutputNode] to graph:%s failed.",
-                      GetName().c_str());
+    GE_ASSERT_SUCCESS(AddNetOutputNodeToGraph(compute_graph, net_output_node),
+                      "[Add][NetOutputNode] to graph:%s failed.", GetName().c_str());
   }
   return GRAPH_SUCCESS;
 }
