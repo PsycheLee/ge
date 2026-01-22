@@ -40,7 +40,7 @@ void InitMemPoolWithCSingleList(MemPool *pool, size_t memSize);
 void DeInitMemPoolWithCSingleList(MemPool *pool);
 void* MemPoolAllocWithCSingleList(MemPool *pool);
 void MemPoolFreeWithCSingleList(MemPool *pool, void *mem, FnDestroy pfnDestroy);
-bool GetMemPoolReuserFlag(MemPool *pool);
+bool GetMemPoolReuseFlag(MemPool *pool);
 
 static inline bool MemPoolMemUsed(void *mem)
 {
