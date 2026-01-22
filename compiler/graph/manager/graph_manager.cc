@@ -3570,14 +3570,14 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Te
     return status;
   }
   GetThreadLocalContext().SetGraphOption(graph_node->GetOptions());
-  std::shared_ptr<RunArgsV2> args;
-  GE_MAKE_SHARED(args = std::make_shared<RunArgsV2>(), return FAILED);
+  std::shared_ptr<RunArgs> args;
+  GE_MAKE_SHARED(args = std::make_shared<RunArgs>(), return FAILED);
   GE_ASSERT_NOTNULL(args);
   args->graph_node = graph_node;
   args->graph_id = graph_id;
   args->session_id = session_id;
   args->error_context = error_message::GetErrMgrContext();
-  args->inputs = std::move(inputs);
+  args->input_tensor = std::move(inputs);
   args->context = GetThreadLocalContext();
   args->callback = callback;
 
@@ -3587,7 +3587,7 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Te
   return SUCCESS;
 }
 
-Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &args,
+Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args,
                                               GraphNodePtr &graph_node) {
   GE_CHECK_NOTNULL(graph_node);
   if (!IsGraphNeedBuild(graph_node)) {
@@ -3602,7 +3602,7 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &
   }
 
   std::vector<ge::Tensor> inputs_desc;
-  for (const auto &gert_tensor : args->inputs) {
+  for (const auto &gert_tensor : args->input_tensor) {
     const auto tensor_desc = GetTensorDescFromGertTensor(gert_tensor);
     inputs_desc.emplace_back(ge::Tensor(tensor_desc));
   }
@@ -3623,7 +3623,7 @@ void GraphManager::PreRunThreadV2() {
     GELOGW("Set thread name failed.");
   }
 
-  std::shared_ptr<RunArgsV2> args;
+  std::shared_ptr<RunArgs> args;
   while (thread_run_flag_) {
     if (!prerun_args_v2_q_.Pop(args)) {
       continue;
@@ -3709,7 +3709,7 @@ void GraphManager::PreRunThreadV2() {
   }
 }
 
-void GraphManager::PushRunArgs(const std::shared_ptr<RunArgsV2> &args) const {
+void GraphManager::PushRunArgs(const std::shared_ptr<RunArgs> &args) const {
   if (executor_ == nullptr) {
     GELOGW("Just compile model, not support execute.");
     return;

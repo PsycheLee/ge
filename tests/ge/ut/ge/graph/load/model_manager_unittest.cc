@@ -272,8 +272,6 @@ class DModelListener : public ModelListener {
  public:
   DModelListener() {};
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
-                         uint32_t resultCode, std::vector<ge::Tensor> &outputs) { return 0; }
-  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index,
                          uint32_t resultCode, std::vector<gert::Tensor> &outputs) { return 0; }
 };
 
@@ -289,15 +287,6 @@ class StubExecutor : public Executor {
   }
 
   Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
-    return SUCCESS;
-  }
-
-  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
-    return SUCCESS;
-  }
-
-  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
-                  const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return SUCCESS;
   }
 

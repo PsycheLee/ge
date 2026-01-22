@@ -108,11 +108,7 @@ class RunAsyncListener : public ModelListener {
 
   ~RunAsyncListener() override = default;
 
-  void SetCallback(const RunAsyncCallback &callback) override;
   void SetCallback(const RunAsyncCallbackV2 &callback) override;
-  // callback
-  Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
-                       std::vector<Tensor> &outputs) override;
   // callback
   Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
                        std::vector<gert::Tensor> &outputs) override;
@@ -339,9 +335,6 @@ class GraphModelListener : public ge::ModelListener {
 
   ~GraphModelListener() override = default;
 
-  // callback
-  Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
-                       std::vector<ge::Tensor> &outputs) override;
   Status OnComputeDone(const uint32_t model_id, const uint32_t data_index, const uint32_t result_code,
                        std::vector<gert::Tensor> &outputs) override;
 
