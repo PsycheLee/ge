@@ -30,7 +30,6 @@ target_include_directories(ge_stub PRIVATE
     ${BASE_DIR}/inc/framework
     ${BASE_DIR}/inc/graph_metadef/external
     ${BASE_DIR}/tests/acl_ut/depends
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${METADEF_DIR}/pkg_inc/common/util
     ${ASCEND_INSTALL_PATH}
