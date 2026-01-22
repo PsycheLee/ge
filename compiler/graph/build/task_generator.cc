@@ -747,6 +747,7 @@ Status TaskGenerator::GenerateTaskForNodes(const std::vector<Node *> nodes) {
   thread_pool_ = MakeUnique<ThreadPool>("ge_gentask", GetThreadNum(), false);
   GE_ASSERT_NOTNULL(thread_pool_);
   std::vector<std::future<Status>> vector_future;
+  GELOGI("[xgz] for test.");
   int32_t device_id = kInvalidDeviceId;
   // 离线场景不会SetDevice，所以离线场景GetDevice会报错，可以通过device id是否是-1判断是在线or离线。在线场景需要给子线程SetDevice
   (void)rtGetDevice(&device_id);
