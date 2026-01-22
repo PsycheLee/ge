@@ -318,16 +318,7 @@ private:
   }
 
   Status rtSwitchArgsTraversal(uint64_t &op_args_addr_min, uint64_t &op_args_addr_max) {
-    auto& list1 = stub_.GetAclRuntimeStub().GetAllSwitchArgs();
-    auto& list2 = stub_.GetRtsRuntimeStub().GetAllSwitchArgs();
-
-    std::vector<std::reference_wrapper<const ge::GetAllSwitchArgs>> merged;
-    merged.reserve(list1.size() + list2.size());
-    merged.insert(merged.end(), list1.begin(), list1.end());
-    merged.insert(merged.end(), list2.begin(), list2.end());
-
-    for (const auto &switch_arg_wrapper : merged) {
-      const auto& switch_arg = switch_arg_wrapper.get();
+    for (const auto &switch_arg : stub_.GetAclRuntimeStub().GetAllSwitchArgs()) {
       auto node_name = switch_arg.GetTag();
       uint64_t addresses = 0;
       if (node_name == nullptr) {
@@ -356,16 +347,7 @@ private:
   }
 
   Status rtLaunchArgsTraversal(uint64_t &op_args_addr_min, uint64_t &op_args_addr_max) {
-    auto& list1 = stub_.GetAclRuntimeStub().GetAllLaunchArgs();
-    auto& list2 = stub_.GetRtsRuntimeStub().GetAllLaunchArgs();
-
-    std::vector<std::reference_wrapper<const ge::GeFakeLaunchArgs>> merged;
-    merged.reserve(list1.size() + list2.size());
-    merged.insert(merged.end(), list1.begin(), list1.end());
-    merged.insert(merged.end(), list2.begin(), list2.end());
-
-    for (const auto &launch_arg_wrapper : merged) {
-      const auto& launch_arg = launch_arg_wrapper.get();
+    for (const auto &launch_arg : stub_.GetAclRuntimeStub().GetAllLaunchArgs()) {
       auto node_name = launch_arg.GetTag();
       uint64_t addresses = 0;
       if (node_name == nullptr) {
@@ -551,7 +533,7 @@ private:
    * @return
    */
   Status GetFakeRtMemcpyArgs(const GeFakeRtMemcpyArgs *&rt_memcpy_args) {
-    for (const auto &args : stub_.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
+    for (const auto &args : stub_.GetAclRuntimeStub().GetRtMemcpyRecords()) {
       uint64_t dst_address = PtrToValue(args.dst_address);
       if (dst_address >= op_args_addr_min_ && dst_address <= op_args_addr_max_) {
         rt_memcpy_args = &args;
