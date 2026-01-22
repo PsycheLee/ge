@@ -1,46 +1,47 @@
-# GE
+## 🚀概述
 
-## 🔥 Latest News
+本仓中源码对应的是CANN平台的图引擎（Graph Engine，简称GE）。GE是计算图编译和运行的控制中心，提供图编译、图优化以及图执行控制等功能。GE通过统一的图开发接口支持多种AI框架的接入，并支持自定义图结构，帮助开发者在昇腾硬件上快速部署神经网络业务。
 
-- [2025/12/26] GE 项目首次上线。
+GE是CANN平台的图模式实现，所谓图模式，是一种神经网络模型的运行模式，在图模式下，用户首先将模型的计算过程构造成一张图，然后通过GE将图下发到昇腾硬件执行。相对于单个算子依次下发的方式，图模式下，GE可以通过计算图优化、多流并行、内存复用和模型下沉等技术手段，加速模型执行效率，减少模型内存占用。
 
-## 🚀 概述
-
-GE（Graph Engine）是面向昇腾的图编译器和执行器，提供了计算图优化、多流并行、内存复用和模型下沉等技术手段，加速模型执行效率，减少模型内存占用。
-GE 提供对 PyTorch、TensorFlow 前端的友好接入能力，并同时支持 onnx、pb 等主流模型格式的解析与编译。详见[昇腾社区文档-图模式开发指南](https://hiascend.com/document/redirect/CannCommunityGraphguide)。
+基于GE图引擎能力，CANN支持如下几种图模式使用场景：PyTorch/TensorFlow框架使能图模式、onnx/pb模型基于图模式执行、基于GE提供的图引擎接口构图、自定义算子入图等，关于这些场景的详细说明可参见[昇腾社区文档-图模式使用介绍](https://hiascend.com/document/redirect/CannCommunityGraphguide)。
 
 ![](docs/figures/architecture.png)
 
+## 🔍目录结构
 
-## ⚡️ 快速入门
+本源码仓的关键目录结构如下所示：
 
-若希望快速体验 GE 的工作方式及基本开发流程，可参考以下文档：
+```bash
+├── api                               # api接口实现
+├── base                              # 基础的方法定义
+├── cmake                             # cmake公共脚本
+├── compiler                          # 编译时相关目录
+├── dflow                             # DataFlow执行器，提供模型和用户自定义函数串接执行能力
+├── docs                              # 关联文档目录
+├── examples                          # 使用样例目录
+├── graph_metadef                     # 图相关数据结构定义
+├── inc                               # 头文件
+├── parser                            # 业界前端框架IR转AIR实现，当前支持tensorflow/onnx/caffe/mindspore
+├── runtime                           # 运行时相关目录
+├── scripts                           # 打包脚本文件目录
+├── tests                             # 开发者测试目录
+```
 
--   [构建验证](docs/build.md)：介绍组件的完整构建、测试样例运行流程。
--   [快速开始](examples/acl/1_sample_resnet50_imagenet_classification/README.md)：以 ResNet50 模型为例，介绍如何使用 ATC 工具进行模型转换，并在昇腾 AI 处理器上执行推理。
+## ⚡️快速入门
 
-## 📚 文档
+若您希望快速体验GE的工作流程以及开发过程，请访问如下文档获取简易教程：
 
-如需了解如何使用 GE 进行模型编译与执行，可参见图模式开发指南、技术文章等内容：  [GE 参考资料](docs/README.md)
+-   [构建验证](docs/build.md)：介绍组件的完整构建、测试与样例运行流程。
+-   [样例执行](examples/README.md)：介绍如何端到端执行样例代码。
 
-如果希望深入了解 GE 的内部设计、架构机制与开发流程，可参考以下文档：
+## 📖学习教程
 
-* [GE 架构说明文档](docs/architecture.md)：介绍核心组件、执行流程、优化机制等内部原理。
-* [贡献指南](CONTRIBUTING.md)：说明如何提交 Issue、Pull Request 以及代码规范。
+`GE`提供了图模式开发指南、DataFlow开发指南，技术文章，详情可参见[GE参考资料](docs/README.md)。
 
-## 🌐 生态集成
+## 📝相关信息
 
-以下项目已集成 GE 作为推理或图模式后端：
-
-- **TorchAir**：将 GE 接入 PyTorch 图模式。[链接](https://gitcode.com/Ascend/torchair)
-- **TFA（TensorFlow Adapter）**：将 GE 作为 TensorFlow 后端（开源筹备中）
-- **JittorInfer**：基于昇腾芯片的大模型 C++ 推理框架。[链接](https://github.com/Jittor/JittorInfer)
-- **Triton GE Backend**：GE 的 Triton Inference Server 后端。[链接](https://gitcode.com/cann/triton-inference-server-ge-backend)
-
-**说明：** 上述列表为已知并对外公开的集成案例，**并非完整清单**。 若您正在使用 GE，欢迎通过 Issue 或 PR 补充，我们将持续更新相关信息。
-
-## 📝 其他信息
-
+-   [贡献指南](CONTRIBUTING.md)
 -   [安全声明](SECURITY.md)
 -   [许可证](LICENSE)
 

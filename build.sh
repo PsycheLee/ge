@@ -22,7 +22,7 @@ PYTHON_PATH=python3
 usage() {
   echo "Usage:"
   echo "  sh build.sh [-h | --help] [-v | --verbose] [-j<N>]"
-  echo "              [--ge_compiler] [--ge_executor]  [--dflow]"
+  echo "              [--pkg] [--ge_compiler] [--ge_executor]  [--dflow]"
   echo "              [--build_type=<TYPE> | --build-type=<TYPE>]"
   echo "              [--output_path=<PATH>] [--cann_3rd_lib_path=<PATH>]"
   echo "              [--python_path=<PATH>]"
@@ -33,15 +33,18 @@ usage() {
   echo "    -h, --help        Print usage"
   echo "    -v, --verbose     Show detailed build commands during the build process"
   echo "    -j<N>             Set the number of threads used for building AIR, default is 8"
-  echo "    --ge_compiler   Build ge-compiler run package with kernel bin"
-  echo "    --ge_executor   Build ge-executor run package with kernel bin"
-  echo "    --dflow         Build dflow-executor run package with kernel bin"
+  echo "    --pkg             Build run package with kernel bin"
+  echo "      --ge_compiler   Build ge-compiler run package with kernel bin"
+  echo "      --ge_executor   Build ge-executor run package with kernel bin"
+  echo "      --dflow         Build dflow-executor run package with kernel bin"
   echo "    --asan            Enable AddressSanitizer"
   echo "    --cov             Enable Coverage"
   echo "    --build_type=<TYPE>, --build-type=<TYPE>"
   echo "                      Specify build type (TYPE option: Release/Debug), Default: Release"
   echo "    --output_path=<PATH>"
   echo "                      Set output path, default ./output"
+  echo "    --cann_3rd_lib_path=<PATH>"
+  echo "                      Set third_party package install path, default ./output/third_party"
   echo "    --python_path=<PATH>"
   echo "                      Set python path, for example:/usr/local/bin/python3.9, default python3"
   echo "    --enable-sign"
@@ -50,11 +53,18 @@ usage() {
   echo "                      Set custom sign script path to <PATH>"
   echo "    --version=<VERSION>"
   echo "                      Set sign version to <VERSION>"
-  echo "    --cann_3rd_lib_path=<PATH>"
-  echo "                      Set third_party package install path, default ./output/third_party"
-  echo "                      (Third_party package will cost a little time during the first compilation," 
-  echo "                      it will skip compilation to save time during subsequent builds)" 
   echo ""
+}
+
+# check value of build_type option
+# usage: check_build_type build_type
+check_build_type() {
+  arg_value="$1"
+  if [ "X$arg_value" != "XRelease" ] && [ "X$arg_value" != "XDebug" ]; then
+    echo "Invalid value $arg_value for option --$2"
+    usage
+    exit 1
+  fi
 }
 
 # parse and set options
@@ -62,9 +72,13 @@ checkopts() {
   VERBOSE=""
   THREAD_NUM=$(grep -c ^processor /proc/cpuinfo)
 
+  ENABLE_ENGINES_COMPILE="off"
+  ENABLE_GE_COMPILE="off"
+  ENABLE_DFLOW_COMPILE="off"
+  ENABLE_EXECUTOR_C_COMPILE="off"
   ENABLE_SIGN="off"
   CUSTOM_SIGN_SCRIPT=""
-  VERSION_INFO="9.0.0"
+  VERSION_INFO="8.5.0"
 
   OUTPUT_PATH="${BASEPATH}/output"
   CANN_3RD_LIB_PATH="${BASEPATH}/output/third_party"
@@ -74,18 +88,16 @@ checkopts() {
   BUILD_COMPONENT_COMPILER="ge-compiler"
   BUILD_COMPONENT_EXECUTOR="ge-executor"
   BUILD_COMPONENT_DFLOW="dflow-executor"
-  THIRD_PARTY_DL="${BASEPATH}/build_third_party.sh"
+  THIRD_PARTY_DL="${BASEPATH}/build_pkg_third_party.sh"
   BUILD_OUT_PATH="${BASEPATH}/build_out"
 
   if [ -n "$ASCEND_HOME_PATH" ]; then
+    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
     ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
-  else
-    echo "Error: No environment variable 'ASCEND_HOME_PATH' was found, please check the cann environment configuration."
-    exit 1
   fi
   
   # Process the options
-  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script:,version: -- "$@") || {
+  parsed_args=$(getopt -a -o j:hv -l help,verbose,ge,engines,executor_c,ascend_install_path:,ascend_3rd_lib_path:,pkg,ge_compiler,ge_executor,dflow,asan,cov,cann_3rd_lib_path:,output_path:,build_type:,build-type:,python_path:,enable-sign,sign-script:,version: -- "$@") || {
     usage
     exit 1 
   }
@@ -104,6 +116,30 @@ checkopts() {
         ;;
       -v | --verbose)
         VERBOSE="VERBOSE=1"
+        shift
+        ;;
+      --ge)
+        ENABLE_GE_COMPILE="on"
+        shift
+        ;;
+      --engines)
+        ENABLE_ENGINES_COMPILE="on"
+        shift
+        ;;
+      --executor_c)
+        ENABLE_EXECUTOR_C_COMPILE="on"
+        shift
+        ;;
+      --ascend_install_path)
+        ASCEND_INSTALL_PATH="$(realpath $2)"
+        shift 2
+        ;;
+      --ascend_3rd_lib_path)
+        ASCEND_3RD_LIB_PATH="$(realpath $2)"
+        shift 2
+        ;;
+      --pkg)
+        ENABLE_PKG="on"
         shift
         ;;
       --ge_compiler)
@@ -135,9 +171,12 @@ checkopts() {
         shift 2
         ;;
       --build_type)
-        if [ "X$2" != "XRelease" ] && [ "X$2" != "XDebug" ]; then
-          usage && echo "Error: Invalid option '$1=$2'" && exit 1
-        fi
+        check_build_type "$2" build_type
+        CMAKE_BUILD_TYPE="$2"
+        shift 2
+        ;;
+      --build-type)
+        check_build_type "$2" build-type
         CMAKE_BUILD_TYPE="$2"
         shift 2
         ;;
@@ -175,7 +214,7 @@ checkopts() {
   done
 
   # dflow-executor子包依赖ge-executor包，所以不能同时编译
-  if [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ] && [ "X$ENABLE_DFLOW_EXECUTOR_PKG" != "Xon" ]; then
+  if [ "X$ENABLE_PKG" == "Xon" ] && [ "X$ENABLE_GE_COMPILER_PKG" != "Xon" ] && [ "X$ENABLE_GE_EXECUTOR_PKG" != "Xon" ] && [ "X$ENABLE_DFLOW_EXECUTOR_PKG" != "Xon" ]; then
     ENABLE_GE_COMPILER_PKG="on"
     ENABLE_GE_EXECUTOR_PKG="on"
     ENABLE_DFLOW_EXECUTOR_PKG="on"
@@ -204,6 +243,10 @@ make_package() {
   rm -rf ${BUILD_PATH}_CPack_Packages/makeself_staging/
   cmake -D BUILD_OPEN_PROJECT=True \
         -D ENABLE_OPEN_SRC=True \
+        -D ENABLE_GE_COMPILE=${ENABLE_GE_COMPILE} \
+        -D ENABLE_DFLOW_COMPILE=${ENABLE_DFLOW_COMPILE} \
+        -D ENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
+        -D ENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
         -D ENABLE_ASAN=${ENABLE_ASAN} \
         -D ENABLE_GCOV=${ENABLE_GCOV} \
         -D BUILD_METADEF=${BUILD_METADEF} \
@@ -235,35 +278,87 @@ build_pkg() {
     make_package "${BUILD_COMPONENT_EXECUTOR}" || { echo "Build Build ge-executor run package failed."; exit 1; }
   fi
   if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
-    TOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc \
     make_package "${BUILD_COMPONENT_DFLOW}" || { echo "Build Build dflow-executor run package failed."; exit 1; }
   fi
 
   ls -l ${BUILD_OUT_PATH}/cann-*.run && echo "AIR package success!"
 }
 
+build_opensource_air() {
+  echo "create build directory and build AIR";
+  mk_dir "${BUILD_PATH}"
+  cd "${BUILD_PATH}"
+  cmake -D BUILD_OPEN_PROJECT=True \
+        -D ENABLE_OPEN_SRC=True \
+        -D ENABLE_GE_COMPILE=${ENABLE_GE_COMPILE} \
+        -D ENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
+        -D ENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
+        -D BUILD_METADEF=${BUILD_METADEF} \
+        -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
+        -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+        -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+        -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+        ..
+
+  make ${VERBOSE} select_targets -j${THREAD_NUM} && make install
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make ${VERBOSE} -j${THREAD_NUM} && make install failed."
+    return 1
+  fi
+  echo "AIR build success!"
+
+  make generate_install_script_air package
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make package failed."
+    return 1
+  fi
+  [ -n "$(ls ${OUTPUT_PATH}/CANN-*.run 2>/dev/null)" ] && mv -f ${OUTPUT_PATH}/CANN-*.run ${OUTPUT_PATH}/package/
+  echo "AIR package success!"
+}
+
 main() {
   cd "${BASEPATH}"
   checkopts "$@"
+
+  if [ "X$ENABLE_GE_COMPILE" != "Xon" ] && [ "X$ENABLE_ENGINES_COMPILE" != "Xon" ] && [ "X$ENABLE_EXECUTOR_C_COMPILE" != "Xon" ] && [ "X$ENABLE_DFLOW_COMPILE" != "Xon" ]; then
+    ENABLE_GE_COMPILE="on"
+    ENABLE_ENGINES_COMPILE="on"
+    ENABLE_DFLOW_COMPILE="on"
+  fi
+
+  if [ "X$ENABLE_DFLOW_COMPILE" == "Xon" ] && [[ -n "${ASCEND_INSTALL_PATH}" ]]; then
+      export TOOLCHAIN_DIR=${ASCEND_INSTALL_PATH}/toolkit/toolchain/hcc
+  fi
 
   env
   g++ -v
 
   # 编译三方库
-    if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
-      bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
-    fi
-    if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
-      bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
-    fi
-    if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
-      bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
-    fi
+  if [ "X$ENABLE_PKG" == "Xon" ]; then
+      if [ "X$ENABLE_DFLOW_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_DFLOW}
+      fi
+      if [ "X$ENABLE_GE_EXECUTOR_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_EXECUTOR}
+      fi
+      if [ "X$ENABLE_GE_COMPILER_PKG" == "Xon" ]; then
+        bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
+      fi
+  fi
 
-  echo "---------------- Build AIR package ----------------"
   mk_dir ${OUTPUT_PATH}
-  mk_dir ${BUILD_OUT_PATH}
-  build_pkg || { echo "AIR build failed."; exit 1; }
+  if [ "X$ENABLE_PKG" != "Xon" ]
+  then
+    echo "---------------- OPEN_SOURCE_BUILD ----------------"
+    build_opensource_air || { echo "AIR build failed."; exit 1; }
+  else
+    echo "---------------- Build AIR package ----------------"
+    mk_dir ${BUILD_OUT_PATH}
+    mk_dir ${OUTPUT_PATH}
+    build_pkg || { echo "AIR build failed."; exit 1; }
+  fi
   echo "---------------- AIR build finished ----------------"
   date +"build end: %Y-%m-%d %H:%M:%S"
 }

@@ -303,8 +303,9 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
 
   auto iter = global_options.find("ge.autoTuneMode");
   if (iter != global_options.end() && !iter->second.empty()) {
-    const std::string reason = "Check parameter's options unsupport, The Auto Tune function has been discarded. "
-                               "Please use the AOE tool for tuning.";
+    const std::string reason =
+        "The configured value is not supported. The Auto Tune function has been deprecated. "
+        "Please use the AOE tool for tuning";
     REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
                               std::vector<const char_t *>({reason.c_str()}));
     GELOGE(GRAPH_FAILED,
@@ -409,7 +410,7 @@ class Impl {
                                         const std::vector<ge::NodePtr> &const_nodes, Graph &init_graph) const;
   graphStatus GenerateVariableUpdateGraph(const std::vector<ge::NodePtr> &var_nodes, Graph &update_graph) const;
 
-  NodePtr InsertOp(ComputeGraphPtr &compute_graph, const std::string &node_type,
+  NodePtr InsertOp(const ComputeGraphPtr &compute_graph, const std::string &node_type,
                    const std::string &node_name,
                    const std::vector<GeTensorDesc> &input_list,
                    const std::vector<GeTensorDesc> &output_list) const;
@@ -523,8 +524,7 @@ graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::strin
   if (!IsAttrIndexSetByUser(compute_graph, data_num, attr_index)) {
     if (index_input_shape_range_flag) {
       std::string situation = "Data op index";
-      std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
-                           "when set input shape range by index.";
+      std::string reason = "When setting the input shape range by index, you must set the index attribute of all DATA operators";
       REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"situation", "reason"}),
                                 std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
       GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Data op index is not set, total data op num[%ld], "
@@ -540,8 +540,7 @@ graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::strin
       omg_context_.user_attr_index_valid = false;
       if (index_input_shape_range_flag) {
         std::string situation = "Data op index[" + std::to_string(i) + "]";
-        std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
-                             "when set input shape range by index";
+        std::string reason = "When setting the input shape range by index, you must set the index attribute of all DATA operators";
         REPORT_PREDEFINED_ERR_MSG("E13025", std::vector<const char_t *>({"situation", "reason"}),
                                   std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
         GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Attr index [%ld] is not set, total data op num[%ld], "
@@ -627,7 +626,7 @@ graphStatus Impl::CheckBuildModeAndBuildStep() {
   if (it != options_.end() && !(it->second.empty())) {
     if (build_mode_options.find(it->second) == build_mode_options.end()) {
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({BUILD_MODE, it->second.c_str(), "value is unsupported. Please check!"}));
+          std::vector<const char_t *>({BUILD_MODE, it->second.c_str(), "The current value is not within the valid range."}));
       GELOGE(GRAPH_PARAM_INVALID, "[Check][BuildMode]:%s is unsupported. Please check!", it->second.c_str());
       return GRAPH_PARAM_INVALID;
     }
@@ -637,14 +636,16 @@ graphStatus Impl::CheckBuildModeAndBuildStep() {
   if (it != options_.end() && !(it->second.empty())) {
     if (build_step_options.find(it->second) == build_step_options.end()) {
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({BUILD_STEP, it->second.c_str(), "value is unsupported. Please check!"}));
+          std::vector<const char_t *>({BUILD_STEP, it->second.c_str(), "The current value is not within the valid range."}));
       GELOGE(GRAPH_PARAM_INVALID, "[Check][BuildStep]:%s is unsupported. Please check!", it->second.c_str());
       return GRAPH_PARAM_INVALID;
     }
   } else {
     if (build_mode == BUILD_MODE_TUNING) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({BUILD_STEP, "null", "tuning must specify build step. Please check!"}));
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
+          std::vector<const char_t *>(
+              {BUILD_STEP, "null", "If the build mode is set to TUNING, the build step must be specified."}));
       GELOGE(GRAPH_PARAM_INVALID, "[Check][BUILD_STEP] tuning must specify build step. Please check!");
       return GRAPH_PARAM_INVALID;
     }
@@ -698,7 +699,8 @@ graphStatus Impl::CheckOptions(const std::map<std::string, std::string> &options
   it = options_.find(ge::ir_option::OP_PRECISION_MODE);
   if (it != options_.end() && !it->second.empty() && !ge::CheckInputPathValid(it->second)) {
     REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-        std::vector<const char_t *>({ge::ir_option::OP_PRECISION_MODE, it->second.c_str(), "path is not found"}));
+                              std::vector<const char_t *>({ge::ir_option::OP_PRECISION_MODE, it->second.c_str(),
+                                                           "Path defined by op precision mode is not found."}));
     GELOGE(GRAPH_PARAM_INVALID, "[Check][OP_PRECISION_MODE] %s not found", it->second.c_str());
     return GRAPH_PARAM_INVALID;
   }
@@ -740,6 +742,7 @@ graphStatus Impl::Init(const Graph &graph, const std::map<std::string, std::stri
     return ret;
   }
   std::string input_shape = GetParam(ge::ir_option::INPUT_SHAPE);
+  std::string input_hint_shape = GetParam(ge::ir_option::INPUT_HINT_SHAPE);
   std::string input_format = GetParam(ge::ir_option::INPUT_FORMAT);
   std::string input_shape_range = GetParam(ge::INPUT_SHAPE_RANGE);
   std::string dynamic_batch_size = GetParam(ge::ir_option::DYNAMIC_BATCH_SIZE);
@@ -764,6 +767,13 @@ graphStatus Impl::Init(const Graph &graph, const std::map<std::string, std::stri
                         : options_[ge::ir_option::LOG_LEVEL];
   GE_CHK_BOOL_RET_STATUS_NOLOG(ge::CheckLogParamValidAndSetLogLevel(log) == 0, GRAPH_PARAM_INVALID);
   options_[ge::ir_option::LOG_LEVEL] = log;
+
+  auto ret_status = CheckHintShapeConflictWithDynamicParam(input_hint_shape, dynamic_batch_size,
+                                                           dynamic_image_size, dynamic_dims);
+  if (ret_status != ge::SUCCESS) {
+    GELOGE(GRAPH_PARAM_INVALID, "[Check][inputHintShape] failed!");
+    return GRAPH_PARAM_INVALID;
+  }
 
   auto status = CheckDynamicInputParamValid(dynamic_batch_size, dynamic_image_size, dynamic_dims, input_shape,
                                             input_shape_range, input_format, is_dynamic_input_);
@@ -904,8 +914,9 @@ graphStatus Impl::SetInputs(std::vector<ge::GeTensor> &inputs, const std::vector
 graphStatus Impl::CheckAutoTuneMode(const std::map<std::string, std::string> &options) const {
   auto iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
-    const std::string reason = "Check parameter's options unsupport, The Auto Tune function has been discarded. "
-                               "Please use the AOE tool for tuning.";
+    const std::string reason =
+        "The configured value is not supported. The Auto Tune function has been deprecated. "
+        "Please use the AOE tool for tuning";
     REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
                               std::vector<const char_t *>({reason.c_str()}));
     GELOGE(
@@ -1030,7 +1041,8 @@ graphStatus Impl::GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph
 
     // construct variable node
     std::string var_name = const_op_desc->GetName() + "_var";
-    auto var_node = InsertOp(infer_compute_graph, ge::VARIABLE, var_name, {const_tensor_desc}, {const_tensor_desc});
+    auto var_node = InsertOp(const_node->GetOwnerComputeGraph(), ge::VARIABLE, var_name,
+                             {const_tensor_desc}, {const_tensor_desc});
     GE_ASSERT_NOTNULL(var_node);
     var_nodes.emplace_back(var_node);
     GELOGI("insert variable node %s success", var_node->GetNamePtr());
@@ -1041,14 +1053,14 @@ graphStatus Impl::GenerateVariableInferGraph(const ComputeGraphPtr &origin_graph
     }
     GE_ASSERT_SUCCESS(GraphUtils::ReplaceNodeAnchors(var_node, const_node, {}, output_map));
     NodeUtils::UnlinkAll(*const_node);
-    GE_ASSERT_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(infer_compute_graph, const_node));
+    GE_ASSERT_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(const_node->GetOwnerComputeGraph(), const_node));
     GELOGI("insert variable node %s replace %s success", var_node->GetNamePtr(), const_node->GetNamePtr());
   }
   infer_graph = GraphUtilsEx::CreateGraphFromComputeGraph(infer_compute_graph);
   return GRAPH_SUCCESS;
 }
 
-NodePtr Impl::InsertOp(ComputeGraphPtr &compute_graph, const string &node_type, const string &node_name,
+NodePtr Impl::InsertOp(const ComputeGraphPtr &compute_graph, const string &node_type, const string &node_name,
                        const vector<GeTensorDesc> &input_list, const vector<GeTensorDesc> &output_list) const {
   auto op_desc = MakeShared<OpDesc>(node_name, node_type);
   GE_ASSERT_NOTNULL(op_desc);
@@ -1297,8 +1309,11 @@ graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &gra
   }
   GE_ASSERT_SUCCESS(CheckVarDesc(graph_with_options, session_id));
   // gather bundle model
-  GE_ASSERT_SUCCESS(ModelHelper::SaveBundleModelBufferToMem(models, model), "Save models to bundle model failed.");
-
+  const auto &var_manager = VarManagerPool::Instance().GetVarManager(session_id);
+  GE_CHECK_NOTNULL(var_manager);
+  uint64_t var_size = static_cast<uint64_t>(var_manager->GetVarMemSize(RT_MEMORY_HBM));
+  GE_ASSERT_SUCCESS(ModelHelper::SaveBundleModelBufferToMem(models, var_size, model),
+                    "Save models to bundle model failed.");
   return GRAPH_SUCCESS;
 }
 
@@ -1382,21 +1397,30 @@ graphStatus aclgrphBundleSaveModelImpl(const std::string &output_file, const Mod
   size_t sub_model_num = model_header->model_num;
 
   std::vector<ModelBufferData> repacked_buffers;
-  repacked_buffers.resize(sub_model_num);
   std::map<std::string, std::pair<int64_t, GeTensorDesc>> var_name_to_verify_info;
   std::string output_file_name = output_file + ".om";
-
-  const size_t header_size =
-      sizeof(ModelFileHeader) + sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * sub_model_num;
-  GE_ASSERT_TRUE(model.length >= header_size, "Bundle model len is invalid.");
+  GE_ASSERT_TRUE(model.length >= (sizeof(ModelFileHeader) + sizeof(ModelPartitionTable)), "Bundle model len is invalid.");
   auto *partition_table = PtrToPtr<uint8_t, ModelPartitionTable>(model.data.get() + sizeof(ModelFileHeader));
+  const size_t partition_num = partition_table->num;
+  const size_t header_size =
+      sizeof(ModelFileHeader) + sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * partition_num;
 
   size_t current_offset{header_size};
-  for (size_t i = 0UL; i < sub_model_num; ++i) {
+  GE_ASSERT_TRUE(model.length >= current_offset,
+      "Bundle model len is invalid, model length is %lu, current_offset is %zu", model.length, current_offset);
+  size_t other_part_cnt = 0U; // other part is ordered in front of submodel partition
+  for (size_t i = 0UL; i < partition_num; ++i) {
     ModelData sub_model_data;
     sub_model_data.model_data = model.data.get() + current_offset;
     sub_model_data.model_len = partition_table->partition[i].mem_size;
     current_offset += partition_table->partition[i].mem_size;
+    GE_ASSERT_TRUE(model.length >= current_offset,
+        "Bundle model len is invalid, model length is %lu, current_offset is %zu", model.length, current_offset);
+    if (partition_table->partition[i].type != BUNDLE_MODEL_INFO) {
+      GELOGI("current partition %zu, type %d is not bundle sub model", i, partition_table->partition[i].type);
+      ++other_part_cnt;
+      continue;
+    }
     ModelHelper model_helper;
     const ModelFileHeader *sub_model_header = nullptr;
     GE_ASSERT_SUCCESS(model_helper.GetModelFileHead(sub_model_data, sub_model_header),
@@ -1416,25 +1440,37 @@ graphStatus aclgrphBundleSaveModelImpl(const std::string &output_file, const Mod
           "Variable validation failed. Please ensure that the variables has been compiled under the same session.");
       model_helper.GetGeRootModel()->GetRootGraph();
       GELOGD("Load root model successfully.");
+      ModelBufferData cur_buf;
       GE_ASSERT_SUCCESS(
-          model_helper.PackSoToModelData(sub_model_data, output_file + ".om", repacked_buffers[i], false));
+          model_helper.PackSoToModelData(sub_model_data, output_file + ".om", cur_buf, false));
+      repacked_buffers.emplace_back(cur_buf);
       if (model_helper.IsSoStore()) {
         output_file_name = ModelHelper::GetOutputFileName();
       }
     }
   }
+  GE_ASSERT_TRUE((partition_num - other_part_cnt) == sub_model_num, "partition_num %zu, other_part_cnt %zu, sub_model_num %zu",
+                 partition_num, other_part_cnt, sub_model_num);
+  GE_ASSERT_TRUE(repacked_buffers.size() == sub_model_num, "repacked num %zu should be equal to %zu",
+                 repacked_buffers.size(), sub_model_num);
 
   // bundle save
   ModelFileHeader *bundle_header = const_cast<ModelFileHeader *>(model_header);
-  size_t offset{sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * sub_model_num};
-  bundle_header->model_length = header_size;
+  size_t first_sub_model_offset = partition_table->partition[other_part_cnt].mem_offset; // first sub model offset
+  bundle_header->model_length = sizeof(ModelFileHeader) + first_sub_model_offset;
+  size_t offset = first_sub_model_offset;
+  // only update sub model offset partition info
   for (size_t i = 0UL; i < sub_model_num; ++i) {
-    partition_table->partition[i].mem_size = repacked_buffers[i].length;
-    partition_table->partition[i].mem_offset = offset;
+    const size_t sub_model_id = i + other_part_cnt;
+    partition_table->partition[sub_model_id].mem_size = repacked_buffers[i].length;
+    partition_table->partition[sub_model_id].mem_offset = offset;
     bundle_header->model_length += repacked_buffers[i].length;
     offset += repacked_buffers[i].length;
   }
-  GE_ASSERT_SUCCESS(FileSaver::SaveToFile(output_file_name, model.data.get(), header_size));
+  // save head, partition info and other partition mem
+  GE_ASSERT_SUCCESS(FileSaver::SaveToFile(output_file_name, model.data.get(),
+                                          (sizeof(ModelFileHeader) + first_sub_model_offset)));
+  // save repacked sub models mem last
   for (size_t i = 0UL; i < sub_model_num; ++i) {
     GE_ASSERT_SUCCESS(
         FileSaver::SaveToFile(output_file_name, repacked_buffers[i].data.get(), repacked_buffers[i].length, true));
@@ -1652,7 +1688,7 @@ static std::string AttrTypeToSerialString(aclgrphAttrType attr_type) {
   if (it != kAttrTypeToStringMap.end()) {
     return it->second;
   } else {
-    const std::string reason = "attr_type not suppor. ";
+    const std::string reason = "aclgrphAttrType " + std::to_string(attr_type) + " is not supported";
     REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
                               std::vector<const char_t *>({reason.c_str()}));
     GELOGE(GRAPH_FAILED, "[Check][AclgrphAttrType] attr_type not support %u", attr_type);

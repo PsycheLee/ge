@@ -21,11 +21,11 @@ tests/engines/cpueng
 [rts]
 compiler/engines/rts_engine
 
-[rts_llt]
-tests/engines/rts_engine
-
 [dvpp_llt]
 tests/engines/dvppeng
+
+[rts_llt]
+tests/engines/rts_engine
 
 [ge_executor_c]
 runtime/c

@@ -91,6 +91,7 @@ target_link_libraries(acl_op_compiler PRIVATE
     ge_runner
     ge_common_base
     error_manager
+    platform
     -Wl,--as-needed
     -ldl
      $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

@@ -30,6 +30,7 @@ class GE_FUNC_VISIBILITY GeLocalOpsKernelBuilder : public OpsKernelBuilder {
 
  private:
   using CalcOpParamCall = std::function<graphStatus(const Node &node)>;
+  static std::map<std::string, CalcOpParamCall> calc_op_param_call;
 
   graphStatus CalcMemSizeByNodeType(OpDescPtr &op_desc, GeTensorDesc &output_tensor,
                                     int64_t &output_mem_size, const std::string &node_type);

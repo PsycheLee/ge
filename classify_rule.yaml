@@ -31,6 +31,8 @@ graphengine:
       - compiler/api/gelib/
       - compiler/api/aclgrph/
       - compiler/engines/local_engine/
+      - compiler/engines/custom_engine/
+      - api/acl/
       - api/atc/
       - compiler/engines/manager/opskernel_manager/
       - compiler/opt_info/
@@ -49,6 +51,7 @@ graphengine:
       - inc/graph_metadef/
       - api/session/
       - dflow/
+      - dflow/llm_datadist
       - runtime/stub
       - runtime/v1
       - runtime/v2
@@ -65,6 +68,7 @@ graphengine:
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
+      - tests/acl_ut
       - tests/benchmark
       - tests/bin
       - tests/depends
@@ -78,8 +82,7 @@ graphengine:
       - tests/CMakeLists.txt
       - tests/run_test.sh
       - tests/dflow
-      - dflow/udf
-      - scripts/build
+      - scripts/build/ge_build.sh
       - scripts/clean
       - scripts/config
       - scripts/coverage
@@ -94,6 +97,7 @@ graphengine:
       - scripts/build_fwk.sh
       - base/CMakeLists.txt
       - base/parser
+      - runtime/v1/graph/load/model_manager/model_manager.cc
       - runtime/v2/engine/aicpu/kernel/rts_stub.cc
       - dflow/deployer/daemon/deployer_daemon.cc
       - dflow/deployer/common/utils/process_utils.cc
@@ -110,7 +114,6 @@ graphengine:
       - dflow/flow_graph/data_flow_attr_define.cc
       - compiler/graph/eager_style/eager_style_generator/main.cc
       - examples
-      - api/acl
       - inc/external/acl
       - graph_metadef/graph/attr/ge_attr_define.cc
       - runtime/v2/engine/aicpu

@@ -11,7 +11,6 @@
 #ifndef GE_PLUGIN_ENGINE_DNNENGINES_H_
 #define GE_PLUGIN_ENGINE_DNNENGINES_H_
 
-#include <map>
 #include <memory>
 #include <string>
 
@@ -24,6 +23,13 @@ class GE_FUNC_VISIBILITY AICoreDNNEngine : public DNNEngine {
   explicit AICoreDNNEngine(const std::string &engine_name);
   explicit AICoreDNNEngine(const DNNEngineAttribute &attrs) : DNNEngine(attrs) {}
   ~AICoreDNNEngine() override = default;
+};
+
+class GE_FUNC_VISIBILITY CustomDNNEngine : public DNNEngine {
+ public:
+  explicit CustomDNNEngine(const std::string &engine_name);
+  explicit CustomDNNEngine(const DNNEngineAttribute &attrs) : DNNEngine(attrs) {}
+  ~CustomDNNEngine() override = default;
 };
 
 class GE_FUNC_VISIBILITY VectorCoreDNNEngine : public DNNEngine {

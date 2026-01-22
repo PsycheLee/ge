@@ -29,18 +29,8 @@ namespace ge {
 namespace ge_local {
 REGISTER_OPS_KERNEL_BUILDER(kGeLocalOpKernelLibName, GeLocalOpsKernelBuilder);
 
-namespace {
-const char *const kConstantOpType = "Constant";
-const char *const kFileConstantOpType = "FileConstant";
-const char *const kConstOpType = "Const";
-const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
-const int64_t kMemAlignSize = 32;
-int64_t AlignOutputMemSize(const int64_t mem_size) {
-  GE_ASSERT_TRUE(mem_size < std::numeric_limits<int64_t>::max() - kMemAlignSize);
-  return (mem_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + kMemAlignSize;
-}
 using CalcOpParamCall = std::function<graphStatus(const Node &node)>;
-std::map<std::string, CalcOpParamCall> calc_op_param_call = {
+std::map<std::string, CalcOpParamCall> GeLocalOpsKernelBuilder::calc_op_param_call = {
   {PHONYCONCAT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonyConcatNodeOffset},
   {PHONYSPLIT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset},
   {"Bitcast", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
@@ -55,6 +45,17 @@ std::map<std::string, CalcOpParamCall> calc_op_param_call = {
   {"SqueezeV3", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
   {"UnsqueezeV3", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput}
 };
+
+namespace {
+const char *const kConstantOpType = "Constant";
+const char *const kFileConstantOpType = "FileConstant";
+const char *const kConstOpType = "Const";
+const std::unordered_set<std::string> kDependComputeOps = {"StackPop"};
+const int64_t kMemAlignSize = 32;
+int64_t AlignOutputMemSize(const int64_t mem_size) {
+  GE_ASSERT_TRUE(mem_size < std::numeric_limits<int64_t>::max() - kMemAlignSize);
+  return (mem_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + kMemAlignSize;
+}
 }  // namespace
 
 GeLocalOpsKernelBuilder::~GeLocalOpsKernelBuilder() {

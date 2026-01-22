@@ -45,8 +45,10 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(datagw_INCLUDE_DIR
-    NAMES aicpu/aicpu_schedule/aicpusd_info.h
-    PATH_SUFFIXES pkg_inc
+    NAMES aicpu/queue_schedule/dgw_client.h
+    PATH_SUFFIXES
+        pkg_inc/
+        include/experiment/datagw
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -74,13 +76,12 @@ if(datagw_FOUND)
     add_library(dgw_client SHARED IMPORTED)
     set_target_properties(dgw_client PROPERTIES
         INTERFACE_LINK_LIBRARIES "datagw_headers"
-        IMPORTED_LINK_DEPENDENT_LIBRARIES "c_sec;slog;ascend_hal_stub"
         IMPORTED_LOCATION "${dgw_client_SHARED_LIBRARY}"
     )
 
     add_library(datagw_headers INTERFACE IMPORTED)
     set_target_properties(datagw_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${datagw_INCLUDE_DIR};${datagw_INCLUDE_DIR}/aicpu;${datagw_INCLUDE_DIR}/aicpu/queue_schedule;${datagw_INCLUDE_DIR}/aicpu/aicpu_schedule;${datagw_INCLUDE_DIR}/aicpu/tsd;${datagw_INCLUDE_DIR}/aicpu/common"
+        INTERFACE_INCLUDE_DIRECTORIES "${datagw_INCLUDE_DIR};${datagw_INCLUDE_DIR}/aicpu;${datagw_INCLUDE_DIR}/aicpu/queue_schedule;${datagw_INCLUDE_DIR}/aicpu/aicpu_schedule;${datagw_INCLUDE_DIR}/aicpu/aicpu_schedule/aicpu_sharder;${datagw_INCLUDE_DIR}/aicpu/tsd;${datagw_INCLUDE_DIR}/aicpu/common"
     )
 
     include(CMakePrintHelpers)
