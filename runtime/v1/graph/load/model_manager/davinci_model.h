@@ -51,9 +51,10 @@
 #include "reusable_stream_allocator.h"
 #include "memory_block_manager.h"
 #include "common/memory/tensor_trans_utils.h"
-#include "graph/load/model_manager/kernel/model_kernel_handles_manager.h"
-#include "common/kernel_handles_manager/kernel_handle_utils.h"
+#include "model_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.h"
 #include "runtime/rts/rts_dqs.h"
+
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -692,7 +693,7 @@ class DavinciModel {
   bool IsDumpLayerOpModelEnable() const {
     return GetDumpProperties().IsDumpLayerOpModelEnable();
   }
-  KernelHandlesManagerPtr GetKernelHandlesManager(KernelHandleType kernel_type) const {
+  KernelHandlesManagerPtr GetKernelHandlesManager(KernelHandleType kernel_type) {
     return model_kernel_handles_manager_.GetKernelHandle(kernel_type);
   }
   bool ModelNeedDump() const;
@@ -1414,6 +1415,7 @@ class DavinciModel {
   void InitExceptionDumpInfo(const OpDescPtr &op_desc, uintptr_t args, size_t arg_size,
                              const std::map<uint64_t, uint64_t> &cust_to_relevant_offset,
                              ExtraOpInfo &extra_dump_info) const;
+
   uint32_t GetGraphId() const;
   std::string GetWeightsMemId() const;
   Status ParseHostInputIndexOption(const size_t input_num);
