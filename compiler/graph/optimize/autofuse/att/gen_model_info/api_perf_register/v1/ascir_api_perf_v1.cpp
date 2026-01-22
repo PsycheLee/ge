@@ -198,7 +198,7 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node_ptr, GetNodeOutTensorName(node_ptr, 0), merged_output_shapes));
   NodeDetail dma_info =
       NodeDetail{node_name, node_ptr->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
-  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen, true));
   return ge::SUCCESS;
 }
@@ -224,7 +224,7 @@ ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node_ptr, GetNodeOutTensorName(node_ptr, 0), merged_output_shapes));
   NodeDetail dma_info =
       NodeDetail{node_name, node_ptr->GetType(), {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
-  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen, true));
   return ge::SUCCESS;
 }

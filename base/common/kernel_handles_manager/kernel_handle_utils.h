@@ -19,8 +19,9 @@ namespace ge {
 struct LaunchKernelConfig {
   uint8_t schedule_mode{0U};
   uint32_t local_memory_size{0U};
+  rtEngineType engine_type{RT_ENGINE_TYPE_AIC};
   uint32_t block_dim_offset{0U};
-  bool is_block_taks_prefetch{false};
+  bool is_block_task_prefetch{false};
   bool is_data_dump{false};
   uint16_t time_out{0U};
 };

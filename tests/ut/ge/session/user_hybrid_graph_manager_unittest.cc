@@ -150,7 +150,7 @@ TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicGear) {
   EXPECT_TRUE(user_hybrid_graph_manager.TryGetDynamicGraphId(graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id));
   user_hybrid_graph_manager.SetDynamicGearInfo(dynamic_gear_graph_id, dynamic_dims_info);
 
-  std::vector<Tensor> inputs;
+  std::vector<gert::Tensor> inputs;
   uint32_t selected_graph_id = 0U;
   ASSERT_NE(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
                                                          inputs, selected_graph_id), SUCCESS);
@@ -159,25 +159,10 @@ TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicGear) {
                                                          inputs, selected_graph_id), SUCCESS);
 
   inputs.clear();
-  std::vector<ge::Tensor> ge_inputs;
-  std::vector<int64_t> shape_1{4,3,4,224};
-  Shape input_shape_1(shape_1);
-  ge::TensorDesc tensor_desc_1(input_shape_1);
-
-  std::vector<int64_t> shape_2{1, 3, 224, 224};
-  Shape input_shape_2(shape_2);
-  ge::TensorDesc tensor_desc_2(input_shape_2);
-
-  std::vector<int64_t> shape_3{3,3,4,224};
-  Shape input_shape_3(shape_3);
-  ge::TensorDesc tensor_desc_3(input_shape_3);
-
-  ge_inputs.emplace_back(Tensor(tensor_desc_1));
-  ge_inputs.emplace_back(Tensor(tensor_desc_2));
-  ge_inputs.emplace_back(Tensor(tensor_desc_3));
-  std::vector<gert::Tensor> gert_tensors;
-  TensorTransUtils::Tensors2GertTensors(ge_inputs, gert_tensors);
-
+  std::vector<gert::Tensor> ge_inputs(3);
+  ge_inputs[0].MutableStorageShape() = {4,3,4,224};
+  ge_inputs[1].MutableStorageShape() = {1, 3, 224, 224};
+  ge_inputs[2].MutableStorageShape() = {3,3,4,224};
   ASSERT_EQ(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
                                                          ge_inputs, selected_graph_id), SUCCESS);
   ASSERT_TRUE(selected_graph_id == dynamic_gear_graph_id);
@@ -208,25 +193,10 @@ TEST_F(UserHybridGraphManagerlUT, SelectExecuteGraph_MatchDynamicShape) {
   EXPECT_TRUE(user_hybrid_graph_manager.TryGetDynamicGraphId(graph_id, dynamic_gear_graph_id, dynamic_shape_graph_id));
   user_hybrid_graph_manager.SetDynamicGearInfo(dynamic_gear_graph_id, dynamic_dims_info);
 
-  std::vector<ge::Tensor> inputs;
-  std::vector<int64_t> shape_1{3,3,3,224};
-  Shape input_shape_1(shape_1);
-  ge::TensorDesc tensor_desc_1(input_shape_1);
-
-  std::vector<int64_t> shape_2{1, 3, 224, 224};
-  Shape input_shape_2(shape_2);
-  ge::TensorDesc tensor_desc_2(input_shape_2);
-
-  std::vector<int64_t> shape_3{3,3,3,224};
-  Shape input_shape_3(shape_3);
-  ge::TensorDesc tensor_desc_3(input_shape_3);
-
-  inputs.emplace_back(Tensor(tensor_desc_1));
-  inputs.emplace_back(Tensor(tensor_desc_2));
-  inputs.emplace_back(Tensor(tensor_desc_3));
-
-  std::vector<gert::Tensor> gert_inputs;
-  TensorTransUtils::Tensors2GertTensors(inputs, gert_inputs);
+  std::vector<gert::Tensor> inputs(3);
+  inputs[0].MutableStorageShape() = {3,3,3,224};
+  inputs[1].MutableStorageShape() = {1, 3, 224, 224};
+  inputs[2].MutableStorageShape() = {3,3,3,224};
   uint32_t selected_graph_id = 0U;
   ASSERT_EQ(user_hybrid_graph_manager.SelectExecuteGraph(dynamic_gear_graph_id, dynamic_shape_graph_id,
                                                          inputs, selected_graph_id), SUCCESS);

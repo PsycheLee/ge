@@ -2020,10 +2020,10 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase2) {
   input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input2);
   att::TensorShapeInfo input3;
-  input2.data_type = "float16";
-  input2.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
-  input2.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
-  input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
+  input3.data_type = "float16";
+  input3.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input3.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input3.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input3);
 
   // 构造输出形状
@@ -6384,6 +6384,8 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev2) {
   EXPECT_EQ(ge::SUCCESS, GraphConstructUtils::CreateSimpleLoadStoreOp(asc_graph));
   auto node_ptr = asc_graph.FindNode("load");
   EXPECT_FALSE(node_ptr == nullptr);
+  node_ptr->outputs[0].attr.vectorized_axis = {0, 1, 2, 3};
+  node_ptr->outputs[0].attr.axis = {0, 1, 2, 3};
   auto perf = GetPerfFunc(op_type);
   NodeInfo node;
   node.node_ptr = node_ptr;

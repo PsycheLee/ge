@@ -19,7 +19,7 @@ class TransposeFusionCaseGenerator : public FusionCaseGenerator {
  public:
   Status Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs,
                   std::vector<std::string> &score_functions) override;
-  bool IsTransposeTask() const override {
+  bool HasLoadStoreConversion() const override {
     return true;
   }
 

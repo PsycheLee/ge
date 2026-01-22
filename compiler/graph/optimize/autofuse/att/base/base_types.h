@@ -194,7 +194,11 @@ template <typename T>
 inline std::string DebugString(const std::vector<T> &strs) {
   std::string s = "[";
   for (auto &str : strs) {
-    s += str;
+    if constexpr (std::is_integral_v<T>) {
+      s.append(std::to_string(str));
+    } else if constexpr (std::is_same_v<T, std::string>) {
+      s.append(str);
+    }
     s += ",";
   }
   s += "]";

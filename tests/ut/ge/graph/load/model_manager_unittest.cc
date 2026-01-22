@@ -602,6 +602,8 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos_fr
   OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
   mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
   EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
+  rtBinHandle bin_handle = (void *)0x12000;
+  mm.SetPlatformBinHandle(bin_handle);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
 
   // ===launch过再申请内存，相同核数配置根据cust_platform_infos_addr_to_launch_复用缓存===
@@ -719,6 +721,8 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos_fr
   OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
   mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
   EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
+  rtBinHandle bin_handle = (void *)0x12000;
+  mm.SetPlatformBinHandle(bin_handle);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
 
   // ===launch过再申请内存，相同核数配置根据cust_platform_infos_addr_to_launch_复用缓存===

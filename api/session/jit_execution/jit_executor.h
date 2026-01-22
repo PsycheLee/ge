@@ -26,20 +26,26 @@
 
 namespace ge {
 struct UserGraphExecution {
-  UserGraphExecution(uint32_t graph_id, const std::vector<Tensor> &inputs, const RunAsyncCallback &callback_func,
-    uint64_t session_id_param)
-      : user_graph_id(graph_id), external_inputs(inputs), callback(callback_func), session_id(session_id_param) {
-    rt_inputs.resize(external_inputs.size());
-    inputs_memblocks.resize(external_inputs.size());
+  UserGraphExecution(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+    const RunAsyncCallbackV2 &callback_func, uint64_t session_id_param)
+      : user_graph_id(graph_id), callback(callback_func), session_id(session_id_param), external_rt_inputs(&inputs) {
+    inputs_memblocks.resize(inputs.size());
+  }
+  // for RunGraphAsync
+  UserGraphExecution(uint32_t graph_id, std::vector<gert::Tensor> &&inputs,
+    const RunAsyncCallbackV2 &callback_func, uint64_t session_id_param)
+      : user_graph_id(graph_id), callback(callback_func), session_id(session_id_param),
+    input_tensors_holder(std::move(inputs)), external_rt_inputs(&input_tensors_holder) {
+    inputs_memblocks.resize(input_tensors_holder.size());
   }
   ~UserGraphExecution() = default;
   uint32_t user_graph_id;
-  std::vector<Tensor> external_inputs;
-  std::vector<gert::Tensor> rt_inputs;
   std::vector<MemBlock *> inputs_memblocks;
-  RunAsyncCallback callback{nullptr};
+  RunAsyncCallbackV2 callback{nullptr};
   void *stream{nullptr};
   uint64_t session_id;
+  // 仅RunGraphAsync，inputs需要保存在input_tensors_holder中
+  std::vector<gert::Tensor> input_tensors_holder;
   const std::vector<gert::Tensor> *external_rt_inputs{nullptr};
   std::vector<gert::Tensor> *rt_outputs{nullptr};
   std::map<AscendString, AscendString> load_options;

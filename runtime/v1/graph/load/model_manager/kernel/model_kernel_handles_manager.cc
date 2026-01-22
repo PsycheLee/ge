@@ -8,15 +8,20 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef METADEF_CXX_GERT_MEM_BLOCK_H
-#define METADEF_CXX_GERT_MEM_BLOCK_H
-#include <cstdint>
-namespace gert {
-class GertMemBlock {
- public:
-  virtual ~GertMemBlock() = default;
-  virtual void Free(int64_t stream_id) = 0;
-  virtual void *GetAddr() = 0;
-};
-}  // namespace gert
-#endif  // METADEF_CXX_GERT_MEM_BLOCK_H
+#include "model_kernel_handles_manager.h"
+#include "common/checker.h"
+
+namespace ge {
+KernelHandlesManagerPtr ModelKernelHandlesManager::GetKernelHandle(KernelHandleType kernel_type) const {
+  auto iter = kernel_handles_.find(kernel_type);
+  GE_ASSERT_TRUE(iter != kernel_handles_.end(), "Invalid kernel type: %d", kernel_type);
+  return iter->second;
+}
+graphStatus ModelKernelHandlesManager::ClearAllHandle() {
+  for (auto &kernel_handle_iter : kernel_handles_) {
+    GE_ASSERT_NOTNULL(kernel_handle_iter.second);
+    GE_ASSERT_SUCCESS(kernel_handle_iter.second->ClearKernel());
+  }
+  return SUCCESS;
+}
+}

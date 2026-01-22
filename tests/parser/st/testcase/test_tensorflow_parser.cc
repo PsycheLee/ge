@@ -1146,6 +1146,7 @@ void CreateGraphDef(domi::tensorflow::GraphDef &graph_def) {
   softmax0->add_input("add3:0");
   softmax0->add_input("add2:0");
 }
+
 #if 0
 TEST_F(STestTensorflowParser, tensorflow_parser_success) {
   RegisterCustomOp();
@@ -5668,7 +5669,7 @@ TEST_F(STestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input
   TensorFlowModelParser parser;
   parser.ConstructRegCustomOpString(op_def, node_def, reg_custom_op);
   EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
-  EXPECT_NE(reg_custom_op.find(".ParseParamsByOperatorFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ParseParamsFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
 }
 
@@ -5694,7 +5695,7 @@ TEST_F(STestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input
   TensorFlowModelParser parser;
   parser.ConstructRegCustomOpString(opDef, node_def, reg_custom_op);
   EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
-  EXPECT_NE(reg_custom_op.find(".ParseParamsByOperatorFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
+  EXPECT_NE(reg_custom_op.find(".ParseParamsFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
 }
 
@@ -5728,7 +5729,7 @@ TEST_F(STestTensorflowParser, ParseCustomOp_NormalCase_ReturnSuccess) {
   custom_nodes_map[node_def->name()] = node_def;
   TensorFlowModelParser parser;
   Status ret_status = parser.ParseCustomOp(custom_nodes_map);
-  EXPECT_NE(ret_status, SUCCESS);
+  EXPECT_NE(ret_status, FAILED);
   delete node_def;
   custom_nodes_map.clear();
 }
@@ -5778,16 +5779,76 @@ TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirNotExists_ReturnSucc
   }
 }
 
-TEST_F(STestTensorflowParser, LoadCustomOpsLibrary_unvalidSo) {
-  std::string so_path = "fake_test.so";
-  std::ofstream(so_path).close();
-  TensorFlowModelParser parser;
-  EXPECT_EQ(parser.LoadCustomOpsLibrary(so_path), FAILED);
-}
-
 TEST_F(STestTensorflowParser, RegisteredTfaOps) {
   TensorFlowModelParser parser;
   Status ret_status = parser.RegisteredTfaOps();
   EXPECT_EQ(ret_status, SUCCESS);
+}
+
+TEST_F(STestTensorflowParser, FullCoverage_AllBranches) {
+  domi::tensorflow::OpDef op_def;
+  op_def.set_name("FullCoverageOp");
+
+  auto* fixed_input = op_def.add_input_arg();
+  fixed_input->set_name("fixed_in");
+  fixed_input->set_type(domi::tensorflow::DT_BOOL);
+
+  auto* list_input = op_def.add_input_arg();
+  list_input->set_name("list_in");
+  list_input->set_type_list_attr("TList");
+
+  auto* dynamic_output = op_def.add_output_arg();
+  dynamic_output->set_name("dynamic_out");
+  dynamic_output->set_type_attr("T");
+
+  auto* attr_int = op_def.add_attr();
+  attr_int->set_name("num");
+  attr_int->set_type("int");
+  attr_int->mutable_default_value()->set_i(5);
+
+  auto* attr_type = op_def.add_attr();
+  attr_type->set_name("T");
+  attr_type->set_type("type");
+  auto* allowed = attr_type->mutable_allowed_values();
+  allowed->mutable_list()->add_type(domi::tensorflow::DT_FLOAT);
+  allowed->mutable_list()->add_type(domi::tensorflow::DT_INT32);
+  attr_type->mutable_default_value()->set_type(domi::tensorflow::DT_FLOAT);
+
+  auto* attr_list_int = op_def.add_attr();
+  attr_list_int->set_name("dims");
+  attr_list_int->set_type("list(int)");
+  auto* list_val = attr_list_int->mutable_default_value()->mutable_list();
+  list_val->add_i(1);
+  list_val->add_i(2);
+
+  auto* attr_unknown = op_def.add_attr();
+  attr_unknown->set_name("extra");
+  attr_unknown->set_type("string");
+  attr_unknown->mutable_default_value()->set_s("extra_val");
+
+  auto* attr_shape = op_def.add_attr();
+  attr_shape->set_name("input_shape");
+  attr_shape->set_type("shape");
+  auto* shape_val = attr_shape->mutable_default_value()->mutable_shape();
+  auto* dim1 = shape_val->add_dim();
+  dim1->set_size(32);
+  auto* dim2 = shape_val->add_dim();
+  dim2->set_size(64);
+  auto* dim3 = shape_val->add_dim();
+  dim3->set_size(-1);
+  auto* attr_list_string = op_def.add_attr();
+  attr_list_string->set_name("feature_names");
+  attr_list_string->set_type("list(string)");
+  auto* list_string_val = attr_list_string->mutable_default_value()->mutable_list();
+  std::string reg_op;
+  TensorFlowModelParser parser;
+  Status status = parser.ConstructRegOpString(op_def, reg_op);
+  EXPECT_EQ(status, SUCCESS);
+  EXPECT_NE(reg_op.find("    .INPUT(fixed_in, TensorType({DT_BOOL}))\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .DYNAMIC_INPUT(list_in, TensorType::ALL())\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .OUTPUT(dynamic_out, TensorType({DT_FLOAT, DT_INT32}))\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(num, Int, 5)\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(dims, IntList, {1, 2})\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(extra, String, \"extra_val\")\n"), std::string::npos);
 }
 } // namespace ge

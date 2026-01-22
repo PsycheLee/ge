@@ -176,6 +176,7 @@ build_third_party() {
   CMAKE_ARGS="-D D_PKG_SERVER=${THIRD_PARTY_PKG_PATH} \
               -D ENABLE_GITHUB=${ENABLE_GITHUB} \
               -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+              -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
               -D BUILD_TARGETS=${TARGETS}"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"

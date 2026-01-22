@@ -781,9 +781,9 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
     // 目前仅对elewise+brc/单group/单result开放nddma模板打分
-    // transpose有场景触发转为Load/Store
+    // transpose/split有场景触发转为Load/Store
     bool skip_template_score_func_registry = schedule_task.grouped_graphs.size() > 1UL ||
-                                             scheduled_results_cur.size() > 1UL || schedule_task.is_transpose_task;
+                                             scheduled_results_cur.size() > 1UL || schedule_task.has_load_store_conversion;
     RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
   }
   for (auto &res : scheduled_results_cur) {

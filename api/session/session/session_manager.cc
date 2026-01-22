@@ -57,7 +57,7 @@ Status SessionManager::CreateSession(const std::map<std::string, std::string> &o
   }
 
   for (const auto &item : options) {
-    GELOGI("GE option: %s, value: %s.", item.first.c_str(), item.second.c_str());
+    GELOGI("GE option: %s, value: [%s].", item.first.c_str(), item.second.c_str());
   }
 
   SessionId next_session_id = 0;

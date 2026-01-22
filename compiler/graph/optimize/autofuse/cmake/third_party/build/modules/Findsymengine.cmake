@@ -26,6 +26,7 @@ ExternalProject_Add(symengine_build
             -DBOOST_ROOT=${CMAKE_INSTALL_PREFIX}/boost
             -DBUILD_TESTS=off
             -DCMAKE_CXX_STANDARD=14
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
             -DCMAKE_CXX_EXTENSIONS=OFF
             -DCMAKE_CXX_FLAGS=${SYMENGINE_CXXFLAGS}
             -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/symengine

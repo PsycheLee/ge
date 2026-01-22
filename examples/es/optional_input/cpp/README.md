@@ -8,7 +8,7 @@ cpp/
 ├── src/
 |   └── CMakeLists.txt            // 编译脚本
 |   └── es_showcase.h             // 头文件
-|   └── make_batchnorm_garph.cpp  // sample文件
+|   └── make_batchnorm_graph.cpp  // sample文件
 ├── CMakeLists.txt                // 编译脚本
 ├── main.cpp                      // 程序主入口
 ├── README.md                     // README文件

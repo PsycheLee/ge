@@ -127,10 +127,8 @@ bool IsTailAxisTransposeV2(const ge::AscNodePtr &node_load) {
  */
 
 bool IsLoadNeedAlign(const ge::AscNodePtr &node_load) {
-  const auto &output_attr = node_load->outputs[0].attr;
   if (IsHasReduceNode(node_load) &&
-      (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr) ||
-       IsTailAxisTransposeV2(node_load) ||
+      (IsTailAxisTransposeV2(node_load) ||
        IsTailAxisTranspose(node_load->outputs[0].attr))
      ) {
     return true;

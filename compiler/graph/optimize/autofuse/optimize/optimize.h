@@ -40,7 +40,7 @@ struct ScheduleTask {
   std::map<size_t, std::vector<size_t>> groups_relations_in{};
   ReduceTemplateType reduce_type{ReduceTemplateType::kDefault};
   ::ascir::CubeTemplateType cube_type{::ascir::CubeTemplateType::kDefault};
-  bool is_transpose_task{false};
+  bool has_load_store_conversion{false};
 };
 
 class Optimizer {

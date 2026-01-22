@@ -315,7 +315,7 @@ Status HybridModelAsyncExecutor::RunInternalV2() {
     ScopeGuard running_flag_guarder([this]() { running_flag_ = false; });
     GELOGI("Model thread Run begin, model id:[%u].", model_id_);
 
-    ret = executor_->ExecuteOnlineModel(args->input_tensor, listener_);
+    ret = executor_->ExecuteOnlineModel(args->inputs, listener_);
     if (ret != SUCCESS) {
       GELOGI("Executor execute model:[%u] is not success.", model_id_);
       continue;

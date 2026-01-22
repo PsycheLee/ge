@@ -353,7 +353,14 @@ class ModelManager {
   static uint8_t *MallocWeightsMem(const std::string &weights_mem_id, const uint32_t device_id,
                                    const size_t weights_size);
   static Status FreeWeightsMem(const std::string &weights_mem_id, const uint32_t device_id, uint8_t *weights_mem_base);
-
+  rtBinHandle GetPlatformBinHandle() const {
+    return platform_bin_handle_;
+  }
+  void SetPlatformBinHandle(const rtBinHandle &bin_handle) {
+    if (platform_bin_handle_ == nullptr) {
+      platform_bin_handle_ = bin_handle;
+    }
+  }
  private:
   /// @ingroup domi_ome
   /// @brief constructor
@@ -407,7 +414,7 @@ class ModelManager {
   Status LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, const uint32_t device_id);
   void AddSharedSessionModel(const uint32_t model_id);
   void DeleteSharedSessionModel(const uint32_t model_id);
-  
+
   std::mutex model_shared_session_mutex_;
   std::set<uint32_t> model_shared_session_; // 存在多个模型共享同一份rtSession资源场景，在此记录这些modelID
   std::map<uint32_t, std::shared_ptr<DavinciModel>> model_map_;
@@ -433,7 +440,7 @@ class ModelManager {
   std::string trigger_file_name_;
   bool is_dump_registered_ = false;
   std::mutex dump_regis_mutex_;
-
+  rtBinHandle platform_bin_handle_{nullptr};
   std::mutex op_master_device_mutex_;
   std::unordered_map<std::string, OpSoBinPtr> built_in_op_master_so_names_to_bin_;
   std::unordered_map<std::string, OpSoBinPtr> cust_op_master_so_names_to_bin_;
