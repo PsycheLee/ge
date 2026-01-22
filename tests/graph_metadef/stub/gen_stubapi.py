@@ -172,6 +172,7 @@ RETURN_STATEMENTS = {
     'OpBankParseFunV2&': '    return parse_funcV2_;',
     'OpBankKeyConvertFunV2&': '    return convert_funcV2_;',
     'StructSizeInfoBase& StructSizeInfoBase::': '    return *this;',
+
     'CTilingDataClassFactory& CTilingDataClassFactory::': '    return *this;',
     'TilingDataStructBase& TilingDataStructBase::': '    return *this;',
     'std::shared_ptr<TilingDef>': '    return nullptr;',
