@@ -11,7 +11,10 @@
 #include "es_BatchNorm.h"
 #include "utils.h"
 #include <memory>
+#include <vector>
+#include <iostream>
 #include "ge/ge_api.h"
+
 using namespace ge;
 using namespace ge::es;
 namespace {
@@ -23,6 +26,39 @@ es::EsTensorHolder MakeBatchNormGraph(es::EsTensorHolder input, es::EsTensorHold
 }
 }
 namespace es_showcase {
+
+int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
+             const std::string &output_prefix) {
+  std::map<ge::AscendString, ge::AscendString> options;
+  auto *s = new (std::nothrow) ge::Session(options);
+  if (s == nullptr) {
+    std::cout << "Global session not ready" << std::endl;
+    return -1;
+  }
+  static uint32_t next = 0;
+  const uint32_t graph_id = next++;
+  auto ret = s->AddGraph(graph_id, graph);
+  if (ret != ge::SUCCESS) {
+    std::cout << "AddGraph failed" << std::endl;
+    delete s;
+    return -1;
+  }
+  std::cout << "input is :" << std::endl;
+  ge::Utils::PrintTensorsToConsole(inputs);
+  std::vector<ge::Tensor> outputs;
+  ret = s->RunGraph(graph_id, inputs, outputs);
+  if (ret != ge::SUCCESS) {
+    std::cout << "RunGraph failed" << std::endl;
+    (void)s->RemoveGraph(graph_id);
+    delete s;
+    return -1;
+  }
+  (void)s->RemoveGraph(graph_id);
+  ge::Utils::PrintTensorsToFile(outputs, output_prefix);
+  delete s;
+  return 0;
+}
+
 void MakeBatchNormGraphByEsAndDump() {
   std::unique_ptr<ge::Graph> graph = MakeBatchNormGraphByEs();
   graph->DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString("make_batchnorm_garph"));
@@ -42,4 +78,22 @@ std::unique_ptr<ge::Graph> MakeBatchNormGraphByEs() {
   auto graph = graph_builder->BuildAndReset();
   return graph;
 }
+
+int MakeBatchNormGraphByEsAndRun() {
+  std::unique_ptr<ge::Graph> graph = MakeBatchNormGraphByEs();
+  std::vector<ge::Tensor> inputs;
+
+  // 准备输入数据
+  std::vector<int64_t> input_data(2 * 3, 1);
+  std::vector<int64_t> variance_data(2 * 3, 1);
+
+  // 创建输入tensor
+  auto input_tensor = ge::Utils::StubTensor<int64_t>(input_data, {2, 3});
+  auto variance_tensor = ge::Utils::StubTensor<int64_t>(variance_data, {2, 3});
+  inputs.push_back(*input_tensor);
+  inputs.push_back(*variance_tensor);
+
+  return RunGraph(*graph, inputs, "BatchNorm");
 }
+
+}  // namespace es_showcase
