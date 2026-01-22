@@ -25,6 +25,7 @@
 #include "single_op/compile/op_compile_service.h"
 #include "model/acl_resource_manager.h"
 #include "utils/array_utils.h"
+#include "utils/string_utils.h"
 #include "acl_stub.h"
 
 #undef private
@@ -335,7 +336,7 @@ TEST_F(UTEST_ACL_OpCompiler, aclSetCompileoptTest1)
     std::map<std::string, std::string> currentOptions;
     acl::OpCompileProcessor::GetInstance().GetGlobalCompileOpts(currentOptions);
     std::string shape_generalized = "ge.shape_generalized";
-    std::string Valuestr = 
+    std::string Valuestr =
         currentOptions.find(shape_generalized) != currentOptions.cend() ? currentOptions[shape_generalized] : "";
     EXPECT_EQ(Valuestr, "1");
     EXPECT_EQ(GetGlobalJitCompileFlag(), 0);
