@@ -60,10 +60,6 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
 #include <hccl/hccl_types.h>
-#include "ge_running_env/ge_running_env_faker.h"
-#include "ge_running_env/fake_op.h"
-#include "utils/mock_ops_kernel_builder.h"
-#include "common/tbe_handle_store/tbe_handle_store.h"
 
 using namespace std;
 using namespace testing;
@@ -75,44 +71,6 @@ namespace {
   }
 }
 namespace ge {
-namespace{
-void MockGenerateTask() {
-  auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
-    auto op_desc = node.GetOpDesc();
-    op_desc->SetOpKernelLibName("AIcoreEngine");
-    ge::AttrUtils::SetStr(op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    ge::AttrUtils::SetStr(op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, op_desc->GetName() + "_fake_id");
-    const char tbeBin[] = "tbe_bin";
-    vector<char> buffer(tbeBin, tbeBin + strlen(tbeBin));
-    ge::OpKernelBinPtr tbeKernelPtr = std::make_shared<ge::OpKernelBin>("test_tvm", std::move(buffer));
-    op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbeKernelPtr);
-    size_t arg_size = 100;
-    std::vector<uint8_t> args(arg_size, 0);
-    domi::TaskDef task_def;
-    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
-    auto kernel_info = task_def.mutable_kernel();
-    kernel_info->set_args(args.data(), args.size());
-    kernel_info->set_args_size(arg_size);
-    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
-    kernel_info->set_kernel_name(node.GetName());
-    kernel_info->set_block_dim(1);
-    uint16_t args_offset[2] = {0};
-    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
-    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
-
-    tasks.emplace_back(task_def);
-    return SUCCESS;
-  };
-
-  auto rts_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
-    return SUCCESS;
-  };
-
-  MockForGenerateTask("AIcoreEngine", aicore_func);
-  MockForGenerateTask("AiCoreLib", aicore_func);
-  MockForGenerateTask("RTSLib", rts_func);
-}
-}
 void SetGeModelAttrs(const GeModelPtr &ge_model, bool set_sub_mem_infos = false) {
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1));
@@ -141,7 +99,6 @@ class DavinciModelTest : public testing::Test {
     actual_info_type.clear();
     (void)mmGetEnv("ASCEND_OPP_PATH", old_path_env_, MMPA_MAX_PATH);
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
-    MockGenerateTask();
   }
   void TearDown() override {
     VarManagerPool::Instance().Destory();
@@ -271,7 +228,6 @@ Status BuildGraphNode(GraphId graph_id, GraphNodePtr &graph_node, GeRootModelPtr
   graph_node->SetGeRootModel(ge_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(true);
-
   return SUCCESS;
 }
 
@@ -1938,12 +1894,6 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   EXPECT_NE(add, nullptr);
   auto op_desc = add->GetOpDesc();
   EXPECT_NE(op_desc, nullptr);
-  const char tbeBin[] = "tbe_bin";
-  vector<char> buffer(tbeBin, tbeBin + strlen(tbeBin));
-  OpKernelBinPtr tbeKernelPtr = std::make_shared<OpKernelBin>("test_tvm", std::move(buffer));
-  AttrUtils::SetStr(op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-  AttrUtils::SetStr(op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, "_add_node_1_fake_id");
-  op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbeKernelPtr);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   // tiling_data
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
@@ -2055,11 +2005,6 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_reuse_binary) {
   EXPECT_NE(op_desc, nullptr);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
-  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "_relu_fake_id");
-  const char kernel_bin[] = "kernel_bin";
-  vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
-  ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>("test", std::move(buffer));
-  op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
   AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
   AttrUtils::SetInt(op_desc, ATTR_NAME_MAX_TILING_SIZE, 2);
@@ -2401,12 +2346,6 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_attached_vector_core) {
   EXPECT_NE(relu, nullptr);
   auto op_desc = relu->GetOpDesc();
   EXPECT_NE(op_desc, nullptr);
-  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "_relu_fake_id");
-  const char kernel_bin[] = "kernel_bin";
-  vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
-  ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>("test", std::move(buffer));
-  op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
   AttrUtils::SetBool(op_desc, "support_dynamicshape", false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
   std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
@@ -2522,6 +2461,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_atomic_clean_task) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
+
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -4567,7 +4507,6 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
     EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
     AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "_fake_super_kernel_bin_id");
   }
 
   auto super_node = root_graph->FindNode("super_kernel");
@@ -4746,9 +4685,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
-  (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_KERNEL_BIN_ID, "_fake_ifa_kernel_bin_id");
   op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
-  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
@@ -4930,9 +4867,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
-  (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_KERNEL_BIN_ID, "_fake_ifa_kernel_bin_id");
   op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
-  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
@@ -5119,9 +5054,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
-  (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_KERNEL_BIN_ID, "_fake_ifa_kernel_bin_id");
   op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
-  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
@@ -5218,7 +5151,6 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
                    .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
                    .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF")
-                   .Attr(ATTR_NAME_KERNEL_BIN_ID, "_ifa_fake_id")
                    .Attr("_kernel_list_first_name", true);
     CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("ifa", ifa)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
     CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("ifa", ifa));
@@ -5298,9 +5230,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   std::vector<char> test_bin(64, '\0');
   ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
-  (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_KERNEL_BIN_ID, "_ifa_fake_id");
   op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
-  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
   // aicpu kernel
@@ -5545,6 +5475,7 @@ TEST_F(DavinciModelTest, TilingSink_From_OppPackage_Success) {
   EXPECT_NE(ge_model, nullptr);
   EXPECT_NE(root_graph, nullptr);
   {
+    dlog_setlevel(0, 0, 0);
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
     ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
@@ -5553,6 +5484,7 @@ TEST_F(DavinciModelTest, TilingSink_From_OppPackage_Success) {
 
     auto &model_mgr = ModelManager::GetInstance();
     model_mgr.builtin_aicpu_so_.clear();
+    model_mgr.cust_aicpu_so_.clear();
     GraphId graph_id = 1001;
     GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
     graph_node->SetGeRootModel(ge_root_model);
@@ -5565,6 +5497,7 @@ TEST_F(DavinciModelTest, TilingSink_From_OppPackage_Success) {
     EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
     EXPECT_EQ(model_mgr.builtin_aicpu_so_.size(), 1UL);
+    EXPECT_EQ(model_mgr.cust_aicpu_so_.size(), 1UL);
   }
   RuntimeStub::Reset();
   unsetenv(kEnvName);
@@ -5608,6 +5541,7 @@ TEST_F(DavinciModelTest, TilingSink_From_Model_Success) {
 
     auto &model_mgr = ModelManager::GetInstance();
     model_mgr.builtin_aicpu_so_.clear();
+    model_mgr.cust_aicpu_so_.clear();
     uint32_t model_id = 0;
     GeExecutor ge_executor;
     EXPECT_EQ(ge_executor.LoadModelFromData(model_id, model_data, nullptr, 0U, nullptr, 0U), SUCCESS);
@@ -5616,6 +5550,7 @@ TEST_F(DavinciModelTest, TilingSink_From_Model_Success) {
       delete[] reinterpret_cast<char_t *>(model_data.model_data);
     }
     EXPECT_EQ(model_mgr.builtin_aicpu_so_.size(), 1UL);
+    EXPECT_EQ(model_mgr.cust_aicpu_so_.size(), 1UL);
   }
   RuntimeStub::Reset();
   unsetenv(kEnvName);
@@ -5842,7 +5777,6 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
                    .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
                    .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
                    .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF")
-                   .Attr(ATTR_NAME_KERNEL_BIN_ID, "fake_mc2_bin_id")
                    .Attr("_kernel_list_first_name", true);
     CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("mc2", mc2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
     CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("mc2", mc2));
@@ -5933,12 +5867,9 @@ TEST_F(DavinciModelTest, mc2_with_fusion_task_graph_load_and_success) {
   EXPECT_EQ(funcs->SetTilingInputDataDependency(5), GRAPH_SUCCESS);
 
   std::vector<char> test_bin(64, '\0');
-  std::string kernel_handle_name = "fake_mc2_bin_id_static_bin";
-  ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("fake_mc2_bin_id_static_bin", std::move(test_bin));
-  (void)AttrUtils::SetStr(mc2_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, "fake_mc2_bin_id_static_bin");
+  ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
+  (void)AttrUtils::SetStr(mc2_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
   op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
-  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
-  TBEHandleStore::GetInstance().StoreTBEHandle(kernel_handle_name, nullptr, nullptr);
 
 
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);

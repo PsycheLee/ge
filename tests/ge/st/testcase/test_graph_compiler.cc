@@ -1031,8 +1031,7 @@ Graph BuildGraphWithHcclNode() {
   EXPECT_TRUE(allgather_node4 != nullptr);
   TensorUtils::SetSize(*allgather_node4->GetOpDesc()->MutableOutputDesc(0), 1536);
 
-  auto graph = ToGeGraph(g1);
-  return graph;
+  return ToGeGraph(g1);
 }
 
 Graph BuildRWGraph() {
@@ -1062,8 +1061,7 @@ Graph BuildRWGraph2() {
     CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("assgin_var"));
     CHAIN(NODE("read_var")->CTRL_EDGE()->NODE("assgin_var"));  // read then write
   };
-  auto graph = ToGeGraph(g1);
-  return graph;
+  return ToGeGraph(g1);
 }
 
 Graph BuildWRGraph1() {
@@ -1092,8 +1090,7 @@ Graph BuildWRGraph1() {
     CHAIN(NODE(var1)->EDGE(0, 0)->NODE("assgin_var", ASSIGNVARIABLEOP)->CTRL_EDGE()->NODE("read_var"));
     CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("assgin_var"));
   };
-  auto graph = ToGeGraph(g1);
-  return graph;
+  return ToGeGraph(g1);
 }
 
 Graph BuildWRGraph2() {
@@ -1127,8 +1124,7 @@ Graph BuildWRGraph2() {
               ->NODE("read_var"));
     CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("assgin_var"));
   };
-  auto graph = ToGeGraph(g1);
-  return graph;
+  return ToGeGraph(g1);
 }
 
 class RuntimeMock910A : public RuntimeStub {
@@ -1181,12 +1177,6 @@ static void MockGenerateTask() {
   auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
     auto op_desc = node.GetOpDesc();
     op_desc->SetOpKernelLibName("AIcoreEngine");
-    ge::AttrUtils::SetStr(op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    ge::AttrUtils::SetStr(op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, op_desc->GetName() + "_fake_id");
-    const char tbeBin[] = "tbe_bin";
-    vector<char> buffer(tbeBin, tbeBin + strlen(tbeBin));
-    ge::OpKernelBinPtr tbeKernelPtr = std::make_shared<ge::OpKernelBin>("test_tvm", std::move(buffer));
-    op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbeKernelPtr);
     size_t arg_size = 100;
     std::vector<uint8_t> args(arg_size, 0);
     domi::TaskDef task_def;

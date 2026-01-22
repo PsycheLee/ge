@@ -12,7 +12,7 @@
 #include "common/checker.h"
 
 namespace ge {
-KernelHandlesManagerPtr ModelKernelHandlesManager::GetKernelHandle(KernelHandleType kernel_type) const {
+KernelHandlesManagerPtr ModelKernelHandlesManager::GetKernelHandle(KernelHandleType kernel_type) {
   auto iter = kernel_handles_.find(kernel_type);
   GE_ASSERT_TRUE(iter != kernel_handles_.end(), "Invalid kernel type: %d", kernel_type);
   return iter->second;
