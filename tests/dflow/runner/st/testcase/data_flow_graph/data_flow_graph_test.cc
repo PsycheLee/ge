@@ -631,25 +631,12 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
   return true;
 }
 
-class HeterogenousRuntimeMock : public RuntimeStub {
- public:
-  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-    *heterogeneous = 1;
-    return RT_ERROR_NONE;
-  }
-};
-
 struct StubMbufInfo {
   size_t size = 0;
   size_t len = 0;
 };
 class RuntimeMock : public RuntimeStub {
  public:
-  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-    *heterogeneous = 1;
-    return RT_ERROR_NONE;
-  }
-
   rtError_t rtMbufAlloc(rtMbufPtr_t *mbuf, uint64_t size) override {
     *mbuf = malloc(size);
     std::lock_guard<std::mutex> lk(mt_);
@@ -933,7 +920,6 @@ cd -
 
   void SetUp() {
     ExecutionRuntime::instance_ = ge::MakeShared<ExecutionRuntimeMock>();
-    RuntimeStub::SetInstance(std::make_shared<HeterogenousRuntimeMock>());
     MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
     CreateCompilerJson("./cpu_compile.json");
     PrepareForOnlyHostUdf();
