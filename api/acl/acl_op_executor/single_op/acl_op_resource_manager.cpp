@@ -317,7 +317,7 @@ aclError AclOpResourceManager::SetTensorConst(aclTensorDesc *const desc, const a
     }
 
     desc->isConst = true;
-    desc->constDataBuf.reset(reinterpret_cast<char_t *>(hostMem), [](const char_t *const) {});
+    desc->constDataBuf.reset(static_cast<char_t *>(hostMem), [](const char_t *const) {});
     desc->constDataLen = length;
     return ACL_SUCCESS;
 }
