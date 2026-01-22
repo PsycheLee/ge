@@ -5264,49 +5264,6 @@ void DavinciModel::UpdateOutputTensorShape(std::vector<GeTensor> &output_tensor)
     }
   }
 }
-// 待删除，勿新增功能
-Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<Tensor> &outputs) {
-  if (!output_data.blobs.empty()) {
-    GELOGI("No need to generate output tensor info, model id:%u", model_id_);
-    return SUCCESS;
-  }
-
-  std::vector<int64_t> output_size_info;
-  std::vector<std::vector<int64_t>> output_shape_info;
-  const size_t output_num = output_buffer_size_.size();
-  for (size_t i = 0U; i < output_num; ++i) {
-    if (output_no_tiling_flag_[i] && (output_data_info_.find(static_cast<uint32_t>(i)) == output_data_info_.end())) {
-      GELOGW("output_data_info_[%zu] is empty.", i);
-      continue;
-    }
-
-    std::vector<int64_t> output_shape;
-    int64_t output_size = output_buffer_size_[i];
-    GE_CHK_STATUS_RET_NOLOG(BuildOutputShapeInfo(i, output_shape, output_size));
-
-    GELOGI("Output size is %" PRId64 ", output shape is %s.", output_size, ToString(output_shape).c_str());
-    output_size_info.push_back(output_size);
-    output_shape_info.push_back(output_shape);
-  }
-
-  GELOGI("Output blobs size:%zu, model id:%u", output_size_info.size(), model_id_);
-  for (size_t i = 0U; i < output_size_info.size(); ++i) {
-    const auto output_buffer = MakeShared<AlignedPtr>(output_size_info[i], kMemAlignment);
-    GE_CHECK_NOTNULL(output_buffer);
-    const GeTensorDesc tensor_desc(GeShape(output_shape_info[i]), FORMAT_ND, DT_FLOAT);
-    GeTensor ge_tensor(tensor_desc);
-    ge_tensor.SetData(output_buffer, static_cast<size_t>(output_size_info[i]));
-    Tensor out_tensor = TensorAdapter::AsTensor(ge_tensor);
-
-    void *const data_ptr = output_buffer->MutableGet();
-    output_data.blobs.push_back({data_ptr, static_cast<uint64_t>(output_size_info[i])});
-    outputs.emplace_back(std::move(out_tensor));
-    GELOGD("Output index:%zu, output dims is %s, data length:%" PRIu64 ".",
-           i, ToString(output_shape_info[i]).c_str(), output_size_info[i]);
-  }
-
-  return SUCCESS;
-}
 
 Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<gert::Tensor> &outputs) {
   if (!output_data.blobs.empty()) {
@@ -5351,7 +5308,7 @@ Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<ge
 
   return SUCCESS;
 }
-// 待删除，勿新增功能
+
 ///
 /// @ingroup ge
 /// @brief send Output Op result to upper layer
@@ -5364,49 +5321,6 @@ Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<ge
 /// @author
 ///
 void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
-                                          std::vector<Tensor> &outputs, OutputData &output_data) {
-  if (listener_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
-    GELOGE(PARAM_INVALID, "listener_ is nullptr, check invalid, model id: %u", model_id_);
-    return;
-  }
-
-  output_data.index = data_id;
-  output_data.model_id = model_id_;
-
-  if (is_getnext_sink_dynamic_) {
-    GELOGD("Reinit cur dynamic dims when getnext sink dynamic.");
-    cur_dynamic_dims_.clear();
-    cur_dynamic_dims_.resize(shape_of_cur_dynamic_dims_);
-    const auto ret = rtMemcpy(cur_dynamic_dims_.data(), shape_of_cur_dynamic_dims_ * sizeof(int32_t),
-                              netoutput_last_input_addr_, static_cast<uint64_t>(netoutput_last_input_size_),
-                              RT_MEMCPY_DEVICE_TO_HOST);
-    GE_CHK_RT_EXEC(ret, return);
-  }
-
-  GELOGD("Cur dynamic dims is %s.", ToString(cur_dynamic_dims_).c_str());
-  if (GenOutputTensorInfo(output_data, outputs) != SUCCESS) {
-    return;
-  }
-
-  if (CopyOutputDataLegacy(output_data) != SUCCESS) {
-    OnComputeDoneWithResultCallback(args, data_id, INTERNAL_ERROR, outputs);
-    return;
-  }
-}
-
-///
-/// @ingroup ge
-/// @brief send Output Op result to upper layer
-/// @already malloced in ModelLoad, no need to malloc again
-/// @param [in] data_id: the index of output_data
-/// @param [in] rslt_flg: result flag
-/// @param [in] seq_end_flag: sequence end flag
-/// @param [out] output_data: real user output_data
-/// @return Status result
-/// @author
-///
-void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
                                           std::vector<gert::Tensor> &outputs) {
   if (listener_ == nullptr) {
     REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
@@ -5433,23 +5347,8 @@ void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgsV2> &args
     OnComputeDoneWithResultCallback(args, data_id, INTERNAL_ERROR, outputs);
   }
 }
-// 待删除，勿新增功能
-void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
-                                        OutputData &output_data, bool seq_end_flag) {
-  std::vector<Tensor> outputs;
-  if (!seq_end_flag || !has_output_node_) {
-    OnComputeDoneWithResultCallback(args, data_id, INTERNAL_ERROR, outputs);
-  } else {
-    AssembleListenerOutput(args, data_id, outputs, output_data);
-    GELOGW("End of sequence, model id: %u", model_id_);
-    OnComputeDoneWithResultCallback(args, data_id, END_OF_SEQUENCE, outputs);
-    if (!outputs.empty()) {
-      output_data.blobs.clear();
-    }
-  }
-}
 
-void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
+void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
   bool seq_end_flag) {
   std::vector<gert::Tensor> outputs;
   OutputData output_data;
@@ -5461,26 +5360,8 @@ void DavinciModel::ReturnSequenceResult(const std::shared_ptr<RunArgsV2> &args, 
     OnComputeDoneWithResultCallback(args, data_id, END_OF_SEQUENCE, outputs);
   }
 }
-// 待删除，勿新增功能
-void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
-                                                   uint32_t result, std::vector<Tensor> &outputs) {
-  // 静态shape和动态shape都启用了扩展模式
-  std::shared_ptr<ActiveMemoryAllocator> mem_allocator = nullptr;
-  if (support_extend_memory_full_) {
-    mem_allocator =
-        SessionMemAllocator<ActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_, GetDeviceId());
-    if (mem_allocator != nullptr) {
-      mem_allocator->Recycle(active_memorys_);
-    }
-  }
-  if (args != nullptr) {
-    args->callback(result, outputs);
-  } else {
-    OnComputeDoneWithResult(data_id, result, outputs);
-  }
-}
 
-void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgsV2> &args, const uint32_t data_id,
+void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
                                                    uint32_t result, std::vector<gert::Tensor> &outputs) {
   // 静态shape和动态shape都启用了扩展模式
   std::shared_ptr<ActiveMemoryAllocator> mem_allocator = nullptr;
@@ -5496,17 +5377,6 @@ void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs
   } else {
     OnComputeDoneWithResult(data_id, result, outputs);
   }
-}
-// 待删除，勿新增功能
-void DavinciModel::OnComputeDoneWithResult(const uint32_t data_id, uint32_t result, std::vector<Tensor> &outputs) {
-  if (listener_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
-    GELOGE(PARAM_INVALID, "[Check][Param]listener_ is nullptr, check invalid.");
-    return;
-  }
-
-  GE_CHK_STATUS(listener_->OnComputeDone(model_id_, data_id, result, outputs),
-                "[Call][OnComputeDone] failed, model_id:%u, data_id:%u.", model_id_, data_id);
 }
 
 void DavinciModel::OnComputeDoneWithResult(const uint32_t data_id, uint32_t result,
@@ -5550,7 +5420,7 @@ void DavinciModel::ConstructActiveMemBaseAddrs() {
            allocation_ids_to_active_base_addr_[i]);
   }
 }
-// 待删除，勿新增功能
+
 void DavinciModel::Run() {
   SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
   const uint32_t run_dev_id = device_id_;
@@ -5572,160 +5442,9 @@ void DavinciModel::Run() {
     // Model hasn't truly started running before received data
     const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
     SetRunningFlag(false);
-    std::vector<Tensor> outputs;
-    std::shared_ptr<InputDataWrapper> data_wrapper;
-    Status ret = data_inputer_.Pop(data_wrapper);
-    const bool close_terminated = (data_wrapper == nullptr) || (ret != SUCCESS) || (!run_flg_);
-    if (close_terminated) {
-      GELOGW("data_wrapper is null or data queue closed, exit!");
-      break;
-    }
-
-    if (!copy_host_input_indexes_.empty()) {
-      GELOGW("ge.exec.hostInputIndexes does not support RunGraphAsync!");
-    }
-
-    SetRunningFlag(true);
-    InputData current_data = data_wrapper->GetInput();
-    std::shared_ptr<RunArgs> args = data_wrapper->GetRunArgs();
-    if (args != nullptr) {
-      const std::vector<Tensor> &inputs = args->input_tensor;
-      current_data.blobs.reserve(inputs.size());
-      current_data.shapes.reserve(inputs.size());
-      for (size_t i = 0U; i < inputs.size(); ++i) {
-        const TensorDesc &tensor_desc = inputs[i].GetTensorDesc();
-        current_data.shapes.emplace_back(tensor_desc.GetShape().GetDims());
-        DataBuffer data_blob;
-        data_blob.data = ValueToPtr(PtrToValue(inputs[i].GetData()));
-        data_blob.length = inputs[i].GetSize();
-        data_blob.placement = static_cast<uint32_t>(tensor_desc.GetPlacement());
-        current_data.blobs.push_back(data_blob);
-      }
-    }
-    if (MallocPhysicalMemory() != SUCCESS) {
-      OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
-      return;
-    }
-
-    // 当前流程模型的所有输入都走强制拷贝, 此处只需刷新1次就可以
-    args_manager_.InitDfxStage1Begin();
-    if (!is_first_time_model_execute_) {
-      // 首次刷新为all-one-time
-      uint32_t ret_up = kUpdatePolicyAllOneTime;
-      ConstructActiveMemBaseAddrs();
-      if (rt_model_stream_!=nullptr) {
-        GELOGW("model stream is null");
-      }
-      if (args_manager_.UpdateForExecute(ret_up, rt_model_stream_) != SUCCESS) {
-        GELOGE(FAILED, "UpdateForExecute, model_id:%u.", model_id_);
-        OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
-        return;
-      }
-      is_first_time_model_execute_ = true;
-    }
-    args_manager_.InitDfxStatsticsEnd();
-    args_manager_.PrintDfxStatistics();
-
-    // Model run indeedly start after received data.
-    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
-    GELOGI("Model thread Run begin, model id:%u, data index:%u.", model_id_, current_data.index);
-    ret = HandleInputData(current_data);
-    if (ret != SUCCESS) {
-      GELOGE(FAILED, "[Call][HandleInputData] handle input data failed, model_id:%u.", model_id_);
-      OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
-      continue;
-    }
-    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
-    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
-    GE_TIMESTAMP_START(rtModelExecute);
-    GELOGI("rtModelExecute start, model id:%u.", model_id_);
-    CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
-    auto rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
-    if (rt_ret != RT_ERROR_NONE) {
-      OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
-      continue;
-    }
-    GELOGI("rtModelExecute end, model id:%u.", model_id_);
-    CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
-    GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(rtModelExecute, "rtModelExecute"));
-    iterator_count_++;
-
-    // release input memory on model exec
-    if (args != nullptr) {
-      args->input_tensor.clear();
-    }
-
-    GE_TIMESTAMP_START(rtStreamSynchronizeWithTimeout);
-    GELOGI("rtStreamSynchronizeWithTimeout start, model id:%u.", model_id_);
-    rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
-    if (rt_ret == ACL_ERROR_RT_SOCKET_CLOSE) {
-      GELOGI("connect lost to model exec, befause socket closed, model_id:%u", model_id_);
-      ModelManager::GetInstance().SetSocketCloseStatus(true);
-    }
-    if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
-      is_stream_sync_timeout_ = true;
-      GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
-                        stream_sync_timeout_, rt_ret);
-      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
-             rt_ret);
-      OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
-      return;
-    }
-    const bool model_abort = ((rt_ret == kSinkModelAbortNormal) || (rt_ret == kSinkModelAbortNormalNew));
-    if ((!model_abort) && (rt_ret != RT_ERROR_NONE)) {
-      const bool seq_end_flag = ((rt_ret == kSinkModelEndOfSequence) || (rt_ret == kSinkModelEndOfSequenceNew));
-      GELOGI("seq_end_flg: %d", static_cast<int32_t>(seq_end_flag));
-      ReturnSequenceResult(args, current_data.index, *data_wrapper->GetOutput(), seq_end_flag);
-      continue;
-    }
-    GELOGI("rtStreamSynchronizeWithTimeout end, model id:%u, status:%s.", model_id_, model_abort ? "abort" : "normal");
-    GE_IF_BOOL_EXEC(is_first_execute_,
-                    GE_TIMESTAMP_EVENT_END(rtStreamSynchronizeWithTimeout, "Wait for rtStreamSynchronizeWithTimeout"));
-    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
-    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
-    GE_TIMESTAMP_START(ReturnResult);
-    if (has_output_node_) {
-      AssembleListenerOutput(args, current_data.index, outputs, *data_wrapper->GetOutput());
-    }
-    GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(ReturnResult, "CopyDataFromDeviceToHost"));
-    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_END));
-    GE_IF_BOOL_EXEC(is_prof_enabled, SinkTimeProfile(current_data.index, iterator_count_ - 1UL));
-    OnComputeDoneWithResultCallback(args, current_data.index, SUCCESS, outputs);
-    if (!outputs.empty()) {
-      (*data_wrapper->GetOutput()).blobs.clear();
-    }
-    is_first_execute_ = false;
-    // model run finished
-    GELOGI("run iterator count is %" PRIu64 ", model_id:%u", iterator_count_, model_id_);
-  }
-  GELOGI("Model run end, model id:%u", model_id_);
-}
-
-void DavinciModel::RunV2() {
-  SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
-  const uint32_t run_dev_id = device_id_;
-  error_message::SetErrMgrContext(error_message::GetErrMgrContext());
-
-  GELOGI("Model Run thread start, model_id:%u.", model_id_);
-  ModelUtils::SetDevice(run_dev_id);
-
-  // set graphLevelSat
-  if (isGraphLevelSat_) {
-    (void)ge::rtSetStreamTag(rt_model_stream_, model_id_);
-  }
-  // DeviceReset before thread run finished!
-  GE_MAKE_GUARD(reset_device, [run_dev_id]() {
-    GE_CHK_STATUS(ModelUtils::ResetDevice(run_dev_id));
-  });
-
-  while (run_flg_) {
-    // Model hasn't truly started running before received data
-    const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
-    SetRunningFlag(false);
     std::vector<gert::Tensor> outputs;
-    std::shared_ptr<RunArgsV2> args;
-    Status ret = data_inputer_v2_.Pop(args);
+    std::shared_ptr<RunArgs> args;
+    Status ret = data_inputer_.Pop(args);
     const bool close_terminated = (args == nullptr) || (ret != SUCCESS) ||
       (!run_flg_);
     if (close_terminated) {
@@ -5739,7 +5458,7 @@ void DavinciModel::RunV2() {
 
     SetRunningFlag(true);
     InputData current_data;
-    const std::vector<gert::Tensor> &inputs = args->inputs;
+    const std::vector<gert::Tensor> &inputs = args->input_tensor;
     current_data.blobs.reserve(inputs.size());
     current_data.shapes.reserve(inputs.size());
     for (size_t i = 0U; i < inputs.size(); ++i) {
@@ -5854,12 +5573,8 @@ Status DavinciModel::DestroyThread() {
   run_flg_ = false;
 
   data_inputer_.Stop();
-  data_inputer_v2_.Stop();
   if (thread_id_.joinable()) {
     thread_id_.join();
-  }
-  if (thread_id_v2_.joinable()) {
-    thread_id_v2_.join();
   }
 
   return SUCCESS;
@@ -5887,7 +5602,6 @@ Status DavinciModel::ModelRunStart() {
   GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
   error_context_ = error_message::GetErrMgrContext();
   thread_id_ = std::thread(&DavinciModel::Run, this);
-  thread_id_v2_ = std::thread(&DavinciModel::RunV2, this);
 
   GELOGI("model thread create success, model id:%u.", model_id_);
   return SUCCESS;
@@ -7375,7 +7089,7 @@ void DavinciModel::SetLogicalOutsideAddrs(const std::map<uintptr_t, std::set<siz
 
 ///
 /// @ingroup ge
-/// @brief Get DataInputer
+/// @brief set model id
 /// @return model ID
 ///
 void DavinciModel::SetId(const uint32_t model_id) {
@@ -8327,12 +8041,6 @@ Status DavinciModel::InitL1DataDumperArgs() {
     // set addr for l1 data dump
     data_dumper_.SetL1FusionAddr(static_cast<uintptr_t>(PtrToValue(l1_fusion_addr_)));
   }
-  return SUCCESS;
-}
-
-Status DavinciModel::SetRunAsyncListenerCallback(const RunAsyncCallback &callback) {
-  GE_CHECK_NOTNULL(listener_);
-  listener_->SetCallback(callback);
   return SUCCESS;
 }
 

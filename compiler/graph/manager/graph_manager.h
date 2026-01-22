@@ -383,7 +383,7 @@ class GraphManager {
 
   bool IsGraphNeedBuild(const GraphNodePtr &graph_node) const;
 
-  void PushRunArgs(const std::shared_ptr<RunArgsV2> &args) const;
+  void PushRunArgs(const std::shared_ptr<RunArgs> &args) const;
   void PreRunThreadV2();
   void StopQueue();
   void ReturnError(RunAsyncCallbackV2 callback, Status ret,
@@ -411,7 +411,7 @@ class GraphManager {
   CompilerStages &GetCompilerStages(GraphId graph_id);
   void RemoveCompilerStages(GraphId graph_id);
 
-  Status CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &args, GraphNodePtr &graph_node);
+  Status CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args, GraphNodePtr &graph_node);
 
   Status CheckRepeatAdd(uint32_t graph_id, bool &is_added);
 
@@ -458,7 +458,7 @@ class GraphManager {
   Status InnerRemoveGraph(const GraphId &graph_id);
 
   std::atomic_bool thread_run_flag_{false};
-  BlockingQueue<std::shared_ptr<RunArgsV2>> prerun_args_v2_q_{};
+  BlockingQueue<std::shared_ptr<RunArgs>> prerun_args_v2_q_{};
   std::thread prerun_thread_v2_;
   std::map<GraphId, GraphNodePtr> graph_map_;
   std::vector<GraphId> graph_ids_;
