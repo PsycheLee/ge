@@ -1448,7 +1448,6 @@ Status DavinciModel::InitRuntimeResource() {
       task_num = stream_task_num_[i];
       GELOGD("Stream id: %u, task num: %u.", i, task_num);
     }
-    GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(
         reusable_stream_allocator_->GetOrCreateRtStream(stream, runtime_model_id_, priority_, stream_flags, task_num));
 

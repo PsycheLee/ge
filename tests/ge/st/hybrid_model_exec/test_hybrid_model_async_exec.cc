@@ -2400,7 +2400,7 @@ TEST_F(StestHybridRt2Executor, Test_multiStream_execute_by_runGraph_with_rtv2) {
     std::vector<gert::Tensor> gert_outputs;
     std::vector<GeTensor> outputs;
     ASSERT_EQ(executor.Execute(gert_inputs, gert_outputs), SUCCESS);
-    auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
+    auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(all_rt_streams.size(), 1);
   }
   {
