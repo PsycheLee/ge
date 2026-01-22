@@ -133,7 +133,7 @@ class InnerPpLoaderTest : public Test {
   }
   void SetUp() {}
   void TearDown() {}
-  const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/"});
+  const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/ge/st/st_run_data/"});
 };
 TEST_F(InnerPpLoaderTest, model_pp_load) {
   Graph graph = BuildGraphWithInvokeModelPp("testModelPp", run_data_path + "origin_model/root_model.om");
