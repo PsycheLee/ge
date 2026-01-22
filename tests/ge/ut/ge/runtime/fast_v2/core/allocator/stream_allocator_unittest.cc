@@ -64,7 +64,7 @@ TEST_F(StreamAllocatorUT, AcquireStreams_FirstOneIsReserved) {
 
 TEST_F(StreamAllocatorUT, AcquireStreams_Fail_NoEnoughStreamResource) {
   uint32_t system_stream_cap = 0;
-  ASSERT_EQ(rtGetAvailStreamNum(RT_NORMAL_STREAM, &system_stream_cap), RT_ERROR_NONE);
+  ASSERT_EQ(aclrtGetStreamAvailableNum(&system_stream_cap), RT_ERROR_NONE);
   StreamAllocator sa;
   EXPECT_EQ(sa.AcquireStreams(system_stream_cap + 8U), nullptr);
 }
