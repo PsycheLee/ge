@@ -93,7 +93,7 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
   ./Ascend-cann-${soc_name}-ops_${cann_version}_linux-${arch}.run --install --install-path=${install_path}
   ```
 
-- `${soc_name}`：表示NPU型号名称，即$\{soc\_version\}删除“ascend”后剩余的内容。
+- `${soc_name}`：表示NPU型号名称。
 - `${install_path}`：表示指定安装路径，需要与Toolkit包安装在相同路径，默认安装在`/usr/local/Ascend`目录。
 
 #### 步骤三：配置环境变量
