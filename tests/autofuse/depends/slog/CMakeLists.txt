@@ -15,6 +15,7 @@ add_library(asc_slog_stub SHARED ${SRC_FILES})
 target_include_directories(asc_slog_stub PRIVATE
         ${ASCEND_INSTALL_PATH}/pkg_inc
         ${ASCEND_INSTALL_PATH}/pkg_inc/base
+        ${AIR_CODE_DIR}/tests/depends/slog/src
 )
 
 target_link_libraries(asc_slog_stub

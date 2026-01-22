@@ -83,9 +83,7 @@ PyObject *AutofuserOptions::New(PyTypeObject *type, PyObject *args, PyObject *kw
   (void)args;
   (void)kwds;
   auto self = reinterpret_cast<AutofuserOptions::Object *>(type->tp_alloc(type, 0));
-  if (self == nullptr) {
-    return nullptr;
-  }
+  PY_ASSERT_NOTNULL(self);
 
   self->autofuser = nullptr;
   self->optimizer = nullptr;
@@ -177,9 +175,7 @@ PyObject *Autofuser::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
   auto self = reinterpret_cast<Autofuser::Object *>(type->tp_alloc(type, 0));
-  if (self == nullptr) {
-    return nullptr;
-  }
+  PY_ASSERT_NOTNULL(self);
 
   self->autofuser = nullptr;
   self->optimizer = nullptr;
@@ -363,9 +359,7 @@ PyObject *Schedule::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
   auto self = reinterpret_cast<Schedule::Object *>(type->tp_alloc(type, 0));
-  if (self == nullptr) {
-    return nullptr;
-  }
+  PY_ASSERT_NOTNULL(self);
   self->optimizer = nullptr;
 
   return reinterpret_cast<PyObject *>(self);
@@ -496,9 +490,7 @@ PyObject *CodeGen::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
   auto self = reinterpret_cast<CodeGen::Object *>(type->tp_alloc(type, 0));
-  if (self == nullptr) {
-    return nullptr;
-  }
+  PY_ASSERT_NOTNULL(self);
   self->codegen = nullptr;
 
   return reinterpret_cast<PyObject *>(self);
@@ -805,19 +797,15 @@ PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, c
 
   PyObject *list_result_result = nullptr;
   const char* pgo_dir = nullptr;
-  const char *vector_core_num = nullptr;
-  const char *ub_size = nullptr;
-  const char *device_id = nullptr;
   std::string pgo_src;
-  if (PyArg_ParseTuple(
-          args, "Ossss", &list_result_result, &pgo_dir, &vector_core_num, &ub_size, &device_id) == kPythonFail) {
+  if (PyArg_ParseTuple(args, "Os", &list_result_result, &pgo_dir) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
   auto fused_schedule_result = reinterpret_cast<pyascir::FusedScheduledResult::Object *>(list_result_result);
 
   ge::Status ret = ge::SUCCESS;
-  pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir, vector_core_num, ub_size, device_id);
+  pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir);
   if (pgo_src == "") {
     ret = ge::FAILED;
   }
@@ -888,9 +876,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void) {
   pyascir_types_type_init();
 
   auto pyautofuse_module = PyModule_Create(&PyAutofuseModule);
-  if (pyautofuse_module == nullptr) {
-    return nullptr;
-  }
+  PY_ASSERT_NOTNULL(pyautofuse_module);
 
   auto pyascir_module = PyInit_ascir();
   if (pyascir_module == nullptr) {
@@ -927,5 +913,26 @@ PyMODINIT_FUNC PyInit_pyautofuse(void) {
   }
   PyModule_AddObject(pyautofuse_module, "CodeGen", reinterpret_cast<PyObject*>(&pyascir::CodeGen::type));
 
+  // Register ascir as a top-level module in sys.modules
+  // This allows "from ascir import Max, Min, Mod" to work directly
+  PyObject *modules = PyImport_GetModuleDict();
+  Py_INCREF(pyascir_module);
+  PyDict_SetItem(modules, PyUnicode_FromString("ascir"), pyascir_module);
+
+  // Register pyautofuse as "autofuse.pyautofuse" in sys.modules
+  Py_INCREF(pyautofuse_module);
+  PyDict_SetItem(modules, PyUnicode_FromString("autofuse.pyautofuse"), pyautofuse_module);
+
   return pyautofuse_module;
+}
+// Entry point for "import autofuse.pyautofuse"
+// This is required by tests using "from autofuse.pyautofuse import ..."
+PyMODINIT_FUNC PyInit_autofuse_pyautofuse(void) {
+  return PyInit_pyautofuse();
+}
+
+// Entry point for "import autofuse"
+// This is required when autofuse.so symlink is used
+PyMODINIT_FUNC PyInit_autofuse(void) {
+  return PyInit_pyautofuse();
 }

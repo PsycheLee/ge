@@ -16,7 +16,12 @@ file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/can_fuse/*.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/post_process/*.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/utils/*.cpp"
-        )
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common/common_utils.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common/platform_context.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common/ascgraph_info_complete.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common/code_printer.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common/autofuse_config/*.cpp"
+)
 
 add_executable(ascir_ops_header_generator
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator/ascir_ops_generator_main.cc
@@ -100,6 +105,7 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         "src/"
         ${AIR_CODE_DIR}/
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/lowering
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/can_fuse

@@ -69,7 +69,7 @@ TEST_F(TestBackendPgoSubTransposeAbsE2e, PgoSubTransposeAbsE2eCodegen) {
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result), 0);
     std::string pgo_src;
-    pgo_src = codegen.GeneratorPgo(fused_schedule_result, ".", "48", "196608", "0");
+    pgo_src = codegen.GeneratorPgo(fused_schedule_result, ".");
     EXPECT_EQ(pgo_src.empty(), false);
 
     kernel_file << tiling_stub << result.kernel;

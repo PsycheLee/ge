@@ -234,13 +234,13 @@ mk_dir() {
 # run pyge python tests (shared by UT/ST)
 run_pyge_pytests() {
   echo "----------pyge tests start----------"
-  PYGE_INSTALL_PATH=${BUILD_PATH}/tests/ut/ge/graph/pyge_tests/ge_py_install
+  PYGE_INSTALL_PATH=${BUILD_PATH}/tests/ge/ut/ge/graph/pyge_tests/ge_py_install
   PYGE_SRC_PATH=${BASEPATH}/api/python/ge
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   export LD_LIBRARY_PATH=${PYGE_INSTALL_PATH}/ge/_capi/:${ORIGINAL_LD_LIBRARY_PATH}
   # 优先使用源码路径，因为使用安装路径存在覆盖率统计不到问题
   export PYTHONPATH=${PYGE_SRC_PATH}:${PYGE_INSTALL_PATH}:$PYTHON_ORIGINAL_PATH
-  ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_pyge --source=${PYGE_SRC_PATH}/ge -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
+  ASAN_OPTIONS=detect_leaks=0 coverage run --data-file=coverage_pyge --source=${PYGE_SRC_PATH}/ge -m pytest ${BASEPATH}/tests/ge/ut/ge/graph/pyge_tests/*_test.py -vv -s
   export LD_LIBRARY_PATH=${ORIGINAL_LD_LIBRARY_PATH}
   export PYTHONPATH=$PYTHON_ORIGINAL_PATH
 }
@@ -279,6 +279,7 @@ build_graphengine()
         -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
         -D CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+        -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
         -D ENABLE_PKG=${ENABLE_PKG} \
         ..
   if [ $? -ne 0 ]
@@ -418,7 +419,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       fi
 
       lcov -c -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
-              -d ${BUILD_PATH}/tests/ut/ge -d ${BUILD_PATH}/tests/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
+              -d ${BUILD_PATH}/tests/ge/ut/ge -d ${BUILD_PATH}/tests/ge/ut/common/graph/ -d ${BUILD_PATH}/tests/parser/ut/parser \
               -d ${BUILD_PATH}/tests/depends/llm_datadist -d ${BUILD_PATH}/dflow/llm_datadist -d ${BUILD_PATH}/api/python \
               -d ${BUILD_PATH}/api/python/llm_datadist_v1 -d ${BUILD_PATH}/api/python/llm_wrapper \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir -o cov/tmp.info
@@ -444,7 +445,7 @@ fi
 echo "---------------- Parser llt finished ----------------"
 
 if [[ "X$ENABLE_GE_DT" = "Xon" ]] || [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
-    cp -rf ${BUILD_PATH}/tests/ut/ge/ge_manual_test ${OUTPUT_PATH}
+    cp -rf ${BUILD_PATH}/tests/ge/ut/ge/ge_manual_test ${OUTPUT_PATH}
     if [[ ! -d ${OUTPUT_PATH}/plugin/nnengine/ge_config ]]; then
       mk_dir ${OUTPUT_PATH}/plugin/nnengine/ge_config
     fi
@@ -471,12 +472,12 @@ if [[ "X$ENABLE_GE_BENCHMARK" = "Xon" ]]; then
     fi
 fi
 if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$ENABLE_RT3_ST" = "Xon" ]] || [[ "X$ENABLE_PYTHON_ST" = "Xon" ]] || [[ "X$ENABLE_PARSER_ST" = "Xon" ]] || [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
-    cp -rf ${BUILD_PATH}/tests/st/testcase/st_run_data ${BUILD_PATH}/
-    cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${BUILD_PATH}/tests/st/testcase/
+    cp -rf ${BUILD_PATH}/tests/ge/st/testcase/st_run_data ${BUILD_PATH}/
+    cp -rf ${BUILD_PATH}/tests/depends/graph_tuner/libgraphtuner_executor.so ${BUILD_PATH}/tests/ge/st/testcase/
     #execute st testcase with memory leak detection by default
     if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
       echo "Run tests with leaks check"
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -492,9 +493,9 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_RT2_ST" = "Xon" ]]; then
       echo "Run tests with leaks check"
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/hybrid_model_exec/hybrid_model_async_exec_test --gtest_output=xml:${report_dir}/st/hybrid_model_async_exec_test.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/st_fast_runtime2_test --gtest_output=xml:${report_dir}/st/st_fast_runtime2_test.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/fast_runtime_v2/dvpp/dvpp_rtkernel/st_dvpp_runtime2_test --gtest_output=xml:${report_dir}/st/st_dvpp_runtime2_test.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/hybrid_model_exec/hybrid_model_async_exec_test --gtest_output=xml:${report_dir}/st/hybrid_model_async_exec_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/fast_runtime_v2/st_fast_runtime2_test --gtest_output=xml:${report_dir}/st/st_fast_runtime2_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/fast_runtime_v2/dvpp/dvpp_rtkernel/st_dvpp_runtime2_test --gtest_output=xml:${report_dir}/st/st_dvpp_runtime2_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
           echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
           echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -521,7 +522,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       cp ${BUILD_PATH}/tests/parser/st/st_parser ${OUTPUT_PATH}
 
       RUN_TEST_CASE="${OUTPUT_PATH}/st_parser --gtest_output=xml:${report_dir}/st/st_parser.xml" && ${RUN_TEST_CASE} &&
-      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/graph_engine_compile_test --gtest_output=xml:${report_dir}/st/graph_engine_compile_test.xml" && ${RUN_TEST_CASE}
+      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_compile_test --gtest_output=xml:${report_dir}/st/graph_engine_compile_test.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
@@ -573,15 +574,15 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       lcov -c -d ${BUILD_PATH}/tests/framework/CMakeFiles/graphengine.dir \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/local_engine.dir \
               -d ${BUILD_PATH}/tests/framework/CMakeFiles/helper_runtime.dir \
-              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_libge_kernel_utest.dir \
-              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ge_ut_common_format.dir \
-              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_libge_common_utest.dir \
-              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_jit_execution.dir \
-              -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_eager_style_builder.dir \
-              -d ${BUILD_PATH}/tests/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/ut_graph_construction.dir \
+              -d ${BUILD_PATH}/tests/ge/ut/ge/CMakeFiles/ut_libge_kernel_utest.dir \
+              -d ${BUILD_PATH}/tests/ge/ut/ge/CMakeFiles/ge_ut_common_format.dir \
+              -d ${BUILD_PATH}/tests/ge/ut/ge/CMakeFiles/ut_libge_common_utest.dir \
+              -d ${BUILD_PATH}/tests/ge/ut/ge/CMakeFiles/ut_jit_execution.dir \
+              -d ${BUILD_PATH}/tests/ge/ut/ge/CMakeFiles/ut_eager_style_builder.dir \
+              -d ${BUILD_PATH}/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/ut_graph_construction.dir \
               -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir \
               -d ${BUILD_PATH}/tests/dflow/llm_datadist/st/testcase/CMakeFiles/llm_engine_test.dir \
-              -d ${BUILD_PATH}/tests/st/testcase/autofuse/CMakeFiles/autofuse_test.dir \
+              -d ${BUILD_PATH}/tests/ge/st/testcase/autofuse/CMakeFiles/autofuse_test.dir \
               -d ${BUILD_PATH}/tests/parser/st \
               -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \
               -d ${BUILD_PATH}/tests/graph_metadef/ut \

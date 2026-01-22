@@ -934,6 +934,10 @@ TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {
   store->outputs[0].attr.repeats = {z0.size};
   store->outputs[0].attr.strides = {ge::ops::One};
 
+  y->inputs[0].attr.repeats = {z0.size};
+  y->inputs[0].attr.strides = {ge::ops::One};
+  y->inputs[0].attr.dtype = ge::DT_FLOAT16;
+
   ::ascir::ScheduledResult schedule_result;
   schedule_result.schedule_groups.resize(1);
   for (auto &schedule_group : schedule_result.schedule_groups) {
@@ -953,13 +957,13 @@ TEST_F(TestCodegenTiling, TestPGOSearchTensorMallocDef) {
   const std::string expect = R"(  size_t input0_size = 2;
   ret = aclrtMalloc(&input0, input0_size, ACL_MEM_MALLOC_HUGE_FIRST);
   if (ret != ACL_SUCCESS) {
-    DLOG() << "aclrtMalloc input0 failed. ERROR: " << ret << std::endl;
+    DLOGE("aclrtMalloc input0 failed. ERROR: %d", ret);
     return FAILED;
   }
   size_t output0_size = 2;
   ret = aclrtMalloc(&output0, output0_size, ACL_MEM_MALLOC_HUGE_FIRST);
   if (ret != ACL_SUCCESS) {
-    DLOG() << "aclrtMalloc output0 failed. ERROR: " << ret << std::endl;
+    DLOGE("aclrtMalloc output0 failed. ERROR: %d", ret);
     return FAILED;
   }
 )";

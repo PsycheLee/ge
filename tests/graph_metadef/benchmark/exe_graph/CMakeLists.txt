@@ -15,7 +15,7 @@ add_executable(exec_graph_benchmark ${EXE_GRAPH_SRCS})
 target_link_libraries(exec_graph_benchmark PRIVATE intf_pub)
 
 target_include_directories(exec_graph_benchmark PRIVATE
-        ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
+        ${AIR_CODE_DIR}/tests/ge/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/inc/framework
         ${METADEF_DIR}/exe_graph

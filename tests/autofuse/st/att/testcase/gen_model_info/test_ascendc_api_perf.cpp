@@ -2035,10 +2035,10 @@ TEST_F(TestAscendcApiPerf, TestSelectCase2) {
   input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input2);
   att::TensorShapeInfo input3;
-  input2.data_type = "float16";
-  input2.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
-  input2.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
-  input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
+  input3.data_type = "float16";
+  input3.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input3.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input3.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input3);
 
   // 构造输出形状
@@ -6670,29 +6670,15 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   EXPECT_FALSE(replace_vars.empty());
   auto iter = replace_vars.find(res);
   EXPECT_TRUE(iter != replace_vars.end());
-  const std::string is_swap = "z1t_size < z0t_size";
-  const std::string is_small_block = "(4 * z0t_size * z1t_size) < 25000";
-  const std::string always_true = "TenaryOp(IsEqual(False, 0)";
-  const std::string stride1 = "((0.0700000002980232 * Mod(((130 * z1t_size) + -64), 256) * z0t_size)";
+  const std::string is_small_block = "(4 * z0t_size) < 25000";
   const std::string perf1 =
-      "(4 * z0t_size * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818";
+      "((4 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
   const std::string perf2 =
-      "((512 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818))";
+      "((512 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
   const std::string perf3 =
-      "(4 * z0t_size * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))";
-  const std::string perf4 =
-      "((0.0700000002980232 * z1t_size) + (256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + "
-      "27.0100002288818)";
-  const std::string is_small_block2 = "TenaryOp((256 * z1t_size) < 25000";
-  const std::string perf5 =
-      "((512 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)";
-  const std::string perf6 =
-      "((0.0700000002980232 * z1t_size) + (256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + "
-      "27.0100002288818)) * z0t_size)";
-  const std::string expect_perf = "TenaryOp(" + is_swap + ", (TenaryOp(" + is_small_block + ", " + always_true + ", " +
-                                  stride1 + " + " + perf1 + "), " + perf2 + ", " + stride1 + " + " + perf3 +
-                                  " * z1t_size)" + ", (" + is_small_block2 + ", " + always_true + ", " + perf4 + ", " +
-                                  perf5 + "), " + perf6 + ")";
+      "((4 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)";
+  const std::string always_true = "TenaryOp(IsEqual(False, 0), " + perf1 + ", " + perf2 + ")";
+  const std::string expect_perf = "TenaryOp(" + is_small_block + ", " + always_true + ", " + perf3 + ")";
   EXPECT_EQ(Str(iter->second), expect_perf);
 }
 

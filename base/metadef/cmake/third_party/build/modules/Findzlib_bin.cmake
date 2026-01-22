@@ -29,6 +29,7 @@ ExternalProject_Add(zlib_bin_build
                     CONFIGURE_COMMAND ${CMAKE_COMMAND}
                         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}/zlib
                         -DCMAKE_C_FLAGS=${ZLIB_C_FLAGS}
+                        -DCMAKE_POLICY_VERSION_MINIMUM=3.5
                         <SOURCE_DIR>
                     BUILD_COMMAND $(MAKE)
                     EXCLUDE_FROM_ALL TRUE

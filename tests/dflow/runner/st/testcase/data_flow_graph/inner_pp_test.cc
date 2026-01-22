@@ -366,7 +366,7 @@ TEST_F(InnerPpTest, model_pp_with_ge_root_model) {
   std::vector<InputTensorInfo> inputs;
   Graph g1 = BuildGraphWithInvokeModelPp(
       "single_model_pp_ge_root_graph",
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om");
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/ge/st/"}) + "st_run_data/origin_model/root_model.om");
   Session session(options);
   session.AddGraph(1, g1, options);
   auto ret = session.BuildGraph(1, inputs);
@@ -378,7 +378,7 @@ TEST_F(InnerPpTest, model_pp_with_ge_root_model_with_config_succ) {
   std::vector<InputTensorInfo> inputs;
   Graph g1 = BuildGraphWithInvokeModelPpWithConfig(
       "single_model_pp_ge_root_graph",
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om", 0);
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/ge/st/"}) + "st_run_data/origin_model/root_model.om", 0);
   Session session(options);
   session.AddGraph(1, g1, options);
   auto ret = session.BuildGraph(1, inputs);
@@ -390,7 +390,7 @@ TEST_F(InnerPpTest, model_pp_with_ge_root_model_with_config_file_not_exist) {
   std::vector<InputTensorInfo> inputs;
   Graph g1 = BuildGraphWithInvokeModelPpWithConfig(
       "single_model_pp_ge_root_graph",
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om", 1);
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/ge/st/"}) + "st_run_data/origin_model/root_model.om", 1);
   Session session(options);
   session.AddGraph(1, g1, options);
   auto ret = session.BuildGraph(1, inputs);
@@ -402,7 +402,7 @@ TEST_F(InnerPpTest, model_pp_with_ge_root_model_with_config_file_format_err) {
   std::vector<InputTensorInfo> inputs;
   Graph g1 = BuildGraphWithInvokeModelPpWithConfig(
       "single_model_pp_ge_root_graph",
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om", 2);
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/ge/st/"}) + "st_run_data/origin_model/root_model.om", 2);
   Session session(options);
   session.AddGraph(1, g1, options);
   auto ret = session.BuildGraph(1, inputs);
@@ -415,7 +415,7 @@ TEST_F(InnerPpTest, model_pp_with_flow_model) {
 
   Graph g1 = BuildGraphWithInvokeModelPp(
       "single_model_pp_ge_root_graph",
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/flow_model.om");
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/ge/st/"}) + "st_run_data/origin_model/flow_model.om");
   Session session(options);
   session.AddGraph(1, g1, options);
   auto ret = session.BuildGraph(1, inputs);
@@ -453,7 +453,7 @@ TEST_F(InnerPpTest, model_pp_with_deploy_info) {
   std::vector<InputTensorInfo> inputs;
   Graph g1 = BuildGraphWithInvokeModelPp(
       "single_model_pp_ge_root_graph",
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/root_model.om");
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/ge/st/"}) + "st_run_data/origin_model/root_model.om");
   Session session(options);
   session.AddGraph(1, g1, graph_options);
   auto ret = session.BuildGraph(1, inputs);

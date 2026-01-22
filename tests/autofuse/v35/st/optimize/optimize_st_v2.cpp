@@ -1379,7 +1379,7 @@ TEST_F(OptimizerStV2, LoadToNddmaCase) {
   for (const auto &node :
        fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[3].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Nddma");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
   }
 }

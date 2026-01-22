@@ -135,7 +135,7 @@ class FlowModelBuilderTest : public testing::Test {
     std::string cmd = "rm -rf temp";
     (void)system(cmd.c_str());
   }
-  const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/"});
+  const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/ge/st/st_run_data/"});
 };
 
 namespace {

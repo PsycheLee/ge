@@ -3558,27 +3558,31 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 }
 
 // run graph async on session
-Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> inputs,
+Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Tensor> &&inputs,
     uint64_t session_id, const RunAsyncCallbackV2 &callback) {
   GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
-
   GraphNodePtr graph_node = nullptr;
-  GE_CHK_BOOL_RET_STATUS(GetGraphNode(graph_id, graph_node) == SUCCESS, FAILED,
-                         "[Run][Graph]graph does not exist, graph_id:%u", graph_id);
+  const auto status = GetGraphNode(graph_id, graph_node);
+  if ((status != SUCCESS) || (graph_node == nullptr)) {
+    std::vector<gert::Tensor> outputs;
+    callback(status, outputs);
+    GELOGE(status, "run graph async failed, graph_id=%u", graph_id);
+    return status;
+  }
   GetThreadLocalContext().SetGraphOption(graph_node->GetOptions());
   std::shared_ptr<RunArgsV2> args;
   GE_MAKE_SHARED(args = std::make_shared<RunArgsV2>(), return FAILED);
+  GE_ASSERT_NOTNULL(args);
   args->graph_node = graph_node;
   args->graph_id = graph_id;
   args->session_id = session_id;
   args->error_context = error_message::GetErrMgrContext();
-  args->input_tensor = std::move(inputs);
+  args->inputs = std::move(inputs);
   args->context = GetThreadLocalContext();
   args->callback = callback;
 
   const bool ret = prerun_args_v2_q_.Push(args);
   GE_CHK_BOOL_RET_STATUS(ret, FAILED, "[Call][Push] failed, graph_id:%u.", graph_id);
-
   GELOGI("[GraphManager] run graph async submit success, graph_id=%u.", graph_id);
   return SUCCESS;
 }
@@ -3598,7 +3602,7 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &
   }
 
   std::vector<ge::Tensor> inputs_desc;
-  for (const auto &gert_tensor : args->input_tensor) {
+  for (const auto &gert_tensor : args->inputs) {
     const auto tensor_desc = GetTensorDescFromGertTensor(gert_tensor);
     inputs_desc.emplace_back(ge::Tensor(tensor_desc));
   }

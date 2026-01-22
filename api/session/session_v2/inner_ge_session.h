@@ -45,8 +45,8 @@ class InnerGeSession {
 
   Status RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
-  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
-      const RunAsyncCallbackV2 &callback);
+  Status RunGraphAsync(uint32_t graph_id, std::vector<gert::Tensor> &&inputs,
+      std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback);
 
   Status RunGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
                                  const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);

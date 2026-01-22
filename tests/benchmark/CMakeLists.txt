@@ -17,7 +17,7 @@ add_executable(ge_runtime_benchmark ${BENCHMARK_SRCS} ${FAKER_SRCS})
 target_link_libraries(ge_runtime_benchmark PUBLIC intf_pub)
 
 target_include_directories(ge_runtime_benchmark PRIVATE
-        ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
+        ${AIR_CODE_DIR}/tests/ge/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/external

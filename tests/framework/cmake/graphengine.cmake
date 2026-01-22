@@ -189,8 +189,8 @@ target_include_directories(graphengine_inc INTERFACE
     "${AIR_CODE_DIR}/parser/"
     "${AIR_CODE_DIR}/parser/parser/"
     "${AIR_CODE_DIR}/inc/parser/"
-    "${AIR_CODE_DIR}/tests/ut/ge"
-    "${AIR_CODE_DIR}/tests/ut/common"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge"
+    "${AIR_CODE_DIR}/tests/ge/ut/common"
     "${CMAKE_BINARY_DIR}"
     "${CMAKE_BINARY_DIR}/proto/ge"
     "${CMAKE_BINARY_DIR}/proto/ge/proto"
@@ -347,13 +347,13 @@ add_custom_command(
 #   Targe: optimizer priority
 add_custom_target(
     optimizer_priority_pbtxt ALL
-    DEPENDS ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/optimizer_priority.pbtxt
+    DEPENDS ${CMAKE_BINARY_DIR}/tests/ge/st/testcase/plugin/opskernel/optimizer_priority.pbtxt
 )
 
 add_custom_command(
-    OUTPUT ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/optimizer_priority.pbtxt
-    COMMAND mkdir -p ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/
-    COMMAND cp ${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/
+    OUTPUT ${CMAKE_BINARY_DIR}/tests/ge/st/testcase/plugin/opskernel/optimizer_priority.pbtxt
+    COMMAND mkdir -p ${CMAKE_BINARY_DIR}/tests/ge/st/testcase/plugin/opskernel/
+    COMMAND cp ${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/ge/st/testcase/plugin/opskernel/
     COMMAND mkdir -p ${CMAKE_BINARY_DIR}/tests/framework/ge_running_env/tests/plugin/opskernel/
     COMMAND cp ${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/framework/ge_running_env/tests/plugin/opskernel/
 )
