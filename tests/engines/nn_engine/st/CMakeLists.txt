@@ -167,6 +167,7 @@ target_include_directories(fe_st PRIVATE
         ${FE_ROOT_PATH}/utils
         ${FE_ROOT_PATH}/fusion
         ${FE_ROOT_PATH}/opskernel
+        ${AIR_CODE_DIR}/compiler/opcompiler/op_compile_adapter/source
 
         #ge_compiler_depends
         ${AIR_CODE_DIR}/inc
@@ -214,6 +215,7 @@ target_link_libraries(fe_st PRIVATE
         msprof_headers
         cce_headers
         runtime_headers
+        op_compile_adapter_headers
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov
         exe_graph
