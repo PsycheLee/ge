@@ -260,7 +260,7 @@ main() {
       bash ${THIRD_PARTY_DL} ${CANN_3RD_LIB_PATH} ${THREAD_NUM} ${BUILD_COMPONENT_COMPILER}
     fi
 
-  echo "---------------- Build AIR package ----------------"
+  echo "----------------- Build AIR package ----------------"
   mk_dir ${OUTPUT_PATH}
   mk_dir ${BUILD_OUT_PATH}
   build_pkg || { echo "AIR build failed."; exit 1; }
