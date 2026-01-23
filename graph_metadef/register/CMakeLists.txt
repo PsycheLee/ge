@@ -116,6 +116,11 @@ target_include_directories(register PRIVATE
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${ASCEND_INSTALL_PATH}/include/graph
+    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc
+    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu
+    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime
+    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl
+    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl/error_codes
 )
 
 target_link_options(register PRIVATE

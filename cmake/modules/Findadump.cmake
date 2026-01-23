@@ -8,6 +8,12 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+# Force re-find to avoid stale cache
+set(adump_FOUND FALSE)
+
+# Directly set the correct paths to avoid CMake's automatic search
+set(_PKG_INC_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc")
+
 if (adump_FOUND)
     message(STATUS "Package adump has been found.")
     return()
@@ -45,7 +51,8 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_PKG_INC_DIR
-        NAMES adump/adump_pub.h
+        NAMES dump/adump_pub.h
+        PATH_SUFFIXES pkg_inc
         NO_CMAKE_SYSTEM_PATH
         NO_CMAKE_FIND_ROOT_PATH)
 
@@ -79,7 +86,8 @@ find_package_handle_standard_args(adump
 )
 
 if(adump_FOUND)
-    set(adump_PKG_INC_DIR "${_PKG_INC_DIR}")
+    # Directly set the correct paths
+    set(adump_PKG_INC_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc")
     include(CMakePrintHelpers)
     message(STATUS "Variables in adump module:")
     cmake_print_variables(adump_PKG_INC_DIR)
@@ -95,7 +103,7 @@ if(adump_FOUND)
 
     add_library(adump_headers INTERFACE IMPORTED)
     set_target_properties(adump_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${adump_PKG_INC_DIR}/adump"
+        INTERFACE_INCLUDE_DIRECTORIES "${adump_PKG_INC_DIR}/dump"
     )
 
     add_library(adcore STATIC IMPORTED)

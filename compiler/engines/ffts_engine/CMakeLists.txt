@@ -42,7 +42,14 @@ target_include_directories(ffts PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
-        ${CMAKE_BINARY_DIR}/proto/ffts_proto)
+        ${CMAKE_BINARY_DIR}/proto/ffts_proto
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime/runtime
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl/error_codes
+)
 
 target_compile_options(ffts PRIVATE
         -Werror

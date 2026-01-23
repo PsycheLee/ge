@@ -1,12 +1,19 @@
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
+
+# Force re-find to avoid stale cache
+set(runtime_FOUND FALSE)
+
+# Directly set the correct paths to avoid CMake's automatic search
+set(_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include")
+set(runtime_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include/experiment")
 
 if (runtime_FOUND)
     message(STATUS "Package runtime has been found.")
@@ -31,7 +38,6 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
     unset(_cmake_targets_not_defined)
     unset(_cmake_expected_targets)
     unset(CMAKE_IMPORT_FILE_VERSION)
-    cmake_policy(POP)
     return()
 endif()
 
@@ -64,8 +70,9 @@ find_package_handle_standard_args(runtime
         runtime_SHARED_LIBRARY
 )
 
-if(runtime_FOUND)
-    set(runtime_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
+if (runtime_FOUND)
+    # Directly set the correct paths
+    set(runtime_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in runtime module:")
     cmake_print_variables(runtime_INCLUDE_DIR)
@@ -79,7 +86,7 @@ if(runtime_FOUND)
 
     add_library(runtime_headers INTERFACE IMPORTED)
     set_target_properties(runtime_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${runtime_INCLUDE_DIR};${runtime_INCLUDE_DIR}/runtime;${runtime_INCLUDE_DIR}/runtime/runtime;${runtime_INCLUDE_DIR}/runtime/external;${runtime_INCLUDE_DIR}/runtime/external/runtime"
+        INTERFACE_INCLUDE_DIRECTORIES "${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime;${runtime_INCLUDE_DIR};${runtime_INCLUDE_DIR}/runtime;${runtime_INCLUDE_DIR}/runtime/runtime"
     )
 
     include(CMakePrintHelpers)

@@ -81,7 +81,7 @@ if(datagw_FOUND)
 
     add_library(datagw_headers INTERFACE IMPORTED)
     set_target_properties(datagw_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${datagw_INCLUDE_DIR};${datagw_INCLUDE_DIR}/aicpu;${datagw_INCLUDE_DIR}/aicpu/queue_schedule;${datagw_INCLUDE_DIR}/aicpu/aicpu_schedule;${datagw_INCLUDE_DIR}/aicpu/aicpu_schedule/aicpu_sharder;${datagw_INCLUDE_DIR}/aicpu/tsd;${datagw_INCLUDE_DIR}/aicpu/common"
+        INTERFACE_INCLUDE_DIRECTORIES "${datagw_INCLUDE_DIR};${datagw_INCLUDE_DIR}/aicpu;${datagw_INCLUDE_DIR}/aicpu/queue_schedule;${datagw_INCLUDE_DIR}/aicpu/aicpu_schedule;${datagw_INCLUDE_DIR}/aicpu/tsd;${datagw_INCLUDE_DIR}/aicpu/common"
     )
 
     include(CMakePrintHelpers)
