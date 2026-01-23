@@ -112,11 +112,11 @@ TEST_F(UtestAscendCIR, CreateAxis) {
   AscGraph graph("test_graph");
   const Expression s0 = graph.CreateSizeVar("s0");
   Axis &s0_axis = graph.CreateAxis("S0", s0);
-  s0_axis.align = 10;
+  s0_axis.align = Symbol(10);
   auto s0_axis_find = graph.FindAxis(s0_axis.id);
   EXPECT_NE(s0_axis_find, nullptr);
   EXPECT_EQ(s0_axis_find->name, "S0");
-  EXPECT_EQ(s0_axis_find->align, 10);
+  EXPECT_EQ(s0_axis_find->align, Symbol(10));
 
   auto axis_invalid = graph.FindAxis(-1);
   EXPECT_EQ(axis_invalid, nullptr);
@@ -139,7 +139,7 @@ TEST_F(UtestAscendCIR, TileSplit) {
   AscGraph graph("test_graph");
   const Expression s0 = graph.CreateSizeVar("s0");
   Axis &s0_axis = graph.CreateAxis("S0", s0);
-  s0_axis.align = 10;
+  s0_axis.align = Symbol(10);
   auto split_axis = graph.TileSplit(s0_axis.id);
   EXPECT_NE(split_axis.first, nullptr);
   EXPECT_NE(split_axis.second, nullptr);
@@ -181,7 +181,7 @@ TEST_F(UtestAscendCIR, BindBlock) {
   const Expression s1 = graph.CreateSizeVar("s1");
   Axis &s1_axis = graph.CreateAxis("S1", s1);
 
-  s0_axis.align = 10;
+  s0_axis.align = Symbol(10);
   auto split_axis = graph.TileSplit(s0_axis.id);
   EXPECT_NE(split_axis.first, nullptr);
   EXPECT_NE(split_axis.second, nullptr);
@@ -2366,7 +2366,11 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp6_Infer
   const std::string expected_code = R"EXPECT(
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2469,7 +2473,11 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp7_Infer
   const std::string expected_code = R"EXPECT(
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2556,7 +2564,11 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp8_Infer
   const std::string expected_code = R"EXPECT(
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2673,7 +2685,11 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp8New_In
   const std::string expected_code = R"EXPECT(
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2791,7 +2807,11 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp9_Infer
   const std::string expected_code = R"EXPECT(
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
@@ -2929,7 +2949,11 @@ TEST_F(UtestAscendCIR, CheckInferDataTypeWithNoCheckImplementation_StubOp9New_In
   const std::string expected_code = R"EXPECT(
   inline static Status InferDataTypeWithNoCheck(const std::vector<DataType>& input_dtypes,
                                                 std::vector<DataType>& expect_output_dtypes) {
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     // 输入输出存在关联, 无法进行推导
+    (void)input_dtypes;
+    (void)expect_output_dtypes;
     GELOGW("Node type %s is not supported to infernocheck for dtype.", Type);
     return ge::FAILED;
   };
