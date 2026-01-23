@@ -200,7 +200,7 @@ TEST_F(EventUT, SendEvents_Success) {
 }
 #if 0
 // todo allocator应该测试的内容
-TEST_F(EventUT, SendEvents_DropOutDatedBlock) {}
+
 #endif
 TEST_F(EventUT, RecvEvents_Success) {
   auto event_ids = ContinuousVectorBuilder::Create<int64_t>({0, 2});

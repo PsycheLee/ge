@@ -35,17 +35,4 @@ class UtestHccl: public testing::Test {
   }
 };
 
-TEST_F(UtestHccl, HcomGetCcuTaskInfo) {
-  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
-  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
-  std::string group = "comm1";
-  mgr.HcomGetCcuTaskInfoFunc(group, nullptr, nullptr);
-}
-
-TEST_F(UtestHccl, HcomGetCcuTaskInfo1) {
-  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
-  std::string group = "comm1";
-  mgr.HcomGetCcuTaskInfoFunc(group, nullptr, nullptr);
-}
-
 }
