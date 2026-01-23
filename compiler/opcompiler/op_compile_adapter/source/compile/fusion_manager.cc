@@ -1031,6 +1031,7 @@ bool TeFusionManager::ParallelCompilationProcess(const OpBuildTaskPtr &opTask)
     AUTO_PY_DECREF(optionValues);
 
     PyObject *contextDict = GenerateDictFromContext();
+    GenerateExtraInfoForFusionOpContext(opTask->opNodes, contextDict);
     TE_FUSION_NOTNULL(contextDict);
     AUTO_PY_DECREF(contextDict);
 
