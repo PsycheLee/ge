@@ -45,10 +45,10 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(runtime_INCLUDE_DIR
-    NAMES runtime/runtime/rt.h
-    PATH_SUFFIXES pkg_inc
-    NO_CMAKE_SYSTEM_PATH
-    NO_CMAKE_FIND_ROOT_PATH)
+        NAMES runtime/runtime/rt.h
+        PATH_SUFFIXES pkg_inc
+        NO_CMAKE_SYSTEM_PATH
+        NO_CMAKE_FIND_ROOT_PATH)
 
 find_path(runtime_acl_INCLUDE_DIR
         NAMES acl/error_codes/rt_error_codes.h
