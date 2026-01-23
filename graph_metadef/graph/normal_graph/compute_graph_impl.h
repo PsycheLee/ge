@@ -157,7 +157,7 @@ class ComputeGraphImpl {
     (void)output_nodes_info_.insert(output_nodes_info_.cend(), out_nodes_info.cbegin(), out_nodes_info.cend());
   }
 
-  const std::vector<std::pair<NodePtr, int32_t>> &GetGraphOutNodesInfo() const { return output_nodes_info_;}
+  const std::vector<std::pair<NodePtr, int32_t>> &GetGraphOutNodesInfo();
 
   void SetGraphTargetNodesInfo(const std::vector<NodePtr> &target_nodes_info);
   const std::vector<NodePtr> &GetGraphTargetNodesInfo() const { return target_nodes_info_; }

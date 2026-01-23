@@ -293,7 +293,7 @@ TEST_F(UtestGraphPassesNetOutputPass, output_node_and_target_node_no_duplicate_s
   compute_graph->SetGraphTargetNodesInfo(target_nodes);
   ge::NodePtr relu3 = compute_graph->FindNode("Relu3");
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{relu3, 0}};
-  compute_graph->SetGraphOutNodesInfo(output_nodes, true);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
   pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
@@ -341,7 +341,7 @@ TEST_F(UtestGraphPassesNetOutputPass, output_node_and_target_node_duplicate_succ
   std::vector<ge::NodePtr> target_nodes = {mul2};
   compute_graph->SetGraphTargetNodesInfo(target_nodes);
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}, {mul2, 0}};
-  compute_graph->SetGraphOutNodesInfo(output_nodes, true);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
   pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);
@@ -455,7 +455,7 @@ TEST_F(UtestGraphPassesNetOutputPass, net_output_node_and_output_nodes_and_targe
   std::vector<ge::NodePtr> target_nodes = {mul2};
   compute_graph->SetGraphTargetNodesInfo(target_nodes);
   std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes = {{mul1, 0}, {mul2, 0}};
-  compute_graph->SetGraphOutNodesInfo(output_nodes, true);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
   ge::PassManager pass_managers;
   pass_managers.AddPass("NetOutputPass", new (std::nothrow) NetOutputPass);
   Status status = pass_managers.Run(compute_graph);

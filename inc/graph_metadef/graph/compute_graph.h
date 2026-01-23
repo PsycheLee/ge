@@ -263,11 +263,11 @@ class ComputeGraph : public std::enable_shared_from_this<ComputeGraph>, public A
    * 是否根据out_nodes_info更新NetOutput的数据连边，默认行为是更新。如果只是记录输出信息，调用者自己去手动更新数据连边，
    * 可以将update_data_edge参数设置为false
    * @param out_nodes_info 图的所有输出节点和节点的索引，容器为有序容器，顺序代表图的输出顺序
-   * @param update_data_edge 是否更新NetOutput的数据输入，默认值为false
+   * @param update_data_edge 是否更新NetOutput的数据输入，默认值为true
    * @return graphStatus 成功返回GRAPH_SUCCESS，失败返回其他
    */
   graphStatus SetGraphOutNodesInfo(const std::vector<std::pair<NodePtr, int32_t>> &out_nodes_info,
-                                   bool update_data_edge = false);
+                                   bool update_data_edge = true);
 
   /**
    * @brief 创建或更新NetOutput

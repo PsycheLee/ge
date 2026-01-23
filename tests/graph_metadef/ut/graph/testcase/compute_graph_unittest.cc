@@ -2028,23 +2028,6 @@ TEST_F(UtestComputeGraph, CreateShapeEnvAttrWithArgs) {
   ASSERT_NE(graph->GetAttrsGroup<ShapeEnvAttr>(), nullptr);
 }
 
-TEST_F(UtestComputeGraph, SetGraphOutNodesInfo_RepeatSet_NotUpdate) {
-  auto builder = ut::GraphBuilder("graph");
-  const auto &node1 = builder.AddNode("node1", "node1", 1, 1);
-  const auto &node2 = builder.AddNode("node2", "node2", 1, 1);
-  const auto &node3 = builder.AddNode("node3", "node3", 1, 1);
-  auto graph = builder.GetGraph();
-  ASSERT_EQ(graph->SetGraphOutNodesInfo({{node3, 0}}), SUCCESS);
-  auto net_output = graph->FindFirstNodeMatchType(NETOUTPUT);
-  ASSERT_NE(net_output, nullptr);
-  ASSERT_EQ(net_output->GetInDataNodesSize(), 1U);
-  ASSERT_EQ(net_output->GetInDataNodes().at(0), node3);
-
-  ASSERT_EQ(graph->SetGraphOutNodesInfo({{node1, 0}, {node2, 0}}), SUCCESS);
-  ASSERT_EQ(net_output->GetInDataNodesSize(), 1U);
-  ASSERT_EQ(net_output->GetInDataNodes().at(0), node3);
-}
-
 TEST_F(UtestComputeGraph, SetGraphOutNodesInfo_RepeatSet_UpdateDataEdge) {
   auto builder = ut::GraphBuilder("graph");
   const auto &node1 = builder.AddNode("node1", "node1", 1, 1);
@@ -2057,12 +2040,12 @@ TEST_F(UtestComputeGraph, SetGraphOutNodesInfo_RepeatSet_UpdateDataEdge) {
   ASSERT_EQ(net_output->GetInDataNodesSize(), 1U);
   ASSERT_EQ(net_output->GetInDataNodes().at(0), node3);
 
-  ASSERT_EQ(graph->SetGraphOutNodesInfo({{node1, 0}, {node2, 0}}, true), SUCCESS);
+  ASSERT_EQ(graph->SetGraphOutNodesInfo({{node1, 0}, {node2, 0}}), SUCCESS);
   ASSERT_EQ(net_output->GetInDataNodesSize(), 2U);
   ASSERT_EQ(net_output->GetInDataNodes().at(0), node1);
   ASSERT_EQ(net_output->GetInDataNodes().at(1), node2);
 
-  ASSERT_EQ(graph->SetGraphOutNodesInfo({{node1, 0}, {node2, 0}, {node3, 0}}, true), SUCCESS);
+  ASSERT_EQ(graph->SetGraphOutNodesInfo({{node1, 0}, {node2, 0}, {node3, 0}}), SUCCESS);
   ASSERT_EQ(net_output->GetInDataNodesSize(), 3U);
   ASSERT_EQ(net_output->GetInDataNodes().at(0), node1);
   ASSERT_EQ(net_output->GetInDataNodes().at(1), node2);

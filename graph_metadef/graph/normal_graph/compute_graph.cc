@@ -1549,6 +1549,10 @@ graphStatus ComputeGraphImpl::BFSTopologicalSorting(std::vector<NodePtr> &node_v
   return GRAPH_SUCCESS;
 }
 
+const std::vector<std::pair<ge::NodePtr, int32_t>> &ComputeGraphImpl::GetGraphOutNodesInfo() {
+  return output_nodes_info_;
+}
+
 void ComputeGraphImpl::SetGraphOutNodesInfo(const std::vector<std::pair<ge::NodePtr, int32_t>> &out_nodes_info) {
   output_nodes_info_ = out_nodes_info;
 }
@@ -1629,7 +1633,7 @@ graphStatus ComputeGraphImpl::CollectOutputNode(const ComputeGraphPtr &compute_g
     out_nodes_tmp.push_back(it.second);
   }
 
-  for (auto &ele : output_nodes_info_) {
+  for (auto &ele : GetGraphOutNodesInfo()) {
     const auto iter = targets_.find(ele.first);
     if (iter != targets_.end()) {
       GELOGI("User set out node [%s] is found in user def targets, out node is prior!", ele.first->GetName().c_str());
