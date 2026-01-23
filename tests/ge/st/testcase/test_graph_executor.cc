@@ -43,6 +43,11 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "exe_graph/runtime/tensor.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
+#include "utils/mock_ops_kernel_builder.h"
+
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 using namespace std;
 using namespace testing;
@@ -161,7 +166,7 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
     EXPECT_EQ(model->task_list_.size(), 2);
 
     OutputData output_data;
-    vector<Tensor> outputs;
+    vector<gert::Tensor> outputs;
     EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
     ModelManager::GetInstance().InsertModel(0U, model);
   }
@@ -178,7 +183,7 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
     EXPECT_EQ(model->task_list_.size(), 2);
 
     OutputData output_data;
-    vector<Tensor> outputs;
+    vector<gert::Tensor> outputs;
     EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
     ModelManager::GetInstance().InsertModel(1U, model);
   }
@@ -200,15 +205,9 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
   }
 
   GraphExecutor graph_executer;
-  InputOutputDescInfo desc0;
-  std::vector<InputOutputDescInfo> output_desc{desc0};
-  GeTensorDesc td(GeShape({4, 4}), FORMAT_NCHW, DT_FLOAT);
-  GeTensor ge_tensor(td);
-  vector<uint8_t> data(512, 0);
-  ge_tensor.SetData(data);
-  std::vector<GeTensor> input_tensor;
-  input_tensor.push_back(std::move(ge_tensor));
-  std::vector<GeTensor> output_tensor;
+  std::vector<gert::Tensor> input_tensor(1);
+  TensorCheckUtils::ConstructGertTensor(input_tensor[0], {128}, DT_FLOAT, FORMAT_NCHW);
+  std::vector<gert::Tensor> output_tensor;
 
   {
     const auto ge_root_model = MakeShared<GeRootModel>();
@@ -218,12 +217,13 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi) {
     EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, input_tensor, output_tensor), SUCCESS);
   }
 
+  std::vector<gert::Tensor> output_tensor_pro;
   {
     graph->DelAttr(ATTR_NAME_DEPLOY_INFO);
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     ge_root_model->SetModelId(1);
-    EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, input_tensor, output_tensor), SUCCESS);
+    EXPECT_EQ(graph_executer.ExecuteGraph(0, ge_root_model, input_tensor, output_tensor_pro), SUCCESS);
   }
 
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(0U), SUCCESS);
@@ -328,7 +328,7 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi_atomic_memset) {
   EXPECT_EQ(model->task_list_.size(), 2);
 
   OutputData output_data;
-  vector<Tensor> outputs;
+  vector<gert::Tensor> outputs;
   EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
 
   void *goverflow_addr = nullptr;
@@ -338,15 +338,9 @@ TEST_F(StestGraphExecutor, execute_graph_sync_multi_atomic_memset) {
   ModelManager::GetInstance().InsertModel(0U, model);
 
   GraphExecutor graph_executer;
-  InputOutputDescInfo desc0;
-  std::vector<InputOutputDescInfo> output_desc{desc0};
-  GeTensorDesc td(GeShape({4, 4}), FORMAT_NCHW, DT_FLOAT);
-  GeTensor ge_tensor(td);
-  vector<uint8_t> data(512, 0);
-  ge_tensor.SetData(data);
-  std::vector<GeTensor> input_tensor;
-  input_tensor.push_back(std::move(ge_tensor));
-  std::vector<GeTensor> output_tensor;
+  std::vector<gert::Tensor> input_tensor(1);
+  TensorCheckUtils::ConstructGertTensor(input_tensor[0], {4, 4}, DT_FLOAT, FORMAT_NCHW);
+  std::vector<gert::Tensor> output_tensor;
 
   const auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(root_graph), SUCCESS);
@@ -432,7 +426,7 @@ TEST_F(StestGraphExecutor, execute_graph_async_with_gert_tensor_multi_atomic_mem
   EXPECT_EQ(model->task_list_.size(), 2);
 
   OutputData output_data;
-  vector<Tensor> outputs;
+  vector<gert::Tensor> outputs;
   EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
 
   void *goverflow_addr = nullptr;
@@ -559,7 +553,7 @@ TEST_F(StestGraphExecutor, execute_graph_async_multi) {
     EXPECT_EQ(model->task_list_.size(), 2);
 
     OutputData output_data;
-    vector<Tensor> outputs;
+    vector<gert::Tensor> outputs;
     EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
     ModelManager::GetInstance().InsertModel(0, model);
   }
@@ -577,7 +571,7 @@ TEST_F(StestGraphExecutor, execute_graph_async_multi) {
     EXPECT_EQ(model->task_list_.size(), 2);
 
     OutputData output_data;
-    vector<Tensor> outputs;
+    vector<gert::Tensor> outputs;
     EXPECT_EQ(model->GenOutputTensorInfo(output_data, outputs), SUCCESS);
     ModelManager::GetInstance().InsertModel(1, model);
   }

@@ -83,6 +83,7 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         rt2_registry_static
         gert_op_impl_static
         ge_runtime_stub
+        ascendcl_stub
         -Wl,--no-whole-archive
       )
 

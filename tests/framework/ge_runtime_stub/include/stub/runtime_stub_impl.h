@@ -110,9 +110,7 @@ class RuntimeStubImpl : public ge::RuntimeStub {
     uint16_t model_id;
   };
   using HandleArgsPtrList = std::list<ge::GeFakeLaunchArgs *>;
-  const std::map<const void *, HandleArgsPtrList> &GetLaunchWithHandleArgs() {
-    return launch_with_handle_args_;
-  }
+  const std::map<const void *, HandleArgsPtrList> &GetLaunchWithHandleArgs();
   void Clear();
 
   ge::GeFakeLaunchArgs *PopLaunchArgsBy(const void *handle);

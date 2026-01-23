@@ -424,7 +424,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/cpu_queue_schedule.cc"
     "${AIR_CODE_DIR}/runtime/v1/common/dump/data_dumper.cc"
     "${AIR_CODE_DIR}/runtime/v1/common/runtime_api_wrapper.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/data_inputer.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/davinci_model.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/memory_block_manager.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/reusable_stream_allocator.cc"

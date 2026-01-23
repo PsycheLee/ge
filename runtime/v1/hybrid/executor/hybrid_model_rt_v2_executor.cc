@@ -855,22 +855,6 @@ Status HybridModelRtV2Executor::Init(CallbackManager *const callback_manager) {
   return ge::SUCCESS;
 }
 
-Status HybridModelRtV2Executor::ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
-                                                   std::shared_ptr<ModelListener> listener) {
-  GELOGI("HybridModel will execute in rt2.0 mode");
-  HybridModelExecutor::ExecuteArgs args;
-  GE_TIMESTAMP_START(Execute);
-  auto execute_status = Execute(input_data, args);
-  GE_TIMESTAMP_END(Execute, "HybridModelRtV2Executor::Execute");
-  iterator_count_++;
-  GELOGI("run iterator count is %lu, model_id: %u", iterator_count_, model_->GetModelId());
-  ge::ScopeGuard guarder([this]() { StepDone(); });
-  GE_TIMESTAMP_START(HandleResult);
-  execute_status = HandleResult(execute_status, input_data.index, args, output_data, listener);
-  GE_TIMESTAMP_END(HandleResult, "HybridModelRtV2Executor::HandleResult");
-  return execute_status;
-}
-
 Status HybridModelRtV2Executor::ExecuteOnlineModel(const std::vector<gert::Tensor> &inputs,
                                                    std::shared_ptr<ModelListener> listener) {
   GELOGI("HybridModel will execute in rt2.0 mode");
@@ -886,42 +870,6 @@ Status HybridModelRtV2Executor::ExecuteOnlineModel(const std::vector<gert::Tenso
   execute_status = HandleResult(execute_status, 0U, ctr_args, outputs, listener);
   GE_TIMESTAMP_END(HandleResult, "HybridModelRtV2Executor::HandleResult");
   return execute_status;
-}
-
-Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
-                                             const uint32_t data_id,
-                                             HybridModelExecutor::ExecuteArgs &args,
-                                             OutputData *const output_data,
-                                             std::shared_ptr<ModelListener> listener) const {
-  GELOGI("Start to handle result. model id = %u, data index = %u, execution ret = %u", model_id_, data_id, exec_ret);
-  std::vector<ge::Tensor> output_tensor_info_list;
-  if (args.ctrl_args.is_eos) {
-    RecycleOutputs(args, stream_);
-    GELOGI("End of sequence, model id = %u.", model_id_);
-    GE_CHK_STATUS_RET_NOLOG(OnComputeDone(data_id, END_OF_SEQUENCE, output_tensor_info_list, listener));
-    return SUCCESS;
-  }
-
-  if (exec_ret != SUCCESS) {
-    RecycleOutputs(args, stream_);
-    GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
-    REPORT_INNER_ERR_MSG("E19999", "failed to execute graph. model_id = %u", model_id_);
-    return OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
-  }
-
-  GE_CHECK_NOTNULL(output_data);
-  const auto ret = CopyOutputs(args, output_data, output_tensor_info_list);
-  if (ret != SUCCESS) {
-    RecycleOutputs(args, stream_);
-    (void)OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
-    return INTERNAL_ERROR;
-  }
-  if (output_tensor_info_list.empty() ||
-      (output_tensor_info_list.front().GetPlacement() != ge::Placement::kPlacementDevice)) {
-    RecycleOutputs(args, stream_);
-  }
-  GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
-  return OnComputeDone(data_id, SUCCESS, output_tensor_info_list, listener);
 }
 
 Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
@@ -955,19 +903,6 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
   RecycleOutputs(outputs, stream_);
   GELOGI("Executed graph successfully, model id = %u, data_index = %u.", model_id_, data_id);
   return OnComputeDone(data_id, SUCCESS, host_outputs, listener);
-}
-
-/*
- * 为什么调用StepDone？
- * StepDone中遍历rt_outputs_，释放内存。
- * args.outputs中金保留了内存指针，不负责释放内存，因此依赖调用StepDone主动遍历rt_outputs_释放内存。
- */
-Status HybridModelRtV2Executor::RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const {
-  GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
-  args.outputs.clear();
-  StepDone();
-  GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
-  return SUCCESS;
 }
 
 /*

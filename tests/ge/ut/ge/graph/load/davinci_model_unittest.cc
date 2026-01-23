@@ -130,7 +130,7 @@ void TestNnExecute() {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -299,7 +299,7 @@ void TestNnExecuteWithHostPlsModelIo() {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -378,7 +378,7 @@ void TestNnExecuteWithHostPlsModelIo_ZeroCopyReuse() {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -673,10 +673,6 @@ class DModelListener : public ModelListener {
  public:
   DModelListener(){};
   ~DModelListener() = default;
-  uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<Tensor> &outputs) {
-    complete_flag_ = true;
-    return 0;
-  }
   uint32_t OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result, std::vector<gert::Tensor> &outputs) {
     complete_flag_ = true;
     return 0;
@@ -1104,7 +1100,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_EQ(model.task_list_.size(), model_def->task_size());
 
     OutputData output_data;
-    std::vector<Tensor> outputs;
+    std::vector<gert::Tensor> outputs;
     EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
     EXPECT_EQ(output_data.blobs.size(), 1);
     EXPECT_EQ(outputs.size(), 1);
@@ -1130,7 +1126,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_EQ(model.task_list_.size(), model_def->task_size());
 
     OutputData output_data;
-    std::vector<Tensor> outputs;
+    std::vector<gert::Tensor> outputs;
     EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
     EXPECT_EQ(output_data.blobs.size(), 1);
     EXPECT_EQ(outputs.size(), 1);
@@ -1541,8 +1537,8 @@ TEST_F(UtestDavinciModel, Init_variable_op) {
   model.is_async_mode_ = true;
   EXPECT_EQ(model.UpdateStepInfoWithStream(), SUCCESS);
 
-  std::vector<Tensor> outputs;
-  model.AssembleListenerOutput(nullptr, 1, outputs, output_data);
+  std::vector<gert::Tensor> outputs;
+  model.AssembleListenerOutput(nullptr, 1, outputs);
   free(reinterpret_cast<void *>(model.runtime_param_.mem_base));
   model.runtime_param_.mem_base = 0;
 }
@@ -1996,28 +1992,21 @@ TEST_F(UtestDavinciModel, output_no_tiling_data) {
   EXPECT_EQ(model.InitIoNodes(graph, variable_nodes), SUCCESS);
   EXPECT_TRUE(variable_nodes.empty());
 
-  OutputData output_data;
   RuntimeTensorDesc *addr = reinterpret_cast<RuntimeTensorDesc *>(model.output_data_info_[0].GetBasicAddr());
   addr->shape[0] = 2;
   addr->shape[1] = 5;
   addr->shape[2] = 2;
   model.is_async_mode_ = true;
-  std::vector<Tensor> outputs;
-  model.AssembleListenerOutput(nullptr, 1, outputs, output_data);
+  std::vector<gert::Tensor> outputs;
+  model.AssembleListenerOutput(nullptr, 1, outputs);
 
   model.is_online_infer_dynamic_ = true;
 
   model.has_output_node_ = false;
-  model.ReturnSequenceResult(nullptr, 1, output_data, false);
+  model.ReturnSequenceResult(nullptr, 1, false);
 
-  DataBuffer data_buff;
-  uint8_t buff[128];
-  data_buff.data = buff;
-  data_buff.length = 128;
-  output_data.blobs.push_back(data_buff);
   model.has_output_node_ = true;
-  OutputData output_data_empty;
-  model.ReturnSequenceResult(nullptr, 1, output_data_empty, true);
+  model.ReturnSequenceResult(nullptr, 1, true);
 
   free(reinterpret_cast<uint8_t *>(model.runtime_param_.mem_base));
   model.runtime_param_.mem_base = 0U;
@@ -2048,14 +2037,14 @@ TEST_F(UtestDavinciModel, AssembleListenerOutput_IsGetNexTTrue) {
 
 TEST_F(UtestDavinciModel, ReturnSequenceResult_SeqEndFlag_False) {
   DavinciModel model(0, g_local_call_back);
-  auto args = std::make_shared<RunArgsV2>();
+  auto args = std::make_shared<RunArgs>();
   model.ReturnSequenceResult(args, 1, false);
 }
 
 TEST_F(UtestDavinciModel, ReturnSequenceResult_SeqEndFlag_True) {
   DavinciModel model(0, g_local_call_back);
   model.has_output_node_ = true;
-  auto args = std::make_shared<RunArgsV2>();
+  auto args = std::make_shared<RunArgs>();
   model.ReturnSequenceResult(args, 1, true);
 }
 
@@ -3212,7 +3201,7 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -3230,7 +3219,9 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch) {
   InputData input_data_empty;
   OutputData output_data_empty;
   for (auto &item : outputs) {
-    output_tensor.emplace_back(TensorAdapter::AsGeTensorShared(item));
+    GeTensor ge_tensor;
+    TensorTransUtils::GertTensor2GeTensor(item, ge_tensor);
+    output_tensor.emplace_back(std::move(ge_tensor));
   }
   input_tensor = output_tensor;
   EXPECT_EQ(model.NnExecute(stream, false, input_data_empty, output_data_empty,
@@ -3333,7 +3324,7 @@ TEST_F(UtestDavinciModel, NnExecute_multi_batch_with_gerttensor) {
                             (void *) data_buf_3.get()};
   EXPECT_EQ(model.NnExecute(stream, true, input_tensor, output_tensor), INTERNAL_ERROR);
 
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -3696,13 +3687,15 @@ TEST_F(UtestDavinciModel, test_GetGeTensorBlobs) {
   model.is_getnext_sink_dynamic_ = false;
 
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   ProfilingManager::Instance().device_id_.emplace_back(0);
   model.task_list_.resize(1);
   std::vector<GeTensor> output_tensor = {};
   for (auto &item : outputs) {
-    output_tensor.emplace_back(TensorAdapter::AsGeTensorShared(item));
+    GeTensor ge_tensor;
+    TensorTransUtils::GertTensor2GeTensor(item, ge_tensor);
+    output_tensor.emplace_back(std::move(ge_tensor));
   }
   InputData result_data;
   model.GetGeTensorBlobs(result_data, output_tensor);
@@ -4113,11 +4106,9 @@ TEST_F(UtestDavinciModel, run_with_task) {
   model.isGraphLevelSat_ = true;
   (void)model.copy_host_input_indexes_.insert(0U);
 
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
-  model.data_inputer_.Push(data);
-  model.data_inputer_.Push(data);
+  auto args = MakeShared<RunArgs>();
+  model.data_inputer_.Push(args);
+  model.data_inputer_.Push(args);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));
@@ -4153,10 +4144,10 @@ TEST_F(UtestDavinciModel, RunWithTask_GertTensor) {
   (void)model.copy_host_input_indexes_.insert(0U);
 
   std::vector<gert::Tensor> inputs(1);
-  auto args = std::make_shared<RunArgsV2>();
-  args->inputs = std::move(inputs);
-  model.data_inputer_v2_.Push(args);
-  model.data_inputer_v2_.Push(args);
+  auto args = std::make_shared<RunArgs>();
+  args->input_tensor = std::move(inputs);
+  model.data_inputer_.Push(args);
+  model.data_inputer_.Push(args);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
@@ -4190,9 +4181,7 @@ TEST_F(UtestDavinciModel, run_with_task_UpdateForExecute_failed) {
   model.SetId(1);
   model.isGraphLevelSat_ = true;
 
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  auto data = MakeShared<RunArgs>();
   model.data_inputer_.Push(data);
   model.data_inputer_.Push(data);
   shared_ptr<DModelListener> listener = make_shared<DModelListener>();
@@ -4231,9 +4220,7 @@ TEST_F(UtestDavinciModel, run_with_task_MallocPhysicalMemory_fail) {
   model.SetId(1);
   model.isGraphLevelSat_ = true;
   model.support_extend_memory_full_ = true;
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  auto data = MakeShared<RunArgs>();
   model.data_inputer_.Push(data);
   shared_ptr<DModelListener> listener(new DModelListener());
   model.listener_ = listener;
@@ -4274,9 +4261,7 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
   model.SetId(1);
   model.isGraphLevelSat_ = true;
 
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  auto data = MakeShared<RunArgs>();
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
@@ -4368,9 +4353,7 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
   model.SetId(1);
   model.isGraphLevelSat_ = true;
 
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  auto data = MakeShared<RunArgs>();
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
@@ -6253,9 +6236,7 @@ TEST_F(UtestDavinciModel, run_with_task_fail) {
   DavinciModel model(0, nullptr);
   model.SetId(1);
 
-  InputData input_data;
-  OutputData output_data;
-  auto data = MakeShared<InputDataWrapper>(input_data, output_data);
+  auto data = MakeShared<RunArgs>();
   model.data_inputer_.Push(data);
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
@@ -6367,7 +6348,7 @@ TEST_F(UtestDavinciModel, NnExecute_update_step) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -6459,7 +6440,7 @@ TEST_F(UtestDavinciModel, NnExecute_set_timeout_when_execute_without_stream) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -6555,7 +6536,7 @@ TEST_F(UtestDavinciModel, NnExecute_set_timeout_when_execute_with_stream) {
   rtStream_t stream = (void*)0x01;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -7000,7 +6981,7 @@ TEST_F(UtestDavinciModel, NnExecute_FmMemoryRefreshOk) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -7033,7 +7014,7 @@ TEST_F(UtestDavinciModel, NnExecute_FmMemoryRefresh_CopyOutput) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -7065,12 +7046,14 @@ TEST_F(UtestDavinciModel, NnExecute_FmMemoryRefresh_CopyOutputWithEmptyDataBuffe
 
 //  model.task_list_.resize(1);
   model.SetFeatureBaseRefreshable(true);
-  vector<Tensor> outputs;
+  vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   vector<GeTensor> input_tensor;
   vector<GeTensor> output_tensor;
   for (auto &item : outputs) {
-    output_tensor.emplace_back(TensorAdapter::AsGeTensorShared(item));
+    GeTensor ge_tensor;
+    TensorTransUtils::GertTensor2GeTensor(item, ge_tensor);
+    output_tensor.emplace_back(std::move(ge_tensor));
   }
   input_tensor = output_tensor;
   EXPECT_EQ(model.NnExecute(stream, false, input_data, empty_output_data,
@@ -7093,7 +7076,7 @@ TEST_F(UtestDavinciModel, NnExecute_FmMemoryRefresh_CopyOutputWithGertTensor) {
 
 //  model.task_list_.resize(1);
   model.SetFeatureBaseRefreshable(true);
-  vector<Tensor> outputs;
+  vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   vector<gert::Tensor> input_tensor;
   vector<gert::Tensor> output_tensor;
@@ -7230,7 +7213,7 @@ TEST_F(UtestDavinciModel, NnExecute_ffts_zcpy) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -7336,7 +7319,7 @@ TEST_F(UtestDavinciModel, NnExecute_ffts_no_zcpy) {
   rtStream_t stream = nullptr;
   InputData input_data;
   OutputData output_data;
-  std::vector<Tensor> outputs;
+  std::vector<gert::Tensor> outputs;
   EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
   EXPECT_EQ(output_data.blobs.size(), 1);
   EXPECT_EQ(output_data.blobs[0].length, 512);
@@ -8653,9 +8636,6 @@ TEST_F(UtestDavinciModel, run_with_task_no_data) {
     model.SetId(1);
     model.isGraphLevelSat_ = true;
 
-    InputData input_data;
-    OutputData output_data;
-    auto data = MakeShared<InputDataWrapper>(input_data, output_data);
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
     task->set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_PROFILER_TRACE));

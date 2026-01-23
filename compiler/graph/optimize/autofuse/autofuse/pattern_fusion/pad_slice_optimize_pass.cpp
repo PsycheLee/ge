@@ -32,14 +32,18 @@ graphStatus GetListPaddings(const NodePtr &node, std::vector<int64_t> &value_vec
   Tensor val_tensor;
   GE_ASSERT_SUCCESS(op.GetInputConstData(input.c_str(), val_tensor));
   const auto dims = val_tensor.GetTensorDesc().GetShape().GetDims();
-  GE_ASSERT_TRUE(dims.size() == 2U, "Input paddings tensor must be 2-D.");
-  const auto dim_0 = dims.at(0);
-  const auto dim_1 = dims.at(1);
-  GE_ASSERT_TRUE(dim_0 > 0L, "Paddings dim0 must be positive.");
-  GE_ASSERT_TRUE(dim_1 > 0L, "Paddings dim1 must be positive.");
+  GE_ASSERT_TRUE((dims.size() == 2U) || (dims.size() == 1U), "Input paddings tensor must be 1-D/2-D.");
+  auto dims_len = dims.at(0);
+  if (dims.size() == 2U) {
+    const auto dim_0 = dims.at(0);
+    const auto dim_1 = dims.at(1);
+    GE_ASSERT_TRUE(dim_0 > 0L, "Paddings dim0 must be positive.");
+    GE_ASSERT_TRUE(dim_1 > 0L, "Paddings dim1 must be positive.");
+    dims_len = dim_0 * dim_1;
+  }
   GE_ASSERT_NOTNULL(val_tensor.GetData());
   const DataType dtype = val_tensor.GetTensorDesc().GetDataType();
-  for (int32_t idx = 0; idx < (dim_0 * dim_1); ++idx) {
+  for (int32_t idx = 0; idx < dims_len; ++idx) {
     if (dtype == ge::DT_INT32) {
       int32_t tensor_val = *reinterpret_cast<const int32_t *>(val_tensor.GetData() + idx * sizeof(int32_t));
       value_vec.emplace_back(tensor_val);
