@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <shared_mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -479,6 +480,7 @@ class GraphManager {
   std::map<GraphId, CompilerStages> compiler_stages_;
   Executor *executor_{nullptr};
 
+  mutable std::shared_mutex callback_mutex_;
   mutable std::mutex member_mutex_;
   std::mutex unload_model_mutex_;
   // avoid repeatively add same graph (owns same graph id)
