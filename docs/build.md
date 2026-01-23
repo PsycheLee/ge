@@ -12,6 +12,7 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 
    - Python3 >= 3.9.x
 
+     请确保已安装pip3（如Ubuntu/Debian系统可执行 sudo apt-get install python3-pip 安装）。
      除了CANN开发套件包需要的Python依赖外，还需要额外安装coverage，并将Python3的bin路径添加到PATH环境变量中，命令示例如下：
 
      ```bash
@@ -27,8 +28,8 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
      ```bash
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      # asan以gcc 7.5.0版本为例安装的是libasan4，其他版本请安装对应版本asan
-     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf
-     libgraph-easy-perl patch
+     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf \
+     libgraph-easy-perl patch python3-pip
      ```
 
 #### 方式二：使用 Docker 镜像
