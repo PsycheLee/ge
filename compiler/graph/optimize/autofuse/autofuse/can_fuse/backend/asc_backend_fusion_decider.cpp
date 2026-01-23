@@ -301,7 +301,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
   std::vector<NodePtr> del_data_nodes;
   std::vector<NodePtr> del_output_and_store_nodes;
   // 获取两个节点相同的输入节点信息, 把子图2上的data合入到子图1上
-  if (!node_fuse_info.GetHasSliceVertical()) {
+  if (node_fuse_info.CanDoHorizontalMapping()) {
     for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
       GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), "size %zu VS size %zu",
                      static_cast<size_t>(same_input.first), subgraph1_input_nodes.size());
@@ -629,7 +629,7 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
     GE_ASSERT_NOTNULL(subgraph1->AddNode(node));
   }
   std::vector<NodePtr> del_data_nodes;
-  if (!node_fuse_info.GetHasSliceVertical()) {
+  if (node_fuse_info.CanDoHorizontalMapping()) {
     // 获取两个节点相同的输入节点信息, 把子图2上的data合入到子图1上
     for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
       GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), "size %zu VS size %zu",
@@ -726,7 +726,7 @@ Status AscBackendFusionDecider::GetAllFusePossibilityNodes(const ComputeGraphPtr
   auto subgraph2_netoutput = subgraph2->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(subgraph2_netoutput);
 
-  if(!node_fuse_info.GetHasSliceVertical()) {
+  if(node_fuse_info.CanDoHorizontalMapping()) {
     for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
       GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), "size %zu VS size %zu",
                      static_cast<size_t>(same_input.first), subgraph1_input_nodes.size());

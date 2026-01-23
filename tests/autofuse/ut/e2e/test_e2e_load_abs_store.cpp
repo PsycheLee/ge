@@ -281,12 +281,12 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
 
   return 0;
 }
-extern "C" int64_t AutofuseTilingWithConfig(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr)
+extern "C" int64_t AutofuseTilingWithConfig(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)
 {
  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   tiling->set_block_dim(limit->aiv_num);
   tiling->set_ub_size(limit->ub_size);
-  if (!optiling::GetTiling(*tiling, -1)) {
+  if (!optiling::GetTiling(*tiling, tiling_case_id)) {
     return -1;
   }
   *blockDim = tiling->get_block_dim();
@@ -1537,13 +1537,13 @@ bool PGOGetTilingKey(const char *config_file_path, AutofuseTilingData &tiling_da
   return true;
 }
 
-extern "C" int64_t AutofuseTilingWithConfig(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr)
+extern "C" int64_t AutofuseTilingWithConfig(const char *config_file, AutofuseTilingData *tiling, uint32_t *workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)
 {
  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   tiling->set_block_dim(limit->aiv_num);
   tiling->set_ub_size(limit->ub_size);
   if (!PGOGetTilingKey(config_file, *tiling)) {
-    if (!optiling::GetTiling(*tiling, -1)) {
+    if (!optiling::GetTiling(*tiling, tiling_case_id)) {
       return -1;
     }
   }

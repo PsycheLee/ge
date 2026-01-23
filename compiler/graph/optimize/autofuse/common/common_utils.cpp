@@ -732,6 +732,26 @@ bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph) {
   return false;
 }
 
+bool IsCubeTypeWithBias(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if ((node->GetType() == kMatMulBias) || (node->GetType() == kBatchMatMulBias) ||
+        (node->GetType() == kMatMulOffsetBias) || (node->GetType() == kBatchMatMulOffsetBias)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsCubeTypeWithOffsetW(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if ((node->GetType() == kMatMulOffset) || (node->GetType() == kBatchMatMulOffset) ||
+        (node->GetType() == kMatMulOffsetBias) || (node->GetType() == kBatchMatMulOffsetBias)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool IsCubeGroupType(const ascir::ScheduleGroup &sched_group) {
   for (const auto &impl_graph : sched_group.impl_graphs) {
     if (IsCubeType(impl_graph)) {
@@ -772,9 +792,11 @@ ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data
     mm_attr_data.is_bias = true;
   } else if (node->GetType() == kMatMulOffset) {
     GET_MATMUL_ATTRS(node, MatMulOffset, mm_attr_data);
+    mm_attr_data.is_offset_w = true;
   } else if (node->GetType() == kMatMulOffsetBias) {
     GET_MATMUL_ATTRS(node, MatMulOffsetBias, mm_attr_data);
     mm_attr_data.is_bias = true;
+    mm_attr_data.is_offset_w = true;
   } else if (node->GetType() == kBatchMatMul) {
     GET_BATCH_MATMUL_ATTRS(node, BatchMatMul, mm_attr_data);
     mm_attr_data.is_batch = true;
@@ -785,14 +807,43 @@ ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data
   } else if (node->GetType() == kBatchMatMulOffset) {
     GET_BATCH_MATMUL_ATTRS(node, BatchMatMulOffset, mm_attr_data);
     mm_attr_data.is_batch = true;
+    mm_attr_data.is_offset_w = true;
   } else if (node->GetType() == kBatchMatMulOffsetBias) {
     GET_BATCH_MATMUL_ATTRS(node, BatchMatMulOffsetBias, mm_attr_data);
     mm_attr_data.is_batch = true;
     mm_attr_data.is_bias = true;
+    mm_attr_data.is_offset_w = true;
   } else {
     GELOGE(ge::FAILED, "can't parse matmul node attr, type=%s", node->GetType().c_str());
   }
   return ge::SUCCESS;
+}
+
+ge::Status UpdateAttGroup(ascir::ScheduledResult &scheduled_result,
+                          std::function<void(ge::AscGraph &)> update_graph_axis) {
+  for (auto &group : scheduled_result.schedule_groups) {
+    std::vector<ge::AscGraph> impl_graphs_tmp;
+    for (auto &impl_graph : group.impl_graphs) {
+      auto new_graph_name = impl_graph.GetName() + "_for_matmul";
+      ge::AscGraph att_graph(new_graph_name.c_str());
+      att_graph.CopyFrom(impl_graph);
+      update_graph_axis(att_graph);
+      impl_graphs_tmp.push_back(std::move(att_graph));
+    }
+    group.impl_graphs.clear();
+    group.impl_graphs = impl_graphs_tmp;
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::Status CreateAttResult(ascir::FusedScheduledResult &elemwise_schedule_result,
+                           std::function<void(ge::AscGraph &)> update_graph_axis) {
+  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
+    for (auto &scheduled_result : scheduled_results) {
+      GE_ASSERT_SUCCESS(UpdateAttGroup(scheduled_result, update_graph_axis));
+    }
+  }
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_result) {
@@ -825,19 +876,7 @@ ge::Status CreateCVFusionResult(ascir::FusedScheduledResult &elemwise_schedule_r
       }
     }
   };
-
-  for (auto &scheduled_results : elemwise_schedule_result.node_idx_to_scheduled_results) {
-    for (auto &scheduled_result : scheduled_results) {
-      for (auto &group : scheduled_result.schedule_groups) {
-        auto new_graph_name = group.impl_graphs[0].GetName() + "_for_matmul";
-        ge::AscGraph att_graph(new_graph_name.c_str());
-        att_graph.CopyFrom(group.impl_graphs[0]);
-        update_graph_axis(att_graph);
-        group.impl_graphs.clear();
-        group.impl_graphs.push_back(std::move(att_graph));
-      }
-    }
-  }
+  GE_ASSERT_SUCCESS(CreateAttResult(elemwise_schedule_result, update_graph_axis));
   return ge::GRAPH_SUCCESS;
 }
 

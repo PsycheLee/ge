@@ -434,53 +434,53 @@ REG_ASC_IR(Axpy)
 REG_ASC_IR(MatMul)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}}}});
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(MatMulBias)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}}}});
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(MatMulOffset)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}},
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
                              {"T3", TensorType{DT_INT8, DT_INT4}}}});
 
 REG_ASC_IR(MatMulOffsetBias)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::MatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}},
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
                              {"T3", TensorType{DT_INT8, DT_INT4}}}});
 
 REG_ASC_IR(BatchMatMul)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::BatchMatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}}}});
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(BatchMatMulBias)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::BatchMatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}}}});
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
 REG_ASC_IR(BatchMatMulOffset)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::BatchMatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}},
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
                              {"T3", TensorType{DT_INT8, DT_INT4}}}});
 
 REG_ASC_IR(BatchMatMulOffsetBias)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<MatMulAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::BatchMatMulAscIrCodegenImplV2>(),
-                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT8, DT_INT4, DT_BF16}},
-                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_BF16}},
+                            {{"T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
+                             {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}},
                              {"T3", TensorType{DT_INT8, DT_INT4}}}});
 
 }  // namespace ascir

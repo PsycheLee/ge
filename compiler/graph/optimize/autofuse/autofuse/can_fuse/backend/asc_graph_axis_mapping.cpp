@@ -124,7 +124,7 @@ Status NodeFuseInfo::GetFuseNodeInput(const NodePtr &node1, const NodePtr &node2
       auto node2_peer_out_anchor = node2_in_anchor->GetPeerOutAnchor();
       GE_ASSERT_NOTNULL(node2_peer_out_anchor);
       // 如果node1和node2的输入来自同一个节点的输出，fuse node只使用node1的，做多引用的合并
-      if (node1_peer_out_anchor == node2_peer_out_anchor && !has_slice_vertical_) {
+      if (node1_peer_out_anchor == node2_peer_out_anchor && CanDoHorizontalMapping()) {
         node2_map[node2_input] = -1;
       }
       // node1是node2的祖先，node2的输入无效
@@ -241,6 +241,17 @@ Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, uint32_t &node_out_
   return SUCCESS;
 }
 
+bool HasCubeType(const NodePtr &node1, const NodePtr &node2) {
+  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr2);
+  if (attr1->HasFuseType(loop::FuseType::kCube) || attr2->HasFuseType(loop::FuseType::kCube)) {
+    return true;
+  }
+  return false;
+}
+
 void NodeFuseInfo::RollbackNode2InputMap(int32_t data_input) {
   // node2_input_map_是升序的数组，融合的时候默认是删除node2子图上的节点，回退时只需要回退node2
   GELOGD_IF(open_log_, "origin node2 input map: %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
@@ -266,6 +277,7 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node2, node2_out_node_size_, node2_out_data_size_, node2_output_index_));
   GE_ASSERT_SUCCESS(GetSubgraphSameInputIndex(node1, node2, same_input_map_));
   has_slice_vertical_ = BackendUtils::SliceHasSameLoad(node1, node2, same_input_map_);
+  can_do_horizontal_mapping_ = !HasCubeType(node1, node2); // matmul节点同时有水平融合和垂直融合时不做水平融合轴映射
   // 如果两个node毫无关联返回FAILED
   if (same_input_map_.empty() && node1_to_node2_link_map_.empty()) {
     GELOGD_IF(open_log_, "node1 %s(%s) and node2 %s(%s) have no relation.", node1->GetNamePtr(),
@@ -1007,7 +1019,7 @@ Status AscGraphAxisMapping::CreateSubGraphAxisMapInfo(const NodePtr &node1, cons
       }
     }
   }
-  if (!fuse_info.GetHasSliceVertical() && !is_both_horizontal_and_vertical) {
+  if (fuse_info.CanDoHorizontalMapping() && !is_both_horizontal_and_vertical) {
     // 水平融合轴映射
     if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
       return FAILED;

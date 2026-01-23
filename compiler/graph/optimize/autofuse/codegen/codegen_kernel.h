@@ -573,10 +573,11 @@ class Kernel {
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data, uint32_t index,
                                 bool enable_group_parallel = false, bool need_sync_all = false) const;
   std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
-  std::string GenCubeTilingFuncCall(bool is_batch) const;
-  std::string GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse) const;
+  std::string GenCubeTilingFuncCall(const ascir::ImplGraph &impl_graph) const;
+  std::string GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse, bool is_bias,
+                                          bool is_offset_w) const;
   ge::Status GenCubeCommonTiling(std::stringstream &ss, const bool is_batch) const;
-  std::string GenCubeCommonTilingSingleFuncCall(const bool is_batch) const;
+  std::string GenCubeCommonTilingSingleFuncCall(const ascir::ImplGraph &impl_graph) const;
   static std::string KernelFuncDeclare(const std::string &graph_name,
                                        const ascir::FusedScheduledResult &fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);

@@ -25,18 +25,21 @@ bool CanFuseWithElementwise(const NodePtr &node1, const NodePtr &node2) {
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   if (BackendUtils::IsVertical(node1, node2)) {
-    // node2暂不支持broadcast
-    if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
-      GELOGI(
-          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is[%s] [node1 is Cube, node2 is Pointwise but "
-          "node2 input has view op].",
-          node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-          ge::NotFuseReasonCode(ge::NotFuseReason::kCubeCanNotFuseWithViewElementwise));
-      return false;
+    // node1与node2（elewisement有view只能是broadcast）直连路径中不能包含broadcast，否则后端没法算vector内存占用
+    NodeFuseInfo node_fuse_info;
+    GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+    for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
+      std::vector<ViewOpAttrInfo> attr_infos;
+      if (!BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos)) {
+        GELOGI(
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is[%s] [node1 is Cube, node2 is Pointwise but "
+            "node2 input, which link to node1 has view op].",
+            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+            ge::NotFuseReasonCode(ge::NotFuseReason::kCubeCanNotFuseWithViewElementwise));
+        return false;
+      }
     }
-    // node2暂不支持scalar(大部分场景会插broadcast）
-    // node2暂不支持cast(有精度问题暂未解决）
-    std::vector<std::string> target_types1 = {kScalarType, kCastType};
+    std::vector<std::string> target_types1 = {}; // 如果不支持有某个node类型，可以加在这里例如 kScalarType
     if (BackendUtils::HasTypesInAscgraph(node2, target_types1)) {
       GELOGI(
           "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is[%s] [node1 is Cube, node2 is Pointwise but "
