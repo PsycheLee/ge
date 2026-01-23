@@ -88,6 +88,7 @@ set(GRAPH_BASE_SOURCE_LIST
     "normal_graph/tensor.cc"
     "utils/readable_dump.cc"
     "utils/tensor_value_utils.cc"
+    "${GE_METADEF_DIR}/base/utils/type_utils_inner.cc"
 )
 
 SET(GRAPH_SOURCE_LIST
