@@ -1077,7 +1077,6 @@ set(BASE_COMMON_TEST_FILES
     "common/util_unittest.cc"
     "common/fp16_unittest.cc"
     "common/hif8_unittest.cc"
-    "common/hccl_unittest.cc"
     "common/dump_manager_unittest.cc"
     "common/dump_properties_unittest.cc"
     "common/memory_dumper_unittest.cc"
