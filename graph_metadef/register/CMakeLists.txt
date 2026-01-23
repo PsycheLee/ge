@@ -133,6 +133,7 @@ target_link_libraries(register
         c_sec
         unified_dlog
         platform
+        graph_base
         graph
         error_manager
         opp_registry
