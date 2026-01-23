@@ -2086,26 +2086,97 @@ TEST_F(UTEST_ACL_Model, AippParamsCheck)
     ret = aclmdlAddDatasetBuffer(dataset, buffer);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    //InputFormat not setted
+    // InputFormat not setted
     (void)GetSrcImageSize(aippDynamicSet);
+    std::string archVersion = "1001";
+    ret = ::AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
-    //aipp not support Ascend910
-    std::string socVersion = "Ascend910";
+    // aipp arch 1001 not support ACL_ARGB8888_U8
     (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_ARGB8888_U8);
     (void)GetSrcImageSize(aippDynamicSet);
-    ret = AippParamsCheck(aippDynamicSet, socVersion);
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
-    //ES,YUV420SP_U8, src_image_w must be multiples of 16
-    (void)aclmdlSetAIPPSrcImageSize(aippDynamicSet, 18, 224);
-    ret = aclmdlSetInputAIPP(1, dataset, 0, aippDynamicSet);
+    // aipp arch 3002 not support ACL_ARGB8888_U8
+    archVersion = "3002";
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
-    //enable scf, disable crop,scfInputSizeW==srcImageSizeW,scfInputSizeH==srcImageSizeH
+    // aipp arch 2201 not support ACL_ARGB8888_U8
+    archVersion = "2201";
+    ret = ::AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // aipp arch 3510 not support ACL_ARGB8888_U8
+    archVersion = "3510";
+    ret = ::AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // aipp arch 2002 not support ACL_ARGB8888_U8
+    archVersion = "2002";
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // aipp arch 2002 not support YUYV_U8
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_YUYV_U8);
+    (void)GetSrcImageSize(aippDynamicSet);
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // arch 2002 not support RAW10,for cover GetSrcImageSize
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_RAW10);
+    (void)GetSrcImageSize(aippDynamicSet);
+
+    // arch 2002 not support RAW12,for cover GetSrcImageSize
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_RAW12);
+    (void)GetSrcImageSize(aippDynamicSet);
+
+    // arch 2002 not support RAW16,for cover GetSrcImageSize
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_RAW16);
+    (void)GetSrcImageSize(aippDynamicSet);
+
+    // arch 2002 not support RAW24,for cover GetSrcImageSize
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_RAW24);
+    (void)GetSrcImageSize(aippDynamicSet);
+
+    // arch 2002 not support UV422SP_U8,for cover GetSrcImageSize
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_YUV422SP_U8);
+    (void)GetSrcImageSize(aippDynamicSet);
+
+    //for cover GetSrcImageSize
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_XRGB8888_U8);
+    (void)GetSrcImageSize(aippDynamicSet);
+
+    // arch 2002 not support scf
     (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_YUV420SP_U8);
-    (void)aclmdlSetAIPPSrcImageSize(aippDynamicSet, 224, 224);
-    ret = aclmdlSetAIPPScfParams(aippDynamicSet, 1, 210, 210, 1, 1, 0);
-    ret = aclmdlSetInputAIPP(1, dataset, 0, aippDynamicSet);
+    ret = aclmdlSetAIPPScfParams(aippDynamicSet, 0, 1, 1, 1, 1, 0);
+    (void)GetSrcImageSize(aippDynamicSet);
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // YUV400_U8 not support csc
+    ret = aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_YUV400_U8);
+    ret = aclmdlSetAIPPCscParams(aippDynamicSet, 1, 256, 443, 0, 256, -86, -178, 256, 0, 350, 0, 0, 0, 0, 128, 128);
+    (void)GetSrcImageSize(aippDynamicSet);
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    // YUV420SP_U8,src_image_h and src_image_w must be even
+    (void)aclmdlSetAIPPInputFormat(aippDynamicSet, ACL_YUV420SP_U8);
+    (void)GetSrcImageSize(aippDynamicSet);
+    (void)aclmdlSetAIPPSrcImageSize(aippDynamicSet, 223, 223);
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
+    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+
+    (void)aclmdlSetAIPPSrcImageSize(aippDynamicSet, 4096, 4096);
+    ret = aclmdlSetAIPPCropParams(aippDynamicSet, 0, 5, 1, 221, 221, 0);
+    ret = aclmdlSetAIPPCropParams(aippDynamicSet, 0, 5, 1, 221, 221, 1);
+    ret = aclmdlSetAIPPScfParams(aippDynamicSet, 0, 224, 224, 120, 120, 0);
+    ret = aclmdlSetAIPPScfParams(aippDynamicSet, 0, 224, 224, 120, 120, 1);
+    ret = aclmdlSetAIPPPaddingParams(aippDynamicSet, 1, 10, 10, 10, 10, 0);
+    ret = aclmdlSetAIPPPaddingParams(aippDynamicSet, 1, 10, 10, 10, 10, 1);
+    ret = AippParamsCheck(aippDynamicSet, archVersion);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
     ret = aclmdlDestroyAIPP(aippDynamicSet);
