@@ -269,9 +269,13 @@ Status TBEKernelHandle::FunctionRegister(const OpDescPtr &op_desc, const std::st
   std::string kernel_name;
   GE_CHK_STATUS_RET(InitKernelName(op_desc, thread_index, kernel_name, prefix), "Init kernel name of %s failed.",
                     op_desc->GetName().c_str());
-  const void *const kernel_unique_ids_addr = bin_handle_store.GetUniqueIdPtr(bin_handle);
-  GE_CHK_RT_RET(
-      rtFunctionRegister(bin_handle, kernel_unique_ids_addr, bin_handle_key.c_str(), kernel_name.c_str(), 0U));
+
+  bool inserted = false;
+  const void *const kernel_unique_ids_addr = bin_handle_store.GetUniqueIdPtr(bin_handle, kernel_name, inserted);
+  if (inserted) {
+    GE_CHK_RT_RET(
+        rtFunctionRegister(bin_handle, kernel_unique_ids_addr, bin_handle_key.c_str(), kernel_name.c_str(), 0U));
+  }
 
   uint64_t tiling_key = 0U;
   const auto tiling_info = op_desc->GetExtAttr<std::shared_ptr<optiling::utils::OpRunInfo>>(ge::ATTR_NAME_OP_RUN_INFO);

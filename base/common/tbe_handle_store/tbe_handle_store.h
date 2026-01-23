@@ -76,7 +76,7 @@ class TBEHandleStore {
   /// @return NA
   void EraseTBEHandle(const std::map<std::string, uint32_t> &names);
 
-  void* GetUniqueIdPtr(void *const handle);
+  void *GetUniqueIdPtr(void *const handle, const std::string &kernel, bool &inserted);
 
   static std::recursive_mutex mutex_;
 
@@ -85,7 +85,7 @@ class TBEHandleStore {
   ~TBEHandleStore() = default;
 
   std::unordered_map<std::string, std::unique_ptr<TbeHandleInfo>> bin_key_to_handle_;
-  std::unordered_map<void *, std::list<uint8_t>> handle_to_unique_ids_;
+  std::unordered_map<void*, std::unordered_map<std::string, std::list<uint8_t>>> handle_to_kernel_to_unique_id_;
 };
 
 class KernelHolder {
