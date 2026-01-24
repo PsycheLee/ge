@@ -20,6 +20,7 @@ set(SRC_LIST
     "tensorflow/tensorflow_merge_parser.cc"
     "tensorflow/tensorflow_no_op_parser.cc"
     "tensorflow/tensorflow_parser.cc"
+    "tensorflow/tensorflow_custom_op_parser.cc"
     "tensorflow/tensorflow_ref_switch_parser.cc"
     "tensorflow/tensorflow_reshape_parser.cc"
     "tensorflow/tensorflow_shape_n_parser.cc"

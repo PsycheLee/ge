@@ -109,20 +109,6 @@ class PARSER_FUNC_VISIBILITY TensorFlowModelParser : public domi::ModelParser {
    */
   Status ToJson(const char *model_file, const char *json_file) override;
 
-  Status ConstructRegOpString(const domi::tensorflow::OpDef &opdef, std::string &reg_op);
-  Status ConstructRegCustomOpString(const domi::tensorflow::OpDef &opdef, const domi::tensorflow::NodeDef &node_def,
-                                    std::string &reg_op_custom_string);
-  Status CompileCustomOpFiles(const std::string &custom_op_cc_path, const std::string &output_so_path);
-  Status RegisteredTfaOps();
-  Status LoadCustomOpsLibrary(const std::string &so_path);
-  Status BuildCustomOpStrings(
-      const std::unordered_map<std::string, const domi::tensorflow::NodeDef *> &custom_nodes_map, std::string &all_reg_op_strings);
-  Status EnsureDir(const fs::path &dir);
-  Status WriteTextFile(const fs::path &file_path, const std::string &content);
-  Status WriteWrapperCc(const fs::path &cc_path);
-  Status DeleteTmpDirectoryContents(const fs::path &out_dir);
-  Status ParseCustomOp(const std::unordered_map<std::string, const domi::tensorflow::NodeDef *> &custom_nodes_map);
-
   /**
   * @ingroup domi_omg
   * @brief Parse the relevant data from the model file and save it to graph
