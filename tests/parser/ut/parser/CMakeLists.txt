@@ -260,6 +260,7 @@ set(PARSER_SRC_FILES
     "${PARSER_DIR}/parser/tensorflow/tensorflow_merge_parser.cc"
     "${PARSER_DIR}/parser/tensorflow/tensorflow_no_op_parser.cc"
     "${PARSER_DIR}/parser/tensorflow/tensorflow_parser.cc"
+    "${PARSER_DIR}/parser/tensorflow/tensorflow_custom_op_parser.cc"
     "${PARSER_DIR}/parser/tensorflow/tensorflow_ref_switch_parser.cc"
     "${PARSER_DIR}/parser/tensorflow/tensorflow_reshape_parser.cc"
     "${PARSER_DIR}/parser/tensorflow/tensorflow_shape_n_parser.cc"
@@ -316,6 +317,7 @@ target_link_libraries(ut_parser_common PRIVATE
     slog_headers
     ut_parser_proto ut_parser_graph c_sec
     ascend_protobuf
+    -lstdc++fs
     json
     mmpa_headers
     opp_registry
