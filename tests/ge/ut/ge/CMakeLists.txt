@@ -89,6 +89,8 @@ set(PARSER_SRC_FILES
     "${PARSER_DIR}/parser/common/op_def/operator.cc"
 )
 
+file(GLOB_RECURSE OM2_CODEGEN_SRC_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/base/common/om2/*.cc" )
+
 set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/file_saver.cc"
     "${AIR_CODE_DIR}/base/common/b_cast.cc"
@@ -209,6 +211,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/mobile/model_buffer_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/mobile/model_file_saver.cc"
     "${AIR_CODE_DIR}/base/common/helper/mobile/model.cc"
+    "${OM2_CODEGEN_SRC_FILES}"
 )
 
 set(DATA_FLOW_GRAPH_SRC_FILES
@@ -1117,6 +1120,7 @@ set(BASE_COMMON_TEST_FILES
     "common/dump_callback_unittest.cc"
     "common/error_registry_unittest.cc"
     "common/zip_archive_unittest.cc"
+    "common/om2_codegen_unittest.cc"
 )
 
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
