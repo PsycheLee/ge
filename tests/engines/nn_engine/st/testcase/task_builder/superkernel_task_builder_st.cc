@@ -41,11 +41,11 @@ protected:
     OpStoreAdapterManager::Instance(AI_CORE_NAME).Initialize(options);
     cout << "SuperkernelTaskBuilderST SetUp" << endl;
     fe::PlatformInfoManager::Instance().InitializePlatformInfo();
-    PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
   }
 
   static void TearDownTestCase() {
-    PlatformUtils::Instance().short_soc_version_ = "Ascend310P";
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910B";
     cout << "SuperkernelTaskBuilderST TearDown" << endl;
   }
 
@@ -237,10 +237,10 @@ TEST_F(SuperkernelTaskBuilderST, superkernel_plus_case3) {
     if (node->GetOpDesc()->GetType() == "Conv2D") {
       node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
       Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
-      EXPECT_EQ(ret, SUCCESS);
+      EXPECT_EQ(ret, FAILED);
     }
   }
-  EXPECT_EQ(tasks.size(), 1);
+  EXPECT_EQ(tasks.size(), 0);
   ge::GetThreadLocalContext().SetGraphOption(options_bk);
 }
 

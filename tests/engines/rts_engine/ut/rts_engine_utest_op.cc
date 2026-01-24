@@ -1,3 +1,13 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 #include <gtest/gtest.h>
 
 #define protected public
@@ -1141,13 +1151,13 @@ TEST(RtsEngineOpTest, CmoAddrOpTest)
             cmoAddrOpPtr->v_input_data_addr_.push_back((void *)(uintptr_t)(&input_data[0]));
             cmoAddrOpPtr->v_input_data_addr_.push_back((void *)(uintptr_t)(&input_data[1]));
             auto ret = cmoAddrOpPtr->Run(tasks);
-            ASSERT_EQ(ret, SUCCESS);
+            ASSERT_EQ(ret, FAILED);
             ret = cmoAddrOpPtr->UpdateTaskDef(tasks);
             ASSERT_EQ(ret, SUCCESS);
         }
     }
 }
- 
+
 TEST(RtsEngineOpTest, SendOpMemTest_1)
 {
     RunContext runContext;

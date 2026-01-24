@@ -44,7 +44,6 @@
 #include "hcom/hcom_topo_info.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 #include "common/opskernel/ops_kernel_info_types.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {

@@ -8,6 +8,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+/*
+ * Copyright (c) Huawei Technologies Co., L
+#include "utils/udf_test_helper.h"td. 2022. All rights reserved.
+ * Description:
+ */
+
 #include <atomic>
 #include <list>
 #include <chrono>

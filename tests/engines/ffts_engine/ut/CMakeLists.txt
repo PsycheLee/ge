@@ -141,6 +141,7 @@ target_compile_options(ffts_ut PRIVATE
 
 target_link_directories(ffts_ut PRIVATE
     ${ASCEND_INSTALL_PATH}/lib64
+#     ${ASCEND_INSTALL_PATH}/devlib
 )
 
 target_link_libraries(ffts_ut PRIVATE
@@ -148,7 +149,6 @@ target_link_libraries(ffts_ut PRIVATE
         slog_headers
         msprof_headers
         runtime_headers
-        static_mmpa
         air_headers
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov
@@ -166,4 +166,7 @@ target_link_libraries(ffts_ut PRIVATE
         GTest::gtest
         GTest::gtest_main
         c_sec_static
-        cce_headers)
+        cce_headers
+        unified_dlog
+        ascendalog
+        mmpa)

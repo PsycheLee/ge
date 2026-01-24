@@ -40,7 +40,7 @@
 #include "init_ge.h"
 #include "common/ge_common/scope_guard.h"
 #include "common/error_tracking/error_tracking.h"
-#include "register/op_impl_registry_holder_manager.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 using namespace std;
 using namespace testing;
@@ -424,11 +424,9 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   std::mutex run_mutex;
   std::condition_variable model_run_cv;
   Status run_status = FAILED;
-  std::vector<Tensor> output_tensors;
-  const auto call_back = [&](Status status, std::vector<Tensor> &outputs) {
+  const auto call_back = [&](Status status, std::vector<gert::Tensor> &outputs) {
     std::unique_lock<std::mutex> lock(run_mutex);
     run_status = status;
-    output_tensors.swap(outputs);
     model_run_cv.notify_one();
   };
 
@@ -461,12 +459,9 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   model_executor.StartRunThread();
   EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
   // Execute for Dynamic Graph.
-  int64_t value_0 = 110;
-  int64_t value_1 = 110;
-  TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  const std::vector<Tensor> input_tensors{tensor_0, tensor_1};
+  std::vector<gert::Tensor> inputs(2);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
 
   GEThreadLocalContext context;
   error_message::ErrorManagerContext error_context;
@@ -477,7 +472,7 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   arg->graph_id = graph_id;
   arg->session_id = 2001;
   arg->error_context = error_context;
-  arg->input_tensor = input_tensors;
+  arg->input_tensor = std::move(inputs);
   arg->context = context;
   arg->callback = call_back;
   EXPECT_EQ(model_executor.PushRunArgs(arg), SUCCESS);

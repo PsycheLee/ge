@@ -23,6 +23,7 @@ set(EXECUTOR_SRC_LIST
 
 set(DAVINCI_SRC_LIST
     common/runtime/model_rt_var_manager.cc
+    common/runtime/rt_session.cc
     common/dump/opdebug_register.cc
     common/dump/data_dumper.cc
     common/runtime_api_wrapper.cc
@@ -42,7 +43,6 @@ set(DAVINCI_SRC_LIST
     graph/manager/trans_var_data_utils.cc
     hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc
     graph/load/model_manager/cpu_queue_schedule.cc
-    graph/load/model_manager/data_inputer.cc
     graph/load/model_manager/davinci_model.cc
     graph/load/model_manager/memory_block_manager.cc
     graph/load/model_manager/reusable_stream_allocator.cc
@@ -80,6 +80,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/ffts_plus/ffts_plus_proto_transfer.cc
     graph/load/model_manager/task_info/fe/fusion_start_task_info.cc
     graph/load/model_manager/task_info/fe/fusion_stop_task_info.cc
+    graph/load/model_manager/task_info/fe/fusion_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_util.cc
     graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.cc
@@ -502,12 +503,22 @@ list(TRANSFORM STUB_HEADER_LIST
     OUTPUT_VARIABLE STUB_SRC_LIST
 )
 
-add_custom_command(
-    OUTPUT ${STUB_SRC_LIST}
-    COMMAND echo "Generating hybrid_executor_stub files."
-            && ${HI_PYTHON} ${GE_METADEF_DIR}/../tests/graph_metadef/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
-            && echo "Generating stub files end."
-)
+if(NOT BUILD_PKG_COMPONENT)
+    # TODO:待整包下线后删除
+    add_custom_command(
+        OUTPUT ${STUB_SRC_LIST}
+        COMMAND echo "Generating hybrid_executor_stub files."
+                && ${HI_PYTHON} ${METADEF_DIR}/tests/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+                && echo "Generating stub files end."
+    )
+else()
+    add_custom_command(
+        OUTPUT ${STUB_SRC_LIST}
+        COMMAND echo "Generating hybrid_executor_stub files."
+                && ${HI_PYTHON} ${GE_METADEF_DIR}/../tests/graph_metadef/stub/gen_stubapi.py ${CMAKE_CURRENT_BINARY_DIR} ${STUB_HEADER_LIST}
+                && echo "Generating stub files end."
+    )
+endif()
 
 add_custom_target(stub_hybrid_executor DEPENDS ${STUB_SRC_LIST})
 

@@ -15,13 +15,9 @@
 #include "kernel_handle_utils.h"
 
 namespace ge {
-graphStatus CustAicpuKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &register_info,
+rtBinHandle CustAicpuKernelHandlesManager::RegisterKernel(const KernelRegisterInfo &register_info,
     const std::string &bin_name) {
   GE_ASSERT_TRUE(!bin_name.empty(), "Bin handle name is empty.");
-  if (IsKernelHandleRegistered(bin_name)) {
-    GELOGI("Cust aicpu kernel has been registered, kernel bin_name: %s", bin_name.c_str());
-    return SUCCESS;
-  }
   auto *cust_aicpu_register_info = std::get_if<CustAicpuRegisterInfo>(&register_info);
   GE_ASSERT_NOTNULL(cust_aicpu_register_info);
   const auto cust_aicpu_kernel_bin = cust_aicpu_register_info->cust_aicpu_kernel_bin;
@@ -40,7 +36,7 @@ graphStatus CustAicpuKernelHandlesManager::RegisterKernel(const KernelRegisterIn
 
   StoredKernelHandle(bin_handle, bin_name);
   GELOGI("Cust aicpu kernel register success, kernel bin_name: %s", bin_name.c_str());
-  return SUCCESS;
+  return bin_handle;
 }
 
 std::string CustAicpuKernelHandlesManager::GenerateKey(const KernelRegisterInfo &register_info) {

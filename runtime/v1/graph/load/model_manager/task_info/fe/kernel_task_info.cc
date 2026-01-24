@@ -938,8 +938,8 @@ Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynami
     GE_ASSERT(level2_addr_idx[i] < io_addrs_.size());
     // addr to ptr offset
     io_addrs_[level2_addr_idx[i]] = PtrToValue(args_) + static_cast<uint64_t>(ptr_offset_idx * sizeof(uint64_t));
-    GELOGD("Set ptr_offset idx:[%zu], addr:[%" PRIx64 "] value:[%" PRIx64 "]",
-      ptr_offset_idx, io_addrs_[level2_addr_idx[i]], io_addrs_[ptr_offset_idx]);
+    GELOGD("Set ptr_offset idx:[%zu], addr:[%" PRIx64 "] io index:[%zu]",
+      ptr_offset_idx, io_addrs_[level2_addr_idx[i]], level2_addr_idx[i]);
     // copy shape_infos
     (void)io_addrs_.insert(io_addrs_.cend(), shape_info.cbegin(), shape_info.cend());
     (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), shape_info.size(), kAbsoluteMemType);
@@ -977,7 +977,7 @@ Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynami
 }
 
 Status KernelTaskInfo::GetTilingSinkAtomicIndex(bool &is_args_exception_enable, uint64_t &atomic_index) {
-  if (!(Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION))) {
+  if (Adx::AdumpGetDumpSwitch(Adx::DumpType::ARGS_EXCEPTION) == 0) {
     GELOGI("args exception is not enable");
     return SUCCESS;
   }

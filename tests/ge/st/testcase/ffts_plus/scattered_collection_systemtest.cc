@@ -33,7 +33,6 @@
 #include "common/share_graph.h"
 #include "graph/args_format_desc.h"
 #include "common/opskernel/ops_kernel_info_types.h"
-#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;

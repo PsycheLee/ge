@@ -19,9 +19,9 @@
 #include <unordered_map>
 #include <atomic>
 #include "acl/acl_base.h"
+#include "model_desc_internal.h"
 #include "graph/ge_attr_value.h"
 #include "mmpa/mmpa_api.h"
-#include "utils/string_utils.h"
 #include "framework/runtime/mem_allocator.h"
 #include "framework/runtime/model_v2_executor.h"
 #include "framework/runtime/stream_executor.h"
@@ -34,19 +34,18 @@ class ExternalAllocatorDesc {
 public:
     ExternalAllocatorDesc(): obj(nullptr), allocFunc(nullptr), freeFunc(nullptr), allocAdviseFunc(nullptr), getAddrFromBlockFunc(nullptr) {}
     ExternalAllocatorDesc(aclrtAllocator allocator,
-                     aclrtAllocatorAllocFunc allocFunc,
-                     aclrtAllocatorFreeFunc freeFunc,
-                     aclrtAllocatorAllocAdviseFunc allocAdviseFunc,
-                     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunc)
-    {
-        this->obj = allocator;
-        this->allocFunc = allocFunc;
-        this->freeFunc = freeFunc;
-        this->allocAdviseFunc = allocAdviseFunc;
-        this->getAddrFromBlockFunc = getAddrFromBlockFunc;
-    }
+                     aclrtAllocatorAllocFunc allocFunction,
+                     aclrtAllocatorFreeFunc freeFunction,
+                     aclrtAllocatorAllocAdviseFunc allocAdviseFunction,
+                     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunction) :
+                     obj(allocator),
+                     allocFunc(allocFunction),
+                     freeFunc(freeFunction),
+                     allocAdviseFunc(allocAdviseFunction),
+                     getAddrFromBlockFunc(getAddrFromBlockFunction) {}
     ~ExternalAllocatorDesc() {}
-    bool operator==(const ExternalAllocatorDesc &allocatorDesc) {
+    bool operator==(const ExternalAllocatorDesc &allocatorDesc) const
+    {
         return obj == allocatorDesc.obj &&
                 allocFunc == allocatorDesc.allocFunc &&
                 freeFunc == allocatorDesc.freeFunc &&
@@ -60,8 +59,16 @@ public:
     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunc;
 };
 
-struct BundleInfo {
-    uint32_t modelId = 0;
+struct BundleModelInfo {
+  bool isInit = false; // aclmdlBundleInit scene means true
+  std::shared_ptr<gert::RtSession> rtSession;
+  size_t varSize = 0U;
+  std::string fromFilePath;
+  std::shared_ptr<const uint8_t> bundleModelData;
+  size_t bundleModelSize = 0U;
+  std::vector<BundleSubModelInfo> subModelInfos;
+  std::vector<uint32_t> loadedSubModelId; // aclmdlBundleGetModelId use this when aclmdlBundleLoadFromxx is called
+  std::set<uint32_t> loadedSubModelIdSet;
 };
 
 class ACL_FUNC_VISIBILITY AclResourceManager {
@@ -100,9 +107,13 @@ public:
 
     std::shared_ptr<ge::Allocator> GetDeviceAllocator(const aclrtStream stream, bool createDefaultAllocator = true);
 
-    void AddBundleInfo(const uint32_t bundleId, const std::vector<BundleInfo> &bundleInfos);
+    void AddBundleSubmodelId(const uint32_t bundleId, uint32_t modelId);
 
-    aclError GetBundleInfo(const uint32_t bundleId, std::vector<BundleInfo> &bundleInfos);
+    void DeleteBundleSubmodelId(const uint32_t bundleId, uint32_t modelId);
+
+    aclError SetBundleInfo(const uint32_t bundleId, const BundleModelInfo &bundleInfos);
+
+    aclError GetBundleInfo(const uint32_t bundleId, BundleModelInfo &bundleInfos);
 
     void DeleteBundleInfo(const uint32_t bundleId);
 
@@ -130,7 +141,7 @@ private:
     std::map<const void *, std::pair<ExternalAllocatorDesc, std::shared_ptr<gert::Allocators>>> streamExternalAllocator_;
     std::recursive_mutex streamAllocatorMutex_;
 
-    std::unordered_map<uint32_t, std::vector<BundleInfo>> bundleInfos_;
+    std::unordered_map<uint32_t, BundleModelInfo> bundleInfos_;
     std::unordered_set<uint32_t> bundleInnerIds_;
 };
 }

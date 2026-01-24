@@ -12,7 +12,7 @@
 #include <fstream>
 #include "ge_common/string_util.h"
 #include "mmpa/mmpa_api.h"
-#include "graph/debug/ge_log.h"
+#include "framework/common/debug/ge_log.h"
 #include "base/err_msg.h"
 
 #ifdef __GNUC__
@@ -26,7 +26,7 @@ namespace ge {
 std::string ge::PathUtils::Join(const std::vector<std::string> &names) {
   return StringUtils::Join(names.begin(), names.end(), "/");
 }
-void PathUtils::CopyFile(const std::string &src, const std::string &dst) {
+bool PathUtils::CopyFile(const std::string &src, const std::string &dst) {
   std::ifstream src_file(src, std::ios::binary);
   std::ofstream dst_file(dst, std::ios::binary);
   dst_file << src_file.rdbuf();

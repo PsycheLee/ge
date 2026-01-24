@@ -88,12 +88,15 @@ set(GRAPH_BASE_SOURCE_LIST
     "normal_graph/tensor.cc"
     "utils/readable_dump.cc"
     "utils/tensor_value_utils.cc"
+    "${GE_METADEF_DIR}/base/utils/type_utils_inner.cc"
 )
 
 SET(GRAPH_SOURCE_LIST
     "type/ascend_string.cc"
     "attr/attr_value.cc"
     "type/axis_type_info.cc"
+    "normal_graph/custom_op_factory.cc"
+    "normal_graph/custom_op_factory_impl.cc"
     "normal_graph/operator_factory.cc"
     "normal_graph/operator_factory_impl.cc"
     "normal_graph/graph.cc"
@@ -142,7 +145,7 @@ add_library(graph_base SHARED
 
 target_compile_options(graph_base PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
-    $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal -Wno-array-bounds>
+    $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Release>>:/MT>)
 
@@ -155,6 +158,7 @@ target_compile_definitions(graph_base PRIVATE
 )
 
 target_include_directories(graph_base PRIVATE
+    ${AIR_CODE_DIR}/inc/graph_metadef
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
@@ -210,7 +214,7 @@ target_compile_options(graph PRIVATE -DNO_METADEF_ABI_COMPATIABLE)
 
 target_compile_options(graph PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
-    $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal -Wno-array-bounds>
+    $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Release>>:/MT>)
 
@@ -225,7 +229,6 @@ target_compile_definitions(graph PRIVATE
 target_include_directories(graph PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_BINARY_DIR}
-    ${METADEF_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
     ${ASCEND_INSTALL_PATH}/include/graph
@@ -270,7 +273,7 @@ else()
 
     target_compile_options(graph_share PRIVATE
             $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
-            $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal -Wno-array-bounds>
+            $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal>
             $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
             $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Release>>:/MT>)
 
@@ -286,7 +289,6 @@ else()
             ${CMAKE_CURRENT_LIST_DIR}
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/proto/metadef_protos
-            ${METADEF_DIR}
             ${GE_METADEF_DIR}
             ${AIR_CODE_DIR}/inc/graph_metadef
             )
@@ -318,7 +320,7 @@ else()
     target_link_libraries(graph_static PRIVATE ascend_protobuf_static)
 
     target_compile_options(graph_share PRIVATE -O2)
-    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal -Wno-array-bounds>)
+    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal>)
 
     set_target_properties(graph_static PROPERTIES
             WINDOWS_EXPORT_ALL_SYMBOLS TRUE
@@ -327,28 +329,54 @@ else()
 endif()
 
 ##############################################################
-set(STUB_HEADER_LIST
-    ${GE_METADEF_INC_DIR}/external/graph/ascend_string.h
-    ${GE_METADEF_INC_DIR}/external/graph/attr_value.h
-    ${GE_METADEF_INC_DIR}/external/graph/gnode.h
-    ${GE_METADEF_INC_DIR}/external/graph/graph.h
-    ${GE_METADEF_INC_DIR}/external/graph/inference_context.h
-    ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
-    ${GE_METADEF_INC_DIR}/external/graph/types.h
-    ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
-    ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
-    ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils_ex.h
-    ${GE_METADEF_INC_DIR}/graph/utils/node_utils_ex.h
-    ${GE_METADEF_INC_DIR}/graph/utils/graph_utils_ex.h
-    ${GE_METADEF_INC_DIR}/graph/utils/tensor_adapter.h
-    ${GE_METADEF_INC_DIR}/graph/shape_refiner.h
-    ${GE_METADEF_INC_DIR}/graph/opsproto_manager.h
-    ${GE_METADEF_INC_DIR}/graph/runtime_inference_context.h
-    ${GE_METADEF_INC_DIR}/graph/args_format_desc.h
-    ${GE_METADEF_INC_DIR}/graph/ir_definitions_recover.h
-    ${CMAKE_CURRENT_LIST_DIR}/../third_party/transformer/src/axis_constants.h
-    ${GE_METADEF_INC_DIR}/common/screen_printer.h
-)
+if(NOT BUILD_PKG_COMPONENT)
+    # TODO:待整包下线后删除
+    set(STUB_HEADER_LIST
+        ${METADEF_DIR}/inc/external/graph/ascend_string.h
+        ${GE_METADEF_INC_DIR}/external/graph/attr_value.h
+        ${GE_METADEF_INC_DIR}/external/graph/gnode.h
+        ${GE_METADEF_INC_DIR}/external/graph/graph.h
+        ${GE_METADEF_INC_DIR}/external/graph/inference_context.h
+        ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
+        ${METADEF_DIR}/inc/external/graph/types.h
+        ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
+        ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
+        ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils_ex.h
+        ${GE_METADEF_INC_DIR}/graph/utils/node_utils_ex.h
+        ${GE_METADEF_INC_DIR}/graph/utils/graph_utils_ex.h
+        ${GE_METADEF_INC_DIR}/graph/utils/tensor_adapter.h
+        ${GE_METADEF_INC_DIR}/graph/shape_refiner.h
+        ${GE_METADEF_INC_DIR}/graph/opsproto_manager.h
+        ${GE_METADEF_INC_DIR}/graph/runtime_inference_context.h
+        ${GE_METADEF_INC_DIR}/graph/args_format_desc.h
+        ${GE_METADEF_INC_DIR}/graph/ir_definitions_recover.h
+        ${GE_METADEF_DIR}/third_party/transformer/src/axis_constants.h
+        ${GE_METADEF_INC_DIR}/common/screen_printer.h
+    )
+else()
+    set(STUB_HEADER_LIST
+        ${GE_METADEF_INC_DIR}/external/graph/ascend_string.h
+        ${GE_METADEF_INC_DIR}/external/graph/attr_value.h
+        ${GE_METADEF_INC_DIR}/external/graph/gnode.h
+        ${GE_METADEF_INC_DIR}/external/graph/graph.h
+        ${GE_METADEF_INC_DIR}/external/graph/inference_context.h
+        ${GE_METADEF_INC_DIR}/external/graph/operator_factory.h
+        ${GE_METADEF_INC_DIR}/external/graph/types.h
+        ${GE_METADEF_INC_DIR}/external/hcom/hcom_topo_info.h
+        ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils.h
+        ${GE_METADEF_INC_DIR}/graph/utils/op_desc_utils_ex.h
+        ${GE_METADEF_INC_DIR}/graph/utils/node_utils_ex.h
+        ${GE_METADEF_INC_DIR}/graph/utils/graph_utils_ex.h
+        ${GE_METADEF_INC_DIR}/graph/utils/tensor_adapter.h
+        ${GE_METADEF_INC_DIR}/graph/shape_refiner.h
+        ${GE_METADEF_INC_DIR}/graph/opsproto_manager.h
+        ${GE_METADEF_INC_DIR}/graph/runtime_inference_context.h
+        ${GE_METADEF_INC_DIR}/graph/args_format_desc.h
+        ${GE_METADEF_INC_DIR}/graph/ir_definitions_recover.h
+        ${CMAKE_CURRENT_LIST_DIR}/../third_party/transformer/src/axis_constants.h
+        ${GE_METADEF_INC_DIR}/common/screen_printer.h
+    )
+endif()
 
 # 当前开放的sample样例中仅链接libgraph桩包，考虑兼容性，将libgraph_base里的内容也打到libgraph桩包内。
 # ascend031下会同时使用libgraph桩包和libgraph_base编译和执行样例，而这些符号会影响对libgraph_base的链接，

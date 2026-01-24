@@ -15,14 +15,20 @@
 namespace ge {
 std::unordered_map<std::string, KernelBinInfo> KernelHandlesManager::global_bin_store_;
 std::mutex KernelHandlesManager::mtx_;
-rtBinHandle KernelHandlesManager::FindKernel(const std::string &bin_name) const {
+rtBinHandle KernelHandlesManager::FindKernel(const std::string &bin_name) {
   std::lock_guard<std::mutex> lock(mtx_);
   auto iter = global_bin_store_.find(bin_name);
   if (iter != global_bin_store_.end()) {
     GELOGI("Find kernel by bin_name: %s", bin_name.c_str());
+    local_refer_cnt_[bin_name]++;
+    iter->second.refer_cnt++;
     return iter->second.bin_handle;
   }
   return nullptr;
+}
+
+KernelHandlesManager::~KernelHandlesManager() {
+  (void)ClearKernel();
 }
 
 graphStatus KernelHandlesManager::ClearKernel() {
@@ -40,6 +46,7 @@ graphStatus KernelHandlesManager::ClearKernel() {
       (void)global_bin_store_.erase(bin_iter);
     }
   }
+  local_refer_cnt_.clear();
   return SUCCESS;
 }
 
@@ -49,19 +56,7 @@ rtBinHandle KernelHandlesManager::GetOrRegisterKernel(const KernelRegisterInfo &
   if (bin_handle != nullptr) {
     return bin_handle;
   }
-  GE_ASSERT_SUCCESS(RegisterKernel(register_info, bin_name));
-  return FindKernel(bin_name);
-}
-
-bool KernelHandlesManager::IsKernelHandleRegistered(const std::string &bin_name) {
-  std::lock_guard<std::mutex> lock(mtx_);
-  auto iter = global_bin_store_.find(bin_name);
-  if (iter != global_bin_store_.end()) {
-    local_refer_cnt_[bin_name]++;
-    iter->second.refer_cnt++;
-    return true;
-  }
-  return false;
+  return RegisterKernel(register_info, bin_name);
 }
 
 void KernelHandlesManager::StoredKernelHandle(const rtBinHandle bin_handle, const std::string &bin_name) {

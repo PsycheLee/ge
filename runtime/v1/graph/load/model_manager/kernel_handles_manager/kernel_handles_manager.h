@@ -44,16 +44,15 @@ using KernelRegisterInfo = std::variant<AicoreRegisterInfo, AicpuRegisterInfo, C
 class KernelHandlesManager {
  public:
   KernelHandlesManager() = default;
-  virtual ~KernelHandlesManager() = default;
-  virtual graphStatus RegisterKernel(const KernelRegisterInfo &register_info,
-      const std::string &bin_name) = 0;
+  virtual ~KernelHandlesManager();
   virtual std::string GenerateKey(const KernelRegisterInfo &register_info) = 0;
   rtBinHandle GetOrRegisterKernel(const KernelRegisterInfo &register_info,
       const std::string &bin_name);
-  rtBinHandle FindKernel(const std::string &bin_name) const;
   graphStatus ClearKernel();
+  rtBinHandle FindKernel(const std::string &bin_name);
  protected:
-  bool IsKernelHandleRegistered(const std::string &bin_name);
+  virtual rtBinHandle RegisterKernel(const KernelRegisterInfo &register_info,
+      const std::string &bin_name) = 0;
   void StoredKernelHandle(const rtBinHandle bin_handle, const std::string &bin_name);
   std::unordered_map<std::string, int64_t> local_refer_cnt_;
   static std::unordered_map<std::string, KernelBinInfo> global_bin_store_;

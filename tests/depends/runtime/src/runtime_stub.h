@@ -218,6 +218,7 @@ class RuntimeStub {
   virtual rtError_t rtMbufAlloc(rtMbufPtr_t *mbuf, uint64_t size);
   virtual rtError_t rtMbufFree(rtMbufPtr_t mbuf);
   virtual rtError_t rtGetSocVersion(char *version, const uint32_t maxLen);
+  virtual rtError_t rtGetSocSpec(const char *label, const char *key, char *value, const uint32_t maxLen);
   virtual rtError_t rtDeviceReset(int32_t device);
   virtual rtError_t rtModelCheckCompatibility(const char_t *OmSoCVersion, const char_t *OMArchVersion);
 
@@ -343,12 +344,6 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
-                                                rtKernelLaunchCfg_t *cfg, void *hostArgs, uint32_t argsSize,
-                                                rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum) {
-    return RT_ERROR_NONE;
-  }
-
   virtual rtError_t rtGetDevice(int32_t *deviceId);
 
   virtual rtError_t rtsFuncGetByEntry(const rtBinHandle binHandle, const uint64_t funcEntry,
@@ -362,6 +357,12 @@ class RuntimeStub {
 
   virtual rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
       rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve) {
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim,
+      rtStream_t stm, rtKernelLaunchCfg_t * cfg, void * hostArgs, uint32_t argsSize,
+      rtPlaceHolderInfo_t * placeHolderArray, uint32_t placeHolderNum) {
     return RT_ERROR_NONE;
   }
 
@@ -398,6 +399,9 @@ private:
 extern "C" {
 #endif
 void rtStubTearDown();
+
+// Control rtMemQueueQuery return value for testing
+void SetMemQueueEntityType(uint32_t type);
 
 #define RTS_STUB_SETUP()    \
 do {                        \

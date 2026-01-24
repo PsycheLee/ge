@@ -1,16 +1,15 @@
-# -----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
-# CANN Open Software License Agreement Version 2.0 (the "License").
+# Copyright (c) 2024 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# -----------------------------------------------------------------------------------------------------------
+# ======================================================================================================================
 
 include_directories(${AIR_CODE_DIR}/tests/)
-include_directories(${AIR_CODE_DIR}/tests/ut)
-include_directories(${AIR_CODE_DIR}/tests/ut/ge)
+include_directories(${AIR_CODE_DIR}/tests/ge/ut)
+include_directories(${AIR_CODE_DIR}/tests/ge/ut/ge)
 
 ################################################################################
 # build llm_engine_test
@@ -69,5 +68,3 @@ target_link_libraries(llm_engine_test
 
 add_test(NAME llm_engine_test COMMAND llm_engine_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/llm_engine_test.xml)
 set_tests_properties(llm_engine_test PROPERTIES LABELS "st;st_hetero;llm_engine_test")
-
-

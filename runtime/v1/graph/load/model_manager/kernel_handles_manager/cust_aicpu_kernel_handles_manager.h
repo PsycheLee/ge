@@ -18,9 +18,10 @@ class CustAicpuKernelHandlesManager : public KernelHandlesManager {
  public:
   CustAicpuKernelHandlesManager() = default;
   ~CustAicpuKernelHandlesManager() override = default;
-  graphStatus RegisterKernel(const KernelRegisterInfo &register_info,
-      const std::string &bin_name) override;
   std::string GenerateKey(const KernelRegisterInfo &register_info) override;
+ protected:
+  rtBinHandle RegisterKernel(const KernelRegisterInfo &register_info,
+      const std::string &bin_name) override;
 };
 } // namespace ge
 

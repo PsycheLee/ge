@@ -42,7 +42,9 @@
 #include "common/parser_utils.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
+#include <experimental/filesystem>
 
+namespace fs = std::experimental::filesystem;
 namespace ge {
 using std::string;
 using std::vector;
@@ -51,6 +53,7 @@ using std::map;
 using std::unordered_map;
 using std::mutex;
 using std::shared_ptr;
+
 
 enum TfTranspose { TO_NCHW, TO_NHWC, NO_TRANSPOSE };
 
@@ -105,6 +108,20 @@ class PARSER_FUNC_VISIBILITY TensorFlowModelParser : public domi::ModelParser {
    * @return others parse failed
    */
   Status ToJson(const char *model_file, const char *json_file) override;
+
+  Status ConstructRegOpString(const domi::tensorflow::OpDef &opdef, std::string &reg_op);
+  Status ConstructRegCustomOpString(const domi::tensorflow::OpDef &opdef, const domi::tensorflow::NodeDef &node_def,
+                                    std::string &reg_op_custom_string);
+  Status CompileCustomOpFiles(const std::string &custom_op_cc_path, const std::string &output_so_path);
+  Status RegisteredTfaOps();
+  Status LoadCustomOpsLibrary(const std::string &so_path);
+  Status BuildCustomOpStrings(
+      const std::unordered_map<std::string, const domi::tensorflow::NodeDef *> &custom_nodes_map, std::string &all_reg_op_strings);
+  Status EnsureDir(const fs::path &dir);
+  Status WriteTextFile(const fs::path &file_path, const std::string &content);
+  Status WriteWrapperCc(const fs::path &cc_path);
+  Status DeleteTmpDirectoryContents(const fs::path &out_dir);
+  Status ParseCustomOp(const std::unordered_map<std::string, const domi::tensorflow::NodeDef *> &custom_nodes_map);
 
   /**
   * @ingroup domi_omg

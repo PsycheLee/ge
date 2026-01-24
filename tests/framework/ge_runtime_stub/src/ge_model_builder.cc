@@ -17,6 +17,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/host_resource_center/host_resource_center.h"
 #include "common/env_path.h"
+#include "common/ge_common/scope_guard.h"
 
 namespace gert {
 namespace {

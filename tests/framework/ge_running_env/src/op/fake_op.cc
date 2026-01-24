@@ -47,22 +47,24 @@ void RegistOpToInfoStore(OpsKernelInfoStorePtr& info_store, const std::string& o
     return;
   }
   auto holder = dynamic_cast<InfoStoreHolder*>(info_store.get());
-  holder->RegistOp(op_type);
+  if (holder != nullptr) {
+    holder->RegistOp(op_type);
+  }
 }
 
 struct FakeOperator : Operator {
-  FakeOperator(const std::string& op_type) : Operator(op_type.c_str()) {}
+  FakeOperator(const std::string& op_type) : Operator(op_type) {}
 
   FakeOperator& RegistInputs(const std::vector<std::string>& inputs) {
     for (auto& input : inputs) {
-      Operator::InputRegister(input.c_str());
+      Operator::InputRegister(input);
     }
     return *this;
   }
 
   FakeOperator& RegistOutputs(const std::vector<std::string>& outputs) {
     for (auto& output : outputs) {
-      Operator::OutputRegister(output.c_str());
+      Operator::OutputRegister(output);
     }
     return *this;
   }
@@ -70,7 +72,7 @@ struct FakeOperator : Operator {
   FakeOperator& AttrRegister(const std::map<std::string, std::variant<int64_t>>& attrs) {
     for (auto& attr : attrs) {
       std::visit([this, name = attr.first](const auto& value) {
-        Operator::AttrRegister(name.c_str(), value);
+        Operator::AttrRegister(name, value);
       }, attr.second);
     }
     
