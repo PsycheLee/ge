@@ -43,7 +43,6 @@ set(DAVINCI_SRC_LIST
     graph/manager/trans_var_data_utils.cc
     hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc
     graph/load/model_manager/cpu_queue_schedule.cc
-    graph/load/model_manager/data_inputer.cc
     graph/load/model_manager/davinci_model.cc
     graph/load/model_manager/memory_block_manager.cc
     graph/load/model_manager/reusable_stream_allocator.cc

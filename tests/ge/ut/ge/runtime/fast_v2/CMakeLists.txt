@@ -87,6 +87,7 @@ target_link_libraries(ut_fast_runtime2_test PRIVATE
         ge_common
         ge_common_base
         ge_runtime_stub
+        ascendcl_stub
         )
 
 add_test(NAME ut_fast_runtime2_test COMMAND ut_fast_runtime2_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_fast_runtime2_test.xml)

@@ -59,6 +59,8 @@
 #include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
+
 #include <hccl/hccl_types.h>
 
 using namespace std;
@@ -394,26 +396,11 @@ TEST_F(DavinciModelTest, hccl_dump) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+  std::vector<gert::Tensor> inputs(4);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[3], {1}, DT_INT64, FORMAT_ND);
 
   std::vector<uint32_t> model_ids;
 
@@ -437,15 +424,13 @@ TEST_F(DavinciModelTest, hccl_dump) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
-      run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -458,7 +443,7 @@ TEST_F(DavinciModelTest, hccl_dump) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(inputs);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
@@ -491,26 +476,11 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+  std::vector<gert::Tensor> inputs(4);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[3], {1}, DT_INT64, FORMAT_ND);
 
   std::vector<uint32_t> model_ids;
 
@@ -536,15 +506,13 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
-      run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -557,7 +525,7 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(inputs);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
@@ -590,26 +558,11 @@ TEST_F(DavinciModelTest, sdma_dump) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+  std::vector<gert::Tensor> inputs(4);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[3], {1}, DT_INT64, FORMAT_ND);
 
   std::vector<uint32_t> model_ids;
 
@@ -631,15 +584,13 @@ TEST_F(DavinciModelTest, sdma_dump) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
-      run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -652,7 +603,7 @@ TEST_F(DavinciModelTest, sdma_dump) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(inputs);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
@@ -670,7 +621,7 @@ TEST_F(DavinciModelTest, sdma_dump) {
 
     // Unload model of graph
     EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph->GetGraphID()), SUCCESS);
-    RunAsyncCallback callback2 = nullptr;
+    RunAsyncCallbackV2 callback2 = nullptr;
     model_executor.ReturnError(callback2, FAILED, "test return error");
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
@@ -688,27 +639,11 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
-
+  std::vector<gert::Tensor> inputs(4);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[3], {1}, DT_INT64, FORMAT_ND);
   std::vector<uint32_t> model_ids;
   setenv(kEnvGeuseStaticMemory.c_str(), "4", 1);
   {
@@ -725,15 +660,15 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    std::vector<gert::Tensor> run_outputs;
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
       run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -746,7 +681,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(inputs);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
@@ -3040,26 +2975,11 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_0), sizeof(value_0));
-  Tensor tensor_1(tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_1), sizeof(value_1));
-  Tensor tensor_2(tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_2), sizeof(value_2));
-  Tensor tensor_3(tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_3), sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_0), sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_1), sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_2), sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, PtrToPtr<int64_t, uint8_t>(&value_3), sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+  std::vector<gert::Tensor> input_tensors(4);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[3], {1}, DT_INT64, FORMAT_ND);
 
   std::vector<uint32_t> model_ids;
 
@@ -3081,15 +3001,13 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
-      run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -3102,7 +3020,7 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(input_tensors);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
@@ -4185,26 +4103,11 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+  std::vector<gert::Tensor> input_tensors(4);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[3], {1}, DT_INT64, FORMAT_ND);
 
   std::vector<uint32_t> model_ids;
   setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
@@ -4221,15 +4124,13 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
-      run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -4242,7 +4143,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(input_tensors);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
@@ -5320,26 +5221,11 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
   BuildGraphModel(graph, ge_model, mem_offset);
   EXPECT_NE(ge_model, nullptr);
 
-  int64_t value_0 = 127;
-  int64_t value_1 = 100;
-  int64_t value_2 = 258;
-  int64_t value_3 = 512;
-  // Tensor for input.
-  std::vector<int64_t> dims = {1};
-  TensorDesc tensor_desc(Shape(dims), FORMAT_ND, DT_INT64);
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  Tensor tensor_3(tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<Tensor> input_tensors{ tensor_0, tensor_1, tensor_2, tensor_3 };
-
-  // Tensor for input.
-  GeTensorDesc sync_tensor_desc(GeShape(dims), FORMAT_ND, DT_INT64);
-  GeTensor sync_tensor_0(sync_tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  GeTensor sync_tensor_1(sync_tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  GeTensor sync_tensor_2(sync_tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-  GeTensor sync_tensor_3(sync_tensor_desc, (uint8_t *)&value_3, sizeof(value_3));
-  const std::vector<GeTensor> sync_inputs{ sync_tensor_0, sync_tensor_1, sync_tensor_2, sync_tensor_3 };
+  std::vector<gert::Tensor> input_tensors(4);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[1], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[2], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(input_tensors[3], {1}, DT_INT64, FORMAT_ND);
 
   std::vector<uint32_t> model_ids;
   setenv(kEnvGeuseStaticMemory.c_str(), "1", 1);
@@ -5356,15 +5242,13 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
-      run_outputs.swap(outputs);
       model_run_cv.notify_one();
     };
 
-    // RunArgs of Graph.
+    // RunArgsV2 of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
@@ -5377,7 +5261,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
     arg->graph_id = graph->GetGraphID();
     arg->session_id = graph->GetSessionID();
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(input_tensors);
     arg->context = context;
     arg->callback = callback;
     // Load and execute.

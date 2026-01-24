@@ -38,20 +38,13 @@
 #include "register/node_converter_registry.h"
 #include "register/kernel_registry.h"
 #include "graph/utils/tensor_adapter.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 using namespace std;
 using namespace testing;
 
 namespace ge {
 namespace{
-class RuntimeMock : public RuntimeStub {
- public:
-  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-    *heterogeneous = 1;
-    return RT_ERROR_NONE;
-  }
-};
-
 class MockExchangeService : public ExchangeService {
  public:
   Status CreateQueue(const int32_t device_id,
@@ -593,23 +586,20 @@ Status OnlineInferDynamic(const ComputeGraphPtr &graph, const GeModelPtr &ge_mod
   model_executor.StartRunThread();
   EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
-  TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
-  int64_t value_0 = 127;
-  Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-  int64_t value_1 = 100;
-  Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-  std::vector<Tensor> input_tensors{tensor_0, tensor_1};
+  std::vector<gert::Tensor> inputs(2);
+  TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+  TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
   if (sink_dynamic) { // GETDYNAMICDIMS on output for sink dynamic.
-    int64_t value_2 = 300;
-    Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-    input_tensors.emplace_back(tensor_2);
+    gert::Tensor tensor;
+    TensorCheckUtils::ConstructGertTensor(tensor, {1}, DT_INT64, FORMAT_ND);
+    inputs.emplace_back(std::move(tensor));
   }
 
   std::mutex run_mutex;
   std::condition_variable model_run_cv;
   Status run_status = FAILED;
-  std::vector<Tensor> run_outputs;
-  const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+  std::vector<gert::Tensor> run_outputs;
+  const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
     std::unique_lock<std::mutex> lock(run_mutex);
     run_status = status;
     run_outputs.swap(outputs);
@@ -628,7 +618,7 @@ Status OnlineInferDynamic(const ComputeGraphPtr &graph, const GeModelPtr &ge_mod
   arg->graph_id = graph_id;
   arg->session_id = 2001;
   arg->error_context = error_context;
-  arg->input_tensor = input_tensors;
+  arg->input_tensor = std::move(inputs);
   arg->context = context;
   arg->callback = callback;
   EXPECT_EQ(model_executor.PushRunArgs(arg), SUCCESS);
@@ -1133,22 +1123,15 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
 
-    TensorDesc tensor_desc(Shape(), FORMAT_ND, DT_INT64);
-    int64_t value_0 = 127;
-    Tensor tensor_0(tensor_desc, (uint8_t *)&value_0, sizeof(value_0));
-    int64_t value_1 = 100;
-    Tensor tensor_1(tensor_desc, (uint8_t *)&value_1, sizeof(value_1));
-    std::vector<Tensor> input_tensors{tensor_0, tensor_1};
-    // GETDYNAMICDIMS on output for sink dynamic.
-    int64_t value_2 = 300;
-    Tensor tensor_2(tensor_desc, (uint8_t *)&value_2, sizeof(value_2));
-    input_tensors.emplace_back(tensor_2);
-
+    std::vector<gert::Tensor> inputs(3);
+    TensorCheckUtils::ConstructGertTensor(inputs[0], {1}, DT_INT64, FORMAT_ND);
+    TensorCheckUtils::ConstructGertTensor(inputs[1], {1}, DT_INT64, FORMAT_ND);
+    TensorCheckUtils::ConstructGertTensor(inputs[2], {1}, DT_INT64, FORMAT_ND);
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
     Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
+    std::vector<gert::Tensor> run_outputs;
+    const auto callback = [&](Status status, std::vector<gert::Tensor> &outputs) {
       std::unique_lock<std::mutex> lock(run_mutex);
       run_status = status;
       run_outputs.swap(outputs);
@@ -1165,7 +1148,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
     arg->graph_id = graph_id;
     arg->session_id = 2001;
     arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
+    arg->input_tensor = std::move(inputs);
     arg->context = context;
     arg->callback = callback;
     EXPECT_EQ(model_executor.PushRunArgs(arg), SUCCESS);
@@ -1404,7 +1387,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_helper) {
   shape_range.emplace_back(std::make_pair(1, 20));
   input0->SetShapeRange(shape_range);
   input0->GetOriginShapeRange(shape_range);
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  setenv("RESOURCE_CONFIG_PATH", "fake_numa_config.json", 1);
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   // new session & add graph
   map<AscendString, AscendString> options = {
@@ -1423,7 +1406,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_helper) {
     EXPECT_EQ(graph->GetDirectNodesSize(), 4);
   };
 
-  RuntimeStub::Reset();
+  unsetenv("RESOURCE_CONFIG_PATH");
   ge_env.Reset();
   ge_env.InstallDefault();
 }
@@ -1482,7 +1465,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_with_running_format) {
   shape_range.emplace_back(std::make_pair(1, 20));
   input0->SetShapeRange(shape_range);
   input0->GetOriginShapeRange(shape_range);
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  setenv("RESOURCE_CONFIG_PATH", "fake_numa_config.json", 1);
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   // new session & add graph
   map<AscendString, AscendString> options = {
@@ -1505,7 +1488,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_with_running_format) {
     }
   };
 
-  RuntimeStub::Reset();
+  unsetenv("RESOURCE_CONFIG_PATH");
   ge_env.Reset();
   ge_env.InstallDefault();
 }
@@ -1541,14 +1524,14 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_empty_dynamic_node) {
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_SHAPE, "0:-1;1:-1");
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_DIMS, "1,1;10,10;20,20");
 
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  setenv("RESOURCE_CONFIG_PATH", "fake_numa_config.json", 1);
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   // new session & add graph
   map<AscendString, AscendString> options = {
       {"ge.inputShape", "data0:-1;data1:-1"}, {"ge.dynamicDims", "1,1;10,10;20,20"}, {"ge.dynamicNodeType", "1"}};
   EXPECT_NE(OnlineInferDynCompile(graph, 1, options), SUCCESS);
   // check result
-  RuntimeStub::Reset();
+  unsetenv("RESOURCE_CONFIG_PATH");
   ge_env.Reset();
   ge_env.InstallDefault();
 }
@@ -1689,7 +1672,7 @@ TEST_F(OnlineInferTest, OneDataTwoOutputMultiDims) {
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_SHAPE, "0:-1;1:-1");
   AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_DIMS, "1,1;10,10;20,20");
 
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  setenv("RESOURCE_CONFIG_PATH", "fake_numa_config.json", 1);
   DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
   // new session & add graph
   map<AscendString, AscendString> options = {
@@ -1700,7 +1683,7 @@ TEST_F(OnlineInferTest, OneDataTwoOutputMultiDims) {
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 4);
     EXPECT_EQ(graph->GetDirectNodesSize(), 3);
   };
-  RuntimeStub::Reset();
+  unsetenv("RESOURCE_CONFIG_PATH");
   ge_env.Reset();
   ge_env.InstallDefault();
 }
@@ -1744,13 +1727,13 @@ TEST_F(OnlineInferTest, GraphMultiDimsWithMiddleDynamicShape_ReportError) {
   };
   where_node->GetOpDesc()->AddInferFunc(where_infer_func);
 
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  setenv("RESOURCE_CONFIG_PATH", "fake_numa_config.json", 1);
   // new session & add graph
   map<AscendString, AscendString> options = {
       {"ge.inputShape", "data0:-1"}, {"ge.dynamicDims", "1;10;20"}};
   EXPECT_EQ(OnlineInferDynCompile(graph, 1, options), FAILED);
 
-  RuntimeStub::Reset();
+  unsetenv("RESOURCE_CONFIG_PATH");
   ge_env.Reset();
   ge_env.InstallDefault();
 }

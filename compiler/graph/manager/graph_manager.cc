@@ -1501,7 +1501,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
     auto compute_graph_ptr = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
     GE_ASSERT_NOTNULL(compute_graph_ptr);
     std::vector<GeShape> hint_shape;
-    ParseHintInputShape(hint_shape);
+    GE_ASSERT_SUCCESS(ParseHintInputShape(hint_shape));
     std::vector<GeTensor> ge_tensor_inputs;
     bool is_enable_autofuse = GetAutofuseFlagValue(kAutoFuseEnableOption) == "true";
     // Adapt to offline compile autofuse scenarios
@@ -2829,7 +2829,7 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
 Status GraphManager::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
+  std::unique_lock<std::shared_mutex> lock(callback_mutex_);
   GELOGI("[GraphManager] RegisterCallBackFunc, key=%s.", key.c_str());
   callback_map2_[key] = callback;
   return SUCCESS;
@@ -2837,44 +2837,36 @@ Status GraphManager::RegisterCallBackFunc(
 
 Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
                                         std::map<std::string, gert::Tensor> &summary_data) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
+  std::shared_lock<std::shared_mutex> lock(callback_mutex_);
   GELOGI("[GraphManager] PushSummaryData2ME, dataSize=%zu.", summary_data.size());
-  const auto itr = me_callback_map2_.find(kSummary);
-  if (itr == me_callback_map2_.cend()) {
-    const auto iter = callback_map2_.find(kSummary);
-    if (iter != callback_map2_.cend()) {
-      std::map<AscendString, gert::Tensor> tmp_summary_data;
-      for (auto &data : summary_data) {
-        AscendString tmp(data.first.c_str());
-        tmp_summary_data.emplace(tmp, std::move(data.second));
-      }
-      return iter->second(graph_id, tmp_summary_data);
+  const auto iter = callback_map2_.find(kSummary);
+  if (iter != callback_map2_.cend()) {
+    std::map<AscendString, gert::Tensor> tmp_summary_data;
+    for (auto &data : summary_data) {
+      AscendString tmp(data.first.c_str());
+      tmp_summary_data.emplace(tmp, std::move(data.second));
     }
-    REPORT_INNER_ERR_MSG("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
-    GELOGE(FAILED, "[Check][Param] No summary callback found, graph_id:%u", graph_id);
-    return FAILED;
+    return iter->second(graph_id, tmp_summary_data);
   }
-  return itr->second(graph_id, summary_data);
+  REPORT_INNER_ERR_MSG("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
+  GELOGE(FAILED, "[Check][Param] No summary callback found, graph_id:%u", graph_id);
+  return FAILED;
 }
 
 Status GraphManager::PushSaveData2ME(const GraphId &graph_id, std::map<std::string, gert::Tensor> &save_data) {
-  std::lock_guard<std::mutex> lock(member_mutex_);
+  std::shared_lock<std::shared_mutex> lock(callback_mutex_);
   GELOGI("[GraphManager] PushSaveData2ME, dataSize=%zu.", save_data.size());
-  const auto itr = me_callback_map2_.find(kSave);
-  if (itr == me_callback_map2_.cend()) {
-    const auto iter = callback_map2_.find(kSave);
-    if (iter != callback_map2_.cend()) {
-      std::map<AscendString, gert::Tensor> tmp_save_data;
-      for (auto &data : save_data) {
-        AscendString tmp(data.first.c_str());
-        tmp_save_data[tmp] = std::move(data.second);
-      }
-      return iter->second(graph_id, tmp_save_data);
+  const auto iter = callback_map2_.find(kSave);
+  if (iter != callback_map2_.cend()) {
+    std::map<AscendString, gert::Tensor> tmp_save_data;
+    for (auto &data : save_data) {
+      AscendString tmp(data.first.c_str());
+      tmp_save_data[tmp] = std::move(data.second);
     }
-    GELOGW("[Check][Param] No checkpoint callback found, graph_id:%u", graph_id);
-    return SUCCESS;
+    return iter->second(graph_id, tmp_save_data);
   }
-  return itr->second(graph_id, save_data);
+  GELOGW("[Check][Param] No checkpoint callback found, graph_id:%u", graph_id);
+  return SUCCESS;
 }
 
 bool GraphManager::CheckNetOutputForCheckpointGraph(const NodePtr &node) const {
@@ -3570,14 +3562,14 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Te
     return status;
   }
   GetThreadLocalContext().SetGraphOption(graph_node->GetOptions());
-  std::shared_ptr<RunArgsV2> args;
-  GE_MAKE_SHARED(args = std::make_shared<RunArgsV2>(), return FAILED);
+  std::shared_ptr<RunArgs> args;
+  GE_MAKE_SHARED(args = std::make_shared<RunArgs>(), return FAILED);
   GE_ASSERT_NOTNULL(args);
   args->graph_node = graph_node;
   args->graph_id = graph_id;
   args->session_id = session_id;
   args->error_context = error_message::GetErrMgrContext();
-  args->inputs = std::move(inputs);
+  args->input_tensor = std::move(inputs);
   args->context = GetThreadLocalContext();
   args->callback = callback;
 
@@ -3587,7 +3579,7 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, std::vector<gert::Te
   return SUCCESS;
 }
 
-Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &args,
+Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args,
                                               GraphNodePtr &graph_node) {
   GE_CHECK_NOTNULL(graph_node);
   if (!IsGraphNeedBuild(graph_node)) {
@@ -3602,7 +3594,7 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &
   }
 
   std::vector<ge::Tensor> inputs_desc;
-  for (const auto &gert_tensor : args->inputs) {
+  for (const auto &gert_tensor : args->input_tensor) {
     const auto tensor_desc = GetTensorDescFromGertTensor(gert_tensor);
     inputs_desc.emplace_back(ge::Tensor(tensor_desc));
   }
@@ -3623,7 +3615,7 @@ void GraphManager::PreRunThreadV2() {
     GELOGW("Set thread name failed.");
   }
 
-  std::shared_ptr<RunArgsV2> args;
+  std::shared_ptr<RunArgs> args;
   while (thread_run_flag_) {
     if (!prerun_args_v2_q_.Pop(args)) {
       continue;
@@ -3709,7 +3701,7 @@ void GraphManager::PreRunThreadV2() {
   }
 }
 
-void GraphManager::PushRunArgs(const std::shared_ptr<RunArgsV2> &args) const {
+void GraphManager::PushRunArgs(const std::shared_ptr<RunArgs> &args) const {
   if (executor_ == nullptr) {
     GELOGW("Just compile model, not support execute.");
     return;
@@ -4937,7 +4929,7 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
   UpdateLocalOmgContext(graph_id);
 
   std::vector<GeShape> hint_shape;
-  ParseHintInputShape(hint_shape);
+  GE_ASSERT_SUCCESS(ParseHintInputShape(hint_shape));
   std::vector<GeTensor> inputs;
   GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, hint_shape, inputs),
                     "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");

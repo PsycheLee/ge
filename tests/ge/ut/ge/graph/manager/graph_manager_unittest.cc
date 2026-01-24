@@ -161,14 +161,6 @@ class GraphBuilder {
   ComputeGraphPtr graph_;
 };
 
-class RuntimeMock : public RuntimeStub {
- public:
-  rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
-    *heterogeneous = 1;
-    return RT_ERROR_NONE;
-  }
-};
-
 NodePtr GraphBuilder::AddNode(const std::string &name, const std::string &type, int in_cnt, int out_cnt, Format format,
                               DataType data_type, std::vector<int64_t> shape) {
   auto tensor_desc = std::make_shared<GeTensorDesc>();
@@ -416,15 +408,6 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
-  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
-    return SUCCESS;
-  }
-
-  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
-                  const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
-    return SUCCESS;
-  }
-
   Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
                   const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs) override {
     return SUCCESS;
@@ -468,15 +451,6 @@ class StubExecutorFail : public Executor {
   }
 
   Status PushRunArgs(const std::shared_ptr<RunArgs> &args) override {
-    return FAILED;
-  }
-
-  Status PushRunArgs(const std::shared_ptr<RunArgsV2> &args) override {
-    return FAILED;
-  }
-
-  Status RunGraph(const GraphNodePtr &graph_node, const GraphId graph_id,
-                  const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) override {
     return FAILED;
   }
 
@@ -1431,8 +1405,8 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread) {
   GEThreadLocalContext context;
   RunAsyncCallbackV2 callback;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   arg->graph_id = graph_id;
   arg->session_id = session_id;
@@ -1465,8 +1439,8 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread_2) {
   GEThreadLocalContext context;
   RunAsyncCallbackV2 callback;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgsV2> arg1;
-  arg1 = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg1;
+  arg1 = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg1 != nullptr);
   arg1->graph_node = graph_node_1;
   arg1->graph_id = graph_id;
@@ -1479,8 +1453,8 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread_2) {
   graph_id = 2;
   GraphNodePtr graph_node_2 = MakeShared<ge::GraphNode>(graph_id);
   graph_manager.AddGraphNode(graph_id, graph_node_2);
-  std::shared_ptr<RunArgsV2> arg2;
-  arg2 = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg2;
+  arg2 = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg2 != nullptr);
   arg2->graph_node = graph_node_2;
   arg2->graph_id = graph_id;
@@ -2365,8 +2339,8 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
@@ -2383,12 +2357,12 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1_gerttensor) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   std::vector<gert::Tensor> inputs(1);
   inputs[0].MutableStorageShape().AppendDim(1);
-  arg->inputs = std::move(inputs);
+  arg->input_tensor = std::move(inputs);
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   graph_node->SetBuildFlag(true);
   Status status = graph_manager.CheckIncreBuildAndPreRun(arg, graph_node);
@@ -2403,8 +2377,8 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_2) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   arg->callback = [](Status, std::vector<gert::Tensor> &) {};
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
@@ -2425,8 +2399,8 @@ TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_3) {
   auto ge_root_model = MakeShared<GeRootModel>();
   EXPECT_NE(ge_root_model, nullptr);
   ge_root_model->Initialize(compute_graph);
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   arg->callback = [](Status, std::vector<gert::Tensor> &) {};
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
@@ -2475,8 +2449,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_1) {
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  std::shared_ptr<RunArgsV2> args;
-  args = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> args;
+  args = std::make_shared<RunArgs>();
   ASSERT_TRUE(args != nullptr);
   error_message::ErrorManagerContext error_ctx{1};
   Status st = 0;
@@ -2517,8 +2491,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_2) {
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  std::shared_ptr<RunArgsV2> args;
-  args = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> args;
+  args = std::make_shared<RunArgs>();
   ASSERT_TRUE(args != nullptr);
   error_message::ErrorManagerContext error_ctx{1};
   Status st;
@@ -2565,8 +2539,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_3) {
   error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   arg->graph_id = graph_id;
   arg->session_id = session_id;
@@ -2646,8 +2620,8 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_success_1) {
   error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
-  std::shared_ptr<RunArgsV2> arg;
-  arg = std::make_shared<RunArgsV2>();
+  std::shared_ptr<RunArgs> arg;
+  arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);
   arg->graph_id = graph_id;
   arg->session_id = session_id;
@@ -2678,7 +2652,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_success_1) {
     graph_node->SetBuildFlag(true);
     auto t1 = std::thread(&GraphManager::PreRunThreadV2, &graph_manager);
     sleep(1);  // wait
-    EXPECT_NE(executor.run_args_v2_q_.Size(), 0);
+    EXPECT_NE(executor.run_args_q_.Size(), 0);
     graph_manager.prerun_args_v2_q_.Stop();
     graph_manager.thread_run_flag_ = false;
     t1.join();

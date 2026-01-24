@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <shared_mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -383,7 +384,7 @@ class GraphManager {
 
   bool IsGraphNeedBuild(const GraphNodePtr &graph_node) const;
 
-  void PushRunArgs(const std::shared_ptr<RunArgsV2> &args) const;
+  void PushRunArgs(const std::shared_ptr<RunArgs> &args) const;
   void PreRunThreadV2();
   void StopQueue();
   void ReturnError(RunAsyncCallbackV2 callback, Status ret,
@@ -411,7 +412,7 @@ class GraphManager {
   CompilerStages &GetCompilerStages(GraphId graph_id);
   void RemoveCompilerStages(GraphId graph_id);
 
-  Status CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgsV2> &args, GraphNodePtr &graph_node);
+  Status CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &args, GraphNodePtr &graph_node);
 
   Status CheckRepeatAdd(uint32_t graph_id, bool &is_added);
 
@@ -458,7 +459,7 @@ class GraphManager {
   Status InnerRemoveGraph(const GraphId &graph_id);
 
   std::atomic_bool thread_run_flag_{false};
-  BlockingQueue<std::shared_ptr<RunArgsV2>> prerun_args_v2_q_{};
+  BlockingQueue<std::shared_ptr<RunArgs>> prerun_args_v2_q_{};
   std::thread prerun_thread_v2_;
   std::map<GraphId, GraphNodePtr> graph_map_;
   std::vector<GraphId> graph_ids_;
@@ -479,6 +480,7 @@ class GraphManager {
   std::map<GraphId, CompilerStages> compiler_stages_;
   Executor *executor_{nullptr};
 
+  mutable std::shared_mutex callback_mutex_;
   mutable std::mutex member_mutex_;
   std::mutex unload_model_mutex_;
   // avoid repeatively add same graph (owns same graph id)

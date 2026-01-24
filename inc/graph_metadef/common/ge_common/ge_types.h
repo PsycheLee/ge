@@ -364,21 +364,9 @@ class GE_FUNC_VISIBILITY ModelListener {
   /// @param [in] resultCode Execution results
   ///
   virtual Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
-                               std::vector<ge::Tensor> &outputs) = 0;
-  ///
-  /// @brief Asynchronous callback interface
-  /// @param [in] model_id   Model ID of the callback
-  /// @param [in] data_index Index of the input_data
-  /// @param [in] resultCode Execution results
-  ///
-  virtual Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
                                std::vector<gert::Tensor> &outputs) = 0;
 
   virtual void SetCallback(const RunAsyncCallbackV2 &callback) {
-    (void)callback;
-  }
-
-  virtual void SetCallback(const RunAsyncCallback &callback) {
     (void)callback;
   }
 

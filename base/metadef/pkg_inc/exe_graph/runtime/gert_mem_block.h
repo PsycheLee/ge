@@ -8,23 +8,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "graph/load/model_manager/data_inputer.h"
-
-#include "framework/common/debug/log.h"
-#include "common/model/executor.h"
-
-namespace ge {
-/// @ingroup domi_ome
-/// @brief init InputData
-/// @param [in] input_data use input data to init InputData
-/// @param [in] output_data use output data to init OutputData
-InputDataWrapper::InputDataWrapper(const InputData &input_data, const OutputData &output_data) {
-  input_ = input_data;
-  output_ = output_data;
-  args_ = nullptr;
-}
-
-InputDataWrapper::InputDataWrapper(const std::shared_ptr<RunArgs> &args) {
-  args_ = args;
-}
-}  // namespace ge
+#ifndef METADEF_CXX_GERT_MEM_BLOCK_H
+#define METADEF_CXX_GERT_MEM_BLOCK_H
+#include <cstdint>
+namespace gert {
+class GertMemBlock {
+ public:
+  virtual ~GertMemBlock() = default;
+  virtual void Free(int64_t stream_id) = 0;
+  virtual void *GetAddr() = 0;
+};
+}  // namespace gert
+#endif  // METADEF_CXX_GERT_MEM_BLOCK_H
