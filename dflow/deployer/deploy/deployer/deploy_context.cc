@@ -233,11 +233,10 @@ Status DeployContext::ProcessSharedContent(const deployer::SharedContentDescRequ
       auto var_manager = GetVarManager(device_id, session_id);
       GE_CHECK_NOTNULL(var_manager);
       uint32_t transfer_queue_id = 0U;
-      if (!Configurations::GetInstance().GetHostInformation().node_config.is_device_soc) {
-        GE_CHK_STATUS_RET(GetOrCreateTransferQueue(device_id, transfer_queue_id), "Failed to get transfer queue");
-        GELOGD("No device soc scenerio enqueue to queue[%u] in device[%d]", transfer_queue_id, device_id);
-        exchange_service.EnqueueMbuf(device_id, transfer_queue_id, m_buf, kDequeueTimeout);
-      }
+      GE_CHK_STATUS_RET(GetOrCreateTransferQueue(device_id, transfer_queue_id), "Failed to get transfer queue");
+      GELOGD("No device soc scenerio enqueue to queue[%u] in device[%d]", transfer_queue_id, device_id);
+      exchange_service.EnqueueMbuf(device_id, transfer_queue_id, m_buf, kDequeueTimeout);
+
       GE_CHK_STATUS_RET_NOLOG(var_manager->ProcessSharedContent(content_desc, buffer_data,
                                                                 buffer_size, data_offset, transfer_queue_id));
     }
