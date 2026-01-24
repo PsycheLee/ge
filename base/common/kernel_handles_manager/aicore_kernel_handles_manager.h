@@ -8,20 +8,21 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "model_kernel_handles_manager.h"
-#include "common/checker.h"
+#ifndef BASE_COMMON_KERNEL_HANDLES_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
+#define BASE_COMMON_KERNEL_HANDLES_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
+
+#include "kernel_handles_manager.h"
 
 namespace ge {
-KernelHandlesManagerPtr ModelKernelHandlesManager::GetKernelHandle(KernelHandleType kernel_type) {
-  auto iter = kernel_handles_.find(kernel_type);
-  GE_ASSERT_TRUE(iter != kernel_handles_.end(), "Invalid kernel type: %d", kernel_type);
-  return iter->second;
-}
-graphStatus ModelKernelHandlesManager::ClearAllHandle() {
-  for (auto &kernel_handle_iter : kernel_handles_) {
-    GE_ASSERT_NOTNULL(kernel_handle_iter.second);
-    GE_ASSERT_SUCCESS(kernel_handle_iter.second->ClearKernel());
-  }
-  return SUCCESS;
-}
-}
+class AicoreKernelHandlesManager : public KernelHandlesManager {
+ public:
+  AicoreKernelHandlesManager() = default;
+  ~AicoreKernelHandlesManager() override = default;
+  std::string GenerateKey(const KernelRegisterInfo &register_info) override;
+ protected:
+  rtBinHandle RegisterKernel(const KernelRegisterInfo &register_info,
+      const std::string &bin_name) override;
+};
+} // namespace ge
+ 
+#endif // BASE_COMMON_KERNEL_HANDLES_MANAGER_AICORE_KERBEL_HANDLES_MANAGER_H
