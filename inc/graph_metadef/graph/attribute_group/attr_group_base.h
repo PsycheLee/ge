@@ -11,6 +11,7 @@
 #ifndef INC_GRAPH_ATTR_GROUP_ATTR_GROUP_BASE_H
 #define INC_GRAPH_ATTR_GROUP_ATTR_GROUP_BASE_H
 
+#include <memory>
 #include "graph/ge_error_codes.h"
 #include "graph/type_utils.h"
 

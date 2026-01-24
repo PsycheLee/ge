@@ -24,6 +24,7 @@
 #include "graph/tensor.h"
 #include "graph/ge_tensor.h"
 #include "framework/common/ge_model_inout_types.h"
+#include "common/ge_common/ge_types.h"
 
 namespace ge {
 class SingleOp;
