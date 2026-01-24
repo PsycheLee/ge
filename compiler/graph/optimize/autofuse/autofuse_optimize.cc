@@ -152,6 +152,7 @@ Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_
   }
   return GRAPH_SUCCESS;
 }
+
 bool IsEnableAutofuse() {
   // 新的自动融合配置选项
   if (GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") {
