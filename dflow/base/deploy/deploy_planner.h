@@ -156,8 +156,7 @@ class DeployPlan {
   };
 
   enum class ProcessMode {
-    kProcess,
-    kThread
+    kProcess
   };
 
   enum class LoadMode {
