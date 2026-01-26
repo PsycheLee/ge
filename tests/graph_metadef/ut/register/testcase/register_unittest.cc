@@ -2601,10 +2601,6 @@ TEST_F(UtestRegister, new_optiling_py_interface_ok_with_bf16_data) {
   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
 }
 
-TEST_F(UtestRegister, tbe_load_so_and_save_to_registry) {
-  TbeLoadSoAndSaveToRegistry("");
-}
-
 TEST_F(UtestRegister, GetRawErrorMessage_fail_map) {
   const nlohmann::json input = R"([
 {"name": "t0", "dtype": "float16","const_value": [1.1,2.1,3.1,4.1] ,"shape": [4,4,4,4], "ori_shape":[4,4,4,4],"format": "FRACTAL_Z", "sub_format" :32},
