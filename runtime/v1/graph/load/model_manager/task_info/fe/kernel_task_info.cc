@@ -30,6 +30,7 @@
 #include "runtime/kernel.h"
 #include "register/op_tiling_registry.h"
 #include "adump_pub.h"
+#include "acl/acl_rt.h"
 #include "register/op_tiling/op_tiling_constants.h"
 #include "common/kernel_handles_manager/kernel_handle_utils.h"
 #include "graph/load/model_manager/kernel/kernel_register_info_builder.h"

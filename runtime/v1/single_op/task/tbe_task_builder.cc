@@ -303,7 +303,7 @@ Status TbeTaskBuilder::SetKernelArgs(TbeOpTask &task, const SingleOpModelParam &
   if (task.ffts_addr_num_ == 1UL) {
     void *mode_addr_ptr = nullptr;
     GE_CHK_RT_RET(aclrtGetHardwareSyncAddr(&mode_addr_ptr));
-    GE_CHK_RT_RET(aclrtMemcpy(args.get() + offset, sizeof(uint64_t), &mode_addr,
+    GE_CHK_RT_RET(aclrtMemcpy(args.get() + offset, sizeof(uint64_t), &mode_addr_ptr,
                               sizeof(uint64_t), ACL_MEMCPY_HOST_TO_HOST));
     offset += sizeof(uint64_t);
   }
