@@ -402,3 +402,6 @@ target_link_libraries(ut_libge_helper_utest
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
     data_flow_base
 )
+
+add_test(NAME ut_libge_helper_utest COMMAND ut_libge_helper_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_helper_utest.xml)
+set_tests_properties(ut_libge_helper_utest PROPERTIES LABELS "ut;ut_dflow;ut_libge_helper_utest")
