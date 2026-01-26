@@ -155,18 +155,18 @@ build_ascgen-dev() {
 
   # Set test-related flags based on UT/ST mode
   if [[ "X$ENABLE_UT" = "Xon" ]]; then
-   ENABLE_TEST_FLAG="True"
-   ENABLE_GE_UT_FLAG="on"
+    ENABLE_TEST_FLAG="True"
+    ENABLE_GE_UT_FLAG="on"
   else
-   ENABLE_TEST_FLAG=""
-   ENABLE_GE_UT_FLAG=""
+    ENABLE_TEST_FLAG=""
+    ENABLE_GE_UT_FLAG=""
   fi
 
   if [[ "X$ENABLE_ST" = "Xon" ]]; then
-   ENABLE_TEST_FLAG="True"
-   ENABLE_GE_ST_FLAG="on"
+    ENABLE_TEST_FLAG="True"
+    ENABLE_GE_ST_FLAG="on"
   else
-   ENABLE_GE_ST_FLAG=""
+    ENABLE_GE_ST_FLAG=""
   fi
 
   CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
