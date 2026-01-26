@@ -762,6 +762,10 @@ Status JudgePartBackward(std::set<NodePtr> &mul_input_nodes, bool &is_changed, A
  * 4.递补更新后移后的topo id及更新计算节点的Tensor信息
  */
 Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
+  if (BackendUtils::IsCubeAscNode(asc_node)) {
+    GELOGI("graph %s fuse type is cube, don't backward broadcast.", graph.GetName().c_str());
+    return SUCCESS;
+  }
   bool is_changed = false;            // 记录是否产生变化，用于决定最后是否调用整图排序
   std::set<NodePtr> mul_input_nodes;  // 记录多输入节点，用于再次判断能否后移部分Brc节点
   std::vector<NodePtr> start_nodes;

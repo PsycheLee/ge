@@ -1338,20 +1338,22 @@ extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_s
   limit.ub_size = ub_size - 256;
   set_g_basen_basem_align(basen_basem_align);
   OP_LOGI(OP_NAME, "basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d", basen_align, basen_basem_align, get_g_basen_basem_align());
-  auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+  auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 0);
   if (ret == -1) {
     uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;
     // ub_size必大于 basen_basem_align_tmp
     limit.ub_size = limit.ub_size - basen_basem_align_tmp * cube_output_type_size; // 元素个数 * type_size
     set_g_basen_basem_align(1);
     OP_LOGI(OP_NAME, "set_g_basen_basem_align=%d, ub_size=%u", get_g_basen_basem_align(), ub_size);
-    ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
+    ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 1);
     if (ret == -1) {
       return -1;
+    } else {
+      return 1; // ub非全载模板返回1
     }
   }
   // need compute tile inner / basen * basem
-  return 0;
+  return 0; // ub全载模板返回0
 }
 )";
   return find_cv_tiling_func;
@@ -1408,10 +1410,10 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
       std::stringstream get_cv_ub_stage_size_name;
       get_cv_ub_stage_size_name << std::endl;
       get_cv_ub_stage_size_name << "extern \"C\" const char* GetCVUBFusionStageSizeName() {" << std::endl;
-      if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() == 1U) &&
-          (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() == 1U) &&
-          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1U) &&
-          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size() == 1U)) {
+      if ((elemwise_schedule_result.node_idx_to_scheduled_results.size() > 0U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0].size() > 0U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() > 0U) &&
+          (elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size() > 0U)) {
         auto graph = elemwise_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
         for (auto axis : graph.GetAllAxis()) {
           if (axis->type == ascir::Axis::Type::kAxisTypeTileInner) {
@@ -1419,11 +1421,11 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
             GELOGD("gen GetCVUBFusionStageSizeName axis name:%s", axis->name.c_str());
           }
         }
+        get_cv_ub_stage_size_name << "}" << std::endl;
+        ss << get_cv_ub_stage_size_name.str();
       }
-      get_cv_ub_stage_size_name << "}" << std::endl;
-      ss << get_cv_ub_stage_size_name.str();
+      ss << GenTilingDataBlockDimAndWss();
     }
-    ss << GenTilingDataBlockDimAndWss();
   }
 
   ss << kTilingHeadCceKtTestGuard << std::endl;
@@ -1803,7 +1805,7 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << "extern \"C\" int64_t AutofuseTilingWithConfig(const char *config_file, ";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << tiling << " *tiling, uint32_t *workspaceSize, uint32_t *blockDim,";
-  ss << " ResLimit *res_limit = nullptr)" << std::endl;
+  ss << " ResLimit *res_limit = nullptr, int32_t tiling_case_id = -1)" << std::endl;
   ss << "{" << std::endl;
 
   ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
@@ -1813,12 +1815,12 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   if (!ascgen_utils::IsJustCubeFixpip(fused_schedule_result)) {
     if (enable_autofuse_pgo_) {
         ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
-        ss << "    if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
+        ss << "    if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
         ss << "      return -1;" << std::endl;
         ss << "    }" << std::endl;
         ss << "  }" << std::endl;
     } else {
-        ss << "  if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
+        ss << "  if (!optiling::GetTiling(*tiling, tiling_case_id)) {" << std::endl;
         ss << "    return -1;" << std::endl;
         ss << "  }" << std::endl;
     }

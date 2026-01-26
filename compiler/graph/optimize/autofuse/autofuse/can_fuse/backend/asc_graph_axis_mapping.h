@@ -80,6 +80,9 @@ struct NodeFuseInfo {
   bool GetHasSliceVertical() const {
     return has_slice_vertical_;
   }
+  bool CanDoHorizontalMapping() const {
+    return can_do_horizontal_mapping_ && (!has_slice_vertical_);
+  }
   bool IsSingleReference(int32_t index) const {
     auto it = std::find_if(is_single_reference_.begin(), is_single_reference_.end(),
                            [&index](const std::pair<int32_t, bool> &p) { return p.first == index; });
@@ -134,6 +137,7 @@ struct NodeFuseInfo {
     node1_pre_nodes_.clear();
     node2_pre_nodes_.clear();
     has_slice_vertical_ = false;
+    can_do_horizontal_mapping_ = true;
   }
 
   /**
@@ -248,6 +252,7 @@ struct NodeFuseInfo {
   std::vector<std::pair<ge::NodePtr, int32_t>> node1_pre_nodes_;
   std::vector<std::pair<ge::NodePtr, int32_t>> node2_pre_nodes_;
   bool has_slice_vertical_{false};  // slice节点需要判断初始状态是否同时可以水平融合和垂直融合
+  bool can_do_horizontal_mapping_{true}; // matmul节点同时有水平融合和垂直融合时不做水平融合轴映射为false，其他节点默认true
   bool open_log_;  // 是否打印轴映射日志，true表示打印，false表示不打印
 };
 

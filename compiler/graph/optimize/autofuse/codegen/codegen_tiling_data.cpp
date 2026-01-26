@@ -465,11 +465,8 @@ std::string codegen::TilingData::GenCVConstTilingData(const std::string &tiling_
   ss << "  OP_LOGI(OP_NAME, \"basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d\", ";
   ss << "basen_align, basen_basem_align, get_g_basen_basem_align());" << std::endl;
   ss << "  auto ret = AutofuseTilingWithConfig(config_file, &" << tiling_data_struct_name;
-  if (is_inductor_scene) {
-    ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
-  } else {
-    ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
-  }
+  ss << ", &workspace_size, &block_dim, ";
+  ss << (is_inductor_scene ? "nullptr, 0);" : "&limit, 0);") << std::endl;
   ss << "  if (ret == -1) {" << std::endl;
   ss << "    uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;" << std::endl;
   ss << "    // ub_size必大于 basen_basem_align_tmp" << std::endl;
@@ -478,11 +475,8 @@ std::string codegen::TilingData::GenCVConstTilingData(const std::string &tiling_
   ss << "    OP_LOGI(OP_NAME, \"set_g_basen_basem_align=%d, ub_size=%u\", get_g_basen_basem_align(), ub_size);"
       << std::endl;
   ss << "    (void)AutofuseTilingWithConfig(config_file, &" << tiling_data_struct_name;
-  if (is_inductor_scene) {
-    ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
-  } else {
-    ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
-  }
+  ss << ", &workspace_size, &block_dim, ";
+  ss << (is_inductor_scene ? "nullptr, 1);" : "&limit, 1);") << std::endl;
   ss << "  }" << std::endl;
   return ss.str();
 }

@@ -715,7 +715,7 @@ TEST_F(UTestLoweringAndCanfuseV2, AbsAndCubeLoweringCanfuseV2CanNotFuseForward) 
   RuntimeStub::Reset();
 }
 
-TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanNotFuseBroadcast) {
+TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanFuseBroadcast) {
   ge::PlatformContext::GetInstance().Reset();
   auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
   RuntimeStub::SetInstance(stub_v2);
@@ -768,6 +768,68 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanNotFuseBro
   auto Broadcast_0_tmp = cg->FindNode("Broadcast_0");
   ASSERT_EQ(Broadcast_0_tmp, nullptr);
   auto MatMulV3_1_tmp = cg->FindNode("MatMulV3_1");
+  ASSERT_EQ(MatMulV3_1_tmp, nullptr);
+  auto autofuse_pointwise_1_BroadcastTo_Add = cg->FindNode("autofuse_pointwise_1_BroadcastTo_Add");
+  ASSERT_EQ(autofuse_pointwise_1_BroadcastTo_Add, nullptr);
+  auto Add_2_tmp = cg->FindNode("Add_2");
+  ASSERT_EQ(Add_2_tmp, nullptr);
+  SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
+}
+
+TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanNotFuseDirectBroadcast) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+  RuntimeStub::SetInstance(stub_v2);
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"4", "4"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"4", "4"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"4", "4", "4"});
+    auto matmul = es::MatMulV3(data0, data1);
+    matmul.SetSymbolShape({"4", "4"});
+    auto broadcast = es::BroadcastTo(matmul, data2);
+    broadcast.SetSymbolShape({"4", "4", "4"});
+    auto reshape = es::Add(broadcast, data2);
+    reshape.SetSymbolShape({"4", "4", "4"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto MatMulV3_1 = cg->FindNode("MatMulV3_0");
+  ASSERT_NE(MatMulV3_1, nullptr);
+  auto Broadcast_0 = cg->FindNode("BroadcastTo_1");
+  ASSERT_NE(Broadcast_0, nullptr);
+  auto Add_2 = cg->FindNode("Add_2");
+  ASSERT_NE(Add_2, nullptr);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  CubeFixpipPass cube_fixpip_pass;
+  EXPECT_EQ(cube_fixpip_pass.Run(cg), SUCCESS);
+
+  for (auto &node : cg->GetDirectNode()) {
+    std::cout << "node name is " << node->GetNamePtr() << std::endl;
+  }
+  auto Broadcast_0_tmp = cg->FindNode("BroadcastTo_1");
+  ASSERT_EQ(Broadcast_0_tmp, nullptr);
+  auto MatMulV3_1_tmp = cg->FindNode("MatMulV3_0");
   ASSERT_NE(MatMulV3_1_tmp, nullptr);
   auto autofuse_pointwise_1_BroadcastTo_Add = cg->FindNode("autofuse_pointwise_1_BroadcastTo_Add");
   ASSERT_NE(autofuse_pointwise_1_BroadcastTo_Add, nullptr);
@@ -778,7 +840,7 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndBroadcastLoweringCanfuseV2CanNotFuseBro
 }
 
 // 因为scalar也有broadcast，cube暂不支持融合broadcast
-TEST_F(UTestLoweringAndCanfuseV2, CubeAndScalarLoweringCanfuseV2CanNotFuseScalar) {
+TEST_F(UTestLoweringAndCanfuseV2, CubeAndScalarLoweringCanfuseV2CanFuseScalar) {
   ge::PlatformContext::GetInstance().Reset();
   auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
   RuntimeStub::SetInstance(stub_v2);
@@ -830,9 +892,9 @@ TEST_F(UTestLoweringAndCanfuseV2, CubeAndScalarLoweringCanfuseV2CanNotFuseScalar
   auto ZerosLike_0_tmp = cg->FindNode("ZerosLike_0");
   ASSERT_EQ(ZerosLike_0_tmp, nullptr);
   auto MatMulV3_1_tmp = cg->FindNode("MatMulV3_1");
-  ASSERT_NE(MatMulV3_1_tmp, nullptr);
+  ASSERT_EQ(MatMulV3_1_tmp, nullptr);
   auto autofuse_pointwise_1_ZerosLike_Add = cg->FindNode("autofuse_pointwise_1_ZerosLike_Add");
-  ASSERT_NE(autofuse_pointwise_1_ZerosLike_Add, nullptr);
+  ASSERT_EQ(autofuse_pointwise_1_ZerosLike_Add, nullptr);
   auto Add_2_tmp = cg->FindNode("Add_2");
   ASSERT_EQ(Add_2_tmp, nullptr);
   SetCurShapeEnvContext(nullptr);
