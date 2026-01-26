@@ -35,7 +35,8 @@ class InnerSession {
   ~InnerSession() = default;
 
   Status Initialize();
-
+  // only ge_api.cc call
+  Status CreateDFlowSessionIfNeed();
   Status AddGraph(uint32_t graph_id, const Graph &graph);
 
   Status AddGraph(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
@@ -88,20 +89,7 @@ class InnerSession {
 
   static void SetRtSocVersion();
 
-  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, const std::vector<Tensor> &inputs,
-                           const DataFlowInfo &info, int32_t timeout);
-
-  Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, std::vector<Tensor> &outputs,
-                            DataFlowInfo &info, int32_t timeout);
-
-  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                           const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
-
-  Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                            std::vector<FlowMsgPtr> &outputs, int32_t timeout);
-
-  Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                     const DataFlowInfo &info, int32_t timeout) const;
+  static Status SetSessionGraphId(const Graph &graph, uint64_t session_id, uint32_t graph_id);
 
   Status CompileGraph(uint32_t graph_id);
 
@@ -133,6 +121,9 @@ class InnerSession {
   void UpdateGlobalSessionContext() const;
   Status GetCompiledFlag(uint32_t graph_id, bool &flag) const;
   Status SetCompiledFlag(uint32_t graph_id, bool flag);
+
+  // Get and Set dflow_session_impl_
+  std::shared_ptr<DFlowSessionImpl> GetDFlowSession() const;
  private:
   Status InnerInitialize();
   Status InnerFinalize();
