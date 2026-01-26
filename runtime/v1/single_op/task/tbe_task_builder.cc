@@ -305,7 +305,7 @@ Status TbeTaskBuilder::SetKernelArgs(TbeOpTask &task, const SingleOpModelParam &
     uint64_t mode_addr = 0U;
     uint32_t model_len = 0U;
     GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &model_len));
-    GE_CHK_RT_RET(aclrtMemcpy(args.get() + offset, sizeof(uint64_t), &mode_addr,
+    GE_CHK_RT_RET(aclrtMemcpy(args.get() + offset, sizeof(uint64_t), &mode_addr_ptr,
                               sizeof(uint64_t), ACL_MEMCPY_HOST_TO_HOST));
     offset += sizeof(uint64_t);
   }
