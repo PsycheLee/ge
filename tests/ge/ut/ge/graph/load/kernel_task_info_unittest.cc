@@ -1664,6 +1664,7 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op_fail_02) {
   kernel_task_info.davinci_model_ = &davinci_model;
   kernel_task_info.op_desc_ = op_desc;
   kernel_task_info.operator_ = operator_info;
+  kernel_task_info.func_handle_ = (void *)0x12000;
 
   EXPECT_EQ(kernel_task_info.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), SUCCESS);
   RTS_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, 0x78000001);

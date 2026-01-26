@@ -13,6 +13,8 @@
 #include <cstdint>
 #include "runtime/mem.h"
 #include "graph/def_types.h"
+#include "acl/acl_rt.h"
+
 namespace ge {
 class DeviceMemoryPtr {
  public:
