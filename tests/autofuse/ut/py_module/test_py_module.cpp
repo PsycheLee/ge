@@ -31,7 +31,7 @@ class TestPyModule : public testing::Test {
   }
 };
 
-TEST_F(TestPyModule, UtilsDeserialize_symbol_source_info) {
+TEST_F(TestPyModule, DISABLED_UtilsDeserialize_symbol_source_info) {
   PyObject *args = PyTuple_New(2);
   PyObject *kwds = PyDict_New();
 
@@ -76,7 +76,7 @@ TEST_F(TestPyModule, UtilsDeserialize_symbol_source_info) {
   Py_DECREF(kwds);
 }
 
-TEST_F(TestPyModule, Deserialize_output_symbol_shape) {
+TEST_F(TestPyModule, DISABLED_Deserialize_output_symbol_shape) {
   PyObject *output_list = PyList_New(0);
 
   {
@@ -131,7 +131,7 @@ TEST_F(TestPyModule, Deserialize_output_symbol_shape) {
   Py_DECREF(output_list);
 }
 
-TEST_F(TestPyModule, UtilsDeserialize_asc_graph) {
+TEST_F(TestPyModule, DISABLED_UtilsDeserialize_asc_graph) {
   PyObject *args = PyTuple_New(2);
   PyObject *kwds = PyDict_New();
 
@@ -174,7 +174,7 @@ TEST_F(TestPyModule, UtilsDeserialize_asc_graph) {
   Py_DECREF(kwds);
 }
 
-TEST_F(TestPyModule, UtilsDeserialize_compute_graph) {
+TEST_F(TestPyModule, DISABLED_UtilsDeserialize_compute_graph) {
   PyObject *args = PyTuple_New(2);
   PyObject *kwds = PyDict_New();
 

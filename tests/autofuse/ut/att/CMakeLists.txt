@@ -86,7 +86,7 @@ target_link_libraries(att_ut PRIVATE
         -Wl,--no-as-needed
         att
         asc_slog_stub
-        runtime_stub
+        autofuse_runtime_stub
         aihac_ir
         aihac_symbolizer
         ascir_builtin_ops

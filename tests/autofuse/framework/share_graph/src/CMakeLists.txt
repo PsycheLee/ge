@@ -27,5 +27,5 @@ target_link_libraries(share_graph PUBLIC
         aihac_ir_register
         ascgen_common
         asc_slog_stub
-        runtime_stub
+        autofuse_runtime_stub
         error_manager)

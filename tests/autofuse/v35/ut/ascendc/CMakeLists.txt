@@ -58,11 +58,11 @@ else()
 endif()
 
 add_executable(test_ascendc_api_v35 ../../../ut/test_main.cpp)
-target_link_libraries(test_ascendc_api_v35 PRIVATE
-    # libpem_davinci.so 本来应该有test_e2e对应款型的测试引入
-    # 在修改了att编译后引入找不到的问题，当前先手动增加规避
-    ${ASCEND_ROOT}/tools/simulator/Ascend910_9599/lib/libpem_davinci.so
-)
+
+set(PEM_DAVINCI_PATH_V35 "${ASCEND_INSTALL_PATH}/x86_64-linux/simulator/dav_3510/lib/libpem_davinci.so")
+if(EXISTS "${PEM_DAVINCI_PATH_V35}")
+    target_link_libraries(test_ascendc_api_v35 PRIVATE ${PEM_DAVINCI_PATH_V35})
+endif()
 
 target_link_libraries(test_ascendc_api_v35 PRIVATE
     -Wl,--no-as-needed
