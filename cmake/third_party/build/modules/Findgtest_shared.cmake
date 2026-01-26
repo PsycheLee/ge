@@ -26,7 +26,7 @@ endif()
 
 message(STATUS "Third party [GTest] not found, start downloading and compiling...")
 include(ExternalProject)
-set(gtest_CXXFLAGS "-fPIC -D_GLIBCXX_USE_CXX11_ABI=0")
+set(gtest_CXXFLAGS "-fPIC -D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI}")
 set(GTEST_SHARED_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared)
 ExternalProject_Add(gtest_shared_build
     URL "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz"

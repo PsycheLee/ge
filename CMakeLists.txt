@@ -101,6 +101,32 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
     )
 endif()
 
+include(CMakePrintHelpers)
+message(STATUS "Variables in air project:")
+cmake_print_variables(ASCEND_INSTALL_PATH)
+cmake_print_variables(ASCEND_3RD_LIB_PATH)
+cmake_print_variables(CMAKE_BUILD_TYPE)
+cmake_print_variables(CMAKE_INSTALL_PREFIX)
+cmake_print_variables(CMAKE_PREFIX_PATH)
+cmake_print_variables(CMAKE_MODULE_PATH)
+cmake_print_variables(BUILD_COMPONENT)
+cmake_print_variables(ENABLE_BUILD_DEVICE USE_CXX11_ABI CMAKE_TOOLCHAIN_FILE)
+if(ENABLE_BUILD_DEVICE)
+    # 非MDC编译流程
+    set(USE_CXX11_ABI 0)
+else()
+    if(CMAKE_TOOLCHAIN_FILE STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/cmake/llvm_toolchain.cmake")
+        # MDC编译运行态
+        message("[MDC compile] MDC compile runtime state.")
+        add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI})
+        set(MDC_COMPILE_RUNTIME ON)
+    else()
+        # MDC编译开发态
+        message("[MDC compile] MDC compile develop state.")
+        set(USE_CXX11_ABI 0)
+    endif()
+endif()
+
 if (ENABLE_ACL_UT)
     set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/base/metadef)
 
@@ -115,16 +141,6 @@ endif()
 if (ENABLE_OPEN_SRC AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(CMAKE_INSTALL_PREFIX ${CMAKE_CURRENT_SOURCE_DIR}/output CACHE PATH "cmake default install path" FORCE)
 endif ()
-
-include(CMakePrintHelpers)
-message(STATUS "Variables in air project:")
-cmake_print_variables(ASCEND_INSTALL_PATH)
-cmake_print_variables(ASCEND_3RD_LIB_PATH)
-cmake_print_variables(CMAKE_BUILD_TYPE)
-cmake_print_variables(CMAKE_INSTALL_PREFIX)
-cmake_print_variables(CMAKE_PREFIX_PATH)
-cmake_print_variables(CMAKE_MODULE_PATH)
-cmake_print_variables(BUILD_COMPONENT)
 
 # 新开关适配，完成后删除原开关，从外部传入
 if (ENABLE_TEST)
@@ -142,6 +158,27 @@ cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_
         BUILD_METADEF ENABLE_GE_DT ENABLE_RT2_UT ENABLE_PYTHON_UT ENABLE_PARSER_UT ENABLE_DFLOW_UT)
 cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT
         ENABLE_HCCE_LLT ENABLE_RTS_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
+cmake_print_variables(ENABLE_DFLOW_COMPILE ENABLE_GE_COMPILE ENABLE_ENGINES_COMPILE)
+
+# 针对 Clang 编译器，关闭特定警告（避免 -Werror 触发编译错误）
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(STATUS "Add compile option for Clang.")
+    
+    add_compile_options(-Wno-error=unknown-warning-option)
+    
+    add_compile_options(-Wno-unused)
+    add_compile_options(-Wno-unused-private-field)
+    
+    add_compile_options(-Wno-inconsistent-missing-override)
+    add_compile_options(-Wno-vla)
+    
+    add_compile_options(-Wno-error=inconsistent-missing-override)
+    add_compile_options(-Wno-error=vla)
+    add_compile_options(-Wno-error=unused)
+    add_compile_options(-Wno-error=unused-private-field)
+
+    add_compile_options(-Wno-error)
+endif()
 
 set(CMAKE_VERBOSE_MAKEFILE True)
 
@@ -673,7 +710,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
         set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
         include(CPack)
     else()
-        if (ENABLE_GE_COMPILE)
+        if (ENABLE_GE_COMPILE AND NOT MDC_COMPILE_RUNTIME)
             add_custom_target(ge-compiler)
             add_dependencies(ge-compiler parser_common aicore_utils fusion_pass op_compile_adapter aicpu_engine_common fmk_parser ge_compiler
                     fmk_onnx_parser opskernel ge_runner slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion
@@ -696,14 +733,21 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-executor runtime_update_model_param_dav_2201)
             add_dependencies(ge-executor ge_common_stub stub_lowering atc_stub_graph gert_stub hybrid_executor_stub stub_register stub_acl_mdl
                     stub_acl_cblas stub_acl_op_executor)
+        else()
+            # MDC 运行态编译
+            message("[MDC compile] MDC compile target set.")
+            add_custom_target(ge-compiler)
+            add_dependencies(ge-compiler flow_graph)
+
+            add_custom_target(ge-executor)
+            add_dependencies(ge-executor ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas)
         endif ()
 
-        if (ENABLE_DFLOW_COMPILE)
-            add_custom_target(dflow-executor)
-            add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump
-                    reader_writer udf_profiling flow_func built_in_flowfunc udf_executor)
-
-            if (DEFINED ENV{TOOLCHAIN_DIR})
+        if (ENABLE_DFLOW_COMPILE)	 
+            add_custom_target(dflow-executor)	 
+            add_dependencies(dflow-executor deployer_daemon npu_executor_main host_cpu_executor_main udf_dump	 
+                    reader_writer udf_profiling flow_func built_in_flowfunc udf_executor) 
+             if (DEFINED ENV{TOOLCHAIN_DIR} AND ENABLE_BUILD_DEVICE)
                 message(STATUS $ENV{TOOLCHAIN_DIR})
                 set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
                 set(CHILD_INSTALL_DIR ${CMAKE_BINARY_DIR}/device_install)
