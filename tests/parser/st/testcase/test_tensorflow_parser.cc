@@ -27,6 +27,7 @@
 #include "base/err_mgr.h"
 
 #include "parser/tensorflow_parser.h"
+#include "parser/tensorflow/tensorflow_custom_op_parser.h"
 #include "parser/tensorflow/tensorflow_constant_parser.h"
 #include "common/types.h"
 #include "parser/common/op_def/variable_operator.h"
@@ -133,6 +134,18 @@ class STestTensorflowParser : public testing::Test {
 
  public:
   void RegisterCustomOp();
+};
+
+class STestTensorflowCustomOpParser : public testing::Test {
+protected:
+  void SetUp() {
+    ParerSTestsUtils::ClearParserInnerCtx();
+    MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  }
+
+  void TearDown() {
+    MmpaStub::GetInstance().Reset();
+  }
 };
 
 class TestOperator : public ParserOperator
@@ -5659,25 +5672,25 @@ TEST_F(STestTensorflowParser, tensorflow_AclParserInitialize_TryOnceAfterLoadReg
 }
 #endif
 
-TEST_F(STestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input)
+TEST_F(STestTensorflowCustomOpParser, test_ConstructRegCustomOpString_with_dynamic_input)
 {
   domi::tensorflow::OpDef op_def = MakeDynamicInputOpDef_NumberAttr();
   domi::tensorflow::NodeDef node_def;
   node_def.set_name("MyGreatOpDynamic");
   node_def.set_op("MyGreatOpDynamic");
   std::string reg_custom_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   parser.ConstructRegCustomOpString(op_def, node_def, reg_custom_op);
   EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ParseParamsFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
 }
 
-TEST_F(STestTensorflowParser, test_ConstructRegOpString_with_dynamic_input_list)
+TEST_F(STestTensorflowCustomOpParser, test_ConstructRegOpString_with_dynamic_input_list)
 {
   domi::tensorflow::OpDef op_def = MakeListOpDef_TypeListAttr();
   std::string reg_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   parser.ConstructRegOpString(op_def, reg_op);
   EXPECT_NE(reg_op.find("REG_OP(MyGreatOpDynamicTypeList)"), std::string::npos);
   EXPECT_NE(reg_op.find("INPUT(x, TensorType::ALL())"), std::string::npos);
@@ -5685,24 +5698,24 @@ TEST_F(STestTensorflowParser, test_ConstructRegOpString_with_dynamic_input_list)
   EXPECT_NE(reg_op.find("OP_END_FACTORY_REG(MyGreatOpDynamicTypeList)"), std::string::npos);
 }
 
-TEST_F(STestTensorflowParser, test_ConstructRegCustomOpString_with_dynamic_input_list)
+TEST_F(STestTensorflowCustomOpParser, test_ConstructRegCustomOpString_with_dynamic_input_list)
 {
   domi::tensorflow::OpDef opDef = MakeDynamicInputOpDef_NumberAttr();
   domi::tensorflow::NodeDef node_def;
   node_def.set_name("MyGreatOpDynamic");
   node_def.set_op("MyGreatOpDynamic");
   std::string reg_custom_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   parser.ConstructRegCustomOpString(opDef, node_def, reg_custom_op);
   EXPECT_NE(reg_custom_op.find(".FrameworkType(TENSORFLOW)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ParseParamsFn(AutoMappingFnCustomDynamic_MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_custom_op.find(".ImplyType(ImplyType::TVM)"), std::string::npos);
 }
 
-TEST_F(STestTensorflowParser, test_ConstructRegOpStringTest) {
+TEST_F(STestTensorflowCustomOpParser, test_ConstructRegOpStringTest) {
   domi::tensorflow::OpDef op_def = MakeDynamicInputOpDef_NumberAttr();
   std::string reg_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   parser.ConstructRegOpString(op_def, reg_op);
   EXPECT_NE(reg_op.find("REG_OP(MyGreatOpDynamic)"), std::string::npos);
   EXPECT_NE(reg_op.find("INPUT(x, TensorType::ALL())"), std::string::npos);
@@ -5710,9 +5723,9 @@ TEST_F(STestTensorflowParser, test_ConstructRegOpStringTest) {
   EXPECT_NE(reg_op.find("OP_END_FACTORY_REG(MyGreatOpDynamic)"), std::string::npos);
 }
 
-TEST_F(STestTensorflowParser, test_BuildCustomOpStrings) {
+TEST_F(STestTensorflowCustomOpParser, test_BuildCustomOpStrings) {
   std::string all_reg_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   NodeDef* node_def = InitNodeDefWithOpDefAttr();
   std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
   custom_nodes_map[node_def->name()] = node_def;
@@ -5723,20 +5736,20 @@ TEST_F(STestTensorflowParser, test_BuildCustomOpStrings) {
   EXPECT_NE(all_reg_op.find("#endif  // OP_REG_CUSTOM_H"), std::string::npos);
 }
 
-TEST_F(STestTensorflowParser, ParseCustomOp_NormalCase_ReturnSuccess) {
+TEST_F(STestTensorflowCustomOpParser, ParseCustomOp_NormalCase_ReturnSuccess) {
   NodeDef* node_def = InitNodeDefWithOpDefAttr();
   std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
   custom_nodes_map[node_def->name()] = node_def;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   Status ret_status = parser.ParseCustomOp(custom_nodes_map);
   EXPECT_NE(ret_status, FAILED);
   delete node_def;
   custom_nodes_map.clear();
 }
 
-TEST_F(STestTensorflowParser, test_BuildCustomOpStrings_failed) {
+TEST_F(STestTensorflowCustomOpParser, test_BuildCustomOpStrings_failed) {
   std::string all_reg_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   NodeDef* node_def = InitNodeDefWithOutOpDefAttr();
   std::unordered_map<std::string, const domi::tensorflow::NodeDef *> custom_nodes_map;
   custom_nodes_map[node_def->name()] = node_def;
@@ -5744,7 +5757,7 @@ TEST_F(STestTensorflowParser, test_BuildCustomOpStrings_failed) {
   EXPECT_NE(ret_status, SUCCESS);
 }
 
-TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirExists_ReturnSuccess) {
+TEST_F(STestTensorflowCustomOpParser, DeleteTmpDirectoryContents_DirExists_ReturnSuccess) {
   fs::path test_dir = fs::temp_directory_path() / "test_tmp_dir_exists";
   fs::create_directories(test_dir);
   fs::path test_file = test_dir / "test_file.txt";
@@ -5754,7 +5767,7 @@ TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirExists_ReturnSuccess
   EXPECT_TRUE(fs::exists(test_dir));
   EXPECT_TRUE(fs::exists(test_file));
   EXPECT_TRUE(fs::exists(sub_dir));
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   Status ret_status = parser.DeleteTmpDirectoryContents(test_dir);
 
   EXPECT_EQ(ret_status, SUCCESS);
@@ -5764,13 +5777,13 @@ TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirExists_ReturnSuccess
   }
 }
 
-TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirNotExists_ReturnSuccess) {
+TEST_F(STestTensorflowCustomOpParser, DeleteTmpDirectoryContents_DirNotExists_ReturnSuccess) {
   fs::path non_exist_dir = fs::temp_directory_path() / "test_tmp_dir_not_exist";
   if (fs::exists(non_exist_dir)) {
     fs::remove_all(non_exist_dir);
   }
   EXPECT_FALSE(fs::exists(non_exist_dir));
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   Status ret_status = parser.DeleteTmpDirectoryContents(non_exist_dir);
   EXPECT_EQ(ret_status, SUCCESS);
   EXPECT_FALSE(fs::exists(non_exist_dir));
@@ -5779,13 +5792,13 @@ TEST_F(STestTensorflowParser, DeleteTmpDirectoryContents_DirNotExists_ReturnSucc
   }
 }
 
-TEST_F(STestTensorflowParser, RegisteredTfaOps) {
-  TensorFlowModelParser parser;
+TEST_F(STestTensorflowCustomOpParser, RegisteredTfaOps) {
+  TensorFlowCustomOpParser parser;
   Status ret_status = parser.RegisteredTfaOps();
   EXPECT_EQ(ret_status, SUCCESS);
 }
 
-TEST_F(STestTensorflowParser, FullCoverage_AllBranches) {
+TEST_F(STestTensorflowCustomOpParser, FullCoverage_AllBranches) {
   domi::tensorflow::OpDef op_def;
   op_def.set_name("FullCoverageOp");
 
@@ -5841,7 +5854,7 @@ TEST_F(STestTensorflowParser, FullCoverage_AllBranches) {
   attr_list_string->set_type("list(string)");
   auto* list_string_val = attr_list_string->mutable_default_value()->mutable_list();
   std::string reg_op;
-  TensorFlowModelParser parser;
+  TensorFlowCustomOpParser parser;
   Status status = parser.ConstructRegOpString(op_def, reg_op);
   EXPECT_EQ(status, SUCCESS);
   EXPECT_NE(reg_op.find("    .INPUT(fixed_in, TensorType({DT_BOOL}))\n"), std::string::npos);
