@@ -5610,6 +5610,11 @@ TEST_F(DavinciModelTest, FileConstant_Success_UserSetDeviceMem) {
   system(("rm -rf " + opp_path).c_str());
 }
 
+void StubExceptionFunc(aclrtExceptionInfo *exception_info, void *reserved) {
+  (void)exception_info;
+  (void)reserved;
+}
+
 TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   auto tilefwk_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
     addrs.push_back(reinterpret_cast<void *>(0xf1));
@@ -5656,6 +5661,10 @@ TEST_F(DavinciModelTest, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("hahahaha");
   op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto funcs = space_registry->CreateOrGetOpImpl("MatmulAllGather");
+  funcs->exception_func = StubExceptionFunc;
 
   auto &aicpu_task = *model_task_def->add_task();
   aicpu_task.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));

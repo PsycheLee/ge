@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -364,10 +364,32 @@ rtBinHandle KernelTaskInfo::GetBinHandle(const domi::TaskDef &task_def) const {
   return nullptr;
 }
 
+void KernelTaskInfo::SetExceptionCallback(rtBinHandle bin_handle) {
+  const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+    static_cast<gert::OppImplVersionTag>(op_desc_->GetOppImplVersion()));
+  if (space_registry == nullptr) {
+    GELOGW("GetSpaceRegistry returned nullptr for node %s", op_desc_->GetNamePtr());
+    return;
+  }
+  const auto op_impl = space_registry->GetOpImpl(op_desc_->GetType().c_str());
+  if (op_impl != nullptr) {
+    auto exception_func = op_impl->exception_func;
+    if (exception_func != nullptr) {
+      GE_CHK_RT_EXEC(rtBinarySetExceptionCallback(bin_handle, reinterpret_cast<rtOpExceptionCallback>(exception_func), nullptr), return);
+      GELOGI("Set exception callback for node %s.", op_desc_->GetNamePtr());
+    } else {
+      GELOGW("No exception callback found for node %s.", op_desc_->GetNamePtr());
+    }
+  } else {
+    GELOGW("Failed to get op registry func node %s.", op_desc_->GetNamePtr());
+  }
+}
+
 rtFuncHandle KernelTaskInfo::GetFuncHandle(const domi::TaskDef &task_def) {
   auto bin_handle = GetBinHandle(task_def);
   GE_ASSERT_NOTNULL(bin_handle);
   GE_ASSERT_NOTNULL(op_desc_);
+  SetExceptionCallback(bin_handle);
   if (IsAllKernel(task_type_)) {
     return KernelHandleUtils::GetFuncHandle(bin_handle, tiling_key_);
   }
