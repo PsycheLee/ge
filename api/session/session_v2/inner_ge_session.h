@@ -45,7 +45,7 @@ class InnerGeSession {
 
   Status RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
-  Status RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+  Status RunGraphAsync(uint32_t graph_id, std::vector<gert::Tensor> &&inputs,
       std::function<void(Status status, std::vector<gert::Tensor> &outputs)> callback);
 
   Status RunGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
@@ -59,9 +59,9 @@ class InnerGeSession {
 
   bool IsGraphNeedRebuild(uint32_t graph_id);
 
-  Status AddDumpProperties(const DumpProperties &dump_properties);
+  Status AddDumpProperties(const DumpProperties &dump_properties) const;
 
-  Status RemoveDumpProperties();
+  Status RemoveDumpProperties() const;
 
   static void SetRtSocVersion();
 
@@ -79,8 +79,12 @@ class InnerGeSession {
 
   Status UnregisterExternalAllocator(const void * const stream) const;
 
-  Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
+  Status GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const;
+  Status SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode);
 
+  Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
+  bool GetBuildFlag(uint32_t graph_id) const;
+  bool GetLoadFlag(uint32_t graph_id) const;
   /*
    * @brief 将origin_graph_id图的fork一份，fork出的图与原始图共享编译model，fork出的图可以独立加载出新实例并执行
    * 原始图应该是已编译的状态
@@ -90,8 +94,6 @@ class InnerGeSession {
   uint64_t GetSessionId() const {
     return session_id_;
   }
-  void UpdateThreadContext(const std::map<std::string, std::string> &options) const;
-  void UpdateThreadContext(uint32_t graph_id);
   void UpdateGlobalSessionContext() const;
 
  private:
@@ -108,8 +110,7 @@ class InnerGeSession {
   GraphManager graph_manager_;
   ModelExecutor model_executor_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
-  std::mutex build_run_mutex_;  // BuildGraph and RunGraph use
-  Status InitializeVarManager();
+  Status InitializeVarManager() const;
   static bool is_dump_server_inited_;
   std::mutex set_mutex_;
 };

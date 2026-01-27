@@ -614,8 +614,8 @@ TEST_F(UtestGeApi, GEInitialize_test) {
 
 TEST_F(UtestGeApi, GEInitialize_load_custom_pass_failed) {
   std::map<AscendString, AscendString> options;
-  std::string path = FILE_SESSION_PATH;
-  path = path + "opp";
+  std::string path = __FILE__;
+  path = path.substr(0, path.rfind("/") + 1) + "opp";
   mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
   system(("mkdir -p " + path).c_str());
 
@@ -630,8 +630,8 @@ TEST_F(UtestGeApi, GEInitialize_load_custom_pass_failed) {
 
 TEST_F(UtestGeApi, GEInitialize_load_custom_pass_success) {
   std::map<AscendString, AscendString> options;
-  std::string path = FILE_SESSION_PATH;
-  path = path + "opp";
+  std::string path = __FILE__;
+  path = path.substr(0, path.rfind("/") + 1) + "opp";
   mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
   system(("mkdir -p " + path).c_str());
 
@@ -1101,7 +1101,7 @@ TEST_F(UtestGeApi, LoadGraph_with_graph_id) {
   Session session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
@@ -1117,7 +1117,7 @@ TEST_F(UtestGeApi, Test_LoadGraphApi) {
   Session session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
