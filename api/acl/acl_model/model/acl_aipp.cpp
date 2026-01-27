@@ -812,13 +812,6 @@ aclmdlAIPP *aclmdlCreateAIPPImpl(uint64_t batchSize)
             return nullptr;
         }
 
-        const auto ret = memset_s(aippParmsSet, sizeof(aclmdlAIPP), 0, sizeof(aclmdlAIPP));
-        if (ret != EOK) {
-            ACL_LOG_INNER_ERROR("[Set][Mem]memset failed, result[%d]", ret);
-            ACL_DELETE(aippParmsSet);
-            return nullptr;
-        }
-
         aippParmsSet->batchSize = batchSize;
         aippParmsSet->aippParms.batchNum = static_cast<int8_t>(batchSize);
         aippParmsSet->aippBatchPara.resize(batchSize);
