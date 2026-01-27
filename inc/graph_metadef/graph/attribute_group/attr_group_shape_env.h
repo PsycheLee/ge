@@ -1,11 +1,11 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #ifndef INC_GRAPH_ATTR_GROUP_ATTR_GROUP_SHAPE_ENV_H
@@ -14,10 +14,12 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <mutex>
+#include <set>
 #include "attribute_group/attr_group_base.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "common/checker.h"
+#include "graph/detail/attributes_holder.h"
 
 namespace ge {
 namespace proto {
@@ -183,31 +185,36 @@ public:
   ge::Expression Simplify(const ge::Expression &expr);
   void SimplifySymbolCheckInfo();
   ge::Expression EvaluateExpr(const ge::Expression &expr);
-  graphStatus AppendReplacement(const ge::Expression &expr1, const ge::Expression &expr2);
+  graphStatus AppendReplacement(const ge::Expression &target, const ge::Expression &replacement);
   graphStatus AppendSymbolAssertInfo(const ge::Expression &expr,
       const std::string &file = "", const int64_t line = 0L);
   graphStatus AppendSymbolCheckInfo(const ge::Expression &expr,
       const std::string &file = "", const int64_t line = 0L);
   const std::vector<SymbolCheckInfo> GetAllSymbolCheckInfos() const;
   const std::vector<SymbolCheckInfo> GetAllSymbolAssertInfos() const;
-  bool HasSymbolCheckInfo(const ge::Expression &expr) const;
-  bool HasSymbolAssertInfo(const ge::Expression &expr) const;
+  bool HasSymbolCheckInfo(const ge::Expression &e) const;
+  bool HasSymbolAssertInfo(const ge::Expression &e) const;
   TriBool HasSymbolInfo(const ge::Expression &expr) const;
   std::unique_ptr<AttrGroupsBase> Clone() override;
-  void SetGuardDfxContextInfo(const std::string &guard_dfx_info);
-  void ClearGuardDfxContextInfo();
+  void SetGuardDfxContextInfo(const std::string &guard_dfx_info) const ;
+  void ClearGuardDfxContextInfo() const;
+  void ClearSymbolValueInfo() {
+    symbol_to_value_.clear();
+    value_to_symbol_.clear();
+  }
  private:
-  void SimplifySymbolCheckInfo(std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos);
+  void SimplifySymbolCheckInfo(std::set<SymbolCheckInfo, SymbolCheckInfoKeyLess> &symbol_check_infos) const;
   void AppendInitReplacement(const ge::Expression &expr);
   ge::Expression FindReplacements(const ge::Expression &expr);
   graphStatus MergeReplacement(const ge::Expression &expr1, const ge::Expression &expr2);
-  graphStatus FindRootExpr(const ge::Expression &expr, ge::Expression &root_expr);
+  graphStatus FindRootExpr(const ge::Expression &expr, ge::Expression &root_expr) const;
   graphStatus SerializeSymbolCheckInfos(proto::ShapeEnvAttrGroupsDef *shape_env_group);
   graphStatus MergePath();
   graphStatus SerializeSymbolInfo(proto::ShapeEnvAttrGroupsDef *shape_env_group);
   graphStatus DeserializeSymbolInfo(const proto::ShapeEnvAttrGroupsDef &shape_env_group);
   graphStatus DeserializeSymbolCheckInfos(const proto::ShapeEnvAttrGroupsDef &shape_env_group);
   std::string GetGuardDfxContextInfo() const;
+  bool CheckReplacementCycle(const Expression &expr1, const Expression &expr2) const;
   using UMapExprReplacement = std::unordered_map<ge::Expression, ge::Replacement, ExpressionHash, ExpressionKeyEq>;
   using UMapExprInt = std::unordered_map<ge::Expression, int64_t, ExpressionHash, ExpressionKeyEq>;
   using UMapExprSource= std::unordered_map<ge::Expression, SourcePtr, ExpressionHash, ExpressionKeyEq>;
