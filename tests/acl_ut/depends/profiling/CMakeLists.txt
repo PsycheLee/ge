@@ -28,7 +28,6 @@ target_include_directories(profiling_stub PRIVATE
     ${BASE_DIR}/inc/external
     ${BASE_DIR}/inc/framework
     ${BASE_DIR}/tests/acl_ut/depends
-    ${METADEF_DIR}/inc
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
