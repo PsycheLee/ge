@@ -173,7 +173,7 @@ if (ENABLE_OPEN_SRC)
             mmpa
             c_sec
             unified_dlog
-            runtime_stub
+            autofuse_runtime_stub
             atrace
             ascend_protobuf
             aihac_ir_register
@@ -290,7 +290,7 @@ target_link_libraries(att PRIVATE
         ascend_protobuf
         ge_log_utils
         ascir_builtin_ops
-        runtime_stub
+        autofuse_runtime_stub
 )
 
 if (DEFINED ENABLE_OPEN_SRC)
@@ -322,7 +322,7 @@ target_include_directories(codegen PUBLIC
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     ${CODE_ROOT_DIR}/common
-    ${CODE_ROOT_DIR}/tests/depends/runtime/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/depends/runtime/src
 )
 
 if (ENABLE_OPEN_SRC)
@@ -380,7 +380,7 @@ if (ENABLE_OPEN_SRC)
             graph
             ascir
             unified_dlog
-            runtime_stub
+            autofuse_runtime_stub
             error_manager
             atrace
             graph_base
@@ -436,7 +436,7 @@ if (ENABLE_OPEN_SRC)
         ascgen_common
         codegen
         optimize
-        runtime_stub
+        autofuse_runtime_stub
     )
 else ()
     target_link_libraries(autofuse PUBLIC
@@ -493,7 +493,7 @@ if (ENABLE_OPEN_SRC)
             json
             graph
             graph_base
-            runtime_stub
+            autofuse_runtime_stub
     )
 else ()
     target_link_libraries(pyautofuse PRIVATE

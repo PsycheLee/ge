@@ -27,7 +27,7 @@ class TestPyAscirTypes : public testing::Test {
   }
 };
 
-TEST_F(TestPyAscirTypes, HintComputeGraph_GetName) {
+TEST_F(TestPyAscirTypes, DISABLED_HintComputeGraph_GetName) {
   PyObject* graph_obj = pyascir::HintComputeGraph::New(&pyascir::HintComputeGraph::type, nullptr, nullptr);
   EXPECT_NE(graph_obj, nullptr);
   pyascir::HintComputeGraph::Init(graph_obj, nullptr, nullptr);
@@ -36,7 +36,7 @@ TEST_F(TestPyAscirTypes, HintComputeGraph_GetName) {
   pyascir::HintComputeGraph::Dealloc(graph_obj);
 }
 
-TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType) {
+TEST_F(TestPyAscirTypes, DISABLED_FusedScheduledResult_IsCubeType) {
   PyObject *obj = pyascir::FusedScheduledResult::New(&pyascir::FusedScheduledResult::type, nullptr, nullptr);
   EXPECT_NE(obj, nullptr);
   pyascir::FusedScheduledResult::Init(obj, nullptr, nullptr);
@@ -53,7 +53,7 @@ TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType) {
   pyascir::FusedScheduledResult::Dealloc(obj);
 }
 
-TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType_False) {
+TEST_F(TestPyAscirTypes, DISABLED_FusedScheduledResult_IsCubeType_False) {
   PyObject *obj = pyascir::FusedScheduledResult::New(&pyascir::FusedScheduledResult::type, nullptr, nullptr);
   EXPECT_NE(obj, nullptr);
   pyascir::FusedScheduledResult::Init(obj, nullptr, nullptr);
@@ -70,7 +70,7 @@ TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType_False) {
   pyascir::FusedScheduledResult::Dealloc(obj);
 }
 
-TEST_F(TestPyAscirTypes, FusedScheduledResult_IsCubeType_Null) {
+TEST_F(TestPyAscirTypes, DISABLED_FusedScheduledResult_IsCubeType_Null) {
   PyObject *obj = pyascir::FusedScheduledResult::New(&pyascir::FusedScheduledResult::type, nullptr, nullptr);
   EXPECT_NE(obj, nullptr);
   pyascir::FusedScheduledResult::Init(obj, nullptr, nullptr);

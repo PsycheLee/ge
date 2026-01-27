@@ -51,7 +51,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         metadef_headers
         easy_graph_b
         ge_graph_dsl_b
-        eager_graph_builder_lib
+        autofuse_eager_graph_builder_lib
         atrace
         graph_base
         graph
@@ -66,7 +66,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         GTest::gtest
         GTest::gtest_main
         asc_slog_stub
-        runtime_stub
+        autofuse_runtime_stub
         json
         -Wl,--no-as-needed
         aihac_ir

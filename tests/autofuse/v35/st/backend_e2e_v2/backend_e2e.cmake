@@ -50,7 +50,7 @@ function(do_backend_e2e_st_test)
                           json
                           GTest::gtest
                           GTest::gtest_main
-                          runtime_stub)
+                          autofuse_runtime_stub)
 
 
     list (JOIN ARG_KERNEL_SRC ":" KERNEL_SRC_LIST)

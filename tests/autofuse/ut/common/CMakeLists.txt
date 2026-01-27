@@ -36,7 +36,7 @@ target_link_libraries(test_common PRIVATE
     -lgcov
     -Wl,--no-as-needed
     asc_slog_stub
-    runtime_stub
+    autofuse_runtime_stub
     atrace
     ascgen_common
     json
