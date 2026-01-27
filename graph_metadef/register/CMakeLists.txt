@@ -258,6 +258,7 @@ target_link_libraries(op_tiling_o2 PRIVATE
 ##############################################################
 set(STUB_HEADER_LIST
     ${ASCEND_INSTALL_PATH}/include/register/op_impl_registry.h
+    ${ASCEND_INSTALL_PATH}/include/register/tilingdata_base.h
     ${GE_METADEF_INC_DIR}/register/register.h
     ${GE_METADEF_INC_DIR}/register/op_lib_register_impl.h
     ${GE_METADEF_INC_DIR}/register/optimization_option_registry.h
@@ -268,7 +269,6 @@ set(STUB_HEADER_LIST
     ${GE_METADEF_INC_DIR}/external/register/op_lib_register.h
     ${GE_METADEF_INC_DIR}/external/register/op_tiling_info.h
     ${GE_METADEF_INC_DIR}/external/register/op_tiling_registry.h
-    ${GE_METADEF_INC_DIR}/external/register/tilingdata_base.h
     ${GE_METADEF_INC_DIR}/external/register/register_base.h
     ${GE_METADEF_INC_DIR}/external/register/tuning_bank_key_registry.h
     ${GE_METADEF_INC_DIR}/external/register/tuning_tiling_registry.h

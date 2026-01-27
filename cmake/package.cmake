@@ -333,7 +333,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
     )
     install(FILES ${EXTERNAL_REGISTER_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/register
