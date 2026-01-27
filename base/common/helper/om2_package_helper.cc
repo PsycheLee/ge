@@ -110,8 +110,7 @@ Status Om2PackageHelper::SaveTbeKernels(std::shared_ptr<ZipArchiveWriter> &zip_w
     if ((kernel_bin != nullptr) && (added_kernels.count(kernel_name) == 0)) {
       GELOGD("[OM2] Save kernel for node [%s], kernel name is [%s]", node_name.c_str(), kernel_name.c_str());
       const auto entry_path = kernel_bin_dir + Om2Utils::GetKernelNameWithExtension(kernel_name);
-      GE_ASSERT_TRUE(zip_writer->WriteBytes(entry_path, kernel_bin->GetBinData(), kernel_bin->GetBinDataSize()));
-      added_kernels.emplace(kernel_name);
+      GE_ASSERT_TRUE(zip_writer->WriteBytes(entry_path, kernel_bin->GetBinData(), kernel_bin->GetBinDataSize(), false));
     }
   }
   GELOGI("[OM2] Successfully saved all TBE kernels");
@@ -195,6 +194,11 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
     }
   }
   model_meta_info.Set("outputs", output_json_array);
+  model_meta_info.Set("dynamic_output_shape", dynamic_output_shape_info_json);
+  model_meta_info.Set("dynamic_batch_info", batch_info);
+  model_meta_info.Set("user_designate_shape_order", user_designate_shape_order);
+  model_meta_info.Set("dynamic_type", dynami_type);
+  model_meta_info.Set("name", ge_model->GetName());
 
   const auto model_meta_info_str = model_meta_info.Dump();
   const auto model_meta_entry_path = FormatOm2Path(OM2_MODEL_META_PATH_FORMAT, std::to_string(model_index).c_str());
