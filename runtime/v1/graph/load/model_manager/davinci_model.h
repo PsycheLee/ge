@@ -815,6 +815,7 @@ class DavinciModel {
 
   Status MallocExMem();
   void *MallocDynamicMemory(const size_t size, const rtMemType_t mem_type = RT_MEMORY_HBM);
+  std::shared_ptr<MemoryBlockManager> GetAllocator();
   void FreeDynamicWorkspaceMemory();
 
   Status InitSpaceRegistry(const GeRootModelPtr &root_model);

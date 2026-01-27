@@ -195,7 +195,7 @@ class ModelArgsManager {
   const std::vector<ModelArgs> &GetModelArgs() const;
   const FixedAddrBulk &GetFixedAddrBulk() const;
   Status UpdateForExecute(uint32_t &up, const rtStream_t stm = nullptr, const uint32_t model_execute_stage = 1);  // todo 删掉默认值
-  void GenModelArgsAaddrAfterDistributed();
+  Status GenModelArgsAaddrAfterDistributed();
   Status ReportKernelLaunchOpProfilingData(const uint64_t begin_time) const;
   Status OnTaskDistributed(const size_t task_index, const TaskInfo *task_info);
   void SetAllocationHitCount(const uint64_t fm_hit_count, const uint64_t model_io_hit_count) {
@@ -362,7 +362,8 @@ class ModelArgsManager {
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_all;
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_low_32bit;
   std::vector<std::vector<ModelArgsRefreshInfo>> allocation_ids_to_model_args_refresh_infos_addr_high_32bit;
-
+  TaskNodeMap task_node_map_;
+  std::vector<PisToArgs> task_indexes_to_args_;
   std::vector<std::multiset<IowPaRemapInfo>> allocation_ids_to_iow_pa_remap_infos_;
   uint64_t pa_remap_match_support_num_{0UL};
   uint64_t pa_remap_match_nosupport_num_{0UL};

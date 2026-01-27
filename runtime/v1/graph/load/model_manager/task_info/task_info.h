@@ -463,6 +463,11 @@ class TaskInfo {
     (void)task_def;
     return -1;
   }
+
+  virtual Status RefreshAddrAfterDistribute(std::vector<TaskArgsRefreshInfo> &infos) {
+    (void)infos;
+    return SUCCESS;
+  }
   // todo fix ParseTaskRunParam const
   virtual Status ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                    TaskRunParam &task_run_param) {

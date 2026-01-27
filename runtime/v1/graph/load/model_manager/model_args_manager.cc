@@ -590,9 +590,8 @@ Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
   allocation_ids_to_iow_pa_remap_infos_.resize(davinci_model_->GetLogicalMemAllocation().size());
   const size_t task_size = static_cast<size_t>(model_task_def.task_size());
   std::vector<TaskRunParam> task_indexes_to_run_param(task_size);
-  TaskNodeMap task_node_map;
-  GE_ASSERT_SUCCESS(task_node_map.Init(davinci_model_->GetCompiledComputeGraph(), task_size));
-  GE_ASSERT_SUCCESS(ParseModelTaskDef(model_task_def, task_indexes_to_run_param, task_node_map));
+  GE_ASSERT_SUCCESS(task_node_map_.Init(davinci_model_->GetCompiledComputeGraph(), task_size));
+  GE_ASSERT_SUCCESS(ParseModelTaskDef(model_task_def, task_indexes_to_run_param, task_node_map_));
 
   // todo 逻辑地址与memory type的对应关系，看起来通过task_info返回有些重复了，因为不同的task
   //      info可能返回同一个逻辑地址，而一个逻辑地址是什么memory type是确定的，没必要在每个task info中都返回一
@@ -602,7 +601,7 @@ Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
 
   std::vector<TaskArgsRefreshTypeClassifier::TaskRefreshType> task_indexes_to_refresh_type;
   TaskArgsRefreshTypeClassifier::FixedAddrs fixed_addrs;
-  GE_ASSERT_SUCCESS(TaskArgsRefreshTypeClassifier(task_node_map, logical_addrs_to_memory_type,
+  GE_ASSERT_SUCCESS(TaskArgsRefreshTypeClassifier(task_node_map_, logical_addrs_to_memory_type,
                                                   davinci_model_->IsFeatureBaseRefreshable())
                         .ClassifyMultiTasks(task_indexes_to_run_param, task_indexes_to_refresh_type, fixed_addrs,
                                             davinci_model_->GetPhysicalMemoryRefreshable()));
@@ -611,11 +610,11 @@ Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
   GE_ASSERT_SUCCESS(ModelArgsLayoutPlanner(task_indexes_to_refresh_type, task_indexes_to_run_param, host_input_size_)
                         .Plan(planned_model_args_layout_result, AddrUseFor::kAddrUseForArgs));
   GE_ASSERT_SUCCESS(AllocModelArgs(planned_model_args_layout_result, model_args_, model_args_len_, op_refresh_placement_));
-  std::vector<PisToArgs> task_indexes_to_args;
-  GE_ASSERT_SUCCESS(ConstructUpdateData(task_node_map, planned_model_args_layout_result, task_indexes_to_run_param,
-                                        task_indexes_to_args));
 
-  GE_ASSERT_SUCCESS(AllocFixedAddrs(task_node_map, fixed_addrs));
+  GE_ASSERT_SUCCESS(ConstructUpdateData(task_node_map_, planned_model_args_layout_result, task_indexes_to_run_param,
+                                        task_indexes_to_args_));
+
+  GE_ASSERT_SUCCESS(AllocFixedAddrs(task_node_map_, fixed_addrs));
 
   std::vector<IowAddrs> task_indexes_to_init_param;
   GE_ASSERT_SUCCESS(ConstructTaskInitParams(task_indexes_to_refresh_type, logical_addrs_to_memory_type,
@@ -625,25 +624,25 @@ Status ModelArgsManager::InitTaskInfoV2(domi::ModelTaskDef &model_task_def) {
     const auto task_info = task_list_ptr_->at(i);
     // todo persistent workspaces not set yet
     GE_ASSERT_SUCCESS(task_info->Init(model_task_def.task(static_cast<int32_t>(i)), davinci_model_,
-                                      task_indexes_to_args.at(i), {}, task_indexes_to_init_param.at(i)),
+                                      task_indexes_to_args_.at(i), {}, task_indexes_to_init_param.at(i)),
                       "Failed to init task index %zu, related node %s", i,
-                      task_node_map.FindNodeByTaskIndex(i).node->GetName().c_str());
+                      task_node_map_.FindNodeByTaskIndex(i).node->GetName().c_str());
 
     std::vector<TaskArgsRefreshInfo> infos;
     GE_ASSERT_SUCCESS(task_info->GetTaskArgsRefreshInfos(infos),
                     "Failed to get task args refresh infos, task index %zu, related node %s", i,
-                    task_node_map.FindNodeByTaskIndex(i).node->GetName().c_str());
+                      task_node_map_.FindNodeByTaskIndex(i).node->GetName().c_str());
 
-    GE_ASSERT_SUCCESS(GenModelArgsRefreshInfosForTask(infos, task_indexes_to_args[i],
-                      task_node_map.FindNodeByTaskIndex(i).node));
+    GE_ASSERT_SUCCESS(GenModelArgsRefreshInfosForTask(infos, task_indexes_to_args_[i],
+                                                      task_node_map_.FindNodeByTaskIndex(i).node));
 
     std::vector<IowPaRemapInfo> pa_remap_infos;
     GE_ASSERT_SUCCESS(task_info->GetTaskIowPaRemapInfos(pa_remap_infos),
                      "Failed to get task iow pa remap infos, task index %zu, related node %s", i,
-                     task_node_map.FindNodeByTaskIndex(i).node->GetName().c_str());
+                      task_node_map_.FindNodeByTaskIndex(i).node->GetName().c_str());
 
     GE_ASSERT_SUCCESS(GenAllocationToIowPaRemapInfos(task_info,
-                      task_node_map.FindNodeByTaskIndex(i).node, pa_remap_infos));
+                                                     task_node_map_.FindNodeByTaskIndex(i).node, pa_remap_infos));
   }
 
   /*
@@ -738,7 +737,16 @@ void ModelArgsManager::UpdateHostArgs(uint64_t* active_mem_base_addr) {
   }
 }
 
-void ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
+Status ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
+
+  GE_ASSERT_NOTNULL(task_list_ptr_);
+  for (size_t i = 0; i < task_list_ptr_->size(); ++i) {
+    auto task_info = task_list_ptr_->at(i);
+    std::vector<TaskArgsRefreshInfo> infos;
+    GE_ASSERT_SUCCESS(task_info->RefreshAddrAfterDistribute(infos));
+    GE_ASSERT_SUCCESS(GenModelArgsRefreshInfosForTask(infos, task_indexes_to_args_[i],
+                                                      task_node_map_.FindNodeByTaskIndex(i).node));
+  }
   // 满足以下条件才用算子刷新
   // 1、地址刷新算子已加载
   // 2、只有一个placememt需要刷新且placememt有效(即只kernel launch一次算子)
@@ -756,7 +764,7 @@ void ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
       update_version_, stub_func_, model_args_.size(), static_cast<int32_t>(op_refresh_placement_));
   }
   GELOGI("model args manager update version %d", update_version_);
-  return;
+  return SUCCESS;
 }
 
 Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {

@@ -82,6 +82,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.cc
     graph/load/model_manager/task_info/fe/kernel_task_info.cc
     graph/load/model_manager/task_info/fe/super_kernel_task_info.cc
+    graph/load/model_manager/task_info/fe/custom_task_info.cc
     graph/load/model_manager/task_info/fe/update_pc_task_info.cc
     graph/load/model_manager/task_info/rts/nop_task_info.cc
     graph/load/model_manager/task_info/rts/label_goto_ex_task_info.cc

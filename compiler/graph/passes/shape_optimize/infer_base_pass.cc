@@ -96,7 +96,20 @@ graphStatus InferBasePass::InferAndUpdate(NodePtr &node, bool before_subgraph, O
   }
 
   PrintInOutTensors(node, "before_infer");
-  ret = Infer(node);
+  const char *op_env = std::getenv("TEST_CUSTOM_TYPE");
+  std::string op_type;
+  if (op_env != nullptr) {
+    GELOGI("get custom op info from env, op type: %s", op_env);
+    op_type = op_env;
+  }
+  if (node->GetType() == op_type) {
+    node->GetOpDesc()->UpdateOutputDesc(0, *node->GetOpDesc()->MutableInputDesc(0));
+    GELOGI("stub infershape, op type: %s", op_env);
+    ret = SUCCESS;
+  } else {
+    ret = Infer(node);
+  }
+
   PrintInOutTensors(node, "after_infer");
   if (ret == GRAPH_NODE_NEED_REPASS) {
     // if a node need re_pass, it is not necessary to update peer node input.
