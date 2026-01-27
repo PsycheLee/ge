@@ -45,8 +45,10 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(aicpu_INCLUDE_DIR
-    NAMES aicpu_engine_struct.h
-    PATH_SUFFIXES pkg_inc/aicpu
+    NAMES cpu_kernel_register.h
+    PATH_SUFFIXES
+        aicpu
+        aicpu_common/context/common
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH
 )
@@ -66,7 +68,7 @@ if(aicpu_FOUND)
 
     add_library(aicpu_headers INTERFACE IMPORTED)
     set_target_properties(aicpu_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR}/..;${aicpu_INCLUDE_DIR};${aicpu_INCLUDE_DIR}/aicpu_schedule;${aicpu_INCLUDE_DIR}/common;${aicpu_INCLUDE_DIR}/cpu_kernels;${aicpu_INCLUDE_DIR}/queue_schedule;${aicpu_INCLUDE_DIR}/tsd"
+        INTERFACE_INCLUDE_DIRECTORIES "${aicpu_INCLUDE_DIR}"
     )
 
     include(CMakePrintHelpers)
