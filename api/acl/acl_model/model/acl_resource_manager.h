@@ -64,7 +64,7 @@ struct BundleModelInfo {
   std::shared_ptr<gert::RtSession> rtSession;
   size_t varSize = 0U;
   std::string fromFilePath;
-  std::shared_ptr<uint8_t> bundleModelData;
+  std::shared_ptr<const uint8_t> bundleModelData;
   size_t bundleModelSize = 0U;
   std::vector<BundleSubModelInfo> subModelInfos;
   std::vector<uint32_t> loadedSubModelId; // aclmdlBundleGetModelId use this when aclmdlBundleLoadFromxx is called
