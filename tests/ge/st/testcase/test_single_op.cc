@@ -1408,7 +1408,10 @@ TEST_F(SingleOpTest, TestOpManyAttrs) {
 TEST_F(SingleOpTest, TestOpUnregstAttrs) {
   EXPECT_NE(CompileSingleOpByAtc("st_run_data/json/single_op/op_unregst_oppath_attrs.json"), SUCCESS);
 }
-
+TEST_F(SingleOpTest, TestLongNameSingleOp) {
+  EXPECT_EQ(CompileSingleOpByAtc("st_run_data/json/single_op/long_name.json"), SUCCESS);
+}
+/
 /**
  * 用例描述：so进om后，解除执行时原型依赖，单算子模式在线流程 + 加载符合预期
  *
