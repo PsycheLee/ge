@@ -17,6 +17,8 @@ set(UT_FILES
     "testcase/compatibility/enum_check.cpp"
     "testcase/compatibility/const_check.cpp"
     "testcase/compatibility/struct_check.cpp"
+    "testcase/acl_common_unittest.cpp"
+    "testcase/acl_utils_unittest.cpp"
     "testcase/acl_model_unittest.cpp"
     "testcase/acl_opCompile_unittest.cpp"
     "testcase/acl_opAttr_unittest.cpp"
@@ -37,7 +39,7 @@ set(MODEL_SRC_FILES
     "${BASE_DIR}/api/acl/acl_model/model/model_config.cpp"
     "${BASE_DIR}/api/acl/acl_model/model/acl_resource_manager.cpp"
     "${BASE_DIR}/api/acl/acl_model/model/init_callback_register.cpp"
-    "${BASE_DIR}/api/acl/acl_model/types/acl_model_tensor_desc_internal.cpp"
+    "${BASE_DIR}/api/acl/acl_model/types/tensor_desc_internal.cpp"
     "${BASE_DIR}/api/acl/common/json_parser.cpp"
     "${BASE_DIR}/api/acl/common/log_inner.cpp"
     "${BASE_DIR}/api/acl/utils/string_utils.cpp"
@@ -101,9 +103,6 @@ add_library(ut_acl_model_src SHARED
     ${MODEL_SRC_FILES}
 )
 
-message("sgbdebug ASCEND_INSTALL_PATH = ${ASCEND_INSTALL_PATH}")
-message("sgbdebug METADEF_DIR = ${METADEF_DIR}")
-
 target_include_directories(ut_acl_model_src PRIVATE
     ${BASE_DIR}/inc
     ${BASE_DIR}/inc/framework
@@ -160,6 +159,8 @@ target_include_directories(ut_acl_cblas_src PRIVATE
     ${BASE_DIR}/inc/external/acl
     ${BASE_DIR}/api/acl
     ${BASE_DIR}/api/acl/acl_cblas
+    ${BASE_DIR}/api/acl/acl_op_executor
+    ${BASE_DIR}/api/acl/acl_model
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include/acl
@@ -257,9 +258,12 @@ target_include_directories(ut_acl_op_compiler_src PRIVATE
     ${BASE_DIR}/inc/external
     ${BASE_DIR}/inc/framework
     ${BASE_DIR}/api/acl
+    ${BASE_DIR}/api/acl/acl_model
     ${BASE_DIR}/api/acl/acl_op_compiler
+    ${BASE_DIR}/api/acl/acl_op_executor
     ${BASE_DIR}/api/acl/common
     ${BASE_DIR}/api/acl/acl_op_executor/single_op
+    ${BASE_DIR}/api/acl/acl_op_executor/single_op/compile
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include
@@ -311,6 +315,7 @@ target_include_directories(acl_utest PRIVATE
     ${BASE_DIR}/api/acl/acl_op_compiler
     ${BASE_DIR}/api/acl/acl_op_executor
     ${BASE_DIR}/api/acl/acl_op_executor/single_op
+    ${BASE_DIR}/api/acl/acl_op_executor/single_op/compile
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include

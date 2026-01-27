@@ -36,8 +36,8 @@
 #include "graph/ge_local_context.h"
 #include "graph/ge_context.h"
 #include "graph/def_types.h"
-#include "types/acl_model_tensor_desc_internal.h"
-#include "types/acl_model_data_buffer_internal.h"
+#include "types/tensor_desc_internal.h"
+#include "types/data_buffer_internal.h"
 #include "acl_model_impl.h"
 
 namespace {
