@@ -1183,7 +1183,6 @@ rtError_t rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag) {
   if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
     return -1;
   }
-
   return ge::RuntimeStub::GetInstance()->rtModelBindStream(model, stream, flag);
 }
 

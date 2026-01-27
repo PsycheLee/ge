@@ -14,10 +14,12 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <mutex>
+#include <set>
 #include "attribute_group/attr_group_base.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "common/checker.h"
+#include "graph/detail/attributes_holder.h"
 
 namespace ge {
 namespace proto {

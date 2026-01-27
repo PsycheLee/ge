@@ -23,6 +23,7 @@
 #include "array_ops.h"
 #include "runtime/mem.h"
 #include "faker/fake_value.h"
+#include "common/tbe_handle_store/kernel_store.h"
 
 namespace ge {
 REG_OP(ConditionCalc)
@@ -6840,6 +6841,12 @@ ge::ComputeGraphPtr ShareGraph::BuildWithKnownSubgraph(bool no_netoutput, bool e
   conv2d->SetOpKernelLibName("AIcoreEngine");
   conv2d->SetInputOffset({0});
   conv2d->SetOutputOffset({16});
+  std::vector<char> kernel_bin(64, '\0');
+  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(conv2d->GetName(), std::move(kernel_bin));
+  conv2d->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle);
+  AttrUtils::SetStr(conv2d, conv2d->GetName() + "_kernelname", conv2d->GetName());
+  AttrUtils::SetStr(conv2d, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(conv2d, ATTR_NAME_KERNEL_BIN_ID, "te_conv2d_123");
 
   auto relu = OP_CFG("Relu").TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(1).OutCnt(1).Build("relu");
   relu->SetInputOffset({16});
@@ -6848,6 +6855,11 @@ ge::ComputeGraphPtr ShareGraph::BuildWithKnownSubgraph(bool no_netoutput, bool e
 
   relu->SetOpEngineName("AIcoreEngine");
   relu->SetOpKernelLibName("AIcoreEngine");
+  TBEKernelPtr relu_kernel_handle = MakeShared<OpKernelBin>(relu->GetName(), std::move(kernel_bin));
+  relu->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, relu_kernel_handle);
+  AttrUtils::SetStr(relu, relu->GetName() + "_kernelname", relu->GetName());
+  AttrUtils::SetStr(relu, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(relu, ATTR_NAME_KERNEL_BIN_ID, "te_relu_123");
 
   auto netoutput_sub = OP_CFG("NetOutput")
                            .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
@@ -8484,6 +8496,22 @@ ComputeGraphPtr ShareGraph::BuildDynamicAndStaticGraph() {
   net_output->GetOpDesc()->SetSrcName({"mul"});
   net_output->GetOpDesc()->SetSrcIndex({0});
 
+  auto add_node = compute_graph1->FindNode("add");
+  auto op_desc = add_node->GetOpDesc();
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "_add_fake_id");
+  // cust aicpu kernel
+  const char kernel_bin[] = "test";
+  vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
+  ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>(op_desc->GetName(), std::move(buffer));
+  op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, kernel_bin_ptr);
+  // tbe kernel
+  const char dummy_kernel_bin[] = "test";
+  vector<char> buffer2(dummy_kernel_bin, dummy_kernel_bin + strlen(dummy_kernel_bin));
+  ge::OpKernelBinPtr dummy_kernel_bin_ptr = std::make_shared<ge::OpKernelBin>(op_desc->GetName(), std::move(buffer2));
+  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, dummy_kernel_bin_ptr);
+  AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName());
+
   auto sub_graph2 = ToGeGraph(sub_2);
   auto compute_graph2 = ge::GraphUtilsEx::GetComputeGraph(sub_graph2);
   compute_graph2->SetGraphUnknownFlag(true);
@@ -8723,6 +8751,11 @@ ge::ComputeGraphPtr ShareGraph::IFASingleGraph() {
 
   // set concatv2 shape and IR info
   auto ifa_op = ifa_node->GetOpDesc();
+  AttrUtils::SetStr(ifa_op, ATTR_NAME_KERNEL_BIN_ID, "_ifa_fake_id");
+  const char kernel_bin[] = "kernel_bin";
+  vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
+  ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>(ifa_op->GetName(), std::move(buffer));
+  ifa_op->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
   ifa_op->MutableInputDesc(0)->SetShape(ge::GeShape({1, 1, 3, 2}));
   for (size_t i = 0UL; i < 7; i++) {
     ge::TensorUtils::SetSize(*(ifa_op->MutableInputDesc(i)), 24);
@@ -8991,6 +9024,12 @@ ge::ComputeGraphPtr ShareGraph::BatchSingleGraph() {
 
   // set concatv2 shape and IR info
   auto batch_op = batch_node->GetOpDesc();
+
+  AttrUtils::SetStr(batch_op, ATTR_NAME_KERNEL_BIN_ID, "_batch_fake_id");
+  const char kernel_bin[] = "kernel_bin";
+  vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
+  ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>("test", std::move(buffer));
+  batch_op->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
 
   for (size_t i = 0UL; i < 4; i++) {
     ge::TensorUtils::SetSize(*(batch_op->MutableOutputDesc(i)), 24);
@@ -10927,7 +10966,8 @@ Graph ShareGraph::BuildSwitchMergeGraph() {
     CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(switch_1));
     CHAIN(NODE(const_1)->EDGE(0, 1)->NODE(add_1));
   };
-  return ToGeGraph(g1);
+  auto graph = ToGeGraph(g1);
+  return graph;
 }
 
 ///      Data    Data
@@ -10942,7 +10982,7 @@ Graph ShareGraph::BuildSwitchMergeGraph() {
 ///
 Graph ShareGraph::BuildSwitchMergeGraphWithTwoOutputs() {
   std::vector<int64_t> shape{1, 2, 3, 4};
-  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, shape).InCnt(1).OutCnt(1).Build("data_1");
+  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(1).OutCnt(1).Build("data_1");
 
   auto data_2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, {1}).InCnt(1).OutCnt(1).Build("data_2");
 
@@ -10964,7 +11004,8 @@ Graph ShareGraph::BuildSwitchMergeGraphWithTwoOutputs() {
     CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(switch_1));
     CHAIN(NODE(const_1)->EDGE(0, 1)->NODE(add_1));
   };
-  return ToGeGraph(g1);
+  auto graph = ToGeGraph(g1);
+  return graph;
 }
 
 /*
@@ -11069,7 +11110,8 @@ ge::Graph ShareGraph::BuildSwitchMergeGraphWithNeg() {
          ->NODE(merge_1));
   };
 
-  return ge::ToGeGraph(g0);
+  auto graph = ge::ToGeGraph(g0);
+  return graph;
 }
 
 ///      Data    Data
@@ -11111,7 +11153,8 @@ Graph ShareGraph::BuildSwitchMergeGraphWithMultiAddNodes() {
     CHAIN(NODE(const_1)->EDGE(0, 1)->NODE(add_1));
     CHAIN(NODE(const_1)->EDGE(0, 1)->NODE(add_2));
   };
-  return ToGeGraph(g1);
+  auto graph = ToGeGraph(g1);
+  return graph;
 }
 
 ComputeGraphPtr ShareGraph::BuildDsaRandomNormalKnownGraph() {
@@ -11903,8 +11946,8 @@ ge::Graph ShareGraph::BuildIoReuseMemGraph() {
     CHAIN(NODE(add_2)->EDGE(0, 1)->NODE(add_4));
     ADD_OUTPUT(mul_1, 0);
   };
-
-  return ToGeGraph(g1);
+  auto graph = ToGeGraph(g1);
+  return graph;
 }
 
 /*
@@ -12507,6 +12550,11 @@ ComputeGraphPtr ShareGraph::MultiStreamGraphDynamicAndStaticGraph(int64_t &strea
   auto net_output = compute_graph1->FindNode("sub_1_netoutput");
   net_output->GetOpDesc()->SetSrcName({"add"});
   net_output->GetOpDesc()->SetSrcIndex({0});
+  const char kernel_bin[] = "kernel_bin";
+  auto add_node = compute_graph1->FindNode("add");
+  vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
+  ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>("test", std::move(buffer));
+  add_node->GetOpDesc()->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, kernel_bin_ptr);
 
   auto relu_node = root_graph->FindNode("relu");
   AddCompileResult(relu_node, false);
