@@ -14,6 +14,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 #include "framework/common/ge_inner_error_codes.h"
@@ -65,7 +66,7 @@ class GeSessionManager {
   Status SetRtContext(SessionId session_id, rtContext_t rt_context) const;
 
   std::map<SessionId, InnerGeSessionPtr> session_manager_map_;
-  std::mutex mutex_;
+  std::shared_mutex mutex_;
   bool init_flag_ = false;
 };
 }  // namespace ge
