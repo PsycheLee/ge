@@ -42,6 +42,7 @@ else()
     ExternalProject_Add(symengine_build
             SOURCE_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/symengine
             ${SYMENGINE_EXTRA_ARGS}
+            TLS_VERIFY OFF
             CONFIGURE_COMMAND ${CMAKE_COMMAND}
                 -DINTEGER_CLASS:STRING=boostmp
                 -DBUILD_SHARED_LIBS:BOOL=OFF
@@ -60,7 +61,8 @@ else()
             BUILD_COMMAND $(MAKE)
             INSTALL_COMMAND $(MAKE) install
             EXCLUDE_FROM_ALL TRUE
-            TLS_VERIFY OFF
             )
-    add_dependencies(symengine_build boost_build)
+    if(NOT BOOST_FOUND)
+        add_dependencies(symengine_build boost_build)
+    endif()
 endif()

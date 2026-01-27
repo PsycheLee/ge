@@ -1,4 +1,4 @@
-# ----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
@@ -6,7 +6,7 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
 
 #### CPACK to package run #####
 message(STATUS "System processor: ${CMAKE_SYSTEM_PROCESSOR}")
@@ -100,11 +100,9 @@ endif ()
 if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
     message(STATUS "************Install ge-compiler packages***************")
     install(TARGETS parser_common aicore_utils fusion_pass op_compile_adapter aicpu_engine_common fmk_parser ge_compiler fmk_onnx_parser opskernel ge_runner
-                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner
-                    eager_style_graph_builder_base eager_style_graph_builder_base_static ge_runner_v2
-                    aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight 
-                    hcom_gradient_split_tune hcom_graph_adaptor
-                    acl_op_compiler
+                    slice aicpu_const_folding llm_engine jit_exe _caffe_parser flow_graph aihac_autofusion dflow_runner eager_style_graph_builder_base
+                    eager_style_graph_builder_base_static ge_runner_v2 aihac_codegen aihac_ir aihac_ir_register aihac_symbolizer compress compressweight
+                    hcom_gradient_split_tune hcom_graph_adaptor acl_op_compiler
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
     )
@@ -140,13 +138,9 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_ir_build.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_utils.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
-        DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
@@ -220,10 +214,10 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/compiler/engines/cpu_engine/common/config/aicpu_ops_parallel_rule.json
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/config/
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/nn_engine/optimizer/fe_config/fe.ini
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/nneng/optimizer/fe_config/fe.ini
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/fe_config
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/compiler/engines/ffts_engine/common/ffts_config/ffts.ini
+    install(FILES ${CMAKE_SOURCE_DIR}/compiler/graphcompiler/engines/fftseng/common/ffts_config/ffts.ini
             DESTINATION ${BUILD_COMPONENT}/lib64/plugin/opskernel/ffts_config
     )
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/api/python/wheel2/dist/llm_datadist_v1-0.0.1-py3-none-any.whl
@@ -274,18 +268,13 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
             LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
             ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910B/UpdateModelParam_ascend910B.o
-                  ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/ascend910_93/UpdateModelParam_ascend910_93.o
+    install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/dav_2201/UpdateModelParam_dav_2201.o
             DESTINATION ${BUILD_COMPONENT}/lib64
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_types.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_api_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_external_weight_desc.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
-    )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_error_codes.h
-        DESTINATION ${BUILD_COMPONENT}/include/acl/error_codes
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_mdl.h
                   ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_base_mdl.h
@@ -294,6 +283,9 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/ops/acl_cblas.h
         DESTINATION ${BUILD_COMPONENT}/include/acl/ops
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/exe_graph/runtime/eager_op_execution_context.h
+            DESTINATION ${BUILD_COMPONENT}/include/exe_graph/runtime
     )
     set(EXTERNAL_GRAPH_FILES
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/graph.h
@@ -309,7 +301,8 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/custom_op.h
     )
     install(FILES ${EXTERNAL_GRAPH_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/graph
@@ -333,7 +326,6 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_registry.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/op_def_factory.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/register/tilingdata_base.h
     )
     install(FILES ${EXTERNAL_REGISTER_FILES}
         DESTINATION ${BUILD_COMPONENT}/include/register

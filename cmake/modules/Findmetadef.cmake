@@ -41,12 +41,10 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 # Compute the installation prefix relative to this file.
-set(metadef_COMPILER_PREFIX ${ASCEND_INSTALL_PATH})
-set(metadef_RUNTIME_PREFIX ${ASCEND_INSTALL_PATH})
+set(metadef_INSTALL_PREFIX ${ASCEND_INSTALL_PATH})
 
 include(CMakePrintHelpers)
-cmake_print_variables(metadef_COMPILER_PREFIX)
-cmake_print_variables(metadef_RUNTIME_PREFIX)
+cmake_print_variables(metadef_INSTALL_PREFIX)
 
 add_library(error_manager SHARED IMPORTED)
 
@@ -62,39 +60,38 @@ if(CMAKE_VERSION VERSION_LESS 3.0.0)
   message(FATAL_ERROR "This file relies on consumers using CMake 3.0.0 or greater.")
 endif()
 
-
 set_property(TARGET error_manager APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(error_manager PROPERTIES
   IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog"
-  IMPORTED_LOCATION_DEBUG "${metadef_RUNTIME_PREFIX}/lib64/liberror_manager.so"
+  IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/liberror_manager.so"
   IMPORTED_SONAME_DEBUG "liberror_manager.so"
 )
 
 set_property(TARGET metadef APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(metadef PROPERTIES
         IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "error_manager;c_sec;alog;"
-        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libmetadef.so"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libmetadef.so"
         IMPORTED_SONAME_DEBUG "libmetadef.so"
         )
 
 set_property(TARGET exe_graph APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(exe_graph PROPERTIES
         IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "error_manager;c_sec;alog;"
-        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libexe_graph.so"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libexe_graph.so"
         IMPORTED_SONAME_DEBUG "libexe_graph.so"
         )
 
 set_property(TARGET opp_registry APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(opp_registry PROPERTIES
         IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "metadef;c_sec;alog;platform"
-        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libopp_registry.so"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/libopp_registry.so"
         IMPORTED_SONAME_DEBUG "libopp_registry.so"
         )
 
 set_property(TARGET rt2_registry_static APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(rt2_registry_static PROPERTIES
         IMPORTED_LINK_INTERFACE_LANGUAGES_DEBUG "CXX"
-        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/librt2_registry.a"
+        IMPORTED_LOCATION_DEBUG "${metadef_INSTALL_PREFIX}/lib64/librt2_registry.a"
         )
 # Cleanup temporary variables.
-set(metadef_COMPILER_PREFIX)
+set(metadef_INSTALL_PREFIX)
