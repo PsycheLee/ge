@@ -109,16 +109,8 @@ target_include_directories(ffts_st PRIVATE
         ${GTEST_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/ffts_st)
 
-# get sys_version
-execute_process(COMMAND grep -Po "^\\d+\\.\\d+" ${TOP_DIR}/build/product/onetrack/sys_version/sys_version.conf
-    OUTPUT_VARIABLE SYS_VERSION
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-message(STATUS "SYS_VERSION=${SYS_VERSION}")
-
 target_compile_definitions(ffts_st PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>
-        OPP_PKG_VERSION=\"${SYS_VERSION}\"
         )
 
 target_compile_options(ffts_st PRIVATE
