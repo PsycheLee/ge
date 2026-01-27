@@ -94,4 +94,3 @@ if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
 else ()
         message(STATUS "Detected architecture: ${CMAKE_SYSTEM_PROCESSOR}, mock-cpp is only supported on x86_64, no ut_built_in_flow_func test on this architecture")
 endif ()
-

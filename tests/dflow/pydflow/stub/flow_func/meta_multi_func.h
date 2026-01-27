@@ -48,7 +48,7 @@ using MULTI_FUNC_CREATOR_FUNC = std::function<int32_t(std::shared_ptr<MetaMultiF
  * @return if register success, true:success.
  */
 FLOW_FUNC_VISIBILITY bool RegisterMultiFunc(const char *flow_func_name,
-                                            const MULTI_FUNC_CREATOR_FUNC &funcCreator) noexcept;
+                                            const MULTI_FUNC_CREATOR_FUNC &func_creator) noexcept;
 
 template <typename T>
 class FlowFuncRegistrar {
