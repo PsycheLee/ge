@@ -13,8 +13,10 @@
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
 namespace ge {
 class EndGraphTaskCodeGenerator : public TaskCodeGenerator {
-  Status GenTaskDistributionCode(Om2CodePrinter &code_printer, const OpDescPtr &op_desc,
-                                 std::unordered_map<int64_t, std::string> &offset_to_varname) override;
+  Status GenTaskDistributionCode(Om2CodePrinter &code_printer, const OpDescPtr &op_desc, const domi::TaskDef &task_def,
+                                 std::unordered_map<int64_t, std::string> &data_offset_to_varname,
+                                 std::unordered_map<int64_t, std::string> &weight_offset_to_varname,
+                                 std::unordered_map<std::string, uint32_t> &func_handle_indices) override;
   Status GenDistributionImplCode(Om2CodePrinter &code_printer) override;
 };
 }  // namespace ge

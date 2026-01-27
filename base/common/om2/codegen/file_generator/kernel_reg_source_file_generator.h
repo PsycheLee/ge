@@ -1,4 +1,4 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+/* Copyright (c) 2026 Huawei Technologies Co., Ltd.
 * This file is a part of the CANN Open Software.
 * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,20 +7,25 @@
 * See LICENSE in the root of the software repository for the full text of the License.
 * ===================================================================================================================*/
 
-#include "task_code_generator_factory.h"
+#ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_KERNEL_REG_SOURCE_FILE_GENERATOR_H_
+#define AIR_CXX_BASE_COMMON_OM2_CODEGEN_KERNEL_REG_SOURCE_FILE_GENERATOR_H_
+
+#include "file_generator.h"
+
+
 namespace ge {
-namespace {
-std::shared_ptr<TaskCodeGeneratorFactory> g_user_defined_ins = nullptr;
+class KernelRegSourceFileGenerator : public FileGenerator {
+ protected:
+  void AddLine(const std::string &content) override;
+  void GenHeader() override;
+  Status GenBody() override;
+  Status GenTaskCode() override;
+ private:
+  void GenConsts();
+  void GenCommonFuncs();
+  void GenKernelRegFuncsImpl();
+  void GenRegisterKernelsImpl();
+};
 }
-TaskCodeGeneratorFactory &TaskCodeGeneratorFactory::Instance() {
- if (g_user_defined_ins != nullptr) {
-   return *g_user_defined_ins;
- } else {
-   static TaskCodeGeneratorFactory instance;
-   return instance;
- }
-}
-void TaskCodeGeneratorFactory::Replace(std::shared_ptr<TaskCodeGeneratorFactory> ins) {
- g_user_defined_ins = std::move(ins);
-}
-}  // namespace ge
+
+#endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_KERNEL_REG_SOURCE_FILE_GENERATOR_H_

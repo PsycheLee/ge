@@ -21,28 +21,25 @@ class TaskCodeGenerator {
   TaskCodeGenerator() {}
 
   virtual Status GenBinRegisterCode(Om2CodePrinter &code_printer, const OpDescPtr &op_desc, const domi::TaskDef &task_def,
-                                    std::unordered_map<std::string, std::string> &func_handle_var_names) {
+                                    std::unordered_map<std::string, uint32_t> &func_handle_indices) {
     (void)code_printer;
     (void)op_desc;
     (void)task_def;
-    (void)func_handle_var_names;
-    return SUCCESS;
-  }
-
-  virtual Status GenArgsPreparationCode(Om2CodePrinter &code_printer, const OpDescPtr &op_desc, const domi::TaskDef &task_def,
-                                        std::unordered_map<std::string, std::string> &func_handle_var_names) {
-    (void)code_printer;
-    (void)op_desc;
-    (void)task_def;
-    (void)func_handle_var_names;
+    (void)func_handle_indices;
     return SUCCESS;
   }
 
   virtual Status GenTaskDistributionCode(Om2CodePrinter &code_printer, const OpDescPtr &op_desc,
-                                         std::unordered_map<int64_t, std::string> &offset_to_varname) {
+                                         const domi::TaskDef &task_def,
+                                         std::unordered_map<int64_t, std::string> &data_offset_to_varname,
+                                         std::unordered_map<int64_t, std::string> &weight_offset_to_varname,
+                                         std::unordered_map<std::string, uint32_t> &func_handle_indices) {
     (void)code_printer;
     (void)op_desc;
-    (void)offset_to_varname;
+    (void)task_def;
+    (void)data_offset_to_varname;
+    (void)weight_offset_to_varname;
+    (void)func_handle_indices;
     return SUCCESS;
   }
 

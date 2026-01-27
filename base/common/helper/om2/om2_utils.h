@@ -9,6 +9,10 @@
 
 #ifndef BASE_COMMON_HELPER_OM2_OM2_UTILS
 #define BASE_COMMON_HELPER_OM2_OM2_UTILS
+
+#include "common/model/ge_model.h"
+#include "common/helper/om2/json_file.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/op_desc.h"
 
@@ -21,7 +25,9 @@ class Om2Utils {
   static Status RmOm2WorkspaceDir(const std::string &ws_dir);
   static std::string GetKernelNameWithExtension(const std::string &kernel_name);
   static std::string GetOpName(const OpDescPtr &op_desc);
-  static Status CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
+  static Status GetMagic(const OpDescPtr &op_desc, std::string &magic);
+  static bool IsSupportedTask(ModelTaskType model_task_type);
+  static Status CompileGeneratedCppToSo(const std::vector<std::string> &cpp_file_paths, const std::string &so_output_path,
                           bool is_release = true);
 };
 } // namespace ge

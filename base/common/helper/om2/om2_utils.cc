@@ -13,6 +13,12 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/utils/file_utils.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/ge_context.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+
+
 namespace ge {
 namespace {
 const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");  // 允许字母、数字、_ / . -, 但禁止..
@@ -35,11 +41,18 @@ Status GetWorkspaceBaseDir(std::string &base_dir) {
   return ge::GRAPH_SUCCESS;
 }
 
-bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_path,
+bool CheckPathInCmdIsValid(const std::string &so_path, const std::vector<std::string> &file_paths,
                            const std::string &ascend_include_path, const std::string &pkg_inc_path) {
-  return std::regex_match(so_path, kSafePathRegex) && std::regex_match(file_path, kSafePathRegex) &&
-         std::regex_match(ascend_include_path, kSafePathRegex) && std::regex_match(pkg_inc_path, kSafePathRegex);
+  for (auto &path : file_paths) {
+    if (!std::regex_match(path, kSafePathRegex)) {
+      return false;
+    }
+  }
+  return std::regex_match(so_path, kSafePathRegex) && std::regex_match(ascend_include_path, kSafePathRegex) &&
+         std::regex_match(pkg_inc_path, kSafePathRegex);
 }
+
+
 }
 Status Om2Utils::GetAscendHomePath(std::string &home_path) {
   const char_t *path_env = nullptr;
@@ -91,14 +104,55 @@ std::string Om2Utils::GetOpName(const OpDescPtr &op_desc) {
   return std::regex_replace(origin_op_name, kOpNameInvalidRegex, "_");
 }
 
-Status Om2Utils::CompileGeneratedCppToSo(const std::string &cpp_file_path, const std::string &so_output_path,
+ge::Status Om2Utils::GetMagic(const OpDescPtr &op_desc, std::string &magic) {
+  std::string json_string;
+  GE_IF_BOOL_EXEC(AttrUtils::GetStr(op_desc, TVM_ATTR_NAME_MAGIC, json_string),
+                  GELOGI("Get json_string of tvm_magic from op_desc."));
+  static const std::unordered_map<std::string, std::string> rt_to_acl_magic = {
+      {"RT_DEV_BINARY_MAGIC_ELF",  "ACL_RT_BINARY_MAGIC_ELF_AICORE"},
+      {"RT_DEV_BINARY_MAGIC_ELF_AIVEC", "ACL_RT_BINARY_MAGIC_ELF_VECTOR_CORE"},
+      {"RT_DEV_BINARY_MAGIC_ELF_AICUBE", "ACL_RT_BINARY_MAGIC_ELF_CUBE_CORE"},
+  };
+  if (json_string == "RT_DEV_BINARY_MAGIC_ELF_AICPU" || json_string == "RT_DEV_BINARY_MAGIC_ELF" ||
+      json_string == "RT_DEV_BINARY_MAGIC_ELF_AIVEC" || json_string == "RT_DEV_BINARY_MAGIC_ELF_AICUBE") {
+    magic =
+        (rt_to_acl_magic.find(json_string) == rt_to_acl_magic.end()) ? json_string : rt_to_acl_magic.at(json_string);
+  } else {
+    GELOGE(PARAM_INVALID, "[Check][JsonStr]Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
+           op_desc->GetName().c_str(), op_desc->GetType().c_str(), json_string.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
+                         op_desc->GetName().c_str(), op_desc->GetType().c_str(), json_string.c_str());
+    return PARAM_INVALID;
+  }
+
+  return SUCCESS;
+}
+
+bool Om2Utils::IsSupportedTask(ModelTaskType model_task_type) {
+  return model_task_type == ModelTaskType::MODEL_TASK_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_END_GRAPH;
+}
+
+Status Om2Utils::CompileGeneratedCppToSo(const std::vector<std::string> &cpp_file_paths,
+                                         const std::string &so_output_path,
                                          bool is_release) {
-  GE_ASSERT_TRUE(mmAccess2(cpp_file_path.c_str(), M_F_OK) == EN_OK);
+  GE_ASSERT_TRUE(!cpp_file_paths.empty(), "No cpp files provided");
+  for (const auto &cpp_file_path : cpp_file_paths) {
+    GE_ASSERT_TRUE(mmAccess2(cpp_file_path.c_str(), M_F_OK) == EN_OK,
+                   "Cpp file not exist: %s", cpp_file_path.c_str());
+  }
   std::string ascend_install_path;
   GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
+
   std::string inc_path = ascend_install_path + "include";
   std::string pkg_inc_path = ascend_install_path + "pkg_inc";
-  std::string lib_path = is_release ? (ascend_install_path + "lib64") : (ascend_install_path + "lib64/stub");
+  std::string lib_path = is_release
+                             ? (ascend_install_path + "lib64")
+                             : (ascend_install_path + "lib64/stub");
   std::string command =
       "g++ -std=c++17 -O2 -fPIC -shared "
       "-I " + inc_path +
@@ -108,11 +162,17 @@ Status Om2Utils::CompileGeneratedCppToSo(const std::string &cpp_file_path, const
       " -I " + pkg_inc_path + "/profiling" +
       " -L " + lib_path +
       " -Wl,--no-as-needed -lascendcl -lruntime -Wl,--as-needed"
-      " -x c++ " +
-      cpp_file_path + " -o " + so_output_path;
-  GELOGE(0, "Compile generated cpp to so, command: %s", command.c_str());
-  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_path, inc_path, pkg_inc_path), "CheckPathInCmdIsValid failed");
-  GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s", so_output_path.c_str());
+      " -x c++ ";
+  for (const auto &cpp_file_path : cpp_file_paths) {
+    command += cpp_file_path + " ";
+  }
+  command += "-o " + so_output_path;
+  GELOGI("Compile generated cpp to so, command: %s", command.c_str());
+  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_paths, inc_path, pkg_inc_path),
+                 "CheckPathInCmdIsValid failed");
+  GE_ASSERT_TRUE(system(command.c_str()) == 0,
+                 "Failed to compile so: %s", so_output_path.c_str());
   return GRAPH_SUCCESS;
 }
+
 } // namespace ge

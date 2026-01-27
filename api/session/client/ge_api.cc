@@ -254,6 +254,20 @@ Status GeOm2Utils::MemcpyTensorData(void *tensor_ptr, void *dev_io_ptr) {
   return SUCCESS;
 }
 
+Status GeOm2Utils::MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm,
+                                         bool is_copied_to_tensor_data) {
+  auto data_buffer = reinterpret_cast<DataBuffer *>(tensor_data);
+  GE_ASSERT_NOTNULL(data_buffer->data);
+  if (is_copied_to_tensor_data) {
+    GE_CHK_RT_RET(
+        rtMemcpyAsync(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
+  } else {
+    GE_CHK_RT_RET(
+        rtMemcpyAsync(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
+  }
+  return SUCCESS;
+}
+
 // Initialize session，which calls innerSession
 Session::Session(const std::map<std::string, std::string> &options) {
   ConstructSession(options, sessionId_);
