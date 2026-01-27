@@ -1,21 +1,17 @@
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-# Force re-find to avoid stale cache
-set(msprof_FOUND FALSE)
-
-# Directly set the correct paths to avoid CMake's automatic search
-set(_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc")
-set(msprof_INCLUDE_DIR "${_INCLUDE_DIR}")
-set(_ROOT_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux")
-set(msprof_EXPERIMENT_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include/experiment")
+if (msprof_FOUND)
+    message(STATUS "Package msprof has been found.")
+    return()
+endif()
 
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
@@ -35,6 +31,7 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
     unset(_cmake_targets_not_defined)
     unset(_cmake_expected_targets)
     unset(CMAKE_IMPORT_FILE_VERSION)
+    cmake_policy(POP)
     return()
 endif()
 
@@ -48,15 +45,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_INCLUDE_DIR
-    NAMES profiling/aprof_pub.h
-    PATHS
-        /home/xingzhixiong/Ascend/latest/x86_64-linux/pkg_inc
-        /home/xingzhixiong/Ascend/20260120_newest/cann/x86_64-linux/pkg_inc
-        /home/xingzhixiong/Ascend/20260120_newest/cann-8.5.0/x86_64-linux/pkg_inc
-    NO_DEFAULT_PATH
-    NO_CMAKE_ENVIRONMENT_PATH
-    NO_CMAKE_PATH
-    NO_CMAKE_INSTALL_PREFIX
+    NAMES prof/aprof_pub.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -83,14 +72,10 @@ find_package_handle_standard_args(msprof
 )
 
 if(msprof_FOUND)
-    # Directly set the correct paths - don't override what was set at the top
-    # get_filename_component(_ROOT_DIR "${_INCLUDE_DIR}" DIRECTORY)
-    # set(msprof_INCLUDE_DIR "${_INCLUDE_DIR}")
-    # set(msprof_EXPERIMENT_DIR "${_ROOT_DIR}/include/experiment")
+    set(msprof_INCLUDE_DIR "${_INCLUDE_DIR}")
     include(CMakePrintHelpers)
     message(STATUS "Variables in msprof module:")
     cmake_print_variables(msprof_INCLUDE_DIR)
-    cmake_print_variables(msprof_EXPERIMENT_DIR)
     cmake_print_variables(msprofiler_SHARED_LIBRARY)
     cmake_print_variables(profapi_SHARED_LIBRARY)
 
@@ -108,7 +93,7 @@ if(msprof_FOUND)
 
     add_library(msprof_headers INTERFACE IMPORTED)
     set_target_properties(msprof_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/profiling;${msprof_EXPERIMENT_DIR}/msprof;${msprof_EXPERIMENT_DIR}/msprof/toolchain"
+        INTERFACE_INCLUDE_DIRECTORIES "${msprof_INCLUDE_DIR}/prof;${msprof_INCLUDE_DIR}/experiment;${msprof_INCLUDE_DIR}/experiment/msprof;${msprof_INCLUDE_DIR}/experiment/msprof/toolchain"
     )
 
     include(CMakePrintHelpers)

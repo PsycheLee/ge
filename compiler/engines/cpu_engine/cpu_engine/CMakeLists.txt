@@ -49,12 +49,6 @@ set(local_lib_inc_path
     ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime/runtime
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl/error_codes
 )
 
 add_library(aicpu_ascend_engine SHARED

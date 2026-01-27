@@ -25,7 +25,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     if(NOT (DEFINED BUILD_COMPONENT OR ENABLE_LLT_PKG))
         find_package_if_target_not_exists(graph_tuner MODULE REQUIRED)
         find_package_if_target_not_exists(opat MODULE REQUIRED)
-        find_package_if_target_not_exists(runtime_static MODULE)  # 改为可选
+        find_package_if_target_not_exists(runtime_static MODULE REQUIRED)
     endif()
 
     find_package_if_target_not_exists(atrace MODULE REQUIRED)

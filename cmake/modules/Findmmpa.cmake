@@ -8,13 +8,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-# Force re-find to avoid stale cache
-set(mmpa_FOUND FALSE)
-
-# Directly set the correct paths to avoid CMake's automatic search
-set(_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include")
-set(mmpa_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include")
-
 if (mmpa_FOUND)
     message(STATUS "Package mmpa has been found.")
     return()
@@ -38,6 +31,7 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
     unset(_cmake_targets_not_defined)
     unset(_cmake_expected_targets)
     unset(CMAKE_IMPORT_FILE_VERSION)
+    cmake_policy(POP)
     return()
 endif()
 
@@ -51,8 +45,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_INCLUDE_DIR
-    NAMES mmpa/mmpa_api.h
-    PATH_SUFFIXES include
+    NAMES experiment/mmpa/mmpa_api.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -79,8 +72,7 @@ find_package_handle_standard_args(mmpa
 )
 
 if(mmpa_FOUND)
-    # Directly set the correct paths
-    set(mmpa_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include")
+    set(mmpa_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in mmpa module:")
     cmake_print_variables(mmpa_INCLUDE_DIR)

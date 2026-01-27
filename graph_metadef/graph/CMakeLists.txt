@@ -163,9 +163,6 @@ target_include_directories(graph_base PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
     ${ASCEND_INSTALL_PATH}/include
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime
 )
 
 target_link_options(graph_base PRIVATE

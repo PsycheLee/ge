@@ -9,7 +9,7 @@
 
 cmake_minimum_required(VERSION 3.14)
 if (ENABLE_OPEN_SRC)
-    find_package(c_base MODULE)  # 改为可选，当前 CANN 版本不提供此库
+    find_package(c_base MODULE REQUIRED)
 endif()
 
 set(INSTALL_LIBRARY_DIR lib)

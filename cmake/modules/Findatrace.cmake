@@ -81,7 +81,7 @@ if(atrace_FOUND)
 
     add_library(atrace_headers INTERFACE IMPORTED)
     set_target_properties(atrace_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${atrace_INCLUDE_DIR}"
+        INTERFACE_INCLUDE_DIRECTORIES "${atrace_INCLUDE_DIR};${atrace_INCLUDE_DIR}/atrace;${atrace_INCLUDE_DIR}/atrace/utrace"
     )
 
     include(CMakePrintHelpers)

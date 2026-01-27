@@ -265,18 +265,6 @@ if ((BUILD_METADEF) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
     add_subdirectory(${GE_METADEF_DIR})
 endif()
 
-# Add global include directories for CANN headers
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu_common)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime/runtime)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/profiling)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/trace)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl/error_codes)
-include_directories(${ASCEND_INSTALL_PATH}/x86_64-linux/include/aicpu)
-
 add_subdirectory(base)
 add_subdirectory(api)
 add_subdirectory(runtime)

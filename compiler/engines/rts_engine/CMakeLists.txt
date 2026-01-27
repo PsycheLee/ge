@@ -66,11 +66,6 @@ set(rts_engine_include
     ${CMAKE_CURRENT_SOURCE_DIR}/..
     ${CMAKE_BINARY_DIR}/proto/rts_engine_proto
     ${AIR_CODE_DIR}/inc
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl/error_codes
 )
 
 set(rts_kernel_builder_src

@@ -1,19 +1,12 @@
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
-
-# Force re-find to avoid stale cache
-set(ascend_hal_FOUND FALSE)
-
-# Directly set the correct paths to avoid CMake's automatic search
-set(_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include")
-set(ascend_hal_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include/driver")
 
 if (ascend_hal_FOUND)
     message(STATUS "Package ascend_hal has been found.")
@@ -38,6 +31,7 @@ if(_cmake_targets_defined STREQUAL _cmake_expected_targets)
     unset(_cmake_targets_not_defined)
     unset(_cmake_expected_targets)
     unset(CMAKE_IMPORT_FILE_VERSION)
+    cmake_policy(POP)
     return()
 endif()
 
@@ -51,7 +45,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_INCLUDE_DIR
-    NAMES driver/ascend_hal.h
+    NAMES experiment/ascend_hal/driver/ascend_hal.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -71,8 +65,7 @@ find_package_handle_standard_args(ascend_hal
 )
 
 if(ascend_hal_FOUND)
-    # Directly set the correct paths
-    set(ascend_hal_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include/driver")
+    set(ascend_hal_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in ascend_hal module:")
     cmake_print_variables(ascend_hal_INCLUDE_DIR)
@@ -86,7 +79,7 @@ if(ascend_hal_FOUND)
 
     add_library(ascend_hal_headers INTERFACE IMPORTED)
     set_target_properties(ascend_hal_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${ascend_hal_INCLUDE_DIR}"
+        INTERFACE_INCLUDE_DIRECTORIES "${ascend_hal_INCLUDE_DIR};${ascend_hal_INCLUDE_DIR}/ascend_hal;${ascend_hal_INCLUDE_DIR}/ascend_hal/driver"
     )
 
     include(CMakePrintHelpers)

@@ -27,15 +27,14 @@ find_package_handle_standard_args(cce
 )
 
 if(cce_FOUND)
-    # Directly set the correct paths
-    set(cce_INCLUDE_DIR "${ASCEND_INSTALL_PATH}/x86_64-linux/include/experiment")
+    set(cce_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in cce module:")
     cmake_print_variables(cce_INCLUDE_DIR)
 
     add_library(cce_headers INTERFACE IMPORTED)
     set_target_properties(cce_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${cce_INCLUDE_DIR}"
+        INTERFACE_INCLUDE_DIRECTORIES "${cce_INCLUDE_DIR};${cce_INCLUDE_DIR}/cce"
     )
 
     include(CMakePrintHelpers)

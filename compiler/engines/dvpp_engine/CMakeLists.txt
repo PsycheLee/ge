@@ -57,12 +57,6 @@ set(local_lib_inc_path
     ${CMAKE_BINARY_DIR}/proto/dvpp/proto
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/aicpu
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc/runtime/runtime
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl
-    ${ASCEND_INSTALL_PATH}/x86_64-linux/include/acl/error_codes
 )
 
 target_include_directories(dvpp_engine PRIVATE
