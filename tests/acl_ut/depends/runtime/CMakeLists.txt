@@ -26,6 +26,7 @@ target_include_directories(runtime_stub PRIVATE
     ${METADEF_DIR}/pkg_inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/pkg_inc/base
+    ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
     ${ASCEND_INSTALL_PATH}/include/acl/error_codes
     ${ASCEND_INSTALL_PATH}/include/external

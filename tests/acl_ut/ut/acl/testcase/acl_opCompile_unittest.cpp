@@ -51,6 +51,20 @@ rtError_t  JitEnableFakeFunc(const char *label, const char *key, char *value, co
   (void)strcpy_s(value, maxLen, "1001");
   return RT_ERROR_NONE;
 }
+
+aclError GeFinalizeCallbackFunc() {
+    return ACL_SUCCESS;
+}
+
+aclError GeFinalizeCallbackFuncFailed() {
+    return ACL_ERROR_INVALID_PARAM;
+}
+}
+
+namespace acl {
+    extern GeFinalizeCallback GetGeFinalizeCallback();
+    extern void SetGeFinalizeCallback(const GeFinalizeCallback func);
+    extern aclError AclOpCompilerFinalizeCallbackFunc(void *userData);
 }
 
 class UTEST_ACL_OpCompiler : public testing::Test {
@@ -931,4 +945,16 @@ TEST_F(UTEST_ACL_OpCompiler, aclopCompile)
     aclDestroyTensorDesc(inputDesc[0]);
     aclDestroyTensorDesc(inputDesc[1]);
     aclDestroyTensorDesc(outputDesc[0]);
+}
+
+TEST_F(UTEST_ACL_OpCompiler, aclInitCallbackTest)
+{
+    SetGeFinalizeCallback(nullptr);
+    EXPECT_EQ(AclOpCompilerFinalizeCallbackFunc(nullptr), ACL_SUCCESS);
+
+    SetGeFinalizeCallback(GeFinalizeCallbackFunc);
+    EXPECT_EQ(AclOpCompilerFinalizeCallbackFunc(nullptr), ACL_SUCCESS);
+
+    SetGeFinalizeCallback(GeFinalizeCallbackFuncFailed);
+    EXPECT_EQ(AclOpCompilerFinalizeCallbackFunc(nullptr), ACL_SUCCESS);
 }

@@ -28,6 +28,7 @@ target_include_directories(ge_stub PRIVATE
     ${METADEF_DIR}/pkg_inc
     ${METADEF_DIR}/pkg_inc/common/util
     ${ASCEND_INSTALL_PATH}
+    ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
     ${ASCEND_INSTALL_PATH}/include/external
     ${ASCEND_INSTALL_PATH}/include/graph

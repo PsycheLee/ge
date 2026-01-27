@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "acl_model_tensor_desc_internal.h"
+#include "tensor_desc_internal.h"
 #include <sstream>
 #include "framework/common/ge_format_util.h"
 #include "utils/string_utils.h"

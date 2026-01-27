@@ -11,9 +11,24 @@
 #include "aprof_pub.h"
 #include "acl_stub.h"
 
+namespace {
+    constexpr uint64_t ACL_PROF_ACL_API = 0x0001U;
+    constexpr uint32_t START_PROFILING = 1U;
+    constexpr uint32_t STOP_PROFILING = 2U;
+
+    uint32_t g_deviceIds[64] = {0, 1, 2};
+}
 
 int32_t MsprofRegisterCallback(uint32_t moduleId, ProfCommandHandle handle)
 {
+    MsprofCommandHandle profilerConfig;
+    profilerConfig.profSwitch = ACL_PROF_ACL_API;
+    profilerConfig.type = START_PROFILING;
+    profilerConfig.devNums = 3;
+    memcpy(profilerConfig.devIdList, g_deviceIds, profilerConfig.devNums * sizeof(uint32_t));
+    handle(PROF_CTRL_SWITCH, &profilerConfig, sizeof(MsprofCommandHandle));
+    profilerConfig.type = STOP_PROFILING;
+    handle(PROF_CTRL_SWITCH, &profilerConfig, sizeof(MsprofCommandHandle));
     return 1;
 }
 
