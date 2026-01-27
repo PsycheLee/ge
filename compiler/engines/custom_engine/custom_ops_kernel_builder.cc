@@ -14,6 +14,12 @@
 #include "framework/common/debug/ge_log.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "common/ge_common/ge_types.h"
+#include "graph/utils/tensor_utils.h"
+#include "graph/utils/type_utils.h"
+#include "graph/utils/node_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
+#include "runtime/rt_model.h"
+
 
 namespace ge {
 namespace custom {
@@ -33,7 +39,13 @@ Status CustomOpsKernelBuilder::Finalize() {
 }
 
 Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
-  (void)node;
+  auto op_desc = node.GetOpDesc();
+  for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
+    int64_t tensor_size = 0;
+    TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size);
+    TensorUtils::SetSize(*op_desc->MutableOutputDesc(i), tensor_size);
+    GELOGI("************* thj set %s output %zu, size %ld", op_desc->GetNamePtr(), i, tensor_size);
+  }
   return SUCCESS;
 }
 
@@ -42,6 +54,14 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   (void)node;
   (void)context;
   (void)tasks;
+  domi::TaskDef task_def = {};
+  task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
+  task_def.set_type(RT_MODEL_TASK_CUSTOM_KERNEL);
+  domi::KernelDef *kernel_def = task_def.mutable_kernel();
+  kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+  tasks.push_back(task_def);
+  GELOGI("*************** thj gen fake custom task, type is %d, topo id is %ld, stream_id %ld",
+         static_cast<int32_t>(RT_MODEL_TASK_CUSTOM_KERNEL), node.GetOpDesc()->GetId(), node.GetOpDesc()->GetStreamId());
   return SUCCESS;
 }
 }  // namespace ge_local

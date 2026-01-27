@@ -34,6 +34,10 @@ ge::Status CustomGraphOptimizer::Finalize() {
 ge::Status CustomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
   for (const auto &node : graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
+    const char *op_env = std::getenv("TEST_UNKNOWN");
+    if (op_env == nullptr) {
+      return SUCCESS;
+    }
     if (CustomOpFactory::IsExistOp(node->GetTypePtr())) {
       GELOGI("[%s][%s] Set custom op force unknown", node->GetNamePtr(), node->GetTypePtr());
       // 临时修改，强制走动态shape, 支持静态shape后删除

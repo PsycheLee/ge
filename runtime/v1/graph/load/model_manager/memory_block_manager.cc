@@ -12,6 +12,7 @@
 #include "common/checker.h"
 #include "ge_common/debug/log.h"
 #include "runtime/rt.h"
+#include "runtime/mem.h"
 #include "graph/manager/mem_manager.h"
 
 namespace ge {
@@ -38,6 +39,10 @@ void *MemoryBlockManager::Malloc(const std::string &purpose, const size_t size) 
   GELOGI("malloc memory success, ptr: %p, size: %zu, aligned size: %zu, block_size: %zu, memory type: %u",
          ptr, size, aligned_size, block_size, mem_type_);
   return ptr;
+}
+
+void MemoryBlockManager::CopyH2d(void *dev_addr, size_t dev_size, const void *host_addr, size_t host_size) {
+  rtMemcpy(dev_addr, dev_size, host_addr, host_size, RT_MEMCPY_HOST_TO_DEVICE);
 }
 
 void *MemoryBlockManager::FindFreeMem(const size_t aligned_size) {

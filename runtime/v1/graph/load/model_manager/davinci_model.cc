@@ -6119,7 +6119,7 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
   hccl_task_stream_set_.clear();
 
   if (model_task_def.task_size() != 0) {
-    args_manager_.GenModelArgsAaddrAfterDistributed();
+    GE_ASSERT_SUCCESS(args_manager_.GenModelArgsAaddrAfterDistributed());
   }
 
   // launch dump kernel to aicpu
@@ -7939,6 +7939,15 @@ Status DavinciModel::MallocExMem() {
     }
   }
   return SUCCESS;
+}
+
+std::shared_ptr<MemoryBlockManager> DavinciModel::GetAllocator() {
+  auto &allocator = mem_type_to_allocator_[RT_MEMORY_HBM];
+  if (allocator == nullptr) {
+    allocator = ge::MakeShared<MemoryBlockManager>(RT_MEMORY_HBM, kHugePagesize);
+    GE_ASSERT_NOTNULL(allocator);
+  }
+  return allocator;
 }
 
 /*

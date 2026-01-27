@@ -99,6 +99,7 @@ SET(GRAPH_SOURCE_LIST
     "normal_graph/custom_op_factory_impl.cc"
     "normal_graph/operator_factory.cc"
     "normal_graph/operator_factory_impl.cc"
+    ../exe_graph/runtime/sinkable_op_execution_context.cc
     "normal_graph/graph.cc"
     "normal_graph/gnode.cc"
     "args_format/args_format_serializer.cc"

@@ -403,6 +403,16 @@ bool MemLayoutConflictUtil::IsAddressRefreshable(const NodePtr &node) {
     return false;
   }
 
+  const char *tmp_env = std::getenv("TEST_CUSTOM_TYPE_REFRESH");
+  if (tmp_env != nullptr) {
+    const char *op_env = std::getenv("TEST_CUSTOM_TYPE");
+    if (op_env != nullptr) {
+      if (std::string(op_env) == node->GetType()) {
+        GELOGI("get custom op %s not support refresh", op_env);
+        return false;
+      }
+    }
+  }
   return true;
 }
 
