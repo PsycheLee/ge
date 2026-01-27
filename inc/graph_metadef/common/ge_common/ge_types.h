@@ -314,18 +314,20 @@ struct ModelQueueArg {
   std::vector<uint32_t> input_queue_ids;
   std::vector<uint32_t> output_queue_ids;
   std::vector<FileConstantMem> file_constant_mems;
+  bool need_clear_dfx_cache {false};
 };
 
 struct ModelParam {
   ModelParam() : priority(0), mem_base(0U), mem_size(0U), weight_base(0U), weight_size(0U), fixed_mem_base(0U),
                  fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(nullptr),
-                 external_var_addr_(nullptr), external_var_size_(0) {}
+                 external_var_addr_(nullptr), external_var_size_(0), need_clear_dfx_cache_(false) {}
   ModelParam(const int32_t pri, const uintptr_t m_base, const size_t m_len, const uintptr_t w_base, const size_t w_len,
              const std::vector<FileConstantMem> *const f_constant_mems = nullptr,
-             void* extern_var_addr= nullptr, uint64_t extern_var_size = 0)
+             void* extern_var_addr= nullptr, uint64_t extern_var_size = 0, bool need_clear_dfx_cache = false)
       : priority(pri), mem_base(m_base), mem_size(m_len), weight_base(w_base), weight_size(w_len), fixed_mem_base(0U),
         fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(f_constant_mems),
-        external_var_addr_(extern_var_addr), external_var_size_(extern_var_size) {}
+        external_var_addr_(extern_var_addr), external_var_size_(extern_var_size),
+        need_clear_dfx_cache_(need_clear_dfx_cache) {}
 
   int32_t priority;
   uintptr_t mem_base;
@@ -339,6 +341,7 @@ struct ModelParam {
   const std::vector<FileConstantMem> *const file_constant_mems;
   void* external_var_addr_;
   uint64_t external_var_size_;
+  bool need_clear_dfx_cache_;
 };
 
 // The definition of Model information
@@ -522,6 +525,7 @@ struct ModelQueueParam {
   bool io_with_tensor_desc {false};
   bool copy_inputs_for_non_zero_copy {false};
   const std::vector<FileConstantMem> *file_constant_mems{nullptr};
+  bool need_clear_dfx_cache {false};
 };
 
 // internal options
