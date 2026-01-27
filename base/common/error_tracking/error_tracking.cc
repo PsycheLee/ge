@@ -30,6 +30,10 @@ void GetOpOriginName(const ge::OpDescPtr &op_desc, std::string &origin_op_name) 
     origin_op_name = origin_op_name.substr(0U, origin_op_name.length() - 1U);
   }
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> 1c5c01b6 (代码归一)
 }
 namespace ge {
 constexpr uint32_t kMaxGraphOpDescInfoNum = 2048U * 2048U;
@@ -59,6 +63,7 @@ void ErrorTracking::AddTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key,
 bool ErrorTracking::GetGraphTaskOpdescInfo(const uint32_t task_id, const uint32_t stream_id, ErrorTrackingOpInfo &op_info) {
   TaskKey key(task_id, stream_id);
   return GetTaskOpdescInfo(key, graph_task_to_op_info_, op_info);
+<<<<<<< HEAD
 }
 
 bool ErrorTracking::GetGraphTaskOpdescInfo(const TaskKey &key, ErrorTrackingOpInfo &op_info) {
@@ -81,6 +86,30 @@ bool ErrorTracking::GetTaskOpdescInfo(const TaskKey &key, const std::map<TaskKey
   return false;
 }
 
+=======
+}
+
+bool ErrorTracking::GetGraphTaskOpdescInfo(const TaskKey &key, ErrorTrackingOpInfo &op_info) {
+  return GetTaskOpdescInfo(key, graph_task_to_op_info_, op_info);
+}
+
+bool ErrorTracking::GetSingleOpTaskOpdescInfo(const uint32_t task_id, const uint32_t stream_id, ErrorTrackingOpInfo &op_info) {
+  TaskKey key(task_id, stream_id);
+  return GetTaskOpdescInfo(key, single_op_task_to_op_info_, op_info);
+}
+
+bool ErrorTracking::GetTaskOpdescInfo(const TaskKey &key, const std::map<TaskKey, ErrorTrackingOpInfo> &map,
+                                      ErrorTrackingOpInfo &op_info) {
+    const std::lock_guard<std::mutex> lk(mutex_);
+    auto iter = map.find(key);
+    if (iter != map.end()) {
+      op_info = iter->second;
+      return true;
+    }
+    return false;
+}
+
+>>>>>>> 1c5c01b6 (代码归一)
 bool ErrorTracking::GetTaskOpdescInfo(const TaskKey &key,
                                       const std::map<uint32_t, std::map<TaskKey, ErrorTrackingOpInfo>> &map,
                                       ErrorTrackingOpInfo &op_info)
@@ -97,10 +126,17 @@ bool ErrorTracking::GetTaskOpdescInfo(const TaskKey &key,
 }
 
 void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const uint32_t task_id, const uint32_t stream_id,
+<<<<<<< HEAD
                                             const uint32_t model) {
   TaskKey key(task_id, stream_id);
   const std::lock_guard<std::mutex> lk(mutex_);
   AddTaskOpdescInfo(op, key, graph_task_to_op_info_[model], kMaxGraphOpDescInfoNum);
+=======
+  const uint32_t model) {
+    TaskKey key(task_id, stream_id);
+    const std::lock_guard<std::mutex> lk(mutex_);
+    AddTaskOpdescInfo(op, key, graph_task_to_op_info_[model], kMaxGraphOpDescInfoNum);
+>>>>>>> 1c5c01b6 (代码归一)
 }
 
 void ErrorTracking::UpdateTaskId(const uint32_t old_task_id, const uint32_t new_task_id, const uint32_t stream_id, const uint32_t model) {
@@ -109,6 +145,7 @@ void ErrorTracking::UpdateTaskId(const uint32_t old_task_id, const uint32_t new_
 
   const std::lock_guard<std::mutex> lk(mutex_);
 
+<<<<<<< HEAD
   auto model_it = graph_task_to_op_info_.find(model);
   if (model_it == graph_task_to_op_info_.end()) {
     GELOGW("[Update][TaskId] failed, model %u not found", model);
@@ -128,6 +165,27 @@ void ErrorTracking::UpdateTaskId(const uint32_t old_task_id, const uint32_t new_
   } else {
     GELOGW("Failed to update task id, old task id %u not found in model %u", old_task_id, model);
   }
+=======
+    auto model_it = graph_task_to_op_info_.find(model);
+    if (model_it == graph_task_to_op_info_.end()) {
+        GELOGW("[Update][TaskId] failed, model %u not found", model);
+        return;
+    }
+
+    auto &task_map = model_it->second;
+    auto it = task_map.find(old_key);
+    if (it != task_map.end()) {
+        const std::string opname = it->second.op_name;
+        GELOGD("Update task id, old: %u -> new: %u, stream_id: %u, model: %u, opname: %s",
+               old_task_id, new_task_id, stream_id, model, opname.c_str());
+
+        ErrorTrackingOpInfo op_info = it->second;
+        (void)task_map.erase(it);
+        task_map[new_key] = op_info;
+    } else {
+        GELOGW("Failed to update task id, old task id %u not found in model %u", old_task_id, model);
+    }
+>>>>>>> 1c5c01b6 (代码归一)
 }
 
 void ErrorTracking::SaveGraphTaskOpdescInfo(const OpDescPtr &op, const TaskKey &key, const uint32_t model) {
@@ -175,9 +233,15 @@ void ErrorTrackingCallback(rtExceptionInfo *const exception_data) {
     GELOGE(FAILED, "Error happened, origin_op_name [%s], op_name [%s], task_id %u, stream_id %u.",
            op_info.op_origin_name.c_str(), op_info.op_name.c_str(), exception_data->taskid, exception_data->streamid);
     REPORT_INNER_ERR_MSG("E18888", "Op execute failed. origin_op_name [%s], op_name [%s], "
+<<<<<<< HEAD
                                    "error_info: task_id %u, stream_id %u, tid %u, device_id %u, retcode 0x%x",
                          op_info.op_origin_name.c_str(), op_info.op_name.c_str(), exception_data->taskid, exception_data->streamid,
                          exception_data->tid, exception_data->deviceid, exception_data->retcode);
+=======
+      "error_info: task_id %u, stream_id %u, tid %u, device_id %u, retcode 0x%x",
+      op_info.op_origin_name.c_str(), op_info.op_name.c_str(), exception_data->taskid, exception_data->streamid,
+      exception_data->tid, exception_data->deviceid, exception_data->retcode);
+>>>>>>> 1c5c01b6 (代码归一)
   }
 }
 
