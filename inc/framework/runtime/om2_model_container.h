@@ -1,0 +1,67 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+* ===================================================================================================================*/
+
+#ifndef AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
+#define AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
+#include "common/ge_visibility.h"
+#include "executor/ge_executor.h"
+#include "graph/ge_tensor.h"
+#include "graph/tensor.h"
+#include "runtime/rts/rts_stream.h"
+
+namespace gert {
+typedef void *Om2ModelHandle;
+typedef void *GeTensorHandle;
+using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
+using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
+using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, GeTensorHandle *, int, GeTensorHandle *);
+using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, GeTensorHandle *, int, GeTensorHandle *);
+
+struct RunModelInfo {
+  std::string so_file;
+  std::vector<std::string> source_code_files;
+  std::string model_meta_json_file;
+  void *so_handle;
+  Om2ModelHandle model_handle;
+  CreateFunc create_func;
+  DestroyFunc destroy_func;
+  RunFunc run_func;
+  RunAsyncFunc run_async_func;
+};
+
+struct KernelBinInfo {
+  std::string file;
+  std::unique_ptr<uint8_t[]> data;
+  size_t data_size;
+};
+
+class VISIBILITY_EXPORT Om2ModelContainer {
+ public:
+  ~Om2ModelContainer();
+  ge::Status ParseModel(const std::string &model_path);
+  ge::Status LoadSharedObject();
+  ge::Status ResolveSymbols();
+  ge::graphStatus CreateModel();
+  ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
+  ge::graphStatus RunAsync(void *const stream, std::vector<ge::DataBuffer *> &inputs,
+                           std::vector<ge::DataBuffer *> &outputs);
+  ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
+                                   const bool new_model_desc = false);
+  ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape);
+  ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type);
+  ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order);
+ private:
+  std::string ws_dir_;
+  std::string kernel_bin_dir_;
+  std::vector<RunModelInfo> model_info_list_;
+  std::unique_ptr<uint8_t[]> weight_buf_;
+  std::vector<KernelBinInfo> kernel_bin_info_;
+};
+} // namespace gert
+#endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
