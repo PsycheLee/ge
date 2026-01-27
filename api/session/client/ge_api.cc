@@ -577,12 +577,10 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
   const auto dflow_session = inner_session->GetDFlowSession();
   GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
                          "Dflow session does not support current function, pls check.");
-
   const Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Run graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p.",
                          ret, sessionId_, graph_id, stream);
-
   GELOGI("Session run graph with stream async finished.");
   return SUCCESS;
 }
@@ -1012,7 +1010,7 @@ Status Session::CompileGraph(uint32_t graph_id) {
     GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
         ret, sessionId_, graph_id);
   } else {
-    ret = inner_session->CompileGraph(graph_id);
+    ret = inner_session->CompileGraph(graph_id, {});
     GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
         ret, sessionId_, graph_id);
     GE_ASSERT_SUCCESS(inner_session->SetCompiledFlag(graph_id, true),

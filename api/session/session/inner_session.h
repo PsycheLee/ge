@@ -48,6 +48,8 @@ class InnerSession {
 
   Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);
 
+  Status RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
+
   Status RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream, const std::vector<Tensor> &inputs,
                                  std::vector<Tensor> &outputs);
 
@@ -79,6 +81,10 @@ class InnerSession {
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback);
 
+  Status RegisterCallBackFunc(
+    const std::string &key,
+    const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback);
+
   const GraphManager &getGraphManagerObj() const;
 
   bool IsGraphNeedRebuild(uint32_t graph_id);
@@ -91,7 +97,7 @@ class InnerSession {
 
   static Status SetSessionGraphId(const Graph &graph, uint64_t session_id, uint32_t graph_id);
 
-  Status CompileGraph(uint32_t graph_id);
+  Status CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs);
 
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary);
 
@@ -115,15 +121,30 @@ class InnerSession {
    * 当原始图被卸载的时候，fork图也会被卸载
    */
   Status ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id);
+
   uint64_t GetSessionId() const {
     return session_id_;
   }
+
   void UpdateGlobalSessionContext() const;
+
   Status GetCompiledFlag(uint32_t graph_id, bool &flag) const;
+
   Status SetCompiledFlag(uint32_t graph_id, bool flag);
 
   // Get and Set dflow_session_impl_
   std::shared_ptr<DFlowSessionImpl> GetDFlowSession() const;
+
+  Status GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const;
+
+  Status SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode);
+
+  Status GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer);
+
+  bool GetBuildFlag(uint32_t graph_id) const;
+
+  bool GetLoadFlag(uint32_t graph_id) const;
+
  private:
   Status InnerInitialize();
   Status InnerFinalize();
@@ -147,7 +168,7 @@ class InnerSession {
   UserGraphsManagerPtr user_graphs_manager_{nullptr};
   UserHybridGraphManagerPtr user_hybrid_graph_manager_{nullptr};
 };
-
+using SessionPtr = std::shared_ptr<InnerSession>;
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
                                    std::vector<Tensor> &outputs);
 }  // namespace ge

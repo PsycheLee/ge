@@ -33,7 +33,7 @@ class UserGraphsManager {
   Status GetCompiledFlag(uint32_t user_graph_id, bool &flag);
   Status SetCompiledFlag(uint32_t user_graph_id, bool flag);
   Status Finalize();
-  Status CompileGraph(uint32_t user_graph_id, uint64_t session_id);
+  Status CompileGraph(uint32_t user_graph_id, uint64_t session_id, const vector<ge::Tensor> &inputs);
   Status GetCompiledGraphSummary(uint32_t user_graph_id, CompiledGraphSummaryPtr &summary);
   Status LoadGraph(const uint32_t user_graph_id, const std::map<AscendString, AscendString> &options,
                    void *stream);

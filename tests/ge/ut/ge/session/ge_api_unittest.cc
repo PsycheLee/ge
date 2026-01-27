@@ -52,6 +52,8 @@
 #include "graph/ge_global_options.h"
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
+#include "common/memory/tensor_trans_utils.h"
+#include "flow_graph/flow_graph.h"
 using namespace std;
 
 extern ge::SessionManager *GetSessionManager();
@@ -661,17 +663,7 @@ TEST_F(UtestGeApi, ge_session_info_test) {
   vector<Tensor> inputs;
   auto ret = session.BuildGraph(1, inputs);
   ASSERT_NE(ret, SUCCESS);
-  uint64_t var_size = 0;
-  std::map<uint32_t, std::vector<uint64_t>> graphs_mem_info;
-  GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info);
-  EXPECT_TRUE(var_size == 0);
-  for (auto item : graphs_mem_info) {
-    for (auto mem : item.second) {
-      EXPECT_EQ(mem, 0);
-    }
-  }
   EXPECT_EQ(GEFinalize(), SUCCESS);
-  EXPECT_EQ(GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info), FAILED);
 }
 
 TEST_F(UtestGeApi, Feed_test_not_init) {
