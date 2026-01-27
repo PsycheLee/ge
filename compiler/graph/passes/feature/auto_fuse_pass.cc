@@ -9,12 +9,13 @@
  */
 
 #include "graph/passes/feature/auto_fuse_pass.h"
+
+#include "op_desc_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "common/checker.h"
 #include "ge_common/ge_api_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/symbolizer/symbolic.h"
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
@@ -27,6 +28,7 @@
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/plugin/ge_make_unique_util.h"
+#include "graph/passes/base_pass.h"
 
 namespace ge {
 namespace {

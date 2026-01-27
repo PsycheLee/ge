@@ -1,0 +1,10 @@
+approvers:
+- wqtshg
+- zhangfan_hq
+- zhangdepeng2
+reviewers:
+- sheng-nan
+- chengyuan14
+
+options:
+ no_parent_owners: true

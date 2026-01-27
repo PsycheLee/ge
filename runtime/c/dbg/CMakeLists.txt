@@ -1,12 +1,11 @@
-# -----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
-# CANN Open Software License Agreement Version 2.0 (the "License").
+# Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# -----------------------------------------------------------------------------------------------------------
+# ======================================================================================================================
 
 cmake_minimum_required(VERSION 3.14)
 if (ENABLE_OPEN_SRC)
@@ -65,7 +64,7 @@ if(${TARGET_SYSTEM_NAME} STREQUAL "Linux")
 
     target_compile_definitions(ge_dbg_c PRIVATE
         FUNC_VISIBILITY
-        $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,OS_TYPE_DEFINE=1,OS_TYPE_DEFINE=0>
+        $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,NANO_OS_TYPE=1,NANO_OS_TYPE=0>
     )
 
     target_link_libraries(ge_dbg_c PRIVATE
@@ -112,7 +111,7 @@ elseif(${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
 
     target_compile_definitions(ge_dbg_c_static_stub PRIVATE
         FUNC_VISIBILITY
-        $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,OS_TYPE_DEFINE=1,OS_TYPE_DEFINE=0>
+        $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,NANO_OS_TYPE=1,NANO_OS_TYPE=0>
     )
 
     target_link_libraries(ge_dbg_c_static_stub PRIVATE
@@ -157,7 +156,7 @@ elseif(${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
 
     target_compile_definitions(ge_dbg_c_static_debug PRIVATE
         FUNC_VISIBILITY
-        $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,OS_TYPE_DEFINE=1,OS_TYPE_DEFINE=0>
+        $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,NANO_OS_TYPE=1,NANO_OS_TYPE=0>
     )
 
     target_link_libraries(ge_dbg_c_static_debug PRIVATE
