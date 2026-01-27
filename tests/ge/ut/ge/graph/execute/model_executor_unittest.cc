@@ -115,6 +115,7 @@ void CreateSummaryCompiledModel(GraphNodePtr &graph_node, GeModelPtr &ge_model, 
   std::map<std::string, std::string> graph_options;
   graph_options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   GetThreadLocalContext().SetGraphOption(graph_options);
+  graph_node->SetOptions(graph_options);
 }
 }
 class UtestModelExecutorTest : public testing::Test {
