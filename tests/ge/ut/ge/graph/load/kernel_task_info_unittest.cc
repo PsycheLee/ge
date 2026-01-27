@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -5690,5 +5690,112 @@ TEST_F(UtestKernelTaskInfo, InitPreprocessTask_Success) {
   kernel_task_info.kernel_type_ = ccKernelType::CUST_AI_CPU;
   kernel_task_info.op_desc_ = CreateOpDesc("relu", RELU);
   EXPECT_EQ(kernel_task_info.InitPreprocessTask(kernel_task_info.op_desc_), SUCCESS);
+}
+
+
+void StubExceptionFunc(aclrtExceptionInfo *exception_info, void *reserved) {
+  (void)exception_info;
+  (void)reserved;
+}
+
+TEST_F(UtestKernelTaskInfo, SetExceptionCallback_Success) {
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto space_registry = space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp));
+  auto funcs = space_registry->CreateOrGetOpImpl(RELU);
+  funcs->tiling = StubTiling;
+  funcs->tiling_parse = StubTilingParse;
+  funcs->compile_info_creator = CompileInfoCreator;
+  funcs->compile_info_deleter = nullptr;
+  funcs->exception_func = StubExceptionFunc;
+
+  DavinciModel model(0, nullptr);
+  model.SetSpaceRegistries(std::make_shared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
+  model.SetFeatureBaseRefreshable(true);
+  model.runtime_param_.mem_size = 2048U;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, 0, UINT64_MAX, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+  ModelHelper model_helper;
+  model_helper.HandleDeviceInfo(model.platform_infos_);
+
+  rtStream_t stream = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  model.stream_list_.push_back(stream);
+  auto op_desc = CreateOpDesc("relu", RELU);
+  AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
+  AttrUtils::SetBool(op_desc, "globalworkspace_type", true);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore"})";
+  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
+  AttrUtils::SetInt(op_desc, "op_para_size", 16);
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
+  op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
+  op_desc->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{4}), FORMAT_NCHW, DT_INT32));
+  op_desc->SetIsInputConst({false});
+  op_desc->SetInputOffset({0});
+  op_desc->SetOutputOffset({0, 128});
+  TensorUtils::SetSize(*op_desc->MutableInputDesc(0), 32);
+  TensorUtils::SetSize(*op_desc->MutableOutputDesc(0), 32);
+  TensorUtils::SetSize(*op_desc->MutableOutputDesc(1), 32);
+  op_desc->SetId(0);
+  op_desc->SetWorkspace({32});
+  op_desc->SetWorkspaceBytes({32});
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->tiling = StubTiling;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->tiling_parse = StubTilingParse;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->compile_info_creator = CompileInfoCreator;
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl(RELU)->exception_func = StubExceptionFunc;
+
+  std::vector<char> kernelBin;
+  TBEKernelPtr tbe_kernel = std::make_shared<ge::OpKernelBin>("name/data", std::move(kernelBin));
+  op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel);
+  AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+  std::vector<int32_t> output_indices{0, 1};
+  AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, output_indices);
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "00_0_kernel");
+  EXPECT_EQ(model.bin_kernel_handle_.RegisterDynamicKernel(op_desc, ""), SUCCESS);
+
+  domi::ModelTaskDef model_task_def;
+  domi::TaskDef &task_def = *model_task_def.add_task();
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_ALL_KERNEL));
+  domi::KernelDefWithHandle *kernel_def = task_def.mutable_kernel_with_handle();
+  kernel_def->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+  kernel_def->mutable_context()->set_op_index(op_desc->GetId());
+  kernel_def->mutable_context()->mutable_origin_op_index()->Clear();
+  uint16_t offset = 16U;
+  kernel_def->mutable_context()->set_args_offset(&offset, sizeof(uint16_t));
+  std::vector<char> args_info(48U, '0');
+  kernel_def->set_args_size(args_info.size());
+  kernel_def->set_args(args_info.data(), args_info.size());
+
+  KernelTaskInfo kernel_task_info;
+  int64_t op_index = kernel_task_info.ParseOpIndex(task_def);
+  EXPECT_EQ(op_index, op_desc->GetId());
+
+  model.op_list_[op_desc->GetId()] = op_desc;
+  auto graph = std::make_shared<ComputeGraph>("tmp");
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->SetGraph(graph);
+  auto node = graph->AddNode(op_desc);
+  auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
+  model.operator_list_[op_desc->GetId()] = operator_info;
+  op_desc->SetWorkspace({1308});
+  op_desc->SetWorkspaceBytes({150});
+
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
+  {
+    EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
+    EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
+  }
+
+  {
+    model.feature_base_refreshable_ = true;
+    EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
+    EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
+  }
 }
 }  // namespace ge
