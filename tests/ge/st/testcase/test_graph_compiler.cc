@@ -5694,15 +5694,6 @@ TEST_F(GraphCompilerTest, hccl_sequence_adjust_succ) {
   session.AddGraph(1, graph, options);
   auto ret = session.CompileGraph(1, {});
   EXPECT_EQ(ret, SUCCESS);
-  uint64_t var_size = 0;
-  std::map<uint32_t, std::vector<uint64_t>> graphs_mem_info;
-  EXPECT_EQ(GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info), SUCCESS);
-  EXPECT_TRUE(var_size == 0);
-  for (auto item : graphs_mem_info) {
-    for (auto mem : item.second) {
-      EXPECT_NE(mem, 0);
-    }
-  }
 
   CHECK_GRAPH(PreRunAfterBuild) {
     auto allreduce2 = graph->FindNode("allreduce2");

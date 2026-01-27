@@ -2833,13 +2833,13 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph) {
   ge_root_model->Initialize(compute_graph);
 
   graph_node->SetBuildFlag(false);
-  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id), PARAM_INVALID);
+  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), PARAM_INVALID);
 
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
   graph_node->SetGraph(graph);
-  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id), SUCCESS);
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS);
   graph_node->SetBuildFlag(true);
-  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id), SUCCESS); // repeate compile success
+  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS); // repeate compile success
 }
 
 TEST_F(UtestGraphManagerTest, CompileGraph_Error_StateInvalid) {
@@ -4543,7 +4543,7 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_input_storage_f
 
   // compile graph
   // here can not ensure compileGraph is success, we just need check graph after PrepareRunningFormatRefiner
-  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id), SUCCESS);
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS);
 
   // check attrs on node of graph
   bool is_refdata_heavy_op = false;
@@ -4693,7 +4693,7 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_normal_node_sto
 
   // compile graph
   // here can not ensure compileGraph is success, we just need check graph after PrepareRunningFormatRefiner
-  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id), SUCCESS);
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS);
 
   // check attrs on node of graph
   bool is_refdata_heavy_op = false;

@@ -211,8 +211,6 @@ class GraphManager {
 
   Status CompileGraph(uint32_t graph_id, uint64_t session_id, const vector<ge::Tensor> &inputs);
 
-  Status CompileGraph(uint32_t graph_id, uint64_t session_id);
-
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary);
 
   Status SetConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size);

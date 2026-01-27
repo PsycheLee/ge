@@ -497,11 +497,9 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/api/session/common/plugin/tbe_plugin_manager.cc"
     "${AIR_CODE_DIR}/api/session/session/inner_session.cc"
     "${AIR_CODE_DIR}/api/session/session/user_hybrid_graph_manager.cc"
-    "${AIR_CODE_DIR}/api/session/session_v2/inner_ge_session.cc"
-    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_impl.cc"
+    "${AIR_CODE_DIR}/api/session/session/ge_session_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/api/session/session/session_manager.cc"
-    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime_utils.cc"
@@ -1220,8 +1218,6 @@ set(MULTI_PARTS_TEST_FILES
     "session/session_manager_unittest.cc"
     "session_v2/ge_api_v2_unittest.cc"
     "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
-    "session_v2/inner_ge_session_unittest.cc"
-    "session_v2/ge_session_manager_unittest.cc"
     "common/error_tracking_unittest.cc")
 
 set(GE_OPT_INFO_TEST_FILES
