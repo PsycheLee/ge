@@ -134,20 +134,6 @@ void SetSessionDeviceId() {
   }
 }
 
-Status SetSessionGraphId(const Graph &graph, uint32_t session_id, uint32_t graph_id) {
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  GE_CHECK_NOTNULL(compute_graph);
-  std::string session_graph_id = std::to_string(session_id) + "_" + std::to_string(graph_id);
-  if (!AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-    GELOGW("Set graph session_graph_id attr failed.");
-  } else {
-    GELOGD("Set graph session_graph_id attr to [%s]", session_graph_id.c_str());
-  }
-  for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
-    (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
-  }
-  return SUCCESS;
-}
 }
 
 static std::mutex mutex_;  // BuildGraph and RunGraph use
@@ -247,13 +233,17 @@ Status InnerSession::Initialize() {
   }
 
   GE_ASSERT_SUCCESS(InitializeVarManager());
+  is_initialized_ = true;
+  return SUCCESS;
+}
+
+Status InnerSession::CreateDFlowSessionIfNeed() {
   if (ExecutionRuntimeUtils::IsHeterogeneous()) {
     dflow_session_impl_ = MakeShared<DFlowSessionImpl>(session_id_, options_);
     GE_CHECK_NOTNULL(dflow_session_impl_, ", make DFlowSessionImpl failed");
     GE_ASSERT_SUCCESS(dflow_session_impl_->Initialize(options_));
     GELOGI("Session[%lu] will be implemented using dflow session", session_id_);
   }
-  is_initialized_ = true;
   return SUCCESS;
 }
 
@@ -375,11 +365,6 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   GE_ASSERT_SUCCESS(SetSessionGraphId(graph, session_id_, graph_id));
   UpdateGlobalSessionContext();
 
-  if (dflow_session_impl_ != nullptr) {
-    GE_CHK_STATUS_RET(dflow_session_impl_->AddGraph(graph_id, graph, options), "Dflow add graph failed.");
-    GELOGI("Add graph to dflow session success, graph_id=%u");
-    return SUCCESS;
-  }
   GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
   Status ret = user_hybrid_graph_manager_->AddGraph(graph_id, graph, options);
   if (ret != SUCCESS) {
@@ -392,6 +377,21 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   (void)ProfilingInit::Instance().SetDeviceIdByModelId(graph_id, device_id);
   ProfilingManager::Instance().SetGraphIdToDeviceMap(graph_id, device_id);
   GELOGI("[InnerSession:%lu] Add graph success, graph_id=%u.", session_id_, graph_id);
+  return SUCCESS;
+}
+
+Status InnerSession::SetSessionGraphId(const Graph &graph, uint64_t session_id, uint32_t graph_id) {
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  std::string session_graph_id = std::to_string(session_id) + "_" + std::to_string(graph_id);
+  if (!AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
+    GELOGW("Set graph session_graph_id attr failed.");
+  } else {
+    GELOGD("Set graph session_graph_id attr to [%s]", session_graph_id.c_str());
+  }
+  for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
+    (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
+  }
   return SUCCESS;
 }
 
@@ -410,8 +410,6 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
 
 Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
                                       const std::map<std::string, std::string> &options) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   GE_ASSERT_SUCCESS(SetSessionGraphId(graph, session_id_, graph_id));
   UpdateGlobalSessionContext();
@@ -429,11 +427,6 @@ Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
 
 Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
   GELOGI("[InnerSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
-  if (dflow_session_impl_ != nullptr) {
-    GE_CHK_STATUS_RET(dflow_session_impl_->RunGraph(graph_id, inputs, outputs),
-                      "run graph in dflow session failed, graph_id=%u.", graph_id);
-    return SUCCESS;
-  }
   if (std::unique_lock<std::mutex> lock{mutex_, std::try_to_lock}) {
     UpdateGlobalSessionContext();
     return graph_manager_.RunGraph(graph_id, inputs, outputs, GetSessionId());
@@ -454,8 +447,6 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   GE_ASSERT_NOTNULL(user_graphs_manager_);
   const Status res = user_graphs_manager_->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs, session_id_);
   if (res != SUCCESS) {
@@ -481,8 +472,6 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
           "stream = %p, input size = %zu, output size = %zu",
           session_id_, graph_id, stream, inputs.size(), outputs.size());
   }
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
   std::vector<GeTensor> ge_inputs;
   ge_inputs.reserve(inputs.size());
@@ -514,10 +503,6 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
 
 Status InnerSession::RemoveGraph(uint32_t graph_id) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  if (dflow_session_impl_ != nullptr) {
-    GE_CHK_STATUS_RET(dflow_session_impl_->RemoveGraph(graph_id), "Remove graph from dflow session failed.");
-    return SUCCESS;
-  }
   const auto device_id = GetContext().DeviceId();
   GELOGD("Remove device id %u", device_id);
   (void)ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
@@ -537,8 +522,6 @@ Status InnerSession::RemoveGraph(uint32_t graph_id) {
 Status InnerSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
@@ -570,8 +553,6 @@ Status InnerSession::RegisterCallBackFunc(
 Status InnerSession::RegisterCallBackFunc(
     const std::string &key,
     const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
@@ -613,15 +594,9 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<InputTensor
     input_tensor_desc.SetDataType(static_cast<ge::DataType>(input.data_type));
     ge_inputs.emplace_back(input_tensor_desc);
   }
-  Status ret = SUCCESS;
-  if (dflow_session_impl_ != nullptr) {
-    GELOGI("Build graph in dflow session.");
-    ret = dflow_session_impl_->BuildGraph(graph_id, ge_inputs);
-  } else {
-    UpdateGlobalSessionContext();
-    GeRootModelPtr ge_root_model = nullptr;
-    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
-  }
+  UpdateGlobalSessionContext();
+  GeRootModelPtr ge_root_model = nullptr;
+  Status ret = graph_manager_.BuildGraph(graph_id, ge_inputs, ge_root_model, session_id_, true);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
@@ -639,16 +614,10 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
   for (const auto &input : inputs) {
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
   }
-  Status ret = SUCCESS;
-  if (dflow_session_impl_ != nullptr) {
-    GELOGI("Build graph in dflow session.");
-    ret = dflow_session_impl_->BuildGraph(graph_id, ge_inputs);
-  } else {
-    UpdateGlobalSessionContext();
-    GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
-    GeRootModelPtr ge_root_model = nullptr;
-    ret = user_hybrid_graph_manager_->BuildGraph(graph_id, ge_inputs, session_id_);
-  }
+  UpdateGlobalSessionContext();
+  GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
+  GeRootModelPtr ge_root_model = nullptr;
+  Status ret = user_hybrid_graph_manager_->BuildGraph(graph_id, ge_inputs, session_id_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",
@@ -662,8 +631,6 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
 Status InnerSession::RunGraphAsync(uint32_t graph_id, std::vector<gert::Tensor> &&inputs,
                                    const RunAsyncCallbackV2 &callback) {
   GELOGI("[InnerSession:%lu] run graph on session, graph_id=%u.", session_id_, graph_id);
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
 
   GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
@@ -775,46 +742,11 @@ void InnerSession::SetTrainFlagOption() {
   GELOGI("train flag is %d in session", train_flag);
 }
 
-Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                       const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
-  GE_CHECK_NOTNULL(dflow_session_impl_);
-  return dflow_session_impl_->FeedDataFlowGraph(graph_id, indexes, inputs, info, timeout);
-}
-
-Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                       const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
-  GE_CHECK_NOTNULL(dflow_session_impl_);
-  return dflow_session_impl_->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
-}
-
-Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                                 const DataFlowInfo &info, int32_t timeout) const {
-  GE_CHECK_NOTNULL(dflow_session_impl_);
-  return dflow_session_impl_->FeedRawData(graph_id, raw_data_list, index, info, timeout);
-}
-
-Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                        std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
-  GE_CHECK_NOTNULL(dflow_session_impl_);
-  return dflow_session_impl_->FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
-}
-
-Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                        std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
-  GE_CHECK_NOTNULL(dflow_session_impl_);
-  return dflow_session_impl_->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
-}
-
 Status InnerSession::CompileGraph(uint32_t graph_id) {
-  if (dflow_session_impl_ != nullptr) {
-    GE_CHK_STATUS_RET(dflow_session_impl_->CompileGraph(graph_id, {}), "Dflow compile graph failed, graph_id=%u.",
-                      graph_id);
-  } else {
-    UpdateGlobalSessionContext();
-    GE_ASSERT_NOTNULL(user_graphs_manager_);
-    const auto ret = user_graphs_manager_->CompileGraph(graph_id, session_id_);
-    GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
-  }
+  UpdateGlobalSessionContext();
+  GE_ASSERT_NOTNULL(user_graphs_manager_);
+  const auto ret = user_graphs_manager_->CompileGraph(graph_id, session_id_);
+  GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
   GELOGI("[InnerSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
   return SUCCESS;
 }
@@ -826,8 +758,6 @@ Status InnerSession::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
 }
 
 Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.SetConstMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -838,8 +768,6 @@ Status InnerSession::SetGraphConstMemoryBase(uint32_t graph_id, const void *cons
 }
 
 Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.UpdateFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -851,8 +779,6 @@ Status InnerSession::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void 
 
 Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryType type, const void *const memory,
                                                     size_t size) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.SetFixedFeatureMemoryBase(graph_id, type, memory, size);
   GE_CHK_STATUS_RET(ret, "[Set][Memory]Failed, InnerSession:%lu, graph_id:%u, type:%d, memory:%p, size:%zu.",
@@ -861,8 +787,6 @@ Status InnerSession::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, MemoryTyp
 }
 
 Status InnerSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   UpdateGlobalSessionContext();
   const auto ret = graph_manager_.UpdateRefreshableFeatureMemoryBase(graph_id, memory, size);
   GE_CHK_STATUS_RET(ret, "[Update][Memory]Failed, InnerSession:%lu, graph_id:%u, memory:%p, size:%zu.",
@@ -885,8 +809,6 @@ Status InnerSession::UnregisterExternalAllocator(const void * const stream) cons
 }
 
 Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const {
-  GE_CHK_BOOL_RET_STATUS(dflow_session_impl_ == nullptr, UNSUPPORTED,
-                         "Dflow session does not support current function, pls check.");
   const auto &ordered_graph_ids = graph_manager_.GetOrderedGraphIds();
   GE_ASSERT_TRUE(!(ordered_graph_ids.empty()), "[PaRemapped][Graph]there is no graph, InnerSession:%ld", session_id_);
   Status ret;
@@ -937,20 +859,16 @@ Status InnerSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_i
 
 Status InnerSession::GetCompiledFlag(uint32_t graph_id, bool &flag) const {
   flag = false;
-  // 能和CompileGraph配合的接口，dflow都不涉及，因此这里默认返回false
-  if (dflow_session_impl_ != nullptr) {
-    return SUCCESS;
-  }
   GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
   return user_hybrid_graph_manager_->GetCompiledFlag(graph_id, flag);
 }
 
 Status InnerSession::SetCompiledFlag(uint32_t graph_id, bool flag) {
-  // 能和CompileGraph配合的接口，dflow都不涉及，因此这里默认返回false
-  if (dflow_session_impl_ != nullptr) {
-    return SUCCESS;
-  }
   GE_ASSERT_NOTNULL(user_hybrid_graph_manager_);
   return user_hybrid_graph_manager_->SetCompiledFlag(graph_id, flag);
+}
+
+std::shared_ptr<DFlowSessionImpl> InnerSession::GetDFlowSession() const {
+  return dflow_session_impl_;
 }
 }  // namespace ge

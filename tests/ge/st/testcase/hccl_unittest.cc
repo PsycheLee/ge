@@ -20,13 +20,6 @@
 
 
 namespace ge {
-
-namespace {
-HcclResult InitializeHeterogeneousRuntime(const std::string &group, void *tilingData, void *ccuTaskGroup) {
-  return HCCL_SUCCESS;
-}
-}  // namespace
-
 class UtestHccl: public testing::Test {
  protected:
   void SetUp() {
@@ -34,18 +27,5 @@ class UtestHccl: public testing::Test {
   void TearDown() {
   }
 };
-
-TEST_F(UtestHccl, HcomGetCcuTaskInfo) {
-  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
-  HcclDllHcomMgr::GetInstance().hccl_HcomGetCcuTaskInfo_func = &InitializeHeterogeneousRuntime;
-  std::string group = "comm1";
-  mgr.HcomGetCcuTaskInfoFunc(group, nullptr, nullptr);
-}
-
-TEST_F(UtestHccl, HcomGetCcuTaskInfo1) {
-  HcclDllHcomMgr mgr = HcclDllHcomMgr::GetInstance();
-  std::string group = "comm1";
-  mgr.HcomGetCcuTaskInfoFunc(group, nullptr, nullptr);
-}
 
 }

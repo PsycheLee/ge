@@ -428,7 +428,7 @@ Status CubeFusionCaseGenerator::GeneratorUbTask(const std::vector<::ascir::ImplG
             GELOGW("The graph %s not support generating ub task.", grouped_graph.GetName().c_str());
             return ge::GRAPH_SUCCESS;
           }
-          break;
+          continue;
         }
         if (ret != ge::GRAPH_SUCCESS) {
           GELOGE(ret, "Swap cast and brc, generator nddma node failed.");

@@ -45,6 +45,7 @@ namespace ascgen_utils {
     int64_t has_relu{0};
     bool is_batch{false};
     bool is_bias{false};
+    bool is_offset_w{false};
     std::string output_dtype;
     std::string input_dtype;
     std::string m;
@@ -181,6 +182,8 @@ namespace ascgen_utils {
   bool IsCubeCommonFusedScheduled(const ascir::FusedScheduledResult &fused_schedule_result);
   bool IsCubeType(const ascir::ImplGraph &impl_graph);
   bool IsCubeTypeWithBatch(const ascir::ImplGraph &impl_graph);
+  bool IsCubeTypeWithBias(const ascir::ImplGraph &impl_graph);
+  bool IsCubeTypeWithOffsetW(const ascir::ImplGraph &impl_graph);
   ge::Status ParseMatmulAttr(const ascir::NodeView &node, MatMulAttr &mm_attr_data);
   bool IsCubeGroupType(const ascir::ScheduleGroup &sched_group);
   bool IsSatetyResultType(const ascir::ScheduledResult &sched_result);

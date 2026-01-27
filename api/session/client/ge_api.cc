@@ -123,7 +123,7 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
     return;
   }
   uint64_t tmp_session_id = 0UL;
-  const Status ret = g_session_manager->CreateSession(options, tmp_session_id);
+  Status ret = g_session_manager->CreateSession(options, tmp_session_id);
   // failed guarder, should call GE_DISMISS_GUARD if success
   GE_DISMISSABLE_GUARD(create_failed,
                        ([tmp_session_id]() {g_session_manager->DestroySession(tmp_session_id);}));
@@ -134,6 +134,15 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
   }
 
   session_id = tmp_session_id;
+
+  auto inner_session = g_session_manager->GetSession(session_id);
+  ret = inner_session->CreateDFlowSessionIfNeed();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "Construct session failed, error code:%u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "Construct session failed, error code:%u.", ret);
+    return;
+  }
+
   GE_DISMISS_GUARD(create_failed);
   GELOGT(TRACE_STOP, "Session construct finished, session id is %lu", session_id);
 }
@@ -315,7 +324,19 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<s
 
   auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
-  const auto ret = inner_session->AddGraph(graph_id, graph, options);
+
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    GE_ASSERT_SUCCESS(InnerSession::SetSessionGraphId(graph, sessionId_, graph_id),
+                      "Set session graph id failed.");
+    inner_session->UpdateGlobalSessionContext();
+    ret = dflow_session->AddGraph(graph_id, graph, options);
+    GELOGI("Add graph to dflow session success, graph_id=%u", graph_id);
+  } else {
+    ret = inner_session->AddGraph(graph_id, graph, options);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
 
@@ -354,7 +375,18 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<A
   GELOGD("Adding graph to session");
   auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Add graph failed, session_id:%lu.", sessionId_);
-  const auto ret = inner_session->AddGraph(graph_id, graph, str_options);
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    GE_ASSERT_SUCCESS(InnerSession::SetSessionGraphId(graph, sessionId_, graph_id),
+                      "Set session graph id failed.");
+    inner_session->UpdateGlobalSessionContext();
+    ret = dflow_session->AddGraph(graph_id, graph, str_options);
+    GELOGI("Add graph to dflow session success, graph_id=%u", graph_id);
+  } else {
+    ret = inner_session->AddGraph(graph_id, graph, str_options);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
 
@@ -393,6 +425,11 @@ Status Session::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
     GELOGW("[Check][Param] Check supported options failed.");
   }
 
+  // Check if dflow session is enabled (not supported for AddGraphWithCopy)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   GELOGD("Adding graph to session");
   const Status ret = inner_session->AddGraphWithCopy(graph_id, graph, str_options);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
@@ -409,14 +446,23 @@ Status Session::RemoveGraph(uint32_t graph_id) {
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
-  
+
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRemoveGraph);
   GELOGT(TRACE_INIT, "Session RemoveGraph start, graph_id: %u", graph_id);
 
   // call RemoveGraph
   auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Remove graph failed, session_id:%lu.", sessionId_);
-  const auto ret = inner_session->RemoveGraph(graph_id);
+
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    inner_session->UpdateGlobalSessionContext();
+    ret = dflow_session->RemoveGraph(graph_id);
+  } else {
+    ret = inner_session->RemoveGraph(graph_id);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Remove graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
 
@@ -482,15 +528,21 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
 
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", sessionId_);
-  const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
-    "Run graph failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
-
   GELOGI("Session RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
          sessionId_, graph_id, inputs.size(), outputs.size());
 
-  // call RunGraph
-  Status ret = inner_session->RunGraph(graph_id, inputs, outputs);
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    inner_session->UpdateGlobalSessionContext();
+    ret = dflow_session->RunGraph(graph_id, inputs, outputs);
+  } else {
+    const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
+    GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+      "Run graph failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
+    ret = inner_session->RunGraph(graph_id, inputs, outputs);
+  }
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
@@ -521,6 +573,11 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph with stream async failed, session_id:%lu.",
                          sessionId_);
 
+  // Check if dflow session is enabled (not supported for RunGraphWithStreamAsync)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const Status ret = inner_session->RunGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Run graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p.",
@@ -542,6 +599,12 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
                          sessionId_);
+
+  // Check if dflow session is enabled (not supported for ExecuteGraphWithStreamAsync)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const auto ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, "
@@ -559,6 +622,11 @@ Status Session::RegisterCallBackFunc(const std::string &key, const pCallBackFunc
 
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  // Check if dflow session is enabled (not supported for RegisterCallBackFunc)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
 
   return inner_session->RegisterCallBackFunc(key, callback);
 }
@@ -578,6 +646,11 @@ Status Session::RegisterCallBackFunc(const char *key, const session::pCallBackFu
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
+  // Check if dflow session is enabled (not supported for RegisterCallBackFunc)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   return inner_session->RegisterCallBackFunc(str_key, callback);
 }
 
@@ -591,13 +664,33 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo>
 
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Build graph failed, session_id:%lu.", sessionId_);
-  const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
-    "Build graph failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
   GELOGT(TRACE_INIT, "start to build graph, session_id: %lu, graph_id: %u, input size %zu",
          sessionId_, graph_id, inputs.size());
 
-  const Status ret = inner_session->BuildGraph(graph_id, inputs);
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    inner_session->UpdateGlobalSessionContext();
+    GELOGI("Build graph in dflow session.");
+    std::vector<ge::GeTensor> ge_inputs;
+    for (auto const &input : inputs) {
+      std::vector<int64_t> input_dims;
+      (void)std::transform(input.dims.begin(), input.dims.end(), std::back_inserter(input_dims),
+                           [](int64_t x) -> int64_t { return x; });
+      GeShape input_shape(input_dims);
+      GeTensorDesc input_tensor_desc;
+      input_tensor_desc.SetShape(input_shape);
+      input_tensor_desc.SetDataType(static_cast<ge::DataType>(input.data_type));
+      ge_inputs.emplace_back(input_tensor_desc);
+    }
+    ret = dflow_session->BuildGraph(graph_id, ge_inputs);
+  } else {
+    const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
+    GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+      "Build graph failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
+    ret = inner_session->BuildGraph(graph_id, inputs);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Build graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
   return SUCCESS;
@@ -638,11 +731,24 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inp
 
   auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Build graph failed, session_id:%lu.", sessionId_);
-  const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
-  GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
-    "Build graph failed, check compiled flag failed, graph_id=%u", graph_id);
 
-  const auto ret = inner_session->BuildGraph(graph_id, inputs);
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    inner_session->UpdateGlobalSessionContext();
+    GELOGI("Build graph in dflow session.");
+    std::vector<ge::GeTensor> ge_inputs;
+    for (const auto &input : inputs) {
+      ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
+    }
+    ret = dflow_session->BuildGraph(graph_id, ge_inputs);
+  } else {
+    const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
+    GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
+      "Build graph failed, check compiled flag failed, graph_id=%u", graph_id);
+    ret = inner_session->BuildGraph(graph_id, inputs);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Build graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
   GELOGD("BuildGraph finished in Session, graph_id: %u", graph_id);
@@ -672,6 +778,12 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
   Status ret = FAILED;
   auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph async failed, session_id:%lu.", sessionId_);
+
+  // Check if dflow session is enabled (not supported for RunGraphAsync)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, false);
   if (check_ret != SUCCESS) {
     if (callback != nullptr) {
@@ -682,6 +794,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
     REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, incompatible with API CompileGraph, graph_id=%u", graph_id);
     return check_ret;
   }
+
   std::vector<gert::Tensor> tensors_view;
   GE_ASSERT_SUCCESS(TensorTransUtils::AsTensorsView(inputs, tensors_view));
   ret = inner_session->RunGraphAsync(graph_id, std::move(tensors_view), callback_wrapper);
@@ -768,7 +881,9 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
   GELOGI("Feed data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
-  const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, info, timeout);
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHECK_NOTNULL(dflow_session, "dflow session is nullptr");
+  const Status ret = dflow_session->FeedDataFlowGraph(graph_id, indexes, inputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
@@ -791,7 +906,9 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
   GELOGI("Feed flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
-  const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHECK_NOTNULL(dflow_session, "dflow session is nullptr");
+  const Status ret = dflow_session->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
   const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
                          status, "[Feed][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
@@ -811,7 +928,9 @@ Status Session::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_d
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
   GELOGI("Feed raw data to data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
-  const Status ret = inner_session->FeedRawData(graph_id, raw_data_list, index, info, timeout);
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHECK_NOTNULL(dflow_session, "dflow session is nullptr");
+  const Status ret = dflow_session->FeedRawData(graph_id, raw_data_list, index, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
@@ -838,7 +957,9 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
   GELOGI("Fetch data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
-  Status ret = inner_session->FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHECK_NOTNULL(dflow_session, "dflow session is nullptr");
+  Status ret = dflow_session->FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
   const bool need_convert_error_code = ((ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) && timeout != 0);
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
@@ -863,7 +984,9 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
 
   GELOGI("Fetch flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
-  Status ret = inner_session->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHECK_NOTNULL(dflow_session, "dflow session is nullptr");
+  Status ret = dflow_session->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
   const bool need_convert_error_code = ((ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) && timeout != 0);
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
@@ -879,12 +1002,23 @@ Status Session::CompileGraph(uint32_t graph_id) {
 
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
-  const auto ret = inner_session->CompileGraph(graph_id);
-  GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
-      ret, sessionId_, graph_id);
-  GE_ASSERT_SUCCESS(inner_session->SetCompiledFlag(graph_id, true),
-      "[Compile][Graph]Compile graph failed, set compiled flag failed, session_id:%lu, graph_id:%u",
-      sessionId_, graph_id);
+
+  // Check if dflow session is enabled
+  const auto dflow_session = inner_session->GetDFlowSession();
+  Status ret;
+  if (dflow_session != nullptr) {
+    inner_session->UpdateGlobalSessionContext();
+    ret = dflow_session->CompileGraph(graph_id, {});
+    GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
+        ret, sessionId_, graph_id);
+  } else {
+    ret = inner_session->CompileGraph(graph_id);
+    GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
+        ret, sessionId_, graph_id);
+    GE_ASSERT_SUCCESS(inner_session->SetCompiledFlag(graph_id, true),
+        "[Compile][Graph]Compile graph failed, set compiled flag failed, session_id:%lu, graph_id:%u",
+        sessionId_, graph_id);
+  }
   GELOGT(TRACE_STOP, "Compile graph success, graph_id: %u.", graph_id);
   GELOGI("Compile graph success, graph_id: %u.", graph_id);
   return SUCCESS;
@@ -914,6 +1048,12 @@ Status Session::SetGraphConstMemoryBase(uint32_t graph_id, const void *const mem
 
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  // Check if dflow session is enabled (not supported for SetGraphConstMemoryBase)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
   GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
     "[Set][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
@@ -935,6 +1075,12 @@ Status Session::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *cons
   }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  // Check if dflow session is enabled (not supported for UpdateGraphFeatureMemoryBase)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
   GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
     "[Update][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
@@ -961,6 +1107,12 @@ Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, Memory
   }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  // Check if dflow session is enabled (not supported for SetGraphFixedFeatureMemoryBaseWithType)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
   GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
     "[Set][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
@@ -982,6 +1134,12 @@ Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const
   }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
+
+  // Check if dflow session is enabled (not supported for UpdateGraphRefreshableFeatureMemoryBase)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   const auto check_ret = CheckCompiledFlag(inner_session, graph_id, true);
   GE_CHK_BOOL_RET_STATUS(check_ret == SUCCESS, check_ret,
     "[Update][Memory]Failed, graph needs to be compiled first, graph_id=%u", graph_id);
@@ -1032,6 +1190,12 @@ Status Session::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint6
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, INTERNAL_ERROR, "[Get][Session] failed, session_id:%lu.",
                          sessionId_);
+
+  // Check if dflow session is enabled (not supported for PaRemapped)
+  const auto dflow_session = inner_session->GetDFlowSession();
+  GE_CHK_BOOL_RET_STATUS(dflow_session == nullptr, UNSUPPORTED,
+                         "Dflow session does not support current function, pls check.");
+
   return inner_session->PaRemapped(va, new_pa, len);
 }
 }  // namespace ge
