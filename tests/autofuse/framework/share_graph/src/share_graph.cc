@@ -5002,13 +5002,6 @@ static void CreateSinBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
-/**
- *      NetOutput
- *         |
- *       AscBc
- *      /     \
- *   data0  data1
- */
 ge::ComputeGraphPtr ShareGraph::BF16SinFusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("sin_bf16_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
@@ -5058,13 +5051,6 @@ static void CreateSqrtBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
-/**
- *      NetOutput
- *         |
- *       AscBc
- *      /     \
- *   data0  data1
- */
 ge::ComputeGraphPtr ShareGraph::BF16SqrtFusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("sqrt_bf16_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
@@ -5114,13 +5100,6 @@ static void CreateRsqrtBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
-/**
- *      NetOutput
- *         |
- *       AscBc
- *      /     \
- *   data0  data1
- */
 ge::ComputeGraphPtr ShareGraph::BF16RsqrtFusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("rsqrt_bf16_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
@@ -5170,13 +5149,6 @@ static void CreateSigmoidBf16AscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
-/**
- *      NetOutput
- *         |
- *       AscBc
- *      /     \
- *   data0  data1
- */
 ge::ComputeGraphPtr ShareGraph::BF16SigmoidFusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("sigmoid_bf16_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);

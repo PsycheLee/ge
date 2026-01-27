@@ -39,7 +39,6 @@ class TestBackendBf16RsqrtE2e : public testing::Test {
 };
 
 TEST_F(TestBackendBf16RsqrtE2e, Bf16RsqrtE2eCodegen) {
-
   bool gen_success = true;
   std::string tiling_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
@@ -47,15 +46,13 @@ TEST_F(TestBackendBf16RsqrtE2e, Bf16RsqrtE2eCodegen) {
 )";
 
   // shape_info 和 BF16RsqrtFusedGraph入参dims_size匹配（个数相同，命名规则为s开头、编号从0开始）
-  std::map<std::string, std::string> shape_info(
-      { {"s0", "stub_s0"}, {"s1", "stub_s1"} }
-  );
+  std::map<std::string, std::string> shape_info({{"s0", "stub_s0"}, {"s1", "stub_s1"}});
   auto graph = ascir::ShareGraph::BF16RsqrtFusedGraph(2);
-  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
+  std::cout << "KERNEL_SRC_LIST=" << KERNEL_SRC_LIST << std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
-  const std::string& kernel_src_file_name = parts[0];
-  const std::string& tiling_src_file_name = parts[1];
-  const std::string& tiling_data_src_file_name = parts[2];
+  const std::string &kernel_src_file_name = parts[0];
+  const std::string &tiling_src_file_name = parts[1];
+  const std::string &tiling_data_src_file_name = parts[2];
 
   try {
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
@@ -74,8 +71,7 @@ TEST_F(TestBackendBf16RsqrtE2e, Bf16RsqrtE2eCodegen) {
     kernel_file << tiling_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
-  }
-  catch (...) {
+  } catch (...) {
     gen_success = false;
   }
 

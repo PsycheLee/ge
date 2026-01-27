@@ -388,28 +388,11 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &sqrt_node) {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
-    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    for (size_t i = 0; i < node_inputs().size(); i++) {
-      if (dtype_conversion_map.find(node_inputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.first.emplace_back(dtype_conversion_map[node_inputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
-      }
-    }
-    for (size_t i = 0; i < node_outputs().size(); i++) {
-      if (dtype_conversion_map.find(node_outputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.second.emplace_back(dtype_conversion_map[node_outputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
-      }
-    }
-    return conversion_dtype;
+    return GetConversionFromDtypeMap(sqrt_node, dtype_conversion_map);
   }
 };
 
@@ -425,31 +408,13 @@ class RsqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     (void) rsqrt_node;
     return true;
   }
-
   // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-  GetConversionDtype(const ge::AscNode &node) {
+  GetConversionDtype(const ge::AscNode &rsqrt_node) {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
-    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    for (size_t i = 0; i < node_inputs().size(); i++) {
-      if (dtype_conversion_map.find(node_inputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.first.emplace_back(dtype_conversion_map[node_inputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
-      }
-    }
-    for (size_t i = 0; i < node_outputs().size(); i++) {
-      if (dtype_conversion_map.find(node_outputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.second.emplace_back(dtype_conversion_map[node_outputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
-      }
-    }
-    return conversion_dtype;
+    return GetConversionFromDtypeMap(rsqrt_node, dtype_conversion_map);
   }
 };
 
@@ -837,31 +802,12 @@ class SigmoidAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "Sigmoid";
   }
-
-  // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
   GetConversionDtype(const ge::AscNode &node) {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
-    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    for (size_t i = 0; i < node_inputs().size(); i++) {
-      if (dtype_conversion_map.find(node_inputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.first.emplace_back(dtype_conversion_map[node_inputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
-      }
-    }
-    for (size_t i = 0; i < node_outputs().size(); i++) {
-      if (dtype_conversion_map.find(node_outputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.second.emplace_back(dtype_conversion_map[node_outputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
-      }
-    }
-    return conversion_dtype;
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
   }
 };
 
@@ -1643,30 +1589,12 @@ class SinAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSinTmpSizeV2(node);
   }
-  // 如果需要插入cast节点，返回cast的目的类型
   [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
   GetConversionDtype(const ge::AscNode &node) {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
         {DT_BF16, DT_FLOAT},
     };
-    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
-    AscNodeInputs node_inputs = node.inputs;
-    AscNodeOutputs node_outputs = node.outputs;
-    for (size_t i = 0; i < node_inputs().size(); i++) {
-      if (dtype_conversion_map.find(node_inputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.first.emplace_back(dtype_conversion_map[node_inputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
-      }
-    }
-    for (size_t i = 0; i < node_outputs().size(); i++) {
-      if (dtype_conversion_map.find(node_outputs[i].attr.dtype) != dtype_conversion_map.end()) {
-        conversion_dtype.second.emplace_back(dtype_conversion_map[node_outputs[i].attr.dtype]);
-      } else {
-        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
-      }
-    }
-    return conversion_dtype;
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
   }
 };
 

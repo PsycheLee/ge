@@ -1,71 +1,72 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
- * CANN Open Software License Agreement Version 2.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- */
-
-#include <fstream>
+* Copyright (c) Huawei Technologies Co., Ltd. 2025 All rights reserved.
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+* http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
 #include <gtest/gtest.h>
-#include <exception>
-#include <filesystem>
-#include "codegen.h"
-#include "optimize.h"
-#include "share_graph.h"
-#include "backend_common.h"
+#include <cmath>
+#include "tikicpulib.h"
 
-#include <iostream>
-#include <vector>
-#include <string>
-#include <sstream>
-#include "runtime_stub.h"
-#include "common/platform_context.h"
+#include "autofuse_tiling_data.h"
+extern "C" __global__ __aicore__ void rsqrt_bf16_test(GM_ADDR x1, GM_ADDR y1, GM_ADDR workspace, GM_ADDR tiling);
+extern "C" int64_t AutofuseTiling(uint32_t s0, uint32_t s1, AutofuseTilingData *tiling, uint32_t *workspaceSize,
+                                 uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size);
 
-class TestBf16RsqrtKernelE2e : public testing::Test {
- protected:
-  void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    ge::PlatformContext::GetInstance().Reset();
-    auto stub_v2 = std::make_shared<ge::RuntimeStubV2>();
-    ge::RuntimeStub::SetInstance(stub_v2);
-  }
-  void TearDown() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    ge::RuntimeStub::Reset();
-  }
-};
+class E2E_BackendBf16Rsqrt_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
 
-TEST_F(TestBf16RsqrtKernelE2e, Bf16RsqrtKernelE2eRun) {
-  uint32_t total_size = 32 * 32;
-  auto x = new half[total_size];
-  auto y = new half[total_size];
+TEST_P(E2E_BackendBf16Rsqrt_Code, CalculateCorrect) {
+ auto test_shape = GetParam();
 
-  for (uint32_t i = 0; i < total_size; ++i) {
-    x[i] = (half)(i + 1);  // Avoid 0 for rsqrt
-  }
+ uint64_t block_dim = 48;
 
-  struct AutofuseTilingData {
-    uint32_t block_dim;
-    uint32_t s0;
-    uint32_t s1;
-  };
+ int test_size = test_shape[0] * test_shape[1];
 
-  AutofuseTilingData tiling_data;
-  tiling_data.block_dim = 1;
-  tiling_data.s0 = 32;
-  tiling_data.s1 = 32;
+ AutofuseTilingData tiling_data;
+ bfloat16_t *x = (bfloat16_t *)AscendC::GmAlloc(test_size * sizeof(bfloat16_t) + 32);
+ bfloat16_t *y = (bfloat16_t *)AscendC::GmAlloc(test_size * sizeof(bfloat16_t) + 32);
+ bfloat16_t *expect = (bfloat16_t *)AscendC::GmAlloc(test_size * sizeof(bfloat16_t) + 32);
 
-  extern "C" __global__ __aicore__ void rsqrt_bf16_test(GM_ADDR x1, GM_ADDR y1, GM_ADDR workspace, GM_ADDR tiling);
-  ICPU_RUN_KF(rsqrt_bf16_test, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t *)&tiling_data);
+ // Prepare test and expect data
+ srand(1);
+ for (int i = 0; i < test_size; i++) {
+   // Generate random float values
+   double val = static_cast<float>(double()) / RAND_MAX * 2.0f - 1.0f;  // range [-1, 1]
+   x[i] = static_cast<bfloat16_t>(val);
+   // Calculate expected Rsqrt result
+   expect[i] = static_cast<bfloat16_t>(1.0f / std::sqrt(val));
+ }
 
-  for (uint32_t i = 0; i < total_size; ++i) {
-    float expected = 1.0f / std::sqrt((float)x[i]);
-    EXPECT_NEAR((float)y[i], expected, 1e-3f);
-  }
+ // Launch
+ uint32_t ws_size = 0;
+ AutofuseTiling(test_shape[0], test_shape[1], &tiling_data, &ws_size, &block_dim, 48, 192 * 1024);
+ printf("tiling key: %d, core_num: %d\n", tiling_data.tiling_key, tiling_data.block_dim);
 
-  delete[] x;
-  delete[] y;
+ AscendC::SetKernelMode(KernelMode::AIV_MODE);
+ ICPU_RUN_KF(sin_bf16_test, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t *)&tiling_data);
+
+ // Count difference
+ uint32_t diff_count = 0;
+ for (int i = 0; i < test_size; i++) {
+   if (std::fabs(y[i] - expect[i]) > 1e-3) {
+     diff_count++;
+   }
+ }
+
+ EXPECT_EQ(diff_count, 0) << " of " << test_size;
+
+ AscendC::GmFree(x);
+ AscendC::GmFree(y);
+ AscendC::GmFree(expect);
 }
+
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendBf16Sin_Code, ::testing::Values(std::vector<int>{32, 16}));

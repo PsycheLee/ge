@@ -69,5 +69,4 @@ TEST_P(E2E_BackendBf16Sin_Code, CalculateCorrect) {
   AscendC::GmFree(expect);
 }
 
-INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendBf16Sin_Code,
-                         ::testing::Values(std::vector<int>{32, 16}));
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendBf16Sin_Code, ::testing::Values(std::vector<int>{32, 16}));

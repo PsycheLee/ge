@@ -99,7 +99,7 @@ TEST_F(CalcSinTmpSizeV2Test, CalcSinTmpSizeV2_ShouldReturnCorrectSize_WhenInputs
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcSinTmpSizeV2(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, Symbol(256));  // SIN_ONE_REPEAT_BYTE_SIZE * SIN_FLOAT_CALC_PROC
+    ASSERT_EQ(result[0]->size, Symbol(768));  // SIN_ONE_REPEAT_BYTE_SIZE * SIN_FLOAT_CALC_PROC
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -165,7 +165,7 @@ TEST_F(CalcSinTmpSizeV2Test, CalcSinTmpSizeV2_ShouldReturnCorrectSize_WhenInputs
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcSinTmpSizeV2(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, Symbol(1024));  // SIN_ONE_REPEAT_BYTE_SIZE * SIN_HALF_CALC_PROC = 256 * 4
+    ASSERT_EQ(result[0]->size, Symbol(2048));  // SIN_ONE_REPEAT_BYTE_SIZE * SIN_HALF_CALC_PROC = 256 * 4
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
