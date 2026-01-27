@@ -34,15 +34,15 @@ class ExternalAllocatorDesc {
 public:
     ExternalAllocatorDesc(): obj(nullptr), allocFunc(nullptr), freeFunc(nullptr), allocAdviseFunc(nullptr), getAddrFromBlockFunc(nullptr) {}
     ExternalAllocatorDesc(aclrtAllocator allocator,
-                     aclrtAllocatorAllocFunc allocFunc,
-                     aclrtAllocatorFreeFunc freeFunc,
-                     aclrtAllocatorAllocAdviseFunc allocAdviseFunc,
-                     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunc):
+                     aclrtAllocatorAllocFunc allocFunction,
+                     aclrtAllocatorFreeFunc freeFunction,
+                     aclrtAllocatorAllocAdviseFunc allocAdviseFunction,
+                     aclrtAllocatorGetAddrFromBlockFunc getAddrFromBlockFunction) :
                      obj(allocator),
-                     allocFunc(allocFunc),
-                     freeFunc(freeFunc),
-                     allocAdviseFunc(allocAdviseFunc),
-                     getAddrFromBlockFunc(getAddrFromBlockFunc) {}
+                     allocFunc(allocFunction),
+                     freeFunc(freeFunction),
+                     allocAdviseFunc(allocAdviseFunction),
+                     getAddrFromBlockFunc(getAddrFromBlockFunction) {}
     ~ExternalAllocatorDesc() {}
     bool operator==(const ExternalAllocatorDesc &allocatorDesc) const
     {
