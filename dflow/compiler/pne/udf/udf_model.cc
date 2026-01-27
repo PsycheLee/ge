@@ -77,13 +77,13 @@ std::string UdfModel::GetLogicDeviceId(bool is_redundant) const {
     GELOGD("udf model graph is null, return empty logic device id.");
     return "";
   }
+  std::string logic_device_id;
   const auto attr_name = is_redundant ? ATTR_NAME_REDUNDANT_LOGIC_DEV_ID : ATTR_NAME_LOGIC_DEV_ID;
-  const std::string *logic_id_ptr = AttrUtils::GetStr(graph, attr_name);
-  if (logic_id_ptr == nullptr) {
+  if ((!AttrUtils::GetStr(graph, attr_name, logic_device_id))) {
     GELOGD("graph[%s] has not set logic device id, redundant flag[%d].",
            graph->GetName().c_str(), static_cast<int32_t>(is_redundant));
     return "";
   }
-  return *logic_id_ptr;
+  return logic_device_id;
 }
 }  // namespace ge

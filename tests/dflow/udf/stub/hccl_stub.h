@@ -8,10 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-//
-// Created by root on 12/5/23.
-//
-
 #ifndef UDF_HCCL_STUB_H
 #define UDF_HCCL_STUB_H
 

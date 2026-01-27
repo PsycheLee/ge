@@ -1109,12 +1109,11 @@ Status DynamicModelExecutor::InitExternalWeightMem(const ComputeGraphPtr &root_g
 
     FileConstantMem external_weight{};
     std::string fileconstant_name;
-    const std::string* fileconstant_name_ptr = AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION);
-    if (fileconstant_name_ptr == nullptr || fileconstant_name_ptr->empty()) {
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION, fileconstant_name);
+    if (fileconstant_name.empty()) {
       GELOGE(PARAM_INVALID, "File constant name invalid.");
       return PARAM_INVALID;
     }
-    fileconstant_name = *fileconstant_name_ptr;
     int64_t attr_length = 0;
     (void)AttrUtils::GetInt(op_desc, ATTR_NAME_LENGTH, attr_length);
     if ((attr_length < 0) || (attr_length >= INT64_MAX)) {

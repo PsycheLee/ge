@@ -111,7 +111,7 @@ void TransArray2ArgsOption(const char *arg) {
     g_args_option[key] = value;
 }
 
-bool ParseArgs(int32_t argc, char *const argv[], FlowFuncStartParams &start_params) {
+bool ParseArgs(int32_t argc, char *argv[], FlowFuncStartParams &start_params) {
     UDF_LOG_INFO("Begin to parse args, argc=%d.", argc);
     for (int32_t i = 1; i < argc; i++) {
         const char *arg = argv[i];

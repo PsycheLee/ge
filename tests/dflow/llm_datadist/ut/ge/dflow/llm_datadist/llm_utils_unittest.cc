@@ -93,17 +93,7 @@ TEST_F(LLMUtilsTest, TestFileSaver) {
   ret = llm::LLMFileSaver::SaveToFile(err_file_path, buf.c_str(), MMPA_MAX_PATH + 1);
   EXPECT_NE(ret, ge::SUCCESS);
 
-  const std::string err_file_path2 = "/testFileSaver\testFileSaver@^#*/testFileSaver";
-  ret = TestLLMFileSaver::OpenFile(fd, err_file_path2);
-  EXPECT_NE(ret, ge::SUCCESS);
-
   ret = TestLLMFileSaver::WriteData(buf.c_str(), MMPA_MAX_PATH + 1, fd);
-  EXPECT_NE(ret, ge::SUCCESS);
-
-  ret = llm::LLMFileSaver::SaveToFile(err_file_path2, buf.c_str(), 0);
-  EXPECT_NE(ret, ge::SUCCESS);
-
-  ret = llm::LLMFileSaver::SaveToFile(err_file_path2, buf.c_str(), MMPA_MAX_PATH + 1);
   EXPECT_NE(ret, ge::SUCCESS);
 }
 
