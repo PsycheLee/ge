@@ -16,6 +16,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "utils/extern_math_util.h"
 #include "external/ge_common/ge_api_types.h"
+#include "checker.h"
 
 namespace ge {
 namespace {
@@ -182,5 +183,32 @@ graphStatus GEContext::SetOptionNameMap(const std::string &option_name_map_json)
 
 OptimizationOption &GEContext::GetOo() const {
   return GetThreadLocalContext().GetOo();
+}
+
+void* SinkableOpKernelArgs::HostArgsToDevice(ge::VirtualMemoryBlockManager *allocator, const void* host_args, size_t arg_size) {
+  GE_ASSERT_NOTNULL(host_args);
+  GE_ASSERT_NOTNULL(dev_addr);
+  GE_ASSERT_TRUE(arg_size <= len, "arg_size can not be larger than %zu", arg_size, len);
+  //GE_ASSERT_RT_OK(rtMemcpy(dev_addr, len, host_args, arg_size, RT_MEMCPY_HOST_TO_DEVICE));
+  allocator->CopyH2d(dev_addr, len, host_args, arg_size);
+  GELOGI("thj return dev_addr %p", dev_addr);
+  return dev_addr;
+}
+
+Status SinkableOpKernelArgs::SpecifyIoOffset(gert::SinkableOpIo type, size_t offset[], size_t offset_num) {
+  for(size_t i = 0U; i < offset_num; ++i) {
+    if (offset[i] % 8 != 0) {
+      GELOGI("offset should be multiples of 8", offset[i]);
+      return FAILED;
+    }
+    if (type == gert::SinkableOpIo::kInput) {
+      input_offsets_map[i].emplace_back(offset[i]);
+    }
+    if (type == gert::SinkableOpIo::kOutput) {
+      output_offsets_map[i].emplace_back(offset[i]);
+    }
+    GELOGI("thj SpecifyIoOffset %d, %zu", offset[i], static_cast<int32_t>(type));
+  }
+  return SUCCESS;
 }
 }  // namespace ge

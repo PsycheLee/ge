@@ -19,6 +19,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/node_utils.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "runtime/rt_model.h"
 
 namespace ge {
 namespace {
@@ -52,6 +53,7 @@ Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     int64_t tensor_size = 0;
     GE_ASSERT_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
     TensorUtils::SetSize(*op_desc->MutableOutputDesc(i), tensor_size);
+    GELOGI("************* thj set %s output %zu, size %ld", op_desc->GetNamePtr(), i, tensor_size);
   }
   (void)node;
   return SUCCESS;
@@ -69,6 +71,8 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   task_def.set_sqe_num(kMaxCustomOpSqeNum);
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+  GELOGI("*************** thj gen fake custom task, type is %d, topo id is %ld, stream_id %ld",
+         static_cast<int32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL), node.GetOpDesc()->GetId(), node.GetOpDesc()->GetStreamId());
   tasks.push_back(task_def);
   return SUCCESS;
 }

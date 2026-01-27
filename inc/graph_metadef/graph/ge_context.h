@@ -16,6 +16,7 @@
 #include <vector>
 #include "graph/ge_error_codes.h"
 #include "graph/option/optimization_option.h"
+#include "exe_graph/runtime/sinkable_op_execution_context.h"
 
 namespace ge {
 class GEContext {
@@ -54,5 +55,30 @@ class GEContext {
 /// @return
 GEContext &GetContext();
 static_assert(sizeof(GEContext) == 4U, "Do not add member to a thread-safe global variable");
+
+class VirtualMemoryBlockManager {
+ public:
+  VirtualMemoryBlockManager() {}
+  VirtualMemoryBlockManager(const VirtualMemoryBlockManager &) = delete;
+  VirtualMemoryBlockManager(VirtualMemoryBlockManager &&) = delete;
+  VirtualMemoryBlockManager &operator=(const VirtualMemoryBlockManager &) = delete;
+  VirtualMemoryBlockManager &operator=(VirtualMemoryBlockManager &&) = delete;
+  virtual void *Malloc(const std::string &purpose, const size_t size) = 0;
+  virtual void CopyH2d(void *dev_addr, size_t dev_size, const void *host_addr, size_t host_size) = 0;
+  virtual void Release() = 0;
+  virtual ~VirtualMemoryBlockManager() = default;
+};
+
+class SinkableOpKernelArgs {
+ public:
+  void* HostArgsToDevice(ge::VirtualMemoryBlockManager *allocator, const void* host_args, size_t arg_size);
+  Status SpecifyIoOffset(gert::SinkableOpIo type, size_t offset[], size_t offset_num);
+
+  std::map<size_t, std::vector<size_t>> input_offsets_map;
+  std::map<size_t, std::vector<size_t>> output_offsets_map;
+  void *dev_addr{nullptr};
+  std::vector<uint64_t> io_addrs;
+  size_t len{0U};
+};
 }  // namespace ge
 #endif  //  INC_GRAPH_GE_CONTEXT_H_
