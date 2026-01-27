@@ -529,7 +529,8 @@ REG_ASC_IR(BatchMatMulOffsetBias)
 REG_ASC_IR(Sin)
     .Input("x", "T")
     .Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT})
+    .ComputeType(ge::ComputeType::kComputeElewise)
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16})
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SinAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::SinAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
@@ -538,6 +539,7 @@ REG_ASC_IR(Rshift)
     .Input("x1", "T")
     .Input("x2", "T")
     .Output("y", "T")
+    .ComputeType(ge::ComputeType::kComputeElewise)
     .DataType("T", TensorType{DT_INT8, DT_INT16, DT_INT32, DT_INT64})
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::RshiftAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::RShiftAscIrCodegenImplV2>(),
