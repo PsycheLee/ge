@@ -22,7 +22,6 @@
 #include "graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "utils/auto_fuse_config.h"
 #include "utils/not_fuse_reason_code.h"
 
@@ -965,7 +964,7 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
 bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
-  static std::set<std::string> has_been_dumped_nodes;  // 存放已经dump过的node，如果node已经dump过了，就不再重复dump这个node的图
+  thread_local static std::set<std::string> has_been_dumped_nodes;  // 存放已经dump过的node，如果node已经dump过了，就不再重复dump这个node的图
   GELOGI("AscBackendGraphFuse:can fuse check before, node: %s(%s) and node: %s(%s).", node1->GetNamePtr(),
          node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
   // 黑名单的node不可融合
@@ -1085,15 +1084,17 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   return true;
 }
 
-uint32_t AscBackendFusionDecider::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+FusionPriority AscBackendFusionDecider::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
   for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
-    if ((fusion_strategy != nullptr)
-        && (fusion_strategy->GetFusionPairPriority(node1, node2) == kHighFusionPriority)) {
-      return kHighFusionPriority;
+    if (fusion_strategy != nullptr) {
+      const auto priority = fusion_strategy->GetFusionPairPriority(node1, node2);
+      if (priority != FusionPriority::DEFAULT) {
+        return priority;
+      }
     }
   }
-  return kDefaultFusionPriority;
+  return FusionPriority::DEFAULT;
 }
 
 Status AscBackendFusionDecider::GetPossibleFuseNodePairFromSubgraph(

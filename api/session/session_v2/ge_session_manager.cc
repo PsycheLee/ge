@@ -32,7 +32,7 @@ Status GeSessionManager::Finalize() {
     GELOGW("GeSession Manager has not been initialized.");
     return SUCCESS;
   }
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::unique_lock<std::shared_mutex> lock(mutex_);
   for (auto iter = session_manager_map_.cbegin(); iter != session_manager_map_.cend(); ++iter) {
     (void)iter->second->Finalize();
   }
@@ -62,7 +62,7 @@ Status GeSessionManager::CreateSession(const std::map<std::string, std::string> 
 
   SessionId next_session_id = 0;
 
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::unique_lock<std::shared_mutex> lock(mutex_);
   const auto nextSessionIdRet = GetNextSessionId(next_session_id);
   if (nextSessionIdRet != SUCCESS) {
     return nextSessionIdRet;
@@ -91,7 +91,7 @@ Status GeSessionManager::DestroySession(SessionId session_id) {
     GELOGW("[Destroy][GeSession]GeSession manager is not initialized, session_id:%lu.", session_id);
     return SUCCESS;
   }
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::unique_lock<std::shared_mutex> lock(mutex_);
 
   const auto it = session_manager_map_.find(session_id);
   if (it == session_manager_map_.end()) {
@@ -118,7 +118,7 @@ InnerGeSessionPtr GeSessionManager::GetSession(SessionId session_id) {
                          session_id);
     return nullptr;
   }
-  const std::lock_guard<std::mutex> lock(mutex_);
+  const std::shared_lock<std::shared_mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
   if (it == session_manager_map_.end()) {
     GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerGeSession] fail for %lu does not exist", session_id);

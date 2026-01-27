@@ -11,4 +11,7 @@
 add_subdirectory(v1)
 add_subdirectory(v2)
 add_subdirectory(stub)
+if(NOT DEFINED BUILD_COMPONENT AND NOT ENABLE_PKG AND NOT ENABLE_LLT_PKG)
+    add_subdirectory(c)
+endif()
 add_subdirectory(ops)
