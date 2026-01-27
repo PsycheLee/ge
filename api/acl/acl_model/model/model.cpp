@@ -1864,7 +1864,7 @@ static aclError LoadBundleSubModelFromMem(const void *const currentModePtr, cons
   return ret;
 }
 
-static aclError BundleInitFromMem(std::shared_ptr<uint8_t> model, size_t modelSize, const std::string &modelPath,
+static aclError BundleInitFromMem(std::shared_ptr<const uint8_t> model, size_t modelSize, const std::string &modelPath,
                                   void *varWeightPtr, size_t varWeightSize, uint32_t *bundleId)
 {
   (void)varWeightPtr;
@@ -2169,9 +2169,9 @@ aclError aclmdlBundleInitFromMemImpl(const void* model, size_t modelSize, void *
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(bundleId);
   ACL_LOG_INFO("start to execute aclmdlBundleInitFromMem, model size %zu, varWeightSize %zu",
                modelSize, varWeightSize);
-  std::shared_ptr<uint8_t> tmpData;
+  std::shared_ptr<const uint8_t> tmpData;
   // no delete func
-  tmpData.reset(ge::PtrToPtr<void, uint8_t>(const_cast<void *>(model)), [](const uint8_t* const p) { (void) p; });
+  tmpData.reset(ge::PtrToPtr<void, uint8_t>(model), [](const uint8_t* const p) { (void) p; });
   ACL_REQUIRES_OK(BundleInitFromMem(tmpData, modelSize, "", varWeightPtr, varWeightSize, bundleId));
   ACL_LOG_INFO("end to execute aclmdlBundleInitFromMem, model size %zu, varWeightSize %zu, bundleId %u",
                modelSize, varWeightSize, *bundleId);
