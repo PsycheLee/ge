@@ -521,6 +521,8 @@ const char_t *const FILE_CONSTANT_PATH = "ge.exec.value_bins";
 // Its value should be "0" or "1", default value is "0".
 const std::string EXTERNAL_WEIGHT = "ge.externalWeight";
 
+const std::string ATTR_MODEL_FILE_NAME_PREFIX = "ge.modelFileNamePrefix";
+
 const std::string DETERMINISTIC = "ge.deterministic";
 
 const std::string QUANT_DUMPABLE = "ge.quant_dumpable";
