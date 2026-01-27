@@ -286,7 +286,6 @@ HcclResult HcomOpsKernelBuilder::GetCountsFromOpDesc(const ge::Node &node, void*
 HcclResult HcomOpsKernelBuilder::TaskDefSetBlockDim(const ge::Node &node, domi::TaskDef &taskDef,
     const std::string sCollectiveType, const u32 aivCoreLimit)
 {
-    return HCCL_SUCCESS;
     // 离线模式不设置核数
     if (IsOfflineCompilation()) {
         HCCL_DEBUG("[TaskDefSetBlockDim] IsOfflineCompilation, not set blockDim");
