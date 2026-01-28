@@ -135,6 +135,10 @@ class Utils {
           break;
         case ge::DT_INT64:PrintTensorToFile<int64_t>(tensor, prefix);
           break;
+        case ge::DT_INT8:PrintTensorToFile<int8_t>(tensor, prefix);
+          break;
+        case ge::DT_BOOL:PrintTensorToFile<uint8_t>(tensor, prefix);
+          break;
         default:std::cout << "unsupported type: " << static_cast<int64_t>(data_type) << std::endl;
           break;
       }
