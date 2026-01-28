@@ -56,7 +56,7 @@ ge::graphStatus Om2ModelExecutor::PrepareLib() {
   // 如果仅包含cpp文件，则重新编译so
   if (!is_contain_so && !cpp_file_path.empty()) {
     lib_name_ = GetFileNameWithoutExt(cpp_file_path, ".cpp") + ".o";
-    GE_ASSERT_SUCCESS(ge::Om2Utils::CompileGeneratedCppToSo(cpp_file_path, lib_name_));
+    GE_ASSERT_SUCCESS(ge::Om2Utils::CompileGeneratedCppToSo({cpp_file_path}, lib_name_));
   }
   return ge::GRAPH_SUCCESS;
 }

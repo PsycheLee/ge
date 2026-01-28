@@ -25,7 +25,7 @@ class CodeEmitter;
 class AstNode {
  public:
   virtual ~AstNode() = default;
-  virtual Status Accept(CodeEmitter &emitter) const = 0;
+  virtual Status Accept(CodeEmitter &emitter, std::string &output) const = 0;
 };
 
 class Stmt : public AstNode {};
@@ -65,8 +65,8 @@ class RawCodeStmt final : public Stmt {
 
   StringRef GetCode(RawCodeLangType lang) const;
 
-  Status Accept(CodeEmitter &emitter) const override {
-    return emitter.Emit(*this);
+  Status Accept(CodeEmitter &emitter, std::string &output) const override {
+    return emitter.Emit(*this, output);
   }
 
  private:

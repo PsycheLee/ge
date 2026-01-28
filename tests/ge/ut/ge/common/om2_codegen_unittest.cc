@@ -30,7 +30,9 @@ int func(int a, int b) {
   const auto stmt = RawCodeStmt::Create(ctx, {{RawCodeStmt::LANG_CPP, cpp_code}});
   ASSERT_NE(stmt, nullptr);
   CppEmitter emitter;
-  stmt->Accept(emitter);
+  std::string output;
+  stmt->Accept(emitter, output);
+  std::cout << output << std::endl;
   std::cout << "Memory Usage: " << ctx.GetMemoryUsage() << std::endl;
 }
 }  // namespace ge

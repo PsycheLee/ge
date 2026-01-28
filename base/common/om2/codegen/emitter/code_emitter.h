@@ -10,6 +10,7 @@
 #ifndef BASE_COMMON_OM2_CODEGEN_EMITTER_CODE_EMITTER_H
 #define BASE_COMMON_OM2_CODEGEN_EMITTER_CODE_EMITTER_H
 
+#include <string>
 #include "ge_common/ge_api_types.h"
 
 namespace ge {
@@ -27,17 +28,17 @@ class CodeEmitter {
  public:
   virtual ~CodeEmitter() = default;
 
-  virtual Status Emit(const VarDecl &node) = 0;
-  virtual Status Emit(const FunctionDecl &node) = 0;
+  virtual Status Emit(const VarDecl &node, std::string &output) = 0;
+  virtual Status Emit(const FunctionDecl &node, std::string &output) = 0;
 
-  virtual Status Emit(const CallExpr &node) = 0;
-  virtual Status Emit(const BinaryExpr &node) = 0;
-  virtual Status Emit(const UnaryExpr &node) = 0;
-  virtual Status Emit(const IdentifierExpr &node) = 0;
+  virtual Status Emit(const CallExpr &node, std::string &output) = 0;
+  virtual Status Emit(const BinaryExpr &node, std::string &output) = 0;
+  virtual Status Emit(const UnaryExpr &node, std::string &output) = 0;
+  virtual Status Emit(const IdentifierExpr &node, std::string &output) = 0;
 
-  virtual Status Emit(const DeclStmt &node) = 0;
-  virtual Status Emit(const ExprStmt &node) = 0;
-  virtual Status Emit(const RawCodeStmt &node) = 0;
+  virtual Status Emit(const DeclStmt &node, std::string &output) = 0;
+  virtual Status Emit(const ExprStmt &node, std::string &output) = 0;
+  virtual Status Emit(const RawCodeStmt &node, std::string &output) = 0;
 };
 
 }  // namespace ge

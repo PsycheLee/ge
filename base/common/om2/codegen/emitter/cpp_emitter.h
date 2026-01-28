@@ -10,22 +10,23 @@
 #ifndef BASE_COMMON_OM2_CODEGEN_EMITTER_CPP_EMITTER_H
 #define BASE_COMMON_OM2_CODEGEN_EMITTER_CPP_EMITTER_H
 
+#include <string>
 #include "code_emitter.h"
 
 namespace ge {
 class CppEmitter final : public CodeEmitter {
  public:
-  Status Emit(const VarDecl &node) override;
-  Status Emit(const FunctionDecl &node) override;
+  Status Emit(const VarDecl &node, std::string &output) override;
+  Status Emit(const FunctionDecl &node, std::string &output) override;
 
-  Status Emit(const CallExpr &node) override;
-  Status Emit(const BinaryExpr &node) override;
-  Status Emit(const UnaryExpr &node) override;
-  Status Emit(const IdentifierExpr &node) override;
+  Status Emit(const CallExpr &node, std::string &output) override;
+  Status Emit(const BinaryExpr &node, std::string &output) override;
+  Status Emit(const UnaryExpr &node, std::string &output) override;
+  Status Emit(const IdentifierExpr &node, std::string &output) override;
 
-  Status Emit(const DeclStmt &node) override;
-  Status Emit(const ExprStmt &node) override;
-  Status Emit(const RawCodeStmt &node) override;
+  Status Emit(const DeclStmt &node, std::string &output) override;
+  Status Emit(const ExprStmt &node, std::string &output) override;
+  Status Emit(const RawCodeStmt &node, std::string &output) override;
 };
 
 }  // namespace ge

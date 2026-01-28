@@ -11,16 +11,6 @@
 #include "common/checker.h"
 
 namespace ge {
-void Om2CodePrinter::AddTaskCodeLine(TaskCodeSectionIndex task_code_section_index, const std::string &input_string) {
-  auto &task_code_string_stream = task_code_outputs_[static_cast<size_t>(task_code_section_index)];
-  task_code_string_stream << input_string << std::endl;
-}
-
-void Om2CodePrinter::AppendTaskCodeLine(GeneratedFileIndex generated_file_index, TaskCodeSectionIndex task_code_section_index) {
-  auto &task_code_string_stream = task_code_outputs_[static_cast<size_t>(task_code_section_index)];
-  AddLine(generated_file_index, task_code_string_stream.str());
-  task_code_string_stream.clear();
-}
 
 void Om2CodePrinter::AddLine(GeneratedFileIndex generated_file_index, const std::string &input_string) {
   output_[static_cast<size_t>(generated_file_index)].content << input_string << std::endl;
@@ -40,12 +30,8 @@ void Om2CodePrinter::InitDefaultFileInfo(const std::string &model_name, const st
   SetFileInfo(GeneratedFileIndex::kCMakeListsFile, "CMakeLists.txt", base_dir);
 }
 
-const std::string &Om2CodePrinter::GetFileName(GeneratedFileIndex generated_file_index) {
-  return output_[static_cast<size_t>(generated_file_index)].file_name;
-}
-
 Status Om2CodePrinter::WriteFiles(const std::string &target_path) {
-  for (const auto & generated_file_info : output_) {
+  for (const auto &generated_file_info : output_) {
     if (generated_file_info.file_name.empty()) {
       continue;
     }
@@ -62,14 +48,8 @@ Status Om2CodePrinter::WriteFiles(const std::string &target_path) {
 
 void Om2CodePrinter::GetOutputFilePaths(std::vector<std::string> &file_paths) {
   file_paths.clear();
-  for (auto & generated_file_info : output_) {
+  for (auto &generated_file_info : output_) {
     file_paths.push_back(generated_file_info.file_path);
-  }
-}
-void Om2CodePrinter::GetOutputFileNames(std::vector<std::string> &file_names) {
-  file_names.clear();
-  for (auto & generated_file_info : output_) {
-    file_names.push_back(generated_file_info.file_name);
   }
 }
 }  // namespace ge

@@ -12,50 +12,58 @@
 #include "common/om2/codegen/ast/ast_nodes.h"
 
 namespace ge {
-Status CppEmitter::Emit(const VarDecl &node) {
+Status CppEmitter::Emit(const VarDecl &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const FunctionDecl &node) {
+Status CppEmitter::Emit(const FunctionDecl &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const CallExpr &node) {
+Status CppEmitter::Emit(const CallExpr &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const BinaryExpr &node) {
+Status CppEmitter::Emit(const BinaryExpr &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const UnaryExpr &node) {
+Status CppEmitter::Emit(const UnaryExpr &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const IdentifierExpr &node) {
+Status CppEmitter::Emit(const IdentifierExpr &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const DeclStmt &node) {
+Status CppEmitter::Emit(const DeclStmt &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const ExprStmt &node) {
+Status CppEmitter::Emit(const ExprStmt &node, std::string &output) {
   (void)node;
+  (void)output;
   return FAILED;
 }
 
-Status CppEmitter::Emit(const RawCodeStmt &node) {
+Status CppEmitter::Emit(const RawCodeStmt &node, std::string &output) {
   const auto &raw_code = node.GetCode(RawCodeStmt::LANG_CPP);
   GE_ASSERT_TRUE(!raw_code.Empty(), "The code of RawCodeStmt is empty.");
-  std::cout << raw_code.Data() << std::endl;
+  output.assign(raw_code.Data(), raw_code.Length());
   return SUCCESS;
 }
 

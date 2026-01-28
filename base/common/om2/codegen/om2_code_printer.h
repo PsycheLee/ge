@@ -14,13 +14,6 @@
 #include "ge_common/ge_api_error_codes.h"
 
 namespace ge {
-enum class TaskCodeSectionIndex {
-  kBinRegister = 0U,
-  kModelConst,
-  kTaskDistribution,
-  kDistributionImpl,
-  kEnd
-};
 enum class GeneratedFileIndex {
   kKernelRegistryFile = 0U,
   kResourcesFile,
@@ -37,26 +30,19 @@ struct GeneratedFileInfo {
 class Om2CodePrinter {
  public:
   Om2CodePrinter(const std::string &model_name, const std::string &base_dir) {
-    task_code_outputs_.resize(static_cast<size_t>(TaskCodeSectionIndex::kEnd));
     output_.resize(static_cast<size_t>(GeneratedFileIndex::kEnd));
     InitDefaultFileInfo(model_name, base_dir);
   }
   ~Om2CodePrinter() = default;
   void AddLine(GeneratedFileIndex generated_file_index, const std::string &input_string);
-  void AddTaskCodeLine(TaskCodeSectionIndex task_code_section_index, const std::string &input_string);
-  void AppendTaskCodeLine(GeneratedFileIndex generated_file_index, TaskCodeSectionIndex task_code_section_index);
-  const std::string &GetFileName(GeneratedFileIndex generated_file_index);
   Status WriteFiles(const std::string &target_path);
   void GetOutputFilePaths(std::vector<std::string> &file_paths);
-  void GetOutputFileNames(std::vector<std::string> &file_names);
 
  private:
-  void SetFileInfo(GeneratedFileIndex generated_file_index, const std::string &file_name,
-                                   const std::string &base_dir) ;
+  void SetFileInfo(GeneratedFileIndex generated_file_index, const std::string &file_name, const std::string &base_dir);
   void InitDefaultFileInfo(const std::string &model_name, const std::string &base_dir);
 
  private:
-  std::vector<std::stringstream> task_code_outputs_;
   std::vector<GeneratedFileInfo> output_;
 };
 }  // namespace ge

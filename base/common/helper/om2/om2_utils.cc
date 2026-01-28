@@ -167,7 +167,7 @@ Status Om2Utils::CompileGeneratedCppToSo(const std::vector<std::string> &cpp_fil
     command += cpp_file_path + " ";
   }
   command += "-o " + so_output_path;
-  GELOGI("Compile generated cpp to so, command: %s", command.c_str());
+  GELOGI("[OM2] Compile generated cpp to so, command: %s", command.c_str());
   GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_paths, inc_path, pkg_inc_path),
                  "CheckPathInCmdIsValid failed");
   GE_ASSERT_TRUE(system(command.c_str()) == 0,
