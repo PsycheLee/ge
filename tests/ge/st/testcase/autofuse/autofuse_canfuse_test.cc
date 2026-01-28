@@ -39,6 +39,12 @@ class RuntimeMock910B2 : public RuntimeStub {
     (void)strcpy_s(version, maxLen, "Ascend910B2");
     return RT_ERROR_NONE;
   }
+  rtError_t rtGetSocSpec(const char* label, const char* key, char* val, const uint32_t maxLen) override {
+    (void)label;
+    (void)key;
+    (void)strcpy_s(val, maxLen, "2201");
+    return RT_ERROR_NONE;
+  }
 };
 
 class TestCanfusePass : public testing::Test {
