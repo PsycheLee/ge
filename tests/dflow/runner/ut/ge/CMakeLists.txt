@@ -113,7 +113,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/deploy/abnormal_status_handler/device_abnormal_status_handler.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/executor_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/builtin_executor_client.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/builtin_thread_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_executor_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_proxy_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/pne_executor_client.cc"
@@ -218,7 +217,6 @@ SET(HELPER_RUNTIME_TEST_FILES
     runtime/heterogeneous/deploy/deployer/deployer_var_manager_unittest.cc
     runtime/heterogeneous/deploy/deployer/master_model_deployer_unittest.cc
     runtime/heterogeneous/deploy/execfwk/builtin_executor_client_unittest.cc
-    runtime/heterogeneous/deploy/execfwk/builtin_thread_client_unittest.cc
     runtime/heterogeneous/deploy/execfwk/udf_proxy_client_unittest.cc
     runtime/heterogeneous/deploy/execfwk/udf_executor_client_unittest.cc
     runtime/heterogeneous/deploy/flowrm/flowgw_client_unittest.cc
@@ -404,3 +402,6 @@ target_link_libraries(ut_libge_helper_utest
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
     data_flow_base
 )
+
+add_test(NAME ut_libge_helper_utest COMMAND ut_libge_helper_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_helper_utest.xml)
+set_tests_properties(ut_libge_helper_utest PROPERTIES LABELS "ut;ut_dflow;ut_libge_helper_utest")

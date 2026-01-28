@@ -947,7 +947,7 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
     if (!AutofuseUtils::IsCubeNodeType(asc_node)) {
       continue;
     }
-    cube_real_inputs = asc_node->GetInNodes().size();
+    cube_real_inputs = asc_node->GetInNodes().size(); // ascgraph里面的matmul节点，即使输入是某个节点输出的多引用，也有至少两个输入
   }
 
   const auto &sub_graph = ComGraphMakeShared<ComputeGraph>("matmul_subgraph" + node->GetName());
@@ -959,9 +959,11 @@ bool IsCubeSkipLifting(const NodePtr &node, const size_t min_compute_nodes, cons
       op_desc->SetName(org_node->GetName());
       auto mm_node = sub_graph->AddNode(op_desc);
       GE_ASSERT_NOTNULL(mm_node);
-      GE_ASSERT_TRUE(cube_real_inputs <= node->GetAllInDataAnchors().size());
+      bool is_a_b_same_input = cube_real_inputs > node->GetAllInDataAnchors().size();
       for (auto i = 0U; i < cube_real_inputs; i++) {
-        const auto &src_anchor = node->GetInDataAnchor(i); // cube垂直向后融合可以保证cube输入在前
+        // a矩阵、b矩阵同输入存在ascgraph的matmul有两个输入，Ascackend只有一个输入，需多加一个输入再生成kernel函数
+        auto i_node = is_a_b_same_input ? (i == 0U ? 0U : i - 1U) : i;
+        const auto &src_anchor = node->GetInDataAnchor(i_node); // cube垂直向后融合可以保证cube输入在前
         GE_ASSERT_NOTNULL(src_anchor);
         auto peer_anchor = src_anchor->GetPeerOutAnchor();
         GE_ASSERT_NOTNULL(peer_anchor);

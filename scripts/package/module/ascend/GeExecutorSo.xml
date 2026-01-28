@@ -5,7 +5,7 @@
         <path value="$(TARGET_ENV)/devlib/minios" install_type="devel" install_mod="550"/>
         <path value="$(TARGET_ENV)/devlib/minios/aarch64" install_type="devel" install_mod="550"/>
     </dir_info>
-    <file_info value="lib64" copy_type="delivery" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440">
+    <file_info value="lib64" copy_type="delivery" dst_path="lib64" install_path="$(TARGET_ENV)/lib64" install_type="all" install_mod="440" optional="true">
         <file value="libdata_flow_base.so" file_type="shared"/>
         <file value="libge_common.so" file_type="shared"/>
         <file value="libmodel_deployer.so" file_type="shared"/>
@@ -44,7 +44,7 @@
         <file value="liblowering.so" file_type="shared"/>
         <file value="libgraph.so" file_type="shared"/>
     </file_info>
-    <file_info value="devlib" copy_type="delivery" dst_path="lib64/stub/minios/aarch64" install_path="$(TARGET_ENV)/devlib/minios/aarch64" install_type="devel" install_mod="440">
+    <file_info value="devlib" copy_type="delivery" dst_path="lib64/stub/minios/aarch64" install_path="$(TARGET_ENV)/devlib/minios/aarch64" install_type="devel" install_mod="440" optional="true">
         <file value="libgraph.so" file_type="shared"/>
         <file value="libregister.so" file_type="shared"/>
         <file value="liblowering.so" file_type="shared"/>

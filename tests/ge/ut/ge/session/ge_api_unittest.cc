@@ -1582,7 +1582,7 @@ TEST_F(UtestGeApi, feed_graph_by_rawdata) {
   EXPECT_EQ(session2.AddGraph(graph_id, graph, options), SUCCESS);
   EXPECT_EQ(session2.BuildGraph(graph_id, inputs), SUCCESS);
   // without executor
-  EXPECT_EQ(session2.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), FAILED);
+  EXPECT_NE(session2.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 

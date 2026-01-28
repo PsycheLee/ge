@@ -866,7 +866,7 @@ def asc_pgo_exec(*args, temp_dir, params, op_kernel_src, code_gen):
     pgo_cleanup_kernel_and_json(pgo_temp_files)
 
 
-def _build_args(args_list, input_num):
+def _build_args(args_list, input_num, mm_attr1, mm_attr2):
     _inputs_ = []
     _origin_inputs_ = []
     _origin_outputs_ = []
@@ -893,9 +893,15 @@ def _build_args(args_list, input_num):
         _inputs_[-1]["shape"] = shape
         _inputs_[-1]["ori_shape"] = shape
         if i == 0:
-            _m = shape[-2]
+            if mm_attr1['value']: # a矩阵是否有transpose
+                _m = shape[-1]
+            else:
+                _m = shape[-2]
         if i == 1:
-            _n = shape[-1]
+            if mm_attr2['value']: # b矩阵是否有transpose
+                _n = shape[-2]
+            else:
+                _n = shape[-1]
 
     msg = "Processing output " + ":" + str(args_list[-2])
     logger.info("CV fusion op, matmul output info: %s", msg)
@@ -907,6 +913,7 @@ def _build_args(args_list, input_num):
     write_shape[-1] = _n
     write_shape[-2] = _m
     _origin_outputs_[-1]["shape"] = tuple(write_shape)
+    _origin_outputs_[-1]["dtype"] = _inputs_[-1]["dtype"]
     _origin_outputs_[-1]["ori_shape"] = tuple(write_shape)
     logger.info("CV fusion op, m=%s, n=%s new matmul output info: %s", _m, _n, str(_origin_outputs_[-1]))
     return _origin_inputs_, _origin_outputs_, _inputs_
@@ -1156,11 +1163,12 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
             if value >= 0:
                 tiling_info.file_content += f"\n#define {name} {value}\n"
     else:
-        logger.info("CV fusion op, entering UB fusion mode.")
         tiling_info.file_content += "\n#define CV_UB_FUSION 1\n"
         if (tiling_key == 0):
+            logger.info("CV fusion op, entering UB fusion mode with no db.")
             tiling_info.file_content += "\n#define CV_UB_NO_DB 1\n"
-        else:  # tiling_key 为1表示UB复用循环模板
+        else:  # tiling_key 为1表示UB复用循环模板(非全载模板)
+            logger.info("CV fusion op, entering UB fusion mode with db.")
             tiling_info.file_content += "\n#define CV_UB_DB 1\n"
 
     # 写入device端文件
@@ -1199,9 +1207,6 @@ def ascbc_cube_kernel_tiling_pro(
         logger.error("kernel_name=[%s] can't find cube attributes", kernel_name)
         return None
 
-    mm_input_num = cube_attributes.get("input_num", 0)
-    _origin_inputs_, _origin_outputs_, _inputs_ = \
-        _build_args(args_list, input_num=mm_input_num)
     is_batch = cube_attributes.get("is_batch", False)
 
     mm_attr1 = {"name" : "transpose_x1", "dtype" : "bool", "value" : cube_attributes.get("transpose_x1", False)}
@@ -1211,6 +1216,10 @@ def ascbc_cube_kernel_tiling_pro(
         mm_attr4 = {"name": "enable_hf32", "dtype": "bool", "value": cube_attributes.get("enable_hf32", False)}
     else:
         mm_attr4 = {"name": "opImplMode", "dtype": "int", "value": cube_attributes.get("enable_hf32", 0x1)}
+
+    mm_input_num = cube_attributes.get("input_num", 0)
+    _origin_inputs_, _origin_outputs_, _inputs_ = \
+        _build_args(args_list, input_num=mm_input_num, mm_attr1=mm_attr1, mm_attr2=mm_attr2)
 
     attrs = [mm_attr1, mm_attr2, mm_attr3, mm_attr4]
     tiling_info = TilingInfo()

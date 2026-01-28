@@ -2367,11 +2367,11 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
     GE_ASSERT_NOTNULL(in_node, "Input of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
     GE_ASSERT_NOTNULL(std::dynamic_pointer_cast<ge::AscNode>(in_node));
     const auto &prev_node = std::dynamic_pointer_cast<ge::AscNode>(in_node);
-    if (IsNodeSplitB(prev_node, tiler, enable_cache_with_condition, is_ar, true)) {
-      return true;
+    if (!IsNodeSplitB(prev_node, tiler, enable_cache_with_condition, is_ar, true)) {
+      return false;
     }
   }
-  return false;
+  return true;
 }
 
 static bool IsValidCacheCondition(const ge::ExecuteCondition &exec_condition) {
@@ -3729,7 +3729,7 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
     ss << tmp;
     std::string func_call;
     if (ascgen_utils::IsCubeType(schedule_graphs[i])) {
-      func_call = kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[i]));
+      func_call = kernel.GenCubeTilingFuncCall(schedule_graphs[i]);
     } else {
       func_call = kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t");
     }
@@ -3763,10 +3763,6 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
         std::vector<TilingFuncCall> func_calls;
         bool vector_no_db_flag = true;
         for (size_t k = 0; k < schedule_graphs.size(); k++) {
-          if ((cv_fusion_type == ascir::CubeTemplateType::kUBFuse) && (k > 0)) {
-            // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
-            continue;
-          }
           std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
                                     "G" + std::to_string(j) + "TilingData";
           Kernel kernel(schedule_graphs[k].GetName());
@@ -3791,8 +3787,7 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
           bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
           std::string func_call;
           if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
-            func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])),
-                                    kernel.has_workspace_node, true);
+            func_calls.emplace_back(kernel.GenCubeTilingFuncCall(schedule_graphs[k]), kernel.has_workspace_node, true);
           } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
             GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1, vector_no_db_flag), "Init CV Fusion Addr failed");
             vector_no_db_flag = false; // 和schedule约定，不开db的vector在前面
@@ -3842,7 +3837,7 @@ Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedSchedul
                       "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
     ss << tmp;
     if (ascgen_utils::IsCubeType(schedule_graphs[i])) {
-      ss1 << kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[i]));
+      ss1 << kernel.GenCubeTilingFuncCall(schedule_graphs[i]);
     } else {
       ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
     }
@@ -3873,7 +3868,7 @@ Status Kernel::GenCubeCommonFuncForScheduleGroup(const ascir::FusedScheduledResu
     GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr), "Gen api headers failed");
 
     if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
-      res_ss << kernel.GenCubeCommonTilingSingleFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k]));
+      res_ss << kernel.GenCubeCommonTilingSingleFuncCall(schedule_graphs[k]);
       return ge::SUCCESS;
     } else {
       std::string tmp;
@@ -4022,12 +4017,8 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
       auto schedule_graphs = schedule_groups[j].impl_graphs;
       bool vector_no_db_flag = true;
       for (size_t k = 0; k < schedule_graphs.size(); k++) {
-        if ((cv_fusion_type == ascir::CubeTemplateType::kUBFuse) && (k > 0)) {
-          // UB融合模板只处理第一张图，不开db的模板图不需要处理，根据宏区分是否开db。如果后续出现需要处理的图，再考虑放开。
-          continue;
-        }
-        std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) + "G" +
-                                  std::to_string(j) + "TilingData";
+        std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
+                                  "G" + std::to_string(j) + "TilingData";
         Kernel kernel(schedule_graphs[k].GetName());
         kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
         kernel.SetUseListTensor(use_list_tensor);
@@ -4043,7 +4034,7 @@ Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledR
                                  std::to_string(j) + "_tiling_data";
         bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
         if (ascgen_utils::IsCubeType(schedule_graphs[k])) {
-          func_calls.emplace_back(kernel.GenCubeTilingFuncCall(ascgen_utils::IsCubeTypeWithBatch(schedule_graphs[k])));
+          func_calls.emplace_back(kernel.GenCubeTilingFuncCall(schedule_graphs[k]));
         } else if (cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
           GE_CHK_STATUS_RET(kernel.GenerateVecFuncOfCVFusion(ss, vector_no_db_flag), "Gen CV fusion Func failed");
           GE_CHK_STATUS_RET(kernel.InitCVFusionAddr(ss1, vector_no_db_flag), "Init CV Fusion Addr failed");
@@ -4147,20 +4138,26 @@ ge::Status Kernel::GenCubeCommonTiling(std::stringstream &ss, const bool is_batc
   return ge::SUCCESS;
 }
 
-std::string Kernel::GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse) const {
+std::string Kernel::GenCubeTilingSingleFuncCall(const bool is_batch, const bool is_cv_fuse, bool is_bias,
+                                                bool is_offset_w) const {
   std::stringstream ss;
   GE_CHK_STATUS(GenCubeCommonTiling(ss, is_batch), "GenCubeCommonTilingHead failed");
 
   if (use_list_tensor_) {
     ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
   } else {
+    if (this->inputs.size() < (2U + (is_bias ? 1U : 0U) + (is_offset_w ? 1U : 0U))) {
+      ss << this->inputs[0].Str() << ", "; // a矩阵、b矩阵同输入存在ascgraph的matmul有两个输入，Ascackend只有一个输入，需多加一个
+    }
     for (auto &input : this->inputs) {
       ss << input.Str() << ", ";
     }
-    if (this->inputs.size() == 2U) { // 无bias场景
+    if (!is_bias) { // 无bias场景
       ss << "nullptr, ";
     }
-    ss << "nullptr, ";
+    if (!is_offset_w) { // 无offset_w场景
+      ss << "nullptr, ";
+    }
     for (auto &output : this->outputs) {
       ss << output.Str() << ", ";
     }
@@ -4180,19 +4177,29 @@ std::string Kernel::GenCubeTilingSingleFuncCall(const bool is_batch, const bool 
   return ss.str();
 }
 
-std::string Kernel::GenCubeCommonTilingSingleFuncCall(const bool is_batch) const {
+std::string Kernel::GenCubeCommonTilingSingleFuncCall(const ascir::ImplGraph &impl_graph) const {
+  auto is_batch = ascgen_utils::IsCubeTypeWithBatch(impl_graph);
+  auto has_bias = ascgen_utils::IsCubeTypeWithBias(impl_graph);
+  auto has_offset_w = ascgen_utils::IsCubeTypeWithOffsetW(impl_graph);
   std::stringstream ss;
   GE_CHK_STATUS(GenCubeCommonTiling(ss, is_batch), "GenCubeCommonTilingHead failed");
   if (use_list_tensor_) {
     ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
   } else {
+    auto min_inputs_num = 1U + (has_bias ? 1U : 0U) + (has_offset_w ? 1U : 0U);
+    GE_ASSERT_TRUE(this->inputs.size() >= min_inputs_num, "cube inputs num [%u] < min_inputs_num [%u]",
+                   this->inputs.size(), min_inputs_num);
+    // a矩阵、b矩阵同输入存在ascgraph的matmul有两个输入，Ascackend只有一个输入，需多加一个输入再生成kernel函数
+    (this->inputs.size() == min_inputs_num) ? (ss << this->inputs[0].Str() << ", ") : (ss <<  "");
     for (auto &input : this->inputs) {
       ss << input.Str() << ", ";
     }
-    if (this->inputs.size() == 2U) {  // 无bias场景
+    if (!has_bias) { // 无bias场景
       ss << "nullptr, ";
     }
-    ss << "nullptr, ";
+    if (!has_offset_w) { // 无offset_w场景
+      ss << "nullptr, ";
+    }
     for (auto &output : this->outputs) {
       ss << output.Str() << ", ";
     }
@@ -4206,12 +4213,15 @@ std::string Kernel::GenCubeCommonTilingSingleFuncCall(const bool is_batch) const
   return ss.str();
 }
 
-std::string Kernel::GenCubeTilingFuncCall(bool is_batch) const {
+std::string Kernel::GenCubeTilingFuncCall(const ascir::ImplGraph &impl_graph) const {
+  auto is_batch = ascgen_utils::IsCubeTypeWithBatch(impl_graph);
+  auto is_bias = ascgen_utils::IsCubeTypeWithBias(impl_graph);
+  auto is_offset_w = ascgen_utils::IsCubeTypeWithOffsetW(impl_graph);
   std::stringstream ss;
   ss << "#ifdef CV_UB_FUSION" << std::endl;
-  ss << GenCubeTilingSingleFuncCall(is_batch, true);
+  ss << GenCubeTilingSingleFuncCall(is_batch, true, is_bias, is_offset_w);
   ss << "#else" << std::endl;
-  ss << GenCubeTilingSingleFuncCall(is_batch, false);
+  ss << GenCubeTilingSingleFuncCall(is_batch, false, is_bias, is_offset_w);
   ss << "#endif" << std::endl;
   return ss.str();
 }
@@ -4794,11 +4804,12 @@ class AutoFusionVector {
   for (auto &pair : this->tpipe.bufs) {
     auto &buf = pair.second;
     result << "    " << buf.Define() << std::endl;
+    result << "    " << buf.buf.AsArg() << ";" << std::endl;
   }
   result << "    TBuf<TPosition::VECCALC> tmp_tbuf;" << std::endl;
   result << "    TBuf<TPosition::VECCALC> buf_cube;" << std::endl;
 
-  result << "    " << this->tpipe.tmp_buf.AsArg() << ";" << std::endl;;
+  result << "    " << this->tpipe.tmp_buf.AsArg() << "_0;" << std::endl;
 
   if (!this->pre_api_extract_dup.empty()) {
     result << this->tpipe.GenDuplicateBufDefine(this->pre_api_extract_dup) << std::endl;
@@ -4845,12 +4856,12 @@ class AutoFusionVector {
   result << ub_tensor->name << " = buf_cube.Get<" << dtype_name << ">();" << std::endl;
   result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
   result << "cLocal_ = " << ub_tensor->name << ";" << std::endl << std::endl;
- 
+
   GE_CHK_STATUS_RET(this->tpipe.LocalTBufAssign(tmp), "Local tbuf define failed");
   result << tmp;
 
   result << "tpipe.InitBuffer(tmp_tbuf, 0);" << std::endl;
-  result << this->tpipe.tmp_buf.Str() << " = " << "tmp_tbuf.Get<uint8_t>();" << std::endl << std::endl;
+  result << "tmp_buf_0 = " << "tmp_tbuf.Get<uint8_t>();" << std::endl << std::endl;
 
   if (!this->pre_api_extract_dup.empty()) {
     result << this->tpipe.GenDuplicateBufAssign(this->pre_api_extract_dup) << std::endl;
