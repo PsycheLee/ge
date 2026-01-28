@@ -86,7 +86,7 @@ class UserGraphControl {
   void StopQueue();
   void ExecuteUserGraph();
   void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
-  Status CompileCompleteGraph();
+  Status CompileCompleteGraph(uint64_t session_id);
 
   uint32_t user_graph_id_;
   ExecutionOrder order_;

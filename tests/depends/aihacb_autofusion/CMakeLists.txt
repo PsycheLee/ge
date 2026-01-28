@@ -23,6 +23,8 @@ file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common/autofuse_config/*.cpp"
 )
 
+# Only create ascir_ops_header_generator if it doesn't already exist
+if(NOT TARGET ascir_ops_header_generator)
 add_executable(ascir_ops_header_generator
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator/ascir_ops_generator_main.cc
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator/generator.cc
@@ -42,6 +44,7 @@ target_link_libraries(ascir_ops_header_generator PRIVATE
         aihac_ir_register
         PUBLIC
         metadef_headers)
+endif()
 
 file(GLOB ASCIR_SOURCES
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/ascir_builtin_ops.cpp"

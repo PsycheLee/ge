@@ -439,6 +439,21 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
   }
 }
 
+Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &inputs,
+                               std::vector<gert::Tensor> &outputs) {
+  GELOGI("[InnerSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
+  if (std::unique_lock<std::mutex> lock{mutex_, std::try_to_lock}) {
+    UpdateGlobalSessionContext();
+    return graph_manager_.RunGraph(graph_id, inputs, outputs);
+  } else {
+    GELOGE(GE_SESS_ALREADY_RUNNING, "[Run][Graph]failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
+    REPORT_INNER_ERR_MSG("E19999",
+                       "RunGraph failed because mutex try_lock false, InnerSession:%lu, graph_id=%u.",
+                       session_id_, graph_id);
+    return GE_SESS_ALREADY_RUNNING;
+  }
+}
+
 Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
                                                  const std::vector<gert::Tensor> &inputs,
                                                  std::vector<gert::Tensor> &outputs) {
@@ -569,6 +584,25 @@ Status InnerSession::RegisterCallBackFunc(
     return callback(graph_id, para_map);
   };
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback_func);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
+    REPORT_INNER_ERR_MSG("E19999",
+                      "GraphManager RegisterCallBackFunc failed, InnerSession:%lu register %s.",
+                      session_id_, key.c_str());
+    return ret;
+  }
+
+  GELOGI("[InnerSession:%lu] register %s callback function success.", session_id_, key.c_str());
+  return SUCCESS;
+}
+
+Status InnerSession::RegisterCallBackFunc(
+    const std::string &key,
+    const std::function<Status(uint32_t, const std::map<AscendString, gert::Tensor> &)> &callback) {
+  std::lock_guard<std::mutex> lock(resource_mutex_);
+  UpdateGlobalSessionContext();
+  GetThreadLocalContext().SetGraphOption({});
+  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
     REPORT_INNER_ERR_MSG("E19999",
@@ -742,12 +776,13 @@ void InnerSession::SetTrainFlagOption() {
   GELOGI("train flag is %d in session", train_flag);
 }
 
-Status InnerSession::CompileGraph(uint32_t graph_id) {
+Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
   UpdateGlobalSessionContext();
-  GE_ASSERT_NOTNULL(user_graphs_manager_);
-  const auto ret = user_graphs_manager_->CompileGraph(graph_id, session_id_);
-  GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u.", session_id_, graph_id);
-  GELOGI("[InnerSession:%lu]Compile graph success, graph_id:%u.", session_id_, graph_id);
+  const auto ret = graph_manager_.CompileGraph(graph_id, session_id_, inputs);
+  GE_CHK_STATUS_RET(ret, "[Compile][Graph]Failed, InnerSession:%lu, graph_id:%u, inputs size:%zu.",
+                    session_id_, graph_id, inputs.size());
+  GELOGI("[InnerSession:%lu]Compile graph success, session_id:%lu, graph_id:%u, inputs size:%zu.",
+         session_id_, graph_id, inputs.size());
   return SUCCESS;
 }
 
@@ -870,5 +905,27 @@ Status InnerSession::SetCompiledFlag(uint32_t graph_id, bool flag) {
 
 std::shared_ptr<DFlowSessionImpl> InnerSession::GetDFlowSession() const {
   return dflow_session_impl_;
+}
+
+Status InnerSession::GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const {
+  return graph_manager_.GetRunGraphMode(graph_id, mode);
+}
+
+Status InnerSession::SetRunGraphMode(uint32_t graph_id, const RunGraphMode &mode) {
+  return graph_manager_.SetRunGraphMode(graph_id, mode);
+}
+
+Status InnerSession::GetCompiledModel(uint32_t graph_id, ModelBufferData &model_buffer) {
+  GELOGI("Start to get the compiled model. graph_id: %u.", graph_id);
+  UpdateGlobalSessionContext();
+  return graph_manager_.GetCompiledModel(graph_id, model_buffer);
+}
+
+bool InnerSession::GetBuildFlag(uint32_t graph_id) const {
+  return graph_manager_.GetBuildFlag(graph_id);
+}
+
+bool InnerSession::GetLoadFlag(uint32_t graph_id) const {
+  return graph_manager_.GetLoadFlag(graph_id);
 }
 }  // namespace ge

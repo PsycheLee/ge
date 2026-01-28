@@ -30,6 +30,7 @@ namespace acl {
 
     void ACL_FUNC_VISIBILITY ConvertSvecToVec(const ge::SmallVector<int64_t,
         static_cast<size_t>(ge::kDefaultMaxInputNum)> &svec, std::vector<int64_t> &vec);
+    // use only for aclop
     void ACL_FUNC_VISIBILITY ConvertVecToSvec(const std::vector<int64_t> &vec, ge::SmallVector<int64_t,
         static_cast<size_t>(ge::kDefaultMaxInputNum)> &svec);
 }

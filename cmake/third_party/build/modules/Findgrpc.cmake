@@ -25,15 +25,15 @@ else()
 endif()
 
 if(protobuf_grpc_FOUND)
-    message(STATUS "[grpc] protobuf_grpc found, skip compiling..")
+    message(STATUS "[grpc] protobuf_grpc found, skip compiling.")
 else()
-    message(STATUS "[grpc] protobuf_grpc not found, finding binary file..")
+    message(STATUS "[grpc] protobuf_grpc not found, finding binary file.")
 
     set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/grpc/grpc-1.60.0.tar.gz")
     # 初始化可选参数列表
     set(GRPC_EXTRA_ARGS "")
     if(EXISTS ${REQ_URL})
-        message(STATUS "[grpc] ${REQ_URL} found, start compile.")
+        message(STATUS "[grpc] ${REQ_URL} found.")
     else()
         message(STATUS "[grpc] ${REQ_URL} not found, need download.")
         set(REQ_URL "https://gitcode.com/cann-src-third-party/grpc/releases/download/v1.60.0/grpc-1.60.0.tar.gz")

@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -95,6 +95,8 @@ struct MbufStub {
 
 std::mutex mock_mbufs_mu_;
 std::map<void *, std::shared_ptr<MbufStub>> mock_mbufs_;
+
+std::mutex mem_queues_mu_;
 std::map<int32_t, std::map<uint32_t, std::queue<void *>>> mem_queues_;
 }  // namespace
 
@@ -319,6 +321,7 @@ rtError_t RuntimeStub::rtRegTaskFailCallbackByModule(const char *moduleName,
 }
 
 rtError_t RuntimeStub::rtMemQueueDeQueue(int32_t device, uint32_t qid, void **mbuf) {
+  std::unique_lock<std::mutex> lock(mem_queues_mu_);
   if (ge::mem_queues_[device][qid].empty()) {
     return 1;
   }
@@ -361,6 +364,7 @@ rtError_t RuntimeStub::rtMbufCopyBufRef(rtMbufPtr_t mbuf, rtMbufPtr_t *ref_mbuf)
 }
 
 rtError_t RuntimeStub::rtMemQueueEnQueue(int32_t dev_id, uint32_t qid, void *mem_buf) {
+  std::unique_lock<std::mutex> lock(mem_queues_mu_);
   ge::mem_queues_[dev_id][qid].push(mem_buf);
   return 0;
 }
@@ -462,6 +466,13 @@ rtError_t RuntimeStub::rtsStreamGetId(void *stm, int32_t *streamId)
     return -1;
   }
   *streamId = 0;
+  return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStub::rtBinarySetExceptionCallback(rtBinHandle binHandle, rtOpExceptionCallback exceptionFunc, void *userData) {
+  (void) binHandle;
+  (void) exceptionFunc;
+  (void) userData;
   return RT_ERROR_NONE;
 }
 
@@ -1514,6 +1525,10 @@ rtError_t rtsStreamGetId(void *stm, int32_t *streamId)
   return ge::RuntimeStub::GetInstance()->rtsStreamGetId(stm, streamId);
 }
 
+rtError_t rtBinarySetExceptionCallback(rtBinHandle binHandle, rtOpExceptionCallback exceptionFunc, void *userData) {
+  return ge::RuntimeStub::GetInstance()->rtBinarySetExceptionCallback(binHandle, exceptionFunc, userData);
+}
+
 rtError_t rtsSetStreamResLimit(rtStream_t stm, const rtDevResLimitType_t type, const uint32_t value) {
   if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
     return -1;
@@ -1679,12 +1694,14 @@ rtError_t rtMemQueueGrant(int32_t devId, uint32_t qid, int32_t pid, rtMemQueueSh
 }
 
 rtError_t rtMemQueueCreate(int32_t device, const rtMemQueueAttr_t *queAttr, uint32_t *qid) {
+  std::unique_lock<std::mutex> lock(ge::mem_queues_mu_);
   *qid = ge::mem_queues_[device].size();
   ge::mem_queues_[device][*qid] = std::queue<void *>{};
   return 0;
 }
 
 rtError_t rtMemQueueDestroy(int32_t device, uint32_t qid) {
+  std::unique_lock<std::mutex> lock(ge::mem_queues_mu_);
   ge::mem_queues_[device].erase(qid);
   return 0;
 }

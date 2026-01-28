@@ -142,7 +142,7 @@ std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
   return load_options_;
 }
 
-Status UserGraphControl::CompileCompleteGraph() {
+Status UserGraphControl::CompileCompleteGraph(uint64_t session_id) {
   auto iter = user_graph_id_to_ins_id.find(user_graph_id_);
   uint32_t instance_id = 0;
   if (iter == user_graph_id_to_ins_id.end()) {
@@ -157,7 +157,7 @@ Status UserGraphControl::CompileCompleteGraph() {
     instance_id = iter->second;
   }
   GELOGD("CompileGraph by inner session user_graph_id:%u instance_id:%u.", user_graph_id_, instance_id);
-  return graph_manager_.CompileGraph(instance_id, {});
+  return graph_manager_.CompileGraph(instance_id, session_id, {});
 }
 
 /*
@@ -172,7 +172,7 @@ Status UserGraphControl::CompileGraph(uint64_t session_id) {
   const auto &inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("CompileGraph dynamic graph %u need compile whole graph not by JIT.", user_graph_id_);
-    GE_ASSERT_SUCCESS(CompileCompleteGraph());
+    GE_ASSERT_SUCCESS(CompileCompleteGraph(session_id));
     return SUCCESS;
   }
   auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, inputs, nullptr, session_id);
@@ -185,7 +185,7 @@ Status UserGraphControl::CompileGraph(uint64_t session_id) {
   jit_executor_pool_.BackToIdle(jit_executor);
   if (ret == ge::GE_GRAPH_NOT_BUILT) {
     GELOGI("CompileGraph graph %u need compile whole graph not by JIT.", user_graph_id_);
-    GE_ASSERT_SUCCESS(CompileCompleteGraph());
+    GE_ASSERT_SUCCESS(CompileCompleteGraph(session_id));
   }
   return SUCCESS;
 }

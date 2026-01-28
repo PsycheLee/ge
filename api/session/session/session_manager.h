@@ -25,7 +25,6 @@
 #include "runtime/base.h"
 
 namespace ge {
-using SessionPtr = std::shared_ptr<InnerSession>;
 class SessionManager {
  public:
   SessionManager() = default;

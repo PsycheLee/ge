@@ -78,9 +78,9 @@ UserGraphControl* UserGraphsManager::GetUserGraphControl(uint32_t user_graph_id)
   return user_graph_control;
 }
 
-Status UserGraphsManager::CompileGraph(uint32_t user_graph_id, uint64_t session_id) {
+Status UserGraphsManager::CompileGraph(uint32_t user_graph_id, uint64_t session_id, const vector<ge::Tensor> &inputs) {
   if (!EnableSliceSchedule()) {
-    return graph_manager_.CompileGraph(user_graph_id, session_id);
+    return graph_manager_.CompileGraph(user_graph_id, session_id, inputs);
   }
   UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);

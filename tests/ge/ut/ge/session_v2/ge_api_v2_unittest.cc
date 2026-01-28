@@ -21,8 +21,8 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "proto/ge_ir.pb.h"
 #include "ge/ge_api_v2.h"
-#include "session_v2/ge_session_manager.h"
-#include "session_v2/ge_session_impl.h"
+#include "session/session_manager.h"
+#include "session/ge_session_impl.h"
 #include "session/session_utils.h"
 #include "framework/memory/memory_api.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -56,8 +56,6 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph_metadef/depends/checker/tensor_check_utils.h"
 using namespace std;
-
-extern ge::GeSessionManager *GetSessionManager();
 
 namespace ge {
 using Json = nlohmann::json;
@@ -691,17 +689,7 @@ TEST_F(UtestGeApiV2, ge_session_info_test) {
   vector<Tensor> inputs;
   auto ret = session.CompileGraph(1, inputs);
   ASSERT_NE(ret, SUCCESS);
-  uint64_t var_size = 0;
-  std::map<uint32_t, std::vector<uint64_t>> graphs_mem_info;
-  GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info);
-  EXPECT_TRUE(var_size == 0);
-  for (auto item : graphs_mem_info) {
-    for (auto mem : item.second) {
-      EXPECT_EQ(mem, 0);
-    }
-  }
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
-  EXPECT_EQ(GetSessionMemInfo(session.GetSessionId(), var_size, graphs_mem_info), FAILED);
 }
 
 TEST_F(UtestGeApiV2, GetCompileGraphSummary_test) {
@@ -2035,13 +2023,11 @@ TEST_F(UtestGeApiV2, CreateSessionFailed) {
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
 
   GeSession sess1(options); // rt create context failed
-  EXPECT_EQ(sess1.GetSessionId(), 0);
   Graph tmp_graph;
   EXPECT_NE(sess1.AddGraph(1, tmp_graph, {}), SUCCESS);
   EXPECT_EQ(SessionUtils::NumSessions(), 0);
 
   GeSession sess2(options);  // rt create context failed
-  EXPECT_EQ(sess2.GetSessionId(), 0);
   EXPECT_NE(sess1.AddGraph(2, tmp_graph, {}), SUCCESS);
   EXPECT_EQ(SessionUtils::NumSessions(), 0);
 

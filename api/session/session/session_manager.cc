@@ -16,6 +16,7 @@
 #include "graph/ge_context.h"
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/manager/session_id_manager.h"
+#include "common/memory/tensor_trans_utils.h"
 
 namespace ge {
 Status SessionManager::Initialize() {

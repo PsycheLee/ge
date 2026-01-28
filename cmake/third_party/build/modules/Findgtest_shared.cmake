@@ -20,17 +20,31 @@ find_package(GTest CONFIG
 )
 
 if(GTest_FOUND)
-    message(STATUS "Third party [GTest] has been found: ${GTest_DIR}")
+    message(STATUS "[GTest] GTest found: ${GTest_DIR}")
     return()
 endif()
 
-message(STATUS "Third party [GTest] not found, start downloading and compiling...")
+message(STATUS "[GTest] GTest not found, finding binary file.")
+
+set(REQ_URL "${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared/googletest-1.14.0.tar.gz")
+set(GTEST_EXTRA_ARGS "")
+if(EXISTS ${REQ_URL})
+    message(STATUS "[GTest] ${REQ_URL} found.")
+else()
+    message(STATUS "[GTest] ${REQ_URL} not found, need download.")
+    set(REQ_URL "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz")
+    list(APPEND GTEST_EXTRA_ARGS
+        DOWNLOAD_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared
+    )
+endif()
+
 include(ExternalProject)
 set(gtest_CXXFLAGS "-fPIC -D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI}")
 set(GTEST_SHARED_DIR ${CMAKE_THIRD_PARTY_LIB_DIR}/gtest_shared)
 ExternalProject_Add(gtest_shared_build
-    URL "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz"
+    URL ${REQ_URL}
     TLS_VERIFY OFF
+    ${GTEST_EXTRA_ARGS}
     CONFIGURE_COMMAND ${CMAKE_COMMAND}
         -DCMAKE_CXX_FLAGS=${gtest_CXXFLAGS}
         -DCMAKE_C_FLAGS=${gtest_CXXFLAGS}

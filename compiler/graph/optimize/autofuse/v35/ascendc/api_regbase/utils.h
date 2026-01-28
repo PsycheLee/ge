@@ -12,6 +12,8 @@
 
 namespace {
 
+#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3101))
+
 constexpr static AscendC::MicroAPI::CastTrait cast_trait_none = {
   AscendC::MicroAPI::RegLayout::ZERO,
   AscendC::MicroAPI::SatMode::UNKNOWN,
@@ -90,6 +92,8 @@ constexpr static AscendC::MicroAPI::CastTrait cast_trait_int16_2_uint8 = {
 };
 
 static constexpr MicroAPI::DivSpecificMode high_precision_div_mode = {MicroAPI::MaskMergeMode::ZEROING, true};
+
+#endif
 
 }
 #endif  // __ASCENDC_REGBASE_API_UTILS_H__

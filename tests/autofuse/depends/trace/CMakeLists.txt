@@ -13,6 +13,9 @@ set(TRACE_SRC_CPP
 add_library(atrace_stub SHARED
         ${TRACE_SRC_CPP})
 
+target_include_directories(atrace_stub PRIVATE
+        ${ASCEND_INSTALL_PATH}/x86_64-linux/pkg_inc)
+
 target_compile_options(atrace_stub PRIVATE
         -Dgoogle=ascend_private)
 

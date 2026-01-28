@@ -19,7 +19,7 @@
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "session/session_manager.h"
-#include "session_v2/ge_session_impl.h"
+#include "session/ge_session_impl.h"
 #include "init_ge.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/load/graph_loader.h"

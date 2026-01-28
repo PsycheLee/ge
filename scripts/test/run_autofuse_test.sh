@@ -61,6 +61,11 @@ checkopts() {
   else
     ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
   fi
+  if [ -n "$ENABLE_PKG" ]; then
+    ENABLE_PKG="$ENABLE_PKG"
+  else
+    ENABLE_PKG="off"
+  fi
   if [ -d "${BASEPATH}/compiler/graph/optimize/autofuse/v35" ]; then
     RUN_V35_TESTS="on"
   fi
@@ -147,6 +152,23 @@ build_ascgen-dev() {
   g++ -v
 
   ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_PATH}/$(uname -m)-linux/lib64/
+
+  # Set test-related flags based on UT/ST mode
+  if [[ "X$ENABLE_UT" = "Xon" ]]; then
+    ENABLE_TEST_FLAG="True"
+    ENABLE_GE_UT_FLAG="on"
+  else
+    ENABLE_TEST_FLAG=""
+    ENABLE_GE_UT_FLAG=""
+  fi
+
+  if [[ "X$ENABLE_ST" = "Xon" ]]; then
+    ENABLE_TEST_FLAG="True"
+    ENABLE_GE_ST_FLAG="on"
+  else
+    ENABLE_GE_ST_FLAG=""
+  fi
+
   CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
               -D CMAKE_CXX_COMPILER=g++ \
               -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
@@ -157,7 +179,12 @@ build_ascgen-dev() {
               -D ENABLE_SYMENGINE=True \
               -D RUN_TEST=1 \
               -D BUILD_METADEF=ON \
-              -D TESTS_ST_PATH=${TESTS_ST_PATH}"
+              -D TESTS_ST_PATH=${TESTS_ST_PATH} \
+              -D ENABLE_PKG=${ENABLE_PKG} \
+              -D ENABLE_TEST=${ENABLE_TEST_FLAG} \
+              -D ENABLE_GE_UT=${ENABLE_GE_UT_FLAG} \
+              -D ENABLE_GE_ST=${ENABLE_GE_ST_FLAG} \
+              -D ENABLE_LLT_PKG=ON"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
@@ -482,7 +509,11 @@ codegen_e2e_st() {
             -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
             -D ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_LIB_PATH} \
             -D ENABLE_OPEN_SRC=True \
-            -D BUILD_METADEF=ON "
+            -D BUILD_METADEF=ON \
+            -D ENABLE_PKG=${ENABLE_PKG} \
+            -D ENABLE_TEST=True \
+            -D ENABLE_GE_ST=on \
+            -D ENABLE_LLT_PKG=ON"
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   unset LD_LIBRARY_PATH
@@ -598,7 +629,11 @@ build_backend() {
             -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
             -D ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_LIB_PATH} \
             -D BUILD_METADEF=ON \
-            -D ENABLE_OPEN_SRC=True"
+            -D ENABLE_OPEN_SRC=True \
+            -D ENABLE_PKG=${ENABLE_PKG} \
+            -D ENABLE_TEST=True \
+            -D ENABLE_GE_ST=on \
+            -D ENABLE_LLT_PKG=ON"
 
   ORIGINAL_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
   unset LD_LIBRARY_PATH
@@ -768,7 +803,11 @@ build_ut_att() {
               -D ENABLE_OPEN_SRC=True \
               -D ENABLE_SYMENGINE=True \
               -D BUILD_METADEF=ON \
-              -D RUN_ATT_TEST=1"
+              -D RUN_ATT_TEST=1 \
+              -D ENABLE_PKG=${ENABLE_PKG} \
+              -D ENABLE_TEST=True \
+              -D ENABLE_GE_UT=on \
+              -D ENABLE_LLT_PKG=ON"
   cmake $CMAKE_ARGS ..
   make -j${THREAD_NUM} att_ut
   if [ $? -ne 0 ]
@@ -808,7 +847,11 @@ build_st_att() {
               -D ENABLE_OPEN_SRC=True \
               -D ENABLE_SYMENGINE=True \
               -D BUILD_METADEF=ON \
-              -D RUN_ATT_TEST=1"
+              -D RUN_ATT_TEST=1 \
+              -D ENABLE_PKG=${ENABLE_PKG} \
+              -D ENABLE_TEST=True \
+              -D ENABLE_GE_ST=on \
+              -D ENABLE_LLT_PKG=ON"
   cmake $CMAKE_ARGS ..
   make -j${THREAD_NUM} att_st
   if [ $? -ne 0 ]
