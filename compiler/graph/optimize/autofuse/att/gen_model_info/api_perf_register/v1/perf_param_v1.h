@@ -43,6 +43,19 @@ class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
     constexpr double kDefaultUbThresholdPerfValEffect = 0.19;
     return kDefaultUbThresholdPerfValEffect;
   }
+  [[nodiscard]] TilingScheduleConfig GetModelTilingScheduleConfig() const override {
+    TilingScheduleConfig config;
+    config.trade_off_config = GetTradeOffConfig();
+    config.cache_line_size = 512;  // V1 CacheLine 大小为 512 字节
+    return config;
+  }
+  [[nodiscard]] uint32_t GetCacheLineSize() const override {
+    return 512;  // V1 CacheLine 大小为 512 字节
+  }
+  // 新增：V1形态不使能Reduce分核惩罚
+  [[nodiscard]] bool IsCoreNumThresholdPenaltyEnable() const override {
+    return false;
+  }
 };
 
 class TilingScheduleConfigTableV1HeavyOp : public TilingScheduleConfigTableV1 {
@@ -50,7 +63,11 @@ class TilingScheduleConfigTableV1HeavyOp : public TilingScheduleConfigTableV1 {
     return false;
   }
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
-    return TradeOffConfig{true, 0.1, 0.4};
+    TradeOffConfig config;
+    config.is_enable = true;
+    config.ub_ratio = ge::Symbol(0.1);
+    config.core_num_ratio = ge::Symbol(0.4);
+    return config;
   }
   [[nodiscard]] TilingScheduleConfigPriority GetConfigPriority() const override {
     return TilingScheduleConfigPriority::kHeavyOpPriority;

@@ -58,4 +58,88 @@ bool AttUtils::GetLastTileSplitAxisName(ge::AscNode &node, const ge::AscGraph &g
   }
   return false;
 }
+
+// 辅助函数：检查单个维度是否为Reduce轴
+static bool IsReduceAxis(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                         const std::vector<TensorPtr> &output_tensors) {
+  for (const auto &output_tensor : output_tensors) {
+    for (size_t j = 0; j < output_tensor->dim_info.size(); j++) {
+      if (output_tensor->dim_info[j]->name != dim->name) {
+        continue;
+      }
+      auto output_repeat = output_tensor->repeat[j];
+      auto output_stride = output_tensor->stride[j];
+
+      bool is_reduce = (repeat != ge::sym::kSymbolOne && output_repeat == ge::sym::kSymbolOne) ||
+                       (stride != ge::sym::kSymbolZero && output_stride == ge::sym::kSymbolZero);
+      if (is_reduce) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// 收集Reduce轴的原始轴名称
+// 参考 arg_list_reorder.cpp 的 CheckAxisProperty 逻辑
+void AttUtils::CollectReduceAxisNames(const std::vector<TensorPtr> &input_tensors,
+                                      const std::vector<TensorPtr> &output_tensors,
+                                      std::set<std::string> &reduce_axis_orig_names) {
+  for (const auto &tensor : input_tensors) {
+    for (size_t i = 0; i < tensor->dim_info.size(); i++) {
+      auto dim = tensor->dim_info[i];
+      auto repeat = tensor->repeat[i];
+      auto stride = tensor->stride[i];
+
+      if (IsReduceAxis(dim, repeat, stride, output_tensors)) {
+        // 收集该轴的所有原始轴名称
+        for (auto *orig_axis : dim->orig_axis) {
+          reduce_axis_orig_names.insert(orig_axis->name);
+        }
+      }
+    }
+  }
+}
+
+// 辅助函数：检查单个维度是否为Broadcast轴
+static bool IsBroadcastAxis(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                            const std::vector<TensorPtr> &output_tensors) {
+  for (const auto &output_tensor : output_tensors) {
+    for (size_t j = 0; j < output_tensor->dim_info.size(); j++) {
+      if (output_tensor->dim_info[j]->name != dim->name) {
+        continue;
+      }
+      auto output_repeat = output_tensor->repeat[j];
+      auto output_stride = output_tensor->stride[j];
+
+      bool is_broadcast = (output_repeat != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) ||
+                          (output_stride != ge::sym::kSymbolZero && stride == ge::sym::kSymbolZero);
+      if (is_broadcast) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// 收集Broadcast轴的原始轴名称
+// 参考 arg_list_reorder.cpp 的 CheckAxisProperty 逻辑
+void AttUtils::CollectBroadcastAxisNames(const std::vector<TensorPtr> &input_tensors,
+                                         const std::vector<TensorPtr> &output_tensors,
+                                         std::set<std::string> &broadcast_axis_orig_names) {
+  for (const auto &tensor : input_tensors) {
+    for (size_t i = 0; i < tensor->dim_info.size(); i++) {
+      auto dim = tensor->dim_info[i];
+      auto repeat = tensor->repeat[i];
+      auto stride = tensor->stride[i];
+
+      if (IsBroadcastAxis(dim, repeat, stride, output_tensors)) {
+        // 收集该轴的所有原始轴名称
+        for (auto *orig_axis : dim->orig_axis) {
+          broadcast_axis_orig_names.insert(orig_axis->name);
+        }
+      }
+    }
+  }
+}
 }  // namespace att

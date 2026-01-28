@@ -11,9 +11,11 @@
 #ifndef EXPR_GEN_GENERATE_TILING_EXPR_H_
 #define EXPR_GEN_GENERATE_TILING_EXPR_H_
 
+#include <utility>
 #include <vector>
 #include <string>
 #include <map>
+#include <set>
 #include "base/base_types.h"
 #include "gen_model_info.h"
 #include "parser/tuning_space.h"
@@ -21,7 +23,7 @@
 namespace att {
 class GenerateTilingExpr {
 public:
-  explicit GenerateTilingExpr(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
+  explicit GenerateTilingExpr(TuningSpacePtr tuning_space) : tuning_space_(std::move(tuning_space)) {}
   virtual ~GenerateTilingExpr() = default;
 
   ge::Status Generate(ModelInfo &model_info);
@@ -62,6 +64,26 @@ private:
 
   // 判断是否要UB多核权衡并更新
   void UpdateNeedUBMCTradeoff(ModelInfo &model_info);
+
+  // 辅助方法：查找A轴（Vectorized轴里从右向左数第一个非R轴、非B轴）
+  const AttAxis* FindAAxis(const std::vector<AttAxisPtr> &arg_list) const;
+
+  // 辅助方法：获取轴的原始大小
+  Expr GetOriginalAxisSize(const AttAxis *axis) const;
+  Expr GetOriginalAxisSize(const AttAxis *axis, const std::set<std::string> &reduce_axis_orig_names) const;
+
+  // 辅助方法：计算惩罚的core_num_ratio
+  Expr CalcPenaltyCoreNumRatio(const AttAxis *split_axis, const std::vector<AttAxisPtr> &arg_list) const;
+
+  // 辅助方法：应用惩罚配置到 ModelInfo
+  void ApplyPenaltyConfigToModelInfo(ModelInfo &model_info);
+
+  // 获取输入变量名称集合（参考 ArgsManager::GetOrigVarInfos 中 is_input_var 的标记逻辑）
+  std::set<std::string> GetInputVarNames(const ModelInfo &model_info) const;
+
+  // 处理表达式中的符号，为输入变量添加 .value 后缀
+  // 返回处理后的表达式，若有符号不在输入变量列表中则返回无效表达式
+  Expr ProcessExprSymbols(const Expr &expr, const ModelInfo &model_info) const;
 
   TuningSpacePtr tuning_space_;
 };

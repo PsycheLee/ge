@@ -886,12 +886,68 @@ ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
+// 检测Reduce/Broadcast分核Store冲突场景
+// 使用 AttUtils 的公共函数检测 Reduce/Broadcast 轴
+ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::AscGraph &graph) {
+  // 首先收集所有Reduce轴和Brodacast轴的原始名称（从所有节点）
+  std::set<std::string> reduce_axis_orig_names;
+  std::set<std::string> broadcast_axis_orig_names;
+
+  for (const auto &node : tuning_space_->node_infos) {
+    // 从所有节点收集Reduce/Broadcast轴（不仅仅是Store节点）
+    AttUtils::CollectReduceAxisNames(node.inputs, node.outputs, reduce_axis_orig_names);
+    AttUtils::CollectBroadcastAxisNames(node.inputs, node.outputs, broadcast_axis_orig_names);
+  }
+
+  // 然后遍历Store节点，标记分核轴
+  for (const auto &node : tuning_space_->node_infos) {
+    // 1. 检查是否是Store节点
+    auto asc_node = node.node_ptr;
+    if (asc_node == nullptr || !AttUtils::IsStoreNode(asc_node.get())) {
+      continue;
+    }
+
+    // 4. 遍历loop_axes，标记Reduce/Broadcast分核轴
+    for (const auto &axis : node.loop_axes) {
+      if (!axis->is_bind_multi_core) {
+        continue;
+      }
+
+      // 检查该轴是否是Reduce分核轴
+      for (const auto &orig_name : axis->orig_axis_name) {
+        if (reduce_axis_orig_names.find(orig_name) != reduce_axis_orig_names.end()) {
+          axis->is_reduce_split_axis = true;
+          GELOGI("[DFX] Marked axis [%s] as reduce split axis in Store node [%s]",
+                 axis->name.c_str(), node.name.c_str());
+          break;
+        }
+      }
+
+      // 检查该轴是否是Broadcast分核轴
+      for (const auto &orig_name : axis->orig_axis_name) {
+        if (broadcast_axis_orig_names.find(orig_name) != broadcast_axis_orig_names.end()) {
+          axis->is_broadcast_split_axis = true;
+          GELOGI("[DFX] Marked axis [%s] as broadcast split axis in Store node [%s]",
+                 axis->name.c_str(), node.name.c_str());
+          break;
+        }
+      }
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
 ge::Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   GE_ASSERT_SUCCESS(SetAscGraphPhyType(graph));
   GE_ASSERT_SUCCESS(ParserSchedInfo(graph), "Parser sched info failed.");
   GE_ASSERT_SUCCESS(ParserOriginAxis(graph), "Parser origin axis info failed.");
   GE_ASSERT_SUCCESS(CreateSubAxisInfo(graph), "Create sub axis info failed.");
   GE_ASSERT_SUCCESS(ConvertToTuningSpace(graph), "Construct tuning space from infos failed");
+
+  // 新增：检测Reduce/Broadcast分核Store冲突
+  GE_ASSERT_SUCCESS(CheckReduceBroadcastSplitStoreConflict(graph));
+
   std::string dump_debug_info;
   if (GetThreadLocalContext().GetOption(kDumpDebugInfo, dump_debug_info) != ge::SUCCESS) {
     return ge::SUCCESS;
