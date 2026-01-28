@@ -408,8 +408,8 @@ Status TensorFlowCustomOpParser::RegisteredTfaOps() {
       GELOGD("Skip: om_op_type not in CustomOpFactory registered set: %s", om);
       continue;
     }
-    (void)OpRegistrationTbe::Instance()->Finalize(reg_data,true);
-    (void)domi::OpRegistry::Instance()->Register(reg_data);
+    (void)OpRegistrationTbe::Instance()->Finalize(reg_data,false, true);
+    (void)domi::OpRegistry::Instance()->Register(reg_data, true);
   }
   return SUCCESS;
 }
@@ -438,8 +438,7 @@ namespace ge {
     const std::string node_op = node_def->op();
     domi::tensorflow::AttrValue attr_v;
     if (!ge::TensorFlowUtil::FindAttrValue(node_def, ge::ATTR_NAME_FRAMEWORK_OP_DEF, attr_v)) {
-      GELOGE(FAILED, "[ERROR] Custom op %s missing necessary attr: %s",
-             node_name.c_str(), ge::ATTR_NAME_FRAMEWORK_OP_DEF.c_str());
+      GELOGE(FAILED, "[ERROR] Custom op %s missing necessary attr: %s", node_name.c_str(), ge::ATTR_NAME_FRAMEWORK_OP_DEF.c_str());
       return FAILED;
     }
     const std::string &opdef_blob = attr_v.s();
