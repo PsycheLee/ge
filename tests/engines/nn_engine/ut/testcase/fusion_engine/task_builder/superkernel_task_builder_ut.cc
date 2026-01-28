@@ -609,7 +609,7 @@ TEST_F(SuperkernelTaskBuilderUT, get_arg_format_2) {
     EXPECT_EQ(status, ge::SUCCESS);
 }
 
-TEST_F(SuperkernelTaskBuilderUT, get_arg_format_3) {
+TEST_F(SuperkernelTaskBuilderUT, get_arg_format_4) {
     domi::TaskDef task_def{};
     task_def.set_type(RT_MODEL_TASK_KERNEL);
     auto kernel_def = task_def.mutable_kernel();
