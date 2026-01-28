@@ -25,7 +25,10 @@
 #include "common_setup.h"
 #include "ge/ge_api.h"
 #include "api/aclgrph/option_utils.h"
-
+#include "common/memory/tensor_trans_utils.h"
+#include "graph/execute/model_executor.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
+#include "common/platform_context.h"
 using namespace testing;
 
 namespace ge {
@@ -49,12 +52,17 @@ class UserGraphsManagerlUT : public testing::Test {
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(nullptr); // gert的rts stub不能在多线程环境下工作，因此使用默认rts stub
     RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+    std::map<std::string, std::string> options = {{ge::SOC_VERSION, "Ascend310"}};
+    GetThreadLocalContext().SetGlobalOption(options);
+    ge::PlatformContext::GetInstance().SetPlatform("fake");
   }
   void TearDown() override {
     unsetenv("AUTOFUSE_FLAGS");
     CommonSetupUtil::CommonTearDown();
     gert_stub_.Clear();
     RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
   }
   gert::GertRuntimeStub gert_stub_;
 };
