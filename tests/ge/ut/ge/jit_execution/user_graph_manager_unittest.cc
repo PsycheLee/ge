@@ -32,16 +32,29 @@ namespace ge {
 bool EnableSliceSchedule() { // 桩函数
   return true;
 }
+class RuntimeMock : public RuntimeStub {
+public:
+  rtError_t rtGetSocSpec(const char* label, const char* key, char* val, const uint32_t maxLen) override {
+    (void)label;
+    (void)key;
+    (void)strcpy_s(val, maxLen, "fake"); // 用例不应该走自动融合
+    return RT_ERROR_NONE;
+  }
+};
+
 class UserGraphsManagerlUT : public testing::Test {
  protected:
   void SetUp() override {
     CommonSetupUtil::CommonSetup();
     gert_stub_.GetKernelStub().StubTiling();
     RuntimeStub::Install(nullptr); // gert的rts stub不能在多线程环境下工作，因此使用默认rts stub
+    RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   }
   void TearDown() override {
+    unsetenv("AUTOFUSE_FLAGS");
     CommonSetupUtil::CommonTearDown();
     gert_stub_.Clear();
+    RuntimeStub::Reset();
   }
   gert::GertRuntimeStub gert_stub_;
 };
