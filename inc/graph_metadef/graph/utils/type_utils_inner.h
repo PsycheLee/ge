@@ -12,7 +12,6 @@
 #define INC_GRAPH_UTILS_TYPE_UTILS_INNER_H_
 
 #include <string>
-#include "graph/def_types.h"
 #include "graph/ge_error_codes.h"
 #include "graph/types.h"
 #include "register/register_types.h"
@@ -20,7 +19,7 @@
 
 namespace ge {
 class TypeUtilsInner {
- public:
+public:
   static bool IsDataTypeValid(const DataType dt);
   static bool IsFormatValid(const Format format);
   static bool IsDataTypeValid(std::string dt); // for user json input
