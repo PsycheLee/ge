@@ -16,8 +16,8 @@ set(Boost_ROOT "${CMAKE_THIRD_PARTY_LIB_DIR}/boost/")
 set(Boost_CONFIG_PATH "${CMAKE_THIRD_PARTY_LIB_DIR}/boost/lib/cmake/Boost-1.87.0/")
 
 find_package(Boost CONFIG
-    PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}
-    NO_DEFAULT_PATH)
+      PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}
+      NO_DEFAULT_PATH)
 
 if(Boost_FOUND)
     message(STATUS "[boost] Third party has been found: ${Boost_INCLUDE_DIRS}")
@@ -27,7 +27,7 @@ if(Boost_FOUND)
     return()
 endif()
 
-message(STATUS "[boost] Third party not found, start downloading and compiling...")
+message(STATUS "[boost] Third party not found, start downloading and compiling.")
 include(ExternalProject)
 set(BOOST_CONFIG_BINARY "${CMAKE_THIRD_PARTY_LIB_DIR}/boost/tools/boost_install/BoostConfig.cmake") # 未编译的boost路径
 if(EXISTS ${BOOST_CONFIG_BINARY})

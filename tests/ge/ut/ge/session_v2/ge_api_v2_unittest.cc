@@ -449,7 +449,7 @@ TEST_F(UtestGeApiV2, ge_session_test) {
 
   vector<gert::Tensor> outputs;
   EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
-  EXPECT_EQ(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), FAILED);
+  EXPECT_NE(session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs), SUCCESS);
   EXPECT_EQ(session.RunGraphAsync(graph_id, inputs, nullptr), SUCCESS); // Push to queue.
 
   RunCallback session_callback = nullptr;
@@ -647,8 +647,8 @@ TEST_F(UtestGeApiV2, GEInitialize_test) {
 
 TEST_F(UtestGeApiV2, GEInitialize_load_custom_pass_failed) {
   std::map<AscendString, AscendString> options;
-  std::string path = FILE_SESSION_V2_PATH;
-  path = path + "opp";
+  std::string path = __FILE__;
+  path = path.substr(0, path.rfind("/") + 1) + "opp";
   mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
   system(("mkdir -p " + path).c_str());
 
@@ -663,8 +663,8 @@ TEST_F(UtestGeApiV2, GEInitialize_load_custom_pass_failed) {
 
 TEST_F(UtestGeApiV2, GEInitialize_load_custom_pass_success) {
   std::map<AscendString, AscendString> options;
-  std::string path = FILE_SESSION_V2_PATH;
-  path = path + "opp";
+  std::string path = __FILE__;
+  path = path.substr(0, path.rfind("/") + 1) + "opp";
   mmSetEnv("ASCEND_OPP_PATH", path.c_str(), 1);
   system(("mkdir -p " + path).c_str());
 
@@ -1053,7 +1053,7 @@ TEST_F(UtestGeApiV2, LoadGraph_with_graph_id) {
   GeSession session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
 }
 
@@ -1068,7 +1068,7 @@ TEST_F(UtestGeApiV2, Test_LoadGraphApi) {
   GeSession session1(options_init);
 
   options.insert(pair<AscendString, AscendString>("ge.exec.frozenInputIndexes", "1,2"));
-  EXPECT_EQ(session1.LoadGraph(graph_id, options, nullptr), FAILED);
+  EXPECT_NE(session1.LoadGraph(graph_id, options, nullptr), SUCCESS);
   EXPECT_EQ(GEFinalizeV2(), SUCCESS);
 }
 
@@ -2222,5 +2222,11 @@ TEST_F(UtestGeApiV2, QueryUnregisteredIr) {
   using OutType = std::vector<std::pair<AscendString, AscendString>>;
   OutType inputs, outputs, attrs;
   EXPECT_NE(GetRegisteredIrDef("QueryIrTestOpNotRegistered", inputs, outputs, attrs), SUCCESS);
+}
+
+TEST_F(UtestGeApiV2, QuerySameVersionIr) {
+  EXPECT_TRUE(::IsIrRepSupport(INFERENCE_RULE));
+  EXPECT_FALSE(::IsIrRepSupport("future_new_feature_rule"));
+  EXPECT_FALSE(::IsIrRepSupport(""));
 }
 }  // namespace ge

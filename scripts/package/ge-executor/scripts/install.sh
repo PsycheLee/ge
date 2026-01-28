@@ -1,5 +1,5 @@
 #!/bin/bash
-# ----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
@@ -7,7 +7,7 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------
  
 default_root_dir="/usr/local/Ascend"
 default_normal_dir="${HOME}/Ascend"
@@ -85,6 +85,7 @@ chmod_start() {
     local tmpdir="$1"
     [ -z "$tmpdir" ] && tmpdir="$default_dir"
     chmod_recur "$tmpdir" 750 dir 2> /dev/null
+    chmod_recur "$tmpdir/python" 750 dir 2> /dev/null
 }
  
 # 运行结束授权
@@ -95,6 +96,17 @@ chmod_end() {
     fi
  
     # data dir/file permission
+    chmod_recur "$default_dir/python" 750 dir
+    chmod_recur "$current_install_path/python" 750 dir
+ 
+    if [ "$pylocal" = "y" ]; then
+        chmod_recur "$current_install_path/python/site-packages/superkernel" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/superkernel" 550 file
+        chmod_recur "$current_install_path/python/site-packages/superkernel-0.1.0.dist-info" 550 dir
+        chmod_recur "$current_install_path/python/site-packages/superkernel-0.1.0.dist-info" 550 file
+        chmod_recur "$current_install_path/python/site-packages/LICENSE" 440 file
+    fi
+ 
     chmod_single_dir "$default_dir/ascend_install.info" 640 file 2> /dev/null
     chmod_single_dir "$default_dir/version.info" 440 file 2> /dev/null
     chmod_single_dir "$default_dir/scene.info" 640 file 2> /dev/null
