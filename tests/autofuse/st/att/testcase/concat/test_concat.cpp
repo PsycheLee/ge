@@ -664,7 +664,6 @@ Status BuildConcatGroupAscendGraphND(ge::AscGraph &graph) {
 }
 
 Status BuildConcatGroupAscendGraphS0S1MultiTiling(ge::AscGraph &graph) {
-  dlog_setlevel(GE, 0, 1);
   auto S0 = ge::Symbol("S0");
   auto s0 = graph.CreateAxis("s0", S0);
   auto S1 = ge::Symbol("S1");
@@ -1502,6 +1501,7 @@ struct TestCase {
   uint32_t S0;
   uint32_t S1;
   uint32_t ub_size;
+  bool need_square{true};
   uint32_t expect_s0t_size{0U};
   uint32_t expect_s1t_size{0U};
   uint32_t expect_ub_size{0U};
@@ -1513,9 +1513,9 @@ int main() {
       {"Case1_0: Equal priority", 20, 20, 40000},
       {"Case1_1: Equal priority", 30, 30, 40000},
       {"Case1_2: Equal priority", 40, 40, 40000},
-      {"Case1_3: Equal priority", 40, 200, 40000},
-      {"Case1_4: Equal priority", 40, 2000, 40000},
-      {"Case1_5: Equal priority", 40, 20000, 40000},
+      {"Case1_3: Equal priority", 40, 200, 40000, false, 40},
+      {"Case1_4: Equal priority", 40, 2000, 40000, false, 40},
+      {"Case1_5: Equal priority", 40, 20000, 40000, false, 40},
       {"Case1: Equal priority", 50, 50, 40000},
       {"Case2: Equal priority", 100, 100, 40000},
       {"Case3: Equal priority", 150, 150, 40000},
@@ -1535,15 +1535,17 @@ int main() {
       {"Case17: Equal priority", 1000, 1000, 40000},
   };
 
-  int passed = 0;
-  int failed = 0;
-
+  int64_t passed = 0;
+  int64_t failed = 0;
+  constexpr uint32_t kHardwareCoreNum = 72U;
+  constexpr uint32_t kCoreNumThreshold = kHardwareCoreNum * 0.9;
+  constexpr uint32_t kSquareTileThreshold = 5U;
   for (const auto& tc : test_cases) {
     case0TilingData tilingData;
     tilingData.set_ub_size(tc.ub_size);
     tilingData.set_S1(tc.S1);
     tilingData.set_S0(tc.S0);
-    tilingData.set_block_dim(72);
+    tilingData.set_block_dim(kHardwareCoreNum);
 
     std::cout << "\n========== Testing: " << tc.name << " ==========" << std::endl;
     std::cout << "Input: S0=" << tc.S0 << ", S1=" << tc.S1 << ", ub_size=" << tc.ub_size << std::endl;
@@ -1574,11 +1576,11 @@ int main() {
       std::cout << "tc.name raw_block_dim: " << tc.name << " " << raw_block_dim << std::endl;
 
       // 统一使用tilingData.block_dim_来判断（已考虑s1Ts0Tb_size）
-      if (tilingData.block_dim_ == 72 && ub_size < ub_ratio_10) {
+      if (tilingData.block_dim_ == kHardwareCoreNum && ub_size < ub_ratio_10) {
         is_pass = false;
       }
-      // 放宽约束：如果原始block_dim >= 64，即使实际block_dim < 64也通过
-      if (tilingData.block_dim_ < 64 && raw_block_dim >= 64) {
+      // 放宽约束：如果原始block_dim >= kCoreNumThreshold，即使实际block_dim < kCoreNumThreshold也通过
+      if (tilingData.block_dim_ < kCoreNumThreshold && raw_block_dim >= kCoreNumThreshold) {
         is_pass = true;  // 算法已经找到了最优解，只是s1Ts0Tb_size导致实际block_dim降低
       }
       // 校验期望值
@@ -1598,15 +1600,16 @@ int main() {
         std::cout << "expect_block_dim=" << tc.expect_block_dim << ", s0t=" << tilingData.block_dim_ << std::endl;
         is_pass = false;
       }
-      bool is_square_tile = (tilingData.get_s0t_size() - tilingData.get_s1t_size()) < 10;
-      if (std::string(tc.name) == "Case1_5: Equal priority") {
+      bool is_square_tile = std::abs((static_cast<int64_t>(tilingData.get_s0t_size()) -
+                                      static_cast<int64_t>(tilingData.get_s1t_size()))) < kSquareTileThreshold;
+      if (!tc.need_square) {
         is_square_tile = true;
         if (tilingData.s1Ts0Tb_size_ > 2) {
           is_pass = false;
         }
       }
       if (is_pass && tilingData.get_s0t_size() > 0 && tilingData.get_s1t_size() > 0 && (ub_size <= tc.ub_size) &&
-          (all_ub_size >= (tc.S0 * tc.S1 * 4)) && (tilingData.block_dim_ <= 72) &&
+          (all_ub_size >= (tc.S0 * tc.S1 * 4)) && (tilingData.block_dim_ <= kHardwareCoreNum) &&
           // 同优先级切分，s1t和s0t有相同的优先级,保证s0t和s1t的差值在阈值内
           (is_square_tile)) {
         std::cout << "PASSED - Both axes are tiled" << std::endl;

@@ -284,11 +284,11 @@ Perf PipePerfExpr::UpdateTilingScheduleConfigTable(const NodeInfo &node, bool ta
              tuning_space_->tiling_schedule_config_table->GetConfigPriority())) {
       GELOGD(
           "Replace node [%s] type [%s] tiling schedule config table with api perf tiling schedule config table, "
-          "default_enable = %d, core_num_ratio = %lf, ub_ratio = %lf.",
+          "is_enable = %d, core_num_ratio = %s, ub_ratio = %s.",
           node.name.c_str(), node.node_type.c_str(),
-          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().default_enable,
-          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().core_num_ratio,
-          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().ub_ratio);
+          api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().is_enable,
+          Str(api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().core_num_ratio).c_str(),
+          Str(api_perf->GetTilingScheduleConfigTable()->GetTradeOffConfig().ub_ratio).c_str());
       tuning_space_->tiling_schedule_config_table = api_perf->GetTilingScheduleConfigTable();
     }
   }
