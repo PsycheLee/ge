@@ -65,7 +65,7 @@ class Utils {
   static void PrintTensorToFile(const ge::Tensor &tensor, const std::string &prefix = "tensor") {
     static std::map<std::string, int64_t> index_map;
     int64_t &index = index_map[prefix];
-    std::string filename = prefix + "_" + std::to_string(index++) + ".data";
+    std::string filename = prefix + "_" + std::to_string(index) + ".data";
     std::ofstream data_file(filename);
     auto shape = tensor.GetTensorDesc().GetShape();
     auto dims = shape.GetDims();
@@ -91,6 +91,10 @@ class Utils {
       data_file << std::endl;
     }
     data_file.close();
+    
+    // 打印保存信息
+    std::cout << prefix << "[" << index << "] save to file " << filename << std::endl;
+    index++;
   }
 
   template<typename T>
@@ -134,6 +138,10 @@ class Utils {
         case ge::DT_INT32:PrintTensorToFile<int32_t>(tensor, prefix);
           break;
         case ge::DT_INT64:PrintTensorToFile<int64_t>(tensor, prefix);
+          break;
+        case ge::DT_INT8:PrintTensorToFile<int8_t>(tensor, prefix);
+          break;
+        case ge::DT_BOOL:PrintTensorToFile<uint8_t>(tensor, prefix);
           break;
         default:std::cout << "unsupported type: " << static_cast<int64_t>(data_type) << std::endl;
           break;
