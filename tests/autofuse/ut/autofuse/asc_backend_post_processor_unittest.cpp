@@ -17294,8 +17294,8 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_ScalarOK) {
   };
 
   // 获取当前平台信息
-  ge::PlatformInfo platform_info;
-  ge::PlatformContext::GetInstance().GetCurrentPlatform(platform_info);
+  std::string platform_name;
+  ge::PlatformContext::GetInstance().GetCurrentPlatformString(platform_name);
 
   // 保存原始注册表状态
   auto &registry = ge::ascir::AscirRegistry::GetInstance();
@@ -17308,7 +17308,7 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_ScalarOK) {
   // 创建AscIrDef对象并添加实现
   ge::ascir::AscIrDef ir_def;
   ir_def.Init("Abs", __FILE__, __LINE__);
-  ir_def.AddSocImpl({platform_info.name}, ir_impl);
+  ir_def.AddSocImpl({platform_name}, ir_impl);
 
   // 注册到AscirRegistry
   registry.RegisterAscIr("Abs", ir_def);
