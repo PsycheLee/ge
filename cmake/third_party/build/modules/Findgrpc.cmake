@@ -54,7 +54,6 @@ else()
                         CONFIGURE_COMMAND ${CMAKE_COMMAND}
                             # zlib
                             -DgRPC_ZLIB_PROVIDER=module
-                            -DZLIB_ROOT=${CMAKE_BINARY_DIR}/zlib_bin_build-prefix/src/zlib_bin_build
                             # cares
                             -DgRPC_CARES_PROVIDER=module
                             -DCARES_ROOT_DIR=${CMAKE_BINARY_DIR}/cares_build-prefix/src/cares_build
