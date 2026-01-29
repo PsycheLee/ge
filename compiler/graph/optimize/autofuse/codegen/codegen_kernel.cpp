@@ -26,6 +26,7 @@
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascendc_api_registry.h"
 #include "optimize/platform/platform_factory.h"
+#include "common/platform_context.h"
 
 using namespace std;
 using namespace ge::ops;
@@ -3278,7 +3279,9 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
          std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())) {
       continue;
     }
-    if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes) != ge::SUCCESS) {
+    std::string npu_arch;
+    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+    if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes, npu_arch) != ge::SUCCESS) {
       GELOGE(ge::FAILED, "ASCIR(%s) not support dtypes(input dtype:%s, output dtype:%s), node:%s", node->GetTypePtr(),
              VectorToStr(input_dtypes).c_str(), VectorToStr(output_dtypes).c_str(), node->GetNamePtr());
       return ge::FAILED;
@@ -4162,15 +4165,10 @@ std::string Kernel::GenCubeTilingSingleFuncCall(const bool is_batch, const bool 
       ss << output.Str() << ", ";
     }
     if (this->outputs.empty()) {
-      ss << "nullptr, ";
+      ss << (is_cv_fuse ? "nullptr, " : "output_0, ");
     }
   }
   ss << this->workspace_arg.Str() << ", ";
-  if (!is_cv_fuse) {
-    for (auto &workspace : this->workspaces) {
-      ss << "t." << workspace.Str() << ", ";
-    }
-  }
   ss << "gm_tiling_data";
   ss << (is_cv_fuse ? ", &CV_FUSION_ADDR" : "");
   ss << ");" << std::endl;
@@ -4442,6 +4440,13 @@ Status Kernel::GenerateMacro(stringstream &ss) {
 Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream &ss,
                                     std::unordered_set<const std::string *> &kernel_file_ptr) {
   GE_CHK_STATUS_RET(GenerateMacro(ss), "Generate Macro failed");
+  std::string npu_arch;
+  GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+  const bool need_marco = (npu_arch == "3510");
+  if (need_marco) {
+    ss << "#if defined(__DAV_C310__) || (defined(__NPU_ARCH__) && (__NPU_ARCH__ == 5102 || __NPU_ARCH__ == 3101))"
+       << std::endl;
+  }
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
@@ -4454,6 +4459,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
         }
       }
     }
+  }
+  if (need_marco) {
+    ss << "#endif" << std::endl;
   }
   return ge::SUCCESS;
 }
@@ -4744,7 +4752,7 @@ Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_
     result << R"(
 #include "cmct/block/block_scheduler_policy.h"
 #include "cmct/block/block_scheduler_utils.h"
-#include "include/utils/status_utils.h"
+#include "cmct/utils/status_utils.h"
 #include "autofuse_cube_tiling_data.h"
 )" << std::endl;
     result << "#ifdef CV_UB_NO_DB" << std::endl;
@@ -4922,8 +4930,10 @@ Status Kernel::InitCVFusionAddr(std::stringstream &result, bool vector_no_db_fla
     for (auto input : this->inputs) {
       result << "  CV_FUSION_ADDR." << input.Str() << " = " << input.Str() << ";" << std::endl;
     }
+    size_t output_idx = 0;
     for (auto output : this->outputs) {
       result << "  CV_FUSION_ADDR." << output.Str() << " = " << output.Str() << ";" << std::endl;
+      result << "  GM_ADDR output_" << output_idx++ << " = " << output.Str() << ";" << std::endl;
     }
   }
   return ge::SUCCESS;
