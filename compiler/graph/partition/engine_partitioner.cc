@@ -85,43 +85,6 @@ std::string GenClusterEngineName(const NodePtr &node,
   return engine_name;
 }
 
-bool IsLinkedInGraph(const NodePtr &src_node, const NodePtr &dst_node) {
-  if ((src_node == nullptr) || (dst_node == nullptr)) {
-    return false;
-  }
-  const auto src_node_id = src_node->GetOpDesc()->GetId();
-  const auto dst_node_id = dst_node->GetOpDesc()->GetId();
-  if (src_node_id > dst_node_id) {
-    return false;
-  }
-
-  std::stack<NodePtr> node_stack;
-  std::unordered_set<NodePtr> visited;  // 记录已访问节点，避免循环
-
-  node_stack.push(src_node);
-  visited.insert(src_node);
-
-  while (!node_stack.empty()) {
-    NodePtr current_node = node_stack.top();
-    node_stack.pop();
-
-    for (const auto &node : current_node->GetOutAllNodes()) {
-      if (node == dst_node) {
-        return true;
-      }
-      if (node->GetOpDesc()->GetId() > dst_node_id) {
-        continue;
-      }
-      if (visited.find(node) == visited.end()) {
-        visited.insert(node);
-        node_stack.push(node);
-      }
-    }
-  }
-
-  return false;
-}
-
 bool IsAivNode(const NodePtr &node) {
   std::string core_type;
   const auto op_desc = node->GetOpDesc();
@@ -174,11 +137,11 @@ void MarkCvParallelAivNodes(const ComputeGraphPtr &graph) {
     auto aiv_node = aiv_iter.first;
     auto pre_aic_node = aiv_iter.second.first;
     auto after_aic_node = aiv_iter.second.second;
-    bool is_pre_aic_link_to_aiv = IsLinkedInGraph(pre_aic_node, aiv_node);
+    bool is_pre_aic_link_to_aiv = GraphUtils::IsLinkedInGraph(pre_aic_node, aiv_node);
     if (is_pre_aic_link_to_aiv && (after_aic_node == nullptr)) {
       continue;
     }
-    if (!is_pre_aic_link_to_aiv || !IsLinkedInGraph(aiv_node, after_aic_node)) {
+    if (!is_pre_aic_link_to_aiv || !GraphUtils::IsLinkedInGraph(aiv_node, after_aic_node)) {
       AttrUtils::SetBool(aiv_node->GetOpDesc(), kEnableCvParallel, true);
       GELOGD("node %s set cv parallel", aiv_node->GetNamePtr());
     }
