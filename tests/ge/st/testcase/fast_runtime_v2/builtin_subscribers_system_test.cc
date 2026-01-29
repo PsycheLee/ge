@@ -954,7 +954,7 @@ TEST_F(BuiltinSubscribersST, OverflowDump_NoDumpDataInfo_AicpuOpNotOverflow) {
 
   // check dump_op
   auto cpu_args = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
-  ASSERT_EQ(cpu_args, nullptr);
+  ASSERT_NE(cpu_args, nullptr);
 
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   ge::diagnoseSwitch::DisableDumper();

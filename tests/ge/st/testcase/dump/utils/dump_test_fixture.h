@@ -78,9 +78,15 @@ public:
   }
 protected:
   void SetUp() override {
-    auto dump_checker_stub = std::make_shared<DumpCheckRuntimeStub>();
-    RuntimeStub::SetInstance(dump_checker_stub);
-    checker_ = &dump_checker_stub->GetDumpChecker();
+    auto dynamic_dump_checker_stub = std::make_shared<DumpCheckDynamicShapeDumpStub>();
+    auto static_dump_checker_stub = std::make_shared<DumpCheckRuntimeStub>();
+    if (dynamic) {
+      RuntimeStub::SetInstance(dynamic_dump_checker_stub);
+      checker_ = &dynamic_dump_checker_stub->GetDumpChecker();
+    } else {
+      RuntimeStub::SetInstance(static_dump_checker_stub);
+      checker_ = &static_dump_checker_stub->GetDumpChecker();
+    }
 
     // Reset at each iteration for the convenience of ModelId checking.
     ModelManager::GetInstance().max_model_id_ = 1;

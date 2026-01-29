@@ -59,6 +59,7 @@
 #include "graph/load/model_manager/task_info/hccl/hccl_util.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/env_path.h"
+#include "common/path_utils.h"
 #include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 #include <hccl/hccl_types.h>
@@ -431,6 +432,17 @@ void ConstructTilingSinkGeModel(const std::vector<std::pair<ccKernelType, const 
 }  // namespace
 
 TEST_F(DavinciModelTest, hccl_dump) {
+  std::string test_work_dir = EnvPath().GetOrCreateCaseTmpPath("DavinciModelTest_hccl_dump");
+  std::string lib_path_cann = PathUtils::Join({test_work_dir, "cann-8.5.0/lib64"});
+  std::string save_path_cann = lib_path_cann + "/UpdateModelParam_dav_2201.o";
+  DEF_GRAPH(g2) {
+    CHAIN(NODE("cons2", "Const")->NODE("add2", "Add")->NODE("NetOutput", "NetOutput"));
+  };
+  ge::Graph graph_to_file_cann = ToGeGraph(g2);
+  graph_to_file_cann.SaveToFile(save_path_cann.c_str());
+  int32_t err = 0;
+  MM_SYS_SET_ENV(MM_ENV_LD_LIBRARY_PATH, lib_path_cann.c_str(), 1, err);
+
   uint32_t mem_offset = 0U;
   ComputeGraphPtr graph;
   BuildHcclSampleGraph(graph, mem_offset);
@@ -508,6 +520,7 @@ TEST_F(DavinciModelTest, hccl_dump) {
   }
   DumpManager::GetInstance().RemoveDumpProperties(graph->GetSessionID());
   unsetenv(kEnvGeuseStaticMemory.c_str());
+  MM_SYS_UNSET_ENV(MM_ENV_LD_LIBRARY_PATH, err);
 }
 
 TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
