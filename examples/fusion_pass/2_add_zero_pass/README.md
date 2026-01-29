@@ -22,7 +22,7 @@
 ## 环境要求
 
 - 使用python及其依赖库版本：python>=3.8 、pytorch>=2.1
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
+- 已完成[相关环境准备](../../../docs/build.md)。
 
 ## 实现步骤
 
@@ -43,20 +43,22 @@
    运行软件包中设置环境变量脚本，命令如下：
 
    ```
-   source ${ASCEND_PATH}/bin/setenv.bash
+   source ${ASCEND_PATH}/set_env.sh
    ```
 
    `${ASCEND_PATH}`为CANN软件包安装目录下的cann路径。请替换相关软件包的实际安装路径，例如`${INSTALL_PATH}/cann`。
 
 2. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
 
-    - ASCEND_PATH：可以设置默认的软件包路径，如果通过setenv.bash设置了`$ASCEND_HOME_PATH`，无需修改。
+   - ASCEND_PATH：可以设置默认的软件包路径，如果通过set_env.sh设置了`$ASCEND_HOME_PATH`，无需修改。
+
+   - PASS_SO_DIR：可以设置自定义融合pass动态库安装目录名，默认为`pass_so_dir`。
 
    - target_include_directories：需要包含的头文件，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加头文件时，在示例下方直接增加行即可，注意不要删除原有项目。如果网络中有自定义算子，请增加自定义算子的原型定义头文件。
 
    - target_link_libraries：需要链接的库，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加链接库时，在示例下方直接增加行即可，注意不要删除原有项目。
 
-      > 禁止链接软件包中的其他so，否则后续升级可能会导致兼容性问题。
+     > 禁止链接软件包中的其他so，否则后续升级可能会导致兼容性问题。
 
 3. 执行如下命令 生成eager style api
 
@@ -65,31 +67,16 @@
    ```
    mkdir build && cd build
    cmake ..
-   make generate_es_api
    ```
-   执行后，在**build**目录下产生generated_ops目录，内含es构图api的头文件及源码
+   执行后，在**build**目录下产生的es_all_build/generated_code目录中包含es构图api的头文件及源码。
 
-4. 执行如下命令生成es api对应的so，并拷贝到run包安装路径下
-   注意：此为临时步骤，待run包中发布了es api so，该步骤可删除
+4. 执行make命令编译自定义pass so，成功编译后通过make install将动态库文件libadd_zero_pass.so安装到自定义融合pass目录下。
+      可以在make后增加可选参数`-j<N>`用于并行执行构建任务，`N`推荐选择CPU核心数或CPU核心数+1。
    ```
-   make esb_generated_shared
+   make [-j<N>] add_zero_pass
+   make install
    ```
-   编译完成后，在**build**/gen_es_api目录下生成libesb_generated_shared.so
-   将so拷贝到ASCEND_PATH下lib64目录下。
-   ```
-   cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/x86_64-linux/lib64
-   ```
-   若为arm环境，目标路径调整为
-   ```
-   cp gen_es_api/libesb_generated_shared.so ${ASCEND_PATH}/aarch64-linux/lib64
-   ```
-   
-5. 执行如下命令编译自定义pass so，并将编译后的动态库文件libadd_zero_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
-   ```
-   make
-   cp ./libadd_zero_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libadd_zero_pass.so
-   ```
-   
+
 ## 程序运行
 
 1. 配置环境变量(如已执行，跳过)。
@@ -97,32 +84,33 @@
    - 运行软件包中设置环境变量脚本，命令如下：
 
       ```
-      source ${ASCEND_PATH}/bin/setenv.bash
+      source ${ASCEND_PATH}/set_env.sh
       ```
 
    `${ASCEND_PATH}`请替换相关软件包的实际安装路径。
 
 2. 使用ATC离线推理。
 
-    - 设置环境变量，dump出编译过程中的模型图：
-      ```
-      export DUMP_GE_GRAPH=1
-      ```
-    - 进入data目录执行.py文件导出onnx（文件中使用了torch的onnx导出器，依赖额外的Python包onnx，运行前确保安装）：
-      ```
-      python torch_gen_onnx.py
-      ```
-    - 执行结束后，在data目录下生成.onnx格式的模型文件，名称为model.onnx。
-    - 执行ATC工具命令(关于ATC工具的详细说明，请前往[昇腾社区](www.hiascend.com)查看文档“ATC离线模型编译工具”)，`soc_version`请根据实际环境修改：
-      ```
-      atc --model=./model.onnx --framework=5 --soc_version=xxx --output=./model
-      ```
-    - 日志中出现如下打印：
-      ```
-      Define pattern for AddZeroPass
-      Define MeetRequirements for AddZeroPass
-      Define replacement for AddZeroPass
-      ```
+   - 设置环境变量，dump出编译过程中的模型图：
+     ```
+     export DUMP_GE_GRAPH=1
+     ```
+   - 进入data目录执行.py文件导出onnx（文件中使用了torch的onnx导出器，依赖额外的Python包onnx，运行前确保安装。
+     此外ATC工具当前最高支持onnx opset_version 18，若当前torch默认导出更高版本，请显式指定，见脚本中注释）：
+     ```
+     python torch_gen_onnx.py
+     ```
+   - 执行结束后，在data目录下生成.onnx格式的模型文件，名称为model.onnx。
+   - 执行ATC工具命令(关于ATC工具的详细说明，请前往[昇腾社区](www.hiascend.com)搜索ATC离线模型编译工具)，`soc_version`请根据实际环境修改：
+     ```
+     atc --model=./model.onnx --framework=5 --soc_version=xxx --output=./model
+     ```
+   - 日志中出现如下打印：
+     ```
+     Define pattern for AddZeroPass
+     Define MeetRequirements for AddZeroPass
+     Define replacement for AddZeroPass
+     ```
 
 3. 在线推理
    - 设置环境变量，dump出编译过程中的模型图：
@@ -142,10 +130,10 @@
 
 4. 查看运行结果
 
-   - 执行完成后，目录下生成一系列.pdtxt文件。
-      对比以下dump图：
-     - `ge_onnx_xxxxx_PreRunBegin.pdtxt`执行前dump图
-     - `ge_onnx_xxxxx_RunCustomPassBeforeInferShape.pdtxt`执行InferShape前的自定义pass dump图
-     
+   - 执行完成后，目录下生成一系列.pbtxt文件。
+     对比以下dump图：
+      - `ge_onnx_xxxxx_PreRunBegin.pbtxt`执行前dump图
+      - `ge_onnx_xxxxx_RunCustomPassBeforeInferShape.pbtxt`执行InferShape前的自定义pass dump图
+
    可以发现模型已按预期优化，即加零节点被删除。
 

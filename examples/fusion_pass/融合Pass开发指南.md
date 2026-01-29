@@ -10,7 +10,7 @@
 接着调用注册宏将pass注册到指定阶段。
 
 - 对于**一般**场景的融合操作，继承`PatternFusionPass`类实现自定义融合pass类，并通过`REG_FUSION_PASS`注册宏将pass注册到指定阶段。
-- 对于**1对N**场景的融合操作，继承`DecomposePass`类实现自定义融合pass类，并通过`REG_DECOMPOSE_PASS`注册宏将pass注册到指定阶段。
+- 对于**1对N**场景(单节点替换为N个节点)的融合操作，继承`DecomposePass`类实现自定义融合pass类，并通过`REG_DECOMPOSE_PASS`注册宏将pass注册到指定阶段。
 
 两种场景在使用上大同小异，以下将进行详细介绍。
 
@@ -101,8 +101,11 @@ patterns.emplace_back(std::move(pattern));
 ```
 
 > **注意！**
-> 用于匹配的pattern需要满足**自包含**(除了边界的输出算子，边界内所有算子的数据输出消费者都要在边界内)，
+> 
+> - 用于匹配的pattern需要满足**自包含**(除了边界的输出算子，边界内所有算子的数据输出消费者都要在边界内)，
 > 非自包含的pattern不会被匹配。
+> 
+> - 自定义pass基于**当前图**匹配，对子图的修改需要在子图中再次调用pass。
 
 
 除了上文中探讨的匹配图结构，我们还提供了两种接口实现对pattern更细粒度的定义：
@@ -123,7 +126,7 @@ struct NodeIo {
 };
 ```
 
-调用CaptureTensor捕获data示例如下：
+调用CaptureTensor捕获relu示例如下：
 
 ```c++
 std::vector<PatternUniqPtr> patterns;
@@ -132,8 +135,8 @@ auto data = graph_builder.CreateInput(0);
 auto relu = es::Relu(data);
 auto graph = graph_builder.BuildAndReset({relu});
 auto pattern = std::make_unique<Pattern>(std::move(*graph));
-// 调用CaptureTensor捕获data
-pattern->CaptureTensor({*data->GetProducer(), 0})
+// 调用CaptureTensor捕获relu
+pattern->CaptureTensor({*relu.GetProducer(), 0})
 patterns.emplace_back(std::move(pattern));
 ```
 
@@ -152,8 +155,7 @@ explicit PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match_config);
 `Build`函数用于构造`PatternMatcherConfig`。
 
 - `EnableConstValueMatch`开启const值匹配，
-在匹配过程中将对pattern中定义的const/constant进行值的匹配，值相等才认为匹配成功
-(注意：若在开启值匹配的场景下，pattern中const的tensor维度高于1维，将匹配失败)。
+在匹配过程中将对pattern中定义的const/constant进行值的匹配，值相等才认为匹配成功。
 
 - `EnableIrAttrMatch`开启ir属性及其值匹配，
 pass将在pattern匹配过程中对pattern中节点上携带的IR属性的数量和值进行匹配。
@@ -212,7 +214,7 @@ bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override
 与`Patterns`一样，使用`EsGraphBuilder`定义结构，此处不再赘述：
 
 ```c++
-std::unique_ptr<Graph> Replacement(const std::unique_ptr<MatchResult> &match_result) override {
+GraphUniqPtr Replacement(const std::unique_ptr<MatchResult> &match_result) override {
   auto replacement_graph_builder = es::EsGraphBuilder("replacement");
   // 此处定义替换结构
   // ...
