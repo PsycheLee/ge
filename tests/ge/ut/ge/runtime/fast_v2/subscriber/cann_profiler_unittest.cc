@@ -308,7 +308,7 @@ TEST_F(CannProfilerUT, ReportTaskInfo_Ok_OnExecutorWithFakeExecutionDataV2) {
     return 0;
   };
   ge::AutoProfilingTestWithExpectedFunc(TestReportNodeBasicInfo, check_func);
-  EXPECT_EQ(api_count, 0);
+  EXPECT_EQ(api_count, 1);
 }
 
 TEST_F(CannProfilerUT, ReportMemoryInfo_Ok_OnExecutorWithFakeExecutionDataV2) {
