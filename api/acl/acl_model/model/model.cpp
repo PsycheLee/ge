@@ -36,8 +36,8 @@
 #include "graph/ge_local_context.h"
 #include "graph/ge_context.h"
 #include "graph/def_types.h"
-#include "types/acl_model_tensor_desc_internal.h"
-#include "types/acl_model_data_buffer_internal.h"
+#include "types/tensor_desc_internal.h"
+#include "types/data_buffer_internal.h"
 #include "acl_model_impl.h"
 
 namespace {
@@ -81,7 +81,8 @@ aclError aclmdlCheckQueueParam(const uint32_t *const inputQ, const size_t inputQ
 }
 
 ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *weightPtr, size_t weightSize,
-    gert::RtSession *rtSession = nullptr, const std::vector<ge::FileConstantMem> &fileConstantMems = {}) {
+    gert::RtSession *rtSession = nullptr, const std::vector<ge::FileConstantMem> &fileConstantMems = {},
+    const bool need_clear_dfx_cache = false) {
     ge::ModelLoadArg loadArgs;
     loadArgs.dev_ptr = devPtr;
     loadArgs.mem_size = memSize;
@@ -89,6 +90,7 @@ ge::ModelLoadArg ConstructGeModelLoadArg(void *devPtr, size_t memSize, void *wei
     loadArgs.weight_size = weightSize;
     loadArgs.rt_session = rtSession;
     loadArgs.file_constant_mems = fileConstantMems;
+    loadArgs.need_clear_dfx_cache = need_clear_dfx_cache;
     return loadArgs;
 }
 }
@@ -442,39 +444,39 @@ static aclError IsSupportRuntimeV2WithModelPath(const char *filePath, bool &isSu
 static aclError GetBundleNumAndOffset(const void *const model, const size_t modelSize,
                                       size_t &varSize, std::vector<std::pair<size_t, size_t>> &subModelOffsetAndSize)
 {
-    varSize = 0U;
-    size_t currentOffset = 0U;
-    if (modelSize < (sizeof(ge::ModelFileHeader) + sizeof(ge::ModelPartitionTable))) {
-        ACL_LOG_ERROR("[Check][Param] Invalid model size, Model data size %zu must be greater than or equal to %zu.",
-                      modelSize, sizeof(ge::ModelFileHeader));
-        return ACL_ERROR_INVALID_PARAM;
+  varSize = 0U;
+  size_t currentOffset = 0U;
+  if (modelSize < (sizeof(ge::ModelFileHeader) + sizeof(ge::ModelPartitionTable))) {
+    ACL_LOG_ERROR("[Check][Param] Invalid model size, Model data size %zu must be greater than or equal to %zu.",
+                  modelSize, sizeof(ge::ModelFileHeader));
+    return ACL_ERROR_INVALID_PARAM;
+  }
+  const auto *fileHeader = ge::PtrToPtr<void, ge::ModelFileHeader>(model);
+  if (fileHeader->modeltype != ge::MODEL_TYPE_BUNDLE_MODEL) {
+    ACL_LOG_ERROR("this is not bundle om, please check");
+    return ACL_ERROR_INVALID_PARAM;
+  }
+  currentOffset += sizeof(ge::ModelFileHeader);
+  const auto *partitionTable =
+      ge::PtrToPtr<void, ge::ModelPartitionTable>(ge::ValueToPtr(ge::PtrToValue(model) + currentOffset));
+  const size_t partitionTableSize = ge::SizeOfModelPartitionTable(*partitionTable);
+  ACL_LOG_INFO("get offset %zu, partitionTableSize %zu", currentOffset, partitionTableSize);
+  ACL_REQUIRES_OK(acl::CheckSizeTAddOverflow(currentOffset, partitionTableSize, currentOffset));
+  ACL_REQUIRES_LE(currentOffset, modelSize);
+  for (size_t i = 0; i < partitionTable->num; ++i) {
+    ACL_LOG_INFO("get %zu om offset %zu, size %zu", i, currentOffset, partitionTable->partition[i].mem_size);
+    if (partitionTable->partition[i].type == ge::BUNDLE_MODEL_VAR_INFO) {
+      varSize = *ge::PtrToPtr<void, int64_t>(ge::ValueToPtr(ge::PtrToValue(model) + currentOffset));
+      ACL_LOG_INFO("get var size %zu", varSize);
     }
-    const auto *fileHeader = ge::PtrToPtr<void, ge::ModelFileHeader>(model);
-    if (fileHeader->modeltype != ge::MODEL_TYPE_BUNDLE_MODEL) {
-        ACL_LOG_ERROR("this is not bundle om, please check");
-        return ACL_ERROR_INVALID_PARAM;
+    if (partitionTable->partition[i].type == ge::BUNDLE_MODEL_INFO) {
+      subModelOffsetAndSize.emplace_back(currentOffset, partitionTable->partition[i].mem_size);
     }
-    currentOffset += sizeof(ge::ModelFileHeader);
-    const auto *partitionTable =
-            ge::PtrToPtr<void, ge::ModelPartitionTable>(ge::ValueToPtr(ge::PtrToValue(model) + currentOffset));
-    const size_t partitionTableSize = ge::SizeOfModelPartitionTable(*partitionTable);
-    ACL_LOG_INFO("get offset %zu, partitionTableSize %zu", currentOffset, partitionTableSize);
-    ACL_REQUIRES_OK(acl::CheckSizeTAddOverflow(currentOffset, partitionTableSize, currentOffset));
+    ACL_REQUIRES_OK(acl::CheckSizeTAddOverflow(currentOffset,
+                                               partitionTable->partition[i].mem_size, currentOffset));
     ACL_REQUIRES_LE(currentOffset, modelSize);
-    for (size_t i = 0; i < partitionTable->num; ++i) {
-        ACL_LOG_INFO("get %zu om offset %zu, size %zu", i, currentOffset, partitionTable->partition[i].mem_size);
-        if (partitionTable->partition[i].type == ge::BUNDLE_MODEL_VAR_INFO) {
-            varSize = *ge::PtrToPtr<void, int64_t>(ge::ValueToPtr(ge::PtrToValue(model) + currentOffset));
-            ACL_LOG_INFO("get var size %zu", varSize);
-        }
-        if (partitionTable->partition[i].type == ge::BUNDLE_MODEL_INFO) {
-            subModelOffsetAndSize.emplace_back(currentOffset, partitionTable->partition[i].mem_size);
-        }
-        ACL_REQUIRES_OK(acl::CheckSizeTAddOverflow(currentOffset,
-                                                   partitionTable->partition[i].mem_size, currentOffset));
-        ACL_REQUIRES_LE(currentOffset, modelSize);
-    }
-    return ACL_SUCCESS;
+  }
+  return ACL_SUCCESS;
 }
 
     static aclError IsSupportRuntimeV2WithModelData(const void *const model, const size_t modelSize,
@@ -499,6 +501,26 @@ static aclError GetBundleNumAndOffset(const void *const model, const size_t mode
       return ACL_SUCCESS;
     }
 
+static aclError CheckIsRuntimeV2WithConfig(const aclmdlConfigHandle* handle, const char *filePath,
+                                           const void *const model, const size_t modelSize, bool &isSupportRuntimeV2) {
+  if (filePath != nullptr) {
+    ACL_REQUIRES_OK(IsSupportRuntimeV2WithModelPath(filePath, isSupportRuntimeV2));
+  } else {
+    ACL_REQUIRES_OK(IsSupportRuntimeV2WithModelData(model, modelSize, isSupportRuntimeV2));
+  }
+  if (isSupportRuntimeV2) {
+    ACL_REQUIRES_NOT_NULL(handle);
+    if (handle->attrState.find(ACL_MDL_WITHOUT_GRAPH_INT32) != handle->attrState.end()) {
+      ACL_LOG_ERROR("ACL_MDL_WITHOUT_GRAPH_INT32 can not be configured when model is dynamic");
+      const std::string errMsg = "ACL_MDL_WITHOUT_GRAPH_INT32 can not be configured when model is dynamic";
+      acl::AclErrorLogManager::ReportInputError(acl::INVALID_PARAM_MSG,
+          std::vector<const char *>({"param", "value", "reason"}),
+          std::vector<const char *>({"aclmdlConfigHandle", "ACL_MDL_WITHOUT_GRAPH_INT32", errMsg.c_str()}));
+      return ACL_ERROR_INVALID_PARAM;
+    }
+  }
+  return ACL_SUCCESS;
+}
 static aclError RuntimeV2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize,
                                                  const std::string &modelPath,
                                                  uint32_t *const modelId, void *const weightPtr,
@@ -1869,7 +1891,7 @@ static aclError LoadBundleSubModelFromMem(const void *const currentModePtr, cons
   return ret;
 }
 
-static aclError BundleInitFromMem(std::shared_ptr<uint8_t> model, size_t modelSize, const std::string &modelPath,
+static aclError BundleInitFromMem(std::shared_ptr<const uint8_t> model, size_t modelSize, const std::string &modelPath,
                                   void *varWeightPtr, size_t varWeightSize, uint32_t *bundleId)
 {
   // get bundle num from file header
@@ -2180,9 +2202,9 @@ aclError aclmdlBundleInitFromMemImpl(const void* model, size_t modelSize, void *
   ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(bundleId);
   ACL_LOG_INFO("start to execute aclmdlBundleInitFromMem, model size %zu, varWeightSize %zu",
                modelSize, varWeightSize);
-  std::shared_ptr<uint8_t> tmpData;
+  std::shared_ptr<const uint8_t> tmpData;
   // no delete func
-  tmpData.reset(ge::PtrToPtr<void, uint8_t>(const_cast<void *>(model)), [](const uint8_t* const p) { (void) p; });
+  tmpData.reset(ge::PtrToPtr<void, uint8_t>(model), [](const uint8_t* const p) { (void) p; });
   ACL_REQUIRES_OK(BundleInitFromMem(tmpData, modelSize, "", varWeightPtr, varWeightSize, bundleId));
   ACL_LOG_INFO("end to execute aclmdlBundleInitFromMem, model size %zu, varWeightSize %zu, bundleId %u",
                modelSize, varWeightSize, *bundleId);
@@ -2259,7 +2281,7 @@ aclError aclmdlBundleLoadModelWithConfigImpl(uint32_t bundleId, size_t index, ac
   const size_t modelSize = bundleInfos.subModelInfos[index].modelSize;
   void *currentModePtr = ge::ValueToPtr(ge::PtrToValue(bundleInfos.bundleModelData.get()) + offset);
   const auto loadArgs = ConstructGeModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr, handle->weightSize,
-                                                bundleInfos.rtSession.get(), handle->fileConstantMem);
+                                                bundleInfos.rtSession.get(), handle->fileConstantMem, handle->withoutGraph);
 
   ACL_REQUIRES_OK(LoadBundleSubModelFromMem(currentModePtr, modelSize, bundleInfos.fromFilePath,
                                             bundleInfos.rtSession, loadArgs, *modelId, handle->weightPath.c_str(),
@@ -2324,7 +2346,7 @@ aclError aclmdlLoadFromFileWithQImpl(const char *modelPath, uint32_t *modelId, c
     std::vector<uint32_t> inputQVec(inputQ, inputQ + inputQNum);
     std::vector<uint32_t> outputQVec(outputQ, outputQ + outputQNum);
     ge::ModelQueueArg args{.input_queue_ids = std::move(inputQVec), .output_queue_ids = std::move(outputQVec),
-                        .file_constant_mems = {}};
+                        .file_constant_mems = {}, false};
     const aclError ret = acl::ModelLoadFromFileWithQ(modelPath, modelId, args, 0);
     if (ret != ACL_SUCCESS) {
         return ret;
@@ -2346,7 +2368,7 @@ aclError aclmdlLoadFromMemWithQImpl(const void *model, size_t modelSize, uint32_
     std::vector<uint32_t> inputQVec(inputQ, inputQ + inputQNum);
     std::vector<uint32_t> outputQVec(outputQ, outputQ + outputQNum);
     ge::ModelQueueArg args{.input_queue_ids = std::move(inputQVec), .output_queue_ids = std::move(outputQVec),
-                        .file_constant_mems = {}};
+                        .file_constant_mems = {}, false};
     const aclError ret = acl::ModelLoadFromMemWithQ(model, modelSize, modelId, args, 0);
     if (ret != ACL_SUCCESS) {
         return ret;
@@ -3157,31 +3179,32 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
     switch (static_cast<int32_t>(handle->mdlLoadType)) {
         case ACL_MDL_LOAD_FROM_FILE:
         {
-            ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelPath(handle->loadPath.c_str(), isSupportRT2));
+            ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, handle->loadPath.c_str(), nullptr, 0, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, nullptr, 0U,
                                                               handle->priority, file_constant_mems);
             }
             ge::ModelLoadArg loadArgs{};
             loadArgs.file_constant_mems = file_constant_mems;
+            loadArgs.need_clear_dfx_cache = handle->withoutGraph;
             return acl::ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, loadArgs, handle->priority);
         }
         case ACL_MDL_LOAD_FROM_FILE_WITH_MEM:
         {
-            ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelPath(handle->loadPath.c_str(), isSupportRT2));
+            ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, handle->loadPath.c_str(), nullptr, 0, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, handle->weightPtr,
                                                               handle->weightSize, handle->priority,
                                                               file_constant_mems);
             }
             const auto loadArgs = ConstructGeModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr,
-                handle->weightSize, nullptr, file_constant_mems);
+                handle->weightSize, nullptr, file_constant_mems, handle->withoutGraph);
             return acl::ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, loadArgs, handle->priority);
         }
         case ACL_MDL_LOAD_FROM_MEM:
         {
             ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle->mdlAddr);
-            ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelData(handle->mdlAddr, handle->mdlSize, isSupportRT2));
+            ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, nullptr, handle->mdlAddr, handle->mdlSize, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, handle->loadPath, modelId, nullptr, 0U,
                                                              handle->weightPath.c_str(), handle->priority,
@@ -3189,20 +3212,21 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             }
             ge::ModelLoadArg loadArgs{};
             loadArgs.file_constant_mems = file_constant_mems;
+            loadArgs.need_clear_dfx_cache = handle->withoutGraph;
             return acl::ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, "", modelId, loadArgs,
                                                 handle->weightPath.c_str(), handle->priority);
         }
         case ACL_MDL_LOAD_FROM_MEM_WITH_MEM:
         {
             ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle->mdlAddr);
-            ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelData(handle->mdlAddr, handle->mdlSize, isSupportRT2));
+            ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, nullptr, handle->mdlAddr, handle->mdlSize, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, handle->loadPath, modelId,
                                                              handle->weightPtr, handle->weightSize,
                                                              handle->weightPath.c_str(), handle->priority, file_constant_mems);
             }
             const auto loadArgs = ConstructGeModelLoadArg(handle->workPtr, handle->workSize, handle->weightPtr,
-                handle->weightSize, nullptr, file_constant_mems);
+                handle->weightSize, nullptr, file_constant_mems, handle->withoutGraph);
             return acl::ModelLoadFromMemWithMem(handle->mdlAddr, handle->mdlSize, handle->loadPath, modelId, loadArgs,
                                                 handle->weightPath.c_str(), handle->priority);
         }
@@ -3215,7 +3239,7 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             std::vector<uint32_t> inputQVec(handle->inputQ, handle->inputQ + handle->inputQNum);
             std::vector<uint32_t> outputQVec(handle->outputQ, handle->outputQ + handle->outputQNum);
             ge::ModelQueueArg args{.input_queue_ids = std::move(inputQVec), .output_queue_ids = std::move(outputQVec),
-                                .file_constant_mems = file_constant_mems};
+                                .file_constant_mems = file_constant_mems, handle->withoutGraph};
             return acl::ModelLoadFromFileWithQ(handle->loadPath.c_str(), modelId, args, handle->priority);
         }
         case ACL_MDL_LOAD_FROM_MEM_WITH_Q:
@@ -3227,7 +3251,7 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
             std::vector<uint32_t> inputQVec(handle->inputQ, handle->inputQ + handle->inputQNum);
             std::vector<uint32_t> outputQVec(handle->outputQ, handle->outputQ + handle->outputQNum);
             ge::ModelQueueArg que_args{.input_queue_ids = std::move(inputQVec), .output_queue_ids = std::move(outputQVec),
-                    .file_constant_mems = file_constant_mems};
+                    .file_constant_mems = file_constant_mems, handle->withoutGraph};
             return acl::ModelLoadFromMemWithQ(handle->mdlAddr, handle->mdlSize, modelId, que_args, handle->priority);
         }
         default:

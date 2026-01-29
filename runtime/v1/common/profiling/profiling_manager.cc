@@ -135,8 +135,6 @@ Status ProfilingManager::ProfFinalize() {
   index_id_ = std::numeric_limits<int64_t>::max();
 
   ProfilingProperties::Instance().ClearProperties();
-
-
   ProfilingProperties::Instance().CleanSubscribeInfo();
   ProfilingProperties::Instance().ClearDeviceIdMap();
   device_id_.clear();
@@ -223,6 +221,10 @@ void ProfilingManager::ProfOpDetailProfiling(const uint64_t module, const uint32
     for (const auto &model_id : loaded_model_id_) {
       const auto &davinci_model = ModelManager::GetInstance().GetModel(model_id);
       if (davinci_model == nullptr) {
+        continue;
+      }
+      if (davinci_model->NeedClearDfxCacheFlagAfterInit()) {
+        GELOGW("Can not report profiling data due to cache is clear, model id is %u", model_id);
         continue;
       }
       (void)davinci_model->ReportProfilingData();
