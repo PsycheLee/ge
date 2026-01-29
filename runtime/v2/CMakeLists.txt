@@ -80,7 +80,14 @@ add_dependencies(gert_static gert_proto)
 target_compile_options(gert_static PRIVATE  ${AIR_COMMON_COMPILE_OPTION})
 
 add_library(gert SHARED ${RUNTIME2_SRCS})
-target_include_directories(gert PRIVATE ${GERT_INCLUDING_PATH} ${METADEF_DIR}/pkg_inc ${AIR_CODE_DIR}/inc/graph_metadef)
+target_include_directories(gert PRIVATE
+        ${GERT_INCLUDING_PATH}
+        ${METADEF_DIR}/pkg_inc
+        ${AIR_CODE_DIR}/inc/graph_metadef
+        ${TOP_DIR}/metadef/inc
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
+)
 target_compile_definitions(gert PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert PRIVATE
         intf_pub
