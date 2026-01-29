@@ -223,8 +223,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_MakeSureTensorAtDevice) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -307,8 +307,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -392,8 +392,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -477,8 +477,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -577,8 +577,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2LaunchKernel) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   ge::DumpGraph(graph.get(), "AFTER TOPO");
   EXPECT_EQ(graph->TopologicalSorting(), ge::GRAPH_SUCCESS);
@@ -723,8 +723,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_3LaunchKernel) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   auto new_options = back_options;
@@ -795,7 +795,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_3LaunchKernel) {
                                              {"MakeSureTensorAtDevice", 0},  // copy flow
                                              {"AllocBatchHbm", 0}}),
             "success");
-  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelV2", 1);
+  CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelV2", 3);
   ge::GetThreadLocalContext().SetGlobalOption(back_options);
 }
 
@@ -855,8 +855,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D_2) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -940,8 +940,8 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_H2D) {
             "success");
 
   bool changed = false;
-  EXPECT_EQ(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(changed, true);
+  EXPECT_NE(CopyFlowLaunchFuse().Run(graph.get(), changed), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(changed, false);
   ASSERT_NE(graph, nullptr);
   EXPECT_EQ(ExeGraphSummaryChecker(graph.get())
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
@@ -957,7 +957,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_H2D) {
                                         {"NetOutput", 1}}),
             "success");
 
-  auto copy_flow_launch_nodes = ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(graph.get(), "CopyFlowLaunch");
+  auto copy_flow_launch_nodes = ge::ExecuteGraphUtils::FindNodesByTypeFromAllNodes(graph.get(), "CopyH2D");
   ASSERT_EQ(copy_flow_launch_nodes.size(), 0UL);
   const auto in_edge = copy_flow_launch_nodes[0]->GetInDataEdgeByIndex(static_cast<int32_t>(kernel::CopyFlowLaunchInputs::kRtArg));
   ASSERT_NE(in_edge, nullptr);

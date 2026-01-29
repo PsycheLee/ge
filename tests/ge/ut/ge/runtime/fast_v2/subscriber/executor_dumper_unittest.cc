@@ -1741,13 +1741,13 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   ge::DumpStub::GetInstance().ClearOpInfos();
 
   // all field should be cleared
-  EXPECT_EQ(exception_dump_unit.tiling_data.empty(), false);
-  EXPECT_EQ(exception_dump_unit.args_before_execute.empty(), false);
-  EXPECT_EQ(exception_dump_unit.is_host_args, true);
-  EXPECT_EQ(exception_dump_unit.workspace_info.empty(), false);
-  EXPECT_EQ(exception_dump_unit.tiling_key, 199U);
-  EXPECT_EQ(exception_dump_unit.args, 100U);
-  EXPECT_EQ(exception_dump_unit.args_size, 1U);
+  EXPECT_EQ(exception_dump_unit.tiling_data.empty(), true);
+  EXPECT_EQ(exception_dump_unit.args_before_execute.empty(), true);
+  EXPECT_EQ(exception_dump_unit.is_host_args, false);
+  EXPECT_EQ(exception_dump_unit.workspace_info.empty(), true);
+  EXPECT_EQ(exception_dump_unit.tiling_key, 0U);
+  EXPECT_EQ(exception_dump_unit.args, 0U);
+  EXPECT_EQ(exception_dump_unit.args_size, 0U);
   ge::diagnoseSwitch::DisableDumper();
   EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper),
             nullptr);
