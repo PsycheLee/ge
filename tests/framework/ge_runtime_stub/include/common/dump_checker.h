@@ -474,6 +474,58 @@ class DumpCheckRuntimeStub : public gert::RuntimeStubImpl {
   DumpChecker dump_checker_;
 };
 
+class DumpCheckDynamicShapeDumpStub : public DumpCheckRuntimeStub {
+  rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                       rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve) {
+    (void)funcHandle;
+    (void)blockDim;
+    (void)stm;
+    (void)cfg;
+    (void)args;
+    (void)argsSize;
+    (void)reserve;
+    GE_ASSERT_NOTNULL(args);
+    size_t args_pos = sizeof(aicpu::AicpuParamHead);
+    auto proto_arg = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
+    args_pos += sizeof(uint64_t);
+    auto size_arg = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
+    auto proto_mem = reinterpret_cast<void *>(proto_arg);
+    auto proto_size = *reinterpret_cast<uint64_t *>(size_arg);
+
+    char opMappingInfoStr[proto_size + 1];
+    opMappingInfoStr[proto_size] = '\0';
+    (void)memcpy_s(opMappingInfoStr, proto_size + 1, proto_mem, proto_size);
+    GE_ASSERT_SUCCESS(dump_checker_.CheckStreamIdAndTaskId(opMappingInfoStr, proto_size));
+    return dump_checker_.LoadOpMappingInfo(opMappingInfoStr, proto_size, false);
+  }
+
+  rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
+                                        rtKernelLaunchCfg_t *cfg, void *args, uint32_t argsSize,
+                                        rtPlaceHolderInfo_t *placeHolderArray, uint32_t placeHolderNum) {
+    (void)funcHandle;
+    (void)blockDim;
+    (void)stm;
+    (void)cfg;
+    (void)args;
+    (void)argsSize;
+    (void)placeHolderArray;
+    (void)placeHolderNum;
+    GE_ASSERT_NOTNULL(args);
+    size_t args_pos = sizeof(aicpu::AicpuParamHead);
+    auto proto_arg = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
+    args_pos += sizeof(uint64_t);
+    auto size_arg = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
+    auto proto_mem = reinterpret_cast<void *>(proto_arg);
+    auto proto_size = *reinterpret_cast<uint64_t *>(size_arg);
+
+    char opMappingInfoStr[proto_size + 1];
+    opMappingInfoStr[proto_size] = '\0';
+    (void)memcpy_s(opMappingInfoStr, proto_size + 1, proto_mem, proto_size);
+    GE_ASSERT_SUCCESS(dump_checker_.CheckStreamIdAndTaskId(opMappingInfoStr, proto_size));
+    return dump_checker_.LoadOpMappingInfo(opMappingInfoStr, proto_size, false);
+  }
+};
+
 class DumpCheckAclRuntimeStub : public gert::AclRuntimeStubImpl {
  public:
   rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) {

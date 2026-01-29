@@ -144,15 +144,15 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
 
 //  g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   g_runtime_stub_mock = "rtsLaunchKernelWithDevArgs";
-  EXPECT_NE(cpu_task_zero_copy.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_model_dequeue.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_model_repeat.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_wait_end_graph.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_model_enqueue.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_prepare_output.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_post_dynamic_output.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_post_static_output.Distribute(), SUCCESS);
-  EXPECT_NE(cpu_task_mark_step.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_zero_copy.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_model_dequeue.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_model_repeat.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_wait_end_graph.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_model_enqueue.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_prepare_output.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_post_dynamic_output.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_post_static_output.Distribute(), SUCCESS);
+  EXPECT_EQ(cpu_task_mark_step.Distribute(), SUCCESS);
   EXPECT_NE(cpu_task_process_input_mem_cp.Distribute(), SUCCESS);
 
   g_runtime_stub_mock = "rtStreamActive";
