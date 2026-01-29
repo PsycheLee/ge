@@ -20,7 +20,6 @@
 #include "maintain_manager.h"
 #include "ge/ge_error_codes.h"
 #include "gmock_stub/dbg_stub.h"
-#include "gmock_stub/ascend_rt_stub.h"
 #include "vector.h"
 #include "dump_thread_manager.h"
 #include "profiling.h"
@@ -37,12 +36,8 @@ using namespace ge;
 class DbgLiteOSTest : public testing::Test {
  protected:
   void SetUp() {
-    ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillByDefault(Invoke(mmMalloc_Normal_Invoke));
-    ON_CALL(MmpaStubMock::GetInstance(), mmTellFile(_)).WillByDefault(Invoke(mmTellFile_Normal_Invoke));
-    ON_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).WillByDefault(Invoke(mmReadFile_Normal_Invoke));
   }
   void TearDown() {
-    Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
     Mock::VerifyAndClearExpectations(&DbgStubMock::GetInstance());
   }
 };
