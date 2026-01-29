@@ -48,7 +48,7 @@ inline std::vector<char> CreateErrorMsg(const char *format, ...) {
   if (len <= 0) {
     return std::vector<char>{};
   }
-  std::vector<char> msg(len + 1U, '\0');
+  std::vector<char> msg(len + 1U, 0);
   const auto ret = vsnprintf_s(msg.data(), len + 1, len, format, args);
   va_end(args);
   return (ret > 0) ? msg : std::vector<char>{};
