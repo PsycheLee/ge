@@ -654,6 +654,7 @@ main() {
         bash scripts/build.sh -f -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
       if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
+        export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -s -e -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
 
