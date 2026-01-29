@@ -125,12 +125,9 @@ struct aclmdlDataset {
 };
 
 struct aclmdlAIPP {
-    aclmdlAIPP()
-        : batchSize(0U) {}
-    ~aclmdlAIPP() = default;
-    uint64_t batchSize;
+    uint64_t batchSize = 0U;
     std::vector<kAippDynamicBatchPara> aippBatchPara;
-    kAippDynamicPara aippParms;
+    kAippDynamicPara aippParms{};
 };
 
 struct aclAippExtendInfo {
@@ -151,7 +148,8 @@ struct aclmdlConfigHandle {
           inputQNum(0U),
           outputQ(nullptr),
           outputQNum(0U),
-          reuseZeroCopy(0U) {}
+          reuseZeroCopy(0U),
+          withoutGraph(false) {}
     int32_t priority;
     size_t mdlLoadType;
     std::string loadPath;
@@ -167,6 +165,7 @@ struct aclmdlConfigHandle {
     size_t outputQNum;
     size_t reuseZeroCopy;
     std::string weightPath;
+    bool withoutGraph;
     std::set<aclmdlConfigAttr> attrState;
     std::vector<ge::FileConstantMem> fileConstantMem;
 };
