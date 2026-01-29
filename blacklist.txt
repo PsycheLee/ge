@@ -31,3 +31,4 @@ compiler/graph/build/memory/checker/reuse_checker.cc
 compiler/graph/build/memory/checker/node_checker/continuous_output_node_checker.cc
 compiler/graph/fusion/graph_rewriter.cc
 dflow/executor/data_flow_executor_utils.cc
+compiler/graph/optimize/autofuse/autofuse_optimize.cc
