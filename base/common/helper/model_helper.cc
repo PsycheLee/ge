@@ -41,6 +41,8 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "register/core_num_utils.h"
 
+#include <ge_platform_infos_manager.h>
+
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
 constexpr int32_t kSocVersionLen = 50;
@@ -1609,6 +1611,8 @@ Status ModelHelper::InitRuntimeAndGetDevicePlatformInfos(int32_t device_id, cons
   GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(static_cast<uint32_t>(device_id), platform_infos_device) == 0,
      "Get runtime platformInfos by device failed, deviceId = %d", device_id);
 
+  // 提取核数放到option中
+
   return SUCCESS;
 }
 
@@ -1654,15 +1658,17 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   const uint32_t aicore_cnt_ini = platform_info.soc_info.ai_core_cnt;
   const uint32_t vec_core_cnt_ini = platform_info.soc_info.vector_core_cnt;
 
+  GePlatformInfosManager::GetInstance().SetSocCoreNum(static_cast<int32_t>(aicore_cnt_ini), static_cast<int32_t>(vec_core_cnt_ini));
+
   fe::PlatFormInfos platformInfos_device;
   GE_CHK_STATUS_RET(InitRuntimeAndGetDevicePlatformInfos(device_id, soc_version, platformInfos_device));
 
   GE_CHK_STATUS_RET(UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
-    virtual_type));
+    virtual_type));  // 更新到fe，以rts的值作为默认值
 
-  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithDevice(platformInfos_device, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
+  // GE_CHK_STATUS_RET(UpdatePlatfromInfoWithDevice(platformInfos_device, aicore_cnt_ini, vec_core_cnt_ini, platform_info));  // 提取核数放到option/ctx中
 
-  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
+  // GE_CHK_STATUS_RET(UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
   GELOGI("Get platform info of device id: %d, aicore num: %u, vector core num: %u, l2size: %u bytes, memory_size: "
          "%zu bytes, virtual_type: %d.", device_id, platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt,
@@ -1766,6 +1772,8 @@ Status ModelHelper::SetPlatformInfos(const std::string &soc_version, const fe::P
 
   GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().InitializePlatformInfo() == 0U, "Initialize platform info of Instance failed.");
   GE_ASSERT_TRUE(fe::PlatformInfoManager::Instance().UpdatePlatformInfos(soc_version, platform_infos) == 0U, "Update platform infos of Instance failed.");
+
+
 #endif
   return SUCCESS;
 }

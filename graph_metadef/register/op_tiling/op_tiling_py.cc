@@ -34,6 +34,8 @@
 #include "register/core_num_utils.h"
 #include "common/ge_common/util.h"
 
+#include <ge_platform_infos_manager.h>
+
 namespace ge {
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {
   j = nlohmann::json{
@@ -1701,6 +1703,9 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   fe::PlatFormInfos platform_infos_bak;
   GE_ASSERT_SUCCESS(GetPlatformInfos(device_id, core_type, platform_infos, platform_infos_bak));
 
+  const auto pl = ge::GePlatformInfosManager::GetInstance().GetPlatformInfos("4", "8");
+  GE_ASSERT_NOTNULL(pl);
+
   std::string socVersionStr;
   std::string shortSocVersionStr;
   GE_ASSERT_SUCCESS(ParseSocVersion(platform_infos, socVersionStr, shortSocVersionStr));
@@ -1716,7 +1721,7 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   gert::KernelContextHolder tiling_parse_context_holder;
   if (is_op_core_num_set) {
     tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info, op_type,
-                                                                   platform_infos_bak, funcs);
+                                                                   *pl, funcs);
   } else {
     tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info, op_type,
                                                                    platform_infos, funcs);

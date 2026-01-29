@@ -39,6 +39,9 @@ class CoreNumUtils {
 
   static graphStatus UpdatePlatformInfosWithOpDesc(const fe::PlatformInfo &platform_info, const ge::OpDescPtr &op_desc,
                                          fe::PlatFormInfos &platform_infos, bool &is_op_core_num_set);
+
+  static graphStatus UpdatePlatformInfosWithMap(std::map<std::string, std::string> &res,
+                                                fe::PlatFormInfos &platform_infos);
 };
 }  // namespace ge
 

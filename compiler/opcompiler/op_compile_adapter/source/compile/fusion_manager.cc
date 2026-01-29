@@ -1282,7 +1282,7 @@ bool TeFusionManager::BuildFusionOp(OpBuildTaskPtr &opTask, const std::string &o
               canReuseCache, opTask->attrKernelName.c_str());
 
     if (canReuseCache) {
-        if (CanReuseBuildDiskCache(opTask)) {
+        if (CanReuseBuildDiskCache(opTask)) {  // 磁盘缓存
             TraceUtils::SubmitCompileDetailTrace(opTask->graphId, opTask->opNodes.at(0)->GetOpDesc()->GetId(),
                                                  opTask->opNodes.at(0)->GetOpDesc()->GetType(), "reuse disk cache");
             return true;
@@ -1296,7 +1296,7 @@ bool TeFusionManager::BuildFusionOp(OpBuildTaskPtr &opTask, const std::string &o
         }
 
         // om reuse binary build files
-        TE_FUSION_CHECK(BinaryManager::Instance().CanReuseBinaryKernel(opTask), {
+        TE_FUSION_CHECK(BinaryManager::Instance().CanReuseBinaryKernel(opTask), {  // 二进制复用
             opTask->newCompile = false;
             if (opTask->status == OP_TASK_STATUS::OP_TASK_SUCC) {
                 TE_INFOLOG("reuse binary result for node(%s). No need to compile.", GetTaskNodeName(opTask).c_str());

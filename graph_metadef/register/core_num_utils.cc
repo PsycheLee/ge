@@ -139,4 +139,9 @@ graphStatus CoreNumUtils::UpdatePlatformInfosWithOpDesc(const fe::PlatformInfo &
 
   return SUCCESS;
 }
+
+graphStatus CoreNumUtils::UpdatePlatformInfosWithMap(std::map<std::string, std::string> &res, fe::PlatFormInfos &platform_infos) {
+  platform_infos.SetPlatformResWithLock(kSocInfo, res);
+  return SUCCESS;
+}
 }  // namespace ge

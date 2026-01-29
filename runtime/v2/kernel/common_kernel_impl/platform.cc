@@ -34,7 +34,7 @@ ge::graphStatus GetPlatformInfo(KernelContext *context) {
   GE_ASSERT_NOTNULL(platform_holder);
   ge::ModelHelper model_helper;
   fe::PlatformInfo platform_info;
-  GE_ASSERT_SUCCESS(model_helper.HandleDeviceInfo(*platform_holder, platform_info));
+  GE_ASSERT_SUCCESS(model_helper.HandleDeviceInfo(*platform_holder, platform_info));   // rts刷新过的值认为是默认的platform，取过来
   auto core_num_infos_holder = context->GetOutputPointer<CoreNumInfos>(1);
   GE_ASSERT_NOTNULL(core_num_infos_holder);
   core_num_infos_holder->soc_aicore_num = static_cast<int32_t>(platform_info.soc_info.ai_core_cnt);
