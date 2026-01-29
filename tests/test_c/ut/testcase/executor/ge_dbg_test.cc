@@ -27,7 +27,6 @@
 #include "ge/ge_error_codes.h"
 #include "gmock_stub/ascend_rt_stub.h"
 #include "vector.h"
-#include <securec.h>
 using namespace testing;
 using ::testing::Return;
 using ::testing::Eq;
@@ -374,15 +373,15 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMallocFail) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("./concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
@@ -440,15 +439,15 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithSetDumpFlagError) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("./concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
@@ -521,15 +520,15 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMemcpyFail) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("../tests/test_c/ut/testcase/data/concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
@@ -574,15 +573,15 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseUnnormal) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("./concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
@@ -766,15 +765,15 @@ TEST_F(UtestGEDBGTest, GeDumpPostProcessCaseWithDumpOn) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("./concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
@@ -830,15 +829,15 @@ TEST_F(UtestGEDBGTest, GeDumpOverFlowCaseWithEmptyList) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("./concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
@@ -918,15 +917,15 @@ TEST_F(UtestGEDBGTest, GeDumpExceptionCaseWithSwitchOff) {
      0,2,0,0,0,8,0,0,0,99,111,110,99,97,116,118,50,8,0,0,0,48,0,0,0,1,0,0,0,0,115,0,
      0,0,0,0,0,224,114,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,224,229,0,0,0,0,0,0,0,0,0,0};
   int len = sizeof(file) / sizeof(uint8_t);
-  void *outBuff = nullptr;
-  outBuff = malloc(len);
-  (void)memcpy_s(outBuff, len, file, len);
+  void *outBUff = nullptr;
+  outBUff = malloc(len);
+  memcpy(outBUff, file, len);
   std::string fileName;
   fileName.append("./concat_nano").append(".dbg");
   FILE *f = fopen(fileName.c_str(), "wb+");
-  fwrite((uint8_t *)outBuff, len, sizeof(char), f);
+  fwrite((uint8_t *)outBUff, len, sizeof(char), f);
   fclose(f);
-  free(outBuff);
+  free(outBUff);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
