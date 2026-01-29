@@ -78,25 +78,6 @@
 | 性能 | 一般 | 高性能 |
 | 适用场景 | 图构建阶段 | 运行时执行 |
 
-### 构造 gert::Tensor
-
-```cpp
-// 方法1: 使用 gert::Tensor 的基本构造（需要包含 "exe_graph/runtime/tensor.h"）
-#include "exe_graph/runtime/tensor.h"
-
-// 创建 host tensor
-gert::Tensor tensor;
-// 设置 shape、数据类型等
-tensor.SetShape(...);
-tensor.SetDataType(...);
-tensor.SetPlacement(gert::TensorPlacement::kOnHost);
-
-// 方法2: 从已有数据构造
-void* data = ...;  // 已有数据指针
-size_t size = ...; // 数据大小
-gert::Tensor tensor(data, size, gert::TensorPlacement::kOnHost);
-```
-
 ### Tensor 生命周期说明
 
 #### RunGraph 接口
