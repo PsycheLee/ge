@@ -2283,9 +2283,8 @@ TEST_F(UtestGEExecutorTest, GeExecutor_mmMallocFailed) {
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
 
   ModelInOutInfo info;
-  (void)memset_s(&info, sizeof(ModelInOutInfo), 0, sizeof(ModelInOutInfo));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Abnormal_Invoke));
-  EXPECT_EQ(GetModelDescInfo(model_id, &info), ACL_ERROR_GE_DEVICE_MEMORY_OPERATE_FAILED);
+  EXPECT_EQ(GetModelDescInfo(model_id, &info), ACL_ERROR_GE_MEMORY_ALLOCATION);
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(2)
     .WillOnce(Invoke(mmMalloc_Normal_Invoke))
     .WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
