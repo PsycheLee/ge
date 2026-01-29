@@ -12,7 +12,11 @@
 
 #include <map>
 #include <string>
+<<<<<<< HEAD
 #include "external/ge_common/ge_api_error_codes.h"
+=======
+#include "ge_common/ge_api_error_codes.h"
+>>>>>>> 3483e810 (代码归一)
 
 // Each module defines error codes using the following macros, name can not be modified to (name)
 #define GE_ERRORNO_COMMON(name, value, desc)                                 \
