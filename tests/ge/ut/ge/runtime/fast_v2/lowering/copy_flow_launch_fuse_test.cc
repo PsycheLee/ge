@@ -946,7 +946,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_H2D) {
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
                                         {"CalcTensorSizeFromStorage", 1},
                                         {"Const", 1},
-                                        {"CopyH2D", 1},
+                                        {"CopyFlowLaunch", 1},
                                         {"Data", 9},
                                         {"Tiling", 1},
                                         {"FreeMemory", 1},
@@ -967,7 +967,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_H2D) {
   // 校验PassChangedInfo是否成功设置
   auto pass_changed_info =
       original_copyh2d_nodes[0]->GetOpDescBarePtr()->TryGetExtAttr(kPassChangedInfo, PassChangedKernels{});
-  ASSERT_EQ(pass_changed_info.pass_changed_kernels.size(), 0UL);
+  ASSERT_EQ(pass_changed_info.pass_changed_kernels.size(), 1UL);
   std::pair<KernelNameAndIdx, KernelNameAndIdx> expect_changed_info{{original_copyh2d_nodes[0]->GetName(), 0UL},
                                                                     {copy_flow_launch_nodes[0]->GetName(), 0UL}};
   EXPECT_EQ(pass_changed_info.pass_changed_kernels[0], expect_changed_info);
