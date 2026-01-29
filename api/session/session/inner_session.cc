@@ -10,6 +10,7 @@
 
 #include "session/inner_session.h"
 
+#include <climits>
 #include <map>
 #include <memory>
 #include <vector>
@@ -37,7 +38,11 @@
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
-#include "common/platform_info_util/platform_info_util.h"
+#include "exec_runtime/execution_runtime_utils.h"
+#include "dflow/base/exec_runtime/execution_runtime.h"
+#include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
+#include "common/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
 #include "register/core_num_utils.h"
@@ -210,27 +215,71 @@ Status InnerSession::Initialize() {
   GE_ASSERT_SUCCESS(CheckOptionValidValues(all_options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
   GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(all_options));
 
+  int32_t session_aicore_num = -1;
+  int32_t session_vector_num = -1;
+  bool session_core_registered = false;
+  const auto session_aicore_iter = options_.find(ge::AICORE_NUM);
+  if ((session_aicore_iter != options_.cend()) && !session_aicore_iter->second.empty()) {
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(ge::AICORE_NUM), session_aicore_iter->second, 0, INT32_MAX, session_aicore_num));
+  }
+  const auto session_vector_iter = options_.find(ge::kVectorCoreNum);
+  if ((session_vector_iter != options_.cend()) && !session_vector_iter->second.empty()) {
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(ge::kVectorCoreNum), session_vector_iter->second, 0, INT32_MAX, session_vector_num));
+  }
+  if ((session_aicore_num > 0) || (session_vector_num > 0)) {
+    GePlatformInfosManager::GetInstance().SetSessionCoreNum(session_id_, session_aicore_num, session_vector_num);
+    session_core_registered = true;
+  }
+  auto rollback_session_core = [this, &session_core_registered]() {
+    if (session_core_registered) {
+      GePlatformInfosManager::GetInstance().RemoveSession(session_id_);
+      session_core_registered = false;
+    }
+  };
+
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
   SetSessionDeviceId();
   GE_CHK_STATUS_RET(aclrtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
 
   ModelHelper model_helper;
-  GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
+  ret = model_helper.GetHardwareInfo(options_);
+  if (ret != SUCCESS) {
+    rollback_session_core();
+    GELOGE(ret, "[Get][Hardware] InnerSession Initialize failed.");
+    return ret;
+  }
 
   DumpProperties dump_properties;
-  GE_CHK_STATUS_RET(dump_properties.InitByOptions(), "Init dump properties failed.");
-  GE_CHK_STATUS_RET(AddDumpProperties(dump_properties), "[Add][DumpProperties] failed.");
+  ret = dump_properties.InitByOptions();
+  if (ret != SUCCESS) {
+    rollback_session_core();
+    GELOGE(ret, "Init dump properties failed.");
+    return ret;
+  }
+  ret = AddDumpProperties(dump_properties);
+  if (ret != SUCCESS) {
+    rollback_session_core();
+    GELOGE(ret, "[Add][DumpProperties] failed.");
+    return ret;
+  }
 
   ret = InnerInitialize();
   if (ret != SUCCESS) {
+    rollback_session_core();
     GELOGE(ret, "[Init][GraphManager] failed, InnerSession:%lu.", session_id_);
     REPORT_INNER_ERR_MSG("E19999", "GraphManager initialize failed, InnerSession:%lu.", session_id_);
     GE_CHK_STATUS(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
     return ret;
   }
 
-  GE_ASSERT_SUCCESS(InitializeVarManager());
+  ret = InitializeVarManager();
+  if (ret != SUCCESS) {
+    rollback_session_core();
+    return ret;
+  }
   is_initialized_ = true;
   return SUCCESS;
 }
@@ -249,11 +298,14 @@ Status InnerSession::Finalize() {
   if (user_graphs_manager_ != nullptr) {
     user_graphs_manager_->Finalize();
   }
-  Status ret = InnerFinalize();
-  if (ret != SUCCESS) {
+  const auto inner_finalize_ret = InnerFinalize();
+  if (inner_finalize_ret != SUCCESS) {
     // Subsequent code execution is required, so no return is required
-    GELOGE(ret, "[Finalize][GraphManager] failed, InnerSession:%lu.", session_id_);
+    GELOGE(inner_finalize_ret, "[Finalize][GraphManager] failed, InnerSession:%lu.", session_id_);
     REPORT_INNER_ERR_MSG("E19999", "GraphManager Finalize failed, InnerSession:%lu.", session_id_);
+    if (ret == SUCCESS) {
+      ret = inner_finalize_ret;
+    }
   }
 
   is_initialized_ = false;
@@ -266,6 +318,11 @@ Status InnerSession::Finalize() {
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
+  GePlatformInfosManager::GetInstance().RemoveSession(session_id_);
+  const auto dump_ret = RemoveDumpProperties();
+  if ((dump_ret != SUCCESS) && (ret == SUCCESS)) {
+    ret = dump_ret;
+  }
   return ret;
 }
 

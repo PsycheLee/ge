@@ -68,6 +68,8 @@
 #include "faker/space_registry_faker.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "compiler/graph/build/graph_compile_summary_impl.h"
+#include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -2817,6 +2819,123 @@ TEST_F(UtestGraphManagerTest, test_get_graph_mem_info) {
     EXPECT_EQ(mem_info[0], 1024);
     EXPECT_EQ(mem_info[1], 512);
   }
+}
+
+TEST_F(UtestGraphManagerTest, SetCoreNumForOps_should_apply_session_priority_and_op_override) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.SetSocCoreNum(32, 32);
+  manager.SetAvailableCoreNum(8, 8);
+  manager.SetDeviceCoreNum(6, 7);
+  manager.SetGlobalCoreNum(5, 6);
+  manager.SetSessionCoreNum(11U, 4, 9);
+
+  graph_manager_ut::GraphBuilder builder("core_num_graph");
+  const auto &data = builder.AddNode("data", DATA, 0, 1);
+  const auto &add = builder.AddNode("add", ADD, 1, 1);
+  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0);
+  builder.AddDataEdge(data, 0, add, 0);
+  builder.AddDataEdge(add, 0, netoutput, 0);
+  auto graph = builder.GetGraph();
+  ASSERT_NE(graph, nullptr);
+  ASSERT_TRUE(AttrUtils::SetStr(add->GetOpDesc(), public_attr::OP_AI_CORE_NUM, "2"));
+
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.SetCoreNumForOps(graph, 11U), SUCCESS);
+
+  std::string aicore_num;
+  std::string vector_core_num;
+  int64_t aicore_source = 0;
+  int64_t vector_core_source = 0;
+  EXPECT_TRUE(AttrUtils::GetStr(data->GetOpDesc(), public_attr::OP_AI_CORE_NUM, aicore_num));
+  EXPECT_TRUE(AttrUtils::GetStr(data->GetOpDesc(), public_attr::OP_VECTOR_CORE_NUM, vector_core_num));
+  EXPECT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), kEffectiveAiCoreSource, aicore_source));
+  EXPECT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), kEffectiveVectorCoreSource, vector_core_source));
+  EXPECT_EQ(aicore_num, "4");
+  EXPECT_EQ(vector_core_num, "9");
+  EXPECT_EQ(aicore_source, static_cast<int64_t>(CoreNumSource::kSession));
+  EXPECT_EQ(vector_core_source, static_cast<int64_t>(CoreNumSource::kSession));
+
+  EXPECT_TRUE(AttrUtils::GetStr(add->GetOpDesc(), public_attr::OP_AI_CORE_NUM, aicore_num));
+  EXPECT_TRUE(AttrUtils::GetStr(add->GetOpDesc(), public_attr::OP_VECTOR_CORE_NUM, vector_core_num));
+  EXPECT_TRUE(AttrUtils::GetInt(add->GetOpDesc(), kEffectiveAiCoreSource, aicore_source));
+  EXPECT_TRUE(AttrUtils::GetInt(add->GetOpDesc(), kEffectiveVectorCoreSource, vector_core_source));
+  EXPECT_EQ(aicore_num, "2");
+  EXPECT_EQ(vector_core_num, "9");
+  EXPECT_EQ(aicore_source, static_cast<int64_t>(CoreNumSource::kOp));
+  EXPECT_EQ(vector_core_source, static_cast<int64_t>(CoreNumSource::kSession));
+
+  manager.Finalize();
+}
+
+TEST_F(UtestGraphManagerTest, SetCoreNumForOps_without_control_should_write_available_values_and_sources) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.SetSocCoreNum(32, 32);
+  manager.SetAvailableCoreNum(8, 8);
+
+  graph_manager_ut::GraphBuilder builder("core_num_graph_no_control");
+  const auto &data = builder.AddNode("data", DATA, 0, 1);
+  auto graph = builder.GetGraph();
+  ASSERT_NE(graph, nullptr);
+
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.SetCoreNumForOps(graph, 12U), SUCCESS);
+
+  std::string value;
+  int64_t source = 0;
+  EXPECT_TRUE(AttrUtils::GetStr(data->GetOpDesc(), public_attr::OP_AI_CORE_NUM, value));
+  EXPECT_EQ(value, "8");
+  EXPECT_TRUE(AttrUtils::GetStr(data->GetOpDesc(), public_attr::OP_VECTOR_CORE_NUM, value));
+  EXPECT_EQ(value, "8");
+  EXPECT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), kEffectiveAiCoreSource, source));
+  EXPECT_EQ(source, static_cast<int64_t>(CoreNumSource::kAvailable));
+  EXPECT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), kEffectiveVectorCoreSource, source));
+  EXPECT_EQ(source, static_cast<int64_t>(CoreNumSource::kAvailable));
+  manager.Finalize();
+}
+
+TEST_F(UtestGraphManagerTest, SetCoreNumForOps_should_fallback_to_soc_when_available_vector_is_zero) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.SetSocCoreNum(32, 16);
+  manager.SetAvailableCoreNum(8, 0);
+
+  graph_manager_ut::GraphBuilder builder("core_num_graph_available_vector_zero");
+  const auto &data = builder.AddNode("data", DATA, 0, 1);
+  auto graph = builder.GetGraph();
+  ASSERT_NE(graph, nullptr);
+
+  GraphManager graph_manager;
+  EXPECT_EQ(graph_manager.SetCoreNumForOps(graph, 14U), SUCCESS);
+
+  std::string value;
+  int64_t source = 0;
+  EXPECT_TRUE(AttrUtils::GetStr(data->GetOpDesc(), public_attr::OP_AI_CORE_NUM, value));
+  EXPECT_EQ(value, "8");
+  EXPECT_TRUE(AttrUtils::GetStr(data->GetOpDesc(), public_attr::OP_VECTOR_CORE_NUM, value));
+  EXPECT_EQ(value, "16");
+  EXPECT_TRUE(AttrUtils::GetInt(data->GetOpDesc(), kEffectiveVectorCoreSource, source));
+  EXPECT_EQ(source, static_cast<int64_t>(CoreNumSource::kAvailable));
+
+  manager.Finalize();
+}
+
+TEST_F(UtestGraphManagerTest, SetCoreNumForOps_invalid_existing_attr_should_fail) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.SetSocCoreNum(32, 32);
+  manager.SetAvailableCoreNum(8, 8);
+
+  graph_manager_ut::GraphBuilder builder("core_num_graph_invalid");
+  const auto &data = builder.AddNode("data", DATA, 0, 1);
+  auto graph = builder.GetGraph();
+  ASSERT_NE(graph, nullptr);
+  ASSERT_TRUE(AttrUtils::SetStr(data->GetOpDesc(), public_attr::OP_AI_CORE_NUM, "100"));
+
+  GraphManager graph_manager;
+  EXPECT_NE(graph_manager.SetCoreNumForOps(graph, 13U), SUCCESS);
+  manager.Finalize();
 }
 
 TEST_F(UtestGraphManagerTest, ComputeHashForConstNodes) {

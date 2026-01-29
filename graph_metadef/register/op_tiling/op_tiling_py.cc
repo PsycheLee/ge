@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <climits>
 #include <securec.h>
 #include "graph/ge_tensor.h"
 #include "graph/op_desc.h"
@@ -34,6 +35,8 @@
 #include "hcom/hcom_topo_info.h"
 #include "register/core_num_utils.h"
 #include "graph_metadef/common/ge_common/util.h"
+
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {
@@ -1658,8 +1661,7 @@ ge::graphStatus ParseDeviceIdAndCoreType(const char *compile_info, uint32_t &dev
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetPlatformInfos(uint32_t device_id, const std::string &core_type, fe::PlatFormInfos &platform_infos,
-                         fe::PlatFormInfos &platform_infos_bak) {
+ge::graphStatus GetPlatformInfos(uint32_t device_id, const std::string &core_type, fe::PlatFormInfos &platform_infos) {
   GE_ASSERT(fe::PlatformInfoManager::Instance().InitializePlatformInfo() == 0U, "InitializePlatformInfo failed.");
 
   GE_ASSERT(fe::PlatformInfoManager::Instance().GetPlatformInstanceByDevice(device_id, platform_infos) == 0,
@@ -1668,8 +1670,37 @@ ge::graphStatus GetPlatformInfos(uint32_t device_id, const std::string &core_typ
   platform_infos.SetCoreNumByCoreType(core_type);
   GELOGD("device id: %u, core type: %s, core num: %u.", device_id, core_type.c_str(), platform_infos.GetCoreNum());
 
-  platform_infos_bak = platform_infos;
+  return ge::GRAPH_SUCCESS;
+}
 
+ge::graphStatus BuildEffectivePlatformInfos(const ge::OpDescPtr &op_desc, const std::string &core_type,
+                                            const fe::PlatformInfo &platform_info, fe::PlatFormInfos &platform_infos,
+                                            fe::PlatFormInfos *&effective_platform_infos) {
+  int32_t final_aicore_num = 0;
+  int32_t final_vector_num = 0;
+  GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(platform_infos, ge::kAiCoreCntIni,
+                                                                          final_aicore_num));
+  GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(platform_infos, ge::kVectorCoreCntIni,
+                                                                          final_vector_num));
+
+  std::string op_aicore_num_str;
+  std::string op_vector_num_str;
+  const bool has_op_aicore_num = ge::AttrUtils::GetStr(op_desc, ge::public_attr::OP_AI_CORE_NUM, op_aicore_num_str);
+  const bool has_op_vector_num = ge::AttrUtils::GetStr(op_desc, ge::public_attr::OP_VECTOR_CORE_NUM, op_vector_num_str);
+  if (has_op_aicore_num && !op_aicore_num_str.empty()) {
+    GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseAndValidateCoreNum(
+        ge::public_attr::OP_AI_CORE_NUM, op_aicore_num_str, 0, static_cast<int32_t>(platform_info.soc_info.ai_core_cnt),
+        final_aicore_num));
+  }
+  if (has_op_vector_num && !op_vector_num_str.empty()) {
+    GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseAndValidateCoreNum(
+        ge::public_attr::OP_VECTOR_CORE_NUM, op_vector_num_str, 0,
+        static_cast<int32_t>(platform_info.soc_info.vector_core_cnt), final_vector_num));
+  }
+
+  effective_platform_infos = ge::GePlatformInfosManager::GetInstance().GetPlatformInfos(final_aicore_num, final_vector_num);
+  GE_ASSERT_NOTNULL(effective_platform_infos);
+  effective_platform_infos->SetCoreNumByCoreType(core_type);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -1722,8 +1753,7 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   GE_ASSERT_SUCCESS(ParseDeviceIdAndCoreType(compile_info, device_id, core_type));
 
   fe::PlatFormInfos platform_infos;
-  fe::PlatFormInfos platform_infos_bak;
-  GE_ASSERT_SUCCESS(GetPlatformInfos(device_id, core_type, platform_infos, platform_infos_bak));
+  GE_ASSERT_SUCCESS(GetPlatformInfos(device_id, core_type, platform_infos));
 
   std::string socVersionStr;
   std::string shortSocVersionStr;
@@ -1731,20 +1761,15 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
 
   fe::PlatformInfo platform_info;
   GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(socVersionStr, platform_info));
-
-  // 如果配置了算子级核数，更新到副本PlatformInfos中，后续用副本，防止影响其他算子
-  bool is_op_core_num_set = false;
-  GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdatePlatformInfosWithOpDesc(platform_info, context_com.op_desc, platform_infos_bak, is_op_core_num_set));
+  fe::PlatFormInfos *effective_platform_infos = nullptr;
+  GE_ASSERT_GRAPH_SUCCESS(BuildEffectivePlatformInfos(context_com.op_desc, core_type, platform_info, platform_infos,
+                                                      effective_platform_infos));
+  GE_ASSERT_NOTNULL(effective_platform_infos);
 
   // tiling parse
-  gert::KernelContextHolder tiling_parse_context_holder;
-  if (is_op_core_num_set) {
-    tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info, op_type,
-                                                                   platform_infos_bak, funcs);
-  } else {
-    tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info, op_type,
-                                                                   platform_infos, funcs);
-  }
+  gert::KernelContextHolder tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info,
+                                                                                         op_type, *effective_platform_infos,
+                                                                                         funcs);
 
   if (DoTilingParse(funcs, tiling_parse_context_holder) != ge::GRAPH_SUCCESS) {
     GELOGE(ge::GRAPH_FAILED, "Op %s tiling parse failed", op_type);
@@ -1767,12 +1792,8 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   context_com.tiling_data = gert::TilingData::CreateCap(aligned_max_size);
   context_com.workspace_size = gert::ContinuousVector::Create<size_t>(kWorkspaceHolerSize);
-  gert::KernelContextHolder tiling_context_holder;
-  if (is_op_core_num_set) {
-    tiling_context_holder = BuildTilingContext(context_com, tiling_parse_context_holder.context_, platform_infos_bak);
-  } else {
-    tiling_context_holder = BuildTilingContext(context_com, tiling_parse_context_holder.context_, platform_infos);
-  }
+  gert::KernelContextHolder tiling_context_holder =
+      BuildTilingContext(context_com, tiling_parse_context_holder.context_, *effective_platform_infos);
 
   if (tiling_context_holder.context_ == nullptr) {
     GELOGE(ge::GRAPH_FAILED, "Output build tiling context failed.");

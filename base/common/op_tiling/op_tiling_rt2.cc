@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <climits>
+
 #include "nlohmann/json.hpp"
 #include "op_tiling_rt2.h"
 
@@ -48,6 +50,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "runtime/dev.h"
 #include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -388,6 +391,38 @@ void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &pl
   }
 #endif
 }
+
+ge::graphStatus BuildEffectivePlatformInfos(const ge::OpDescPtr &op_desc, const fe::PlatformInfo &platform_info,
+                                            const fe::PlatFormInfos &platform_infos,
+                                            fe::PlatFormInfos *&effective_platform_infos) {
+  int32_t final_aicore_num = 0;
+  int32_t final_vector_num = 0;
+  GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(platform_infos, ge::kAiCoreCntIni,
+                                                                          final_aicore_num));
+  GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(platform_infos, ge::kVectorCoreCntIni,
+                                                                          final_vector_num));
+
+  std::string op_aicore_num_str;
+  std::string op_vector_num_str;
+  const bool has_op_aicore_num = ge::AttrUtils::GetStr(op_desc, ge::public_attr::OP_AI_CORE_NUM, op_aicore_num_str);
+  const bool has_op_vector_num = ge::AttrUtils::GetStr(op_desc, ge::public_attr::OP_VECTOR_CORE_NUM, op_vector_num_str);
+  if (has_op_aicore_num && !op_aicore_num_str.empty()) {
+    GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseAndValidateCoreNum(
+        ge::public_attr::OP_AI_CORE_NUM, op_aicore_num_str, 0, static_cast<int32_t>(platform_info.soc_info.ai_core_cnt),
+        final_aicore_num));
+  }
+  if (has_op_vector_num && !op_vector_num_str.empty()) {
+    GE_ASSERT_GRAPH_SUCCESS(ge::CoreNumUtils::ParseAndValidateCoreNum(
+        ge::public_attr::OP_VECTOR_CORE_NUM, op_vector_num_str, 0,
+        static_cast<int32_t>(platform_info.soc_info.vector_core_cnt), final_vector_num));
+  }
+
+  effective_platform_infos =
+      ge::GePlatformInfosManager::GetInstance().GetPlatformInfos(final_aicore_num, final_vector_num);
+  GE_ASSERT_NOTNULL(effective_platform_infos);
+  UpdateCoreNumByCoreType(op_desc, *effective_platform_infos);
+  return ge::GRAPH_SUCCESS;
+}
 } // namespace
 
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
@@ -520,12 +555,9 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
 
   fe::PlatformInfo platform_info;
   GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(soc_version.data(), platform_info));
-
-  fe::PlatFormInfos platform_infos_bak = platform_infos;
-
-  // 如果配置了算子级核数，更新到副本PlatformInfos中，后续用副本，防止影响其他算子
-  bool is_op_core_num_set = false;
-  GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdatePlatformInfosWithOpDesc(platform_info, op_desc, platform_infos_bak, is_op_core_num_set));
+  fe::PlatFormInfos *effective_platform_infos = nullptr;
+  GE_ASSERT_GRAPH_SUCCESS(BuildEffectivePlatformInfos(op_desc, platform_info, platform_infos, effective_platform_infos));
+  GE_ASSERT_NOTNULL(effective_platform_infos);
 
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
@@ -547,7 +579,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   const gert::KernelContextHolder tiling_context_holder =
       context_builder
           .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
-          .PlatformInfo(&platform_infos_bak)
+          .PlatformInfo(effective_platform_infos)
           .TilingData(tiling_data.get())
           .Deterministic(deterministic)
           .DeterministicLevel(deterministic_level)

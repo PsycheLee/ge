@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -14,13 +14,13 @@
 #include <regex>
 #include <sstream>
 #include "common/compile_profiling/ge_call_wrapper.h"
-#include "common/omg_util/omg_util.h"
+#include "common/omg_util.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "rt_error_codes.h"
-#include "common/file_constant_utils/file_constant_utils.h"
+#include "common/file_constant_utils.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/ge_context.h"
@@ -36,7 +36,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "graph_metadef/graph/utils/file_utils.h"
+#include "graph/utils/file_utils.h"
 #include "common/checker.h"
 #include "common/dump/kernel_tracing_utils.h"
 #include "runtime/subscriber/global_profiler.h"
@@ -45,7 +45,7 @@
 #include "common/error_tracking/error_tracking.h"
 #include "common/model/executor.h"
 #include "framework/runtime/model_rt_var_manager.h"
-#include "common/platform_info_util/platform_info_util.h"
+#include "common/platform_info_util.h"
 #include "hcom/hcom_topo_info.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
@@ -754,7 +754,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
 
 Status DavinciModel::CreateHcclGroupOrderedEvent() {
   int32_t device_id = -1;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
   for (const auto &group_id : hccl_group_id_set_) {
     rtStream_t stream = nullptr;
     if (HcomTopoInfo::Instance().GetGroupOrderedStream(device_id, group_id.c_str(), stream) != GRAPH_SUCCESS) {
@@ -916,7 +916,7 @@ Status DavinciModel::SetTSDevice() {
   const bool ret = AttrUtils::GetInt(ge_model_, ATTR_MODEL_CORE_TYPE, value);
   const uint32_t core_type = ret ? static_cast<uint32_t>(value) : 0U;
   GELOGD("Set TSDevice: %u.", core_type);
-  GE_CHK_RT_RET(aclrtSetTsDevice(static_cast<aclrtTsId>(core_type)));
+  GE_CHK_RT_RET(rtSetTSDevice(core_type));
   return SUCCESS;
 }
 
@@ -1040,20 +1040,20 @@ Status DavinciModel::LoadAndRegisterAddrRefreshKernel(const std::string& file_pa
   delete[] buf;
 
   const TBEKernelPtr addr_refresh_kernel = MakeShared<OpKernelBin>(file_path, std::move(data));
-  KernelRegisterInfo register_info;
-  AicoreRegisterInfo aicore_register_info;
-  aicore_register_info.magic = RT_DEV_BINARY_MAGIC_ELF_AIVEC;
-  aicore_register_info.kernel_bin = addr_refresh_kernel;
-  aicore_register_info.kernel_bin_name = kAddrRefreshOpBinId;
-  register_info = aicore_register_info;
-  auto kernel_handles_manager = GetKernelHandlesManager(KernelHandleType::kAicore);
-  GE_ASSERT_NOTNULL(kernel_handles_manager);
-  const auto bin_name = kernel_handles_manager->GenerateKey(register_info);
-  auto bin_handle = kernel_handles_manager->GetOrRegisterKernel(register_info, bin_name);
-  GE_ASSERT_NOTNULL(bin_handle);
-  auto func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, kAddrRefreshOpBinId);
-  GE_ASSERT_NOTNULL(func_handle);
-  args_manager_.SetFuncHandle(func_handle);
+  ge::OpDescPtr addr_refresh_op_desc = std::make_shared<OpDesc>(kAddrRefreshOpBinId, "Data");
+  (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
+  (void)ge::AttrUtils::SetStr(addr_refresh_op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, kAddrRefreshOpBinId);
+  (void)addr_refresh_op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, addr_refresh_kernel);
+
+  GE_CHK_STATUS_RET_NOLOG(bin_kernel_handle_.RegisterStaticHandle(addr_refresh_op_desc, "", ge_model_->GetTBEKernelStore()));
+
+  const std::string bin_handle_key = kAddrRefreshOpBinId + "_static_bin";
+  void *tmp_stub_func = nullptr;
+
+  GE_ASSERT_TRUE(rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func) == RT_ERROR_NONE,
+    "Failed to Get stub func by name.");
+  args_manager_.SetStubFunc(tmp_stub_func);
+
   return SUCCESS;
 }
 
@@ -1079,6 +1079,7 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Npu model add addr refresh kernel: %s", kernel_file_path.c_str());
   }
+
   return LoadAndRegisterAddrRefreshKernel(kernel_file_path);
 }
 
@@ -1953,8 +1954,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   std::vector<NodePtr> nodes_init_by_thread;
   std::map<std::string, OpDescPtr> variable_by_name;
   std::vector<std::pair<std::string, std::string>> hccl_ops;
-  // 建立KernelSo与opName之间的映射关系
-  GE_ASSERT_SUCCESS(ge_model_->GetCustAICPUKernelStore().BuildKernelSoToOpNameMap(compute_graph));
+
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
@@ -2067,8 +2067,8 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
       auto fut = thread_pool.commit([this, node, op_type, thread_local_context, error_manager_context]() -> Status {
         GetThreadLocalContext() = thread_local_context;
         error_message::SetErrMgrContext(error_manager_context);
-        GE_CHK_RT_RET(aclrtSetDevice(device_id_));
-        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(aclrtResetDevice(device_id_)); });
+        GE_CHK_RT_RET(rtSetDevice(device_id_));
+        GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         if (op_type == FILECONSTANT) {
           GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
         } else if (op_type == CONSTANTOP) {
@@ -2701,30 +2701,12 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
 
   // init host buff for merge copy, if fail just return and run with no merge copy
   input_merge_copy_mem_size_ = last_input.second + last_input_size - first_input.second;
-  void *host_mem = nullptr;
-  const rtError_t rt_ret = rtMallocHost(&host_mem, input_merge_copy_mem_size_, GE_MODULE_NAME_U16);
-  if (rt_ret != RT_ERROR_NONE) {
-    input_merge_copy_mem_base_.reset();
-    GELOGW("[InputMergeCopy][rtMallocHost] host buffer alloc failed, size:%" PRIu64 ", ret:%d",
-           input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
+  input_merge_copy_mem_base_.reset(new (std::nothrow) uint8_t[input_merge_copy_mem_size_],
+                                   std::default_delete<uint8_t[]>());
+  if (input_merge_copy_mem_base_ == nullptr) {
+    GELOGW("[InputMergeCopy][New] host buffer failed, size:%" PRIu64, input_merge_copy_mem_size_);
     return;
   }
-  if (host_mem == nullptr) {
-    input_merge_copy_mem_base_.reset();
-    GELOGW("[InputMergeCopy][rtMallocHost] host buffer is nullptr, size:%" PRIu64 ", ret:%d",
-           input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
-    return;
-  }
-  input_merge_copy_mem_base_.reset(static_cast<uint8_t *>(host_mem), [](uint8_t *ptr) {
-    if (ptr == nullptr) {
-      return;
-    }
-    const rtError_t free_ret = rtFreeHost(ptr);
-    if (free_ret != RT_ERROR_NONE) {
-      GELOGW("[InputMergeCopy][rtFreeHost] host buffer free failed, ptr:%p, ret:%d", ptr,
-             static_cast<int32_t>(free_ret));
-    }
-  });
   (void)memset_s(input_merge_copy_mem_base_.get(), input_merge_copy_mem_size_, 0U, input_merge_copy_mem_size_);
 
   // record offset for fusion copy input
@@ -3451,8 +3433,8 @@ Status DavinciModel::LoadWithHardwareQueue() {
   GE_ASSERT_SUCCESS(LaunchOutputZeroCpyCfg());
 
   GE_ASSERT_RT_OK(rtModelExecute(rt_model_handle_, rt_entry_stream_, 0));
-  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_ENQUEUE));
   GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_FREE));
+  GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_ENQUEUE));
   GE_ASSERT_RT_OK(LaunchDqsTask(RT_DQS_TASK_SCHED_END));
   return SUCCESS;
 }
@@ -4454,7 +4436,7 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
       GELOGW("The switch of input_batch_cpy is open but only one input exists, not enable batch memcpy");
     } else {
       ResetMemcpyBatchParams();
-      GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
+      GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
     }
   }
   size_t idx = 0;
@@ -4582,7 +4564,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
 
   int32_t cur_device_id = -1;
   if (enable_input_batch_cpy_) {
-    GE_CHK_RT_RET(aclrtGetDevice(&cur_device_id));
+    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
     ResetMemcpyBatchParams();
   }
   size_t idx = 0;
@@ -7342,7 +7324,7 @@ Status DavinciModel::InitFileConstant(const NodePtr &node) {
   GE_CHK_STATUS_RET(FileConstantUtils::GetFilePath(op_desc, file_id_and_path_map_, file_path, offset, length),
                     "Failed to get file path.");
   size_t left_size = static_cast<size_t>(weight_size);
-  const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(session_id_);
+  const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(GetContext().SessionId());
   GE_CHECK_NOTNULL(external_weight_manager);
   if (!external_weight_manager->CheckAndSetWeightLoaded(file_path + ":" + std::to_string(offset), device_id_)) {
     const size_t file_length = (length == 0U ? static_cast<size_t>(weight_size) : length);
@@ -8099,7 +8081,7 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   data_dumper_.SetRefInfo(saved_task_addrs_);
 
   int32_t tmp_device_id = -1;
-  GE_CHK_RT_RET(aclrtGetDevice(&tmp_device_id));
+  GE_CHK_RT_RET(rtGetDevice(&tmp_device_id));
   data_dumper_.SetDeviceId(static_cast<uint32_t>(tmp_device_id));
 
   const auto get_var_addr = [&variable_by_name, this](const std::string &var_name) -> uintptr_t {
@@ -8859,55 +8841,6 @@ bool DavinciModel::UpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormIn
   return true;
 }
 
-Status DavinciModel::UpdatePlatformInfos(const NodePtr &node, fe::PlatFormInfos &platform_infos) const {
-  int32_t device_id = -1;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
-
-  fe::PlatFormInfos platform_infos_bak;
-  auto ret = fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
-      static_cast<uint32_t>(device_id), platform_infos_bak, true);
-  GE_ASSERT_TRUE(ret == 0, "Get runtime platformInfos by device failed, deviceId = %d", device_id);
-
-  GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_bak));
-  platform_infos = platform_infos_bak; // 更新引用
-  return SUCCESS;
-}
-
-void* DavinciModel::AllocPlatformInfosMem(size_t total_size, bool need_update_op_desc, bool is_custom) {
-  if (need_update_op_desc) {
-    // 算子级控核场景：使用模型级的PlatFormInfo内存
-    return MallocDynamicMemory(total_size);
-  }
-
-  // 全局控核场景：使用进程级的PlatFormInfo内存
-  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
-  const std::string &memory_key = is_custom ? kCustPlatformInfoMemoryKey : kPlatformInfoMemoryKey;
-  const std::string &purpose = is_custom ? kCustPlatformInfoPurpose : kPlatformInfoPurpose;
-  return mem_instance.MallocMemory(purpose, memory_key, total_size, GetDeviceId());
-}
-
-Status DavinciModel::SerializeAndCopyToDevice(fe::PlatFormInfos &platform_infos, void *dev_addr, size_t copy_size,
-                                              size_t total_size) const {
-  const std::string serialized_str = platform_infos.SaveToBuffer();
-  const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
-
-  std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
-  GE_ASSERT_NOTNULL(host_addr);
-  GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
-
-  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(fe::PlatFormInfos)], serialized_size, serialized_str.data(), serialized_size));
-
-  PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
-  GE_ASSERT_NOTNULL(args);
-  args->proto_ptr = PtrToValue(dev_addr) + sizeof(fe::PlatFormInfos);
-  args->proto_len = serialized_str.length();
-  args->platform_infos_addr = PtrToValue(dev_addr);
-
-  GE_CHK_RT_RET(rtMemcpy(dev_addr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
-  return SUCCESS;
-}
-
-
 //  |platform_infos|serialized_proto|launch_args|
 // 如果是通过 LaunchPlatformInfos 接口过来的，plat_form_info_ptr默认为platform_infos_，如果配置了算子级核数，platform_infos为装载了核数信息的temp_info
 // 如果是通过 LoadCustPlatformInfos 接口过来的，plat_form_info_ptr为platform_infos_，因此本接口内要判断是否配置了算子级核数
@@ -8925,7 +8858,7 @@ Status DavinciModel::LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_
     }
 
     if (need_update_with_op_desc) {
-      GE_CHK_STATUS_RET(UpdatePlatformInfos(node, platform_infos_to_load));
+      GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_to_load));
     }
 
     auto it_to_launch = cust_platform_infos_addr_to_launch_.find(addr_key);
@@ -8934,23 +8867,34 @@ Status DavinciModel::LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_
       return SUCCESS;
     }
   }
-
   const std::string serialized_str = platform_infos_to_load.SaveToBuffer();
   const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
   copy_size = sizeof(fe::PlatFormInfos) + serialized_size;
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   const size_t total_size = copy_size + launched_size;
 
-  // 分配内存
-  dev_addr = AllocPlatformInfosMem(total_size, need_update_with_op_desc, is_custom);
+  if (need_update_with_op_desc) {
+    // 算子级控核场景使用模型级的PlatFormInfo内存，在DavinciModel析构时候释放
+    dev_addr = MallocDynamicMemory(total_size);
+  } else {
+    // soc级/global级/session级(暂定)等全局控核场景使用进程级的PlatFormInfo内存，，在进程退出时释放
+    auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+    const std::string &memory_key = is_custom ? kCustPlatformInfoMemoryKey : kPlatformInfoMemoryKey;
+    const std::string &purpose = is_custom ? kCustPlatformInfoPurpose : kPlatformInfoPurpose;
+    dev_addr = mem_instance.MallocMemory(purpose, memory_key, total_size, GetDeviceId());
+  }
   GE_ASSERT_NOTNULL(dev_addr);
-
-  // 序列化与拷贝
-  GE_CHK_STATUS_RET(SerializeAndCopyToDevice(platform_infos_to_load, dev_addr, copy_size, total_size));
-
+  std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
+  GE_ASSERT_NOTNULL(host_addr);
+  GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
+  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(fe::PlatFormInfos)], serialized_size, serialized_str.data(), serialized_size));
+  PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
+  GE_ASSERT_NOTNULL(args);
+  args->proto_ptr = PtrToValue(dev_addr) + sizeof(fe::PlatFormInfos);
+  args->proto_len = serialized_str.length();
+  args->platform_infos_addr = PtrToValue(dev_addr);
+  GE_CHK_RT_RET(rtMemcpy(dev_addr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
   GELOGD("load platform_infos_addr = %p", dev_addr);
-
-  // 更新缓存
   if (is_custom) {
     cust_platform_infos_addr_to_launch_[addr_key] = std::make_pair(dev_addr, copy_size);
   }
@@ -8992,9 +8936,8 @@ Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
   register_info = tiling_device_register_info;
   const auto bin_name = kernel_handles_manager->GenerateKey(register_info);
   auto bin_handle = kernel_handles_manager->GetOrRegisterKernel(register_info, bin_name);
-  auto func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(bin_handle,
-      "PlatformInfos", kAicpuCustLoadPlatformInfo.c_str());
-  GE_ASSERT_NOTNULL(func_handle);
+  auto func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(bin_handle, "PlatformInfos", kAicpuCustLoadPlatformInfo.c_str());
+
   for (const auto &it : cust_platform_infos_addr_to_launch_) {
     const std::string &addr_key = it.first;
     auto cust_platform_infos_addr = it.second.first;
@@ -9071,15 +9014,10 @@ Status DavinciModel::LaunchFromOpMasterSo() {
 }
 
 Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node) {
-  int32_t device_id = -1;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
-  fe::PlatFormInfos platform_infos_bak;
-  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
-                 static_cast<uint32_t>(device_id), platform_infos_bak, true) == 0,
-                 "Get runtime platformInfos by device failed, deviceId = %d", device_id);
-
+  const std::string soc_info = "SoCInfo";
+  fe::PlatFormInfos temp_info = platform_infos_;
   std::string addr_key;
-  bool need_update_with_op_desc = NeedUpdateCoreCountWithOpDesc(node, platform_infos_bak, addr_key);
+  bool need_update_with_op_desc = NeedUpdateCoreCountWithOpDesc(node, temp_info, addr_key);
 
   const auto &it = platform_infos_addr_.find(addr_key);
   if (it != platform_infos_addr_.cend()) {
@@ -9093,8 +9031,8 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodeP
   // platform_infos_在初始化过程中被rts/device级/global级/session级核数配置刷新过
   fe::PlatFormInfos *plat_form_info_ptr = &platform_infos_;
   if (need_update_with_op_desc) {
-    GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_bak));
-    plat_form_info_ptr = &platform_infos_bak;
+    GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, temp_info));
+    plat_form_info_ptr = &temp_info;
   }
   GE_CHK_STATUS_RET(LoadPlatformInfos(plat_form_info_ptr, copy_size, dev_addr, false, node), "Failed to load platform infos");
   // rtcpulaunch

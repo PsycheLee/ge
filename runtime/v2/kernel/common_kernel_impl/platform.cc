@@ -14,6 +14,9 @@
 #include "register/kernel_registry.h"
 #include "register/core_num_utils.h"
 #include "acl/acl_rt.h"
+#include "register/ge_platform_infos_manager.h"
+#include "register/kernel_registry.h"
+#include <climits>
 
 namespace gert {
 namespace kernel {
@@ -23,25 +26,30 @@ const std::map<CoreTypeIndex, std::string> kCoreTypeReflection{
     {CoreTypeIndex::kAiCore, "AiCore"}, {CoreTypeIndex::kVectorCore, "VectorCore"}, {CoreTypeIndex::kMix, "Mix"},
     {CoreTypeIndex::kMixAic, "MIX_AIC"}, {CoreTypeIndex::kMixAiv, "MIX_AIV"},
     {CoreTypeIndex::kMixAiCore, "MIX_AICORE"}, {CoreTypeIndex::kMixAiVector, "MIX_VECTOR_CORE"}};
-constexpr char_t const *kAicCntKeyIni = "ai_core_cnt";
-constexpr char_t const *kCubeCntKeyIni = "cube_core_cnt";
-constexpr char_t const *kAivCntKeyIni = "vector_core_cnt";
-constexpr char_t const *kSocInfo = "SoCInfo";
-constexpr char_t const *kAiCoreNum = "_op_aicore_num";
-constexpr char_t const *kVectorCoreNum = "_op_vectorcore_num";
+
+ge::graphStatus ResolveRuntimeEffectiveCoreNum(const int32_t serialized_core_num, const int64_t source_value,
+                                               const int32_t runtime_baseline, int32_t &effective_core_num) {
+  ge::CoreNumSource source = ge::CoreNumSource::kUnset;
+  GE_CHK_STATUS_RET(ge::CoreNumUtils::ParseCoreNumSourceValue("core_num_source", source_value, source));
+  effective_core_num = ge::CoreNumUtils::ResolveRuntimeCoreNum(serialized_core_num, serialized_core_num >= 0,
+                                                               source, runtime_baseline);
+  return ge::GRAPH_SUCCESS;
+}
 }  // namespace
 ge::graphStatus GetPlatformInfo(KernelContext *context) {
   auto platform_holder = context->GetOutputPointer<fe::PlatFormInfos>(0);
   GE_ASSERT_NOTNULL(platform_holder);
   ge::ModelHelper model_helper;
   fe::PlatformInfo platform_info;
-  GE_ASSERT_SUCCESS(model_helper.HandleDeviceInfo(*platform_holder, platform_info));
+  GE_ASSERT_SUCCESS(model_helper.HandleDeviceInfo(*platform_holder, platform_info));   // rts刷新过的值认为是默认的platform，取过来
   auto core_num_infos_holder = context->GetOutputPointer<CoreNumInfos>(1);
   GE_ASSERT_NOTNULL(core_num_infos_holder);
   core_num_infos_holder->soc_aicore_num = static_cast<int32_t>(platform_info.soc_info.ai_core_cnt);
   core_num_infos_holder->soc_vec_core_num = static_cast<int32_t>(platform_info.soc_info.vector_core_cnt);
-  core_num_infos_holder->global_aicore_num = static_cast<int32_t>(platform_holder->GetCoreNumByType("AiCore"));
-  core_num_infos_holder->global_vec_core_num = static_cast<int32_t>(platform_holder->GetCoreNumByType("VectorCore"));
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(*platform_holder, ge::kAiCoreCntIni,
+                                                                    core_num_infos_holder->global_aicore_num));
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(*platform_holder, ge::kVectorCoreCntIni,
+                                                                    core_num_infos_holder->global_vec_core_num));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -70,39 +78,32 @@ ge::graphStatus AppendCoreTypeToPlatform(KernelContext *context) {
   GE_ASSERT_NOTNULL(core_type_holder);
   const auto op_ai_core_num_holder = context->GetInputValue<int32_t>(2);
   const auto op_vector_core_num_holder = context->GetInputValue<int32_t>(3);
-  const auto core_num_infos_holder = context->GetInputValue<CoreNumInfos *>(4);
+  const auto op_ai_core_source_holder = context->GetInputValue<int64_t>(4);
+  const auto op_vector_core_source_holder = context->GetInputValue<int64_t>(5);
+  const auto core_num_infos_holder = context->GetInputValue<CoreNumInfos *>(6);
+  GE_ASSERT_NOTNULL(core_num_infos_holder);
 
-  // 用coreType和算子级核数刷新第一个输出：PlatformInfos
+  int32_t baseline_aicore_num = 0;
+  int32_t baseline_vector_num = 0;
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(*platform_holder, ge::kAiCoreCntIni,
+                                                                    baseline_aicore_num));
+  GE_ASSERT_SUCCESS(ge::CoreNumUtils::ParseCoreNumFromPlatformInfos(*platform_holder, ge::kVectorCoreCntIni,
+                                                                    baseline_vector_num));
+
+  int32_t effective_aicore_num = baseline_aicore_num;
+  int32_t effective_vector_num = baseline_vector_num;
+  GE_ASSERT_SUCCESS(ResolveRuntimeEffectiveCoreNum(op_ai_core_num_holder, op_ai_core_source_holder,
+                                                   baseline_aicore_num, effective_aicore_num));
+  GE_ASSERT_SUCCESS(ResolveRuntimeEffectiveCoreNum(op_vector_core_num_holder, op_vector_core_source_holder,
+                                                   baseline_vector_num, effective_vector_num));
+
+  // 用runtime effective核数刷新第一个输出：PlatformInfos
   auto out_platform_holder = context->GetOutputPointer<fe::PlatFormInfos>(0);
   GE_ASSERT_NOTNULL(out_platform_holder);
-  *out_platform_holder = *platform_holder;
-  std::map<std::string, std::string> res;
-  (void)out_platform_holder->GetPlatformResWithLock(kSocInfo, res);
-  bool is_op_core_num_set = false;
-  if (op_ai_core_num_holder > 0) {
-    GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdateCoreCountWithOpDesc(kAiCoreNum, std::to_string(op_ai_core_num_holder),
-                                                    core_num_infos_holder->soc_aicore_num, kAicCntKeyIni, res));
-    // .ini文件中ai_core_cnt和cube_core_cnt是相同的，直接赋值
-    res[kCubeCntKeyIni] = res[kAicCntKeyIni];
-    is_op_core_num_set = true;
-  }
-  if (op_vector_core_num_holder > 0) {
-    GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdateCoreCountWithOpDesc(kVectorCoreNum, std::to_string(op_vector_core_num_holder),
-                                                    core_num_infos_holder->soc_vec_core_num, kAivCntKeyIni, res));
-    is_op_core_num_set = true;
-  }
-
-  if (is_op_core_num_set) {
-    int32_t device_id = -1;
-    GE_CHK_RT_RET(aclrtGetDevice(&device_id));
-    fe::PlatFormInfos platform_infos_bak;
-    GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
-                   static_cast<uint32_t>(device_id), platform_infos_bak, true) == 0,
-                   "Get runtime platformInfos by device failed, deviceId = %d", device_id);
-    platform_infos_bak.SetPlatformResWithLock(kSocInfo, res);
-    *out_platform_holder = platform_infos_bak;
-  }
-
+  fe::PlatFormInfos *effective_platform_holder =
+      ge::GePlatformInfosManager::GetInstance().GetPlatformInfos(effective_aicore_num, effective_vector_num);
+  GE_ASSERT_NOTNULL(effective_platform_holder);
+  *out_platform_holder = *effective_platform_holder;
   const auto iter = kCoreTypeReflection.find(*core_type_holder);
   if (iter != kCoreTypeReflection.end()) {
     out_platform_holder->SetCoreNumByCoreType(iter->second);
@@ -112,12 +113,12 @@ ge::graphStatus AppendCoreTypeToPlatform(KernelContext *context) {
     GELOGD("Set core type to %s.", kDefaultCoreType);
   }
 
-  // 用算子级核数填充第二个输出：CoreNumInfos
+  // 用runtime effective核数填充第二个输出：CoreNumInfos
   auto out_core_num_infos_holder = context->GetOutputPointer<CoreNumInfos>(1);
   GE_ASSERT_NOTNULL(out_core_num_infos_holder);
   *out_core_num_infos_holder = *core_num_infos_holder;
-  out_core_num_infos_holder->op_aicore_num = op_ai_core_num_holder;
-  out_core_num_infos_holder->op_vec_core_num = op_vector_core_num_holder;
+  out_core_num_infos_holder->op_aicore_num = effective_aicore_num;
+  out_core_num_infos_holder->op_vec_core_num = effective_vector_num;
 
   return ge::GRAPH_SUCCESS;
 }

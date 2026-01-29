@@ -724,12 +724,9 @@ class DavinciModel {
   }
   bool IsFeatureBaseRefreshable() const;
   bool IsKnownNode() const;
-  bool NeedUpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormInfos &platform_infos, std::string &addr_key_out) const;
-  bool UpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormInfos &platform_infos) const;
-  Status UpdatePlatformInfos(const NodePtr &node, fe::PlatFormInfos &platform_infos) const;
-  void* AllocPlatformInfosMem(size_t total_size, bool need_update_op_desc, bool is_custom);
-  Status SerializeAndCopyToDevice(fe::PlatFormInfos &platform_infos, void *dev_addr, size_t copy_size,
-                                  size_t total_size) const;
+  Status ResolvePlatformInfosForNode(fe::PlatFormInfos *plat_form_info_ptr, const NodePtr &node,
+                                     fe::PlatFormInfos *&effective_platform_infos, std::string &addr_key_out,
+                                     bool &need_model_scoped_memory) const;
   // todo 临时方案
   // 此处因解决地址可刷新问题临时去掉const修饰
   // 待重构后去掉临时方案，因此该方法虽然没有const修饰入参，实现里也最好不要修改入参。
@@ -882,8 +879,8 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
-  Status LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
-                           bool is_custom = false, const NodePtr &node = nullptr);
+  Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
+                           bool is_custom, const NodePtr &node);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr, const NodePtr &node);
   Status LaunchFromPlatformSo(const std::string &platform_so_path);
   Status LaunchCustPlatformInfos();
