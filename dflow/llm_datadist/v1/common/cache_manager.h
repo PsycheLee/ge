@@ -16,7 +16,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "acl/acl.h"
 // for using rtMemcpyEx with mbuf
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 #include "common.h"
 
 namespace llm {

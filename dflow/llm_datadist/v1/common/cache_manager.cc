@@ -15,7 +15,7 @@
 #include "common/llm_thread_pool.h"
 #include "common/def_types.h"
 // for using rtMemcpyEx with mbuf
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 
 namespace llm {
 namespace {
