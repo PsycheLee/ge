@@ -19,7 +19,7 @@
 #include "ge/es_graph_builder.h"
 namespace ge {
 class Utils {
- public:
+ public: 
 
   template<typename Iterator>
   static std::string Join(Iterator begin, Iterator end, const std::string &sep) {
