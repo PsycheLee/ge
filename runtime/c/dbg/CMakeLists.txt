@@ -170,7 +170,7 @@ elseif(${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
         c_json_static
         -Wl,--no-whole-archive
         slog_headers
-        -s
+        -s 
     )
 
     target_link_options(ge_dbg_c_static_debug PRIVATE
