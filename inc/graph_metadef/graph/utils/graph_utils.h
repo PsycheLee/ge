@@ -960,6 +960,14 @@ class GraphUtils {
                                                      const NodePtr &target_node,
                                                      const ComputeGraphPtr &src_graph);
 
+  /**
+   * 判断同一张图上的src_node和dst_node之间是否存在路径相连
+   * @param src_node 源节点
+   * @param dst_node 目的节点
+   * @return 如果存在路径相连返回true，否则返回false
+   */
+  static bool IsLinkedInGraph(const NodePtr &src_node, const NodePtr &dst_node);
+
  private:
   class GraphInfo {
    public:

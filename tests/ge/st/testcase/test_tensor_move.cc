@@ -27,6 +27,13 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/operator_reg.h"
 #include "graph_metadef/external/ge_common/ge_api_types.h"
+#include "api/gelib/gelib.h"
+#include "ge/ge_api.h"
+#include "ge_graph_dsl/assert/graph_assert.h"
+#include "exe_graph/runtime/infer_shape_range_context.h"
+#include "depends/op_stub/op_proto/inc/elewise_calculation_ops.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
 
 using namespace std;
 using namespace testing;
@@ -98,13 +105,15 @@ bool AddParentIndexForNetoutput(ComputeGraphPtr &root_graph, NetoutputParentInde
 }
 }
 
-class TensoeMoveTest : public Test {
+class TensorMoveTest : public Test {
   protected:
   void SetUp() {
-    dlog_setlevel(0, 0, 0);
+    // dlog_setlevel(0, 0, 0);
     std::map<std::string, std::string> options = {{"ge.oo.level", "O3"}};
     GetThreadLocalContext().SetGraphOption(options);
     GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+
+    GeRunningEnvFaker().Reset().InstallDefault();
   }
 
   void TearDown() {
@@ -132,7 +141,7 @@ class TensoeMoveTest : public Test {
  * - Trace 能够跨越子图边界识别到 Data 是源头。
  * - TensorMove 被成功识别并删除。
  */
-TEST_F(TensoeMoveTest, TensorMoveInSubgraph_FromParentData_Deleted) {
+TEST_F(TensorMoveTest, TensorMoveInSubgraph_FromParentData_Deleted) {
   dlog_setlevel(0, 0, 0);
 
   // 1. 设置内存复用选项：设置根图的第 0 个输出复用第 0 个输入
@@ -220,7 +229,7 @@ TEST_F(TensoeMoveTest, TensorMoveInSubgraph_FromParentData_Deleted) {
  * 预期行为：
  * - 删除 TensorMove,sub_sub_NetOutput两个输出，一个空悬，一个给到TensorMove，但是任意一个的输入都是计算节点(TransData或Add)
  */
-TEST_F(TensoeMoveTest, TensorMove_NestedPCall_FromAdd_Deleted) {
+TEST_F(TensorMoveTest, TensorMove_NestedPCall_FromAdd_Deleted) {
   dlog_setlevel(0, 0, 0);
 
   std::map<std::string, std::string> options;
@@ -312,7 +321,7 @@ TEST_F(TensoeMoveTest, TensorMove_NestedPCall_FromAdd_Deleted) {
  * 预期结果：
  * tensormove的输入是sub_sub_add0，sub_sub_add0只有一条路径，删除
  */
-TEST_F(TensoeMoveTest, TensorMoveInSub_FromSubSubAdd_Deleted) {
+TEST_F(TensorMoveTest, TensorMoveInSub_FromSubSubAdd_Deleted) {
   dlog_setlevel(0, 0, 0);
 
   std::map<std::string, std::string> options;
@@ -411,7 +420,7 @@ TEST_F(TensoeMoveTest, TensorMoveInSub_FromSubSubAdd_Deleted) {
  * - sub_tensormove 的真实输入应追溯至子子图中的 sub_sub_add0，sub_tensormove 也被成功删除；
  */
 
-TEST_F(TensoeMoveTest, TensorMoveInRootAndSub_FromSubSubAdd_Deleted) {
+TEST_F(TensorMoveTest, TensorMoveInRootAndSub_FromSubSubAdd_Deleted) {
   dlog_setlevel(0, 0, 0);
 
   std::map<std::string, std::string> options;
@@ -511,7 +520,7 @@ TEST_F(TensoeMoveTest, TensorMoveInRootAndSub_FromSubSubAdd_Deleted) {
  * - tensormove的输入是transdata，只有一条路径，被删除
  * - if_tensormove的输入是if_transdata，只有一条路径，被删除
  */
-TEST_F(TensoeMoveTest, TensorMoveInRootAndIfSub_ViaTransData_Deleted) {
+TEST_F(TensorMoveTest, TensorMoveInRootAndIfSub_ViaTransData_Deleted) {
   dlog_setlevel(0, 0, 0);
   const auto if_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(if_sub) {
@@ -593,7 +602,7 @@ TEST_F(TensoeMoveTest, TensorMoveInRootAndIfSub_ViaTransData_Deleted) {
  * - if_sub_graph 中的 if_tensormove 保留，上游源节点为 if_sub_data，但 if_sub_data 存在多条输出路径
  * - 主图中的 tensormove 被成功删除，上游源节点为 transdata，transdata → tensormove → netoutput
  */
-TEST_F(TensoeMoveTest, TensorMove_RootDeleted_SubKept_DueToSourceBranching) {
+TEST_F(TensorMoveTest, TensorMove_RootDeleted_SubKept_DueToSourceBranching) {
   dlog_setlevel(0, 0, 0);
   const auto if_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(if_sub) {
@@ -672,7 +681,7 @@ TEST_F(TensoeMoveTest, TensorMove_RootDeleted_SubKept_DueToSourceBranching) {
  * - if_sub_graph 中的 if_tensormove 保留，其源输入为主图中的 relu，但 relu 的下游节点是 IF 控制流算子
  * - 主图中的 tensormove 被成功删除，其源输入为 transdata，输出是netoutput
  */
-TEST_F(TensoeMoveTest, TensorMove_RootDeleted_SubInIfKept_DueToIfOp) {
+TEST_F(TensorMoveTest, TensorMove_RootDeleted_SubInIfKept_DueToIfOp) {
   dlog_setlevel(0, 0, 0);
   const auto if_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(if_sub) {
@@ -741,7 +750,7 @@ TEST_F(TensoeMoveTest, TensorMove_RootDeleted_SubInIfKept_DueToIfOp) {
  * - if 分支子图中的 if_tensormove 不删除，其输入为根图Data,路径上有IF算子
  * - 主图中的 tensormove 不删除，其输入为根图Data,路径上有IF算子
  */
-TEST_F(TensoeMoveTest, TensorMove_InRootAndSub_ConnectedToIf_Kept) {
+TEST_F(TensorMoveTest, TensorMove_InRootAndSub_ConnectedToIf_Kept) {
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
   options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
@@ -807,7 +816,7 @@ TEST_F(TensoeMoveTest, TensorMove_InRootAndSub_ConnectedToIf_Kept) {
  * - Trace 能够跨越子图边界识别到 Data 是源头。
  * - TensorMove 被成功识别并删除。
  */
-TEST_F(TensoeMoveTest, TensorMoveInSubgraph_FromParentData_Deleted2) {
+TEST_F(TensorMoveTest, TensorMoveInSubgraph_FromParentData_Deleted2) {
   // 1. 设置内存复用选项：设置根图的第 0 个输出复用第 0 个输入
   std::map<std::string, std::string> options;
   options[OPTION_INPUT_REUSE_MEM_INDEXES] = "0";
@@ -861,7 +870,7 @@ TEST_F(TensoeMoveTest, TensorMoveInSubgraph_FromParentData_Deleted2) {
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
-TEST_F(TensoeMoveTest, TensorMoveInSubgraph_FromParentData_NotDeleted) {
+TEST_F(TensorMoveTest, TensorMoveInSubgraph_FromParentData_NotDeleted) {
   // 1. 设置内存复用选项：设置根图的第 0 个输出复用第 0 个输入
   std::map<std::string, std::string> options;
   options["ge.oo.level"] = "O3";
@@ -912,4 +921,43 @@ TEST_F(TensoeMoveTest, TensorMoveInSubgraph_FromParentData_NotDeleted) {
 
   // 清理环境
   ge::GetThreadLocalContext().SetGraphOption({});
+}
+
+TEST_F(TensorMoveTest, Add_InnerTensorMove1) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("add1", ADD)->EDGE(0, 0)->NODE(assign)->CTRL_EDGE()->NODE("add3", ADD));
+    CHAIN(NODE("data1")->EDGE(0, 1)->NODE("add1"));
+    CHAIN(NODE("add1")->EDGE(0, 0)->NODE("add3"));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE(assign));
+    CHAIN(NODE("data1")->EDGE(0,0)->NODE("add2", ADD)->EDGE(0, 1)->NODE("add3"));
+    CHAIN(NODE("data1")->EDGE(0,1)->NODE("add2"));
+  };
+
+  auto graph = ToGeGraph(g1);
+  map<string, string> options;
+
+  Status ret = ge::GELib::Initialize(options);
+  EXPECT_EQ(ret, SUCCESS);
+
+  Session session(options);
+  ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    ASSERT_NE(tensor_move, nullptr);
+  };
 }

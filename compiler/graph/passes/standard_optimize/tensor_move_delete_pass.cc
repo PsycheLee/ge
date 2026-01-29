@@ -15,6 +15,7 @@
 
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/attr_utils.h"
+#include "graph/ge_context.h"
 #include "common/checker.h"
 #include "ge_local_context.h"
 #include "node_utils.h"
@@ -24,6 +25,7 @@
 
 namespace ge {
 namespace {
+const std::string kInnerTensorMoveAttr = "_inner_tensor_move";
 struct TensorMoveDeleteContext {
   NodePtr tensor_move;
   std::vector<std::pair<NodePtr, OutDataAnchorPtr>> path_to_source_node;
@@ -32,6 +34,50 @@ using DeleteRule = std::function<bool(TensorMoveDeleteContext &)>;
 
 bool IsTensorMove(const NodePtr &node) {
   return node->GetType() == TENSORMOVE;
+}
+
+bool IsInnerTensorMove(const NodePtr &node) {
+  if (!IsTensorMove(node)) {
+    return false;
+  }
+  bool is_inner_tensor_move = false;
+  (void) AttrUtils::GetBool(node->GetOpDesc(), kInnerTensorMoveAttr, is_inner_tensor_move);
+  if (is_inner_tensor_move) {
+    return true;
+  }
+  return false;
+}
+
+NodePtr FindRefNode(const NodePtr &node) {
+  NodePtr ref_node = nullptr;
+  for (const auto &out_node : node->GetOutDataNodes()) {
+    bool is_ref = false;
+    (void)AttrUtils::GetBool(out_node->GetOpDesc(), ATTR_NAME_REFERENCE, is_ref);
+    if (is_ref) {
+      ref_node = out_node;
+      break;
+    }
+  }
+  return ref_node;
+}
+
+NodePtr FindRealOutNode(const NodePtr &node) {
+  // 如果是内置TensorMove则需要继续向后找到其对应的ref node，这个才是实际的输出
+  if (IsInnerTensorMove(node)) {
+    return FindRefNode(node);
+  }
+  return node;
+}
+
+bool IsStableRDFS() {
+  std::string topo_sorting_mode_str;
+  if ((GetContext().GetOption(OPTION_TOPOSORTING_MODE, topo_sorting_mode_str) == GRAPH_SUCCESS) &&
+      (!topo_sorting_mode_str.empty())) {
+    const int32_t base = 10;
+    auto topo_sorting_mode = static_cast<TopoSortingMode>(std::strtol(topo_sorting_mode_str.c_str(), nullptr, base));
+    return topo_sorting_mode == TopoSortingMode::kStableRDFS;
+  }
+  return false;
 }
 
 /**
@@ -427,6 +473,10 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   GE_CHECK_NOTNULL(node->GetOpDesc());
 
+  if (IsInnerTensorMove(node)) {
+    return DeleteInnerTensorMove(node);
+  }
+
   if (!IsTensorMove(node) || HasReservedAttr(node)) {
     return SUCCESS;
   }
@@ -452,6 +502,105 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
 
   GE_ASSERT_SUCCESS(IsolateAndDeleteNode(node, {0}));
   GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
+  return SUCCESS;
+}
+
+Status TensorMoveDeletePass::DeleteInnerTensorMove(NodePtr &node) {
+  GE_ASSERT_TRUE(node->GetInDataNodesSize() == 1U);
+  auto tensor_move_peer_out_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(tensor_move_peer_out_anchor);
+  auto input_node = tensor_move_peer_out_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(input_node);
+  // 场景一：TensorMove输入节点是const之类不可改写的类型，则不可以删除
+  if (OpTypeUtils::IsConstNode(input_node->GetType())) {
+    GELOGI("TensorMove %s 's input %s is const, could remove it", node->GetNamePtr(), input_node->GetNamePtr());
+    return SUCCESS;
+  }
+
+  // 如果topo排序方式是稳定拓扑序，则可以删除
+  if (IsStableRDFS()) {
+    GELOGI(
+      "TensorMove %s 's input has multi output, and it self has one output, topo sort mode is StableRDFS, can be deleted",
+      node->GetNamePtr());
+    return IsolateAndDeleteNode(node, {0});
+  }
+
+
+  if (tensor_move_peer_out_anchor->GetPeerInDataNodesSize() == 1U) {
+    // 场景二：TensorMove输入节点A是单引用，且TensorMove输出是单引用，则可以删除
+    if (node->GetOutDataNodesSize() == 1U) {
+      GELOGI("TensorMove %s 's input has only one output, and it self has only one output, can be deleted",
+             node->GetNamePtr());
+      return IsolateAndDeleteNode(node, {0});
+    }
+    // 场景三：TensorMove输入节点A是单引用，TensorMove是多引用，TensorMove除Ref之外的其他所有输出都受Ref控制则可以删除
+    auto ref_node = FindRefNode(node);
+    GE_ASSERT_NOTNULL(ref_node, "TensorMove %s has no ref output node", node->GetNamePtr());
+    bool is_other_all_out_depend_ref = true;
+    for (const auto &out_node: node->GetOutDataNodes()) {
+      if (out_node == ref_node) {
+        continue;
+      }
+      auto real_out_node = FindRealOutNode(out_node);
+      is_other_all_out_depend_ref = (is_other_all_out_depend_ref && GraphUtils::IsLinkedInGraph(ref_node, real_out_node));
+    }
+    if (is_other_all_out_depend_ref) {
+      GELOGI(
+        "TensorMove %s 's input has only one output, and it self has multi output, all out node except ref depend ref, can be deleted",
+        node->GetNamePtr());
+      return IsolateAndDeleteNode(node, {0});
+    }
+  } else {
+    if (node->GetOutDataNodesSize() == 1U) {
+      // 场景四：TensorMove输入节点A是多引用，且TensorMove输出是单引用，如果A节点除TensorMove之外的其他所有输出都指向了ref，则可以删除
+      auto ref_node = FindRefNode(node);
+      GE_ASSERT_NOTNULL(ref_node);
+      bool is_ref_depend_other_all_node = true;
+      for (const auto &out_node: input_node->GetOutDataNodes()) {
+        if (out_node == node) {
+          continue;
+        }
+        auto real_out_node = FindRealOutNode(out_node);
+        is_ref_depend_other_all_node = (is_ref_depend_other_all_node &&
+                                        GraphUtils::IsLinkedInGraph(real_out_node, ref_node));
+      }
+      if (is_ref_depend_other_all_node) {
+        GELOGI(
+          "TensorMove %s 's input has multi output, and it self has one output, ref depend other all A's out node, can be deleted",
+          node->GetNamePtr());
+        return IsolateAndDeleteNode(node, {0});
+      }
+    } else {
+      // 场景五：TensorMove输入节点A是多引用，且TensorMove输出是多引用，且TensorMove的其他输出节点都依赖ref，且A节点除TensorMove之外的其他输出都指向ref，则可以删除
+      auto ref_node = FindRefNode(node);
+      GE_ASSERT_NOTNULL(ref_node);
+      bool cann_delete = true;
+      // TensorMove的其他输出节点都依赖ref
+      for (const auto &out_node: node->GetOutDataNodes()) {
+        if (out_node == ref_node) {
+          continue;
+        }
+        auto real_out_node = FindRealOutNode(out_node);
+        cann_delete = (cann_delete && GraphUtils::IsLinkedInGraph(ref_node, real_out_node));
+      }
+
+      // A节点除TensorMove之外的其他输出都指向ref
+      for (const auto &out_node: input_node->GetOutDataNodes()) {
+        if (out_node == node) {
+          continue;
+        }
+        auto real_out_node = FindRealOutNode(out_node);
+        cann_delete = (cann_delete && GraphUtils::IsLinkedInGraph(real_out_node, ref_node));
+      }
+      if (cann_delete) {
+        GELOGI(
+          "TensorMove %s 's input has multi output, and it self has multi output, ref depend other all A's out node, other all TensorMove's out node depend ref, can be deleted",
+          node->GetNamePtr());
+        return IsolateAndDeleteNode(node, {0});
+      }
+    }
+  }
+  GELOGI("TensorMove %s cannot be deleted", node->GetNamePtr());
   return SUCCESS;
 }
 

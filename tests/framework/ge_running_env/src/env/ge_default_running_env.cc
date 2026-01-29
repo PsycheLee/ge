@@ -78,6 +78,7 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(VARIABLE).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(CONSTANT).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(ASSIGN).InfoStoreAndBuilder("AiCoreLib"),
+    FakeOp(TENSORMOVE).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(ASSIGNADD).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(ADD).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(ADDN).InfoStoreAndBuilder("AiCoreLib"),

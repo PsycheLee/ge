@@ -49,6 +49,9 @@ class TensorMoveDeletePass : public BaseNodePass  {
   ~TensorMoveDeletePass() override = default;
 
   Status Run(NodePtr &node) override;
+
+ private:
+  Status DeleteInnerTensorMove(NodePtr &node);
 };
 }  // namespace ge
 

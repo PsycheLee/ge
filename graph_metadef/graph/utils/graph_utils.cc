@@ -20,6 +20,7 @@
 #include <queue>
 #include <atomic>
 #include <mutex>
+#include <stack>
 
 #include "graph/ge_context.h"
 #include "graph/debug/ge_util.h"
@@ -2496,6 +2497,45 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::MoveNodes
   }
   return SUCCESS;
 }
+
+GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY bool GraphUtils::IsLinkedInGraph(const NodePtr &src_node,
+                                                                                const NodePtr &dst_node) {
+  if ((src_node == nullptr) || (dst_node == nullptr)) {
+    return false;
+  }
+  const auto src_node_id = src_node->GetOpDesc()->GetId();
+  const auto dst_node_id = dst_node->GetOpDesc()->GetId();
+  if (src_node_id > dst_node_id) {
+    return false;
+  }
+
+  std::stack<NodePtr> node_stack;
+  std::unordered_set<NodePtr> visited;  // 记录已访问节点，避免循环
+
+  node_stack.push(src_node);
+  visited.insert(src_node);
+
+  while (!node_stack.empty()) {
+    NodePtr current_node = node_stack.top();
+    node_stack.pop();
+
+    for (const auto &node : current_node->GetOutAllNodes()) {
+      if (node == dst_node) {
+        return true;
+      }
+      if (node->GetOpDesc()->GetId() > dst_node_id) {
+        continue;
+      }
+      if (visited.find(node) == visited.end()) {
+        visited.insert(node);
+        node_stack.push(node);
+      }
+    }
+  }
+
+  return false;
+}
+
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY graphStatus GraphUtils::ExpandNodeWithGraph(
     const NodePtr &target_node, const ComputeGraphPtr &expand_graph) {

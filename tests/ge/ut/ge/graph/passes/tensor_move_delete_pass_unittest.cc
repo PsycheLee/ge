@@ -22,6 +22,8 @@
 #include "graph_builder_utils.h"
 #include "ge_local_context.h"
 #include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
+
+#include "ge_context.h"
 #include "ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
@@ -1240,4 +1242,235 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromData_MemReuse_Deleted2) {
   EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
 
   ge::GetThreadLocalContext().SetGraphOption({});
+}
+
+// 内置TensorMove的输入节点单引用，TensorMove也是单引用
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveDelete1) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    auto tensormove = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove");
+    CHAIN(NODE("data1", DATA)->NODE("relu", RELU)->NODE(tensormove)->NODE(assign)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE(assign));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+}
+
+// 内置TensorMove的输入节点单引用，TensorMove多引用
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveDelete2) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    auto tensormove = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove");
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE(tensormove)->NODE(assign)->CTRL_EDGE()->NODE("relu2", RELU));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE(assign));
+    CHAIN(NODE(tensormove)->EDGE(0, 0)->NODE("relu2"));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+  auto relu2 = compute_graph->FindNode("relu2");
+  EXPECT_EQ(relu2->GetInDataNodes().at(0)->GetName(), "relu1");
+}
+
+// 内置TensorMove的输入节点A多引用，TensorMove单引用，A除TensorMove外其他输出节点都指向ref
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveDelete3) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    auto tensormove = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove");
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE(tensormove)->NODE(assign));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE(assign));
+    CHAIN(NODE("relu1")->NODE("relu2", RELU)->CTRL_EDGE()->NODE(assign));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+  auto assign = compute_graph->FindNode("assign");
+  EXPECT_EQ(assign->GetInDataNodes().at(0)->GetName(), "relu1");
+}
+
+// 内置TensorMove的输入节点A多引用，TensorMove单引用，稳定拓扑排序
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveDelete4) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    auto tensormove = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove");
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE(tensormove)->NODE(assign));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE(assign));
+    CHAIN(NODE("relu1")->NODE("relu2", RELU));
+  };
+  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_TOPOSORTING_MODE] = "3";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting(TopoSortingMode::kStableRDFS);
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+  auto assign = compute_graph->FindNode("assign");
+  EXPECT_EQ(assign->GetInDataNodes().at(0)->GetName(), "relu1");
+
+  graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options[OPTION_TOPOSORTING_MODE] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
+// 内置TensorMove的输入节点单引用，TensorMove多引用,其中还连给另外一个内置TensorMove
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveDelete5) {
+  DEF_GRAPH(g1) {
+    auto assign1 = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign1");
+    auto assign2 = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign2");
+    auto tensormove1 = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove1");
+    auto tensormove2 = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove2");
+    CHAIN(NODE("relu", RELU)->NODE(tensormove1)->NODE(assign1)->CTRL_EDGE()->NODE(assign2));
+    CHAIN(NODE(tensormove1)->EDGE(0, 0)->NODE(assign2));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+  auto assign1 = compute_graph->FindNode("assign1");
+  EXPECT_EQ(assign1->GetInDataNodes().at(0)->GetName(), "relu");
+  auto assign2 = compute_graph->FindNode("assign2");
+  EXPECT_EQ(assign2->GetInDataNodes().at(0)->GetName(), "relu");
+}
+
+// 内置TensorMove的输入节点A多引用，TensorMove多引用，TensorMove其他所有输出节点受ref控制，A节点除TensorMove之外的其他所有输出节点都指向了ref
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveDelete6) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    auto tensormove = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove");
+    CHAIN(NODE("relu1", RELU)->NODE(tensormove)->NODE(assign)->CTRL_EDGE()->NODE("relu2", RELU));
+    CHAIN(NODE(tensormove)->EDGE(0, 0)->NODE("relu2"));
+    CHAIN(NODE("relu1")->EDGE(0, 0)->NODE("relu3", RELU)->EDGE(0, 1)->NODE(assign));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+  auto assign = compute_graph->FindNode("assign");
+  auto relu1 = compute_graph->FindNode("relu1");
+  auto relu2 = compute_graph->FindNode("relu2");
+  EXPECT_EQ(assign->GetInDataNodes().at(0), relu1);
+  EXPECT_EQ(relu2->GetInDataNodes().at(0), relu1);
+}
+
+/**
+ *        data1      data2
+ *          |           |
+ *         relu1        |
+ *        /    \        |
+ *       /      \       |
+ * tensormove  relu2    |
+ *       |             |
+ *     assign <--------+
+ *
+ * 预期行为：
+ * - 内置TensorMove的输入节点(relu1)多引用，TensorMove单引用
+ * - relu1的另一输出relu2不受ref算子(assign)控制，因此不能删除tensormove
+ * - 保留tensormove
+ */
+TEST_F(UtestTensorMoveDeletePass, InnerTensorMoveCannotDelete1) {
+  DEF_GRAPH(g1) {
+    auto assign = OP_CFG(ASSIGN)
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(1)
+                      .InNames({"ref", "value"})
+                      .OutNames({"ref"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("assign");
+    auto tensormove = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove");
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE(tensormove)->NODE(assign));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 1)->NODE(assign));
+    CHAIN(NODE("relu1")->EDGE(0, 0)->NODE("relu2", RELU));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_NE(tensor_move, nullptr);
 }
