@@ -1,12 +1,15 @@
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
+
+find_package(c_base MODULE REQUIRED)
+find_package(runtime_static MODULE REQUIRED)
 
 # ge executor c ut
 set(GE_EXECUTOR_C_TESTED_FILES
@@ -45,16 +48,7 @@ set(GE_EXECUTOR_C_TEST_CASE_FILES
     "ge_dbg_test.cc"
 )
 
-set(C_BASE_JSON_FILES
-    ${AIR_CODE_DIR}/tests/test_c/c_base/src/json_parser.c
-    ${AIR_CODE_DIR}/tests/test_c/c_base/src/mem_pool.c
-    ${AIR_CODE_DIR}/tests/test_c/c_base/src/ref_obj.c
-    ${AIR_CODE_DIR}/tests/test_c/c_base/src/sort_vector.c
-    ${AIR_CODE_DIR}/tests/test_c/c_base/src/vector.c
-)
-
 add_executable(ut_ge_executor_c_utest
-    ${C_BASE_JSON_FILES}
     ${GE_EXECUTOR_C_TESTED_STUB}
     ${GE_EXECUTOR_C_TESTED_FILES}
     ${GE_EXECUTOR_C_DBG_TESTED_FILES}
@@ -79,7 +73,7 @@ target_compile_options(ut_ge_executor_c_utest PRIVATE
     -g --coverage -fprofile-arcs -ftest-coverage
     -Wextra
     -Wall
-    # -Werror
+    -Werror
     -Wfloat-equal
 )
 
@@ -89,11 +83,12 @@ target_compile_definitions(ut_ge_executor_c_utest PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     RUN_TEST
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,NANO_OS_TYPE=1,NANO_OS_TYPE=0>
-    UT_DATA_DIR="${AIR_CODE_DIR}/tests/test_c/ut/testcase/"
 )
 
 target_link_libraries(ut_ge_executor_c_utest
     c_sec
+    c_base_static
+    c_json_static
     msprof_headers
     runtime_headers
     -Wl,--whole-archive
@@ -126,7 +121,6 @@ set(GE_EXECUTOR_C_LITEOS_TEST_CASE_FILES
 )
 
 add_executable(ut_ge_executor_c_liteos_utest
-    ${C_BASE_JSON_FILES}
     ${GE_EXECUTOR_C_TESTED_STUB}
     ${GE_EXECUTOR_C_LITEOS_TESTED_FILES}
     ${GE_EXECUTOR_C_DBG_LITEOS_TESTED_FILES}
@@ -151,7 +145,7 @@ target_compile_options(ut_ge_executor_c_liteos_utest PRIVATE
     -g --coverage -fprofile-arcs -ftest-coverage
     -Wextra
     -Wall
-    # -Werror
+    -Werror
     -Wfloat-equal
 )
 
@@ -161,11 +155,12 @@ target_compile_definitions(ut_ge_executor_c_liteos_utest PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     RUN_TEST
     $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},LiteOS>,NANO_OS_TYPE=1,NANO_OS_TYPE=0>
-    UT_DATA_DIR="${AIR_CODE_DIR}/tests/test_c/ut/testcase/"
 )
 
 target_link_libraries(ut_ge_executor_c_liteos_utest
     c_sec
+    c_base_static
+    c_json_static
     msprof_headers
     runtime_headers
     -Wl,--whole-archive
@@ -190,7 +185,6 @@ set(DBG_LITEOS_TESTCASE_FILES
 )
 
 add_executable(ut_dbg_liteos_static_utest
-    ${C_BASE_JSON_FILES}
     ${DBG_TESTED_STATIC_STUB}
     ${DBG_LITEOS_STATIC_FILES}
     ${DBG_LITEOS_TESTCASE_FILES}
@@ -213,7 +207,7 @@ target_compile_options(ut_dbg_liteos_static_utest PRIVATE
     -g --coverage -fprofile-arcs -ftest-coverage
     -Wextra
     -Wall
-    # -Werror
+    -Werror
     -Wfloat-equal
 )
 
@@ -226,6 +220,8 @@ target_compile_definitions(ut_dbg_liteos_static_utest PRIVATE
 )
 
 target_link_libraries(ut_dbg_liteos_static_utest
+    c_json_static
+    c_base_static
     c_sec
     msprof_headers
     runtime_headers
