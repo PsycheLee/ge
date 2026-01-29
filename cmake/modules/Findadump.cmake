@@ -45,7 +45,7 @@ unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
 find_path(_PKG_INC_DIR
-        NAMES dump/adump_pub.h
+        NAMES adump/adump_pub.h
         NO_CMAKE_SYSTEM_PATH
         NO_CMAKE_FIND_ROOT_PATH)
 
@@ -95,7 +95,7 @@ if(adump_FOUND)
 
     add_library(adump_headers INTERFACE IMPORTED)
     set_target_properties(adump_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${adump_PKG_INC_DIR}/dump"
+        INTERFACE_INCLUDE_DIRECTORIES "${adump_PKG_INC_DIR}/adump"
     )
 
     add_library(adcore STATIC IMPORTED)

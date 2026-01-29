@@ -44,8 +44,8 @@ unset(_cmake_targets_defined)
 unset(_cmake_targets_not_defined)
 unset(_cmake_expected_targets)
 
-find_path(hccl_INCLUDE_DIR
-    NAMES hccl/hccl_types.h
+find_path(_INCLUDE_DIR
+    NAMES experiment/hccl/external/hccl/hccl.h
     NO_CMAKE_SYSTEM_PATH
     NO_CMAKE_FIND_ROOT_PATH)
 
@@ -72,6 +72,7 @@ find_package_handle_standard_args(hccl
 )
 
 if(hccl_FOUND)
+    set(hccl_INCLUDE_DIR "${_INCLUDE_DIR}/experiment")
     include(CMakePrintHelpers)
     message(STATUS "Variables in hccl module:")
     cmake_print_variables(hccl_INCLUDE_DIR)
@@ -86,7 +87,7 @@ if(hccl_FOUND)
 
     add_library(hccl_headers INTERFACE IMPORTED)
     set_target_properties(hccl_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;${hccl_PKG_INCLUDE_DIR};${hccl_PKG_INCLUDE_DIR}/hccl"
+        INTERFACE_INCLUDE_DIRECTORIES "${hccl_INCLUDE_DIR};${hccl_INCLUDE_DIR}/hccl;${hccl_INCLUDE_DIR}/hccl/external;${hccl_INCLUDE_DIR}/hccl/external/hccl"
     )
 
     include(CMakePrintHelpers)
@@ -97,3 +98,6 @@ if(hccl_FOUND)
         PROPERTIES INTERFACE_INCLUDE_DIRECTORIES
     )
 endif()
+
+# Cleanup temporary variables.
+set(_INCLUDE_DIR)
