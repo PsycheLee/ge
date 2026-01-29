@@ -39,7 +39,7 @@ class CodeExtractor {
   static FunctionCode AnalyzeLines(const std::vector<std::string> &lines,
                                    const std::string &class_name,
                                    const std::string &target_func) {
-    enum State { SEARCHING, IN_CLASS, IN_FUNCTION };
+    enum State { SEARCHING, IN_CLASS, IN_FUNCTION, SEARCHING_BRACE };
     State state = SEARCHING;
     int brace_level = 0;
     FunctionCode result;
@@ -55,15 +55,27 @@ class CodeExtractor {
         }
       } else if (state == IN_CLASS) {
         if (IsFunctionStart(trimmed, target_func)) {
-          state = IN_FUNCTION;
+          state = SEARCHING_BRACE;  // 先收集完整签名，再找函数体开始
           start_line = i;
           result.signature = trimmed;
-          brace_level += CountBraces(trimmed);
+          // 检查签名是否在同一行完成（包含 {）
+          if (trimmed.find('{') != std::string::npos) {
+            state = IN_FUNCTION;
+            brace_level += CountBraces(trimmed);
+          }
         }
-      } else {
+      } else if (state == SEARCHING_BRACE) {
+        // 继续收集多行函数签名
+        result.signature += " " + trimmed;
+        // 检查是否到达函数体开始（找到 {）
+        if (lines[i].find('{') != std::string::npos) {
+          state = IN_FUNCTION;
+          brace_level += CountBraces(lines[i]);
+        }
+      } else {  // IN_FUNCTION
         brace_level += CountBraces(lines[i]);
         if (brace_level == 0) {
-          // 收集函数体代码
+          // 收集函数体代码（从start_line开始的完整函数签名+函数体）
           for (size_t j = start_line; j <= i; ++j) {
             result.body += (lines[j] + "\n");
           }
