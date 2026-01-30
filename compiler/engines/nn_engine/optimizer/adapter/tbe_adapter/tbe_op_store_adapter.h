@@ -357,6 +357,7 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
                                 const std::chrono::time_point<std::chrono::high_resolution_clock> &now_time,
                                 std::chrono::time_point<std::chrono::high_resolution_clock> &last_trace_time) const;
   void SubmitCompileFinishTrace(const uint64_t total_task_num) const;
+  void PrintLogsAtInterval(std::chrono::high_resolution_clock::time_point& start) const;
 };
 using TbeOpStoreAdapterPtr = std::shared_ptr<TbeOpStoreAdapter>;
 }  // namespace fe
