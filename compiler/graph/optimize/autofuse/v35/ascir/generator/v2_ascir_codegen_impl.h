@@ -300,6 +300,66 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegenV2 {
     (void) exp_node;
     return true;
   }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
+};
+
+class Exp2AscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcExp2TmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiTmpV2Call";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Exp2";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"exp2_reg_base.h"};
+  }
+};
+
+class FloorAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcVoidTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiTmpV2Call";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Floor";
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
+};
+
+class FmaAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcVoidTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "TernaryApiTmpV2Call";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Fma";
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
 };
 
 class RemovePadAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -331,6 +391,22 @@ class PadAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 };
 
+class RoundAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcVoidTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "RoundApiCall";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Round";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"round.h"};
+  }
+};
+
 class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
  public:
   [[nodiscard]] std::string GetApiCallName() const override {
@@ -356,6 +432,69 @@ class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &ln_node) const override {
     (void) ln_node;
     return true;
+  }
+
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
+};
+
+class Log2AscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcLog2TmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiTmpV2Call";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Log2";
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    // 与CalcLog2TmpSizeV2中的dtype_conversion_map表格同步维护
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);;
+  }
+};
+
+class LShiftAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "BinaryApiCallV2";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "ShiftLeft";
+  }
+};
+
+class ModAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcModTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "BinaryTmpApiCallV2";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Fmod";
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    // 与CalcModTmpSizeV2中的dtype_conversion_map表格同步维护
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_BF16, DT_FLOAT},
+      {DT_INT16, DT_FLOAT},
+      {DT_INT8, DT_FLOAT16},
+      {DT_UINT8, DT_FLOAT16}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
   }
 };
 
@@ -385,6 +524,15 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     (void) sqrt_node;
     return true;
   }
+
+  // 如果需要插入cast节点，返回cast的目的类型
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &sqrt_node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_BF16, DT_FLOAT},
+    };
+    return GetConversionFromDtypeMap(sqrt_node, dtype_conversion_map);
+  }
 };
 
 class RsqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -398,6 +546,14 @@ class RsqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &rsqrt_node) const override {
     (void) rsqrt_node;
     return true;
+  }
+  // 如果需要插入cast节点，返回cast的目的类型
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &rsqrt_node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_BF16, DT_FLOAT},
+    };
+    return GetConversionFromDtypeMap(rsqrt_node, dtype_conversion_map);
   }
 };
 
@@ -426,6 +582,28 @@ class NegAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &neg_node) const override {
     (void) neg_node;
     return true;
+  }
+
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      if (node_inputs[i].attr.dtype == ge::DataType::DT_BF16) {
+        conversion_dtype.first.emplace_back(ge::DataType::DT_FLOAT);
+      } else {
+        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+      }
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      if (!conversion_dtype.first.empty()) {
+        conversion_dtype.second.emplace_back(conversion_dtype.first[0]);
+      } else {
+        // 回退到输出原类型或其他默认类型
+        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+      }
+    }
+    return conversion_dtype;
   }
 };
 
@@ -540,6 +718,27 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init_reg_base.h"};
   }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      if (node_inputs[i].attr.dtype == ge::DataType::DT_UINT8) {
+        conversion_dtype.first.emplace_back(ge::DataType::DT_INT16);
+      } else {
+        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+      }
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      if (!conversion_dtype.first.empty()) {
+        conversion_dtype.second.emplace_back(conversion_dtype.first[0]);
+      } else {
+        // 回退到输出原类型或其他默认类型
+        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+      }
+    }
+    return conversion_dtype;
+  }
 };
 
 class SumAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -557,6 +756,27 @@ class SumAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init_reg_base.h"};
   }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      if (node_inputs[i].attr.dtype == ge::DataType::DT_BF16 || node_inputs[i].attr.dtype == ge::DataType::DT_FLOAT16 || node_inputs[i].attr.dtype == ge::DataType::DT_INT8 || node_inputs[i].attr.dtype == ge::DataType::DT_INT16) {
+        conversion_dtype.first.emplace_back(ge::DataType::DT_FLOAT);
+      } else {
+        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+      }
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      if (!conversion_dtype.first.empty()) {
+        conversion_dtype.second.emplace_back(conversion_dtype.first[0]);
+      } else {
+        // 回退到输出原类型或其他默认类型
+        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+      }
+    }
+    return conversion_dtype;
+  }
 };
 
 class MinAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -573,6 +793,27 @@ class MinAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"reduce_init_reg_base.h"};
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      if (node_inputs[i].attr.dtype == ge::DataType::DT_UINT8) {
+        conversion_dtype.first.emplace_back(ge::DataType::DT_INT16);
+      } else {
+        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+      }
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      if (!conversion_dtype.first.empty()) {
+        conversion_dtype.second.emplace_back(conversion_dtype.first[0]);
+      } else {
+        // 回退到输出原类型或其他默认类型
+        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+      }
+    }
+    return conversion_dtype;
   }
 };
 
@@ -710,6 +951,22 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      if (node_inputs[i].attr.dtype == ge::DataType::DT_UINT8) {
+        conversion_dtype.first.emplace_back(ge::DataType::DT_INT16);
+      } else {
+        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+      }
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+    }
+    return conversion_dtype;
+  }
 };
 
 class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -784,6 +1041,13 @@ class SigmoidAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::string GetApiName() const override {
     return "Sigmoid";
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_BF16, DT_FLOAT},
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
   }
 };
 
@@ -936,6 +1200,28 @@ class MulAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &mul_node) const override {
     (void) mul_node;
     return true;
+  }
+
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      if (node_inputs[i].attr.dtype == ge::DataType::DT_INT8 || node_inputs[i].attr.dtype == ge::DataType::DT_UINT8) {
+        conversion_dtype.first.emplace_back(ge::DataType::DT_INT16);
+      } else {
+        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
+      }
+    }
+    for (size_t i = 0; i < node_outputs().size(); i++) {
+      if (!conversion_dtype.first.empty()) {
+        conversion_dtype.second.emplace_back(conversion_dtype.first[0]);
+      } else {
+        // 回退到输出原类型或其他默认类型
+        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
+      }
+    }
+    return conversion_dtype;
   }
 };
 
@@ -1445,6 +1731,14 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"floor_div_reg_base.h"};
   }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+      {DT_INT8, DT_FLOAT},
+      {DT_INT16, DT_FLOAT},
+      {DT_UINT8, DT_FLOAT}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
 };
 /*********************************************************************************/
 
@@ -1499,24 +1793,10 @@ class MatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MatMul";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"mat_mul_v3_tiling_key_public.h",
-            "mat_mul_tiling_key.h",
+    return {"mat_mul_tiling_key.h",
             "mat_mul_v3_common.h",
-            "mat_mul_tiling_data.h",
-            "mat_mul_asw_block.h",
-            "mat_mul_asw_kernel.h",
-            "mat_mul_stream_k_block.h",
-            "mat_mul_stream_k_kernel.h",
-            "mat_mul_v3_full_load_kernel_helper.h",
-            "mat_mul_full_load.h",
-            "mm_copy_cube_out.h",
-            "mm_custom_mm_policy.h",
-            "mat_mul_fixpipe_opti.h",
-            "block_scheduler_aswt.h",
-            "block_scheduler_streamk.h",
+            "matmul_include_headers.h",
             "mat_mul_pingpong_basic_cmct.h",
-            "mat_mul_streamk_basic_cmct.h",
-            "mat_mul_fixpipe_opti_basic_cmct.h",
             "mat_mul_input_k_eq_zero_clear_output.h",
             "matmul.h"};
   }
@@ -1532,25 +1812,41 @@ class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"mat_mul_v3_common.h",
-            "mat_mul_tiling_data.h",
             "batch_mat_mul_v3_tiling_key.h",
-            "mat_mul_v3_full_load_kernel_helper.h",
-            "batch_mat_mul_v3_asw_block_advanced.h",
-            "batch_mat_mul_v3_asw_kernel_advanced.h",
-            "batch_mat_mul_v3_asw_al1_full_load_kernel_advanced.h",
-            "batch_mat_mul_v3_asw_bl1_full_load_kernel_advanced.h",
-            "batch_mat_mul_v3_iterbatch_block_advanced.h",
-            "batch_mat_mul_v3_iterbatch_kernel_advanced.h",
-            "batch_mat_mul_v3_iterbatch_basicapi_block_scheduler.h",
-            "batch_mat_mul_v3_iterbatch_basicapi_cmct.h",
-            "block_scheduler_aswt.h",
-            "batch_mat_mul_v3_matmul2mul_block_scheduler.h",
-            "batch_mat_mul_v3_mergebatch_basicapi_block_scheduler.h",
-            "batch_mat_mul_v3_mergebatch_basicapi_cmct.h",
-            "batch_mat_mul_v3_matmul2mul_cmct.h",
+            "batch_matmul_include_headers.h",
             "mat_mul_pingpong_basic_cmct.h",
             "mat_mul_input_k_eq_zero_clear_output.h",
             "batch_matmul.h"};
+  }
+};
+
+class SinAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiCall";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Sin";
+  }
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcSinTmpSizeV2(node);
+  }
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_BF16, DT_FLOAT},
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
+};
+
+class RShiftAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "BinaryApiCallV2";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Rshift";
   }
 };
 }  // namespace ascir

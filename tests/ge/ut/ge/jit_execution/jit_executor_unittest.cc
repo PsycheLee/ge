@@ -30,6 +30,7 @@
 #include "common/mem_conflict_share_graph.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "error_codes/rt_error_codes.h"
+#include "common/share_graph.h"
 
 using namespace testing;
 using namespace ge;

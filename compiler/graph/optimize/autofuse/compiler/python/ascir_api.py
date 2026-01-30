@@ -359,6 +359,90 @@ def Exp(owner_graph: ascir.HintGraph,
     return _common_in_1_out_1_normal_op("Exp", owner_graph, x, axis=axis, size=size, stride=stride)
 
 
+def Exp2(owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Exp2", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Floor(owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Floor", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Fma(owner_graph: ascir.HintGraph,
+           x1: ascir.OpsOperatorOutput,
+           x2: ascir.OpsOperatorOutput,
+           x3: ascir.OpsOperatorOutput,
+           *,
+           axis: List[ascir.Axis],
+           size: Optional[List[ascir.SizeExpr]] = None,
+           stride: Optional[List[ascir.SizeExpr]] = None
+           ) -> ascir.OpsOperatorOutput:
+    return _common_in_3_out_1_normal_op("Fma", owner_graph, x1, x2, x3, axis=axis, size=size, stride=stride)
+
+
+def BitwiseNot(owner_graph: ascir.HintGraph,
+               x: ascir.OpsOperatorOutput,
+               *,
+               axis: List[ascir.Axis],
+               size: Optional[List[ascir.SizeExpr]] = None,
+               stride: Optional[List[ascir.SizeExpr]] = None
+               ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("BitwiseNot", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def BitwiseOr(owner_graph: ascir.HintGraph,
+               x1: ascir.OpsOperatorOutput,
+               x2: ascir.OpsOperatorOutput,
+               *,
+               axis: List[ascir.Axis],
+               size: Optional[List[ascir.SizeExpr]] = None,
+               stride: Optional[List[ascir.SizeExpr]] = None
+               ) -> ascir.OpsOperatorOutput:
+    return _common_in_2_out_1_normal_op("BitwiseOr", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
+
+
+def BitwiseXor(owner_graph: ascir.HintGraph,
+               x1: ascir.OpsOperatorOutput,
+               x2: ascir.OpsOperatorOutput,
+               *,
+               axis: List[ascir.Axis],
+               size: Optional[List[ascir.SizeExpr]] = None,
+               stride: Optional[List[ascir.SizeExpr]] = None
+               ) -> ascir.OpsOperatorOutput:
+    return _common_in_2_out_1_normal_op("BitwiseXor", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
+
+
+def Ceil(owner_graph: ascir.HintGraph,
+               x: ascir.OpsOperatorOutput,
+               *,
+               axis: List[ascir.Axis],
+               size: Optional[List[ascir.SizeExpr]] = None,
+               stride: Optional[List[ascir.SizeExpr]] = None
+               ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Ceil", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Cos(owner_graph: ascir.HintGraph,
+               x: ascir.OpsOperatorOutput,
+               *,
+               axis: List[ascir.Axis],
+               size: Optional[List[ascir.SizeExpr]] = None,
+               stride: Optional[List[ascir.SizeExpr]] = None
+               ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Cos", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
 def Sqrt(owner_graph: ascir.HintGraph,
          x: ascir.OpsOperatorOutput,
          *,
@@ -397,6 +481,15 @@ def Pad(owner_graph: ascir.HintGraph,
               stride: Optional[List[ascir.SizeExpr]] = None
               ) -> ascir.OpsOperatorOutput:
     return _common_in_1_out_1_normal_op("Pad", owner_graph, x, axis=axis, size=size, stride=stride)
+
+def Round(owner_graph: ascir.HintGraph,
+              x: ascir.OpsOperatorOutput,
+              *,
+              axis: List[ascir.Axis],
+              size: Optional[List[ascir.SizeExpr]] = None,
+              stride: Optional[List[ascir.SizeExpr]] = None
+              ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Round", owner_graph, x, axis=axis, size=size, stride=stride)
 
 
 def Neg(owner_graph: ascir.HintGraph,
@@ -457,6 +550,16 @@ def Tanh(owner_graph: ascir.HintGraph,
          stride: Optional[List[ascir.SizeExpr]] = None
          ) -> ascir.OpsOperatorOutput:
     return _common_in_1_out_1_normal_op("Tanh", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Sin(owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Sin", owner_graph, x, axis=axis, size=size, stride=stride)
 
 
 def Isnan(owner_graph: ascir.HintGraph,
@@ -581,6 +684,17 @@ def Gt(owner_graph: ascir.HintGraph,
        stride: Optional[List[ascir.SizeExpr]] = None
        ) -> ascir.OpsOperatorOutput:
     return _common_in_2_out_1_normal_op("Gt", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
+
+
+def Rshift(owner_graph: ascir.HintGraph,
+           x1: ascir.OpsOperatorOutput,
+           x2: ascir.OpsOperatorOutput,
+           *,
+           axis: List[ascir.Axis],
+           size: Optional[List[ascir.SizeExpr]] = None,
+           stride: Optional[List[ascir.SizeExpr]] = None
+           ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Sin", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
 
 
 def Le(owner_graph: ascir.HintGraph,
@@ -778,6 +892,38 @@ def Ln(owner_graph: ascir.HintGraph,
        stride: Optional[List[ascir.SizeExpr]] = None
        ) -> ascir.OpsOperatorOutput:
     return _common_in_1_out_1_normal_op("Ln", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def Log2(owner_graph: ascir.HintGraph,
+         x: ascir.OpsOperatorOutput,
+         *,
+         axis: List[ascir.Axis],
+         size: Optional[List[ascir.SizeExpr]] = None,
+         stride: Optional[List[ascir.SizeExpr]] = None
+         ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_out_1_normal_op("Log2", owner_graph, x, axis=axis, size=size, stride=stride)
+
+
+def LShift(owner_graph: ascir.HintGraph,
+           x1: ascir.OpsOperatorOutput,
+           x2: ascir.OpsOperatorOutput,
+           *,
+           axis: List[ascir.Axis],
+           size: Optional[List[ascir.SizeExpr]] = None,
+           stride: Optional[List[ascir.SizeExpr]] = None
+           ) -> ascir.OpsOperatorOutput:
+    return _common_in_2_out_1_normal_op("LShift", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
+
+
+def Mod(owner_graph: ascir.HintGraph,
+        x1: ascir.OpsOperatorOutput,
+        x2: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None
+        ) -> ascir.OpsOperatorOutput:
+    return _common_in_2_out_1_normal_op("Mod", owner_graph, x1, x2, axis=axis, size=size, stride=stride)
 
 
 def Lt(owner_graph: ascir.HintGraph,

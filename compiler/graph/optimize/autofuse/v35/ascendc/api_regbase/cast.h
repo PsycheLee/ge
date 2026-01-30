@@ -668,10 +668,12 @@ __aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
         CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
             output_dims, output_stride, input_stride);
     } else {
+        int64_t ctrl_value = AscendC::GetCtrlSpr<60, 60>();
         AscendC::SetCtrlSpr<60, 60>(0);
         constexpr auto func = CastExtendCommon<InT, OutT, roundMode>;
         CastExtendImpl<func, InT, OutT, roundMode, dim>(dstUb, srcUb, count, repeatTimes, innerLoopStride,
             output_dims, output_stride, input_stride);
+        AscendC::SetCtrlSpr<60, 60>(ctrl_value);
     }
 }
 #endif

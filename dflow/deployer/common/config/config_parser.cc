@@ -15,7 +15,7 @@
 #include "runtime/config.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/debug/log.h"
-#include "common/utils/process_utils.h"
+#include "dflow/base/utils/process_utils.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "json_parser.h"
 #include "common/utils/deploy_location.h"
@@ -190,7 +190,6 @@ static void from_json(const nlohmann::json &j, NodeConfig &node_config) {
   host_cpu.support_hcom = false;
   host_cpu.phy_device_id = 0;
   node_config.device_list.emplace_back(host_cpu);
-  node_config.is_device_soc = false;
 }
 
 static void from_json(const nlohmann::json &j, DeviceConfig &device_config) {

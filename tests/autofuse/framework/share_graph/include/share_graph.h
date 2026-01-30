@@ -15,6 +15,9 @@
 
 namespace ascir {
 struct ShareGraph {
+  static ge::ComputeGraphPtr LoadLog2StoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr ModFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadLShiftStoreFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype);
   static ge::ComputeGraphPtr AddAbsFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr SubAbsFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr SubTransposeAbsFusedGraph(size_t dims_size, vector<size_t> perms);
@@ -45,6 +48,13 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadLeakyReluStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadSigmoidStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadErfStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AddExp2FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AddFloorFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AddFloorBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AbsFmaFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AbsFmaBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AddExpBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr FloordivAbsFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadTanhStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddAbsScalarFusedGraph(size_t dims_size, ge::DataType dtype);
   static ge::ComputeGraphPtr AbsBrcAddFusedGraph(size_t dims_size);
@@ -88,6 +98,10 @@ struct ShareGraph {
                                                            ge::DataType out_dtype);
   static ge::ComputeGraphPtr CeilBf16FusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr CosBf16FusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr BF16SinFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr BF16SqrtFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr BF16RsqrtFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr BF16SigmoidFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif
