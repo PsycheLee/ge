@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include "graph/tensor.h"
 #include "ge/es_graph_builder.h"
-namespace ge {
+namespace ge { 
 class Utils {
  public: 
 
