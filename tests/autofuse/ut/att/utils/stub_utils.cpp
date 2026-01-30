@@ -67,6 +67,42 @@ bool StubUtils::CreateDlogPubStub() {
 extern "C" {
 #endif
 
+// 日志级别定义（与 CANN dlog_pub.h 保持一致）
+#ifndef DLOG_ERROR
+#define DLOG_ERROR 0
+#endif
+#ifndef DLOG_WARN
+#define DLOG_WARN 1
+#endif
+#ifndef DLOG_INFO
+#define DLOG_INFO 2
+#endif
+#ifndef DLOG_DEBUG
+#define DLOG_DEBUG 3
+#endif
+#ifndef DLOG_EVENT
+#define DLOG_EVENT 4
+#endif
+
+// CheckLogLevel 函数声明（用于与 CANN ge_log.h 兼容）
+// stub 实现：始终返回 1（启用所有日志）
+static inline int32_t CheckLogLevel(int32_t moduleId, int32_t logLevel) {
+    (void)moduleId;  // 未使用参数
+    (void)logLevel;  // 未使用参数
+    return 1;        // 始终启用日志
+}
+
+// DlogRecord 函数声明（用于与 CANN ge_log.h 兼容）
+static inline void DlogRecord(int32_t moduleId, int32_t level, const char *fmt, ...) {
+    (void)moduleId;  // 未使用参数
+    (void)level;     // 未使用参数
+    va_list args;
+    va_start(args, fmt);
+    vprintf(fmt, args);
+    va_end(args);
+    printf("\n");
+}
+
 #define dlog_debug(module, fmt, ...) printf("[DEBUG] " fmt "\n", ##__VA_ARGS__)
 #define dlog_info(module, fmt, ...) printf("[INFO] " fmt "\n", ##__VA_ARGS__)
 #define dlog_warn(module, fmt, ...) printf("[WARN] " fmt "\n", ##__VA_ARGS__)

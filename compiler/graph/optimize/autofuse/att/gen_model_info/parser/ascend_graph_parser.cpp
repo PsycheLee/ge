@@ -343,7 +343,7 @@ ge::Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_
     container->allocated_tensors.emplace_back(tensor);
     container->container_id = ascir_tensor_info.buf.id;
   } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
-    if (node_type == kWorkspaceWithInput || node_type == kWorkspace) {
+    if (node_type == kWorkspace) {
       GE_ASSERT_TRUE(ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM,
                      "Hardware for workspace should be MEM_HARDWARE_GM.");
       GE_ASSERT_SUCCESS(ConstructGlobalContainer(ascir_tensor_info), "Construct global container failed.");
@@ -879,7 +879,8 @@ ge::Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   SetAxisPriority(graph);
   ParserOptionalInfos(graph);
   for (auto &pair : sub_axes_info_) {
-    GELOGI("Axis id[%lu], info [%s]", pair.first, pair.second->ToString().c_str());
+    GELOGI("[DFX] Axis id[%lu], info [%s], graph[%s]", pair.first, pair.second->ToString().c_str(),
+           graph.GetName().c_str());
     tuning_space_->sub_axes.emplace_back(std::move(pair.second));
   }
   tuning_space_->asc_graph = &graph;
@@ -894,22 +895,20 @@ ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::A
   std::set<std::string> broadcast_axis_orig_names;
 
   for (const auto &node : tuning_space_->node_infos) {
-    // 从所有节点收集Reduce/Broadcast轴（不仅仅是Store节点）
-    AttUtils::CollectReduceAxisNames(node.inputs, node.outputs, reduce_axis_orig_names);
-    AttUtils::CollectBroadcastAxisNames(node.inputs, node.outputs, broadcast_axis_orig_names);
+    // 从所有节点收集Reduce/Broadcast轴（使用新签名）
+    AttUtils::CollectReduceAxisNames(node, reduce_axis_orig_names);
+    AttUtils::CollectBroadcastAxisNames(node, broadcast_axis_orig_names);
   }
 
-  // 然后遍历Store节点，标记分核轴
+  // 然后遍历所有节点的 loop_axes 进行标记（不限制 Store 节点）
   for (const auto &node : tuning_space_->node_infos) {
-    // 1. 检查是否是Store节点
-    auto asc_node = node.node_ptr;
-    if (asc_node == nullptr || !AttUtils::IsStoreNode(asc_node.get())) {
-      continue;
-    }
+    GELOGD("[DFX] Check node [%s] type[%s] for Reduce/Broadcast split axis.",
+           node.name.c_str(), node.node_type.c_str());
 
-    // 4. 遍历loop_axes，标记Reduce/Broadcast分核轴
+    // 遍历loop_axes，标记Reduce/Broadcast分核轴
     for (const auto &axis : node.loop_axes) {
-      if (!axis->is_bind_multi_core) {
+      // 跳过非分核轴或已被标记为Reduce分核轴的轴
+      if (!axis->is_bind_multi_core || axis->is_reduce_split_axis) {
         continue;
       }
 
@@ -917,8 +916,8 @@ ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::A
       for (const auto &orig_name : axis->orig_axis_name) {
         if (reduce_axis_orig_names.find(orig_name) != reduce_axis_orig_names.end()) {
           axis->is_reduce_split_axis = true;
-          GELOGI("[DFX] Marked axis [%s] as reduce split axis in Store node [%s]",
-                 axis->name.c_str(), node.name.c_str());
+          GELOGD("[DFX] Marked axis [%s] as reduce split axis in node [%s] of graph[%s]",
+                 axis->name.c_str(), node.name.c_str(), graph.GetName().c_str());
           break;
         }
       }
@@ -927,8 +926,8 @@ ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::A
       for (const auto &orig_name : axis->orig_axis_name) {
         if (broadcast_axis_orig_names.find(orig_name) != broadcast_axis_orig_names.end()) {
           axis->is_broadcast_split_axis = true;
-          GELOGI("[DFX] Marked axis [%s] as broadcast split axis in Store node [%s]",
-                 axis->name.c_str(), node.name.c_str());
+          GELOGD("[DFX] Marked axis [%s] as broadcast split axis in node [%s] of graph[%s]",
+                 axis->name.c_str(), node.name.c_str(), graph.GetName().c_str());
           break;
         }
       }

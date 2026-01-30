@@ -21,22 +21,20 @@ class TestAttUtils : public testing::Test {
 
 // Test CollectReduceAxisNames - Basic case
 TEST_F(TestAttUtils, CollectReduceAxisNames_BasicCase) {
-  std::vector<TensorPtr> input_tensors;
-  std::vector<TensorPtr> output_tensors;
+  NodeInfo node_info;
   std::set<std::string> reduce_axis_orig_names;
 
-  // Test with empty tensors - should not crash
-  AttUtils::CollectReduceAxisNames(input_tensors, output_tensors, reduce_axis_orig_names);
+  // Test with empty node - should not crash
+  AttUtils::CollectReduceAxisNames(node_info, reduce_axis_orig_names);
   EXPECT_TRUE(reduce_axis_orig_names.empty());
 }
 
 // Test CollectReduceAxisNames - Empty input
 TEST_F(TestAttUtils, CollectReduceAxisNames_EmptyInput) {
-  std::vector<TensorPtr> input_tensors;
-  std::vector<TensorPtr> output_tensors;
+  NodeInfo node_info;
   std::set<std::string> reduce_axis_orig_names;
 
-  AttUtils::CollectReduceAxisNames(input_tensors, output_tensors, reduce_axis_orig_names);
+  AttUtils::CollectReduceAxisNames(node_info, reduce_axis_orig_names);
   EXPECT_TRUE(reduce_axis_orig_names.empty());
 }
 
@@ -58,11 +56,14 @@ TEST_F(TestAttUtils, CollectReduceAxisNames_NoReduceAxes) {
   output_tensor->repeat = {ge::Symbol(128)};
   output_tensor->stride = {ge::Symbol(1)};
 
-  std::vector<TensorPtr> input_tensors = {input_tensor};
-  std::vector<TensorPtr> output_tensors = {output_tensor};
+  NodeInfo node_info;
+  node_info.name = "test_node";
+  node_info.node_type = "TestOp";
+  node_info.inputs = {input_tensor};
+  node_info.outputs = {output_tensor};
   std::set<std::string> reduce_axis_orig_names;
 
-  AttUtils::CollectReduceAxisNames(input_tensors, output_tensors, reduce_axis_orig_names);
+  AttUtils::CollectReduceAxisNames(node_info, reduce_axis_orig_names);
   // No reduce axes, so the set should be empty or contain only non-reduce axes
 }
 

@@ -63,11 +63,7 @@ class TilingScheduleConfigTableV1HeavyOp : public TilingScheduleConfigTableV1 {
     return false;
   }
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
-    TradeOffConfig config;
-    config.is_enable = true;
-    config.ub_ratio = ge::Symbol(0.1);
-    config.core_num_ratio = ge::Symbol(0.4);
-    return config;
+    return {true, ge::Symbol(0.1), ge::Symbol(0.4)};
   }
   [[nodiscard]] TilingScheduleConfigPriority GetConfigPriority() const override {
     return TilingScheduleConfigPriority::kHeavyOpPriority;

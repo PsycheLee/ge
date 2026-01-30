@@ -8,9 +8,17 @@
 * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "att_utils.h"
+#include "att_const_values.h"
+#include <numeric>
 namespace att {
+bool IsOps(const ge::AscNode *node, const std::string &node_type) {
+  return node->GetType() == node_type;
+}
 bool AttUtils::IsLoadNode(ge::AscNode *node) {
   GE_ASSERT_NOTNULL(node);
+  if (IsOps(node, kData) || IsOps(node, kWorkspace)) {
+    return false;
+  }
   const auto input_size = node->inputs().size();
   std::vector<size_t> indices(input_size);
   std::iota(indices.begin(), indices.end(), 0U);
@@ -23,6 +31,9 @@ bool AttUtils::IsLoadNode(ge::AscNode *node) {
 
 bool AttUtils::IsStoreNode(ge::AscNode *node) {
   GE_ASSERT_NOTNULL(node);
+  if (IsOps(node, kData) || IsOps(node, kWorkspace)) {
+    return false;
+  }
   const auto output_size = node->outputs().size();
   std::vector<size_t> indices(output_size);
   std::iota(indices.begin(), indices.end(), 0U);
@@ -82,23 +93,36 @@ static bool IsReduceAxis(const SubAxis *dim, const Expr &repeat, const Expr &str
 
 // 收集Reduce轴的原始轴名称
 // 参考 arg_list_reorder.cpp 的 CheckAxisProperty 逻辑
-void AttUtils::CollectReduceAxisNames(const std::vector<TensorPtr> &input_tensors,
-                                      const std::vector<TensorPtr> &output_tensors,
+void AttUtils::CollectReduceAxisNames(const NodeInfo &node_info,
                                       std::set<std::string> &reduce_axis_orig_names) {
-  for (const auto &tensor : input_tensors) {
+  std::set<std::string> reduce_axis_names;
+  GELOGD("[DFX] CollectReduceAxisNames: node_name=%s, node_type=%s",
+         node_info.name.c_str(), node_info.node_type.c_str());
+
+  for (const auto &tensor : node_info.inputs) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       auto dim = tensor->dim_info[i];
       auto repeat = tensor->repeat[i];
       auto stride = tensor->stride[i];
 
-      if (IsReduceAxis(dim, repeat, stride, output_tensors)) {
+      if (IsReduceAxis(dim, repeat, stride, node_info.outputs)) {
         // 收集该轴的所有原始轴名称
         for (auto *orig_axis : dim->orig_axis) {
           reduce_axis_orig_names.insert(orig_axis->name);
         }
+        reduce_axis_names.insert(dim->name);
       }
     }
   }
+  GELOGD("[DFX] Collected reduce_axis_name:%s, reduce_axis_orig_names: %s",
+         std::accumulate(
+             reduce_axis_names.begin(), reduce_axis_names.end(), std::string(),
+             [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
+             .c_str(),
+         std::accumulate(
+             reduce_axis_orig_names.begin(), reduce_axis_orig_names.end(), std::string(),
+             [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
+             .c_str());
 }
 
 // 辅助函数：检查单个维度是否为Broadcast轴
@@ -124,22 +148,35 @@ static bool IsBroadcastAxis(const SubAxis *dim, const Expr &repeat, const Expr &
 
 // 收集Broadcast轴的原始轴名称
 // 参考 arg_list_reorder.cpp 的 CheckAxisProperty 逻辑
-void AttUtils::CollectBroadcastAxisNames(const std::vector<TensorPtr> &input_tensors,
-                                         const std::vector<TensorPtr> &output_tensors,
+void AttUtils::CollectBroadcastAxisNames(const NodeInfo &node_info,
                                          std::set<std::string> &broadcast_axis_orig_names) {
-  for (const auto &tensor : input_tensors) {
+  std::set<std::string> broadcast_axis_names;
+  GELOGD("[DFX] CollectBroadcastAxisNames: node_name=%s, node_type=%s",
+         node_info.name.c_str(), node_info.node_type.c_str());
+
+  for (const auto &tensor : node_info.inputs) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       auto dim = tensor->dim_info[i];
       auto repeat = tensor->repeat[i];
       auto stride = tensor->stride[i];
 
-      if (IsBroadcastAxis(dim, repeat, stride, output_tensors)) {
+      if (IsBroadcastAxis(dim, repeat, stride, node_info.outputs)) {
         // 收集该轴的所有原始轴名称
         for (auto *orig_axis : dim->orig_axis) {
           broadcast_axis_orig_names.insert(orig_axis->name);
         }
+        broadcast_axis_names.insert(dim->name);
       }
     }
   }
+  GELOGD("[DFX] Collected broadcast_axis_name:%s, broadcast_axis_orig_names: %s",
+         std::accumulate(
+             broadcast_axis_names.begin(), broadcast_axis_names.end(), std::string(),
+             [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
+             .c_str(),
+         std::accumulate(
+             broadcast_axis_orig_names.begin(), broadcast_axis_orig_names.end(), std::string(),
+             [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
+             .c_str());
 }
 }  // namespace att

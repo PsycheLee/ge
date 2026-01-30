@@ -66,14 +66,14 @@ private:
   void UpdateNeedUBMCTradeoff(ModelInfo &model_info);
 
   // 辅助方法：查找A轴（Vectorized轴里从右向左数第一个非R轴、非B轴）
-  const AttAxis* FindAAxis(const std::vector<AttAxisPtr> &arg_list) const;
+  std::vector<const AttAxis*> FindAAxis(const std::vector<AttAxisPtr> &arg_list) const;
 
   // 辅助方法：获取轴的原始大小
   Expr GetOriginalAxisSize(const AttAxis *axis) const;
   Expr GetOriginalAxisSize(const AttAxis *axis, const std::set<std::string> &reduce_axis_orig_names) const;
 
   // 辅助方法：计算惩罚的core_num_ratio
-  Expr CalcPenaltyCoreNumRatio(const AttAxis *split_axis, const std::vector<AttAxisPtr> &arg_list) const;
+  Expr CalcPenaltyCoreNumRatio(const AttAxis *split_axis, const std::vector<const AttAxis*> &a_axes) const;
 
   // 辅助方法：应用惩罚配置到 ModelInfo
   void ApplyPenaltyConfigToModelInfo(ModelInfo &model_info);
