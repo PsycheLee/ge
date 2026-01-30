@@ -39,6 +39,7 @@ copy_dir_files() {
       mv ${dst_dir}/common/plugin/plugin_manager.h ${dst_dir}/common/plugin/plugin_manager.h_bak
       mv ${dst_dir}/graph/aligned_ptr.h ${dst_dir}/graph/aligned_ptr.h_bak
       mv ${dst_dir}/graph/utils/file_utils.h ${dst_dir}/graph/utils/file_utils.h_bak
+      mv ${dst_dir}/common/util/mem_utils.h ${dst_dir}/common/util/mem_utils.h_bak
 
       cp -rf ${src_dir}/* ${dst_dir}
 
@@ -49,6 +50,7 @@ copy_dir_files() {
       mv ${dst_dir}/common/plugin/plugin_manager.h_bak ${dst_dir}/common/plugin/plugin_manager.h
       mv ${dst_dir}/graph/aligned_ptr.h_bak ${dst_dir}/graph/aligned_ptr.h
       mv ${dst_dir}/graph/utils/file_utils.h_bak ${dst_dir}/graph/utils/file_utils.h
+      mv ${dst_dir}/common/util/mem_utils.h_bak ${dst_dir}/common/util/mem_utils.h
     fi
   fi
 }

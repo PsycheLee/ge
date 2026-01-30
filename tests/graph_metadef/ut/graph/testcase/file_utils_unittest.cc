@@ -9,9 +9,9 @@
  */
 
 #include <string.h>
-#include "graph/utils/file_utils.h"
+#include "graph_metadef/graph/utils/file_utils.h"
 #include <gtest/gtest.h>
-#include "graph/debug/ge_util.h"
+#include "graph_metadef/graph/debug/ge_util.h"
 
 namespace ge {
 class UtestFileUtils : public testing::Test {

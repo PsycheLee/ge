@@ -13,7 +13,7 @@
 #include "fast_graph/fast_graph_impl.h"
 #include "graph/compute_graph.h"
 #include "graph/normal_graph/compute_graph_impl.h"
-#include "graph/debug/ge_util.h"
+#include "graph_metadef/graph/debug/ge_util.h"
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "mmpa/mmpa_api.h"
