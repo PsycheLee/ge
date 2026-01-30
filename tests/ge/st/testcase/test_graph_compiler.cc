@@ -72,6 +72,7 @@
 #include "graph/build/memory/checker/atomic_clean_checker.h"
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
+#include "common/platform_context.h"
 #include "common/mem_conflict_share_graph.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "graph/manager/graph_var_manager.h"
@@ -1141,6 +1142,12 @@ class RuntimeMock910B1 : public RuntimeStub {
     (void)strcpy_s(version, maxLen, "Ascend910B1");
     return RT_ERROR_NONE;
   }
+  rtError_t rtGetSocSpec(const char* label, const char* key, char* val, const uint32_t maxLen) {
+    (void)label;
+    (void)key;
+    (void)strcpy_s(val, maxLen, "2201");
+    return RT_ERROR_NONE;
+  }
 };
 
 void SetTensorSize(const GeShape &shape,
@@ -1224,6 +1231,7 @@ class GraphCompilerTest : public testing::Test {
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
     const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
     (void) ge::MemManager::Instance().Initialize(mem_type);
+    ge::PlatformContext::GetInstance().SetPlatform("2201");
     MockGenerateTask();
   }
   void TearDown() {
