@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "eager_style_graph_builder/all_ops.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "stub/gert_runtime_stub.h"

@@ -139,9 +139,9 @@ TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck) {
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}}); 
   add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x20", 1}};
   add->GetOpDesc()->MutableAllOutputName() = {{"output0", 0}};
-  op_desc->AppendIrInput("x1", ge::kIrInputRequired);
-  op_desc->AppendIrInput("x2", ge::kIrInputDynamic);
-  op_desc->AppendIrOutput("output", ge::kIrOutputDynamic);
+  op_desc->AppendIrInput("x1", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
+  op_desc->AppendIrInput("x2", ge::es::CompliantNodeBuilder::kEsIrInputDynamic);
+  op_desc->AppendIrOutput("output", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic);
   op_desc->SetOpKernelLibName(ge::kEngineNameAiCore);
 
   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
@@ -198,9 +198,9 @@ TEST_F(StreamExecutorST, OneStream_ExecuteSuccess_Memcheck_instance) {
   (void)ge::AttrUtils::SetListListInt(op_desc, "_dynamic_outputs_indexes", {{0}});
   add->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x20", 1}};
   add->GetOpDesc()->MutableAllOutputName() = {{"output0", 0}};
-  op_desc->AppendIrInput("x1", ge::kIrInputRequired);
-  op_desc->AppendIrInput("x2", ge::kIrInputDynamic);
-  op_desc->AppendIrOutput("output", ge::kIrOutputDynamic);
+  op_desc->AppendIrInput("x1", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
+  op_desc->AppendIrInput("x2", ge::es::CompliantNodeBuilder::kEsIrInputDynamic);
+  op_desc->AppendIrOutput("output", ge::es::CompliantNodeBuilder::kEsIrOutputDynamic);
   op_desc->SetOpKernelLibName(ge::kEngineNameAiCore);
 
   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {

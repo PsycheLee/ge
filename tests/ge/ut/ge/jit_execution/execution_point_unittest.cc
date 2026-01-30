@@ -14,7 +14,7 @@
 #include <dlfcn.h>
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
-#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "eager_style_graph_builder/all_ops.h"
 #include "faker/space_registry_faker.h"
 #include "graph/utils/tensor_adapter.h"
@@ -37,15 +37,15 @@ protected:
      auto ascend_install_path = EnvPath().GetAscendInstallPath();
      setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
      setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-     graph_ = EsCreateGraph("Hello");
+     graph_ = EsCreateGraphBuilder("Hello");
  }
  void TearDown() override {
-     EsDestroyGraph(graph_);
+     EsDestroyGraphBuilder(graph_);
      graph_ = nullptr;
      unsetenv("ASCEND_OPP_PATH");
      unsetenv("LD_LIBRARY_PATH");
  }
-    EsbGraph *graph_{nullptr};
+    EsCGraphBuilder *graph_{nullptr};
 
     ExecutionPoint *ep;
 };

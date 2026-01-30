@@ -246,8 +246,8 @@ class CannProfilerST : public bg::BgTest {
 
     reshape_desc->SetOpEngineName("DNN_VM_GE_LOCAL");
     reshape_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
-    reshape_desc->AppendIrInput("x", ge::kIrInputRequired);
-    reshape_desc->AppendIrInput("shape", ge::kIrInputRequired);
+    reshape_desc->AppendIrInput("x", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
+    reshape_desc->AppendIrInput("shape", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
     reshape_desc->MutableOutputDesc(0)->SetDataType(ge::DT_INT64);
     reshape_desc->MutableOutputDesc(0)->SetOriginDataType(ge::DT_INT64);
     reshape_desc->MutableOutputDesc(0)->SetOriginShape(ge::GeShape({-1, -1, 4, 4}));
@@ -260,7 +260,7 @@ class CannProfilerST : public bg::BgTest {
 
     identity_desc->SetOpEngineName("DNN_VM_RTS_FFTS_PLUS");
     identity_desc->SetOpKernelLibName("DNN_VM_RTS_FFTS_PLUS_OP_STORE");
-    identity_desc->AppendIrInput("x", ge::kIrInputRequired);
+    identity_desc->AppendIrInput("x", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
     identity_desc->MutableOutputDesc(0)->SetDataType(ge::DT_INT64);
     identity_desc->MutableOutputDesc(0)->SetOriginDataType(ge::DT_INT64);
     identity_desc->MutableOutputDesc(0)->SetOriginShape(ge::GeShape({4, 4, 4, 4}));

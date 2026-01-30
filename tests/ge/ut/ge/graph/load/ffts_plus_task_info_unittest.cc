@@ -1454,7 +1454,7 @@ TEST_F(UtestFftsPlusTaskInfo, sucess_ffts_plus_task_info_hardware_mixaicaiv_ctx_
   AttrUtils::SetBool(op_desc, "_memcheck", true);
   AttrUtils::SetInt(op_desc, "op_para_size", 128);
   AttrUtils::SetInt(op_desc, "ori_op_para_size", 24);
-  op_desc->AppendIrInput("x1", ge::kIrInputDynamic);
+  op_desc->AppendIrInput("x1", ge::es::CompliantNodeBuilder::kEsIrInputDynamic);
   op_desc->MutableAllInputName() = {{"x1", 0}};
   auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
   run_info->AddTilingData("6");

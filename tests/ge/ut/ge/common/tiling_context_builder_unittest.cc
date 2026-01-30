@@ -74,8 +74,8 @@ ge::NodePtr BuildAtomicNode(ge::ComputeGraphPtr &graph) {
 
   auto atomic_op_desc = std::make_shared<ge::OpDesc>("AtomicClean", "DynamicAtomicAddrClean");
 
-  atomic_op_desc->AppendIrInput("workspace", ge::kIrInputRequired);
-  atomic_op_desc->AppendIrInput("output", ge::kIrInputDynamic);
+  atomic_op_desc->AppendIrInput("workspace", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
+  atomic_op_desc->AppendIrInput("output", ge::es::CompliantNodeBuilder::kEsIrInputDynamic);
 
   atomic_op_desc->AddInputDesc("workspace", ge::GeTensorDesc());
   for (size_t i = 0U; i < outputs_indexes.size(); ++i) {
