@@ -1285,7 +1285,7 @@ class DavinciModel {
 
   void OpDebugUnRegister();
 
-  Status SetModelConfig() const;
+  Status SetModelConfig();
   void SetStaticModelShapeConfig();
 
   Status UpdateStaticModelArgsByFm();
