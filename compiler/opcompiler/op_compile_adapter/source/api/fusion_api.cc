@@ -89,7 +89,7 @@ bool ParseCheckOpSupportedInfo(std::string &jsonStr, CheckSupportedInfo &checkSu
     return true;
 }
 
-bool UpdateFinComTaskListFromPy(TeFusionManager *&pInstance, const bool &needRecordLog, const uint64_t &graphId,
+bool UpdateFinComTaskListFromPy(TeFusionManager *&pInstance, const uint64_t &graphId,
                                 vector<FinComTask> &tasks)
 {
     if (!pInstance->GetFinishedCompilationTask(graphId)) {
@@ -104,8 +104,7 @@ bool UpdateFinComTaskListFromPy(TeFusionManager *&pInstance, const bool &needRec
                                                    pInstance->finComTaskList.end(),
                                                    [&graphId](FinComTask t){return t.graphId == graphId;}),
                                     pInstance->finComTaskList.end());
-    bool taskFinished = (tasks.size() > 0 || needRecordLog);
-    if (taskFinished) {
+    if (tasks.size() > 0) {
         TE_DBGLOG("Reported tasks size: [%zu], graphId[%lu].", tasks.size(), graphId);
     }
 
@@ -440,16 +439,10 @@ extern "C" OpBuildResCode TeFusionV(std::vector<ge::Node *> teGraphNode, ge::OpD
 extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
 {
     const std::lock_guard<std::mutex> fusionMgrLock(TeFusionManager::mtx_);
-    vector<FinComTask> tasksBeforeReport;
-
     TeFusionManager *pInstance = TeFusionManager::GetInstance();
     if (pInstance == nullptr) {
         TE_WARNLOG("Wrong WaitAllFinished call. graphId[%lu]", graphId);
         return true;
-    }
-    bool needRecordLog = pInstance->UpdateInhibitionInfoForLog(graphId);
-    if (needRecordLog) {
-        TE_DBGLOG("GraphId[%ld] get TeFusionManager lock", graphId);
     }
 
     pInstance->PrintProgressHint();
@@ -481,7 +474,7 @@ extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
                     return false;
                 });
             }
-            tasksBeforeReport.push_back(finComTaskItem);
+            tasks.push_back(finComTaskItem);
             TE_DBGLOG("Get finished task[%lu:%lu] status[%s] from FinishedTask", finComTaskItem.graphId,
                       finComTaskItem.taskId, (finComTaskItem.status == 0) ? "success" : "unsuccess");
             if (!tmpBuildTaskPtr->superKernelUniqueKey.empty()) {
@@ -492,10 +485,9 @@ extern "C" bool WaitAllFinished(uint64_t graphId, vector<FinComTask> &tasks)
 
         pInstance->finishedTask_.erase(cashedCompilTaskItr);
     } else {
-        res = UpdateFinComTaskListFromPy(pInstance, needRecordLog, graphId, tasksBeforeReport);
+        res = UpdateFinComTaskListFromPy(pInstance, graphId, tasks);
     }
 
-    pInstance->ReportTaskAndRemoveDup(tasks, tasksBeforeReport);
     return res;
 }
 
