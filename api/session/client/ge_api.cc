@@ -52,6 +52,7 @@
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
 #include "common/memory/tensor_trans_utils.h"
+#include "exec_runtime/execution_runtime_utils.h"
 
 namespace {
 constexpr int32_t kMaxStrLen = 128;
@@ -136,11 +137,23 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
   session_id = tmp_session_id;
 
   auto inner_session = g_session_manager->GetSession(session_id);
-  ret = inner_session->CreateDFlowSessionIfNeed();
-  if (ret != SUCCESS) {
-    GELOGE(ret, "Construct session failed, error code:%u.", ret);
-    REPORT_INNER_ERR_MSG("E19999", "Construct session failed, error code:%u.", ret);
-    return;
+  if (ExecutionRuntimeUtils::IsHeterogeneous()) {
+    std::shared_ptr<DFlowSessionImpl> dflow_session_impl = MakeShared<DFlowSessionImpl>(session_id, options);
+    if (dflow_session_impl == nullptr) {
+      GELOGE(FAILED, "[Check] dflow_session_impl is null");
+      return;
+    }
+    Status ret = inner_session->SetDFlowSession(dflow_session_impl);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "Set Dflow session failed, error code:%u.", ret);
+      return;
+    }
+    ret = dflow_session_impl->Initialize(options);
+    if (ret != SUCCESS) {
+      GELOGE(ret, "Dflow session initialize failed, error code:%u.", ret);
+      return;
+    }
+    GELOGI("Session[%lu] will be implemented using dflow session", session_id);
   }
 
   GE_DISMISS_GUARD(create_failed);
@@ -276,6 +289,17 @@ Session::~Session() {
   }
   ExternalWeightManagerPool::Instance().RemoveManager(sessionId_);
   Status ret = FAILED;
+  auto inner_session = g_session_manager->GetSession(sessionId_);
+  if (inner_session != nullptr) {
+    auto dflow_session_impl = inner_session->GetDFlowSession();
+    if (dflow_session_impl != nullptr) {
+      // must call before rtDeviceReset.
+      Status ret = dflow_session_impl->Finalize();
+      if (ret != SUCCESS) {
+        GELOGE(ret, "[Finalize][DflowSession] failed, error code:%u.", ret);
+      }
+    }
+  }
   std::lock_guard<std::mutex> lock(g_ge_release_mutex);
   try {
     const uint64_t session_id = sessionId_;
