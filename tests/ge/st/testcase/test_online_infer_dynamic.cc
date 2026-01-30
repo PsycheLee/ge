@@ -39,6 +39,7 @@
 #include "register/kernel_registry.h"
 #include "graph/utils/tensor_adapter.h"
 #include "api/aclgrph/option_utils.h"
+#include "graph_metadef/depends/checker/tensor_check_utils.h"
 
 using namespace std;
 using namespace testing;
