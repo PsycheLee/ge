@@ -51,7 +51,6 @@ graphengine:
       - inc/graph_metadef/
       - api/session/
       - dflow/
-      - dflow/llm_datadist
       - runtime/stub
       - runtime/v1
       - runtime/v2
@@ -100,8 +99,7 @@ graphengine:
       - runtime/v1/graph/load/model_manager/model_manager.cc
       - runtime/v2/engine/aicpu/kernel/rts_stub.cc
       - dflow/deployer/daemon/deployer_daemon.cc
-      - dflow/deployer/common/utils/process_utils.cc
-      - compiler/pne/udf/system_utils.cc
+      - dflow/base/utils/process_utils.cc
       - executor/hybrid/hybrid_davinci_model_stub.cc
       - build.sh
       - build_third_party.sh
@@ -111,7 +109,6 @@ graphengine:
       - base/common/types.cc
       - base/common/option_register.cc
       - parser/parser/common/parser_types.cc
-      - dflow/flow_graph/data_flow_attr_define.cc
       - compiler/graph/eager_style/eager_style_generator/main.cc
       - examples
       - inc/external/acl
