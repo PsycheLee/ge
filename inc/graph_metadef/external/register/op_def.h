@@ -43,6 +43,7 @@ class OpProtoGenerator;
 class GeneratorFactory;
 class CPUCfgGenerator;
 class CfgGenerator;
+class CPUCfgGenerator;
 class OpParamTrunk;
 
 enum Option { IGNORE = 0, OPTIONAL = 1, REQUIRED = 2, DYNAMIC = 3, VIRTUAL = 4 };
@@ -111,6 +112,7 @@ enum class ScalarType : uint32_t {
 enum class HcclServerType : uint32_t {
   AICPU = 0,
   AICORE = 1,
+  CCU = 2,
   MAX
 };
 
@@ -214,6 +216,7 @@ private:
   friend class Generator;
   friend class OpProtoGenerator;
   friend class GeneratorFactory;
+  friend class CPUCfgGenerator;
   friend class CfgGenerator;
   friend class CPUCfgGenerator;
   friend class OpParamTrunk;
@@ -444,10 +447,9 @@ private:
   friend class OpParamTrunk;
   friend class OpDef;
 
-  bool GetZeroEleOutputLaunchFlag(void);
   std::map<ge::AscendString, OpAICoreConfig> &GetAICoreConfigs(void);
   void Log(const char *op_type, const char *info) const;
-
+  bool GetZeroEleOutputLaunchFlag(void);
   std::unique_ptr<OpAICoreDefImpl> impl_;
 };
 
