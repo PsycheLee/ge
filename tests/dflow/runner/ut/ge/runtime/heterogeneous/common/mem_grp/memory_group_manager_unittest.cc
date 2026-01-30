@@ -13,7 +13,7 @@
 #include <vector>
 #include <string>
 #include <map>
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/ge_local_context.h"
 

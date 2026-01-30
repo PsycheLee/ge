@@ -14,8 +14,7 @@
 #include <string>
 #include <atomic>
 #include "acl/acl.h"
-#include "runtime/rt.h"
-#include "runtime/rt_mem_queue.h"
+#include "runtime/rt_external.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/executor/ge_executor.h"
 #include "common/utils/rts_api_utils.h"

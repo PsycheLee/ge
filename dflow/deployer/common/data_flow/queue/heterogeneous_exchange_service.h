@@ -16,8 +16,7 @@
 #include <thread>
 #include <condition_variable>
 #include <atomic>
-#include "runtime/rt.h"
-#include "runtime/rt_mem_queue.h"
+#include "runtime/rt_external.h"
 #include "common/thread_pool.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "dflow/base/deploy/exchange_service.h"

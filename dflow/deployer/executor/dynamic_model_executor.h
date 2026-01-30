@@ -22,8 +22,7 @@
 #include "common/ge_common/ge_types.h"
 #include "acl/acl.h"
 // for rtMbufPtr_t
-#include "runtime/rt.h"
-#include "rt_error_codes.h"
+#include "runtime/rt_external.h"
 
 namespace ge {
 class DynamicModelExecutor {

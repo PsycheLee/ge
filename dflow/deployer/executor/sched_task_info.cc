@@ -10,7 +10,7 @@
 
 #include "executor/sched_task_info.h"
 #include "acl/acl.h"
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 #include "graph/def_types.h"
 #include "framework/common/util.h"
 #include "common/df_chk.h"

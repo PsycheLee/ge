@@ -10,8 +10,7 @@
 
 #include "executor/npu_sched_model_loader.h"
 #include "acl/acl.h"
-#include "runtime/rt.h"
-#include "rt_error_codes.h"
+#include "runtime/rt_external.h"
 #include "common/checker.h"
 #include "common/dump/dump_manager.h"
 #include "framework/common/debug/ge_log.h"

@@ -15,7 +15,7 @@
 #include <memory>
 #include <mutex>
 #include "mmpa/mmpa_api.h"
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 namespace ge {
 class RuntimeStub {
 public:
