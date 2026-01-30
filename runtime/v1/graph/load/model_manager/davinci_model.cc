@@ -3558,7 +3558,8 @@ Status DavinciModel::CpuModelDequeue() {
 /// @return: 0 for success / others for failed
 Status DavinciModel::CpuModelDequeue(const uint32_t queue_id) {
   GELOGI("Set CpuKernel model dequeue task enter.");
-  const auto dequeue_task = MakeShared<CpuTaskModelDequeue>(rt_entry_stream_);
+  const auto dequeue_task = MakeShared<CpuTaskModelDequeue>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(dequeue_task);
 
   // Get DataOp Output address and bind to queue.
@@ -3589,7 +3590,8 @@ Status DavinciModel::CpuModelBatchDequeue() {
         FAILED, "Failed to attr: %s, input_index = %zu", ATTR_NAME_INPUTS_ALIGN_OFFSET.c_str(), i);
     GELOGD("Input index = %zu, align_offset = %u", i, aligned_offsets[i]);
   }
-  const auto dequeue_task = MakeShared<CpuTaskModelBatchDequeue>(rt_entry_stream_);
+  const auto dequeue_task = MakeShared<CpuTaskModelBatchDequeue>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(dequeue_task);
 
   // Get DataOp Output address and bind to queue.
@@ -3605,7 +3607,8 @@ Status DavinciModel::CpuModelBatchDequeue() {
 
 Status DavinciModel::CpuModelGatherDequeue() {
   GELOGI("Set CpuKernel model gather dequeue task enter.");
-  const auto dequeue_task = MakeShared<CpuTaskModelGatherDequeue>(rt_entry_stream_);
+  const auto dequeue_task = MakeShared<CpuTaskModelGatherDequeue>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(dequeue_task);
   GE_CHK_STATUS_RET_NOLOG(dequeue_task->Init(input_queue_attrs_, model_queue_param_.input_align_attrs,
                                              input_mbuf_list_));
@@ -3619,7 +3622,8 @@ Status DavinciModel::CpuTaskModelZeroCopy(std::vector<uintptr_t> &mbuf_list,
                                           const std::vector<bool> &is_no_tiling_list,
                                           ZeroCpyArgs &cpy_args) {
   GELOGI("Set CpuKernel model zero_copy task enter.");
-  const auto zero_copy = MakeShared<CpuTaskZeroCopy>(rt_entry_stream_);
+  const auto zero_copy = MakeShared<CpuTaskZeroCopy>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(zero_copy);
 
   // mdc zero_copy not support l2 fusion
@@ -3723,7 +3727,7 @@ Status DavinciModel::CpuModelPrepareOutput(const size_t output_idx, const uintpt
   }
 
   const auto prepare_output = MakeShared<CpuTaskProcessOutput>(rt_entry_stream_, ProcessStage::kPrepare,
-                                                               model_queue_param_.io_with_tensor_desc);
+      GetKernelHandlesManager(KernelHandleType::kAicpu), model_queue_param_.io_with_tensor_desc);
   GE_CHECK_NOTNULL(prepare_output);
 
   uintptr_t out_mbuf = 0U;
@@ -3745,7 +3749,8 @@ Status DavinciModel::CpuModelPrepareOutput(const size_t output_idx, const uintpt
 ///
 Status DavinciModel::CpuActiveStream() {
   GELOGI("Set CpuKernel active stream task enter.");
-  const auto active_entry = MakeShared<CpuTaskActiveEntry>(rt_entry_stream_);
+  const auto active_entry = MakeShared<CpuTaskActiveEntry>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(active_entry);
 
   const Status status = active_entry->Init(rt_head_stream_);
@@ -3767,7 +3772,8 @@ Status DavinciModel::CpuMarkStep(const uint32_t group_total_count,
                                  const uint32_t group_policy,
                                  const std::string &dump_step) {
   GELOGD("Set CpuKernel mark step task enter.");
-  const auto mark_step = MakeShared<CpuTaskMarkStep>(rt_entry_stream_);
+  const auto mark_step = MakeShared<CpuTaskMarkStep>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(mark_step);
   GroupInfo group_info{};
   group_info.group_total_count = group_total_count;
@@ -3786,7 +3792,8 @@ Status DavinciModel::CpuMarkStep(const uint32_t group_total_count,
 /// @return: 0 for success / others for failed
 Status DavinciModel::CpuWaitEndGraph() {
   GELOGI("Set CpuKernel wait end graph task enter.");
-  const auto wait_endgraph = MakeShared<CpuTaskWaitEndGraph>(rt_entry_stream_);
+  const auto wait_endgraph = MakeShared<CpuTaskWaitEndGraph>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(wait_endgraph);
 
   const Status status = wait_endgraph->Init(runtime_model_id_);
@@ -3851,7 +3858,7 @@ Status DavinciModel::CpuModelPostProcess(const size_t output_idx, const uintptr_
   }
 
   const auto post_process = MakeShared<CpuTaskProcessOutput>(rt_entry_stream_, stage,
-                                                             model_queue_param_.io_with_tensor_desc);
+      GetKernelHandlesManager(KernelHandleType::kAicpu), model_queue_param_.io_with_tensor_desc);
   GE_CHECK_NOTNULL(post_process);
 
   uintptr_t out_mbuf = 0U;
@@ -3882,7 +3889,8 @@ Status DavinciModel::BindEnqueue() {
 
 Status DavinciModel::CpuModelEnqueue(const uint32_t queue_id, const uintptr_t out_mbuf) {
   GELOGI("Set CpuKernel model enqueue task enter.");
-  const auto model_enqueue = MakeShared<CpuTaskModelEnqueue>(rt_entry_stream_);
+  const auto model_enqueue = MakeShared<CpuTaskModelEnqueue>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(model_enqueue);
 
   const Status status = model_enqueue->Init(queue_id, out_mbuf);
@@ -3896,7 +3904,8 @@ Status DavinciModel::CpuModelEnqueue(const uint32_t queue_id, const uintptr_t ou
 
 Status DavinciModel::CpuModelReportStatus() {
   GELOGI("Set CpuKernel report status task enter.");
-  const auto model_report_status = MakeShared<CpuTaskModelReportStatus>(rt_entry_stream_);
+  const auto model_report_status = MakeShared<CpuTaskModelReportStatus>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(model_report_status);
 
   const Status status = model_report_status->Init(model_uuid_,
@@ -3916,7 +3925,8 @@ Status DavinciModel::CpuModelReportStatus() {
 /// @return: 0 for success / others for failed
 Status DavinciModel::CpuModelRepeat() {
   GELOGI("Set CpuKernel repeat task enter.");
-  const auto model_repeat = MakeShared<CpuTaskModelRepeat>(rt_entry_stream_);
+  const auto model_repeat = MakeShared<CpuTaskModelRepeat>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(model_repeat);
 
   const Status status = model_repeat->Init(runtime_model_id_);
@@ -3970,7 +3980,8 @@ Status DavinciModel::CpuStaticInputShapeValidate() {
              static_cast<uint64_t>(input_mbuf_list_.at(static_cast<size_t>(iter->first))), input_fusion_offset);
     }
   }
-  const auto input_shape_check = MakeShared<CpuTaskProcessInputsShapeCheck>(rt_entry_stream_);
+  const auto input_shape_check = MakeShared<CpuTaskProcessInputsShapeCheck>(rt_entry_stream_,
+      GetKernelHandlesManager(KernelHandleType::kAicpu));
   GE_CHECK_NOTNULL(input_shape_check);
   GE_CHK_STATUS_RET(input_shape_check->Init(mbuf_list, input_fusion_offset_list),
                     "CpuTaskProcessInputsShapeCheck task init failed.");
@@ -7708,7 +7719,8 @@ Status DavinciModel::AddHeadStream() {
     is_pure_head_stream_ = true;
 
     for (const auto &s : active_stream_list_) {
-      const auto active_entry = MakeShared<CpuTaskActiveEntry>(rt_head_stream_);
+      const auto active_entry = MakeShared<CpuTaskActiveEntry>(rt_head_stream_,
+          GetKernelHandlesManager(KernelHandleType::kAicpu));
       GE_CHECK_NOTNULL(active_entry);
 
       const Status status = active_entry->Init(s);
@@ -8533,7 +8545,8 @@ Status DavinciModel::CpuInputCopyProcess() {
            i, static_cast<uint64_t>(input_mbuf_list_.at(iter->first)), data_ptr, data_size, input_fusion_offset);
   }
   if (!length_list.empty()) {
-    const auto input_memcp_task = MakeShared<CpuTaskProcessInputsMemCopy>(rt_entry_stream_);
+    const auto input_memcp_task = MakeShared<CpuTaskProcessInputsMemCopy>(rt_entry_stream_,
+        GetKernelHandlesManager(KernelHandleType::kAicpu));
     GE_CHECK_NOTNULL(input_memcp_task);
     GE_CHK_STATUS_RET(input_memcp_task->Init(mbuf_list, data_addr_list, length_list, input_fusion_offset_list),
                       "CpuTaskProcessInputsMemCopy task init failed.");
