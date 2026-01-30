@@ -21,7 +21,7 @@
 
 #include "graph/build/graph_builder.h"
 #include "ge/ge_api.h"
-#include "runtime/rt.h"
+#include "runtime/rt_external.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "common/util/sanitizer_options.h"
