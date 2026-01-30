@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "graph/aligned_ptr.h"
+#include "graph_metadef/graph/aligned_ptr.h"
 #include "common/util/mem_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "graph/def_types.h"
