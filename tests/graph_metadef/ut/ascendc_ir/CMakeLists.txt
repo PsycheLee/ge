@@ -54,7 +54,7 @@ target_link_libraries(ut_ascendc_ir PRIVATE
     -lgcov
     -Wl,--no-as-needed
     platform
-    runtime_stub
+    autofuse_runtime_stub
     slog
     slog_headers
     metadef_headers
