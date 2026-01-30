@@ -85,7 +85,8 @@ Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_wr
   JsonFile json_file;
   json_file.Set("weight_size", ge_model->GetWeightSize());
   const std::string constants_json_str = json_file.Dump();
-  const auto constants_config_path = FormatOm2Path(OM2_CONSTANTS_CONFIG_PATH_FORMAT, model_index);
+  const auto constants_config_path =
+      FormatOm2Path(OM2_CONSTANTS_CONFIG_PATH_FORMAT, std::to_string(model_index).c_str());
   GE_ASSERT_TRUE(zip_writer->WriteBytes(constants_config_path, constants_json_str.data(), constants_json_str.size()));
 
   GELOGI("[OM2] Successfully saved model constants, total size = %zu bytes", ge_model->GetWeightSize());
@@ -195,7 +196,7 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
   model_meta_info.Set("outputs", output_json_array);
 
   const auto model_meta_info_str = model_meta_info.Dump();
-  const auto model_meta_entry_path = FormatOm2Path(OM2_MODEL_META_PATH_FORMAT, model_index);
+  const auto model_meta_entry_path = FormatOm2Path(OM2_MODEL_META_PATH_FORMAT, std::to_string(model_index).c_str());
   GE_ASSERT_TRUE(zip_writer->WriteBytes(model_meta_entry_path, model_meta_info_str.data(), model_meta_info_str.size()));
   GELOGI("Successfully saved model manifest");
   return SUCCESS;
@@ -221,7 +222,7 @@ Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> 
   std::vector<std::string> output_files;
   GE_ASSERT_SUCCESS(codegen.Om2CodegenAndCompile(ge_model, output_files));
   GE_ASSERT_TRUE(!output_files.empty());
-  const std::string artifacts_base_dir = FormatOm2Path(OM2_RUNTIME_DIR_FORMAT, model_index);
+  const std::string artifacts_base_dir = FormatOm2Path(OM2_RUNTIME_DIR_FORMAT, std::to_string(model_index).c_str());
   for (const auto &src_file_path : output_files) {
     const std::string entry_name = artifacts_base_dir + StringUtils::GetFileName(src_file_path);
     GE_ASSERT_TRUE(zip_writer->WriteFile(entry_name, src_file_path), "Failed to write file [%s]",
