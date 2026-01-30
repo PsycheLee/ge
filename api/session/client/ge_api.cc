@@ -143,11 +143,7 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
       GELOGE(FAILED, "[Check] dflow_session_impl is null");
       return;
     }
-    Status ret = inner_session->SetDFlowSession(dflow_session_impl);
-    if (ret != SUCCESS) {
-      GELOGE(ret, "Set Dflow session failed, error code:%u.", ret);
-      return;
-    }
+    inner_session->SetDFlowSession(dflow_session_impl);
     ret = dflow_session_impl->Initialize(options);
     if (ret != SUCCESS) {
       GELOGE(ret, "Dflow session initialize failed, error code:%u.", ret);

@@ -880,9 +880,8 @@ std::shared_ptr<DFlowSessionImpl> InnerSession::GetDFlowSession() const {
   return dflow_session_impl_;
 }
 
-Status InnerSession::SetDFlowSession(const std::shared_ptr<DFlowSessionImpl> &dflow_session_impl) {
+void InnerSession::SetDFlowSession(const std::shared_ptr<DFlowSessionImpl> &dflow_session_impl) {
   dflow_session_impl_ = dflow_session_impl;
-  return SUCCESS;
 }
 
 Status InnerSession::GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const {

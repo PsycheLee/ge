@@ -137,7 +137,7 @@ class InnerSession {
   // Get and Set dflow_session_impl_
   std::shared_ptr<DFlowSessionImpl> GetDFlowSession() const;
 
-  Status SetDFlowSession(const std::shared_ptr<DFlowSessionImpl> &dflow_session_impl);
+  void SetDFlowSession(const std::shared_ptr<DFlowSessionImpl> &dflow_session_impl);
 
   Status GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const;
 
