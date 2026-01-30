@@ -137,6 +137,17 @@ bool Om2Utils::IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_END_GRAPH;
 }
 
+bool Om2Utils::IsAllKernel(const ModelTaskType task_type) {
+  return (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
+         (task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL);
+}
+
+bool Om2Utils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
+  static std::set<ge::ccKernelType> aicore_kernel_type{ge::ccKernelType::TE, ge::ccKernelType::MIX_AICORE,
+                                                       ge::ccKernelType::MIX_VECTOR_CORE};
+  return aicore_kernel_type.count(kernel_type) > 0UL;
+}
+
 Status Om2Utils::CompileGeneratedCppToSo(const std::vector<std::string> &cpp_file_paths,
                                          const std::string &so_output_path,
                                          bool is_release) {

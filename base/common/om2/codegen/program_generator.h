@@ -15,9 +15,6 @@
 namespace ge {
 #define EMIT_CODE(ss, code) (ss << code << '\n')
 
-#define RAW_CODE_STMT(cpp_code) \
-  RawCodeStmt::Create(context.ast_ctx, {{RawCodeStmt::LANG_CPP, (cpp_code)}})
-
 Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program);
 
 Status GenerateResourcesSource(Om2CodegenContext &context, Program &program);

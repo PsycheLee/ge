@@ -31,11 +31,9 @@ struct LaunchKernelParam {
 };
 class KernelTaskCodeGenerator : public TaskCodeGenerator {
  public:
-  Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, const OpDescPtr &op_desc,
-                            const domi::TaskDef &task_def,
-                            std::unordered_map<std::string, uint32_t> &func_handle_indices) override;
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
-  Status GenDistributionImplCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes) override;
+  Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
+  int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
  private:
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,

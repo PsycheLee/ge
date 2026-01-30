@@ -41,6 +41,7 @@ Status Om2CodePrinter::WriteFiles(const std::string &target_path) {
       std::ofstream om2_file(file_path);
       GE_ASSERT_TRUE(om2_file.good(), "Failed to open file: %s", file_path.c_str());
       om2_file << file_content << std::endl;
+      GELOGI("[OM2] File %s is successfully written.", file_path.c_str());
     }
   }
   return SUCCESS;

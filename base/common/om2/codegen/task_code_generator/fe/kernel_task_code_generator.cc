@@ -21,16 +21,6 @@
 namespace ge {
 namespace {
 constexpr uint32_t k2BitsMask = 0x00000003U;
-bool IsAllKernel(const ModelTaskType task_type) {
-  return (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
-         (task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL);
-}
-
-bool IsAICoreKernel(const ge::ccKernelType kernel_type) {
-  static std::set<ge::ccKernelType> aicore_kernel_type{ge::ccKernelType::TE, ge::ccKernelType::MIX_AICORE,
-                                                       ge::ccKernelType::MIX_VECTOR_CORE};
-  return aicore_kernel_type.count(kernel_type) > 0UL;
-}
 
 inline std::string GetConfigString(const LaunchKernelConfig &cfg) {
   std::ostringstream oss;
@@ -41,25 +31,6 @@ inline std::string GetConfigString(const LaunchKernelConfig &cfg) {
   return oss.str();
 }
 }  // namespace
-Status KernelTaskCodeGenerator::GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes,
-                                                   const OpDescPtr &op_desc, const domi::TaskDef &task_def,
-                                                   std::unordered_map<std::string, uint32_t> &func_handle_indices) {
-  const auto &kernel_name = task_def.kernel().kernel_name();
-  if (func_handle_indices.find(kernel_name) != func_handle_indices.end()) {
-    return SUCCESS;
-  }
-  std::string magic;
-  GE_CHK_STATUS_RET(Om2Utils::GetMagic(op_desc, magic), "Magic value is invalid.");
-  auto kernel_file_name = Om2Utils::GetKernelNameWithExtension(kernel_name);
-  uint32_t func_handle_index = func_handle_indices.size();
-  std::stringstream code_stream;
-  code_stream << "  OM2_CHK_STATUS(RegisterAicoreKernel(bin_handles_[" << func_handle_index << "], func_handles_["
-              << func_handle_index << "], {" << magic << ", \"" << kernel_name << "\", \"" << kernel_file_name
-              << "\"}, bin_info_map_));";
-  func_handle_indices[kernel_name] = func_handle_index;
-  nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
-  return SUCCESS;
-}
 
 Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
   std::stringstream code_stream;
@@ -130,11 +101,11 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
               << "], " << param.block_dim << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name
               << ".cfg)));\n";
 
-  context.nodes.push_back(RawCodeStmt::Create(context.ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
+  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   return SUCCESS;
 }
 
-Status KernelTaskCodeGenerator::GenDistributionImplCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes) {
+Status KernelTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
   std::stringstream code_stream;
   code_stream << R"(struct LaunchKernelCfgHolder {
   aclrtLaunchKernelCfg cfg{};
@@ -194,8 +165,21 @@ aclError KernelTaskDistribute(std::array<GeTensorHandle, N_IN + N_OUT>&& io_tens
   return ACL_SUCCESS;
 }
 )";
-  nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
+  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   return SUCCESS;
+}
+
+int64_t KernelTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
+  const auto task_type = static_cast<ModelTaskType>(task_def.type());
+  domi::KernelContext context;
+  if (!Om2Utils::IsAllKernel(task_type)) {
+    const domi::KernelDef &kernel_def = task_def.kernel();
+    context = kernel_def.context();
+  } else {
+    const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
+    context = kernel_def.context();
+  }
+  return static_cast<int64_t>(context.op_index());
 }
 
 void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
@@ -213,7 +197,7 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
     cfg.time_out = op_exec_never_timeout;
     GELOGI("op %s type %s set nevet timeout", op_desc->GetName().c_str(), op_desc->GetTypePtr());
   }
-  if (IsAllKernel(task_type)) {
+  if (Om2Utils::IsAllKernel(task_type)) {
     const auto &kernel_def = task_def.kernel_with_handle();
     cfg.block_dim_offset = kernel_def.block_dim_offset();
     cfg.is_block_taks_prefetch = kernel_def.is_block_task_prefetch();
@@ -226,7 +210,7 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
     cfg.is_block_taks_prefetch = kernel_def.is_block_task_prefetch();
     launch_param.block_dim = kernel_def.block_dim() == 0U ? 1U : kernel_def.block_dim();
     auto kernel_type = static_cast<ccKernelType>(kernel_def.context().kernel_type());
-    if (IsAICoreKernel(kernel_type)) {  // 其他场景下，可能会从RunInfo中获取，待后续补齐
+    if (Om2Utils::IsAICoreKernel(kernel_type)) {  // 其他场景下，可能会从RunInfo中获取，待后续补齐
       cfg.schedule_mode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
     }
   }

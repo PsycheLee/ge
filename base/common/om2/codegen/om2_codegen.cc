@@ -47,6 +47,7 @@ Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
     task_code_generator = TaskCodeGeneratorFactory::Instance().Create(task_type);
     GE_ASSERT_NOTNULL(task_code_generator, "Failed to create task code generator from type %d, task index %zu",
                       task_def->type(), i);
+    GELOGD("[OM2] TaskCodeGenerator for type %d is successfully created.", task_type);
   }
   return SUCCESS;
 }
@@ -80,9 +81,18 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
 }  // namespace
 
 Om2Codegen::~Om2Codegen() {
-//  if (is_code_compiled_ && mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
-//    Om2Utils::RmOm2WorkspaceDir(ws_dir_);
-//  }
+  if (!is_code_compiled_ || mmAccess2(ws_dir_.c_str(), M_F_OK) != EN_OK) {
+    return;
+  }
+
+  // 临时环境变量，调试用，正式方案清除
+  const char *keep_ws = std::getenv("OM2_KEEP_WORKSPACE");
+  if (keep_ws != nullptr && std::strcmp(keep_ws, "1") == 0) {
+    GELOGI("[OM2] Keep workspace directory (OM2_KEEP_WORKSPACE=1): %s", ws_dir_.c_str());
+    return;
+  }
+
+  Om2Utils::RmOm2WorkspaceDir(ws_dir_);
 }
 
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) {
@@ -117,7 +127,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   const std::string so_file_path = context.runtime_ws_dir + "lib" + ge_model->GetName() + "_om2.so";
   GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_paths, so_file_path));
   is_code_compiled_ = true;
-  GELOGI("[OM2] Model %s has finished generating source code files and compiling to shared library.",
+  GELOGI("[OM2] Model %s has finished generating source code files and compiling to the shared library.",
          ge_model->GetName().c_str());
   GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK);
   output_file_paths.insert(output_file_paths.end(), all_file_paths.begin(), all_file_paths.end());

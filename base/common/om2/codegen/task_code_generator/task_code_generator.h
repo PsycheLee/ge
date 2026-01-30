@@ -30,30 +30,22 @@ struct TaskDistributionContext {
   std::unordered_map<std::string, uint32_t> &func_handle_indices;
 };
 
+struct TaskDistributionImplContext {
+  AstContext &ast_ctx;
+  std::vector<AstNode *> &nodes;
+};
+
 class TaskCodeGenerator {
  public:
   TaskCodeGenerator() = default;
 
-  virtual Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, const OpDescPtr &op_desc,
-                                    const domi::TaskDef &task_def,
-                                    std::unordered_map<std::string, uint32_t> &func_handle_indices) {
-    (void)ast_ctx;
-    (void)nodes;
-    (void)op_desc;
+  virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
+
+  virtual Status GenDistributionImplCode(TaskDistributionImplContext &context) = 0;
+
+  virtual int64_t ParseOpIndex(const domi::TaskDef &task_def) {
     (void)task_def;
-    (void)func_handle_indices;
-    return SUCCESS;
-  }
-
-  virtual Status GenTaskDistributionCode(TaskDistributionContext &context) {
-    (void)context;
-    return SUCCESS;
-  }
-
-  virtual Status GenDistributionImplCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes) {
-    (void)ast_ctx;
-    (void)nodes;
-    return SUCCESS;
+    return -1L;
   }
 };
 }  // namespace ge

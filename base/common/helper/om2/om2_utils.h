@@ -15,6 +15,7 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/op_desc.h"
+#include "framework/common/taskdown_common.h"
 
 namespace ge {
 class Om2Utils {
@@ -27,6 +28,8 @@ class Om2Utils {
   static std::string GetOpName(const OpDescPtr &op_desc);
   static Status GetMagic(const OpDescPtr &op_desc, std::string &magic);
   static bool IsSupportedTask(ModelTaskType model_task_type);
+  static bool IsAllKernel(const ModelTaskType task_type);
+  static bool IsAICoreKernel(const ge::ccKernelType kernel_type);
   static Status CompileGeneratedCppToSo(const std::vector<std::string> &cpp_file_paths, const std::string &so_output_path,
                           bool is_release = true);
 };

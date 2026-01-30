@@ -334,7 +334,7 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
   const auto file_size = fin.tellg();
   fin.seekg(0, std::ios::beg);
 
-  zip_fileinfo file_info;
+  zip_fileinfo file_info{};
   int ret = zipOpenNewFileInZip64(zip_handle_, arc_name_with_prefix.c_str(), &file_info, nullptr, 0, nullptr, 0,
                                   nullptr, Z_DEFLATED, Z_DEFAULT_COMPRESSION, 1);
   GE_ASSERT_TRUE(ret == ZIP_OK, "Failed to open zip entry [%s], ret = %d", arc_name_with_prefix.c_str(), ret);

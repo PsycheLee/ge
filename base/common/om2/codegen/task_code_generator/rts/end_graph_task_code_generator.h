@@ -14,7 +14,7 @@
 namespace ge {
 class EndGraphTaskCodeGenerator : public TaskCodeGenerator {
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
-  Status GenDistributionImplCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes) override;
+  Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_RTS_END_GRAPH_TASK_CODE_GENERATOR_H_

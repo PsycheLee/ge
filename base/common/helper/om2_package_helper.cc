@@ -111,6 +111,7 @@ Status Om2PackageHelper::SaveTbeKernels(std::shared_ptr<ZipArchiveWriter> &zip_w
       GELOGD("[OM2] Save kernel for node [%s], kernel name is [%s]", node_name.c_str(), kernel_name.c_str());
       const auto entry_path = kernel_bin_dir + Om2Utils::GetKernelNameWithExtension(kernel_name);
       GE_ASSERT_TRUE(zip_writer->WriteBytes(entry_path, kernel_bin->GetBinData(), kernel_bin->GetBinDataSize()));
+      added_kernels.emplace(kernel_name);
     }
   }
   GELOGI("[OM2] Successfully saved all TBE kernels");

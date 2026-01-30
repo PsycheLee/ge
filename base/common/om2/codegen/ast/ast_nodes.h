@@ -19,6 +19,8 @@
 #include "ge_common/ge_api_types.h"
 
 namespace ge {
+#define RAW_CODE_STMT(cpp_code) \
+  RawCodeStmt::Create(context.ast_ctx, {{RawCodeStmt::LANG_CPP, (cpp_code)}})
 
 class CodeEmitter;
 
