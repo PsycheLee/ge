@@ -37,7 +37,6 @@
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime_utils.h"
-#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
@@ -237,16 +236,6 @@ Status InnerSession::Initialize() {
   return SUCCESS;
 }
 
-Status InnerSession::CreateDFlowSessionIfNeed() {
-  if (ExecutionRuntimeUtils::IsHeterogeneous()) {
-    dflow_session_impl_ = MakeShared<DFlowSessionImpl>(session_id_, options_);
-    GE_CHECK_NOTNULL(dflow_session_impl_, ", make DFlowSessionImpl failed");
-    GE_ASSERT_SUCCESS(dflow_session_impl_->Initialize(options_));
-    GELOGI("Session[%lu] will be implemented using dflow session", session_id_);
-  }
-  return SUCCESS;
-}
-
 Status InnerSession::Finalize() {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   if (!is_initialized_) {
@@ -255,10 +244,6 @@ Status InnerSession::Finalize() {
   }
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
-  if (dflow_session_impl_ != nullptr) {
-    // must call before rtDeviceReset.
-    GE_CHK_STATUS_RET(dflow_session_impl_->Finalize(), "[Finalize][DflowSession] failed.");
-  }
   if (user_hybrid_graph_manager_ != nullptr) {
     user_hybrid_graph_manager_->Finalize();
   }
@@ -285,18 +270,7 @@ Status InnerSession::Finalize() {
   return ret;
 }
 
-Status InnerSession::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
-  static std::mutex mu;
-  std::lock_guard<std::mutex> lk(mu);
-  const auto is_heterogeneous = ExecutionRuntimeUtils::IsHeterogeneous();
-  if (is_heterogeneous && (ExecutionRuntime::GetInstance() == nullptr)) {
-    GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
-  }
-  return SUCCESS;
-}
-
 Status InnerSession::InnerInitialize() {
-  GE_CHK_STATUS_RET(InitializeExecutionRuntime(options_), "Failed to init execution runtime");
   Status ret = model_executor_.Initialize(options_, session_id_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GraphExecutor] failed, InnerSession:%lu.", session_id_);
@@ -905,6 +879,11 @@ Status InnerSession::SetCompiledFlag(uint32_t graph_id, bool flag) {
 
 std::shared_ptr<DFlowSessionImpl> InnerSession::GetDFlowSession() const {
   return dflow_session_impl_;
+}
+
+Status InnerSession::SetDFlowSession(const std::shared_ptr<DFlowSessionImpl> &dflow_session) {
+  dflow_session_impl_ = dflow_session;
+  return SUCCESS;
 }
 
 Status InnerSession::GetRunGraphMode(uint32_t graph_id, RunGraphMode &mode) const {
