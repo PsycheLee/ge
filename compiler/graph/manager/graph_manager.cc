@@ -4897,13 +4897,71 @@ Status GraphManager::UpdateInputWithHintShape(const std::vector<GeShape> &hint_s
   for (size_t i = 0; i < inputs.size(); ++i) {
       auto tensor_desc = inputs[i].GetTensorDesc();
       GE_ASSERT_TRUE(i < hint_shape.size(), "Option ge.inputHintShape is invalid, hint shape num: %zu is" 
-                     "less than inputs num: %zu", hint_shape.size(), inputs.size());
+                     " less than inputs num: %zu", hint_shape.size(), inputs.size());
       GELOGD("Before update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
       tensor_desc.SetShape(hint_shape[i]);
       tensor_desc.SetOriginShape(hint_shape[i]);
       inputs[i].SetTensorDesc(tensor_desc);
       GELOGD("After update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
   }
+  return SUCCESS;
+}
+
+void GraphManager::UpdateGraphOption(const uint32_t graph_id,
+                                     const std::map<std::string, std::string> &ext_options) {
+  auto options = GetGraphOptions(graph_id);
+  if (options == nullptr) {
+    GELOGW("graph level options is null, id:%u.", graph_id);
+    GetThreadLocalContext().SetGraphOption(ext_options);
+  } else {
+    std::map<std::string, std::string> new_options(*options);
+    new_options.insert(ext_options.begin(), ext_options.end());
+    GetThreadLocalContext().SetGraphOption(new_options);
+  }
+}
+
+// 待废弃，使用带有inputs入参的接口
+Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
+
+  if (graph_node->GetBuildFlag()) {
+    GELOGW("[Check][BuildFlag] Graph is already compiled, graph_id:%u.", graph_id);
+    return SUCCESS;
+  }
+
+  GE_ASSERT_NOTNULL(graph_node->GetGraph());
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_ASSERT_NOTNULL(compute_graph);
+
+  // check graph is invalid
+  GE_ASSERT_TRUE(!IsContainVariable(compute_graph), "Check failed, CompileGraph not support graph with variable.");
+
+  UpdateLocalOmgContext(graph_id);
+
+  std::vector<GeShape> hint_shape;
+  GE_ASSERT_SUCCESS(ParseHintInputShape(hint_shape));
+  std::vector<GeTensor> inputs;
+  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, hint_shape, inputs),
+                    "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
+  // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
+  GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");
+
+  GeRootModelPtr ge_root_model = nullptr;
+  const auto ret = PreRun(graph_node, inputs, ge_root_model, session_id);
+
+  GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
+
+  graph_node->SetBuildFlag(true);
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
+
+  std::string refreshable = "0";  // default is not refreshable
+  (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
+  graph_node->SetFeatureBaseRefreshable(refreshable.compare("1") == 0);
+  GELOGI("compile graph success, graph_id:%u, session_id:%lu, is feature refreshable:%d.", graph_node->GetGraphId(),
+         session_id, graph_node->IsFeatureBaseRefreshable());
   return SUCCESS;
 }
 
