@@ -941,7 +941,7 @@ void DavinciModel::OpDebugUnRegister() {
   return;
 }
 
-Status DavinciModel::SetModelConfig() const {
+Status DavinciModel::SetModelConfig() {
   if (need_model_config_) {
     AiCpuResources::AiCpuModelConfig config = {};
     config.model_id = model_id_;

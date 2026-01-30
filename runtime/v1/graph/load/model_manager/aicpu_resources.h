@@ -17,6 +17,7 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "graph/node.h"
 #include "framework/common/debug/log.h"
+#include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
 
 namespace ge {
 class AiCpuResources {
@@ -67,43 +68,45 @@ class AiCpuResources {
     int8_t rsv[40];
   };
 
-  Status SetModelConfig(const AiCpuModelConfig &config) const;
+  Status SetModelConfig(const AiCpuModelConfig &config);
   Status SetStaticModelShapeConfig(const AiCpuModelShapeConfig &config,
                                    const std::vector<InputOutputDescInfo> &input_desc_list);
   bool GetStaticModelShapeConfigRet() const;
 
  private:
-  static Status CreateQueue(const std::string &name, const uint32_t depth, uint32_t &queue_id);
-  static Status DestroyQueue(const uint32_t queue_id);
+  Status CreateQueue(const std::string &name, const uint32_t depth, uint32_t &queue_id);
+  Status DestroyQueue(const uint32_t queue_id);
 
-  static Status BuildCreateQueueTask(const uintptr_t queue_id_dev,
+  Status BuildCreateQueueTask(const uintptr_t queue_id_dev,
                                      const std::string &name,
                                      const uint32_t depth,
                                      std::vector<uint8_t> &task_args);
-  static Status BuildDestroyQueueTask(const uint32_t queue_id, std::vector<uint8_t> &task_args);
+  Status BuildDestroyQueueTask(const uint32_t queue_id, std::vector<uint8_t> &task_args);
 
-  static Status CreateChannel(const int32_t rt_stream_id);
-  static Status DestroyChannel(const int32_t rt_stream_id);
-  static Status BuildCreateChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
-  static Status BuildDestroyChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
+  Status CreateChannel(const int32_t rt_stream_id);
+  Status DestroyChannel(const int32_t rt_stream_id);
+  Status BuildCreateChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
+  Status BuildDestroyChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
 
-  static Status CreateVdecChannel(const int32_t rt_stream_id);
-  static Status BuildCreateVdecChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
-  static Status DestroyVdecChannel(const int32_t rt_stream_id);
-  static Status BuildDestroyVdecChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
+  Status CreateVdecChannel(const int32_t rt_stream_id);
+  Status BuildCreateVdecChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
+  Status DestroyVdecChannel(const int32_t rt_stream_id);
+  Status BuildDestroyVdecChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args);
 
-  static Status BuildModelConfigTask(const AiCpuModelConfig &config, std::vector<uint8_t> &task_args);
-  static Status BuildModelShapeConfigTask(const AiCpuModelShapeConfig &config, std::vector<uint8_t> &task_args);
+  Status BuildModelConfigTask(const AiCpuModelConfig &config, std::vector<uint8_t> &task_args);
+  Status BuildModelShapeConfigTask(const AiCpuModelShapeConfig &config, std::vector<uint8_t> &task_args);
 
-  static Status ExecuteKernel(const char_t *const so_name,
-                              const std::string &kernel_name,
-                              const std::vector<uint8_t> &task_args);
-  static Status ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &task_args);
+  Status ExecuteKernel(const char_t *const so_name,
+                       const std::string &kernel_name,
+                       const std::vector<uint8_t> &task_args);
+  Status ExecuteKernel(const std::string &kernel_name, const std::vector<uint8_t> &task_args);
+
   std::mutex mu_;
   std::map<std::string, uint32_t> aicpu_queues_;
   std::set<int32_t> aicpu_channels_;
   std::set<int32_t> aicpu_vdec_channels_;
   bool static_model_shape_config_result_ = false;
+  AicpuKernelHandlesManager aicpu_handle_manager_;
 };
 }  // namespace ge
 #endif  // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_AICPU_RESOURCES_H_
