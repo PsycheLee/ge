@@ -32,7 +32,6 @@ private:
   friend class GeneratorFactory;
   friend class CPUCfgGenerator;
   friend class CfgGenerator;
-  friend class CPUCfgGenerator;
   friend class optiling::DeviceOpImplRegister;
 
   static OpDef OpDefCreate(const char *name);

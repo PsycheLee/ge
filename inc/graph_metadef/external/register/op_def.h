@@ -43,7 +43,6 @@ class OpProtoGenerator;
 class GeneratorFactory;
 class CPUCfgGenerator;
 class CfgGenerator;
-class CPUCfgGenerator;
 class OpParamTrunk;
 
 enum Option { IGNORE = 0, OPTIONAL = 1, REQUIRED = 2, DYNAMIC = 3, VIRTUAL = 4 };
@@ -216,7 +215,6 @@ private:
   friend class Generator;
   friend class OpProtoGenerator;
   friend class GeneratorFactory;
-  friend class CPUCfgGenerator;
   friend class CfgGenerator;
   friend class CPUCfgGenerator;
   friend class OpParamTrunk;
