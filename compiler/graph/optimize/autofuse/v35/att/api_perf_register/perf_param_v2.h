@@ -43,11 +43,7 @@ class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
     return true;
   }
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
-    TradeOffConfig config;
-    config.is_enable = true;
-    config.ub_ratio = ge::Symbol(0.1);
-    config.core_num_ratio = ge::Symbol(1.0);
-    return config;
+    return {true, ge::Symbol(0.1), ge::Symbol(1.0)};
   }
   [[nodiscard]] double GetUbThresholdPerfValEffect() const override {
     constexpr double kDefaultUbThresholdPerfValEffect = 0.05;

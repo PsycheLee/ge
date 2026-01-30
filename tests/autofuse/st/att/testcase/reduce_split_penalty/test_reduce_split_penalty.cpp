@@ -36,63 +36,13 @@ class STestReduceSplitPenalty : public ::testing::Test {
   }
 };
 
-namespace ge {
-namespace ascir {
-namespace cg {
-Status BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(ge::AscGraph &graph) {
-  auto S0 = ge::Symbol("S0");
-  auto s0 = graph.CreateAxis("s0", S0);
-  auto S1 = ge::Symbol("S1");
-  auto s1 = graph.CreateAxis("s1", S1);
-  auto [s0T, s0t] = graph.TileSplit(s0.id);
-  auto [s1T, s1t] = graph.TileSplit(s1.id);
-  auto s1Ts0T = *graph.MergeAxis({s1T->id, s0T->id});
-  auto [s1Ts0TB, s1Ts0Tb] = graph.BlockSplit(s1Ts0T.id);
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {s0, s1});
-  LOOP(*s1Ts0TB) {
-    LOOP(*s1Ts0Tb) {
-      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      auto mean = Mean("mean1", load1).TQue(Position::kPositionVecOut, 1, 1);
-      auto store1 = Store("store1", mean);
-      GE_ASSERT_SUCCESS(
-          GraphConstructUtils::UpdateOutputTensorAxes({*s1Ts0TB, *s1Ts0Tb, *s1t, *s0t}, {load1, store1}, 1));
-      *load1.axis = {s1Ts0Tb->id, s1t->id, s0t->id};
-      *load1.repeats = {s1Ts0Tb->size, s1t->size, s0t->size};
-      *load1.strides = {s0t->size * s1t->size, s1t->size, CreateExpr(1)};
-      *load1.vectorized_axis = {s1t->id, s0t->id};
-
-      *mean.axis = {s1Ts0Tb->id, s1t->id, s0t->id};
-      *mean.repeats = {s1Ts0Tb->size, s1t->size, CreateExpr(1)};
-      *mean.strides = {s0t->size * s1t->size, s0t->size, CreateExpr(0)};
-      *mean.vectorized_axis = {s1t->id, s0t->id};
-
-      *store1.axis = {s1Ts0Tb->id, s1t->id, s0t->id};
-      *store1.repeats = {s1Ts0Tb->size, s1t->size, CreateExpr(1)};
-      *store1.strides = {s0t->size * s1t->size, s0t->size, CreateExpr(0)};
-      *store1.vectorized_axis = {s1t->id, s0t->id};
-      auto output1 = Output("output1", store1);
-    }
-  }
-  for (auto node : graph.GetAllNodes()) {
-    if (node->outputs().empty()) {
-      continue;
-    }
-    auto last_dim_name = GetVecString(node->outputs()[0]->attr.repeats);
-    GELOGD("Found Tile split axis %s in load/store node", last_dim_name.c_str());
-  }
-  return ge::SUCCESS;
-}
-}
-}
-}
-
 namespace {
 
 ge::Status ConstructSingleCaseForReduceSplitPenalty(std::vector<ascir::ScheduledResult> &schedule_results) {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduledResult scheduled_result1;
   ge::AscGraph graph_0("ReduceSplitPenaltyCase");
-  GE_ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
+  GE_ASSERT_EQ(att::GraphConstructUtils::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(graph_0);
   att::GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
@@ -169,7 +119,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
   std::vector<ascir::ScheduledResult> schedule_results;
 
   ge::AscGraph graph_0("ReduceSplitPenaltyCase");
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
+  ASSERT_EQ(att::GraphConstructUtils::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
 
   ascir::ScheduleGroup schedule_group1;

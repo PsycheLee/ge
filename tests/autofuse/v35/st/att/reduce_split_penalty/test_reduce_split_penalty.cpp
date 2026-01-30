@@ -21,78 +21,32 @@
 #include "stub_utils.h"
 #include "tiling_code_generator.h"
 #include "result_checker_utils.h"
+#include "common/platform_context.h"
+#include "../../../../st/att/testcase/gen_model_info/runtime_stub.h"
 
 using namespace att;
-
-class STestReduceSplitPenalty : public ::testing::Test {
+class STestReduceSplitPenaltyV2 : public ::testing::Test {
  public:
-  static void SetUpTestCase() { std::cout << "Test begin." << std::endl; }
-  static void TearDownTestCase() { std::cout << "Test end." << std::endl; }
+  static ge::RuntimeStubV2 stub_v_2;
   void SetUp() override {
     att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
+    ge::RuntimeStub::Install(&stub_v_2);
+    ge::PlatformContext::GetInstance().Reset();
     // V2形态：通过TilingScheduleConfigTableV2自动返回true，无需手动设置
   }
   void TearDown() override {
+    ge::RuntimeStub::UnInstall(&stub_v_2);
+    ge::PlatformContext::GetInstance().Reset();
   }
 };
-
-namespace ge {
-namespace ascir {
-namespace cg {
-Status BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(ge::AscGraph &graph) {
-  auto S0 = ge::Symbol("S0");
-  auto s0 = graph.CreateAxis("s0", S0);
-  auto S1 = ge::Symbol("S1");
-  auto s1 = graph.CreateAxis("s1", S1);
-  auto [s0T, s0t] = graph.TileSplit(s0.id);
-  auto [s1T, s1t] = graph.TileSplit(s1.id);
-  auto s1Ts0T = *graph.MergeAxis({s1T->id, s0T->id});
-  auto [s1Ts0TB, s1Ts0Tb] = graph.BlockSplit(s1Ts0T.id);
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {s0, s1});
-  LOOP(*s1Ts0TB) {
-    LOOP(*s1Ts0Tb) {
-      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      auto mean = Mean("mean1", load1).TQue(Position::kPositionVecOut, 1, 1);
-      auto store1 = Store("store1", mean);
-      GE_ASSERT_SUCCESS(
-          GraphConstructUtils::UpdateOutputTensorAxes({*s1Ts0TB, *s1Ts0Tb, *s1t, *s0t}, {load1, store1}, 1));
-      *load1.axis = {s1Ts0Tb->id, s1t->id, s0t->id};
-      *load1.repeats = {s1Ts0Tb->size, s1t->size, s0t->size};
-      *load1.strides = {s0t->size * s1t->size, s1t->size, CreateExpr(1)};
-      *load1.vectorized_axis = {s1t->id, s0t->id};
-
-      *mean.axis = {s1Ts0Tb->id, s1t->id, s0t->id};
-      *mean.repeats = {s1Ts0Tb->size, s1t->size, CreateExpr(1)};
-      *mean.strides = {s0t->size * s1t->size, s0t->size, CreateExpr(0)};
-      *mean.vectorized_axis = {s1t->id, s0t->id};
-
-      *store1.axis = {s1Ts0Tb->id, s1t->id, s0t->id};
-      *store1.repeats = {s1Ts0Tb->size, s1t->size, CreateExpr(1)};
-      *store1.strides = {s0t->size * s1t->size, s0t->size, CreateExpr(0)};
-      *store1.vectorized_axis = {s1t->id, s0t->id};
-      auto output1 = Output("output1", store1);
-    }
-  }
-  for (auto node : graph.GetAllNodes()) {
-    if (node->outputs().empty()) {
-      continue;
-    }
-    auto last_dim_name = GetVecString(node->outputs()[0]->attr.repeats);
-    GELOGD("Found Tile split axis %s in load/store node", last_dim_name.c_str());
-  }
-  return ge::SUCCESS;
-}
-}
-}
-}
+ge::RuntimeStubV2 STestReduceSplitPenaltyV2::stub_v_2;
 
 namespace {
-
 ge::Status ConstructSingleCaseForReduceSplitPenalty(std::vector<ascir::ScheduledResult> &schedule_results) {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduledResult scheduled_result1;
   ge::AscGraph graph_0("ReduceSplitPenaltyCase");
-  GE_ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
+  GE_ASSERT_EQ(att::GraphConstructUtils::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(graph_0);
   att::GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
@@ -160,7 +114,7 @@ ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_results) 
 }
 
 // Test Reduce split penalty scenario with Reduce on s2t axis, multi-core on merged axis
-TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
+TEST_F(STestReduceSplitPenaltyV2, reduce_split_penalty_basic) {
   // Build graph with Reduce on s2t axis, multi-core on merged s1Ts2T axis
   // This creates a scenario where:
   // - s2t is the Reduce axis (reduced by Mean operation)
@@ -169,7 +123,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
   std::vector<ascir::ScheduledResult> schedule_results;
 
   ge::AscGraph graph_0("ReduceSplitPenaltyCase");
-  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
+  ASSERT_EQ(att::GraphConstructUtils::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
 
   ascir::ScheduleGroup schedule_group1;
@@ -250,7 +204,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
 
 }
 
-TEST_F(STestReduceSplitPenalty, reduce_split_penalty_run)
+TEST_F(STestReduceSplitPenaltyV2, reduce_split_penalty_run)
 {
   std::vector<ascir::ScheduledResult> schedule_results;
   ASSERT_EQ(ConstructSingleCaseForReduceSplitPenalty(schedule_results), ge::SUCCESS);
@@ -261,10 +215,19 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_run)
 #include <iostream>
 using namespace optiling;
 
-void PrintResult(ReduceSplitPenaltyCaseTilingData& tilingData) {
+void Test1(ReduceSplitPenaltyCaseTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
+  auto block_dim = tilingData.get_block_dim();
+  std::cout << "get_block_dim"<< " = " << block_dim << std::endl;
+  MY_ASSERT_EQ(block_dim, 64);
+  std::cout << "====================================================" << std::endl;
+}
+
+void Test2(ReduceSplitPenaltyCaseTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  auto block_dim = tilingData.get_block_dim();
+  std::cout << "get_block_dim"<< " = " << block_dim << std::endl;
+  MY_ASSERT_EQ(block_dim < 4, true);
   std::cout << "====================================================" << std::endl;
 }
 
@@ -272,10 +235,21 @@ int main() {
   ReduceSplitPenaltyCaseTilingData tilingData;
   tilingData.set_block_dim(64);
   tilingData.set_ub_size(245760);
+  // 新增：测试S0=1024,S1=1024时的block_dim
   tilingData.set_S0(1024);
   tilingData.set_S1(1024);
   if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
+    Test1(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+
+  // 新增：测试S0=1024,S1=32时的block_dim
+  tilingData.set_S0(1024);
+  tilingData.set_S1(32);
+  if (GetTiling(tilingData)) {
+    Test2(tilingData);
   } else {
     std::cout << "addlayernorm tiling func execute failed." << std::endl;
     return -1;

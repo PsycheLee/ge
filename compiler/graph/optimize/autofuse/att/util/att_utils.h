@@ -24,13 +24,11 @@ class AttUtils {
   static bool GetLastTileSplitAxisName(ge::AscNode &node, const ge::AscGraph &graph, std::string &axis_name);
 
   // 收集Reduce轴的原始轴名称（供 ascend_graph_parser 和 arg_list_reorder 共用）
-  static void CollectReduceAxisNames(const std::vector<TensorPtr> &input_tensors,
-                                     const std::vector<TensorPtr> &output_tensors,
+  static void CollectReduceAxisNames(const NodeInfo &node_info,
                                      std::set<std::string> &reduce_axis_orig_names);
 
   // 收集Broadcast轴的原始轴名称（供 ascend_graph_parser 和 arg_list_reorder 共用）
-  static void CollectBroadcastAxisNames(const std::vector<TensorPtr> &input_tensors,
-                                        const std::vector<TensorPtr> &output_tensors,
+  static void CollectBroadcastAxisNames(const NodeInfo &node_info,
                                         std::set<std::string> &broadcast_axis_orig_names);
 };
 }

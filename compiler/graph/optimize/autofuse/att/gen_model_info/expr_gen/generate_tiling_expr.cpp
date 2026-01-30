@@ -20,7 +20,6 @@ namespace att {
 namespace {
 // Tiling 调度配置相关常量
 constexpr double kDefaultUbThreshold = 0.1;      // 默认 UB 阈值
-constexpr uint32_t kDefaultDataTypeSize = 4;    // 默认数据类型大小（字节）
 constexpr uint32_t kDefaultCacheLineSize = 128; // 默认CacheLine大小（字节）
 
 const uint32_t kUBAlignValue = 32u;
@@ -274,39 +273,65 @@ void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
   }
 }
 
-// 查找A轴：Vectorized轴里从右向左数第一个非R轴、非B轴
-const AttAxis* GenerateTilingExpr::FindAAxis(const std::vector<AttAxisPtr> &arg_list) const {
+// 查找A轴：Vectorized轴里从右向左数所有非R轴、非B轴
+// 只从 Store 节点的 loop_axes (SubAxis) 中查找
+std::vector<const AttAxis*> GenerateTilingExpr::FindAAxis(const std::vector<AttAxisPtr> &arg_list) const {
+  std::vector<const AttAxis*> result;
+
   // 收集真正被Reduce掉的轴的名称（而非Reduce分核轴的orig_axis名称）
   std::set<std::string> reduce_split_axis_names;
   for (const auto &node : tuning_space_->node_infos) {
-    AttUtils::CollectReduceAxisNames(node.inputs, node.outputs, reduce_split_axis_names);
+    AttUtils::CollectReduceAxisNames(node, reduce_split_axis_names);
   }
 
   GELOGD("[DFX] FindAAxis: reduce_split_axis_names=%s",
-         std::accumulate(reduce_split_axis_names.begin(), reduce_split_axis_names.end(), std::string(),
-                        [](const std::string& acc, const std::string& name) {
-                          return acc.empty() ? name : acc + "," + name;
-                        }).c_str());
+         std::accumulate(
+             reduce_split_axis_names.begin(), reduce_split_axis_names.end(), std::string(),
+             [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
+             .c_str());
+
+  // 收集所有 SubAxis（只从 Store 节点的 loop_axes 中）
+  std::vector<SubAxis *> all_sub_axes;
+  for (const auto &node : tuning_space_->node_infos) {
+    // 只从 Store 节点的 inputs 中查找
+    if (!AttUtils::IsStoreNode(node.node_ptr.get())) {
+      continue;
+    }
+    std::string ss;
+    auto debug_ss = [&ss, &node]() -> const ge::char_t * {
+      for (auto &input : node.inputs) {
+        ss += input->ToString() + ",";
+      }
+      return ss.c_str();
+    };
+    GELOGD("[DFX] FindAAxis: node_name=%s, node_type=%s, inputs=%s", node.name.c_str(), node.node_type.c_str(),
+           debug_ss());
+    for (const auto &input : node.inputs) {
+      all_sub_axes.insert(all_sub_axes.cend(), input->dim_info.begin(), input->dim_info.end());
+    }
+    // 当前仅考虑一个输出节点，后续扩展时需处理多个输出节点，并区分不同的输出节点返回，计算Ratio的时候需要按照A轴最小的Store进行计算
+    break;
+  }
 
   // 从右向左遍历（最内层开始）
-  for (auto it = arg_list.rbegin(); it != arg_list.rend(); ++it) {
-    const AttAxis* axis = it->get();
+  for (auto it = all_sub_axes.rbegin(); it != all_sub_axes.rend(); ++it) {
+    const SubAxis* sub_axis = *it;
 
-    GELOGD("[DFX] FindAAxis: checking axis [%s], is_reduce_split=%d, axis_pos=%d",
-           axis->name.c_str(), axis->is_reduce_split_axis, static_cast<int>(axis->axis_pos));
+    GELOGD("[DFX] FindAAxis: checking sub_axis [%s], is_reduce_split=%d, is_broadcast_split=%d",
+           sub_axis->name.c_str(), sub_axis->is_reduce_split_axis, sub_axis->is_broadcast_split_axis);
 
     // 跳过Reduce分核轴和Broadcast分核轴
-    if (axis->is_reduce_split_axis || axis->is_broadcast_split_axis) {
-      GELOGD("[DFX] FindAAxis: skip axis [%s] (is_reduce_split or is_broadcast_split)", axis->name.c_str());
+    if (sub_axis->is_reduce_split_axis || sub_axis->is_broadcast_split_axis) {
+      GELOGD("[DFX] FindAAxis: skip sub_axis [%s] (is_reduce_split or is_broadcast_split)", sub_axis->name.c_str());
       continue;
     }
 
     // 检查该轴是否来自Reduce分核轴（通过orig_axis链检查）
     bool is_from_reduce_split = false;
-    std::set<const AttAxis*> visited;
-    std::vector<const AttAxis*> to_check = {axis};
+    std::set<const SubAxis *> visited;
+    std::vector<const SubAxis *> to_check = {sub_axis};
     while (!to_check.empty()) {
-      const AttAxis* current = to_check.back();
+      const SubAxis *current = to_check.back();
       to_check.pop_back();
       if (visited.count(current)) {
         continue;
@@ -318,8 +343,8 @@ const AttAxis* GenerateTilingExpr::FindAAxis(const std::vector<AttAxisPtr> &arg_
         if (orig_axis != nullptr) {
           if (reduce_split_axis_names.find(orig_axis->name) != reduce_split_axis_names.end()) {
             is_from_reduce_split = true;
-            GELOGD("[DFX] FindAAxis: axis [%s] is from reduce split (orig_axis [%s])",
-                   axis->name.c_str(), orig_axis->name.c_str());
+            GELOGD("[DFX] FindAAxis: sub_axis [%s] is from reduce split (orig_axis [%s])", sub_axis->name.c_str(),
+                   orig_axis->name.c_str());
             break;
           }
           to_check.push_back(orig_axis);
@@ -331,17 +356,22 @@ const AttAxis* GenerateTilingExpr::FindAAxis(const std::vector<AttAxisPtr> &arg_
     }
 
     if (is_from_reduce_split) {
-      GELOGD("[DFX] FindAAxis: skip axis [%s] as it's from reduce split", axis->name.c_str());
+      GELOGD("[DFX] FindAAxis: skip sub_axis [%s] as it's from reduce split", sub_axis->name.c_str());
       continue;
     }
 
-    // 找到第一个非R轴、非B轴、非Reduce分核子轴
-    GELOGI("[DFX] FindAAxis: found A axis [%s]", axis->name.c_str());
-    return axis;
+    // 通过 name 匹配从 arg_list 中找到对应的 AttAxis*
+    for (const auto &axis : arg_list) {
+      if (axis->name == sub_axis->name) {
+        result.push_back(axis.get());
+        GELOGD("[DFX] FindAAxis: found A axis [%s]", sub_axis->name.c_str());
+        break;  // 找到匹配就跳出
+      }
+    }
   }
 
-  GELOGW("[DFX] FindAAxis: no suitable A axis found");
-  return nullptr;
+  GELOGI("[DFX] FindAAxis: found %zu A axes", result.size());
+  return result;
 }
 
 // 获取轴的原始大小（通过遍历orig_axis）
@@ -408,63 +438,75 @@ Expr GenerateTilingExpr::GetOriginalAxisSize(const AttAxis *axis,
 
 // 计算惩罚的core_num_ratio
 Expr GenerateTilingExpr::CalcPenaltyCoreNumRatio(const AttAxis *split_axis,
-                                                 const std::vector<AttAxisPtr> &arg_list) const {
-  if (split_axis == nullptr) {
+                                                 const std::vector<const AttAxis *> &a_axes) const {
+  if (split_axis == nullptr || a_axes.empty()) {
     return ge::Symbol(1);
   }
 
-  GELOGI("[DFX] CalcPenaltyCoreNumRatio: split_axis=%s", split_axis->name.c_str());
+  GELOGI("[DFX] CalcPenaltyCoreNumRatio: split_axis=%s, a_axes_count=%zu", split_axis->name.c_str(), a_axes.size());
 
-  // 0. 收集真正被Reduce掉的轴的名称（而非Reduce分核轴的orig_axis名称）
-  // 这样可以避免将所有来自orig_axis链的轴都标记为"来自Reduce分核"
-  std::set<std::string> reduce_axis_orig_names;
-  for (const auto &node : tuning_space_->node_infos) {
-    AttUtils::CollectReduceAxisNames(node.inputs, node.outputs, reduce_axis_orig_names);
+  // 计算所有A轴的size乘积，Tile切分轴替换为 upper_bound 形式
+  Expr a_axis_size = ge::Symbol(1);
+  uint32_t data_type_size = split_axis->size->data_type_size;
+
+  for (const AttAxis *a_axis : a_axes) {
+    if (a_axis->size == nullptr || !a_axis->size->symbol_expr.IsValid()) {
+      continue;
+    }
+
+    // 获取轴大小表达式
+    Expr size_expr = a_axis->size->symbol_expr;
+    Expr final_size = size_expr;
+
+    // 只有Tile切分轴(INNER)才替换为 upper_bound 形式
+    if (a_axis->axis_pos == AxisPosition::INNER) {
+      // 替换为 upper_bound 形式：s1t_size -> s1t_size.upper_bound(s1t_size.upper_bound_vars)
+      auto symbols = size_expr.FreeSymbols();
+      std::vector<std::pair<Expr, Expr>> replace_pairs;
+      for (const auto &sym : symbols) {
+        if (sym.IsConstExpr()) {
+          continue;
+        }
+        std::string sym_name = Str(sym);
+        // 创建 upper_bound 表达式
+        std::string upper_bound_expr = sym_name + ".upper_bound(" + sym_name + ".upper_bound_vars)";
+        replace_pairs.emplace_back(sym, ge::Symbol(upper_bound_expr.c_str()));
+      }
+      final_size = size_expr.Replace(replace_pairs);
+
+      GELOGD("[DFX] CalcPenaltyCoreNumRatio: a_axis=%s (INNER, Tile), size=%s -> upper_bound=%s",
+             a_axis->name.c_str(), Str(size_expr).c_str(), Str(final_size).c_str());
+    } else {
+      GELOGD("[DFX] CalcPenaltyCoreNumRatio: a_axis=%s (%s), size=%s (no upper_bound)",
+             a_axis->name.c_str(),
+             a_axis->axis_pos == AxisPosition::OUTER ? "OUTER" :
+             a_axis->axis_pos == AxisPosition::MERGED ? "MERGED" : "ORIGIN",
+             Str(size_expr).c_str());
+    }
+
+    a_axis_size = a_axis_size * final_size;
+
+    // 获取数据类型大小
+    if (a_axis->size->data_type_size > 0) {
+      data_type_size = a_axis->size->data_type_size;
+    }
+
+    GELOGD("[DFX] CalcPenaltyCoreNumRatio: accumulated=%s", Str(a_axis_size).c_str());
   }
 
-  GELOGD("[DFX] Collected reduce_axis_orig_names=%s",
-         std::accumulate(
-             reduce_axis_orig_names.begin(), reduce_axis_orig_names.end(), std::string(),
-             [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
-             .c_str());
-
-  // 1. 找到A轴
-  const AttAxis *a_axis = FindAAxis(arg_list);
-  if (a_axis == nullptr) {
-    GELOGD("[DFX] No A axis found for split axis [%s], using default core_num_ratio",
-           split_axis->name.c_str());
-    return ge::Symbol(1);
-  }
-
-  GELOGI("[DFX] CalcPenaltyCoreNumRatio: found A axis [%s]", a_axis->name.c_str());
-
-  // 2. 获取A轴的原始大小（跳过Reduce轴）
-  Expr a_axis_size = GetOriginalAxisSize(a_axis, reduce_axis_orig_names);
-
-  // 3. 获取数据类型大小（从A轴的size中获取）
-  uint32_t data_type_size = kDefaultDataTypeSize;
-  if ((a_axis->size != nullptr) && (a_axis->size->data_type_size > 0)) {
-    data_type_size = a_axis->size->data_type_size;
-  }
-
-  // 4. 获取CacheLine大小（添加null检查）
+  // 获取CacheLine大小
   uint32_t cache_line_size = kDefaultCacheLineSize;
   if (tuning_space_->tiling_schedule_config_table != nullptr) {
     cache_line_size = tuning_space_->tiling_schedule_config_table->GetCacheLineSize();
-    GELOGD("[DFX] Using configured cache_line_size: %u bytes", cache_line_size);
-  } else {
-    GELOGD("[DFX] tiling_schedule_config_table is null, using default cache_line_size: %u bytes",
-           cache_line_size);
   }
 
-  // 5. 计算 core_num_ratio = (a_axis_size * data_type_size) / cache_line_size
+  // 计算 core_num_ratio = (a_axis_size * data_type_size) / cache_line_size
   Expr core_num_ratio = (a_axis_size * ge::Symbol(data_type_size)) / ge::Symbol(cache_line_size);
 
-  GELOGI(
-      "[DFX] Calculated penalty core_num_ratio: split_axis=%s, A_axis=%s, "
-      "A_size=%s, data_type_size=%u, cache_line_size=%u, ratio=%s",
-      split_axis->name.c_str(), a_axis->name.c_str(), Str(a_axis_size).c_str(), data_type_size, cache_line_size,
-      Str(core_num_ratio).c_str());
+  GELOGI("[DFX] Calculated penalty core_num_ratio: split_axis=%s, a_axes_count=%zu, "
+         "total_a_size=%s, data_type_size=%u, cache_line_size=%u, ratio=%s",
+         split_axis->name.c_str(), a_axes.size(), Str(a_axis_size).c_str(),
+         data_type_size, cache_line_size, Str(core_num_ratio).c_str());
 
   return core_num_ratio;
 }
@@ -555,52 +597,60 @@ Expr GenerateTilingExpr::ProcessExprSymbols(const Expr &expr, const ModelInfo &m
 
 // 应用惩罚配置到 ModelInfo
 void GenerateTilingExpr::ApplyPenaltyConfigToModelInfo(ModelInfo &model_info) {
-  // 检查配置是否启用Reduce分核惩罚功能（通过TilingScheduleConfigTable接口）
+  // 0. 首先从 TilingScheduleConfigTable 获取基础配置（无论是否有惩罚场景）
+  if (tuning_space_->tiling_schedule_config_table != nullptr) {
+    model_info.tiling_schedule_config = tuning_space_->tiling_schedule_config_table->GetModelTilingScheduleConfig();
+    GELOGI("[DFX] Loaded base TilingScheduleConfig from table, tiling_schedule_config=%s, model_name=%s",
+           model_info.tiling_schedule_config.DebugString().c_str(), model_info.graph_name.c_str());
+  } else {
+    GELOGD("[DFX] tiling_schedule_config_table is null, using default TilingScheduleConfig, model_name=%s",
+           model_info.graph_name.c_str());
+  }
+
+  // 1. 检查配置是否启用Reduce分核惩罚功能（通过TilingScheduleConfigTable接口）
   if (tuning_space_->tiling_schedule_config_table == nullptr) {
-    GELOGD("[DFX] tiling_schedule_config_table is null, skip penalty calculation");
+    GELOGD("[DFX] tiling_schedule_config_table is null, skip penalty calculation, model_name=%s",
+           model_info.graph_name.c_str());
     return;
   }
 
   bool enable_penalty = tuning_space_->tiling_schedule_config_table->IsCoreNumThresholdPenaltyEnable();
-  GELOGI("[DFX] Reduce split penalty config: enabled=%s (from TilingScheduleConfigTable)",
-         enable_penalty ? "true" : "false");
+  GELOGI("[DFX] Reduce split penalty config: enabled=%s (from TilingScheduleConfigTable), model_name=%s",
+         enable_penalty ? "true" : "false", model_info.graph_name.c_str());
 
   if (!enable_penalty) {
-    GELOGD("[DFX] Reduce split penalty is disabled by config, skip penalty calculation");
+    GELOGD("[DFX] Reduce split penalty is disabled by config, skip penalty calculation, model_name=%s",
+           model_info.graph_name.c_str());
     return;
   }
 
-  // 检查是否存在Reduce分核Store冲突（暂时不考虑Broadcast分核场景）
+  // 2. 检查是否存在Reduce分核Store冲突（暂时不考虑Broadcast分核场景）
   for (const auto &axis : model_info.arg_list) {
     if (axis->is_reduce_split_axis) {
-      Expr penalty_core_num_ratio = CalcPenaltyCoreNumRatio(axis.get(), model_info.arg_list);
+      // 先查找所有A轴
+      std::vector<const AttAxis*> a_axes = FindAAxis(model_info.arg_list);
 
-      // 使用 Replace 为输入变量添加 .value 后缀
-      Expr processed_ratio = ProcessExprSymbols(penalty_core_num_ratio, model_info);
+      GELOGI("[DFX] Found %zu A axes for penalty calculation", a_axes.size());
 
-      // 如果处理失败（表达式无效），跳过惩罚配置
-      if (!processed_ratio.IsValid()) {
-        GELOGW("[DFX] Cannot enable penalty config due to invalid symbols, model_name=%s",
-               model_info.graph_name.c_str());
-        return;
-      }
+      // 计算惩罚 ratio
+      Expr penalty_core_num_ratio = CalcPenaltyCoreNumRatio(axis.get(), a_axes);
 
-      // 设置惩罚配置
+      // 3. 设置惩罚配置（覆盖基础配置）
       model_info.tiling_schedule_config.trade_off_config.ub_ratio = ge::Symbol(kDefaultUbThreshold);
       model_info.tiling_schedule_config.trade_off_config.core_num_ratio =
-          ge::sym::Min(processed_ratio, ge::Symbol(1.0));
+          ge::sym::Min(penalty_core_num_ratio, ge::Symbol(1.0));
       model_info.tiling_schedule_config.trade_off_config.is_enable = true;
       model_info.tiling_schedule_config.is_penalty_config = true;
 
       GELOGI("[DFX] Applied Reduce split Store penalty, model_name=%s, split_axis=%s, "
              "core_num_ratio=%s, ub_ratio=%f", model_info.graph_name.c_str(), axis->name.c_str(),
-             Str(processed_ratio).c_str(), kDefaultUbThreshold);
+             Str(penalty_core_num_ratio).c_str(), kDefaultUbThreshold);
       return;
     }
   }
 
-  GELOGD("[DFX] No Reduce split axis found, model_name=%s",
-         model_info.graph_name.c_str());
+  GELOGD("[DFX] No Reduce split axis found, model_name=%s", model_info.graph_name.c_str());
+  // 注意：这里已经设置了基础配置，无需额外操作
 }
 
 ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
@@ -622,18 +672,14 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.tenary_op_map, model_info.head_cost),
                     "Get perf objects failed.");
   model_info.tiling_schedule_config_table = tuning_space_->tiling_schedule_config_table;
-  GELOGD("Get perf objects success.");
 
   GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size_map),
                      "Get workspace size failed.");
-  GELOGD("Get workspace size success.");
 
   GE_ASSERT_SUCCESS(GetSubAxisArgs(model_info.arg_list), "Get args list failed.");
-  GELOGD("Get args list success.");
 
   GetAxisConstraints(model_info.eq_exprs, model_info.leq_exprs);
   GetOutputSize(model_info.output_size);
-  GELOGD("Get constraints success.");
 
   // 如果已经因为 Reduce 分核使能了 trade_off，则不需要再更新
   if (!model_info.enable_group_parallel && !model_info.tiling_schedule_config.is_penalty_config) {

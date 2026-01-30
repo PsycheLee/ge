@@ -89,9 +89,9 @@ TEST_F(TestGenerateTilingExprPenalty, FindAAxis_AllReduceAxes) {
 
   std::vector<AttAxisPtr> arg_list = {r_axis1, r_axis2};
 
-  const AttAxis* result = generator.FindAAxis(arg_list);
+  const auto result = generator.FindAAxis(arg_list);
 
-  EXPECT_EQ(result, nullptr);
+  EXPECT_EQ(result.size(), 0UL);
 }
 
 // Test GetOriginalAxisSize - Single orig_axis

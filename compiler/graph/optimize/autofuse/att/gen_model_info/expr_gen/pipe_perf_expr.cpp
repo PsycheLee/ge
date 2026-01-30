@@ -434,8 +434,7 @@ ge::Status PipePerfExpr::UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs,
 ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
                                      std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
                                      Expr &head_cost) {
-  std::unordered_set<std::string> skip_node_types = {kData,   kWorkspace, kWorkspaceWithInput,
-                                                     kOutput, kTbufData,  kScalar};
+  std::unordered_set<std::string> skip_node_types = {kData, kWorkspace, kOutput, kTbufData,  kScalar};
   ExeTimePassManager exe_time_mgr(tuning_space_);
   for (const auto &node : tuning_space_->node_infos) {
     // 跳过不算pipe性能的node
