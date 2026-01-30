@@ -966,7 +966,8 @@ Status ParseHintInputShape(std::vector<GeShape> &option_shape) {
     int64_t index = -1;
     GE_ASSERT_SUCCESS(ConvertToInt64(index_and_shape_str.front(), index),
         "Option: %s is invalid in option %s", input_option.c_str(), kHintInputShape);
-    GE_ASSERT_TRUE(index < static_cast<int64_t>(option_shape.size()));
+    GE_ASSERT_TRUE((index >= 0) && index < static_cast<int64_t>(option_shape.size()),
+ 	      "Shpae index[%ld] is invalid, not between 0-%u", index, option_shape.size());
     GE_ASSERT_TRUE(option_shape[index].GetDims() == kDummyShape,
         "Deplicate input index: %lld in option %s", index, kHintInputShape);
     GeShape shape;

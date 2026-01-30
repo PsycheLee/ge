@@ -1444,7 +1444,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
     auto compute_graph_ptr = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
     GE_ASSERT_NOTNULL(compute_graph_ptr);
     std::vector<GeShape> hint_shape;
-    ParseHintInputShape(hint_shape);
+    GE_ASSERT_SUCCESS(ParseHintInputShape(hint_shape));
     std::vector<GeTensor> ge_tensor_inputs;
     bool is_enable_autofuse = GetAutofuseFlagValue(kAutoFuseEnableOption) == "true";
     // Adapt to offline compile autofuse scenarios
@@ -4664,7 +4664,7 @@ Status GraphManager::UpdateInputWithHintShape(const std::vector<GeShape> &hint_s
   for (size_t i = 0; i < inputs.size(); ++i) {
       auto tensor_desc = inputs[i].GetTensorDesc();
       GE_ASSERT_TRUE(i < hint_shape.size(), "Option ge.inputHintShape is invalid, hint shape num: %zu is" 
-                     "less than inputs num: %zu", hint_shape.size(), inputs.size());
+                     " less than inputs num: %zu", hint_shape.size(), inputs.size());
       GELOGD("Before update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
       tensor_desc.SetShape(hint_shape[i]);
       tensor_desc.SetOriginShape(hint_shape[i]);
@@ -4708,7 +4708,7 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
   UpdateLocalOmgContext(graph_id);
 
   std::vector<GeShape> hint_shape;
-  ParseHintInputShape(hint_shape);
+  GE_ASSERT_SUCCESS(ParseHintInputShape(hint_shape));
   std::vector<GeTensor> inputs;
   GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, hint_shape, inputs),
                     "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
