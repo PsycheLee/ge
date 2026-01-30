@@ -81,6 +81,16 @@ TEST_F(OpDefAICoreUT, AICoreTest) {
   EXPECT_EQ(cfgs["dynamicShapeSupport.flag"], "true");
   EXPECT_EQ(cfgs["needCheckSupport.flag"], "false");
   EXPECT_EQ(cfgs["precision_reduce.flag"], "true");
+
+  OpAICPUDef aicpuDef;
+  aicpuDef.ExtendCfgInfo("opInfo.opsFlag", "OPS_FLAG_OPEN");
+  auto& cfgInfo = aicpuDef.GetCfgInfo();
+  EXPECT_EQ(cfgInfo["opInfo.opsFlag"], "OPS_FLAG_OPEN");
+
+  OpHostCPUDef opHostCPUDef;
+  opHostCPUDef.ExtendCfgInfo("opInfo.opsFlagHost", "OPS_FLAG_OPEN");
+  auto& cfgInfoHost = opHostCPUDef.GetCfgInfo();
+  EXPECT_EQ(cfgInfoHost["opInfo.opsFlagHost"], "OPS_FLAG_OPEN");
 }
 
 }  // namespace
