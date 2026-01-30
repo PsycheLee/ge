@@ -12,9 +12,8 @@
 #include "common/share_graph.h"
 #include "common/topo_checker.h"
 
-#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -57,7 +56,7 @@ TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
   auto target_graph_builder = es::Graph("target");
   auto target_esb_graph = target_graph_builder.GetEsbGraph();
   auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  EsCTensorHolder *last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
     auto abs1 = EsAbs(target_data);
     auto exp = EsExp(abs1, 0 , 0, 0);
@@ -140,7 +139,7 @@ TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
   auto target_graph_builder = es::Graph("target");
   auto target_esb_graph = target_graph_builder.GetEsbGraph();
   auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  EsCTensorHolder *last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
     auto abs1 = EsAbs(target_data);
     auto exp = EsExp(abs1, 0 , 0, 0);
@@ -222,7 +221,7 @@ TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer
   auto target_graph_builder = es::Graph("target");
   auto target_esb_graph = target_graph_builder.GetEsbGraph();
   auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  EsCTensorHolder *last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
     auto abs1 = EsAbs(target_data);
     auto exp = EsExp(abs1, 0 , 0, 0);
