@@ -12,7 +12,6 @@
 #include <gmock/gmock.h>
 #include <memory>
 
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
 #include "ge/fusion/pattern.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"

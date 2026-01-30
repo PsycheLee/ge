@@ -521,11 +521,11 @@ TEST_F(AicoreNodeConverterUT, ConvertAbnormalAicoreNode) {
 TEST_F(AicoreNodeConverterUT, AddDataNodeForCleanAtomicTestOK) {
   auto atomic_op_desc = std::make_shared<ge::OpDesc>("AtomicClean", "DynamicAtomicAddrClean");
   ASSERT_NE(atomic_op_desc, nullptr);
-  atomic_op_desc->AppendIrInput("workspace", ge::kIrInputRequired);
+  atomic_op_desc->AppendIrInput("workspace", ge::es::CompliantNodeBuilder::kEsIrInputRequired);
   atomic_op_desc->AddInputDesc("workspace", ge::GeTensorDesc());
 
   const size_t output_size = 5UL;
-  atomic_op_desc->AppendIrInput("output", ge::kIrInputDynamic);
+  atomic_op_desc->AppendIrInput("output", ge::es::CompliantNodeBuilder::kEsIrInputDynamic);
   for (size_t i = 0U; i < output_size; ++i) {
     atomic_op_desc->AddInputDesc("output" + std::to_string(i + 1), ge::GeTensorDesc());
   }

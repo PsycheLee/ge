@@ -10,9 +10,8 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -110,7 +109,7 @@ class UtestPatternMatcher : public testing::Test {
   static void TearDownTestSuite() {}
 
  private:
-  static std::unordered_map<std::string, EsbTensor *> case_2_tensor_;
+  static std::unordered_map<std::string, EsCTensorHolder *> case_2_tensor_;
  protected:
   static Graph target_graph0;
   static Graph target_graph1;

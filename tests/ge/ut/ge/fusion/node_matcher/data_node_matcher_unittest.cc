@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "eager_style_graph_builder/all_ops.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "graph/debug/ge_attr_define.h"
@@ -21,7 +21,7 @@ namespace fusion {
 class UtestDataNodeMatcher : public testing::Test {
  public:
   static void SetUpTestSuite() {
-    graph_ = EsCreateGraph("target");
+    graph_ = EsCreateGraphBuilder("target");
 
     int32_t int32_scaler_const_data = 2;
     node_2_tensor_["const"] = EsCreateScalarInt32(graph_, int32_scaler_const_data);
@@ -39,14 +39,14 @@ class UtestDataNodeMatcher : public testing::Test {
   }
 
  private:
-  static EsbGraph *graph_;
-  static std::unordered_map<std::string, EsbTensor *> node_2_tensor_;
+  static EsCGraphBuilder *graph_;
+  static std::unordered_map<std::string, EsCTensorHolder *> node_2_tensor_;
 };
-EsbGraph *UtestDataNodeMatcher::graph_;
-std::unordered_map<std::string, EsbTensor *> UtestDataNodeMatcher::node_2_tensor_;
+EsCGraphBuilder *UtestDataNodeMatcher::graph_;
+std::unordered_map<std::string, EsCTensorHolder *> UtestDataNodeMatcher::node_2_tensor_;
 
 TEST_F(UtestDataNodeMatcher, NormalNode_Match) {
-  auto pattern_graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("pattern"), EsDestroyGraph);
+  auto pattern_graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("pattern"), EsDestroyGraphBuilder);
   auto pattern_graph_ptr = pattern_graph.get();
   auto input_tensor = EsCreateGraphInput(pattern_graph_ptr, 0);
 
@@ -56,7 +56,7 @@ TEST_F(UtestDataNodeMatcher, NormalNode_Match) {
 }
 
 TEST_F(UtestDataNodeMatcher, Constant_Match) {
-  auto pattern_graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("pattern"), EsDestroyGraph);
+  auto pattern_graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("pattern"), EsDestroyGraphBuilder);
   auto pattern_graph_ptr = pattern_graph.get();
   auto input_tensor = EsCreateGraphInput(pattern_graph_ptr, 0);
 
