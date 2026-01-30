@@ -16,6 +16,7 @@
 #include "framework/common/ge_types.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/load/model_manager/zero_copy_offset.h"
+#include "graph/load/model_manager/kernel/model_kernel_handles_manager.h"
 
 namespace ge {
 constexpr uint32_t kMaxDumpStepStrLen = 1024U;
@@ -128,7 +129,7 @@ struct GroupInfo {
 ///
 class CpuTaskInfo : public TaskInfo {
  public:
-  explicit CpuTaskInfo(rtStream_t const stream);
+  explicit CpuTaskInfo(rtStream_t const stream, const KernelHandlesManagerPtr &aicpu_handle_manager);
   ~CpuTaskInfo() override;
 
   Status Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
@@ -146,6 +147,7 @@ class CpuTaskInfo : public TaskInfo {
   Status LaunchCpuKernel(const std::string &kernel_name) const;
   void *args_{nullptr};
   uint32_t args_size_{0U};
+  KernelHandlesManagerPtr aicpu_handle_manager_{nullptr};
  private:
   CpuTaskInfo &operator=(const CpuTaskInfo &) & = delete;
   CpuTaskInfo(const CpuTaskInfo &) = delete;
@@ -157,7 +159,8 @@ class CpuTaskInfo : public TaskInfo {
 ///
 class CpuTaskModelDequeue : public CpuTaskInfo {
  public:
-  explicit CpuTaskModelDequeue(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskModelDequeue(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskModelDequeue() override = default;
 
   Status Init(const uint32_t queue_id, uintptr_t &in_mbuf);
@@ -174,7 +177,8 @@ class CpuTaskModelDequeue : public CpuTaskInfo {
 ///
 class CpuTaskModelBatchDequeue : public CpuTaskInfo {
  public:
-  explicit CpuTaskModelBatchDequeue(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskModelBatchDequeue(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskModelBatchDequeue() override = default;
 
   Status Init(const uint32_t align_interval,
@@ -190,7 +194,8 @@ class CpuTaskModelBatchDequeue : public CpuTaskInfo {
 
 class CpuTaskModelGatherDequeue : public CpuTaskInfo {
  public:
-  explicit CpuTaskModelGatherDequeue(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskModelGatherDequeue(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskModelGatherDequeue() override = default;
 
   Status Init(const std::vector<QueueAttrs> &queues, const InputAlignAttrs &align_attrs,
@@ -208,7 +213,8 @@ class CpuTaskModelGatherDequeue : public CpuTaskInfo {
 ///
 class CpuTaskZeroCopy : public CpuTaskInfo {
  public:
-  explicit CpuTaskZeroCopy(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskZeroCopy(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskZeroCopy() override;
 
   Status Init(std::vector<uintptr_t> &mbuf_list,
@@ -249,8 +255,10 @@ class CpuTaskZeroCopy : public CpuTaskInfo {
 class CpuTaskProcessOutput : public CpuTaskInfo {
  public:
   CpuTaskProcessOutput(rtStream_t const stream, const ProcessStage stage,
-                       const bool out_has_tensor_desc = false)
-      : CpuTaskInfo(stream), stage_(stage), out_has_tensor_desc_(out_has_tensor_desc) {}
+      const KernelHandlesManagerPtr &aicpu_handle_manager,
+      const bool out_has_tensor_desc = false)
+      : CpuTaskInfo(stream, aicpu_handle_manager),
+      stage_(stage), out_has_tensor_desc_(out_has_tensor_desc) {}
   ~CpuTaskProcessOutput() override = default;
 
   Status Init(const uintptr_t addr, const uint32_t size, const uintptr_t in_mbuf, uintptr_t &out_mbuf,
@@ -270,7 +278,8 @@ class CpuTaskProcessOutput : public CpuTaskInfo {
 ///
 class CpuTaskMarkStep : public CpuTaskInfo {
  public:
-  explicit CpuTaskMarkStep(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskMarkStep(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskMarkStep() override = default;
 
   Status Init(const GroupInfo &group_info, const std::string &dump_step,
@@ -284,7 +293,8 @@ class CpuTaskMarkStep : public CpuTaskInfo {
 
 class CpuTaskModelEnqueue : public CpuTaskInfo {
  public:
-  explicit CpuTaskModelEnqueue(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskModelEnqueue(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskModelEnqueue() override = default;
 
   Status Init(const uint32_t queue_id, const uintptr_t out_mbuf);
@@ -301,7 +311,8 @@ class CpuTaskModelEnqueue : public CpuTaskInfo {
 ///
 class CpuTaskActiveEntry : public CpuTaskInfo {
  public:
-  explicit CpuTaskActiveEntry(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskActiveEntry(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskActiveEntry() override = default;
 
   Status Init(rtStream_t const stream);
@@ -319,7 +330,8 @@ class CpuTaskActiveEntry : public CpuTaskInfo {
 ///
 class CpuTaskWaitEndGraph : public CpuTaskInfo {
  public:
-  explicit CpuTaskWaitEndGraph(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskWaitEndGraph(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskWaitEndGraph() override = default;
 
   Status Init(const uint32_t model_id);
@@ -336,7 +348,8 @@ class CpuTaskWaitEndGraph : public CpuTaskInfo {
 ///
 class CpuTaskModelReportStatus : public CpuTaskInfo {
  public:
-  explicit CpuTaskModelReportStatus(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskModelReportStatus(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskModelReportStatus() override = default;
 
   Status Init(const uint32_t model_uuid,
@@ -355,7 +368,8 @@ class CpuTaskModelReportStatus : public CpuTaskInfo {
 ///
 class CpuTaskModelRepeat : public CpuTaskInfo {
  public:
-  explicit CpuTaskModelRepeat(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskModelRepeat(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskModelRepeat() override = default;
 
   Status Init(const uint32_t model_id);
@@ -372,7 +386,8 @@ class CpuTaskModelRepeat : public CpuTaskInfo {
 ///
 class CpuTaskProcessInputsMemCopy : public CpuTaskInfo {
  public:
-  explicit CpuTaskProcessInputsMemCopy(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskProcessInputsMemCopy(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskProcessInputsMemCopy() override;
 
   Status Init(const std::vector<uintptr_t> &mbuf_list,
@@ -392,7 +407,8 @@ class CpuTaskProcessInputsMemCopy : public CpuTaskInfo {
 
 class CpuTaskProcessInputsShapeCheck : public CpuTaskInfo {
  public:
-  explicit CpuTaskProcessInputsShapeCheck(rtStream_t const stream) : CpuTaskInfo(stream) {}
+  explicit CpuTaskProcessInputsShapeCheck(rtStream_t const stream,
+      const KernelHandlesManagerPtr &aicpu_handle_manager) : CpuTaskInfo(stream, aicpu_handle_manager) {}
   ~CpuTaskProcessInputsShapeCheck() override;
 
   Status Init(const std::vector<uintptr_t> &mbuf_list,
