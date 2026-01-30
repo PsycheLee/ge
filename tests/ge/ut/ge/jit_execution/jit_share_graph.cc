@@ -9,8 +9,8 @@
  */
 
 #include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
 #include "framework/common/types.h"
 #include "jit_share_graph.h"
 
