@@ -59,6 +59,7 @@ constexpr const char* kTileFwkOpFlag = "tileFwkOp";
 constexpr int64_t kThreadSleepCost = 25;
 constexpr uint32_t kMaxPathSize = 1024U;
 const std::string kStageGeneralizeGraph = "[GraphOptimizePrepare][ShapeAndValueGeneralize][GeneralizeGraph]";
+const uint32_t kTimeInterval = 3U;    // interval 3s to record log for suppressing massive Logs
 
 const std::map<CompileStrategy, std::string> kCompileStrategyStrMap {
         {CompileStrategy::COMPILE_STRATEGY_KEEP_OPTUNE, "set by fe: keep compiling in op tune"},
@@ -1427,6 +1428,15 @@ Status TbeOpStoreAdapter::SgtSetTeTask(std::vector<ge::Node *> &node_vec, uint64
   return SUCCESS;
 }
 
+void TbeOpStoreAdapter::PrintLogsAtInterval(std::chrono::high_resolution_clock::time_point& start) const {
+  auto end = std::chrono::high_resolution_clock::now();
+  auto duration = end - start;
+  if (std::chrono::duration_cast<std::chrono::seconds>(duration) >= std::chrono::seconds(kTimeInterval)) {
+    FE_LOGD("Thread [%ld] is waiting for task completion.", GetCurThreadId());
+    start = end;
+  }
+}
+
 Status TbeOpStoreAdapter::WaitTaskFinish(CompileTaskPara &task_para) const {
   uint64_t time_interval_threshold_second = Configuration::Instance(engine_name_).GetCompileTaskTraceTimeInterval();
   uint64_t time_const_threshold_second = Configuration::Instance(engine_name_).GetCompileTaskTraceTimeConstThreshold();
@@ -1441,8 +1451,10 @@ Status TbeOpStoreAdapter::WaitTaskFinish(CompileTaskPara &task_para) const {
   const uint64_t total_task_num = task_para.task_num;
   auto compile_trace_time = std::chrono::high_resolution_clock::now();
   auto long_trace_time = compile_trace_time;
+  auto record_log_timestamp = compile_trace_time - std::chrono::seconds(kTimeInterval);
   while (task_num > 0) {
     fin_com_task.clear();
+    PrintLogsAtInterval(record_log_timestamp);
     bool ret = WaitAllFinished(thread_id, fin_com_task);
     if (!ret) {
       REPORT_FE_ERROR("[SubGraphOpt][Compile][Wait] waiting for compile task finish failed. thread[%lu]", thread_id);
@@ -1454,14 +1466,22 @@ Status TbeOpStoreAdapter::WaitTaskFinish(CompileTaskPara &task_para) const {
       continue;
     }
 
-    for (auto &task : fin_com_task) {
-      if (task.status == SUCCESS) {
-        task_para.succ_tasks.emplace(task.taskId, task);
-      } else {
-        task_para.failed_tasks.emplace(task.taskId, task);
+    for (auto it = fin_com_task.begin(); it != fin_com_task.end();) {
+      if (task_para.succ_tasks.count(it->taskId) > 0 || task_para.failed_tasks.count(it->taskId) > 0) {
+        FE_LOGW("[Compile][Wait] Get duplicated task: graphId[%lu], taskId[%lu]", it->graphId, it->taskId);
+        it = fin_com_task.erase(it);
+        continue;
       }
-      FE_LOGD("Tid[%lu], taskId[%lu], task_num[%lu], fin_task_num[%lu], status[%d].", thread_id, task.taskId, task_num,
-              fin_com_task.size(), task.status);
+      FE_LOGI("[Compile][Wait] Report finished task: [%lu:%lu]", it->graphId, it->taskId);
+
+      if (it->status == SUCCESS) {
+        task_para.succ_tasks.emplace(it->taskId, *it);
+      } else {
+        task_para.failed_tasks.emplace(it->taskId, *it);
+      }
+      FE_LOGD("Tid[%lu], taskId[%lu], task_num[%lu], fin_task_num[%lu], status[%d].", thread_id, it->taskId, task_num,
+              fin_com_task.size(), it->status);
+      it++;
     }
 
     if (task_num < fin_com_task.size()) {

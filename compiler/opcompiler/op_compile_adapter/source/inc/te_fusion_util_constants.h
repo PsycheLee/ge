@@ -145,7 +145,6 @@ const int64_t RANGE_UNLIMITED_LOW_ONE = 1;
 const int64_t RANGE_UNLIMITED_UP = -1;
 const int64_t DYNAMIC_SHAPE_DIM = -2;
 const int64_t UNKNOWN_DIM = -1;
-const double TIME_INTERVAL = 2.999999;    // interval 3s to record log for suppressing massive Logs
 const double PRINT_INTERVAL = 9.999999;    // print to screen interval, 10s
 
 // fusion check result initial value
