@@ -421,7 +421,6 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
   return ge::SUCCESS;
 }
 }  // namespace att
-=======
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
