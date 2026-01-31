@@ -1051,8 +1051,7 @@ Status DavinciModel::LoadAndRegisterAddrRefreshKernel(const std::string& file_pa
   const auto bin_name = kernel_handles_manager->GenerateKey(register_info);
   auto bin_handle = kernel_handles_manager->GetOrRegisterKernel(register_info, bin_name);
   GE_ASSERT_NOTNULL(bin_handle);
-  const std::string bin_handle_key = kAddrRefreshOpBinId;
-  auto func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, bin_handle_key);
+  auto func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, kAddrRefreshOpBinId);
   GE_ASSERT_NOTNULL(func_handle);
   args_manager_.SetFuncHandle(func_handle);
   return SUCCESS;
