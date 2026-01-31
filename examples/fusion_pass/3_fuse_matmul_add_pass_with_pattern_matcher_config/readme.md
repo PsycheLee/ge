@@ -73,14 +73,13 @@
    ```
    mkdir build && cd build
    cmake ..
-   make generate_es_all_code
    ```
    执行后，在**build**目录下产生es_all_build目录，内含es构图api的头文件及源码
 
 5. 执行如下命令编译自定义pass so，并将编译后的动态库文件libfuse_matmul_add_for_matcher_config_sample_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
    可以在make后增加可选参数`-j<N>`用于并行执行构建任务，`N`推荐选择CPU核心数或CPU核心数+1。
    ```
-   make [-j<N>]
+   make [-j<N>] fuse_matmul_add_for_matcher_config_sample_pass
    cp ./libfuse_matmul_add_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libfuse_matmul_add_for_matcher_config_sample_pass.so
    ```
 
@@ -107,34 +106,31 @@
      pip install --force-reinstall --upgrade --target ${ASCEND_PATH}/python/site-packages/ 
    ${CURRENT_PATH}/build/es_output/whl/es_all-*****.whl
      ```
-  - 进入data目录执行.py文件导出onnx（（文件中使用了torch的onnx导出器，依赖额外的Python包onnx，运行前请确保安装。此外，ATC工具当前最高支持onnx opset_version 18,若当前torch默认导出更高版本，需显示指定，详情见脚本中注释））：
-    ```
-    python torch_gen_air.py
-    ```
-  - 执行结束后，在data目录下生成.air格式的模型文件，名称为graph.air。
-  - 执行ATC工具命令(关于ATC工具的详细说明，请前往[昇腾社区](www.hiascend.com)查看文档“ATC离线模型编译工具”)，`soc_version`请根据实际环境修改：
-    ```
-    atc git --framework=1 --model=./graph.air --soc_version=xxx --output=./model
-    ```
-  - 运行成功后，日志中出现如下打印：
+   - 设置环境变量，添加es_all.so的路径
      ```
-     Define pattern for MatMulAddFusionPass in matcher config sample
-     Define replacement for MatMulAddFusionPass in matcher config sample
+     export LD_LIBRARY_PATH="${BUILD_PATH}/es_output/lib64:${LD_LIBRARY_PATH}"
+     ```   
+        其中 ${BUILD_PATH} 是build目录的路径
+   - 进入data目录执行.py文件导出air（文件中使用了 es 的 python 接口来构图）：
      ```
+     python torch_gen_air.py
+     ```
+     - 执行结束后，在data目录下生成.air格式的模型文件，名称为graph.air。
+     - 执行ATC工具命令(关于ATC工具的详细说明，请前往[昇腾社区](www.hiascend.com)查看文档“ATC离线模型编译工具”)，`soc_version`请根据实际环境修改：
+       ```
+       atc --framework=1 --model=./graph.air --soc_version=xxx --output=./model
+       ```
+     - 运行成功后，日志中出现如下打印：
+        ```
+        Define pattern for MatMulAddFusionPass in matcher config sample
+        Define replacement for MatMulAddFusionPass in matcher config sample
+        ```
 
 3. 在线推理
    - 设置环境变量，dump出编译过程中的模型图：
       ```
       export DUMP_GE_GRAPH=1
       ```
-   - 安装es_all.whl
-     ```
-     pip install --force-reinstall --upgrade --target ${ASCEND_PATH}/python/site-package/${CURRENT_PATH}/build/es_output/whl/es_all-*****.whl
-      ```
-   - 设置环境变量，添加es_all.so的路径
-    ```
-    LD_LIBRARY_PATH="${BUILD_PATH}/es_output/lib64:${LD_LIBRARY_PATH}"
-    ```
    - 进入data目录执行.py文件进行在线推理（在线推理请确保已安装torch_npu插件）：
       ```
       python torch_forward_1.py/torch_forward_2.py/torch_forward_3.py

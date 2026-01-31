@@ -61,15 +61,13 @@
    ```
    mkdir build && cd build
    cmake ..
-   make generate_es_custom_code
-   make generate_es_all_code
    ```
    执行后，在**build**目录下产生es_all_build以及es_custom_build目录，内含es构图api的头文件及源码
    
 5. 完成pass的编写后，执行如下命令编译自定义pass so，并将编译后的动态库文件libadd_zero_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
    可以在make后增加可选参数`-j<N>`用于并行执行构建任务，`N`推荐选择CPU核心数或CPU核心数+1。
    ```
-   make [-j<N>]
+   make [-j<N>] add_custom_zero_pass
    cp ./libadd_zero_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libadd_zero_pass.so
    ```
 
