@@ -17,6 +17,10 @@
 #include "graph/node.h"
 #include "graph/operator_reg.h"
 #include "autofuse_frame/autofuse_frames.h"
+#include "common/checker.h"
+#include "common/platform_context.h"
+#include "graph/compute_graph.h"
+#include "ascir_ops.h"
 
 namespace ge {
 const std::string kLoweringDir = "lowering";
@@ -103,6 +107,24 @@ class AutofuseUtils {
     return oss.str();
   }
 
+  // 获取 npu_arch 并调用 InferDataType
+  template <typename OpType>
+  static Status CallAscirInferDataType(const std::vector<DataType> &input_dtypes,
+                                       std::vector<DataType> &expect_output_dtypes) {
+    std::string npu_arch;
+    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+    return OpType::InferDataType(input_dtypes, expect_output_dtypes, npu_arch);
+  }
+
+  // 获取 npu_arch 并调用 CommonInferDtype
+  static Status CallAscirCommonInferDtype(const std::string &op_type,
+                                          const std::vector<DataType> &input_dtypes,
+                                          std::vector<DataType> &expect_output_dtypes) {
+    std::string npu_arch;
+    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatformString(npu_arch));
+    return ge::ascir::CommonInferDtype(op_type, input_dtypes, expect_output_dtypes, npu_arch);
+  }
+
   static bool IsAutoFuseNode(const ge::OpDescPtr &op_desc) {
     // op_desc外部保证非空
     return OpTypeUtils::IsAutofuseNode(op_desc);
@@ -131,8 +153,6 @@ class AutofuseUtils {
   static bool IsSplitType(const std::string &node_type);
 
   static Status DelOneNodeInGraph(const ComputeGraphPtr &graph, const NodePtr &node);
-
-  static Status RemoveUnusefulCastPattern(const ComputeGraphPtr &graph);
 
   static bool CheckAndMulDetect(const std::vector<Expression> &long_dims, const std::vector<Expression> &short_dims,
                                 size_t &sort_idx, std::vector<size_t> &mul_idx);
