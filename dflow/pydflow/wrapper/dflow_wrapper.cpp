@@ -23,6 +23,7 @@
 #include "dlog_pub.h"
 #include "flow_graph/data_flow.h"
 #include "ge/ge_api.h"
+#include "dflow/compiler/session/dflow_api.h"
 #include "parser/onnx_parser.h"
 #include "parser/tensorflow_parser.h"
 
@@ -200,6 +201,15 @@ class PyFlowMsg : public ge::FlowMsg {
     PYBIND11_OVERRIDE_PURE(ge::Status, ge::FlowMsg, SetUserData, data, size, offset);
   }
 };
+std::map<ge::AscendString, ge::AscendString> ConvertToAscendString(const std::map<std::string, std::string> &str_map) {
+  std::map<ge::AscendString, ge::AscendString> ascend_string_map;
+  for (const auto &it : str_map) {
+    AscendString key{it.first.c_str()};
+    AscendString value{it.second.c_str()};
+    ascend_string_map[key] = value;
+  }
+  return ascend_string_map;
+}
 }  // namespace
 
 PYBIND11_MODULE(dflow_wrapper, m) {
@@ -222,13 +232,12 @@ PYBIND11_MODULE(dflow_wrapper, m) {
   m.def(
       "ge_initialize",
       [](const std::map<std::string, std::string> &options) {
-        std::map<ge::AscendString, ge::AscendString> options_ascend_string;
-        for (auto it = options.cbegin(); it != options.cend(); ++it) {
-          AscendString key{it->first.data()};
-          AscendString value{it->second.data()};
-          options_ascend_string[key] = value;
+        auto options_ascend_string = ConvertToAscendString(options);
+        auto ret = ge::GEInitialize(options_ascend_string);
+        if (ret != ge::SUCCESS) {
+          return ret;
         }
-        const auto ret = ge::GEInitialize(options_ascend_string);
+        ret = dflow::DFlowInitialize(options_ascend_string);
         return ret;
       },
       py::call_guard<py::gil_scoped_release>());
@@ -236,6 +245,7 @@ PYBIND11_MODULE(dflow_wrapper, m) {
   m.def(
       "ge_finalize",
       []() {
+        dflow::DFlowFinalize();
         const auto ret = ge::GEFinalize();
         return ret;
       },
@@ -278,14 +288,7 @@ PYBIND11_MODULE(dflow_wrapper, m) {
   m.def("load_graph_pp", [](const std::string &framework, const std::string &graph_file,
                             const std::map<std::string, std::string> &load_params, const std::string &compile_config_path,
                             const std::string &name) {
-    std::map<ge::AscendString, ge::AscendString> params;
-    if (!load_params.empty()) {
-      for (auto it = load_params.cbegin(); it != load_params.cend(); ++it) {
-        AscendString key{it->first.data()};
-        AscendString value{it->second.data()};
-        params[key] = value;
-      }
-    }
+    std::map<ge::AscendString, ge::AscendString> params = ConvertToAscendString(load_params);
     dflow::GraphBuilder err_graph_build = []() {
       ge::Graph graph;
       return graph;
@@ -550,18 +553,17 @@ PYBIND11_MODULE(dflow_wrapper, m) {
         return ge::FlowBufferFactory::ToFlowMsg(raw_data);
       });
 
-  py::class_<Session>(m, "Session")
-      .def(py::init<const std::map<std::string, std::string> &>())
-      .def("add_flow_graph", ([](ge::Session &self, uint32_t graph_id, dflow::FlowGraph &flow_graph,
+  py::class_<dflow::DFlowSession>(m, "DFlowSession")
+      .def(py::init([](const std::map<std::string, std::string> &options) {
+        auto options_ascend_string = ConvertToAscendString(options);
+        // no need add std::nothrow, as it need raise exception to python
+        return new dflow::DFlowSession(options_ascend_string);
+      }), py::return_value_policy::take_ownership)
+      .def("add_flow_graph", ([](ge::Session &self, uint32_t graph_id, ge::dflow::FlowGraph &flow_graph,
                                  const std::map<std::string, std::string> &options) {
              ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
-             std::map<ge::AscendString, ge::AscendString> options_ascend_string;
-             for (auto it = options.cbegin(); it != options.cend(); ++it) {
-               AscendString key{it->first.data()};
-               AscendString value{it->second.data()};
-               options_ascend_string[key] = value;
-             }
-             const auto ret = self.AddGraph(graph_id, flow_graph.ToGeGraph(), options_ascend_string);
+             auto options_ascend_string = ConvertToAscendString(options);
+             const auto ret = self.AddGraph(graph_id, flow_graph, options_ascend_string);
              if (ret != 0) {
                return_msg.ret_code = ret;
                return_msg.error_msg = "Failed to add flow graph, " + ERR_MSG;
