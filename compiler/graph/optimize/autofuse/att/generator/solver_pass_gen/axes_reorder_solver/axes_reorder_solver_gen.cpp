@@ -1179,8 +1179,8 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   bool hit_pattern = NeedUBMultiCoreBalance();
   const auto enable_block_loop_trade_off_by_perf = IsEnableBlockLoopTradeOffByPerf();
   const std::string enable_multicore_ub_tradeoff =
-      ((enable_multicore_ub_tradeoff_ || tiling_schedule_config_.trade_off_config.is_enable || model_enable_multicore_ub_tradeoff_) &&
-       hit_pattern) ? "true" : "false";
+      ((enable_multicore_ub_tradeoff_ || tiling_schedule_config_.trade_off_config.is_enable) && hit_pattern) ? "true"
+                                                                                                             : "false";
   // 根据enable_equal_order_生成不同的Run调用参数
   std::string enable_equal_order_arg = enable_equal_order_ ? ", true" : ", false";
   // 是否开启性能公式权衡核内循环数，vec重型算子/使能多核权衡时不使能该功能

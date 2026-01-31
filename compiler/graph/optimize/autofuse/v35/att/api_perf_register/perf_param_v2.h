@@ -36,6 +36,7 @@ class PerfParamTableV2 : public PerfParamTable {
 };
 
 class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
+ public:
   [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override{
     return false;
   }
@@ -69,6 +70,7 @@ class TilingScheduleConfigTableV2 : public TilingScheduleConfigTable {
 };
 
 class TilingScheduleConfigTableV2HeavyOp : public TilingScheduleConfigTableV2 {
+ public:
   [[nodiscard]] TradeOffConfig GetTradeOffConfig() const override {
     TradeOffConfig config;
     config.is_enable = true;

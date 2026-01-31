@@ -273,16 +273,60 @@ void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
   }
 }
 
+// 判断是否应该跳过某个轴
+bool GenerateTilingExpr::ShouldSkipAxis(const SubAxis *sub_axis,
+                                        const std::set<std::string> &reduce_split_axis_names) const {
+  // 跳过Reduce分核轴和Broadcast分核轴
+  if (sub_axis->is_reduce_split_axis || sub_axis->is_broadcast_split_axis) {
+    GELOGD("[DFX] ShouldSkipAxis: skip sub_axis [%s] (is_reduce_split or is_broadcast_split)",
+           sub_axis->name.c_str());
+    return true;
+  }
+  // 检查是否来自Reduce分核轴
+  if (IsFromReduceSplit(sub_axis, reduce_split_axis_names)) {
+    GELOGD("[DFX] ShouldSkipAxis: skip sub_axis [%s] as it's from reduce split", sub_axis->name.c_str());
+    return true;
+  }
+  return false;
+}
+
+// 检查轴是否来自Reduce分核轴（通过orig_axis链检查）
+bool GenerateTilingExpr::IsFromReduceSplit(const SubAxis *sub_axis,
+                                           const std::set<std::string> &reduce_split_axis_names) const {
+  std::set<const SubAxis *> visited;
+  std::vector<const SubAxis*> to_check = {sub_axis};
+
+  while (!to_check.empty()) {
+    const SubAxis* current = to_check.back();
+    to_check.pop_back();
+
+    if (!visited.insert(current).second) {
+      continue;
+    }
+
+    // 检查当前轴是否是Reduce分核轴的子轴
+    for (const auto *orig_axis : current->orig_axis) {
+      if (orig_axis == nullptr) {
+        continue;
+      }
+      if (reduce_split_axis_names.find(orig_axis->name) != reduce_split_axis_names.end()) {
+        GELOGD("[DFX] IsFromReduceSplit: sub_axis [%s] is from reduce split (orig_axis [%s])",
+               sub_axis->name.c_str(), orig_axis->name.c_str());
+        return true;
+      }
+      to_check.push_back(orig_axis);
+    }
+  }
+  return false;
+}
+
 // 查找A轴：Vectorized轴里从右向左数所有非R轴、非B轴
 // 只从 Store 节点的 loop_axes (SubAxis) 中查找
 std::vector<const AttAxis*> GenerateTilingExpr::FindAAxis(const std::vector<AttAxisPtr> &arg_list) const {
   std::vector<const AttAxis*> result;
 
-  // 收集真正被Reduce掉的轴的名称（而非Reduce分核轴的orig_axis名称）
-  std::set<std::string> reduce_split_axis_names;
-  for (const auto &node : tuning_space_->node_infos) {
-    AttUtils::CollectReduceAxisNames(node, reduce_split_axis_names);
-  }
+  // 收集 Reduce 分核轴名称
+  std::set<std::string> reduce_split_axis_names = CollectReduceSplitAxisNames();
 
   GELOGD("[DFX] FindAAxis: reduce_split_axis_names=%s",
          std::accumulate(
@@ -290,28 +334,8 @@ std::vector<const AttAxis*> GenerateTilingExpr::FindAAxis(const std::vector<AttA
              [](const std::string &acc, const std::string &name) { return acc.empty() ? name : acc + "," + name; })
              .c_str());
 
-  // 收集所有 SubAxis（只从 Store 节点的 loop_axes 中）
-  std::vector<SubAxis *> all_sub_axes;
-  for (const auto &node : tuning_space_->node_infos) {
-    // 只从 Store 节点的 inputs 中查找
-    if (!AttUtils::IsStoreNode(node.node_ptr.get())) {
-      continue;
-    }
-    std::string ss;
-    auto debug_ss = [&ss, &node]() -> const ge::char_t * {
-      for (auto &input : node.inputs) {
-        ss += input->ToString() + ",";
-      }
-      return ss.c_str();
-    };
-    GELOGD("[DFX] FindAAxis: node_name=%s, node_type=%s, inputs=%s", node.name.c_str(), node.node_type.c_str(),
-           debug_ss());
-    for (const auto &input : node.inputs) {
-      all_sub_axes.insert(all_sub_axes.cend(), input->dim_info.begin(), input->dim_info.end());
-    }
-    // 当前仅考虑一个输出节点，后续扩展时需处理多个输出节点，并区分不同的输出节点返回，计算Ratio的时候需要按照A轴最小的Store进行计算
-    break;
-  }
+  // 收集 Store 节点的 SubAxes
+  std::vector<SubAxis*> all_sub_axes = CollectStoreSubAxes();
 
   // 从右向左遍历（最内层开始）
   for (auto it = all_sub_axes.rbegin(); it != all_sub_axes.rend(); ++it) {
@@ -320,120 +344,93 @@ std::vector<const AttAxis*> GenerateTilingExpr::FindAAxis(const std::vector<AttA
     GELOGD("[DFX] FindAAxis: checking sub_axis [%s], is_reduce_split=%d, is_broadcast_split=%d",
            sub_axis->name.c_str(), sub_axis->is_reduce_split_axis, sub_axis->is_broadcast_split_axis);
 
-    // 跳过Reduce分核轴和Broadcast分核轴
-    if (sub_axis->is_reduce_split_axis || sub_axis->is_broadcast_split_axis) {
-      GELOGD("[DFX] FindAAxis: skip sub_axis [%s] (is_reduce_split or is_broadcast_split)", sub_axis->name.c_str());
+    // 根据该轴是否被Reduce，判断是否应该跳过该轴
+    if (ShouldSkipAxis(sub_axis, reduce_split_axis_names)) {
       continue;
     }
 
-    // 检查该轴是否来自Reduce分核轴（通过orig_axis链检查）
-    bool is_from_reduce_split = false;
-    std::set<const SubAxis *> visited;
-    std::vector<const SubAxis *> to_check = {sub_axis};
-    while (!to_check.empty()) {
-      const SubAxis *current = to_check.back();
-      to_check.pop_back();
-      if (visited.count(current)) {
-        continue;
-      }
-      visited.insert(current);
-
-      // 检查当前轴是否是Reduce分核轴的子轴
-      for (const auto *orig_axis : current->orig_axis) {
-        if (orig_axis != nullptr) {
-          if (reduce_split_axis_names.find(orig_axis->name) != reduce_split_axis_names.end()) {
-            is_from_reduce_split = true;
-            GELOGD("[DFX] FindAAxis: sub_axis [%s] is from reduce split (orig_axis [%s])", sub_axis->name.c_str(),
-                   orig_axis->name.c_str());
-            break;
-          }
-          to_check.push_back(orig_axis);
-        }
-      }
-      if (is_from_reduce_split) {
-        break;
-      }
-    }
-
-    if (is_from_reduce_split) {
-      GELOGD("[DFX] FindAAxis: skip sub_axis [%s] as it's from reduce split", sub_axis->name.c_str());
-      continue;
-    }
-
-    // 通过 name 匹配从 arg_list 中找到对应的 AttAxis*
-    for (const auto &axis : arg_list) {
-      if (axis->name == sub_axis->name) {
-        result.push_back(axis.get());
-        GELOGD("[DFX] FindAAxis: found A axis [%s]", sub_axis->name.c_str());
-        break;  // 找到匹配就跳出
-      }
-    }
+    // 通过 name 匹配添加到 result
+    AddAxisByName(sub_axis, arg_list, result);
   }
 
-  GELOGI("[DFX] FindAAxis: found %zu A axes", result.size());
+  GELOGI("[DFX] FindAAxis: found %zu A axes[%s]", result.size(),
+         std::accumulate(result.begin(), result.end(), std::string(), [](const std::string &acc, const AttAxis *axis) {
+           return acc.empty() ? axis->name : acc + "," + axis->name;
+         }).c_str());
   return result;
 }
 
-// 获取轴的原始大小（通过遍历orig_axis）
-Expr GenerateTilingExpr::GetOriginalAxisSize(const AttAxis *axis) const {
-  // 调用重载版本，传入空的reduce_axis_orig_names集合
-  return GetOriginalAxisSize(axis, {});
+// 收集 Reduce 分核轴名称
+std::set<std::string> GenerateTilingExpr::CollectReduceSplitAxisNames() const {
+  std::set<std::string> reduce_split_axis_names;
+  for (const auto &node : tuning_space_->node_infos) {
+    AttUtils::CollectReduceAxisNames(node, reduce_split_axis_names);
+  }
+  return reduce_split_axis_names;
 }
 
-// 获取轴的原始大小（通过遍历orig_axis，跳过Reduce轴）
-Expr GenerateTilingExpr::GetOriginalAxisSize(const AttAxis *axis,
-                                             const std::set<std::string> &reduce_axis_orig_names) const {
-  if (axis == nullptr || axis->size == nullptr) {
-    GELOGD("[DFX] GetOriginalAxisSize: axis is null or has no size, return 1");
-    return ge::Symbol(1);
-  }
-
-  GELOGD("[DFX] GetOriginalAxisSize: input axis [%s], axis_pos=%d, size=%s",
-         axis->name.c_str(), static_cast<int>(axis->axis_pos), Str(axis->size->symbol_expr).c_str());
-
-  // 对于Tile内轴（INNER）或合并轴（MERGED），直接使用自身的size
-  // 这些轴的size已经包含了正确的表达式（如 S1/s1t_size）
-  if (axis->axis_pos == AxisPosition::INNER || axis->axis_pos == AxisPosition::MERGED) {
-    // 检查该轴本身是否为Reduce轴（通过检查name）
-    if (reduce_axis_orig_names.find(axis->name) != reduce_axis_orig_names.end()) {
-      GELOGD("[DFX] GetOriginalAxisSize: axis [%s] is reduce axis, return 1",
-             axis->name.c_str());
-      return ge::Symbol(1);
+// 收集 Store 节点的 SubAxes
+std::vector<SubAxis*> GenerateTilingExpr::CollectStoreSubAxes() const {
+  std::vector<SubAxis*> all_sub_axes;
+  for (const auto &node : tuning_space_->node_infos) {
+    bool is_store = (node.node_type == kStore);
+    if (node.node_ptr != nullptr) {
+      is_store = AttUtils::IsStoreNode(node.node_ptr.get());
     }
-    GELOGD("[DFX] GetOriginalAxisSize: axis [%s] is INNER/MERGED, returning size=%s",
-           axis->name.c_str(), Str(axis->size->symbol_expr).c_str());
-    return axis->size->symbol_expr;
-  }
 
-  // 对于其他轴（如ORIGIN），遍历orig_axis获取大小
-  Expr size = ge::Symbol(1);
-  std::set<std::string> visited_orig_axis_names;
-  for (auto *orig_axis : axis->orig_axis) {
-    if ((orig_axis != nullptr) && (orig_axis->size != nullptr) && (orig_axis->size->symbol_expr.IsValid())) {
-      // 检查orig_axis的name是否为Reduce轴
-      bool is_reduce_axis = reduce_axis_orig_names.find(orig_axis->name) != reduce_axis_orig_names.end();
-      if (is_reduce_axis) {
-        GELOGD("[DFX] GetOriginalAxisSize: skip reduce axis [%s]", orig_axis->name.c_str());
-        continue;
-      }
-      if (visited_orig_axis_names.insert(orig_axis->name).second) {
-        GELOGD("[DFX] GetOriginalAxisSize: visited orig_axis [%s], size=%s",
-               orig_axis->name.c_str(), Str(orig_axis->size->symbol_expr).c_str());
-      } else {
-        GELOGD("[DFX] GetOriginalAxisSize: skip visited orig_axis [%s]", orig_axis->name.c_str());
-        continue;
-      }
-      if (size == ge::Symbol(1)) {
-        size = orig_axis->size->symbol_expr;
-      } else {
-        size = ge::sym::Mul(size, orig_axis->size->symbol_expr);
-      }
+    if (!is_store) {
+      continue;
+    }
+
+    GELOGD("[DFX] CollectStoreSubAxes: node_name=%s, node_type=%s, inputs=%s", node.name.c_str(), node.node_type.c_str(),
+           std::accumulate(node.inputs.begin(), node.inputs.end(), std::string(),
+           [](const std::string &acc, const auto &input) { return acc.empty() ? input->ToString() :
+           acc + "," + input->ToString(); }).c_str());
+
+    for (const auto &input : node.inputs) {
+      all_sub_axes.insert(all_sub_axes.cend(), input->dim_info.begin(), input->dim_info.end());
+    }
+    // 当前仅考虑一个输出节点，后续扩展时需处理多个输出节点
+    break;
+  }
+  return all_sub_axes;
+}
+
+// 通过名称匹配添加 A 轴
+void GenerateTilingExpr::AddAxisByName(const SubAxis* sub_axis, const std::vector<AttAxisPtr>& arg_list,
+                                        std::vector<const AttAxis*>& result) const {
+  for (const auto &axis : arg_list) {
+    if (axis->name == sub_axis->name) {
+      result.push_back(axis.get());
+      GELOGD("[DFX] AddAxisByName: found A axis [%s]", sub_axis->name.c_str());
+      break;
     }
   }
+}
 
-  GELOGD("[DFX] GetOriginalAxisSize: returning size=%s for axis [%s]",
-         Str(size).c_str(), axis->name.c_str());
-  return size;
+// 将表达式转换为 upper_bound 形式
+Expr GenerateTilingExpr::ApplyUpperBoundTransform(const Expr& size_expr) const {
+  auto symbols = size_expr.FreeSymbols();
+  std::vector<std::pair<Expr, Expr>> replace_pairs;
+
+  for (const auto& sym : symbols) {
+    if (sym.IsConstExpr()) {
+      continue;
+    }
+    std::string sym_name = Str(sym);
+    std::string upper_bound_expr = sym_name + ".upper_bound(" + sym_name + ".upper_bound_vars)";
+    replace_pairs.emplace_back(sym, ge::Symbol(upper_bound_expr.c_str()));
+  }
+
+  return size_expr.Replace(replace_pairs);
+}
+
+// 获取 cache_line_size
+uint32_t GenerateTilingExpr::GetCacheLineSize() const {
+  if (tuning_space_->tiling_schedule_config_table != nullptr) {
+    return tuning_space_->tiling_schedule_config_table->GetCacheLineSize();
+  }
+  return kDefaultCacheLineSize;
 }
 
 // 计算惩罚的core_num_ratio
@@ -460,20 +457,7 @@ Expr GenerateTilingExpr::CalcPenaltyCoreNumRatio(const AttAxis *split_axis,
 
     // 只有Tile切分轴(INNER)才替换为 upper_bound 形式
     if (a_axis->axis_pos == AxisPosition::INNER) {
-      // 替换为 upper_bound 形式：s1t_size -> s1t_size.upper_bound(s1t_size.upper_bound_vars)
-      auto symbols = size_expr.FreeSymbols();
-      std::vector<std::pair<Expr, Expr>> replace_pairs;
-      for (const auto &sym : symbols) {
-        if (sym.IsConstExpr()) {
-          continue;
-        }
-        std::string sym_name = Str(sym);
-        // 创建 upper_bound 表达式
-        std::string upper_bound_expr = sym_name + ".upper_bound(" + sym_name + ".upper_bound_vars)";
-        replace_pairs.emplace_back(sym, ge::Symbol(upper_bound_expr.c_str()));
-      }
-      final_size = size_expr.Replace(replace_pairs);
-
+      final_size = ApplyUpperBoundTransform(size_expr);
       GELOGD("[DFX] CalcPenaltyCoreNumRatio: a_axis=%s (INNER, Tile), size=%s -> upper_bound=%s",
              a_axis->name.c_str(), Str(size_expr).c_str(), Str(final_size).c_str());
     } else {
@@ -495,10 +479,7 @@ Expr GenerateTilingExpr::CalcPenaltyCoreNumRatio(const AttAxis *split_axis,
   }
 
   // 获取CacheLine大小
-  uint32_t cache_line_size = kDefaultCacheLineSize;
-  if (tuning_space_->tiling_schedule_config_table != nullptr) {
-    cache_line_size = tuning_space_->tiling_schedule_config_table->GetCacheLineSize();
-  }
+  uint32_t cache_line_size = GetCacheLineSize();
 
   // 计算 core_num_ratio = (a_axis_size * data_type_size) / cache_line_size
   Expr core_num_ratio = (a_axis_size * ge::Symbol(data_type_size)) / ge::Symbol(cache_line_size);
@@ -509,90 +490,6 @@ Expr GenerateTilingExpr::CalcPenaltyCoreNumRatio(const AttAxis *split_axis,
          data_type_size, cache_line_size, Str(core_num_ratio).c_str());
 
   return core_num_ratio;
-}
-
-// 获取输入变量名称集合（参考 ArgsManager::GetOrigVarInfos 中 is_input_var 的标记逻辑）
-std::set<std::string> GenerateTilingExpr::GetInputVarNames(const ModelInfo &model_info) const {
-  std::set<std::string> input_var_names;
-
-  // 情况1: axis_pos == ORIGIN 的轴，标记为 is_input_var
-  for (const auto &axis : model_info.arg_list) {
-    if (axis->size == nullptr || !axis->size->symbol_expr.IsValid()) {
-      continue;
-    }
-
-    if (axis->axis_pos == AxisPosition::ORIGIN) {
-      auto size_symbols = axis->size->symbol_expr.FreeSymbols();
-      for (const auto &sym : size_symbols) {
-        input_var_names.insert(Str(sym));
-      }
-    } else if (axis->size->symbol_expr.GetExprType() == ge::ExprType::kExprOperation) {
-      // 情况2: 操作类型的 FreeSymbols 中的变量符号标记为 is_input_var
-      auto size_symbols = axis->size->symbol_expr.FreeSymbols();
-      for (const auto &sym : size_symbols) {
-        if (sym.GetExprType() == ge::ExprType::kExprVariable) {
-          input_var_names.insert(Str(sym));
-        }
-      }
-    }
-  }
-
-  // 情况3: model_info.sizes 中的额外变量
-  for (const auto &size_var : model_info.sizes) {
-    input_var_names.insert(Str(size_var));
-  }
-
-  return input_var_names;
-}
-
-// 处理表达式中的符号，为输入变量添加 .value 后缀
-// 返回处理后的表达式，若有符号不在输入变量列表中则返回无效表达式
-Expr GenerateTilingExpr::ProcessExprSymbols(const Expr &expr, const ModelInfo &model_info) const {
-  auto input_var_names = GetInputVarNames(model_info);
-  auto free_symbols = expr.FreeSymbols();
-
-  // 检查符号是否都在输入变量列表中
-  for (const auto &sym : free_symbols) {
-    if (sym.IsConstExpr()) {
-      continue;
-    }
-
-    std::string sym_name = Str(sym);
-    if (sym_name.empty()) {
-      continue;
-    }
-
-    if (input_var_names.find(sym_name) == input_var_names.end()) {
-      GELOGW("[DFX] Symbol %s not found in input variables, cannot enable penalty config, "
-             "model_name=%s", sym_name.c_str(), model_info.graph_name.c_str());
-      return Expr();  // 返回无效表达式
-    }
-  }
-
-  // 构建替换对：将符号替换为带 .value 的表达式
-  std::vector<std::pair<Expr, Expr>> replace_pairs;
-  for (const auto &sym : free_symbols) {
-    if (sym.IsConstExpr()) {
-      continue;
-    }
-
-    std::string sym_name = Str(sym);
-    if (sym_name.empty()) {
-      continue;
-    }
-
-    // 创建带 .value 后缀的符号表达式
-    std::string value_sym_name = sym_name + ".value";
-    Expr value_expr = ge::Symbol(value_sym_name.c_str());
-    replace_pairs.emplace_back(sym, value_expr);
-  }
-
-  // 使用 Replace 替换符号
-  if (replace_pairs.empty()) {
-    return expr;
-  }
-
-  return expr.Replace(replace_pairs);
 }
 
 // 应用惩罚配置到 ModelInfo
@@ -650,7 +547,6 @@ void GenerateTilingExpr::ApplyPenaltyConfigToModelInfo(ModelInfo &model_info) {
   }
 
   GELOGD("[DFX] No Reduce split axis found, model_name=%s", model_info.graph_name.c_str());
-  // 注意：这里已经设置了基础配置，无需额外操作
 }
 
 ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
@@ -686,7 +582,7 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
     UpdateNeedUBMCTradeoff(model_info);
   }
 
-  // 新增：检测并应用惩罚配置
+  // 检测并应用惩罚配置（根据是否存在Reduce分核场景，后续补齐Broadcast分核场景）
   ApplyPenaltyConfigToModelInfo(model_info);
 
   return ge::SUCCESS;

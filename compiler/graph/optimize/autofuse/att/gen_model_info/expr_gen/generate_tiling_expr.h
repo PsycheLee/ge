@@ -68,22 +68,33 @@ private:
   // 辅助方法：查找A轴（Vectorized轴里从右向左数第一个非R轴、非B轴）
   std::vector<const AttAxis*> FindAAxis(const std::vector<AttAxisPtr> &arg_list) const;
 
-  // 辅助方法：获取轴的原始大小
-  Expr GetOriginalAxisSize(const AttAxis *axis) const;
-  Expr GetOriginalAxisSize(const AttAxis *axis, const std::set<std::string> &reduce_axis_orig_names) const;
+  // 辅助方法：判断是否应该跳过某个轴
+  bool ShouldSkipAxis(const SubAxis* sub_axis, const std::set<std::string>& reduce_split_axis_names) const;
+
+  // 辅助方法：检查轴是否来自Reduce分核轴
+  bool IsFromReduceSplit(const SubAxis *sub_axis, const std::set<std::string> &reduce_split_axis_names) const;
+
+  // 辅助方法：收集 Reduce 分核轴名称
+  std::set<std::string> CollectReduceSplitAxisNames() const;
+
+  // 辅助方法：收集 Store 节点的 SubAxes
+  std::vector<SubAxis*> CollectStoreSubAxes() const;
+
+  // 辅助方法：通过名称匹配添加 A 轴
+  void AddAxisByName(const SubAxis* sub_axis, const std::vector<AttAxisPtr>& arg_list,
+                     std::vector<const AttAxis*>& result) const;
 
   // 辅助方法：计算惩罚的core_num_ratio
   Expr CalcPenaltyCoreNumRatio(const AttAxis *split_axis, const std::vector<const AttAxis*> &a_axes) const;
 
+  // 辅助方法：将表达式转换为 upper_bound 形式
+  Expr ApplyUpperBoundTransform(const Expr& size_expr) const;
+
+  // 辅助方法：获取 cache_line_size
+  uint32_t GetCacheLineSize() const;
+
   // 辅助方法：应用惩罚配置到 ModelInfo
   void ApplyPenaltyConfigToModelInfo(ModelInfo &model_info);
-
-  // 获取输入变量名称集合（参考 ArgsManager::GetOrigVarInfos 中 is_input_var 的标记逻辑）
-  std::set<std::string> GetInputVarNames(const ModelInfo &model_info) const;
-
-  // 处理表达式中的符号，为输入变量添加 .value 后缀
-  // 返回处理后的表达式，若有符号不在输入变量列表中则返回无效表达式
-  Expr ProcessExprSymbols(const Expr &expr, const ModelInfo &model_info) const;
 
   TuningSpacePtr tuning_space_;
 };

@@ -482,8 +482,6 @@ void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetTilingCaseIdent({args_manager_.GetModelInfo().schedule_group_ident,
                                  args_manager_.GetModelInfo().tiling_case_id,
                                  args_manager_.GetModelInfo().sub_case_tag});
-  solver_gen.SetModelEnableMulticoreUBTradeoff(
-      args_manager_.GetModelInfo().tiling_schedule_config.trade_off_config.is_enable);
   GELOGD("[DFX]Set %s to and tiling schedule %s axes reorder solver gen", DebugString().c_str(),
          args_manager_.GetModelInfo().tiling_schedule_config.DebugString().c_str());
 }

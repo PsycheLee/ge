@@ -912,29 +912,43 @@ ge::Status AscendGraphParser::CheckReduceBroadcastSplitStoreConflict(const ge::A
         continue;
       }
 
-      // 检查该轴是否是Reduce分核轴
-      for (const auto &orig_name : axis->orig_axis_name) {
-        if (reduce_axis_orig_names.find(orig_name) != reduce_axis_orig_names.end()) {
-          axis->is_reduce_split_axis = true;
-          GELOGD("[DFX] Marked axis [%s] as reduce split axis in node [%s] of graph[%s]",
-                 axis->name.c_str(), node.name.c_str(), graph.GetName().c_str());
-          break;
-        }
+      // 检查并标记该轴是否为Reduce分核轴
+      if (CheckAndMarkReduceSplitAxis(axis, reduce_axis_orig_names)) {
+        continue;  // 已标记为Reduce分核轴，跳过Broadcast检查
       }
 
-      // 检查该轴是否是Broadcast分核轴
-      for (const auto &orig_name : axis->orig_axis_name) {
-        if (broadcast_axis_orig_names.find(orig_name) != broadcast_axis_orig_names.end()) {
-          axis->is_broadcast_split_axis = true;
-          GELOGD("[DFX] Marked axis [%s] as broadcast split axis in node [%s] of graph[%s]",
-                 axis->name.c_str(), node.name.c_str(), graph.GetName().c_str());
-          break;
-        }
-      }
+      // 检查并标记该轴是否为Broadcast分核轴
+      CheckAndMarkBroadcastSplitAxis(axis, broadcast_axis_orig_names);
     }
   }
 
   return ge::SUCCESS;
+}
+
+// 检查并标记轴是否为 Reduce 分核轴
+bool AscendGraphParser::CheckAndMarkReduceSplitAxis(
+    SubAxis *axis, const std::set<std::string> &reduce_axis_orig_names) {
+  for (const auto &orig_name : axis->orig_axis_name) {
+    if (reduce_axis_orig_names.find(orig_name) != reduce_axis_orig_names.end()) {
+      axis->is_reduce_split_axis = true;
+      GELOGD("[DFX] Marked axis [%s] as reduce split axis", axis->name.c_str());
+      return true;
+    }
+  }
+  return false;
+}
+
+// 检查并标记轴是否为 Broadcast 分核轴
+bool AscendGraphParser::CheckAndMarkBroadcastSplitAxis(
+    SubAxis *axis, const std::set<std::string> &broadcast_axis_orig_names) {
+  for (const auto &orig_name : axis->orig_axis_name) {
+    if (broadcast_axis_orig_names.find(orig_name) != broadcast_axis_orig_names.end()) {
+      axis->is_broadcast_split_axis = true;
+      GELOGD("[DFX] Marked axis [%s] as broadcast split axis", axis->name.c_str());
+      return true;
+    }
+  }
+  return false;
 }
 
 ge::Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {

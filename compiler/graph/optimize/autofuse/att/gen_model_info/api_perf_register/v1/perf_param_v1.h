@@ -30,6 +30,7 @@ class PerfParamTableV1 : public PerfParamTable {
 };
 
 class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
+ public:
   [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override {
     return true;
   }
@@ -59,6 +60,7 @@ class TilingScheduleConfigTableV1 : public TilingScheduleConfigTable {
 };
 
 class TilingScheduleConfigTableV1HeavyOp : public TilingScheduleConfigTableV1 {
+ public:
   [[nodiscard]] bool IsEnableBlockLoopAutoTune() const override{
     return false;
   }
