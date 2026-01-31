@@ -109,9 +109,6 @@ namespace att {
     void SetEnableMulticoreUBTradeoff(const bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
-    void SetModelEnableMulticoreUBTradeoff(bool model_enable_multicore_ub_tradeoff) {
-      model_enable_multicore_ub_tradeoff_ = model_enable_multicore_ub_tradeoff;
-    }
     void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
       enable_autofuse_pgo_ = enable_autofuse_pgo;
     }
@@ -218,7 +215,6 @@ namespace att {
     Expr reserved_ub_size_{CreateExpr(0)};
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
-    bool model_enable_multicore_ub_tradeoff_{false};
     bool enable_autofuse_pgo_{false};
     int64_t pgo_step_max_{16};
     bool enable_high_perf_{false};
