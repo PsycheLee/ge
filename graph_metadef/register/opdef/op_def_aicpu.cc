@@ -17,10 +17,10 @@ OpAICPUDef::OpAICPUDef() : impl_(new(std::nothrow) OpAICPUDefImpl) {
     .FlagPartial(false)
     .ComputeCost("100")
     .FlagAsync(false)
-    .OpKernelLib("AICPUKernel")
+    .OpKernelLib("CUSTAICPUKernel")
     .KernelSo("libcpu_kernels.so")
     .FunctionName("RunCpuKernel")
-    .UserDefined(false);
+    .UserDefined(true);
 }
 
 OpAICPUDef::OpAICPUDef(const OpAICPUDef &aicpu_def) : impl_(new(std::nothrow) OpAICPUDefImpl) {
