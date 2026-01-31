@@ -1,10 +1,10 @@
 #!/bin/bash
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
@@ -155,18 +155,18 @@ build_ascgen-dev() {
 
   # Set test-related flags based on UT/ST mode
   if [[ "X$ENABLE_UT" = "Xon" ]]; then
-   ENABLE_TEST_FLAG="True"
-   ENABLE_GE_UT_FLAG="on"
+    ENABLE_TEST_FLAG="True"
+    ENABLE_GE_UT_FLAG="on"
   else
-   ENABLE_TEST_FLAG=""
-   ENABLE_GE_UT_FLAG=""
+    ENABLE_TEST_FLAG=""
+    ENABLE_GE_UT_FLAG=""
   fi
 
   if [[ "X$ENABLE_ST" = "Xon" ]]; then
-   ENABLE_TEST_FLAG="True"
-   ENABLE_GE_ST_FLAG="on"
+    ENABLE_TEST_FLAG="True"
+    ENABLE_GE_ST_FLAG="on"
   else
-   ENABLE_GE_ST_FLAG=""
+    ENABLE_GE_ST_FLAG=""
   fi
 
   CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
@@ -720,7 +720,15 @@ build_backend() {
                       matmul_compare_scalar_test_e2e_v2 \
                       div_abs_test_e2e_v2 \
                       bf16_add_test_e2e_v2 \
-                      bf16_nddma_add_test_e2e_v2"
+                      bf16_nddma_add_test_e2e_v2 \
+                      abs_bf16_test_e2e_v2 \
+                      abs_uint8_test_e2e_v2 \
+                      erf_bf16_test_e2e_v2 \
+                      load_bitwise_not_store_test_e2e_v2 \
+                      load_bitwise_or_store_test_e2e_v2 \
+                      load_bitwise_xor_store_test_e2e_v2 \
+                      ceil_bf16_test_e2e_v2 \
+                      cos_bf16_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]

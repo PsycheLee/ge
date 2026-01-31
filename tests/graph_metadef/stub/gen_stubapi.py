@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: UTF-8 -*-
+# -------------------------------------------------------------------
 # -----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
@@ -82,6 +83,14 @@ RETURN_STATEMENTS = {
     'std::vector<ScalarVar>& OpParamDef::': '    return this->impl_->init_value_list;',
     'OpAttrDef& OpAttrDef::': '    return *this;',
     'OpDef& OpDef::': '    return *this;',
+    'OpAICPUDef& OpAICPUDef::': '    return *this;',
+    'std::vector<ge::AscendString>& OpAICPUDef::': '    return this->impl_->cfg_keys;',
+    'std::map<ge::AscendString, ge::AscendString>& OpAICPUDef::': '    return this->impl_->cfg_info;',
+    'ge::AscendString& OpAICPUDef::': '    return this->impl_->cfg_info[key];',
+    'OpHostCPUDef& OpHostCPUDef::': '    return *this;',
+    'std::vector<ge::AscendString>& OpHostCPUDef::': '    return this->impl_->cfg_keys;',
+    'std::map<ge::AscendString, ge::AscendString>& OpHostCPUDef::': '    return this->impl_->cfg_info;',
+    'ge::AscendString& OpHostCPUDef::': '    return this->impl_->cfg_info[key];',
     'OpMC2Def& OpMC2Def::': '    return *this;',
     'OpParamDef& OpParamDef::': '    return *this;',
     'OpMC2Def& OpDef::': '    return this->impl_->op_mc2;',
@@ -92,6 +101,8 @@ RETURN_STATEMENTS = {
     'std::map<ge::AscendString, OpAICoreConfig>& OpAICoreDef::': '   return this->impl_->aicore_configs;',
     'OpAICoreDef& OpAICoreDef::': '    return *this;',
     'OpAICoreDef& OpDef::': '    return this->impl_->op_aicore;',
+    'OpAICPUDef& OpDef::': '    return this->impl_->op_aicpu;',
+    'OpHostCPUDef& OpDef::': '    return this->impl_->op_hostcpu;',
     'gert::OpImplKernelRegistry::TilingKernelFunc&': '    return this->impl_->tiling_func;',
     'OpParamDef& OpAICoreConfig::': '    static OpParamDef def("");\n    return def;',
     'std::vector<OpParamDef>& OpAICoreConfig::': '    static std::vector<OpParamDef> vec;\n    return vec;',
@@ -161,7 +172,6 @@ RETURN_STATEMENTS = {
     'OpBankParseFunV2&': '    return parse_funcV2_;',
     'OpBankKeyConvertFunV2&': '    return convert_funcV2_;',
     'StructSizeInfoBase& StructSizeInfoBase::': '    return *this;',
-
     'CTilingDataClassFactory& CTilingDataClassFactory::': '    return *this;',
     'TilingDataStructBase& TilingDataStructBase::': '    return *this;',
     'std::shared_ptr<TilingDef>': '    return nullptr;',
@@ -212,6 +222,7 @@ RETURN_STATEMENTS = {
     'std::vector<std::pair<int64_t, int64_t>>': '    return {};',
     'OpsProtoManager* OpsProtoManager::': '    static OpsProtoManager instance;\n    return &instance;',
     'Operator': '    return Operator();',
+    'std::unique_ptr<BaseCustomOp>': 'return nullptr;',
     'std::map<size_t, std::pair<size_t, size_t>>': '    return {};',
     'GeTensor': '    return GeTensor();',
     'GeTensorPtr': '    return nullptr;',
@@ -372,7 +383,10 @@ SKIP_METHODS = [
     "FeedStreamCtrlMap",
     "GenerateStreamCtrlMap",
     "ConvertPartitionCalledOp",
-    "StridedOptimize"
+    "StridedOptimize",
+    "GetAllCustomOpApiSoPaths",
+    "CallInitFunc",
+    "UpdateFormatImpl"
 ]
 
 """
@@ -787,8 +801,8 @@ class H2CC(object):
             logging.info('declaration class:[%s]', class_name)
             # the class definition already exists
             if class_name in ['Graph', 'GNode', 'OpParamDefImpl', 'OpParamTrunk', 'OpAttrDefImpl',
-                              'OpAICoreConfigImpl', 'OpAICoreDefImpl', 'OpMC2DefImpl', 'OpDefImpl',
-                              'Operator', 'GeTensorSerializeUtils', 'OpImplSpaceRegistryV2']:
+                              'OpAICoreConfigImpl', 'OpAICoreDefImpl', 'OpAICPUDefImpl', 'OpHostCPUDefImpl', 'OpMC2DefImpl',
+                              'OpDefImpl', 'Operator', 'GeTensorSerializeUtils', 'OpImplSpaceRegistryV2']:
                 return 'pass'
             context = "class %s {\n"\
                       "  public:\n" \
