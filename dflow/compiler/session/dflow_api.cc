@@ -154,6 +154,9 @@ DFlowSession::DFlowSession(const std::map<AscendString, AscendString> &options) 
 }
 
 DFlowSession::~DFlowSession() {
+  if (dflow_session_impl_ == nullptr) {
+    return;
+  }
   GELOGT(TRACE_INIT, "Start to destroy session.");
   // 0.check init status
   if (!g_dflow_ge_initialized) {
@@ -163,10 +166,6 @@ DFlowSession::~DFlowSession() {
   Status ret = FAILED;
   std::lock_guard<std::mutex> lock(g_dflow_ge_release_mutex);
   try {
-    if (dflow_session_impl_ == nullptr) {
-      GELOGE(GE_CLI_SESS_DESTROY_FAILED, "DFlow session impl is null");
-      REPORT_INNER_ERR_MSG("E19999", "Failed to destroy session: DFlow session impl is null");
-    }
     const uint64_t session_id = dflow_session_impl_->GetSessionId();
     // call DestroySession
     GELOGT(TRACE_RUNNING, "DFlowSession id is %lu", session_id);
