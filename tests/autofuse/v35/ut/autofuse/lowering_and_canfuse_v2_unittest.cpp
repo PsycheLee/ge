@@ -785,18 +785,18 @@ void VerifyProcessedCanNotFuseBatchBroadcastGraph(const std::shared_ptr<ge::Comp
   auto Add_2 = cg->FindNode("Add_2");
   ASSERT_NE(Add_2, nullptr);
 
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ge::AscIrLowerer lowerer1;
+  ASSERT_EQ(lowerer1.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
   FusionStrategySolver fusion_strategy_solver1;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver1.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer1.Lifting(cg), GRAPH_SUCCESS);
 
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
-  CubeFixpipPass cube_fixpip_pass;
-  EXPECT_EQ(cube_fixpip_pass.Run(cg), SUCCESS);
+  AscBackendPostProcessor post_processor1;
+  EXPECT_EQ(post_processor1.Do(cg), SUCCESS);
+  CubeFixpipPass cube_fixpip_pass1;
+  EXPECT_EQ(cube_fixpip_pass1.Run(cg), SUCCESS);
 
   for (auto &node : cg->GetDirectNode()) {
     std::cout << "node name is " << node->GetNamePtr() << std::endl;

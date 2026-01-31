@@ -18,8 +18,6 @@
 #include "common/ge_common/fmk_error_codes.h"
 #include "external/ge_common/ge_api_error_codes.h"
 #include "graph/types.h"
-#include "external/ge_common/ge_api_types.h"
-#include "exe_graph/runtime/tensor.h"
 
 namespace ge {
 enum RuntimeType { HOST = 0, DEVICE = 1 };
@@ -59,12 +57,17 @@ enum OpEngineType {
   ENGINE_AIVECTOR = 4  // not support
 };
 
-enum InputAippType { DATA_WITHOUT_AIPP = 0, DATA_WITH_STATIC_AIPP, DATA_WITH_DYNAMIC_AIPP, DYNAMIC_AIPP_NODE };
+enum InputAippType : int32_t {
+  DATA_WITHOUT_AIPP = 0,
+  DATA_WITH_STATIC_AIPP,
+  DATA_WITH_DYNAMIC_AIPP,
+  DYNAMIC_AIPP_NODE
+};
 
-enum OfflineModelFormat { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
+enum class OfflineModelFormat : int32_t { OM_FORMAT_DEFAULT, OM_FORMAT_LITE, OM_FORMAT_NANO, OM_FORMAT_MOBILE };
 
-const char_t *const GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
-const char_t *const GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";
+constexpr const char_t *GE_ENGINE_ATTR_MEM_TYPE_HBM = "HBM";
+constexpr const char_t *GE_OPTION_EXEC_PLACEMENT = "ge.exec.placement";
 
 // profiling data
 
@@ -84,6 +87,9 @@ const std::string kEngineNameHccl = "ops_kernel_info_hccl";
 const std::string kEngineNameRts = "DNN_VM_RTS_OP_STORE";
 const std::string kEngineNameHostCpu = "DNN_VM_HOST_CPU_OP_STORE";
 const std::string kEngineNameGeLocal = "DNN_VM_GE_LOCAL_OP_STORE";
+const std::string kEngineNameCustom = "DNN_VM_CUSTOM";
+const std::string kCustomOpKernelLibName = "DNN_VM_CUSTOM_OP_STORE";
+const std::string kCustomGraphOptimizer = "custom_graph_optimizer";
 const std::string kEngineNameAiCpu = "aicpu_ascend_kernel";
 const std::string kEngineNameAiCpuTf = "aicpu_tf_kernel";
 const std::string kEngineNameAiCore = "AIcoreEngine";
@@ -308,18 +314,19 @@ struct ModelQueueArg {
   std::vector<uint32_t> input_queue_ids;
   std::vector<uint32_t> output_queue_ids;
   std::vector<FileConstantMem> file_constant_mems;
+  bool need_clear_dfx_cache {false};
 };
 
 struct ModelParam {
   ModelParam() : priority(0), mem_base(0U), mem_size(0U), weight_base(0U), weight_size(0U), fixed_mem_base(0U),
                  fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(nullptr),
-                 external_var_addr_(nullptr), external_var_size_(0) {}
+                 external_var_addr_(nullptr), external_var_size_(0), need_clear_dfx_cache_(false) {}
   ModelParam(const int32_t pri, const uintptr_t m_base, const size_t m_len, const uintptr_t w_base, const size_t w_len,
              const std::vector<FileConstantMem> *const file_constant_mems = nullptr,
-             void* external_var_addr= nullptr, uint64_t external_var_size = 0)
+             void* external_var_addr= nullptr, uint64_t external_var_size = 0, bool need_clear_dfx_cache = false)
       : priority(pri), mem_base(m_base), mem_size(m_len), weight_base(w_base), weight_size(w_len), fixed_mem_base(0U),
         fixed_mem_size(0U), p2p_fixed_mem_base(0U), p2p_fixed_mem_size(0U), file_constant_mems(file_constant_mems),
-        external_var_addr_(external_var_addr), external_var_size_(external_var_size) {}
+        external_var_addr_(external_var_addr), external_var_size_(external_var_size), need_clear_dfx_cache_(need_clear_dfx_cache) {}
   virtual ~ModelParam() = default;
 
   int32_t priority;
@@ -334,6 +341,7 @@ struct ModelParam {
   const std::vector<FileConstantMem> *const file_constant_mems;
   void* external_var_addr_;
   uint64_t external_var_size_;
+  bool need_clear_dfx_cache_;
 };
 
 // The definition of Model information
@@ -359,21 +367,9 @@ class GE_FUNC_VISIBILITY ModelListener {
   /// @param [in] resultCode Execution results
   ///
   virtual Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
-                               std::vector<ge::Tensor> &outputs) = 0;
-  ///
-  /// @brief Asynchronous callback interface
-  /// @param [in] model_id   Model ID of the callback
-  /// @param [in] data_index Index of the input_data
-  /// @param [in] resultCode Execution results
-  ///
-  virtual Status OnComputeDone(uint32_t model_id, uint32_t data_index, uint32_t result_code,
                                std::vector<gert::Tensor> &outputs) = 0;
 
   virtual void SetCallback(const RunAsyncCallbackV2 &callback) {
-    (void)callback;
-  }
-
-  virtual void SetCallback(const RunAsyncCallback &callback) {
     (void)callback;
   }
 
@@ -529,6 +525,7 @@ struct ModelQueueParam {
   bool io_with_tensor_desc {false};
   bool copy_inputs_for_non_zero_copy {false};
   const std::vector<FileConstantMem> *file_constant_mems{nullptr};
+  bool need_clear_dfx_cache {false};
 };
 
 // internal options

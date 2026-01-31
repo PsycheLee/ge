@@ -11,12 +11,15 @@
 #define UTIL_ATT_UTILS_H_
 
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "base/model_info.h"
 namespace att {
 class AttUtils {
  public:
   static bool IsLoadNode(ge::AscNode *node);
   static bool IsStoreNode(ge::AscNode *node);
   static bool IsLoadStoreNode(ge::AscNode *node);
+  static bool IsTileSplitAxis(const AttAxisPtr &axis);
+  static bool GetLastTileSplitAxisName(ge::AscNode &node, const ge::AscGraph &graph, std::string &axis_name);
 };
 }
 #endif // UTIL_ATT_UTILS_H_
