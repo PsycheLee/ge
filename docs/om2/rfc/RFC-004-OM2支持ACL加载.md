@@ -1,79 +1,83 @@
 # RFC-004: OM2 支持 ACL 加载
 
-## 概述和目标
+## 摘要
+本提案旨对新增的 OM2 格式做 ACL 接口适配，支持 OM2 格式模型的加载与执行。
+
+## 动机
 
 ### 背景
+AscendCL（Ascend Computing Language）是一套用于在昇腾平台上开发深度神经网络应用的C语言API库，提供运行资源管理、内存管理、模型加载与执行、算子加载与执行、媒体数据处理等API，能够实现利用昇腾硬件计算资源、在昇腾CANN平台上进行深度学习推理计算、图形图像预处理、单算子加速计算等能力。简单来说，就是统一的API框架，实现对所有资源的调用。
 
+当前 ACL 接口支持 OM 格式的加载与执行。OM2 格式的新增，需要 ACL 接口适配以实现新格式的加载。
 
 ### 目标
-1. 评估ACL接口适配，实现ACL支持OM2模型打包格式
-2. 设计OM2格式的executor，实现OM2模型的加载和执行。
-
-
+1. 评估 ACL 接口适配，在不影响 OM 格式加载的前提下，实现 ACL 接口支持 OM2 格式加载与执行模型。
 
 ## 详细设计
 
-<!-- ### 历史原型库协议设计 -->
-<!-- 详细设计参考：[历史原型库协议文档](../design/history_op_registry_protocol.md) -->
+### ACL 接口兼容性设计
 
-<!-- 关键设计要点：
-- **定位与职责**：历史原型库是一套长期维护的协议与数据产物，用于跨版本归档算子 IR 原型信息
-- **目录结构**：按算子分包组织，包含版本索引、元信息和算子原型数据
-- **数据格式**：采用 JSON 格式，包含最小字段集确保向后兼容
-- **生成与发布**：由 `gen_esb --extract-history` 生成，随 Ops run 包发布
-- **消费方式**：通过文件系统接口读取，服务于ES或者其他场景
-
-### C++ API 兼容性设计
-详细设计参考：[C++ API 兼容性设计文档](../design/es_cxx_compatibility_design.md)
-
-关键设计要点：
-
-#### 模块架构与职责划分
-- **历史原型库模块**：负责存储和管理历史原型数据（Ops组件）
-- **gen_esb 工具模块**：负责数据生成、读取、业务逻辑和代码生成（GE组件）
-
-#### 重载生成与二义性处理
-**核心问题**：
-1. C++ 默认参数必须在参数列表末尾的限制
-2. `EsTensorLike` 支持标量类型隐式转换导致的二义性
-
-#### 数据流与构建流程
-- **商发版本构建**：同时生成 C++ 重载接口和历史原型库数据
-- **非商发构建**：仅生成 C++ 重载接口
-- **工程-算子-GE 三方配合**：通过编译宏传递信息，统一打包发布 -->
+不改变 ACL 接口的现有使用方式，接口内部实现同时支持 OM、OM2 模型打包格式的支持。
 
 ## 实现计划
 
-<!-- ### 阶段一：接口对齐与基础模块开发（1周）
-- **M0阶段（0.5天）**：数据结构定义与接口对齐
-- **第1周**：基础模块开发，包括公共提取器、历史数据读写器
+### 阶段一：ACL 接口支持部分静态 Shape 模型转换为 OM2（2026/02/01~2026/03/30）
+该阶段适配的接口如下：
 
-### 阶段二：核心功能开发（1周）
-- **第2周**：重载规划器、二义性检测器、C++生成器对接
+|接口名| 功能支持情况 |交付时间|
+|-|-|-|
+|aclmdlLoadFromFile|支持|330|
+|aclmdlLoadFromFileWithMem|支持|330|
+|aclmdlLoadWithConfig|部分支持|330|
+|aclmdlUnLoad|支持|330|
+|aclmdlExecute|支持|330|
+|aclmdlExecuteAsync|支持|330|
+|aclmdlExecuteV2|支持|330|
+|aclmdlExecuteAsyncV2|支持|330|
+|aclmdlQuerySize|支持|330|
+|aclmdlGetDesc|支持|330|
 
-### 阶段三：集成联调（1周）
-- **第3周**：端到端测试、边界场景验证
+aclmdlLoadWithConfig 支持情况：
+|配置项|是否支持|
+|-|-|
+|ACL_MDL_PRIORITY_INT32|支持|  
+|ACL_MDL_LOAD_TYPE_SIZET|支持|  
+|ACL_MDL_PATH_PTR|支持|  
+|ACL_MDL_MEM_ADDR_PTR|不支持|  
+|ACL_MDL_MEM_SIZET|不支持|  
+|ACL_MDL_WEIGHT_ADDR_PTR|不支持|  
+|ACL_MDL_WEIGHT_SIZET|不支持|  
+|ACL_MDL_WORKSPACE_ADDR_PTR|不支持|  
+|ACL_MDL_WORKSPACE_SIZET|不支持|  
+|ACL_MDL_INPUTQ_NUM_SIZET|不支持|  
+|ACL_MDL_INPUTQ_ADDR_PTR|不支持|  
+|ACL_MDL_OUTPUTQ_NUM_SIZET|不支持|  
+|ACL_MDL_OUTPUTQ_ADDR_PTR|不支持|  
+|ACL_MDL_WORKSPACE_MEM_OPTIMIZE|不支持|
+|ACL_MDL_WEIGHT_PATH_PTR|不支持|
+|ACL_MDL_MODEL_DESC_PTR|不支持|
+|ACL_MDL_MODEL_DESC_SIZET|不支持|
+|ACL_MDL_KERNEL_PTR|不支持|
+|ACL_MDL_KERNEL_SIZET|不支持|
+|ACL_MDL_KERNEL_ARGS_PTR|不支持|
+|ACL_MDL_KERNEL_ARGS_SIZET|不支持|
+|ACL_MDL_STATIC_TASK_PTR|不支持|
+|ACL_MDL_STATIC_TASK_SIZET|不支持|
+|ACL_MDL_DYNAMIC_TASK_PTR|不支持|
+|ACL_MDL_DYNAMIC_TASK_SIZET|不支持|
+|ACL_MDL_MEM_MALLOC_POLICY_SIZET|不支持|
+|ACL_MDL_FIFO_PTR|不支持|
+|ACL_MDL_FIFO_SIZET|不支持|
 
-### 总预计耗时：3~4周
+### 阶段二：ACL 接口完整支持静态 Shape 模型转换为 OM2（2026/03/30~2026/06/30）
+该阶段适配的接口如下：
 
-## 影响分析
+|接口名|功能支持情况|交付时间|
+|-|-|-|
+|aclmdlQuerySizeFromMem|支持|630|
+|aclmdlGetDescFromMem|支持|630|
 
-### 技术影响
-- **正向影响**：提供稳定的 C++ API 兼容性保障，提升用户体验
-- **风险**：重载二义性处理复杂度较高，需要严格的测试验证
-
-### 架构影响
-- **模块依赖**：增加历史原型库模块，但职责边界清晰
-- **构建流程**：商发版本构建流程需要调整，增加历史数据生成步骤
-
-### 兼容性影响
-- **向后兼容**：通过重载机制支持确保现有 API 调用不受影响
-
-### 维护成本
-- **协议维护**：需要长期维护历史原型库协议
-- **工具维护**：`gen_esb` 工具需要持续维护重载生成逻辑 -->
-
-## ACL接口分析
+## ACL接口适配分析表
 
 |接口名|接口分类|接口概述|OM2是否需要适配|
 |-|-|-|-|
@@ -100,3 +104,198 @@
 |aclmdlGetOutputSizeByIndex|aclmdlDesc|根据模型描述信息获取指定输出的大小|否|
 |aclmdlGetInputNameByIndex|aclmdlDesc|根据模型描述信息获取指定输入的输入名称|否|
 |aclmdlGetOutputNameByIndex|aclmdlDesc|根据模型描述信息获取指定输出的输出算子名称、算子输出边的下标、top名称或输出名称|否|
+
+## acl接口调用示例
+样例选取自《AscendCL应用开发(C&C++)》**快速入门**章节
+
+```
+#include "acl/acl.h"
+#include <iostream>
+#include <fstream>
+#include <cstring>
+#include <map>
+#include <math.h>
+
+using namespace std;
+int32_t deviceId = 0;
+uint32_t modelId;
+size_t pictureDataSize = 0;
+void *pictureHostData;
+void *pictureDeviceData;
+aclmdlDataset *inputDataSet;
+aclDataBuffer *inputDataBuffer;
+aclmdlDataset *outputDataSet;
+aclDataBuffer *outputDataBuffer;
+aclmdlDesc *modelDesc;
+size_t outputDataSize = 0;
+void *outputDeviceData;
+void *outputHostData;
+
+void InitResource()
+{
+	aclError ret = aclInit(nullptr);
+	ret = aclrtSetDevice(deviceId);
+}
+
+void LoadModel(const char* modelPath)
+{
+	aclError ret = aclmdlLoadFromFile(modelPath, &modelId);
+}
+
+//申请内存，使用C/C++标准库的函数将测试图片读入内存
+void ReadPictureTotHost(const char *picturePath)
+{
+	string fileName = picturePath;
+	ifstream binFile(fileName, ifstream::binary);
+	binFile.seekg(0, binFile.end);
+	pictureDataSize = binFile.tellg();
+	binFile.seekg(0, binFile.beg);
+	aclError ret = aclrtMallocHost(&pictureHostData, pictureDataSize);
+	binFile.read((char*)pictureHostData, pictureDataSize);
+	binFile.close();
+}
+
+//申请Device侧的内存，再以内存复制的方式将内存中的图片数据传输到Device
+void CopyDataFromHostToDevice()
+{
+	aclError ret = aclrtMalloc(&pictureDeviceData, pictureDataSize, ACL_MEM_MALLOC_HUGE_FIRST);
+	ret = aclrtMemcpy(pictureDeviceData, pictureDataSize, pictureHostData, pictureDataSize, ACL_MEMCPY_HOST_TO_DEVICE);
+}
+
+void LoadPicture(const char* picturePath)
+{
+	ReadPictureTotHost(picturePath);
+	CopyDataFromHostToDevice();
+}
+
+// 准备模型推理的输入数据结构
+void CreateModelInput()
+{
+    // 创建aclmdlDataset类型的数据，描述模型推理的输入
+	inputDataSet = aclmdlCreateDataset();
+	inputDataBuffer = aclCreateDataBuffer(pictureDeviceData, pictureDataSize);
+	aclError ret = aclmdlAddDatasetBuffer(inputDataSet, inputDataBuffer);
+}
+
+// 准备模型推理的输出数据结构
+void CreateModelOutput()
+{
+    // 创建模型描述信息
+	modelDesc =  aclmdlCreateDesc();
+	aclError ret = aclmdlGetDesc(modelDesc, modelId);
+    // 创建aclmdlDataset类型的数据，描述模型推理的输出
+	outputDataSet = aclmdlCreateDataset();
+    // 获取模型输出数据需占用的内存大小，单位为Byte
+	outputDataSize = aclmdlGetOutputSizeByIndex(modelDesc, 0);
+    // 申请输出内存
+	ret = aclrtMalloc(&outputDeviceData, outputDataSize, ACL_MEM_MALLOC_HUGE_FIRST);
+	outputDataBuffer = aclCreateDataBuffer(outputDeviceData, outputDataSize);
+	ret = aclmdlAddDatasetBuffer(outputDataSet, outputDataBuffer);
+}
+
+// 执行模型
+void Inference()
+{
+    CreateModelInput();
+	CreateModelOutput();
+	aclError ret = aclmdlExecute(modelId, inputDataSet, outputDataSet);
+}
+
+void PrintResult()
+{
+        // 获取推理结果数据
+        aclError ret = aclrtMallocHost(&outputHostData, outputDataSize);
+        ret = aclrtMemcpy(outputHostData, outputDataSize, outputDeviceData, outputDataSize, ACL_MEMCPY_DEVICE_TO_HOST);
+        // 将内存中的数据转换为float类型
+        float* outFloatData = reinterpret_cast<float *>(outputHostData);
+
+        // 屏显测试图片的top5置信度的类别编号
+        map<float, unsigned int, greater<float>> resultMap;
+        for (unsigned int j = 0; j < outputDataSize / sizeof(float);++j)
+        {
+                resultMap[*outFloatData] = j;
+                outFloatData++;
+        }
+
+        // do data processing with softmax and print top 5 classes
+        double totalValue=0.0;
+        for (auto it = resultMap.begin(); it != resultMap.end(); ++it) {
+            totalValue += exp(it->first);
+        }
+
+        int cnt = 0;
+        for (auto it = resultMap.begin();it != resultMap.end();++it)
+        {
+                if(++cnt > 5)
+                {
+                        break;
+                }
+                printf("top %d: index[%d] value[%lf] \n", cnt, it->second, exp(it->first) /totalValue);
+        }
+}
+
+void UnloadModel()
+{
+    // 释放模型描述信息
+	aclmdlDestroyDesc(modelDesc);
+    // 卸载模型
+	aclmdlUnload(modelId);
+}
+
+void UnloadPicture()
+{
+	aclError ret = aclrtFreeHost(pictureHostData);
+	pictureHostData = nullptr;
+	ret = aclrtFree(pictureDeviceData);
+	pictureDeviceData = nullptr;
+	aclDestroyDataBuffer(inputDataBuffer);
+	inputDataBuffer = nullptr;
+	aclmdlDestroyDataset(inputDataSet);
+	inputDataSet = nullptr;
+	
+	ret = aclrtFreeHost(outputHostData);
+	outputHostData = nullptr;
+	ret = aclrtFree(outputDeviceData);
+	outputDeviceData = nullptr;
+	aclDestroyDataBuffer(outputDataBuffer);
+	outputDataBuffer = nullptr;
+	aclmdlDestroyDataset(outputDataSet);
+	outputDataSet = nullptr;
+}
+
+void DestroyResource()
+{
+	aclError ret = aclrtResetDevice(deviceId);
+	aclFinalize();
+}
+
+int main()
+{	
+    // 1.定义一个资源初始化的函数，用于AscendCL初始化、运行管理资源申请（指定计算设备）
+	InitResource();
+	
+    // 2.定义一个模型加载的函数，加载图片分类的模型，后续推理使用，若om文件不在model目录下，请根据实际存放目录修改此处的代码
+	const char *modelPath = "../model/resnet50.om2";
+	LoadModel(modelPath);
+	
+    // 3.定义一个读图片数据的函数，将测试图片数据读入内存，并传输到Device侧，后续推理使用
+    const char *picturePath = "../data/dog1_1024_683.bin";
+	LoadPicture(picturePath);
+	
+    // 4.定义一个推理的函数，用于执行推理
+	Inference();
+	
+    // 5.定义一个推理结果数据处理的函数，用于在终端上屏显测试图片的top5置信度的类别编号
+	PrintResult();
+	
+    // 6.定义一个模型卸载的函数，卸载图片分类的模型
+	UnloadModel();
+	
+    // 7.定义一个函数，用于释放内存、销毁推理相关的数据类型，防止内存泄露
+	UnloadPicture();
+	
+    // 8.定义一个资源去初始化的函数，用于AscendCL去初始化、运行管理资源释放（释放计算设备）
+	DestroyResource();
+}
+
+```
