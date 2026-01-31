@@ -29,6 +29,13 @@ bool IsGraphData(const NodePtr &node) {
   return strcmp(node->GetTypePtr(), DATA) == 0;
 }
 
+std::string GetOpType(const NodePtr &node) {
+  if (ConstantUtils::IsConstant(node)) {
+    return CONSTANT;
+  }
+  return node->GetTypePtr();
+}
+
 bool IsGraphNetOutput(const NodePtr &node) {
   return strcmp(node->GetTypePtr(), NETOUTPUT) == 0;
 }
@@ -91,14 +98,24 @@ NodeIo ToNodeIo(const OutDataAnchorPtr &out_data_anchor) {
 
 // pattern output匹配到的node称为匹配坐标MatchCoordinate
 struct MatchCoordinate {
+ public:
+  bool IsValid() const {
+    return node->GetOwnerComputeGraph() != nullptr;
+  }
   NodePtr node;
   size_t pattern_output_idx; // 对应在pattern中的第几个输出
 };
 
 struct MatchCoordinateSeq {
  public:
+  explicit MatchCoordinateSeq() : coordinates_sets_(), coordinates_(), sliding_cursor_(0U) {}
+
   explicit MatchCoordinateSeq(const std::vector<MatchCoordinate> &coordinates)
-      : coordinates_(coordinates), sliding_cursor_(0U) {}
+      : coordinates_(coordinates), sliding_cursor_(0U) {
+    for (const auto &cor : coordinates) {
+      coordinates_sets_.emplace(cor.node);
+    }
+  }
   bool HasNext() const {
     return (sliding_cursor_ + 1) < coordinates_.size();
   }
@@ -123,7 +140,14 @@ struct MatchCoordinateSeq {
     return coordinates_[++sliding_cursor_];
   }
 
+  void AppendCoordinate(MatchCoordinate &cor) {
+    if (coordinates_sets_.emplace(cor.node).second) {
+      coordinates_.emplace_back(cor);
+    }
+  }
+
  private:
+  std::unordered_set<NodePtr> coordinates_sets_;
   std::vector<MatchCoordinate> coordinates_;
   size_t sliding_cursor_;
 };
@@ -146,7 +170,7 @@ std::vector<OutDataAnchorPtr> GetAllOutDataAnchors(const ComputeGraphPtr &comput
 
 void CollectDirectOpTypeToNodes(const ge::ComputeGraphPtr &compute_graph, OpType2Nodes &optype_2_nodes) {
   for (const auto node : compute_graph->GetDirectNodePtr()) {
-    optype_2_nodes[node->GetTypePtr()].emplace_back(node);
+    optype_2_nodes[GetOpType(node->shared_from_this())].emplace_back(node);
   }
 }
 
@@ -195,22 +219,23 @@ class PatternMatcherImpl {
    * @return
    */
   Status Initialize() {
-    if (has_inited) {
-      return SUCCESS;
-    }
-    GE_ASSERT_SUCCESS(InitNodeMatchers());
-    auto pattern_graph = pattern_->GetGraph();
-    auto pattern_compute_graph = GraphUtilsEx::GetComputeGraph(pattern_graph);
-    GE_ASSERT_SUCCESS(ValidatePattern(pattern_compute_graph));
+    if (!has_inited) {
+      GE_ASSERT_SUCCESS(InitNodeMatchers());
+      auto pattern_graph = pattern_->GetGraph();
+      auto pattern_compute_graph = GraphUtilsEx::GetComputeGraph(pattern_graph);
+      GE_ASSERT_SUCCESS(ValidatePattern(pattern_compute_graph));
 
-    pattern_out_anchors_ = GetAllOutDataAnchors(pattern_compute_graph);
-    if (pattern_out_anchors_.empty()) {
-      GELOGW("Pattern graph %s has no output which is invalid pattern graph.",
-             pattern_compute_graph->GetName().c_str());
-      return FAILED;
+      pattern_out_anchors_ = GetAllOutDataAnchors(pattern_compute_graph);
+      if (pattern_out_anchors_.empty()) {
+        GELOGW("Pattern graph %s has no output which is invalid pattern graph.",
+               pattern_compute_graph->GetName().c_str());
+        return FAILED;
+      }
     }
-    idx_2_coordinate_seqs_ = GetAllMatchCoordinates(target_graph_, pattern_out_anchors_);
+    // coordinate需要更新，需要根据目标图实时刷新
+     GetAllMatchCoordinates(target_graph_, pattern_out_anchors_, idx_2_coordinate_seqs_);
     GE_ASSERT_TRUE(idx_2_coordinate_seqs_.size() == pattern_out_anchors_.size());
+
     has_inited = true;
     return SUCCESS;
   }
@@ -247,7 +272,8 @@ class PatternMatcherImpl {
     while (!candidates.empty()) {
       const auto &match_coordinate = candidates.top();
       const auto curr_out_idx = match_coordinate.pattern_output_idx;  // 当前pattern图的图输出id
-      if (MatchBranchByOutTensor(match_coordinate.node, pattern_out_anchors_[curr_out_idx], *match)) {
+      if (match_coordinate.IsValid() &&
+          MatchBranchByOutTensor(match_coordinate.node, pattern_out_anchors_[curr_out_idx], *match)) {
         if (static_cast<size_t>(curr_out_idx + 1) < p_output_count) {
           // has next output anchor
           const size_t next_out_idx = curr_out_idx + 1;
@@ -288,10 +314,11 @@ class PatternMatcherImpl {
     return GetNodeMatcher(p_node)->IsMatch(p_node, t_node);
   }
   bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor, MatchResult &match_ret) const;
-  std::vector<MatchCoordinate> GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph, const NodePtr &p_output_node,
-                                                        const size_t p_output_idx) const;
-  std::vector<MatchCoordinateSeq> GetAllMatchCoordinates(const ComputeGraphPtr &t_graph,
-                                                         const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors) const;
+  Status GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph, const NodePtr &p_output_node,
+                                  const size_t p_output_idx, MatchCoordinateSeq &cor_seq) const;
+  Status GetAllMatchCoordinates(const ComputeGraphPtr &t_graph,
+                                const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors,
+                                std::vector<MatchCoordinateSeq> &matched_cor_seq) const;
   Status InitNodeMatchers();
   const std::unique_ptr<NodeMatcher> &GetNodeMatcher(const NodePtr &node) const;
   bool has_inited = false;
@@ -307,40 +334,47 @@ class PatternMatcherImpl {
   std::vector<MatchCoordinateSeq> idx_2_coordinate_seqs_;
 };
 
-std::vector<MatchCoordinateSeq> PatternMatcherImpl::GetAllMatchCoordinates(
-    const ComputeGraphPtr &t_graph, const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors) const {
-  std::vector<MatchCoordinateSeq> t_idx_2_out_nodes;
+Status PatternMatcherImpl::GetAllMatchCoordinates(const ComputeGraphPtr &t_graph,
+                                                  const std::vector<OutDataAnchorPtr> &p_idx_2_out_anchors,
+                                                  std::vector<MatchCoordinateSeq> &idx_2_coordinate_seqs) const {
+  // std::vector<MatchCoordinateSeq> t_idx_2_out_nodes;
   for (size_t i = 0U; i < p_idx_2_out_anchors.size(); ++i) {
     auto idx_of_output = i;
     auto &p_out_data_anchor = p_idx_2_out_anchors[i];
     auto p_out_node = p_out_data_anchor->GetOwnerNode();
-    const auto t_nodes = GetMatchCoordinatesByIdx(t_graph, p_out_node, idx_of_output);  // 可以挪到matchbranch里面做
-    t_idx_2_out_nodes.emplace_back(t_nodes);
+    if (idx_2_coordinate_seqs.size() > i) {
+      GE_ASSERT_SUCCESS(GetMatchCoordinatesByIdx(t_graph, p_out_node, idx_of_output, idx_2_coordinate_seqs[i]));  // 可以挪到matchbranch里面做
+    } else {
+      MatchCoordinateSeq cor_seq;
+      GE_ASSERT_SUCCESS(GetMatchCoordinatesByIdx(t_graph, p_out_node, idx_of_output, cor_seq));  // 可以挪到matchbranch里面做
+      idx_2_coordinate_seqs.emplace_back(cor_seq);
+    }
   }
-  return t_idx_2_out_nodes;
+  return SUCCESS;
 }
 
-std::vector<MatchCoordinate> PatternMatcherImpl::GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph,
-                                                                          const NodePtr &p_output_node,
-                                                                          const size_t p_output_idx) const {
+Status PatternMatcherImpl::GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t_graph, const NodePtr &p_output_node,
+                                                    const size_t p_output_idx, MatchCoordinateSeq &cor_seq) const {
   OpType2Nodes t_optype_2_nodes;
   CollectDirectOpTypeToNodes(t_graph, t_optype_2_nodes);
 
   GE_ASSERT_NOTNULL(p_output_node);
   // todo add fuzzy node type
-  auto op_type = p_output_node->GetTypePtr();
+  auto op_type = GetOpType(p_output_node);
   auto iter = t_optype_2_nodes.find(op_type);
   if (iter == t_optype_2_nodes.cend()) {
     return {};
   }
-  std::vector<MatchCoordinate> match_coordinates;
+  //std::vector<MatchCoordinate> match_coordinates;
   for (const auto &node : iter->second) {
     if (IsNodeMatchWith(p_output_node, node->shared_from_this())) {
       MatchCoordinate coordinate = {node->shared_from_this(), p_output_idx};
-      match_coordinates.emplace_back(coordinate);
+      cor_seq.AppendCoordinate(coordinate);
+      //match_coordinates.emplace_back(coordinate);
+      GELOGD("Got coordinate [%zu][%s][%s]", p_output_idx, node->GetTypePtr(), node->GetNamePtr());
     }
   }
-  return match_coordinates;
+  return SUCCESS;
 }
 
 bool PatternMatcherImpl::MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor,
