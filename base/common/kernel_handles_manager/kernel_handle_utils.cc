@@ -89,7 +89,9 @@ graphStatus KernelHandleUtils::LaunchKernel(const rtFuncHandle func_handle, cons
   GE_ASSERT_NOTNULL(func_handle);
   if (launch_param.is_host_args) {
     GE_ASSERT_RT_OK(rtsLaunchKernelWithHostArgs(func_handle, launch_param.block_dim, launch_param.stream,
-        &rt_launch_config, launch_param.args, launch_param.args_size, nullptr, 0));
+        &rt_launch_config, launch_param.args, launch_param.args_size,
+        const_cast<RefreshAddrInfo *>(launch_param.refresh_add_infos.data()),
+        launch_param.refresh_add_infos.size()));
   } else {
     GE_ASSERT_RT_OK(rtsLaunchKernelWithDevArgs(func_handle, launch_param.block_dim, launch_param.stream,
         &rt_launch_config, launch_param.args, launch_param.args_size, nullptr));

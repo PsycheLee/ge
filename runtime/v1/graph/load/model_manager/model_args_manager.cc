@@ -1007,6 +1007,18 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     launch_kernel_param.block_dim = block_dim_;
     launch_kernel_param.args = addr_update_op_args_.args;
     launch_kernel_param.args_size = addr_update_op_args_.argsSize;
+    if (addr_update_op_args_.hostInputInfoPtr != nullptr) {
+      RefreshAddrInfo input_output_addr_info;
+      input_output_addr_info.addrOffset = addr_update_op_args_.hostInputInfoPtr->addrOffset;
+      input_output_addr_info.dataOffset = addr_update_op_args_.hostInputInfoPtr->dataOffset;
+      launch_kernel_param.refresh_add_infos.emplace_back(input_output_addr_info);
+    }
+    RefreshAddrInfo tiling_addr_info;
+    tiling_addr_info.addrOffset = addr_update_op_args_.tilingAddrOffset;
+    tiling_addr_info.dataOffset = addr_update_op_args_.tilingDataOffset;
+    launch_kernel_param.refresh_add_infos.emplace_back(tiling_addr_info);
+
+    launch_kernel_param.is_host_args = true;
     GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle_, launch_kernel_param));
     GE_IF_BOOL_EXEC(l0_prof_enable, ReportKernelLaunchOpProfilingData(kernel_launch_prof_begin_time));
     if (dfx_info_.get_model_args_device_table_flag && logLevel_ <= DLOG_INFO) {
