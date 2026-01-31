@@ -24,8 +24,6 @@ protobuf_generate(fe_st_whole_process PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 # compile for fe_st_whole_process
 add_executable(fe_st_whole_process
         ${PROTO_HDRS}
-        ${FE_SRC_CC_LIST}
-        ${FFTS_SRC_CC_LIST}
         ${CMAKE_CURRENT_LIST_DIR}/testcase/main.cc
         ${FE_TEST_ROOT_PATH}/framework/fe_running_env/src/env/fe_running_env.cc
         ${FE_TEST_ROOT_PATH}/graph_constructor/graph_constructor.cc
@@ -90,7 +88,8 @@ target_link_directories(fe_st_whole_process PRIVATE
     ${ASCEND_INSTALL_PATH}/lib64
 )
 
-target_link_libraries(fe_st_whole_process PRIVATE
+target_link_libraries(fe_st_whole_process
+PRIVATE
         slog_headers
         mmpa_headers
         msprof_headers
@@ -126,4 +125,11 @@ target_link_libraries(fe_st_whole_process PRIVATE
         mmpa_stub
         slog_stub
         fe_env_mocker
-        intf_pub)
+        intf_pub
+PUBLIC
+        aicore_utils
+        fusion_pass
+        opskernel
+        fe
+        ffts
+        op_compile_adapter)
