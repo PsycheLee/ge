@@ -23,6 +23,7 @@
 #include "dlog_pub.h"
 #include "flow_graph/data_flow.h"
 #include "ge/ge_api.h"
+#include "dflow/compiler/session/dflow_api.h"
 #include "parser/onnx_parser.h"
 #include "parser/tensorflow_parser.h"
 
@@ -200,6 +201,15 @@ class PyFlowMsg : public ge::FlowMsg {
     PYBIND11_OVERRIDE_PURE(ge::Status, ge::FlowMsg, SetUserData, data, size, offset);
   }
 };
+std::map<ge::AscendString, ge::AscendString> ConvertToAscendString(const std::map<std::string, std::string> &str_map) {
+  std::map<ge::AscendString, ge::AscendString> ascend_string_map;
+  for (const auto &it : str_map) {
+    AscendString key{it.first.c_str()};
+    AscendString value{it.second.c_str()};
+    ascend_string_map[key] = value;
+  }
+  return ascend_string_map;
+}
 }  // namespace
 
 PYBIND11_MODULE(dflow_wrapper, m) {
@@ -222,13 +232,12 @@ PYBIND11_MODULE(dflow_wrapper, m) {
   m.def(
       "ge_initialize",
       [](const std::map<std::string, std::string> &options) {
-        std::map<ge::AscendString, ge::AscendString> options_ascend_string;
-        for (auto it = options.cbegin(); it != options.cend(); ++it) {
-          AscendString key{it->first.data()};
-          AscendString value{it->second.data()};
-          options_ascend_string[key] = value;
+        auto options_ascend_string = ConvertToAscendString(options);
+        auto ret = ge::GEInitialize(options_ascend_string);
+        if (ret != ge::SUCCESS) {
+          return ret;
         }
-        const auto ret = ge::GEInitialize(options_ascend_string);
+        ret = ::dflow::DFlowInitialize(options_ascend_string);
         return ret;
       },
       py::call_guard<py::gil_scoped_release>());
@@ -236,61 +245,55 @@ PYBIND11_MODULE(dflow_wrapper, m) {
   m.def(
       "ge_finalize",
       []() {
+        ::dflow::DFlowFinalize();
         const auto ret = ge::GEFinalize();
         return ret;
       },
       py::call_guard<py::gil_scoped_release>());
 
-  py::class_<dflow::ProcessPoint>(m, "ProcessPoint");
+  py::class_<ge::dflow::ProcessPoint>(m, "ProcessPoint");
 
-  py::class_<dflow::FunctionPp, dflow::ProcessPoint>(m, "FunctionPp")
+  py::class_<ge::dflow::FunctionPp, ge::dflow::ProcessPoint>(m, "FunctionPp")
       .def(py::init<const char *>())
-      .def("set_compile_config", &dflow::FunctionPp::SetCompileConfig)
+      .def("set_compile_config", &ge::dflow::FunctionPp::SetCompileConfig)
       // DataType和bool要定义在int64_前面，否则按照pybind11的匹配规则，会将DataType和bool匹配到int64_t
-      .def("set_init_param", overload_cast_<const char *, const DataType &>()(&dflow::FunctionPp::SetInitParam))
+      .def("set_init_param", overload_cast_<const char *, const DataType &>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("set_init_param",
-           overload_cast_<const char *, const std::vector<ge::DataType> &>()(&dflow::FunctionPp::SetInitParam))
-      .def("set_init_param", overload_cast_<const char *, const char *>()(&dflow::FunctionPp::SetInitParam))
+           overload_cast_<const char *, const std::vector<ge::DataType> &>()(&ge::dflow::FunctionPp::SetInitParam))
+      .def("set_init_param", overload_cast_<const char *, const char *>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("set_init_param",
-           [](dflow::FunctionPp &self, const char *attrName, const std::vector<std::string> &values) {
+           [](ge::dflow::FunctionPp &self, const char *attrName, const std::vector<std::string> &values) {
              std::vector<AscendString> strValues;
              for (auto &value : values) {
                strValues.emplace_back(AscendString(value.c_str()));
              }
              self.SetInitParam(attrName, strValues);
            })
-      .def("set_init_param", overload_cast_<const char *, const bool &>()(&dflow::FunctionPp::SetInitParam))
+      .def("set_init_param", overload_cast_<const char *, const bool &>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("set_init_param",
-           overload_cast_<const char *, const std::vector<bool> &>()(&dflow::FunctionPp::SetInitParam))
-      .def("set_init_param", overload_cast_<const char *, const int64_t &>()(&dflow::FunctionPp::SetInitParam))
+           overload_cast_<const char *, const std::vector<bool> &>()(&ge::dflow::FunctionPp::SetInitParam))
+      .def("set_init_param", overload_cast_<const char *, const int64_t &>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("set_init_param",
-           overload_cast_<const char *, const std::vector<int64_t> &>()(&dflow::FunctionPp::SetInitParam))
+           overload_cast_<const char *, const std::vector<int64_t> &>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("set_init_param",
-           overload_cast_<const char *, const std::vector<std::vector<int64_t>> &>()(&dflow::FunctionPp::SetInitParam))
-      .def("set_init_param", overload_cast_<const char *, const float &>()(&dflow::FunctionPp::SetInitParam))
+           overload_cast_<const char *, const std::vector<std::vector<int64_t>> &>()(&ge::dflow::FunctionPp::SetInitParam))
+      .def("set_init_param", overload_cast_<const char *, const float &>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("set_init_param",
-           overload_cast_<const char *, const std::vector<float> &>()(&dflow::FunctionPp::SetInitParam))
+           overload_cast_<const char *, const std::vector<float> &>()(&ge::dflow::FunctionPp::SetInitParam))
       .def("add_invoked_closure",
-           overload_cast_<const char *, const dflow::GraphPp &>()(&dflow::FunctionPp::AddInvokedClosure))
+           overload_cast_<const char *, const ge::dflow::GraphPp &>()(&ge::dflow::FunctionPp::AddInvokedClosure))
       .def("add_invoked_closure",
-           overload_cast_<const char *, const dflow::FlowGraphPp &>()(&dflow::FunctionPp::AddInvokedClosure));
+           overload_cast_<const char *, const ge::dflow::FlowGraphPp &>()(&ge::dflow::FunctionPp::AddInvokedClosure));
 
   m.def("load_graph_pp", [](const std::string &framework, const std::string &graph_file,
                             const std::map<std::string, std::string> &load_params, const std::string &compile_config_path,
                             const std::string &name) {
-    std::map<ge::AscendString, ge::AscendString> params;
-    if (!load_params.empty()) {
-      for (auto it = load_params.cbegin(); it != load_params.cend(); ++it) {
-        AscendString key{it->first.data()};
-        AscendString value{it->second.data()};
-        params[key] = value;
-      }
-    }
-    dflow::GraphBuilder err_graph_build = []() {
+    std::map<ge::AscendString, ge::AscendString> params = ConvertToAscendString(load_params);
+    ge::dflow::GraphBuilder err_graph_build = []() {
       ge::Graph graph;
       return graph;
     };
-    dflow::GraphPp err_graph_pp{name.data(), err_graph_build};
+    ge::dflow::GraphPp err_graph_pp{name.data(), err_graph_build};
 
     static const std::set<std::string> support_frameworks = {"tensorflow", "onnx", "mindspore"};
     if (support_frameworks.find(framework) == support_frameworks.cend()) {
@@ -299,7 +302,7 @@ PYBIND11_MODULE(dflow_wrapper, m) {
       return std::make_tuple(return_msg, err_graph_pp);
     }
 
-    dflow::GraphBuilder graph_build = [framework, graph_file, params]() {
+    ge::dflow::GraphBuilder graph_build = [framework, graph_file, params]() {
       ge::Graph graph;
       if (framework == "tensorflow") {
         const auto ret = aclgrphParseTensorFlow(graph_file.data(), params, graph);
@@ -321,80 +324,80 @@ PYBIND11_MODULE(dflow_wrapper, m) {
       }
       return graph;
     };
-    dflow::GraphPp graph_pp{name.data(), graph_build};
+    ge::dflow::GraphPp graph_pp{name.data(), graph_build};
     (void)graph_pp.SetCompileConfig(compile_config_path.data());
     ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
     return std::make_tuple(return_msg, graph_pp);
   });
 
   m.def("load_flow_graph_pp",
-        [](dflow::FlowGraph &flow_graph, const std::string &compile_config_path, const std::string &name) {
-          dflow::FlowGraphBuilder graph_build = [flow_graph]() { return flow_graph; };
-          dflow::FlowGraphPp flow_graph_pp{name.data(), graph_build};
+        [](ge::dflow::FlowGraph &flow_graph, const std::string &compile_config_path, const std::string &name) {
+          ge::dflow::FlowGraphBuilder graph_build = [flow_graph]() { return flow_graph; };
+          ge::dflow::FlowGraphPp flow_graph_pp{name.data(), graph_build};
           (void)flow_graph_pp.SetCompileConfig(compile_config_path.data());
           ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
           return std::make_tuple(return_msg, flow_graph_pp);
         });
 
-  py::class_<dflow::GraphPp, dflow::ProcessPoint>(m, "GraphPp")
-      .def(py::init<const char *, const dflow::GraphBuilder>())
-      .def("set_compile_config", &dflow::GraphPp::SetCompileConfig);
+  py::class_<ge::dflow::GraphPp, ge::dflow::ProcessPoint>(m, "GraphPp")
+      .def(py::init<const char *, const ge::dflow::GraphBuilder>())
+      .def("set_compile_config", &ge::dflow::GraphPp::SetCompileConfig);
 
-  py::class_<dflow::FlowGraphPp, dflow::ProcessPoint>(m, "FlowGraphPp")
-      .def(py::init<const char *, const dflow::FlowGraphBuilder>())
-      .def("set_compile_config", &dflow::FlowGraphPp::SetCompileConfig);
+  py::class_<ge::dflow::FlowGraphPp, ge::dflow::ProcessPoint>(m, "FlowGraphPp")
+      .def(py::init<const char *, const ge::dflow::FlowGraphBuilder>())
+      .def("set_compile_config", &ge::dflow::FlowGraphPp::SetCompileConfig);
 
   py::class_<Operator>(m, "Operator")
       .def("set_attr", overload_cast_<const char *, bool>()(&Operator::SetAttr))
       .def("set_attr", overload_cast_<const char *, int64_t>()(&Operator::SetAttr))
       .def("set_attr", overload_cast_<const std::string &, const std::string &>()(&Operator::SetAttr));
 
-  py::class_<dflow::FlowOperator, Operator>(m, "FlowOperator");
+  py::class_<ge::dflow::FlowOperator, Operator>(m, "FlowOperator");
 
-  py::class_<dflow::FlowData, dflow::FlowOperator>(m, "FlowData").def(py::init<const char *, int64_t>());
+  py::class_<ge::dflow::FlowData, ge::dflow::FlowOperator>(m, "FlowData").def(py::init<const char *, int64_t>());
 
-  py::class_<dflow::TimeBatch>(m, "TimeBatch")
+  py::class_<ge::dflow::TimeBatch>(m, "TimeBatch")
       .def(py::init())
-      .def_readwrite("time_window", &dflow::TimeBatch::time_window)
-      .def_readwrite("batch_dim", &dflow::TimeBatch::batch_dim)
-      .def_readwrite("drop_remainder", &dflow::TimeBatch::drop_remainder);
+      .def_readwrite("time_window", &ge::dflow::TimeBatch::time_window)
+      .def_readwrite("batch_dim", &ge::dflow::TimeBatch::batch_dim)
+      .def_readwrite("drop_remainder", &ge::dflow::TimeBatch::drop_remainder);
 
-  py::class_<dflow::CountBatch>(m, "CountBatch")
+  py::class_<ge::dflow::CountBatch>(m, "CountBatch")
       .def(py::init())
-      .def_readwrite("batch_size", &dflow::CountBatch::batch_size)
-      .def_readwrite("slide_stride", &dflow::CountBatch::slide_stride)
-      .def_readwrite("timeout", &dflow::CountBatch::timeout)
-      .def_readwrite("padding", &dflow::CountBatch::padding);
+      .def_readwrite("batch_size", &ge::dflow::CountBatch::batch_size)
+      .def_readwrite("slide_stride", &ge::dflow::CountBatch::slide_stride)
+      .def_readwrite("timeout", &ge::dflow::CountBatch::timeout)
+      .def_readwrite("padding", &ge::dflow::CountBatch::padding);
 
-  py::enum_<dflow::DataFlowAttrType>(m, "DataFlowAttrType")
-      .value("COUNT_BATCH", dflow::DataFlowAttrType::COUNT_BATCH)
-      .value("TIME_BATCH", dflow::DataFlowAttrType::TIME_BATCH)
+  py::enum_<ge::dflow::DataFlowAttrType>(m, "DataFlowAttrType")
+      .value("COUNT_BATCH", ge::dflow::DataFlowAttrType::COUNT_BATCH)
+      .value("TIME_BATCH", ge::dflow::DataFlowAttrType::TIME_BATCH)
       .export_values();
 
-  py::class_<dflow::DataFlowInputAttr>(m, "DataFlowInputAttr")
+  py::class_<ge::dflow::DataFlowInputAttr>(m, "DataFlowInputAttr")
       .def(py::init())
-      .def_readwrite("attr_type", &dflow::DataFlowInputAttr::attr_type)
-      .def_readwrite("attr_value", &dflow::DataFlowInputAttr::attr_value);
+      .def_readwrite("attr_type", &ge::dflow::DataFlowInputAttr::attr_type)
+      .def_readwrite("attr_value", &ge::dflow::DataFlowInputAttr::attr_value);
 
-  py::class_<dflow::FlowNode, dflow::FlowOperator>(m, "FlowNode")
+  py::class_<ge::dflow::FlowNode, ge::dflow::FlowOperator>(m, "FlowNode")
       .def(py::init<const char *, uint32_t, uint32_t>())
-      .def("set_input", &dflow::FlowNode::SetInput)
-      .def("add_pp", &dflow::FlowNode::AddPp)
-      .def("map_input", &dflow::FlowNode::MapInput)
-      .def("map_output", &dflow::FlowNode::MapOutput)
-      .def("set_balance_scatter", &dflow::FlowNode::SetBalanceScatter)
-      .def("set_balance_gather", &dflow::FlowNode::SetBalanceGather);
+      .def("set_input", &ge::dflow::FlowNode::SetInput)
+      .def("add_pp", &ge::dflow::FlowNode::AddPp)
+      .def("map_input", &ge::dflow::FlowNode::MapInput)
+      .def("map_output", &ge::dflow::FlowNode::MapOutput)
+      .def("set_balance_scatter", &ge::dflow::FlowNode::SetBalanceScatter)
+      .def("set_balance_gather", &ge::dflow::FlowNode::SetBalanceGather);
 
-  py::class_<dflow::FlowGraph>(m, "FlowGraph")
+  py::class_<ge::dflow::FlowGraph>(m, "FlowGraph")
       .def(py::init<const char *>())
-      .def("set_inputs", &dflow::FlowGraph::SetInputs)
-      .def("set_outputs", overload_cast_<const std::vector<dflow::FlowOperator> &>()(&dflow::FlowGraph::SetOutputs))
-      .def("set_outputs", overload_cast_<const std::vector<std::pair<dflow::FlowOperator, std::vector<size_t>>> &>()(
-                              &dflow::FlowGraph::SetOutputs))
-      .def("set_contains_n_mapping_node", &dflow::FlowGraph::SetContainsNMappingNode)
-      .def("set_inputs_align_attrs", &dflow::FlowGraph::SetInputsAlignAttrs)
-      .def("set_exception_catch", &dflow::FlowGraph::SetExceptionCatch)
-      .def("set_graphpp_builder_async", &dflow::FlowGraph::SetGraphPpBuilderAsync);
+      .def("set_inputs", &ge::dflow::FlowGraph::SetInputs)
+      .def("set_outputs", overload_cast_<const std::vector<ge::dflow::FlowOperator> &>()(&ge::dflow::FlowGraph::SetOutputs))
+      .def("set_outputs", overload_cast_<const std::vector<std::pair<ge::dflow::FlowOperator, std::vector<size_t>>> &>()(
+                              &ge::dflow::FlowGraph::SetOutputs))
+      .def("set_contains_n_mapping_node", &ge::dflow::FlowGraph::SetContainsNMappingNode)
+      .def("set_inputs_align_attrs", &ge::dflow::FlowGraph::SetInputsAlignAttrs)
+      .def("set_exception_catch", &ge::dflow::FlowGraph::SetExceptionCatch)
+      .def("set_graphpp_builder_async", &ge::dflow::FlowGraph::SetGraphPpBuilderAsync);
 
   py::class_<FlowInfo>(m, "FlowInfo")
       .def(py::init())
@@ -550,58 +553,55 @@ PYBIND11_MODULE(dflow_wrapper, m) {
         return ge::FlowBufferFactory::ToFlowMsg(raw_data);
       });
 
-  py::class_<Session>(m, "Session")
-      .def(py::init<const std::map<std::string, std::string> &>())
-      .def("add_flow_graph", ([](ge::Session &self, uint32_t graph_id, dflow::FlowGraph &flow_graph,
+  py::class_<::dflow::DFlowSession>(m, "DFlowSession")
+      .def(py::init([](const std::map<std::string, std::string> &options) {
+        auto options_ascend_string = ConvertToAscendString(options);
+        // no need add std::nothrow, as it need raise exception to python
+        return new ::dflow::DFlowSession(options_ascend_string);
+      }), py::return_value_policy::take_ownership)
+      .def("add_flow_graph", ([](::dflow::DFlowSession &self, uint32_t graph_id, ge::dflow::FlowGraph &flow_graph,
                                  const std::map<std::string, std::string> &options) {
              ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
-             std::map<ge::AscendString, ge::AscendString> options_ascend_string;
-             for (auto it = options.cbegin(); it != options.cend(); ++it) {
-               AscendString key{it->first.data()};
-               AscendString value{it->second.data()};
-               options_ascend_string[key] = value;
-             }
-             const auto ret = self.AddGraph(graph_id, flow_graph.ToGeGraph(), options_ascend_string);
-             if (ret != 0) {
+             auto options_ascend_string = ConvertToAscendString(options);
+             const auto ret = self.AddGraph(graph_id, flow_graph, options_ascend_string);
+             if (ret != SUCCESS) {
                return_msg.ret_code = ret;
                return_msg.error_msg = "Failed to add flow graph, " + ERR_MSG;
              }
              return return_msg;
            }))
-      .def(
-          "feed_data",
-          [](ge::Session &self, uint32_t graph_id, std::vector<uint32_t> &indexes, const std::vector<ge::Tensor> &inputs,
-             FlowInfo &info, int32_t timeout) {
-            DataFlowInfo flow_info;
-            flow_info.SetStartTime(info.start_time);
-            flow_info.SetEndTime(info.end_time);
-            flow_info.SetFlowFlags(info.flow_flags);
-            flow_info.SetTransactionId(info.transaction_id);
-            ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
-            if (info.user_data.data_size != 0UL) {
-              const auto setRet =
-                  flow_info.SetUserData(info.user_data.user_data_ptr, info.user_data.data_size, info.user_data.offset);
-              if (setRet != SUCCESS) {
-                return_msg.ret_code = setRet;
-                return_msg.error_msg = "Failed to set user data, " + ERR_MSG;
-                return return_msg;
-              }
-            }
-            const auto ret = self.FeedDataFlowGraph(graph_id, indexes, inputs, flow_info, timeout);
-            if ((ret != ge::SUCCESS)) {
-              return_msg.ret_code = ret;
-              if (ret == ACL_ERROR_GE_SUBHEALTHY) {
-                return_msg.error_msg = "Current system is in subhealth status.";
-              } else {
-                return_msg.error_msg = "Failed to feed data, " + ERR_MSG;
-              }
-            }
-            return return_msg;
-          },
-          py::call_guard<py::gil_scoped_release>())
+      .def("feed_data", [](::dflow::DFlowSession &self, uint32_t graph_id, std::vector<uint32_t> &indexes,
+                           const std::vector<ge::Tensor> &inputs, FlowInfo &info, int32_t timeout) {
+             DataFlowInfo flow_info;
+             flow_info.SetStartTime(info.start_time);
+             flow_info.SetEndTime(info.end_time);
+             flow_info.SetFlowFlags(info.flow_flags);
+             flow_info.SetTransactionId(info.transaction_id);
+             ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
+             if (info.user_data.data_size != 0UL) {
+               const auto setRet =
+                   flow_info.SetUserData(info.user_data.user_data_ptr, info.user_data.data_size, info.user_data.offset);
+               if (setRet != SUCCESS) {
+                 return_msg.ret_code = setRet;
+                 return_msg.error_msg = "Failed to set user data, " + ERR_MSG;
+                 return return_msg;
+               }
+             }
+             const auto ret = self.FeedDataFlowGraph(graph_id, indexes, inputs, flow_info, timeout);
+             if ((ret != ge::SUCCESS)) {
+               return_msg.ret_code = ret;
+               if (ret == ACL_ERROR_GE_SUBHEALTHY) {
+                 return_msg.error_msg = "Current system is in subhealth status.";
+               } else {
+                 return_msg.error_msg = "Failed to feed data, " + ERR_MSG;
+               }
+             }
+             return return_msg;
+           },
+           py::call_guard<py::gil_scoped_release>())
       .def(
           "feed_flow_msg",
-          [](ge::Session &self, uint32_t graph_id, std::vector<uint32_t> &indexes,
+          [](::dflow::DFlowSession &self, uint32_t graph_id, std::vector<uint32_t> &indexes,
              const std::vector<ge::FlowMsgPtr> &inputs, int32_t timeout) {
             ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
             const auto ret = self.FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
@@ -618,7 +618,7 @@ PYBIND11_MODULE(dflow_wrapper, m) {
           py::call_guard<py::gil_scoped_release>())
       .def(
           "fetch_data",
-          [](ge::Session &self, uint32_t graph_id, std::vector<uint32_t> &indexes, int32_t timeout,
+          [](::dflow::DFlowSession &self, uint32_t graph_id, std::vector<uint32_t> &indexes, int32_t timeout,
              py::buffer user_data) {
             const size_t user_data_size = user_data.request().size;
             ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
@@ -653,7 +653,7 @@ PYBIND11_MODULE(dflow_wrapper, m) {
           py::call_guard<py::gil_scoped_release>())
       .def(
           "fetch_flow_msg",
-          [](ge::Session &self, uint32_t graph_id, std::vector<uint32_t> &indexes, int32_t timeout) {
+          [](::dflow::DFlowSession &self, uint32_t graph_id, std::vector<uint32_t> &indexes, int32_t timeout) {
             ReturnMessage return_msg = {.ret_code = ge::SUCCESS, .error_msg = "success"};
             std::vector<ge::FlowMsgPtr> outputs;
             ge::DataFlowInfo flow_info;
