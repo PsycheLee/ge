@@ -144,10 +144,10 @@ TEST_F(UtestUpdatePcTaskInfo, init_update_pc_mxil2_ffts_plus_success) {
   domi::TaskDef task_def;
   auto op_desc = MakeShared<OpDesc>("ifa", "IFA");
 
-  uint8_t handle[100];
-  (void)AttrUtils::SetStr(op_desc, "_mix_aic" + ATTR_NAME_TBE_KERNEL_NAME, "mix_aic_kernel");
   (void)AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
   AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "00_0_kernel");
+  (void)AttrUtils::SetStr(op_desc, "_mix_aic" + ATTR_NAME_TBE_KERNEL_NAME, "mix_aic_kernel");
+
   op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, nullptr);
 
   std::vector<std::string> name_prefix = {"_mix_aic"};
@@ -156,39 +156,39 @@ TEST_F(UtestUpdatePcTaskInfo, init_update_pc_mxil2_ffts_plus_success) {
   std::string kernel_handle_name = davinci_model.GetBinHandleKey(*op_desc, "_mix_aic", false);
   TBEHandleStore::GetInstance().StoreTBEHandle(kernel_handle_name, handle, nullptr);
 
-  rtFftsPlusTaskInfo_t tmp_task_info;
   std::shared_ptr<TilingSinkTaskInfo> default_ptr = make_shared<TilingSinkTaskInfo>();
   default_ptr->task_id = 0U;
-  default_ptr->ffts_task_handle = &tmp_task_info;
   default_ptr->stream = stream;
+  rtFftsPlusTaskInfo_t tmp_task_info;
+  default_ptr->ffts_task_handle = &tmp_task_info;
   op_desc->SetExtAttr(kTilingSinkTaskInfo, default_ptr);
 
   davinci_model.op_list_[op_desc->GetId()] = op_desc;
   task_def.mutable_update_pc_task()->set_op_index(op_desc->GetId());
   task_def.set_stream_id(0U);
   rtStream_t stream = nullptr;
-  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  davinci_model.reusable_stream_allocator_ = ReusableStreamAllocator::Create();
   davinci_model.stream_list_ = {stream};
 
   std::shared_ptr<TilingContextAddr> default_ctx_ptr = make_shared<TilingContextAddr>();
-  default_ctx_ptr->tiling_context_addr = 0x100U;
-  default_ctx_ptr->op_type_addr = 0x200U;
-  default_ctx_ptr->tiling_key_addr = 0x300U;
-  default_ctx_ptr->block_dim_addr = 0x400U;
+  default_ctx_ptr->tiling_context_addr = 0x400U;
+  default_ctx_ptr->op_type_addr = 0x300U;
+  default_ctx_ptr->tiling_key_addr = 0x200U;
+  default_ctx_ptr->block_dim_addr = 0x100U;
   op_desc->SetExtAttr(kTilingContextAddrs, default_ctx_ptr);
 
   davinci_model.runtime_param_.mem_size = 10000UL;
-  std::vector<uint8_t> memory_holder(davinci_model.runtime_param_.mem_size);
-  davinci_model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  std::vector<uint8_t> memory_holder_2(davinci_model.runtime_param_.mem_size);
+  davinci_model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder_2.data());
   MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(davinci_model.runtime_param_.mem_base),
                                      davinci_model.runtime_param_.mem_size, ge::MemAllocation::Type::FEATURE_MAP, 0U};
   davinci_model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
 
   PisToArgs args;
-  const PisToPersistentWorkspace persistant_workspace = {};
   IowAddrs iow_addrs;
   UpdatePCTaskInfo task_info;
+  const PisToPersistentWorkspace persistant_workspace = {};
   EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace, iow_addrs), SUCCESS);
 
   // distribute
