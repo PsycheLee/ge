@@ -143,7 +143,6 @@ TEST_F(TestAscendGraphParser, test_gather_graph_parse)
 
 TEST_F(TestAscendGraphParser, test_reduce_graph_parse)
 {
-  dlog_setlevel(GE, 0, 1);
   ge::AscGraph graph1("reduce_graph");
   ASSERT_EQ(ge::ascir::cg::BuildReduceAscendGraphND(graph1), ge::SUCCESS);
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
