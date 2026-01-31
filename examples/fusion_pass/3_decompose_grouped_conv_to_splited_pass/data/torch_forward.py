@@ -29,11 +29,11 @@ class Model(nn.Module):
 
 
 if __name__ == "__main__":
-    model = Model()
+    model = Model().npu()
     config = torchair.CompilerConfig()
     npu_backend = torchair.get_npu_backend(compiler_config=config)
 
-    x = torch.randn(1, 3, 9, 9)
+    x = torch.randn(1, 3, 9, 9).npu()
     model = torch.compile(model, backend=npu_backend)
     res = model(x)
     print(res)
