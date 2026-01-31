@@ -22,7 +22,6 @@ protobuf_generate(fe_ut PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 # compile for fe_ut
 add_executable(fe_ut
         ${PROTO_HDRS}
-        ${FE_SRC_CC_LIST}
         ${CMAKE_CURRENT_LIST_DIR}/testcase/main.cc
         ${FE_TEST_ROOT_PATH}/graph_constructor/fe_llt_utils.cc
         ${CMAKE_CURRENT_LIST_DIR}/stub/Python.cc
@@ -230,7 +229,8 @@ target_link_directories(fe_ut PRIVATE
     ${ASCEND_INSTALL_PATH}/devlib
 )
 
-target_link_libraries(fe_ut PRIVATE
+target_link_libraries(fe_ut
+PRIVATE
         $<$<STREQUAL:${ENABLE_ASAN},true>:-fsanitize=address>
         slog_headers
         mmpa_headers
@@ -270,4 +270,11 @@ target_link_libraries(fe_ut PRIVATE
         ge_graph_dsl
         intf_pub
  	GTest::gmock
- 	mockcpp_static)
+ 	mockcpp_static
+PUBLIC
+        aicore_utils
+        fusion_pass
+        opskernel
+        fe
+        ffts
+        op_compile_adapter)
