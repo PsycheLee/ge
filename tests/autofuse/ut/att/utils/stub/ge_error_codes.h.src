@@ -1,7 +1,0 @@
-#ifndef __GE_ERROR_CODES_H__
-#define __GE_ERROR_CODES_H__
-
-#define GE_SUCCESS 0
-#define GE_ERROR 1
-
-#endif /* __GE_ERROR_CODES_H__ */
