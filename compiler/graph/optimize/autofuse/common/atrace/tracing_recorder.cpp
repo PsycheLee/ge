@@ -78,13 +78,16 @@ void TracingRecorder::Initialize() {
   }
   if ((handle < 0) || (finalize_event_handle < 0)) {
     GELOGW("Create trace handle or event handle failed for module[%s].", handle_name.c_str());
-  } else {
-    (void)AtraceEventBindTrace(finalize_event_handle, handle);
-    GELOGI("Create trace handle and event handle %s for module[%s] successfully.", event_name.c_str(),
-           handle_name.c_str());
-    is_ready_ = true;
+    return;
   }
-  handles_.emplace_back(handle);
+  const TraStatus ret = AtraceEventBindTrace(finalize_event_handle, handle);
+  const bool success = (ret == TRACE_SUCCESS);
+  GELOGI("Create trace handle and event handle %s for module[%s] %s, ret[%d].", event_name.c_str(),
+         handle_name.c_str(), success ? "successfully" : "failed", ret);
+  if (success) {
+    is_ready_ = true;
+    handles_.emplace_back(handle);
+  }
 }
 
 void TracingRecorder::SubmitTraceMsgs(const TracingRecord *tracing_record) {
@@ -154,6 +157,10 @@ TracingRecorder::~TracingRecorder() {
 
 void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t start, uint64_t duration) {
   std::lock_guard guard(mu_);
+  if (is_ready_) {
+    GELOGD("Can not record as atrace is not ready.");
+    return;
+  }
   if (module_ >= TracingModule::kTracingModuleEnd) {
     GELOGW("Record tracing record failed, as module id is %u", module_);
   }
