@@ -12,7 +12,7 @@ struct TestConcatParam {
   T *x[N]{};
   T *y{};
   T *y_expected{};
-  concat::ConcatTiling<N> tiling{};
+  concat::ConcatByGatherTiling tiling{};
 };
 
 class RegbaseApiConcatTest :public testing::Test {
@@ -25,7 +25,7 @@ class RegbaseApiConcatTest :public testing::Test {
     T *src_addrs[N];
     const auto &tiling = param.tiling;
     for (size_t i = 0; i < N; ++i) {
-      auto x_size = tiling.num_rows * tiling.num_srcs_cols[i];
+      auto x_size = tiling.num_rows * tiling.num_src_cols;
       tpipe.InitBuffer(x_bufs[i], sizeof(T) * x_size);
       input_tensors[i] = x_bufs[i].template Get<T>();
       src_addrs[i] = input_tensors[i].GetPhyAddr();
@@ -53,15 +53,15 @@ class RegbaseApiConcatTest :public testing::Test {
     param.y_expected = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * y_size));
     uint32_t dst_col_offset = 0;
     for (size_t i = 0; i < N; ++i) {
-      auto x_size = tiling.num_rows * param.tiling.num_srcs_cols[i];
+      auto x_size = tiling.num_rows * param.tiling.num_src_cols;
       auto &x = param.x[i];
       x = static_cast<T *>(AscendC::GmAlloc(sizeof(T) *x_size));
       size_t index = 10000 * i;
-      const auto src_cols = param.tiling.num_srcs_cols[i];
+      const auto src_cols = param.tiling.num_src_cols;
       for (uint32_t row = 0; row < param.tiling.num_rows; ++row) {
         for (uint32_t col = 0; col < src_cols; ++col) {
           ++index;
-          x[row * param.tiling.num_srcs_cols[i] + col] = index;
+          x[row * param.tiling.num_src_cols + col] = index;
           param.y_expected[row * param.tiling.num_dst_cols + dst_col_offset + col] = index;
         }
       }
@@ -85,7 +85,7 @@ class RegbaseApiConcatTest :public testing::Test {
     TestConcatParam<T, 2> param{};
     param.tiling.num_rows = rows;
     for (size_t i = 0; i < N; ++i) {
-      param.tiling.num_srcs_cols[i] = src_cols[i];
+      param.tiling.num_src_cols = src_cols[i];
       param.tiling.num_dst_cols += src_cols[i];
     }
     CreateTensorInput(param);
