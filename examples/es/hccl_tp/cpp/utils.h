@@ -18,9 +18,9 @@
 #include <cstdlib>
 #include "graph/tensor.h"
 #include "ge/es_graph_builder.h"
-namespace ge {
+namespace ge { 
 class Utils {
- public:
+ public: 
 
   template<typename Iterator>
   static std::string Join(Iterator begin, Iterator end, const std::string &sep) {
