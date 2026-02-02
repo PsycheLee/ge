@@ -149,6 +149,44 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   return ge::SUCCESS;
 }
 
+// 通用的 tiling 代码生成和写入逻辑
+inline ge::Status GenTilingCodeToFile(
+    const std::string &op_name,
+    const std::map<std::string, std::string> &tiling_funcs,
+    const ascir::FusedScheduledResult &fused_scheduled_result,
+    const std::map<std::string, std::string> &options,
+    const std::string &tiling_data_name) {
+  // 写入 tiling 函数
+  std::ofstream oss;
+  oss.open(op_name + "_tiling_func.cpp", std::ios::out);
+  oss << "#include \"" << op_name << "_tiling_data.h\"\n";
+
+  std::string tiling_func;
+  att::test::CombineTilings(tiling_funcs, tiling_func);
+  oss << tiling_func;
+  oss.close();
+
+  // 生成 tiling data
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
+
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options.at(ge::sym::kTilingDataTypeName);
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = false;
+  GE_ASSERT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+
+  // 写入 tiling data
+  oss.open(op_name + "_tiling_data.h", std::ios::out);
+  oss << tiling_res[tiling_data_name];
+  oss.close();
+
+  return ge::SUCCESS;
+}
+
 }  // namespace test_common
 }  // namespace att
 

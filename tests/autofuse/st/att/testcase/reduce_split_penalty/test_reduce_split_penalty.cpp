@@ -18,7 +18,6 @@
 #include "autofuse_config/auto_fuse_config.h"
 #include "graph_construct_utils.h"
 #include "common_gen_utils.h"
-#include "stub_utils.h"
 #include "tiling_code_generator.h"
 #include "result_checker_utils.h"
 #include "common/test_common_utils.h"
@@ -78,18 +77,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
   // - s2t is the Reduce axis (reduced by Mean operation)
   // - s1Ts2T is the merged axis that gets split for multi-core
   std::vector<ascir::ScheduledResult> schedule_results;
-
-  ge::AscGraph graph_0("ReduceSplitPenaltyCase");
-  ASSERT_EQ(att::GraphConstructUtils::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
-  graph_0.SetTilingKey(0U);
-
-  ascir::ScheduleGroup schedule_group1;
-  schedule_group1.impl_graphs.emplace_back(graph_0);
-  att::GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-
-  ascir::ScheduledResult scheduled_result1;
-  scheduled_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(scheduled_result1);
+  ASSERT_EQ(ConstructSingleCaseForReduceSplitPenalty(schedule_results), ge::SUCCESS);
 
   std::map<std::string, std::string> options;
   options.emplace(kGenConfigType, "AxesReorder");
