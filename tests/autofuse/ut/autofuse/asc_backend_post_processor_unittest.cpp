@@ -185,7 +185,16 @@ namespace {
     *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x_out.y.repeats = {A, B, C, D, E};
     *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-    auto x_out_node = graph.FindNode("x_out_5");
+
+    ge::ascir_op::Output x_output("x_output");
+    x_output.x = x_out.y;
+    x_output.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_output.attr.sched.loop_axis = c.id;
+    x_output.y.dtype = DT_FLOAT16;
+    *x_output.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_output.y.repeats = {A, B, C, D, E};
+    *x_output.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode("x_output");
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
@@ -272,8 +281,27 @@ namespace {
     *x2_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x2_out.y.repeats = {A, B, C, D, E};
     *x2_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-    auto x1_out_node = graph.FindNode("x1_out");
-    auto x2_out_node = graph.FindNode("x2_out");
+
+    ge::ascir_op::Output x_output1("x_output1");
+    x_output1.x = x1_out.y;
+    x_output1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_output1.attr.sched.loop_axis = c.id;
+    x_output1.y.dtype = DT_FLOAT16;
+    *x_output1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_output1.y.repeats = {A, B, C, D, E};
+    *x_output1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Output x_output2("x_output2");
+    x_output2.x = x2_out.y;
+    x_output2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_output2.attr.sched.loop_axis = c.id;
+    x_output2.y.dtype = DT_FLOAT16;
+    *x_output2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_output2.y.repeats = {A, B, C, D, E};
+    *x_output2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    auto x1_out_node = graph.FindNode("x_output1");
+    auto x2_out_node = graph.FindNode("x_output2");
     auto compute_graph = x2_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x1_out_node, 0},{x2_out_node, 1}};
     compute_graph->SetOutputSize(2U);
