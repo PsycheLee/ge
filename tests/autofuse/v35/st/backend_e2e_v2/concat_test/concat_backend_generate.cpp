@@ -270,7 +270,7 @@ TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B64) {
     std::cout << kernel << std::endl;
     std::cout << expected << std::endl;
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
-    expected = "concat::ConcatExtend<uint32_t, 2>((uint32_t *)";
+    expected = "concat::ConcatExtendDyn<uint32_t, 2>((uint32_t *)";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
   }
   catch (...) {
@@ -307,7 +307,7 @@ TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B8) {
                            "  .num_srcs_cols = {(ConvertToUint32(t->s1)), (ConvertToUint32(t->s1)), },\n"
                            "};\n";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
-    expected = "concat::ConcatExtend<int8_t, 2>((int8_t *)";
+    expected = "concat::ConcatExtendDyn<int8_t, 2>((int8_t *)";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
   }
   catch (...) {
@@ -320,7 +320,7 @@ TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B8) {
 TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B8ToB16) {
   bool gen_success = true;
   ge::AscGraph graph("concat_v2_test");
-  CreateConcatAscGraph(graph, {"s0", "14"}, ge::DT_INT8);
+  CreateConcatAscGraph(graph, {"s0", "130"}, ge::DT_INT8);
   std::map<std::string, std::string> shape_info(
       {{"s0", "stub_s0"}}
   );
@@ -341,9 +341,10 @@ TEST_F(TestBackendConcatE2e, ConcatNotAllAligned_B8ToB16) {
 
     std::string expected = "const concat::ConcatTiling<2> concat_tiling {\n"
                            "  .num_rows = static_cast<uint32_t>(z0t_actual_size),\n"
-                           "  .num_dst_cols = 14,\n"
-                           "  .num_srcs_cols = {7, 7, },\n"
+                           "  .num_dst_cols = 130,\n"
+                           "  .num_srcs_cols = {65, 65, },\n"
                            "};\n";
+    std::cout << kernel << std::endl;
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);
     expected = "concat::ConcatExtend<uint16_t, 2>((uint16_t *)";
     EXPECT_TRUE(kernel.find(expected) != std::string::npos);

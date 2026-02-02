@@ -51,6 +51,10 @@ std::string IdentifierToStr(ascir::Identifier id);
 bool UseSmallTailConcatApi(const ge::AscNode &node, bool *output_need_align = nullptr);
 
 bool IsConcatAllInputsAligned(const ge::AscNode &node);
+
+bool AreConcatInputShapesEqual(const ge::AscNodePtr &node);
+
+bool AreAllInputsLoad(const ge::NodePtr &node);
 }  // namespace ascir::utils
 
 #endif
