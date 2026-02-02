@@ -41,6 +41,12 @@ enum class OpDebugLevel {
     Level4        // Include level3 and generate cce file (.cce) and the UB fusion computing description file (.json)
 };
 
+enum class DeterministicLevel {
+    Level0,
+    Level1,
+    Level2
+}
+
 enum class CompileResultType {
     Online = 0,
     Cache,

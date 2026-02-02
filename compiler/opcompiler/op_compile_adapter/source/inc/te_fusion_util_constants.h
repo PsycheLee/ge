@@ -211,6 +211,12 @@ const std::map<std::string, int64_t> kSwitchStrMap {
     {"0", static_cast<int64_t>(false)}
 };
 
+const std::map<std::string, int64_t> kDeterministicLevelStrMap {
+    {"0", static_cast<int64_t>(DeterministicLevel::Level0)},
+    {"1", static_cast<int64_t>(DeterministicLevel::Level1)},
+    {"2", static_cast<int64_t>(DeterministicLevel::Level2)}
+};
+
 const std::string COMPILE_CACHE_MODE_ENABLE = "enable";
 const std::string COMPILE_CACHE_MODE_DISABLE = "disable";
 const std::string COMPILE_CACHE_MODE_FORCE = "force";

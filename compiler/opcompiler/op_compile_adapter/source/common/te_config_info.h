@@ -118,7 +118,8 @@ private:
         CacheMode = 0,
         Deterministic,
         OpDebugLevel,
-        ItemBottom
+        ItemBottom,
+        DeterministicLevel
     };
     enum class ConfigStrItem {
         SocVersion = 0,
