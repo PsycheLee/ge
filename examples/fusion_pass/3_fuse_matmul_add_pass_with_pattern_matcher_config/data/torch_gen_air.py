@@ -39,15 +39,10 @@ def build_matmul_add_graph():
     add_tensor_holder = Add(matmul_tensor_holder, Const(builder, value=input3))
     builder.set_graph_output(add_tensor_holder, 0)
     return builder.build_and_reset()
-def dump_matmul_add_graph(graph):
-    graph.dump_to_file(format=DumpFormat.kOnnx,
-                       suffix="make_matmul_add_graph"
-                       )
 
 def save_graph_to_air(graph):
     print("save to air")
     graph.save_to_air(file_path="graph.air")
 
 graph = build_matmul_add_graph()
-dump_matmul_add_graph(graph)
 save_graph_to_air(graph)

@@ -8,12 +8,11 @@
 #
 # -*- coding:utf-8 -*-
 
-# 此例中，构造一个完全符合pass 的场景，pass可顺利执行
+#此例中，构造一个在MeetRequirements返回false的场景:add的两个输入shape不一致
 import torch
 import torch.nn as nn
 import torch_npu
 import torchair
-
 
 class Model(nn.Module):
     def __init__(self):
@@ -22,14 +21,13 @@ class Model(nn.Module):
     def forward(self, x, y, z):
         return torch.add(torch.matmul(x, y), z)
 
-
 if __name__ == "__main__":
     model = Model()
     config = torchair.CompilerConfig()
     npu_backend = torchair.get_npu_backend(compiler_config=config)
 
-    x, y = torch.randn(2, 3), torch.randn(3, 2)
-    z = torch.randn(2, 2)
+    x, y = torch.randn(2, 3, dtype=torch.float16), torch.randn(3, 2, dtype=torch.float16)
+    z = torch.randn(2, 2, dtype=torch.float16)
     model = torch.compile(model, backend=npu_backend)
     res = model(x, y, z)
     print(res)

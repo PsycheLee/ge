@@ -69,14 +69,13 @@
    ```
    mkdir build && cd build
    cmake ..
-   make generate_es_all_code
    ```
    执行后，在**build**目录下产生es_all_build目录，内含es构图api的头文件及源码
 
 5. 执行如下命令编译自定义pass so，并将编译后的动态库文件libfuse_matmul_add_for_capture_tensor_sample_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
    可以在make后增加可选参数`-j<N>`用于并行执行构建任务，`N`推荐选择CPU核心数或CPU核心数+1。
    ```
-   make [-j<N>]
+   make [-j<N>] fuse_matmul_add_for_capture_tensor_sample_pass
    cp ./libfuse_matmul_add_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libfuse_matmul_add_for_capture_tensor_sample_pass.so
    ```
 

@@ -8,12 +8,8 @@
 #
 # -*- coding:utf-8 -*-
 
-# 此例中，构造一个在MeetRequirements返回false的场景:add的两个输入shape不一致
 import torch
 import torch.nn as nn
-import torch_npu
-import torchair
-
 
 class Model(nn.Module):
     def __init__(self):
@@ -22,14 +18,14 @@ class Model(nn.Module):
     def forward(self, x, y, z):
         return torch.add(torch.matmul(x, y), z)
 
+def convert():
+    model = Model()
+    model.eval()
+    x, y = torch.randn(2, 3), torch.randn(3, 2)
+    z = torch.randn(2, 2)
+    #当前atc工具opset_version最高支持18,若torch版本默认导出opset_version过高，请如下显示指定opset_version
+    #torch.onnx.export(model, (x, y, z), "model.onnx", opset_version=11, do_constant_folding=False)
+    torch.onnx.export(model, (x, y, z), "model.onnx", do_constant_folding=False)
 
 if __name__ == "__main__":
-    model = Model()
-    config = torchair.CompilerConfig()
-    npu_backend = torchair.get_npu_backend(compiler_config=config)
-
-    x, y = torch.randn(2, 3, dtype=torch.float16), torch.randn(3, 2, dtype=torch.float16)
-    z = torch.randn(2, 2, dtype=torch.float16)
-    model = torch.compile(model, backend=npu_backend)
-    res = model(x, y, z)
-    print(res)
+    convert()

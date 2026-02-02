@@ -8,9 +8,11 @@
 #
 # -*- coding:utf-8 -*-
 
+#此例中，构造一个完全符合pass 的场景，pass可顺利执行
 import torch
 import torch.nn as nn
-
+import torch_npu
+import torchair
 
 class Model(nn.Module):
     def __init__(self):
@@ -19,16 +21,13 @@ class Model(nn.Module):
     def forward(self, x, y, z):
         return torch.add(torch.matmul(x, y), z)
 
-
-def convert():
+if __name__ == "__main__":
     model = Model()
-    model.eval()
+    config = torchair.CompilerConfig()
+    npu_backend = torchair.get_npu_backend(compiler_config=config)
+
     x, y = torch.randn(2, 3), torch.randn(3, 2)
     z = torch.randn(2, 2)
-    # 当前atc工具opset_version最高支持18,若torch版本默认导出opset_version过高，请如下显示指定opset_version
-    # torch.onnx.export(model, (x, y, z), "model.onnx", opset_version=11, do_constant_folding=False)
-    torch.onnx.export(model, (x, y, z), "model.onnx", do_constant_folding=False)
-
-
-if __name__ == "__main__":
-    convert()
+    model = torch.compile(model, backend=npu_backend)
+    res = model(x, y, z)
+    print(res)

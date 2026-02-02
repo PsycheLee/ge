@@ -8,22 +8,20 @@
 #
 # -*- coding:utf-8 -*-
 
-from typing import Any
 import torch
 import torch.nn as nn
 import torch_npu
 import torchair
+from typing import Any
 from torch.library import impl
 from torch_npu.testing.testcase import TestCase, run_tests
 from torchair import register_fx_node_ge_converter
 from torchair.ge import Tensor
 from torch_npu.op_plugin.meta._meta_registrations import m
 
-
 @impl(m, "npu_add_custom")
-def npu_add_custom_meta(x, y):
+def npu_add_custom_meta(x,y):
     return torch.empty_like(x + y)
-
 
 @register_fx_node_ge_converter(torch.ops.npu.npu_add_custom.default)
 def convert_npu_add_custom(x: Tensor, y: Tensor, z: Tensor = None, meta_outputs: Any = None):
@@ -36,7 +34,6 @@ def convert_npu_add_custom(x: Tensor, y: Tensor, z: Tensor = None, meta_outputs:
         outputs=['z']
     )
 
-
 class Model(nn.Module):
     def __init__(self):
         super().__init__()
@@ -45,7 +42,6 @@ class Model(nn.Module):
         zero_tensor = torch.tensor(0.0, dtype=torch.float16, device=x.device)
         add = torch_npu.npu_add_custom(x, zero_tensor)
         return torch_npu.npu_add_custom(add, y)
-
 
 if __name__ == "__main__":
     model = Model()

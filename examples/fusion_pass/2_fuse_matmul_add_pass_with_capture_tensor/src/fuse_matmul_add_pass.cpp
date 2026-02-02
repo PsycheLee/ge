@@ -63,8 +63,14 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     std::cout << "Define MeetRequirements for FuseMatMulAndAddPass in capture tensor sample" << std::endl;
     NodeIo add_node;
     match_result->GetCapturedTensor(kAddCaptureIdx,add_node);
-    if (!IsAddInputValid(add_node)) {
-      std::cout << "Add inputs not valid." << std::endl;
+
+    TensorDesc add_input0_desc;
+    add_node.node.GetInputDesc(0, add_input0_desc);
+    TensorDesc add_input1_desc;
+    add_node.node.GetInputDesc(1, add_input1_desc);
+    //check dtype
+    if (add_input0_desc.GetDataType() != DT_FLOAT || add_input1_desc.GetDataType() != DT_FLOAT) {
+      std::cout << "Only support Add inputs are fp32"<<std::endl;
       return false;
     }
     return true;
@@ -84,20 +90,6 @@ class FuseMatMulAndAddPass : public PatternFusionPass {
     auto beta_const = replace_graph_builder.CreateScalar(1);
     auto gemm = es::GEMM(r_a, r_b, r_c, alpha_const, beta_const, transpose_x1, transpose_x2);
     return replace_graph_builder.BuildAndReset({gemm});
-  }
-private:
-  bool IsAddInputValid(const NodeIo &add_node){
-    std::cout << "Begin check is add input valid"<< std::endl;
-    TensorDesc add_input0_desc;
-    add_node.node.GetInputDesc(0, add_input0_desc);
-    TensorDesc add_input1_desc;
-    add_node.node.GetInputDesc(1, add_input1_desc);
-    //check dtype
-    if (add_input0_desc.GetDataType() != DT_FLOAT || add_input1_desc.GetDataType() != DT_FLOAT) {
-      std::cout << "Only support Add inputs are fp32"<<std::endl;
-      return false;
-    }
-    return true;
   }
 };
 REG_FUSION_PASS(FuseMatMulAndAddPass).Stage(CustomPassStage::kBeforeInferShape);
