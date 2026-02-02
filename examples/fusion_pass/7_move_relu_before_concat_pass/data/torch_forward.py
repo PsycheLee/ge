@@ -20,13 +20,13 @@ class Model(nn.Module):
     def __init__(self):
         super().__init__()
         self.relu = nn.ReLU(inplace=True)
-
     def forward(self, x, y, z):
-        x_1 = torch.add(x, 1)
-        y_1 = torch.add(y, 1)
-        z_1 = torch.add(z, 1)
-        out = torch.cat([x_1, y_1, z_1], dim=0)
-        return torch.add(self.relu(out), 1)
+        x_1 = torch.add(x,1)
+        y_1 = torch.add(y,1)
+        z_1 = torch.add(z,1)
+        out = torch.cat([x_1, y_1, z_1], dim = 0)
+        return torch.add(self.relu(out),1)
+
 
 
 if __name__ == "__main__":

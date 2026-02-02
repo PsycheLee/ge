@@ -53,6 +53,5 @@ def save_graph_to_air(graph):
     print("save to air")
     graph.save_to_air(file_path="graph.air")
 
-
 graph = build_concat_graph()
 save_graph_to_air(graph)

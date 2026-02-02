@@ -160,7 +160,7 @@ public:
             *graph = origin_graph;
             return FAILED;
         }
-        if (concat_nodes.empty()) {
+        if (concat_nodes.size() == 0) {
             std::cout << "No concat nodes found" << std::endl;
             return SUCCESS;
         }
