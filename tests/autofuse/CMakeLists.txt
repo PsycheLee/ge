@@ -104,6 +104,7 @@ include_directories(${CODE_ROOT_DIR}/compiler/py_module)
 include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories(${CODE_ROOT_DIR}/inc)
+include_directories(${CODE_ROOT_DIR}/inc/common)
 include_directories(${ASCEND_ROOT}/include)
 include_directories(${ASCEND_ROOT}/include/experiment)
 include_directories(${ASCEND_ROOT}/include/experiment/runtime)
@@ -111,7 +112,6 @@ include_directories(${ASCEND_ROOT}/include/experiment/msprof)
 include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc)
 include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/base)
-include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/runtime)
 
 
 
@@ -339,7 +339,6 @@ if (ENABLE_OPEN_SRC)
         att
         json
         ascendc_api_extend
-        ascendc_api_cube_extend
     )
 else ()
     target_link_libraries(codegen PUBLIC
@@ -355,7 +354,6 @@ else ()
         graph
         json
         ascendc_api_extend
-        ascendc_api_cube_extend
     )
 endif ()
 

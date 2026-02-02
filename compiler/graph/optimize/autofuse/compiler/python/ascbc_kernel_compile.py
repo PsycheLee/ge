@@ -14,7 +14,7 @@
 import os
 import shutil
 import re
-from tbe.common.platform import get_soc_spec
+from asc_op_compile_base.common.platform.platform_info import get_soc_spec
 from tbe.tikcpp import (
     compile_op,
     get_code_channel,
@@ -91,28 +91,66 @@ def _build_args(args_list, input_num, output_num):
     return _origin_inputs_, _origin_outputs_, _inputs_, _outputs_
 
 
-def _build_options(temp_build_dir, impl_mode):
+def _join_path(options, asc_path, is_cube):
+    options.append("-I" + os.path.join(asc_path, "impl", "adv_api"))
+    options.append("-I" + os.path.join(asc_path, "impl", "basic_api"))
+    options.append("-I" + os.path.join(asc_path, "impl", "utils"))
+    options.append("-I" + os.path.join(asc_path, "include"))
+    options.append("-I" + os.path.join(asc_path, "include", "adv_api"))
+    options.append("-I" + os.path.join(asc_path, "include", "basic_api"))
+    options.append("-I" + os.path.join(asc_path, "include", "aicpu_api"))
+    options.append("-I" + os.path.join(asc_path, "include", "utils"))
+    options.append("-I" + os.path.join(asc_path, "..", "..", "include"))
+    options.append("-I" + os.path.join(asc_path, "..", "..", "include", "ascendc"))
+    options.append("-I" + os.path.join(asc_path, "..", "ascendc", "act"))
+    options.append("-I" + os.path.join(asc_path, "..", "tikcpp"))
+    options.append("-I" + os.path.join(asc_path, "..", "tikcpp", "tikcfw"))
+    options.append("-I" + os.path.join(asc_path, "..", "tikcpp", "tikcfw", "impl"))
+    options.append("-I" + os.path.join(asc_path, "..", "tikcpp", "tikcfw", "interface"))
+    options.append("-I" + os.path.join(asc_path, "..", "ascendc"))
+    options.append("-I" + os.path.join(asc_path, "..", "ascendc", "include"))
+    options.append("-I" + os.path.join(asc_path, "..", "asc", "include", "tiling"))
+    if is_cube:
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ascendc", "common"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ascendc", "common", "cmct"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ascendc", "mat_mul_v3"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ascendc", "batch_mat_mul_v3"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ops_nn", "ascendc", "common"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ops_nn", "ascendc", "common", "cmct"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ops_nn", "ascendc", "mat_mul_v3"))
+        options.append("-I" + os.path.join(asc_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
+                                           "ops_nn", "ascendc", "batch_mat_mul_v3"))
+
+
+def _build_options(temp_build_dir, impl_mode, is_cube):
     options = ["-x", "cce"]
-    bisheng = os.environ.get('BISHENG_REAL_PATH')
-    if bisheng is None:
-        bisheng = shutil.which("bisheng")
-    if bisheng is not None:
-        bisheng_path = os.path.dirname(bisheng)
-        tikcpp_path = os.path.realpath(os.path.join(bisheng_path, "..", "..", "tikcpp"))
+    ascend_home_path = os.environ.get('ASCEND_HOME_PATH')
+    import platform
+    archlinux = platform.machine()
+    if ascend_home_path is None or ascend_home_path == '':
+        asc_opc_path = shutil.which("asc_opc")
+        if asc_opc_path is not None:
+            asc_opc_path_link = os.path.dirname(asc_opc_path)
+            asc_opc_real_path = os.path.realpath(asc_opc_path_link)
+            ascend_home_path = os.path.realpath(
+                    os.path.join(asc_opc_real_path, "..", ".."))
+        else:
+            ascend_home_path = "/usr/local/Ascend/cann"
+
+    if 'x86' in archlinux:
+        asc_path = os.path.realpath(os.path.join(ascend_home_path, "x86_64-linux", "asc"))
     else:
-        tikcpp_path = os.path.realpath("/usr/local/Ascend/latest/compiler/tikcpp")
-    options.append("-I" + tikcpp_path)
-    options.append("-I" + os.path.join(tikcpp_path, "..", "..", "include"))
-    options.append("-I" + os.path.join(tikcpp_path, "tikcfw"))
-    options.append("-I" + os.path.join(tikcpp_path, "tikcfw", "impl"))
-    options.append("-I" + os.path.join(tikcpp_path, "tikcfw", "interface"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "ascendc", "include"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "asc", "include", "tiling"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                       "ascendc", "common"))
-    options.append("-I" + os.path.join(tikcpp_path, "..", "..", "opp", "built-in", "op_impl", "ai_core", "tbe", "impl",
-                                       "ascendc", "common", "cmct"))
+        asc_path = os.path.realpath(os.path.join(ascend_home_path, "aarch64-linux", "asc"))
+    if asc_path is None:
+        asc_path = os.path.realpath(os.path.join(ascend_home_path, "compiler", "asc"))
+    _join_path(options, asc_path, is_cube)
     options.append("-I" + os.path.join(temp_build_dir))
     if impl_mode == "high_performance":
         options.append("-DHIGH_PERFORMANCE=1")
@@ -126,7 +164,7 @@ def _build_options(temp_build_dir, impl_mode):
     options.append("-DAUTO_FUSE_DEVICE=1")
 
     custom_compile_options = {'_ALLSOC_': ['--cce-auto-sync=off', '-Wno-deprecated-declarations', '-Werror']},
-    custom_all_compile_options = {'ascend910_95': ['--cce-simd-vf-fusion=true']},
+    custom_all_compile_options = {'ascend950': ['--cce-simd-vf-fusion=true']},
     soc_short = get_soc_spec("SHORT_SOC_VERSION").lower()
     custom_compile_options_soc = get_shortsoc_compile_option(custom_compile_options[0], soc_short)
     custom_all_compile_options_soc = get_shortsoc_compile_option(custom_all_compile_options[0], soc_short)
@@ -164,7 +202,7 @@ def ascbc_kernel_compile(
         enable_parallel_compile,
         tiling_key=-1,
         kernel_type="KERNEL_TYPE_AIV_ONLY",
-        is_cube=True
+        is_cube=False
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
@@ -180,7 +218,7 @@ def ascbc_kernel_compile(
 
     _origin_inputs_, _origin_outputs_, _inputs_, _outputs_ = \
         _build_args(args_list, input_num=input_num, output_num=output_num)
-    _options_ = _build_options(temp_build_dir, impl_mode)
+    _options_ = _build_options(temp_build_dir, impl_mode, is_cube)
     if enable_parallel_compile:
         _options_ += ['--cce-long-call=true']
         os.environ['ASCENDC_PAR_COMPILE_JOB'] = '1'

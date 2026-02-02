@@ -18,7 +18,7 @@ import argparse
 import subprocess
 import platform
 from typing import List
-from tbe.common.platform.platform_info import get_soc_spec
+from asc_op_compile_base.common.platform.platform_info import get_soc_spec
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 machine = platform.machine()
@@ -38,7 +38,7 @@ def get_soc_type(args):
         return "dav-2201"
     elif args.soc_version.startswith("Ascend910_93"):
         return "dav-2201"
-    elif args.soc_version.startswith("Ascend910_95"):
+    elif args.soc_version.startswith("Ascend950"):
         return "dav-3101"
     else:
         raise ValueError(f"Unsupported soc_version: {args.soc_version}")
