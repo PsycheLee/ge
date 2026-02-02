@@ -139,7 +139,7 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   oss << tiling_res["ReduceSplitPenaltyCaseTilingData"];
   oss.close();
 
-  // 创建必要的stub文件（因为生成的tiling代码可能包含securec.h等CANN头文件）
+  // 创建必要的stub文件（生成的tiling代码包含securec.h等CANN头文件）
   GE_ASSERT_EQ(StubUtils::CreateCANNStubHeaders(), true);
 
   // 复制必要的stub文件
