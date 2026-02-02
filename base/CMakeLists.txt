@@ -99,6 +99,9 @@ set(SRC_BASE_LIST
     "exec_runtime/execution_runtime_utils.cc"
     "common/helper/model_parser_base.cc"
     "common/helper/model_saver.cc"
+    "common/helper/om2/zip_archive.cc"
+    "common/helper/om2/om2_utils.cc"
+    "common/helper/om2_package_helper.cc"
     "common/op/ge_op_utils.cc"
     "common/tbe_handle_store/tbe_kernel_store.cc"
     "common/kernel_handles_manager/aicore_kernel_handles_manager.cc"
@@ -304,6 +307,7 @@ target_link_libraries(ge_common_base
         lowering
         -Wl,--as-needed
         json
+        minizip_static
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
