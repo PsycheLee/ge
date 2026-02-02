@@ -2062,8 +2062,10 @@ graphStatus ComputeGraphImpl::UnLinkControlAnchorOfNetoutput(const ge::NodePtr &
 graphStatus ComputeGraphImpl::CreateOrUpdateNetoutput(const ComputeGraphPtr &compute_graph, bool update_data_edge) {
   GELOGI("Run.graph is [%s]", GetName().c_str());
   auto output_node = FindFirstNodeMatchType("Output");
+  // 自动融合场景 AscGraph里使用Output，该场景下不需要创建NetOutput
   if (output_node != nullptr) {
-    GELOGI("Graph %s has Output node, no need to create or update NetOutput node.", GetName().c_str());
+    GELOGI("Graph %s has Output or Store node, no need to create or update "
+           "NetOutput node.", GetName().c_str());
     return GRAPH_SUCCESS;
   }
   NodePtr net_output_node = FindFirstNodeMatchType(NETOUTPUT);

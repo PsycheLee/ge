@@ -113,7 +113,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -188,7 +188,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -276,7 +276,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
   static std::shared_ptr<ge::AscGraph> CreatSplitDoubleOutPutsAscGraph(ge::AscGraph &graph,
@@ -397,7 +397,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0},{x_out_node1,1}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -450,7 +450,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -550,11 +550,11 @@ class UtestFusionStrategySolverV2 : public testing::Test {
       auto x_out_node1 = graph.FindNode("out1");
       std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 1}};
       compute_graph->SetOutputSize(2U);
-      compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     } else {
       std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
       compute_graph->SetOutputSize(1U);
-      compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     }
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
@@ -634,7 +634,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -696,7 +696,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -784,7 +784,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -852,7 +852,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -913,7 +913,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -972,7 +972,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1031,7 +1031,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1094,7 +1094,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1157,7 +1157,7 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
