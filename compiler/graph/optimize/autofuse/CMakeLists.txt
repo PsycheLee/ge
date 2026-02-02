@@ -169,7 +169,7 @@ target_compile_definitions(aihac_codegen PRIVATE
 )
 
 target_compile_options(aihac_codegen PRIVATE
-    -O2
+    -O0 -g
     -fPIC
     -fno-common
     -Wfloat-equal
