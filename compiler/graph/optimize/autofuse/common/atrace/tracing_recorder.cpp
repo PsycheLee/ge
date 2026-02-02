@@ -60,6 +60,10 @@ void TracingRecorder::Initialize() {
   attr.msgNum = kMaxAtracingProfilingRecordNum;
   GELOGD("Init trace recorder:exitSave[%d], msgSize[%d], msgNum[%d]", attr.exitSave, attr.msgSize, attr.msgNum);
   auto handle = AtraceCreateWithAttr(TracerType::TRACER_TYPE_SCHEDULE, handle_name.c_str(), &attr);
+  if (handle < 0) {
+    GELOGW("Create trace handle or event handle failed for module[%s].", handle_name.c_str());
+    return;
+  }
   std::string event_name =
       std::string(kGeFinalizeEventName)
           .append("_")
@@ -72,11 +76,11 @@ void TracingRecorder::Initialize() {
     finalize_event_handle = AtraceEventCreate(event_name.c_str());
     finalize_event_handles_.emplace_back(finalize_event_handle);
     event_bind_num_ = 1;
-    GELOGI("Create event handle[%s] to ", event_name.c_str());
+    GELOGI("Create event handle[%s] for module[%s]", event_name.c_str(), handle_name.c_str());
   } else {
     event_name.append(std::to_string(finalize_event_handles_.size()));
   }
-  if ((handle < 0) || (finalize_event_handle < 0)) {
+  if (finalize_event_handle < 0) {
     GELOGW("Create trace handle or event handle failed for module[%s].", handle_name.c_str());
     return;
   }
@@ -125,6 +129,9 @@ void TracingRecorder::Report() {
   if (module_ >= TracingModule::kTracingModuleEnd) {
     GELOGW("Report tracing record failed, as module id is %u", module_);
   }
+  if (is_ready_) {
+    GELOGD("Can not record as atrace is not ready.");
+  }
   // 保证进程内Report多并发安全
   std::lock_guard guard(mu_);
   auto records_num = static_cast<int32_t>(records_.size());
@@ -157,7 +164,7 @@ TracingRecorder::~TracingRecorder() {
 
 void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t start, uint64_t duration) {
   std::lock_guard guard(mu_);
-  if (is_ready_) {
+  if (!is_ready_) {
     GELOGD("Can not record as atrace is not ready.");
     return;
   }

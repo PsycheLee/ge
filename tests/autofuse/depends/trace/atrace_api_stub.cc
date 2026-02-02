@@ -16,6 +16,27 @@ int64_t trace_id = 0;
 std::map<std::string, int64_t> trace_handle_map;
 int64_t event_id = 0;
 std::map<std::string, int64_t> event_handle_map;
+
+// 测试控制变量
+static int g_trace_create_return_override = 0;  // 0=使用默认逻辑
+static int g_event_create_return_override = 0;
+static int g_bind_trace_return_override = 0;
+}
+
+// 控制函数（extern "C" 供测试调用）
+extern "C" void SetTraceCreateReturn(int ret) {
+  g_trace_create_return_override = ret;
+}
+extern "C" void SetEventCreateReturn(int ret) {
+  g_event_create_return_override = ret;
+}
+extern "C" void SetBindTraceReturn(int ret) {
+  g_bind_trace_return_override = ret;
+}
+extern "C" void ResetTraceStubReturns() {
+  g_trace_create_return_override = 0;
+  g_event_create_return_override = 0;
+  g_bind_trace_return_override = 0;
 }
 /**
  * @brief       Create trace handle.
@@ -37,6 +58,9 @@ TraHandle AtraceCreate(TracerType tracerType, const char *objName) {
  * @return      atrace handle
  */
 TraHandle AtraceCreateWithAttr(TracerType tracerType, const char *objName, const TraceAttr *attr) {
+  if (g_trace_create_return_override != 0) {
+    return g_trace_create_return_override;
+  }
   trace_id++;
   trace_handle_map.emplace(objName, trace_id);
   return static_cast<intptr_t>(trace_id);
@@ -123,6 +147,9 @@ void AtraceReportStop(int32_t devId) {}
  * @return      event handle
  */
 TraEventHandle AtraceEventCreate(const char *eventName) {
+  if (g_event_create_return_override != 0) {
+    return g_event_create_return_override;
+  }
   event_id++;
   event_handle_map.emplace(eventName, event_id);
   return static_cast<intptr_t>(event_id);
@@ -162,6 +189,9 @@ void AtraceEventDestroy(TraEventHandle eventHandle) {
  * @return      TraStatus
  */
 TraStatus AtraceEventBindTrace(TraEventHandle eventHandle, TraHandle handle) {
+  if (g_bind_trace_return_override != 0) {
+    return static_cast<TraStatus>(g_bind_trace_return_override);
+  }
   return TRACE_SUCCESS;
 }
 
