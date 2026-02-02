@@ -53,19 +53,19 @@ if [ -d ${METADEF_DIR} ]; then
   if [ ! -d ${METADEF_DIR}/proto ];then
     if [ ! -d ${GE_METADEF_DIR} ]; then
       echo "ERROR: Yellow zone need add air/graph_metadef to ${FARM_LAND}"
-    else
-      copy_dir "${GE_METADEF_DIR}/ops" "${METADEF_DIR}/ops"
-      copy_dir "${GE_METADEF_DIR}/graph" "${METADEF_DIR}/graph"
-      copy_dir "${GE_METADEF_DIR}/proto" "${METADEF_DIR}/proto"
-      copy_dir "${GE_METADEF_DIR}/exe_graph" "${METADEF_DIR}/exe_graph"
-      copy_dir "${GE_METADEF_DIR}/third_party" "${METADEF_DIR}/third_party"
-      copy_dir "${GE_METADEF_DIR}/register" "${METADEF_DIR}/register"
+#    else
+#      copy_dir "${GE_METADEF_DIR}/ops" "${METADEF_DIR}/ops"
+#      copy_dir "${GE_METADEF_DIR}/graph" "${METADEF_DIR}/graph"
+#      copy_dir "${GE_METADEF_DIR}/proto" "${METADEF_DIR}/proto"
+#      copy_dir "${GE_METADEF_DIR}/exe_graph" "${METADEF_DIR}/exe_graph"
+#      copy_dir "${GE_METADEF_DIR}/third_party" "${METADEF_DIR}/third_party"
+#      copy_dir "${GE_METADEF_DIR}/register" "${METADEF_DIR}/register"
     fi
 
     if [ ! -d ${TOP_DIR}/air/inc/graph_metadef ]; then
       echo "ERROR: Yellow zone need add air/inc/graph_metadef to ${FARM_LAND}"
     else
-      copy_dir_files "${TOP_DIR}/air/inc/graph_metadef" "${METADEF_DIR}/inc"
+#      copy_dir_files "${TOP_DIR}/air/inc/graph_metadef" "${METADEF_DIR}/inc"
       if [ ! -d ${METADEF_DIR}/inc/include/register ]; then
         mkdir -p ${METADEF_DIR}/inc/include/register
       fi
