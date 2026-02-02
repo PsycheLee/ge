@@ -31,6 +31,9 @@ set(GERT_INCLUDING_PATH
         ${AIR_CODE_DIR}/inc/graph_metadef/exe_graph/runtime
         ${AIR_CODE_DIR}/base/metadef/pkg_inc/exe_graph/runtime
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/att/util/log
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
 )
 
 set(GERT_COMPILE_DEF
@@ -85,8 +88,6 @@ target_include_directories(gert PRIVATE
         ${METADEF_DIR}/pkg_inc
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${TOP_DIR}/metadef/inc
-        ${TOP_DIR}/runtime/include/external
-        ${TOP_DIR}/runtime/include/external/acl/error_codes
 )
 target_compile_definitions(gert PRIVATE ${GERT_COMPILE_DEF})
 target_link_libraries(gert PRIVATE
