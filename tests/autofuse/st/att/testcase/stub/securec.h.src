@@ -1,0 +1,22 @@
+#ifndef __SECUREC_H__
+#define __SECUREC_H__
+#include <string.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
+
+#define vsnprintf_s(buf, size, count, fmt, args) vsnprintf(buf, size, fmt, args)
+#define snprintf_s(buf, size, count, fmt, ...) snprintf(buf, size, fmt, ##__VA_ARGS__)
+#define memcpy_s(dest, destMax, src, count) memcpy(dest, src, count)
+#define strcpy_s(dest, destMax, src) strcpy(dest, src)
+#define strncpy_s(dest, destMax, src, count) strncpy(dest, src, count)
+
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */
+
+#endif /* __SECUREC_H__ */

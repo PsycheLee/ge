@@ -23,6 +23,7 @@
 #include "result_checker_utils.h"
 #include "common/platform_context.h"
 #include "../../../../st/att/testcase/gen_model_info/runtime_stub.h"
+#include "../../../../st/att/testcase/common/test_common_utils.h"
 
 using namespace att;
 class STestReduceSplitPenaltyV2 : public ::testing::Test {
@@ -43,54 +44,10 @@ ge::RuntimeStubV2 STestReduceSplitPenaltyV2::stub_v_2;
 
 namespace {
 
-// 验证tiling生成结果
-bool ValidateTilingResult(const std::map<std::string, std::string>& tiling_funcs) {
-  if (tiling_funcs.empty()) {
-    return false;
-  }
-  bool found_solver_config = false;
-  for (const auto &func : tiling_funcs) {
-    if (func.second.find("corenum_threshold") != std::string::npos) {
-      found_solver_config = true;
-      break;
-    }
-  }
-  return found_solver_config;
-}
-
-// 打印tiling调试信息
-void PrintTilingDebugInfo(const std::map<std::string, std::string>& tiling_funcs) {
-  std::cout << "Reduce split penalty ST test completed successfully." << std::endl;
-  std::cout << "\n=== Generated tiling function count: " << tiling_funcs.size() << " ===" << std::endl;
-  for (const auto &func : tiling_funcs) {
-    std::cout << "Function: " << func.first << ", length: " << func.second.length() << std::endl;
-
-    bool has_solver = func.second.find("solver") != std::string::npos;
-    bool has_run = func.second.find("solver.Run") != std::string::npos;
-    bool has_trade_off = func.second.find("trade_off") != std::string::npos;
-    bool has_core_num_ratio = func.second.find("core_num_ratio") != std::string::npos;
-
-    std::cout << "  Contains 'solver': " << (has_solver ? "YES" : "NO") << std::endl;
-    std::cout << "  Contains 'solver.Run': " << (has_run ? "YES" : "NO") << std::endl;
-    std::cout << "  Contains 'trade_off': " << (has_trade_off ? "YES" : "NO") << std::endl;
-    std::cout << "  Contains 'core_num_ratio': " << (has_core_num_ratio ? "YES" : "NO") << std::endl;
-
-    if (has_run) {
-      size_t pos = func.second.find("solver.Run");
-      if (pos != std::string::npos) {
-        size_t start = (pos > 200) ? pos - 200 : 0;
-        size_t end = (pos + 300 < func.second.length()) ? pos + 300 : func.second.length();
-        std::cout << "\n  Solver.Run context:\n" << func.second.substr(start, end - start) << std::endl;
-      }
-    }
-
-    if (func.first == "TilingHead" && func.second.length() > 3000) {
-      std::cout << "\n=== TilingHead (first 3000 chars) ===" << std::endl;
-      std::cout << func.second.substr(0, 3000) << "..." << std::endl;
-    }
-  }
-  std::cout << "=== End of tiling code analysis ===" << std::endl;
-}
+using att::test_common::ValidateTilingResult;
+using att::test_common::PrintTilingDebugInfo;
+using att::test_common::ConstructSingleCaseForReduceSplitPenalty;
+using att::test_common::GenTilingImpl;
 
 // 创建运行测试的main函数内容 (V2版本，包含两个测试用例)
 std::string CreateRunTestMainV2() {
@@ -140,77 +97,6 @@ int main() {
   return 0;
 }
 )";
-}
-
-ge::Status ConstructSingleCaseForReduceSplitPenalty(std::vector<ascir::ScheduledResult> &schedule_results) {
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduledResult scheduled_result1;
-  ge::AscGraph graph_0("ReduceSplitPenaltyCase");
-  GE_ASSERT_EQ(att::GraphConstructUtils::BuildConcatGroupAscendGraphS0S1ReduceMultiTiling(graph_0), ge::SUCCESS);
-  graph_0.SetTilingKey(0U);
-  schedule_group1.impl_graphs.emplace_back(graph_0);
-  att::GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
-  scheduled_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(scheduled_result1);
-  return ge::SUCCESS;
-}
-
-ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_results) {
-  std::map<std::string, std::string> options;
-  std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "ReduceSplitPenalty";
-
-  // 设置tiling选项
-  options.emplace(kGenConfigType, "AxesReorder");
-  options.emplace("enable_score_func", "1");
-
-  // 创建fused scheduled result
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-
-  // 生成tiling实现
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
-
-  // 拼接tiling函数
-  std::string tiling_func;
-  att::test::CombineTilings(tiling_funcs, tiling_func);
-
-  // 写入tiling函数到文件
-  std::ofstream oss;
-  oss.open("ReduceSplitPenalty_tiling_func.cpp", std::ios::out);
-  oss << "#include \"ReduceSplitPenalty_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  GE_ASSERT_EQ(res, true);
-
-  // 生成tiling data
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
-
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[ge::sym::kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = false;
-  GE_ASSERT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-
-  // 写入tiling data到文件
-  oss.open("ReduceSplitPenalty_tiling_data.h", std::ios::out);
-  oss << tiling_res["ReduceSplitPenaltyCaseTilingData"];
-  oss.close();
-
-  // 创建必要的stub文件（因为生成的tiling代码可能包含securec.h等CANN头文件）
-  GE_ASSERT_EQ(StubUtils::CreateCANNStubHeaders(), true);
-
-  // 复制必要的stub文件
-  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
-  GE_ASSERT_EQ(ret, 0);
-  return ge::SUCCESS;
 }
 
 // Test Reduce split penalty scenario with Reduce on s2t axis, multi-core on merged axis
