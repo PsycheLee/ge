@@ -245,7 +245,7 @@ std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph, bool is_incremen
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -311,7 +311,7 @@ std::shared_ptr<AscGraph> CreatBroadcastAddAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -367,7 +367,7 @@ std::shared_ptr<AscGraph> CreatBroadcastAbsAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -426,7 +426,7 @@ std::shared_ptr<AscGraph> CreatBroadcastAbsAfterBroadcastAscGraph(ge::AscGraph &
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -583,7 +583,7 @@ std::shared_ptr<AscGraph> CreatSubAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -637,7 +637,7 @@ std::shared_ptr<AscGraph> CreatConcatAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -693,7 +693,7 @@ std::shared_ptr<AscGraph> CreatReduceAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -748,7 +748,7 @@ std::shared_ptr<AscGraph> CreatAbsAfterReduceAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -804,7 +804,7 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph(ge::AscGraph &gra
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -861,7 +861,7 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -942,7 +942,7 @@ std::shared_ptr<AscGraph> CreatTransposeAscGraph(ge::AscGraph &graph, bool is_in
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1023,7 +1023,7 @@ std::shared_ptr<AscGraph> CreatInvalidTransposeAscGraph(ge::AscGraph &graph, boo
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1104,7 +1104,7 @@ std::shared_ptr<AscGraph> CreatInvalidTranspose1AscGraph(ge::AscGraph &graph, bo
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1181,7 +1181,7 @@ std::shared_ptr<AscGraph> CreatTranspose1AscGraph(ge::AscGraph &graph, bool is_i
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1263,7 +1263,7 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTransposeAscGraph(ge::AscGraph &gra
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1345,7 +1345,7 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTranspose1AscGraph(ge::AscGraph &gr
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1411,7 +1411,7 @@ std::shared_ptr<AscGraph> CreatMergeAdd1AscGraph(ge::AscGraph &graph, bool is_in
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1477,7 +1477,7 @@ std::shared_ptr<AscGraph> CreatMergeAdd2AscGraph(ge::AscGraph &graph, bool is_in
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -1543,7 +1543,7 @@ std::shared_ptr<AscGraph> CreatMergeAddErrAscGraph(ge::AscGraph &graph, bool is_
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 

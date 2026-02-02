@@ -189,7 +189,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 /*
@@ -277,7 +277,7 @@ namespace {
     auto compute_graph = x2_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x1_out_node, 0},{x2_out_node, 1}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -409,7 +409,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -503,7 +503,7 @@ namespace {
     // std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}};
     compute_graph->SetOutputSize(1U);
     // compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -634,7 +634,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -767,7 +767,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -926,7 +926,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1039,7 +1039,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1139,7 +1139,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1277,7 +1277,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1455,7 +1455,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1660,7 +1660,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1820,7 +1820,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -1964,7 +1964,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
   std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastNodeAscGraph2(ge::AscGraph &graph) {
@@ -2107,7 +2107,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
   std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastNodeAscGraph0(ge::AscGraph &graph) {
@@ -2244,7 +2244,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2404,7 +2404,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2537,7 +2537,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2694,7 +2694,7 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2755,7 +2755,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2818,7 +2818,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2872,7 +2872,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2934,7 +2934,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -2979,7 +2979,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -3024,7 +3024,7 @@ namespace {
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -3149,7 +3149,7 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 std::shared_ptr<AscGraph> TwoSub2InputallMulReferenceAscGraph(ge::AscGraph &graph) {
@@ -3281,7 +3281,7 @@ std::shared_ptr<AscGraph> TwoSub2InputallMulReferenceAscGraph(ge::AscGraph &grap
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 std::shared_ptr<AscGraph> ThreeSub2InputallMulReferenceAscGraph(ge::AscGraph &graph) {
@@ -3438,7 +3438,7 @@ std::shared_ptr<AscGraph> ThreeSub2InputallMulReferenceAscGraph(ge::AscGraph &gr
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -3606,7 +3606,7 @@ std::shared_ptr<AscGraph> CastWithSameDtypeAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
@@ -3755,7 +3755,7 @@ std::shared_ptr<AscGraph> ThreeScalarAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 std::shared_ptr<AscGraph> ThreeScalarTwoSameValueAscGraph(ge::AscGraph &graph) {
@@ -3903,7 +3903,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueAscGraph(ge::AscGraph &graph) {
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &graph) {
@@ -4054,7 +4054,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
   compute_graph->SetOutputSize(3U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
+
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
   std::shared_ptr<AscGraph> CreatAddAscGraphWithTranspose(ge::AscGraph &graph) {
@@ -4126,7 +4126,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4172,7 +4172,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4219,7 +4219,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4266,7 +4266,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4313,7 +4313,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4360,7 +4360,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4448,7 +4448,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4528,7 +4528,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4608,7 +4608,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4688,7 +4688,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4768,7 +4768,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4822,7 +4822,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4888,7 +4888,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -4978,7 +4978,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
   
@@ -5075,7 +5075,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5142,7 +5142,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
   static std::shared_ptr<ge::AscGraph> CreatGatherAscGraphForImprovePrecision32_8(ge::AscGraph &graph) {
@@ -5224,7 +5224,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5353,7 +5353,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node0, 0}, {x_out_node1, 0}, {x_out_node2, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5482,7 +5482,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node0, 0}, {x_out_node1, 0}, {x_out_node2, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5565,7 +5565,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5648,7 +5648,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5731,7 +5731,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5817,7 +5817,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5883,7 +5883,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -5949,7 +5949,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6015,7 +6015,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6090,7 +6090,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
 
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6188,7 +6188,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6286,7 +6286,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6384,7 +6384,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6482,7 +6482,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6580,7 +6580,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6689,7 +6689,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node2, 0}, {x_out_node, 1}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6787,7 +6787,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -6912,7 +6912,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7018,7 +7018,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7146,7 +7146,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
   std::shared_ptr<AscGraph> CreatAscGraphWithLoadAndCastMulReferenceAndInsertBroadcast(ge::AscGraph &graph) {
@@ -7273,7 +7273,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7355,7 +7355,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7430,7 +7430,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7488,7 +7488,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7527,7 +7527,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7593,7 +7593,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7659,7 +7659,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7735,7 +7735,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node0, 0}, {x_out_node, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7809,7 +7809,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7894,7 +7894,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7952,7 +7952,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -7999,7 +7999,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8073,7 +8073,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8185,7 +8185,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8288,7 +8288,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8391,7 +8391,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8495,7 +8495,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8615,7 +8615,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8684,7 +8684,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8741,7 +8741,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8867,7 +8867,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(3U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -8970,7 +8970,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -9081,7 +9081,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -9174,7 +9174,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto x_out_node1 = graph.FindNode("x_out_6");
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -9283,7 +9283,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto x_out_node1 = graph.FindNode("x_out_6");
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
     compute_graph->SetOutputSize(2U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -9401,7 +9401,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -9519,7 +9519,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
-    compute_graph->SetGraphOutNodesInfo(output_nodes);
+
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
