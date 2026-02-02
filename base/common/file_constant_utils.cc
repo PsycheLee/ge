@@ -451,20 +451,16 @@ Status FileConstantUtils::SaveWeightToOneFileWithReuse(const ConstNodeWeightHash
                                                     const std::string &weight_dir, FileConstantMeta &meta) {
   // 预检查：计算需要写入的新权重数量
   size_t new_weights_count = 0;
-  std::string graph_name;
-  ComputeGraphPtr root_graph;
+  ComputeGraphPtr root_graph = nullptr;
   for (const auto &const_and_weight_hash : const_to_weight_hash_map) {
     const auto &weight_hash = const_and_weight_hash.second.second;
-    if (graph_name.empty() && const_and_weight_hash.first != nullptr) {
+    if (root_graph == nullptr && const_and_weight_hash.first != nullptr) {
       root_graph = NodeUtils::FindRootGraph(*const_and_weight_hash.first);
     }
     if (meta.hash_to_weight_file.find(weight_hash) == meta.hash_to_weight_file.end()) {
       ++new_weights_count;
     }
   }
-  graph_name = root_graph->GetName();
-  std::string model_file_name_prefix;
-  (void)AttrUtils::GetStr(root_graph, ATTR_MODEL_FILE_NAME_PREFIX, model_file_name_prefix);
 
   if (new_weights_count == 0) {
     GELOGI("All %zu weights already exist in meta, skip writing", const_to_weight_hash_map.size());
@@ -473,6 +469,13 @@ Status FileConstantUtils::SaveWeightToOneFileWithReuse(const ConstNodeWeightHash
 
   GELOGI("Converting %zu const nodes to file constants (all-in-one mode), %zu are new weights",
          const_to_weight_hash_map.size(), new_weights_count);
+
+  std::string model_file_name_prefix;
+  std::string graph_name;
+  if (root_graph != nullptr) {
+    graph_name = root_graph->GetName();
+    (void)AttrUtils::GetStr(root_graph, ATTR_MODEL_FILE_NAME_PREFIX, model_file_name_prefix);
+  }
 
   std::string om_name = StringUtils::GetFileName(model_file_name_prefix);
   auto pos = om_name.rfind('.');
