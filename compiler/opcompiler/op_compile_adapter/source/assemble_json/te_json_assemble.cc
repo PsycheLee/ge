@@ -1692,6 +1692,7 @@ void TeJsonAssemble::GenerateSocInfoJson(const std::vector<ConstTbeOpInfoPtr> &t
     socInfoJson["status_check"] = TeContextUtils::GetStatusCheck();
     socInfoJson["op_debug_level"] = TeConfigInfo::Instance().GetOpDebugLevelStr();
     socInfoJson["deterministic"] = TeContextUtils::GetDeterministic();
+    socInfoJson["deterministicLevel"] = TeContextUtils::GetDeterministicLevel();
     socInfoJson["vector_fp_ceiling"] = TeConfigInfo::Instance().GetFpCeilingMode();
     socInfoJson[kEnableVectorCore] = enableVectorCore;
     if (!opDebugConfig.empty()) {
@@ -2137,6 +2138,7 @@ bool TeJsonAssemble::GenerateOptionsMap(
     options.emplace("status_check", TeContextUtils::GetStatusCheck());
     options.emplace("need_precompile", firstTbeOpInfo->IsNeedPreCompile() ? "true" : "false");
     options.emplace("deterministic", TeContextUtils::GetDeterministic());
+    options.emplace("deterministicLevel", TeContextUtils::GetDeterministicLevel());
     options.emplace("device_id", TeConfigInfo::Instance().GetDeviceId());
 
     if (tbeOpInfoVec.size() == 1) {

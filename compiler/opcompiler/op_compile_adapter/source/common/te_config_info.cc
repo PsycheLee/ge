@@ -51,6 +51,7 @@ const std::map<TeConfigInfo::ConfigEnumItem, std::tuple<int64_t, std::string, st
     {TeConfigInfo::ConfigEnumItem::Deterministic, {0, ge::DETERMINISTIC, kSwitchStrMap}},
     {TeConfigInfo::ConfigEnumItem::OpDebugLevel,
      {static_cast<int64_t>(OpDebugLevel::Disable), ge::OP_DEBUG_LEVEL, kOpDebugLevelStrMap}}
+    // {TeConfigInfo::ConfigEnumItem::DeterministicLevel, {0, ge::DETERMINISTIC_LEVEL, kDeterministicLevelStrMap}}
 };
 
 const std::map<TeConfigInfo::ConfigStrItem, std::string> TeConfigInfo::kConfigStrItemKeyMap {

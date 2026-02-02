@@ -119,6 +119,7 @@ private:
         Deterministic,
         OpDebugLevel,
         ItemBottom
+        // DeterministicLevel
     };
     enum class ConfigStrItem {
         SocVersion = 0,
