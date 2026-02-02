@@ -551,7 +551,7 @@ HcclResult HcclGetNetLayers(HcclComm comm, uint32_t **netLayers, uint32_t *netLa
 
 aclError aclsysGetVersionStr(CHAR *pkgName, char *versionStr)
 {
- 	return RT_ERROR_NONE;
+    return RT_ERROR_NONE;
 }
 
 #ifdef __cplusplus

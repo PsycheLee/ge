@@ -3453,8 +3453,8 @@ TEST_F(UtestFusionStrategySolver, Concat_Can_Fuse_By_Different_Sched_Info_Both_H
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info;
   EXPECT_EQ(node_fuse_info.UpdateNodeFuseInfo(node1, node2), SUCCESS);
-  EXPECT_EQ(BackendUtils::CheckSameSchedAxis(node1, node2, graph_axis_map.GetNode1AxisMap(),
-                                             graph_axis_map.GetNode2AxisMap(), node_fuse_info), true);
+  EXPECT_TRUE(BackendUtils::CheckSameSchedAxis(node1, node2, graph_axis_map.GetNode1AxisMap(),
+                                               graph_axis_map.GetNode2AxisMap(), node_fuse_info));
 }
 
 TEST_F(UtestFusionStrategySolver, Node_PeerIn_Anchor_Has_No_PeerOut_Anchor_Link) {

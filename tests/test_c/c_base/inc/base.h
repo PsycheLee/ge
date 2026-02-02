@@ -7,8 +7,9 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef C_BASE_C_BASE_H
-#define C_BASE_C_BASE_H
+
+#ifndef GE_EXECUTOR_C_BASE_H
+#define GE_EXECUTOR_C_BASE_H
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -20,12 +21,12 @@ extern "C" {
 
 typedef void (*FnDestroy)(void *);
 
-#define MEMBER_OFFSET(mainType, memberName) ((uintptr_t)(void *)(&(((mainType *)0)->memberName)))
+#define MEMBER_OFFSET(mainType, memberName) ((size_t)(&((mainType*)0)->memberName))
 #define GET_MAIN_BY_MEMBER(memberAddr, mainType, memberName) \
-    ((mainType *)(void *)((uintptr_t)(void *)(memberAddr)-MEMBER_OFFSET(mainType, memberName)))
+  ((mainType*)((size_t)(memberAddr) - MEMBER_OFFSET(mainType, memberName)))
 
 #if defined(__cplusplus)
 }
 #endif
 
-#endif // C_BASE_C_BASE_H
+#endif  // GE_EXECUTOR_C_BASE_H

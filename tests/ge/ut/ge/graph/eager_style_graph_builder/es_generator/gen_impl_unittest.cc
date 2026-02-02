@@ -9,12 +9,13 @@
  */
 
 #include <gtest/gtest.h>
+#include <experimental/filesystem>
 #include <string>
 #include <vector>
 #include "es_graph_builder.h"
 #include "es_tensor_holder.h"
 #include "graph/utils/node_adapter.h"
-#include "graph/utils/file_utils.h"
+#include "es_c_tensor_holder.h"
 #include "c_generator.h"
 #include "cpp_generator.h"
 #include "utils.h"
@@ -22,6 +23,7 @@
 #include "es_codegen_default_value.h"
 
 
+namespace fs = std::experimental::filesystem;
 namespace ge {
 namespace es {
 void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix,
@@ -45,12 +47,26 @@ class GenImplLLT : public ::testing::Test {
   }
 
   void TearDown() override {
-    const std::string command = "rm -rf " + test_output_dir_;
-    (void) std::system(command.c_str());
+    if (fs::exists(test_output_dir_)) {
+      fs::remove_all(test_output_dir_);
+    }
   }
 
   std::string test_output_dir_;
 };
+
+TEST_F(GenImplLLT, InvalidOutputDir) {
+  // 准备测试参数
+  char *argv[] = {"gen_esb", "/not_exist/", "UTEST", "BUILT_IN", ""};
+
+  ge::es::GenEsImpl(argv[1], argv[2], argv[3], argv[4]);
+
+  EXPECT_FALSE(fs::exists("/not_exist/"));
+  argv[0] = "gen_esb";
+  argv[1] = "./test_gen_output";
+  ge::es::GenEsImpl(argv[1], argv[2], argv[3], argv[4]);
+  EXPECT_TRUE(fs::exists("./test_gen_output/"));
+}
 
 // 测试生成的文件结构
 TEST_F(GenImplLLT, GeneratedFileStructure) {
@@ -61,7 +77,7 @@ TEST_F(GenImplLLT, GeneratedFileStructure) {
   // 验证文件是否生成
   for (const auto &file : expected_files) {
     std::string file_path = test_output_dir_ + file;
-    EXPECT_FALSE(ge::RealPath(file_path.c_str()).empty()) << "File should exist: " << file_path;
+    EXPECT_TRUE(fs::exists(file_path)) << "File should exist: " << file_path;
   }
 }
 

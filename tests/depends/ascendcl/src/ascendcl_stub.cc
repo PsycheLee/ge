@@ -752,28 +752,10 @@ aclError AclRuntimeStub::aclrtSetTsDevice(aclrtTsId tsId) {
 aclError AclRuntimeStub::aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback) {
   return ACL_SUCCESS;
 }
-uint32_t AclRuntimeStub::aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info) {
-  return 0U;
-}
-
-uint32_t AclRuntimeStub::aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info) {
-  return 0U;
-}
-
-aclError AclRuntimeStub::aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const userDevid) {
-  *userDevid = 0;
-  return ACL_ERROR_NONE;
-}
 
 aclError AclRuntimeStub::aclrtGetDeviceCount(uint32_t *count) {
   *count = 1U;
   return ACL_SUCCESS;
-}
-
-aclError AclRuntimeStub::aclrtGetDeviceCapability(int32_t deviceId,
-                                                  aclrtDevFeatureType devFeatureType, int32_t *value) {
-  *value = 1;
-  return ACL_ERROR_NONE;
 }
 
 aclError AclRuntimeStub::aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag) {
@@ -857,15 +839,6 @@ aclError AclRuntimeStub::aclrtSetOpWaitTimeout(uint32_t timeout) {
 
 aclError AclRuntimeStub::aclrtSetOpExecuteTimeOut(uint32_t timeout) {
   return ACL_SUCCESS;
-}
-
-aclError AclRuntimeStub::aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode) {
-  return ACL_ERROR_NONE;
-}
-
-aclError AclRuntimeStub::aclrtDeviceGetBareTgid(int32_t *pid) {
-  *pid = static_cast<int32_t>(getpid());
-  return ACL_ERROR_NONE;
 }
 
 aclError AclRuntimeStub::aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout) {
@@ -1446,16 +1419,16 @@ aclError aclrtSetTsDevice(aclrtTsId tsId) {
   return ge::AclRuntimeStub::GetInstance()->aclrtSetTsDevice(tsId);
 }
 
+aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback) {
+  return ge::AclRuntimeStub::GetInstance()->aclrtSetExceptionInfoCallback(callback);
+}
+
 aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId) {
   return ge::AclRuntimeStub::GetInstance()->aclrtCreateContext(context, deviceId);
 }
 
 aclError aclrtGetDeviceCount(uint32_t *count) {
   return ge::AclRuntimeStub::GetInstance()->aclrtGetDeviceCount(count);
-}
-
-aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatureType, int32_t *value) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtGetDeviceCapability(deviceId, devFeatureType, value);
 }
 
 aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag) {
@@ -1519,30 +1492,6 @@ aclError aclrtSetOpWaitTimeout(uint32_t timeout) {
 
 aclError aclrtSetOpExecuteTimeOut(uint32_t timeout) {
   return ge::AclRuntimeStub::GetInstance()->aclrtSetOpExecuteTimeOut(timeout);
-}
-
-aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtSetDeviceSatMode(mode);
-}
-
-aclError aclrtDeviceGetBareTgid(int32_t *pid) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtDeviceGetBareTgid(pid);
-}
-
-aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtSetExceptionInfoCallback(callback);
-}
-
-uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtGetDeviceIdFromExceptionInfo(info);
-}
-
-uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtGetErrorCodeFromExceptionInfo(info);
-}
-
-aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const userDevid) {
-  return ge::AclRuntimeStub::GetInstance()->aclrtGetUserDevIdByLogicDevId(logicDevId, userDevid);
 }
 
 aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout) {

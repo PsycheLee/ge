@@ -801,8 +801,8 @@ class H2CC(object):
             logging.info('declaration class:[%s]', class_name)
             # the class definition already exists
             if class_name in ['Graph', 'GNode', 'OpParamDefImpl', 'OpParamTrunk', 'OpAttrDefImpl',
-                              'OpAICoreConfigImpl', 'OpAICoreDefImpl', 'OpAICPUDefImpl', 'OpHostCPUDefImpl', 'OpMC2DefImpl',
-                              'OpDefImpl', 'Operator', 'GeTensorSerializeUtils', 'OpImplSpaceRegistryV2']:
+                              'OpAICoreConfigImpl', 'OpAICoreDefImpl', 'OpAICPUDefImpl', 'OpHostCPUDefImpl', 'OpMC2DefImpl', 'OpDefImpl',
+                              'Operator', 'GeTensorSerializeUtils', 'OpImplSpaceRegistryV2']:
                 return 'pass'
             context = "class %s {\n"\
                       "  public:\n" \
@@ -1072,9 +1072,13 @@ def collect_header_files(inc_file):
         'inc/external/',
         'inc/framework/',
         'inc/',
-        'runtime/v1/',
+        'air/runtime/v1/',
+        'ge-dev/runtime/v1/',
+        'ge/runtime/v1/',
+        'air/base/',
         'metadef/base/',
-        'base/',
+        'ge-dev/base/',
+        'ge/base/',
         'metadef/register/',
         'metadef/third_party/transformer/src/',
         'include/register/',

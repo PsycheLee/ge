@@ -60,7 +60,6 @@ public:
   virtual aclError aclrtResetDevice(int32_t deviceId);
   virtual aclError aclrtGetDevice(int32_t *deviceId);
   virtual aclError aclrtGetThreadLastTaskId(uint32_t *taskId);
-  virtual aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId);
   virtual aclError aclrtDestroyContext(aclrtContext context);
   virtual aclError aclrtSetCurrentContext(aclrtContext context);
   virtual aclError aclrtGetCurrentContext(aclrtContext *context);
@@ -110,12 +109,9 @@ public:
   virtual aclError aclmdlRIBuildEnd(aclmdlRI modelRI, void *reserve);
   virtual aclError aclrtPersistentTaskClean(aclrtStream stream);
   virtual aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback);
-  virtual uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info);
-  virtual uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info);
-  virtual aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const userDevid);
+  virtual aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId);
   virtual aclError aclrtSetTsDevice(aclrtTsId tsId);
   virtual aclError aclrtGetDeviceCount(uint32_t *count);
-  virtual aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatureType, int32_t *value);
   virtual aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag);
   virtual aclError aclrtResetEvent(aclrtEvent event, aclrtStream stream);
   virtual aclError aclrtSynchronizeEventWithTimeout(aclrtEvent event, int32_t timeout);
@@ -133,8 +129,6 @@ public:
   virtual aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event);
   virtual aclError aclrtStreamWaitEventWithTimeout(aclrtStream stream, aclrtEvent event, int32_t timeout);
   virtual aclError aclrtSetOpWaitTimeout(uint32_t timeout);
-  virtual aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode);
-  virtual aclError aclrtDeviceGetBareTgid(int32_t *pid);
   virtual aclError aclrtSetOpExecuteTimeOut(uint32_t timeout);
   virtual aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout);
   virtual aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout, uint64_t *actualTimeout);

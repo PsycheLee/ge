@@ -123,10 +123,22 @@ checkopts() {
 
   ENABLE_GE_BENCHMARK="off"
 
+  if [ -n "$ASCEND_HOME_PATH" ]; then
+    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
+    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
+  else
+    ASCEND_INSTALL_PATH="/usr/local/Ascend/ascend-toolkit/latest"
+  fi
+
+  if [ -n "$ASCEND_HOME_PATH" ]; then
+    echo "ASCEND_INSTALL_PATH set to ASCEND_HOME_PATH=$ASCEND_HOME_PATH."
+    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
+  fi
+
   ASCEND_3RD_LIB_PATH="$BASEPATH/output/third_party"
   BUILD_METADEF="off"
 
-  parsed_args=$(getopt -a -o u::s::cj:hvf: -l ut::,st::,process_st::,cov,help,verbose,cann_3rd_lib_path: -- "$@") || {
+  parsed_args=$(getopt -a -o u::s::cj:hvf: -l ut::,st::,process_st::,cov,help,verbose,ascend_install_path:,ascend_3rd_lib_path:,cann_3rd_lib_path: -- "$@") || {
     usage
     exit 1
   }
@@ -388,7 +400,16 @@ checkopts() {
         VERBOSE="-v"
         shift
         ;;
+      --ascend_install_path)
+        ASCEND_INSTALL_PATH="$(realpath $2)"
+        shift 2
+        ;;
+      --ascend_3rd_lib_path)
+        ASCEND_3RD_LIB_PATH="$(realpath $2)"
+        shift 2
+        ;;
       --cann_3rd_lib_path)
+        ENABLE_PKG="on"
         ASCEND_3RD_LIB_PATH="$(realpath $2)"
         shift 2
         ;;
@@ -418,11 +439,10 @@ checkopts() {
     esac
   done
 
-  if [ -n "$ASCEND_HOME_PATH" ]; then
-    ASCEND_INSTALL_PATH="$ASCEND_HOME_PATH"
-  else
-    echo "Error: No environment variable 'ASCEND_HOME_PATH' was found, please check the cann environment configuration."
-    exit 1
+  # build cann 3rd lib
+  if [ "X$ENABLE_PKG" == "Xon" ]; then
+    # TODO: Build cann 3rd liby based on different testing tasks
+    bash ${BASEPATH}/build_pkg_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} "LLT"
   fi
 }
 
@@ -494,6 +514,9 @@ build_acl() {
   CMAKE_ARGS="-DBUILD_OPEN_PROJECT=True \
               -DENABLE_OPEN_SRC=True \
               -DASCENDCL_C=${ASCENDCL_C} \
+              -DENABLE_GE_COMPILE=${ENABLE_GE_COMPILE} \
+              -DENABLE_ENGINES_COMPILE=${ENABLE_ENGINES_COMPILE} \
+              -DENABLE_EXECUTOR_C_COMPILE=${ENABLE_EXECUTOR_C_COMPILE} \
               -DBUILD_METADEF=${BUILD_METADEF} \
               -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
               -DCMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
@@ -555,13 +578,6 @@ main() {
     fi
   fi
 
-  # 为当前 run_test.sh 进程创建唯一的汇总文件名
-  TEST_SUMMARY_FILE="${OUTPUT_PATH}/.test_summary_$$.tmp"
-  export TEST_SUMMARY_FILE
-
-  # build cann 3rd lib
-  bash ${BASEPATH}/build_third_party.sh ${ASCEND_3RD_LIB_PATH} ${THREAD_NUM} "LLT"
-
   # build acl ut
   if [ "X$ENABLE_ACL_UT" = "Xon" ]; then
     echo "---------------- acl ut build start ----------------"
@@ -604,6 +620,7 @@ main() {
     ENABLE_HCCE="on"
   fi
 
+  export ENABLE_PKG=${ENABLE_PKG}
   export BUILD_METADEF=${BUILD_METADEF}
   export ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH}
   export ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}
@@ -675,11 +692,11 @@ main() {
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -u -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
-      if [ "X$ENABLE_RTS" = "Xon" ]; then
+      if [ "X$ENABLE_RTS" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -u -r -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
-      if [ "X$ENABLE_HCCE" = "Xon" ]; then
+      if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -u -e -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
@@ -702,7 +719,7 @@ main() {
       if [ "X$ENABLE_FFTS" = "Xon" ]; then
         bash scripts/build.sh -f -s -j $THREAD_NUM $VERBOSE $COVERAGE
       fi
-      if [ "X$ENABLE_HCCE" = "Xon" ]; then
+      if [ "X$ENABLE_HCCE" = "Xon" ] && [ "X$ENABLE_PKG" == "Xon" ]; then
         export LD_LIBRARY_PATH=${ASCEND_INSTALL_PATH}/lib64:${ASCEND_INSTALL_PATH}/devlib:$LD_LIBRARY_PATH
         bash scripts/build.sh -s -e -j $THREAD_NUM $VERBOSE $COVERAGE
       fi

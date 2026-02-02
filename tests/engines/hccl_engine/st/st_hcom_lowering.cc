@@ -387,6 +387,7 @@ TEST_F(HcomLoweringTest, st_hcomLaunchKernel_allgatherv_count0)
     launchArgs.outputShapes.push_back(outshape);
     
     MOCKER(HcceAllGatherV).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
+    HcomAllGatherVKernel(launchArgs, &inputStruct);
 
     free(launchArgs.inputAddrs[0]);
     free(launchArgs.inputAddrs[1]);
@@ -643,6 +644,7 @@ TEST_F(HcomLoweringTest, st_hcomLaunchKernel_reducescatter)
     *(allGatherContext->GetContext()) = context;
 
     MOCKER(HcomLaunchReduceScatterKernel).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
+    LaunchHcomKernel(allGatherContext);
 
     delete allGatherContext;
     HcomDestroy();
@@ -712,6 +714,7 @@ TEST_F(HcomLoweringTest, st_hcomLaunchKernel_reducescatterv_count0)
     launchArgs.outputShapes.push_back(outshape);
 
     MOCKER(HcceReduceScatterV).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
+    HcomReduceScatterVKernel(launchArgs, &inputStruct);
 
     free(launchArgs.inputAddrs[0]);
     free(launchArgs.inputAddrs[1]);
@@ -1321,7 +1324,7 @@ TEST_F(HcomLoweringTest, st_hcomLaunchKernel_allGatherv2_When_Normal_Expect_Retu
     *(allGatherContext->GetContext()) = context;
 
     MOCKER(HcomLaunchAllGatherKernelV2).stubs().with(mockcpp::any()).will(returnValue(HCCL_SUCCESS));
-    
+
     LaunchHcomKernel(allGatherContext);
     delete allGatherContext;
     HcomDestroy();
