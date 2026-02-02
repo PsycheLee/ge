@@ -173,6 +173,9 @@ target_compile_definitions(hccl_engine_utest PRIVATE
     google=ascend_private
     -DCCL_LLT
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
+    #-fsanitize=address    #ddd
+    #-fno-omit-frame-pointer    #ddd
+    #-g    #ddd
 )
 
 target_link_options(hccl_engine_utest PRIVATE
@@ -180,10 +183,11 @@ target_link_options(hccl_engine_utest PRIVATE
     -Wl,-rpath,${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64
     -Wl,-rpath,${AIR_CODE_DIR}/build/graph_metadef/register
     -Wl,-rpath,${AIR_CODE_DIR}/build/graph_metadef/graph
+    #-fsanitize=address    #ddd
 )
 
 target_link_directories(hcce_ut_llt PRIVATE
-	${ASCEND_INSTALL_PATH}/lib64
+    ${ASCEND_INSTALL_PATH}/lib64
 )
 
 target_link_directories(hccl_engine_utest PRIVATE
@@ -207,7 +211,7 @@ target_link_libraries(hcce_ut_llt PRIVATE
     metadef
     ascend_protobuf
     hcomm
- 	${REGISTER_LIB}
+    ${REGISTER_LIB}
     c_sec
     platform
     mmpa
@@ -232,7 +236,7 @@ target_link_libraries(hccl_engine_utest PRIVATE
     metadef
     ascend_protobuf
     hcomm
- 	${REGISTER_LIB}
+    ${REGISTER_LIB}
     hcce_ut_llt
     c_sec
     platform

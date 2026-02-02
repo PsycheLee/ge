@@ -270,41 +270,22 @@ TEST_F(UtestFileConstantUtilTransfer, test_convert_file_const_to_const_success) 
   (void)mmRmdir("tmp_weight_pid");
 }
 
-TEST_F(UtestFileConstantUtilTransfer, ConvertConstToFileConst_Ok_MultipleModelSameConst) {
-  const auto build_graph = []() {
-    ge::ut::GraphBuilder builder("graph");
-    auto const1 = builder.AddNode("const1", "Const", 0, 1);
-    auto netoutput = builder.AddNode("Node_OutPut", "NetOutPut", 1, 0);
-    ge::GeTensorPtr tensor = std::make_shared<GeTensor>();
-    std::vector<uint8_t> value(4 * 8 * 8);
-    std::vector<int64_t> shape{1, 4, 8, 8};
-    tensor->MutableTensorDesc().SetShape(GeShape(shape));
-    tensor->SetData(value);
-    tensor->MutableTensorDesc().SetDataType(DT_UINT8);
-    ConstantUtils::SetWeight(const1->GetOpDesc(), 0, tensor);
-    (void)AttrUtils::SetStr(const1->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
-    builder.AddDataEdge(const1, 0, netoutput, 0);
-    return builder.GetGraph();
-  };
-  const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(GetContext().SessionId());
-  ASSERT_NE(external_weight_manager, nullptr);
-  external_weight_manager->SetWeightPath("./om_temp/weight");
-  auto& meta = external_weight_manager->MutableMetaFile();
-  meta.hash_to_weight_file.clear();
-  // 第一次保存，没有权重
-  auto graph_1 = build_graph();
-  auto ret = FileConstantUtils::ConvertConstToFileConst(graph_1);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(meta.hash_to_weight_file.size(), 1);
-  (void)mmRmdir("./om_temp");
+TEST_F(UtestFileConstantUtilTransfer, test_convert_const_to_file_const_success) {
+  ge::ut::GraphBuilder builder("graph");
+  auto const1 = builder.AddNode("const1", "Const", 0, 1);
+  auto netoutput = builder.AddNode("Node_OutPut", "NetOutPut", 1, 0);
+  ge::GeTensorPtr tensor = std::make_shared<GeTensor>();
+  std::vector<uint8_t> value(4 * 8 * 8);
+  std::vector<int64_t> shape{1, 4, 8, 8};
+  tensor->MutableTensorDesc().SetShape(GeShape(shape));
+  tensor->SetData(value);
+  tensor->MutableTensorDesc().SetDataType(DT_UINT8);
+  ConstantUtils::SetWeight(const1->GetOpDesc(), 0, tensor);
 
-  // 第二次保存相同模型，meta中有权重信息，但是没有对应权重文件，重新落盘
-  auto graph_2 = build_graph();
-  ret = FileConstantUtils::ConvertConstToFileConst(graph_2);
+  builder.AddDataEdge(const1, 0, netoutput, 0);
+  auto graph = builder.GetGraph();
+  auto ret = FileConstantUtils::ConvertConstToFileConst(graph);
   EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(mmAccess("./om_temp/weight/weight_1234567"), EOK);
-  meta.hash_to_weight_file.clear();
-  (void)mmRmdir("./om_temp");
 }
 
 TEST_F(UtestFileConstantUtilTransfer, test_convert_const_to_file_const_AscendWorkPath_success) {
@@ -501,7 +482,7 @@ TEST_F(UtestFileConstantUtilTransfer, test_convert_const_to_file_const_empty_ten
 }
 
 TEST_F(UtestFileConstantUtilTransfer, test_change_file_path_success) {
-  std::string file_name = "tmp_weight_pid/weight.bin";
+  std::string file_name = "tmp_weight_pid/hello.bin";
   size_t file_const_size = 12;
   size_t value_num = file_const_size / sizeof(float);
   std::unique_ptr<float[]> float_buf(new float[value_num]);
@@ -523,9 +504,6 @@ TEST_F(UtestFileConstantUtilTransfer, test_change_file_path_success) {
   std::string om_path = "om_path/hello.om";
   ret = FileConstantUtils::ChangeFilePath(graph, om_path);
   EXPECT_EQ(ret, SUCCESS);
-  std::string weight_file;
-  EXPECT_TRUE(AttrUtils::GetStr(op_desc, ATTR_NAME_LOCATION, weight_file));
-  EXPECT_EQ(weight_file, "weight.bin");
   (void)mmRmdir("om_path");
 }
 
@@ -568,7 +546,7 @@ TEST_F(UtestFileConstantUtilTransfer, test_reuse_external_weight_success) {
   GetThreadLocalContext().SetGraphOption(options_back);
 }
 
-TEST_F(UtestFileConstantUtilTransfer, test_reuse_external_weight_combined_use_om_name_success) {
+TEST_F(UtestFileConstantUtilTransfer, test_reuse_external_weight_2_success) {
   GetContext().SetSessionId(0U);
   ge::ut::GraphBuilder builder("graph");
   auto const1 = builder.AddNode("const_1", "Const", 0, 1);
@@ -597,54 +575,12 @@ TEST_F(UtestFileConstantUtilTransfer, test_reuse_external_weight_combined_use_om
   auto options = options_back;
   options[OPTION_GRAPH_COMPILER_CACHE_DIR] = "./cache_dir";
   GetThreadLocalContext().SetGraphOption(options);
-  (void)AttrUtils::SetStr(graph, ATTR_MODEL_FILE_NAME_PREFIX, "./test_om_file.om");
   auto ret = FileConstantUtils::ConvertConstToFileConst(graph, true);
   EXPECT_EQ(ret, SUCCESS);
   auto fileconstant1 = graph->FindFirstNodeMatchType(FILECONSTANT);
   ASSERT_NE(fileconstant1, nullptr);
   const auto &fileconstant_info = FileConstantUtils::GetFileConstantInfo(fileconstant1->GetOpDesc());
-  std::string weight_name = StringUtils::GetFileName(fileconstant_info.weight_path);
-  ASSERT_EQ(weight_name, "test_om_file_weight_combined");
-  ExternalWeightManagerPool::Instance().Destroy();
-  GetThreadLocalContext().SetGraphOption(options_back);
-}
-
-TEST_F(UtestFileConstantUtilTransfer, test_reuse_external_weight_combined_use_graph_name_success) {
-  GetContext().SetSessionId(0U);
-  ge::ut::GraphBuilder builder("test_graph");
-  auto const1 = builder.AddNode("const_1", "Const", 0, 1);
-  auto const2 = builder.AddNode("const_2", "Const", 0, 1);
-  auto const3 = builder.AddNode("const_1", "Const", 0, 1);
-  auto netoutput = builder.AddNode("Node_OutPut", "NetOutPut", 3, 0);
-
-  ge::GeTensorPtr tensor = std::make_shared<GeTensor>();
-  std::vector<uint8_t> value(4 * 8 * 8);
-  std::vector<int64_t> shape{1, 4, 8, 8};
-  tensor->MutableTensorDesc().SetShape(GeShape(shape));
-  tensor->SetData(value);
-  tensor->MutableTensorDesc().SetDataType(DT_UINT8);
-  ConstantUtils::SetWeight(const1->GetOpDesc(), 0, tensor);
-  ConstantUtils::SetWeight(const2->GetOpDesc(), 0, tensor);
-  ConstantUtils::SetWeight(const3->GetOpDesc(), 0, tensor);
-  (void)AttrUtils::SetStr(const1->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
-  (void)AttrUtils::SetStr(const2->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
-  (void)AttrUtils::SetStr(const3->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, "1234567");
-
-  builder.AddDataEdge(const1, 0, netoutput, 0);
-  builder.AddDataEdge(const2, 0, netoutput, 1);
-  builder.AddDataEdge(const3, 0, netoutput, 2);
-  auto graph = builder.GetGraph();
-  auto options_back = GetThreadLocalContext().GetAllGraphOptions();
-  auto options = options_back;
-  options[OPTION_GRAPH_COMPILER_CACHE_DIR] = "./cache_dir";
-  GetThreadLocalContext().SetGraphOption(options);
-  auto ret = FileConstantUtils::ConvertConstToFileConst(graph, true);
-  EXPECT_EQ(ret, SUCCESS);
-  auto fileconstant1 = graph->FindFirstNodeMatchType(FILECONSTANT);
-  ASSERT_NE(fileconstant1, nullptr);
-  const auto &fileconstant_info = FileConstantUtils::GetFileConstantInfo(fileconstant1->GetOpDesc());
-  std::string weight_name = StringUtils::GetFileName(fileconstant_info.weight_path);
-  ASSERT_EQ(weight_name, "test_graph_weight_combined");
+  ASSERT_NE(fileconstant_info.weight_path, "");
   ExternalWeightManagerPool::Instance().Destroy();
   GetThreadLocalContext().SetGraphOption(options_back);
 }

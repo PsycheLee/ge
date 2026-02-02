@@ -300,6 +300,7 @@ target_link_libraries(tf_engine_utest PRIVATE
 )
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
+    # 蓝区编译
     target_link_libraries(cpu_engine_utest PRIVATE
         intf_pub
         msprof_headers

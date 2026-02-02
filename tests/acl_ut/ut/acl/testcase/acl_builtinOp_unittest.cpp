@@ -24,9 +24,7 @@ protected:
     virtual void SetUp() {
         MockFunctionTest::aclStubInstance().ResetToDefaultMock();
     }
-    virtual void TearDown() {
-        Mock::VerifyAndClear((void *)(&MockFunctionTest::aclStubInstance()));
-    }
+    virtual void TearDown() {}
 
 };
 

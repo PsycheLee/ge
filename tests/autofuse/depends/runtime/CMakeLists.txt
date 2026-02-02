@@ -8,14 +8,13 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-# Use different target name to avoid conflict with tests/depends/runtime
-add_library(autofuse_runtime_stub SHARED src/runtime_stub.cc)
-target_compile_options(autofuse_runtime_stub PRIVATE -g)
-target_compile_definitions(autofuse_runtime_stub PRIVATE
+add_library(runtime_stub SHARED src/runtime_stub.cc)
+target_compile_options(runtime_stub PRIVATE -g)
+target_compile_definitions(runtime_stub PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
-target_include_directories(autofuse_runtime_stub PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
-target_link_libraries(autofuse_runtime_stub
+target_include_directories(runtime_stub PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
+target_link_libraries(runtime_stub
         PRIVATE
         intf_pub
         c_sec
@@ -23,4 +22,4 @@ target_link_libraries(autofuse_runtime_stub
         runtime_headers
 )
 
-stub_module(runtime autofuse_runtime_stub)
+stub_module(runtime runtime_stub)

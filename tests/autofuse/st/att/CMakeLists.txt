@@ -65,7 +65,6 @@ target_include_directories(att_st PRIVATE
         ${ATT_DIR}/common_utils
         ${ATT_DIR}/generator
         ${ATT_DIR}/generator/preprocess
-        ${ATT_DIR}/generator/solver_pass
         ${ATT_DIR}/generator/solver_pass_gen
         ${ATT_DIR}/gen_model_info
         ${ATT_DIR}/sample/depends/fake
@@ -97,7 +96,7 @@ target_link_libraries(att_st
         atrace
         att
         asc_slog_stub
-        autofuse_runtime_stub
+        runtime_stub
         aihac_ir
         ascir_builtin_ops
         aihac_symbolizer

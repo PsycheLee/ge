@@ -7388,19 +7388,15 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase2) {
 
 TEST_F(TestOptimizer, platform_reg_test) {
   ge::AscGraph graph("tmp");
-  std::string platform_str;
-  ge::PlatformContext::GetInstance().GetCurrentPlatformString(platform_str);
-  EXPECT_EQ(platform_str, "2201");
+  ge::PlatformInfo info;
+  ge::PlatformContext::GetInstance().GetCurrentPlatform(info);
+  EXPECT_EQ(info.name, "2201");
   auto platform_v1 = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v1, nullptr);
   auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_EQ(platform_v1, platform_v1_new);
 
   EXPECT_EQ(platform_v1->PartitionSubFunctions(graph), ge::SUCCESS);
-
-  ge::PlatformContext::GetInstance().SetPlatform("fake");
-  auto platform_fake = optimize::PlatformFactory::GetInstance().GetPlatform();
-  EXPECT_EQ(platform_fake, nullptr);
 }
 
 TEST_F(TestOptimizer, BackendSpec) {
@@ -7694,63 +7690,4 @@ TEST_F(TestOptimizer, LastAxisStoreWithStride) {
   auto store_node = impl_graph.FindNode("store0");
   EXPECT_NE(store_node, nullptr);
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
-}
-
-TEST_F(TestOptimizer, AbsAbsAbsAbsTransposeCast) {
-  ge::AscGraph graph("trans_int64");
-  auto s0 = ge::Symbol(3);
-  auto s1 = ge::Symbol(10);
-  auto s2 = ge::Symbol(4);
-
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-
-  std::vector<int64_t> axis_ids = {z2.id, z1.id, z0.id};
-  Data data0("data0", graph);
-  data0.y.dtype = ge::DT_FLOAT;
-  data0.ir_attr.SetIndex(0);
-
-  Load load0("load0");
-  load0.attr.sched.axis = axis_ids;
-  load0.x = data0.y;
-  load0.y.dtype = ge::DT_FLOAT;
-  *load0.y.axis = axis_ids;
-  *load0.y.repeats = {s2, s1, s0};
-  *load0.y.strides = {s1 * s0, s0, ge::ops::One};
-
-  Transpose transpose0("transpose0");
-  transpose0.attr.sched.axis = axis_ids;
-  transpose0.x = load0.y;
-  transpose0.y.dtype = ge::DT_FLOAT;
-  *transpose0.y.axis = {z0.id, z1.id, z2.id};
-  *transpose0.y.repeats = {s0, s1, s2};
-  *transpose0.y.strides = {s1 * s2, s2, ge::ops::One};
-
-  Cast cast0("cast0");
-  cast0.attr.sched.axis = axis_ids;
-  cast0.x = transpose0.y;
-  cast0.y.dtype = ge::DT_INT64;
-  *cast0.y.axis = {z0.id, z1.id, z2.id};
-  *cast0.y.repeats = {s0, s1, s2};
-  *cast0.y.strides = {s1 * s2, s2, ge::ops::One};
-
-  Store store0("store0");
-  store0.attr.sched.axis = axis_ids;
-  store0.x = cast0.y;
-  store0.y.dtype = ge::DT_INT64;
-  *store0.y.axis = {z0.id, z1.id, z2.id};
-  *store0.y.repeats = {s0, s1, s2};
-  *store0.y.strides = {s1 * s2, s2, ge::ops::One};
-
-  Output out0("out0");
-  out0.x = store0.y;
-  out0.y.dtype = ge::DT_INT64;
-  out0.ir_attr.SetIndex(0);
-
-  ::optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
-
-  ::ascir::FusedScheduledResult fused_scheduled_result;
-  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
 }

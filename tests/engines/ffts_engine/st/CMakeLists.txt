@@ -120,6 +120,7 @@ target_compile_options(ffts_st PRIVATE
 
 target_link_directories(ffts_st PRIVATE
     ${ASCEND_INSTALL_PATH}/lib64
+#     ${ASCEND_INSTALL_PATH}/devlib
 )
 
 target_link_libraries(ffts_st PRIVATE

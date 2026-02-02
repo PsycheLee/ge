@@ -28,7 +28,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/execute/model_executor.h"
 #include "graph_metadef/depends/checker/tensor_check_utils.h"
-#include "common/platform_context.h"
+
 using namespace testing;
 
 namespace ge {
@@ -55,14 +55,12 @@ class UserGraphsManagerlUT : public testing::Test {
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
     std::map<std::string, std::string> options = {{ge::SOC_VERSION, "Ascend310"}};
     GetThreadLocalContext().SetGlobalOption(options);
-    ge::PlatformContext::GetInstance().SetPlatform("fake");
   }
   void TearDown() override {
     unsetenv("AUTOFUSE_FLAGS");
     CommonSetupUtil::CommonTearDown();
     gert_stub_.Clear();
     RuntimeStub::Reset();
-    ge::PlatformContext::GetInstance().Reset();
   }
   gert::GertRuntimeStub gert_stub_;
 };
@@ -254,7 +252,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
   EXPECT_NE(summary, nullptr);
@@ -303,7 +301,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
   EXPECT_NE(summary, nullptr);
@@ -359,7 +357,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -415,7 +413,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_not_null_execute_succes
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -539,7 +537,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_not_null_execute_succes
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -605,7 +603,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -666,7 +664,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -731,7 +729,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_summary_execute_success_when_input_s
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);

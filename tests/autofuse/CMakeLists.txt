@@ -104,7 +104,6 @@ include_directories(${CODE_ROOT_DIR}/compiler/py_module)
 include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories(${CODE_ROOT_DIR}/inc)
-include_directories(${CODE_ROOT_DIR}/inc/common)
 include_directories(${ASCEND_ROOT}/include)
 include_directories(${ASCEND_ROOT}/include/experiment)
 include_directories(${ASCEND_ROOT}/include/experiment/runtime)
@@ -174,7 +173,7 @@ if (ENABLE_OPEN_SRC)
             mmpa
             c_sec
             unified_dlog
-            autofuse_runtime_stub
+            runtime_stub
             atrace
             ascend_protobuf
             aihac_ir_register
@@ -206,7 +205,6 @@ file(GLOB SOURCES
     ${ATT_DIR}/generator/*.cpp
     ${ATT_DIR}/generator/preprocess/*.cpp
     ${ATT_DIR}/generator/solver_pass/*.cpp
-    ${ATT_DIR}/generator/solver_pass/axes_reorder_solver_code/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/axes_reorder_solver/*.cpp
     ${ATT_DIR}/generator/solver_pass_gen/general_solver/*.cpp
@@ -252,7 +250,6 @@ target_include_directories(att PRIVATE
         ${ATT_DIR}/common_utils
         ${ATT_DIR}/generator
         ${ATT_DIR}/generator/preprocess
-        ${ATT_DIR}/generator/solver_pass
         ${ATT_DIR}/generator/solver_pass_gen
         ${ATT_DIR}/ascir
         ${ATT_DIR}/ascir/generator
@@ -293,7 +290,7 @@ target_link_libraries(att PRIVATE
         ascend_protobuf
         ge_log_utils
         ascir_builtin_ops
-        autofuse_runtime_stub
+        runtime_stub
 )
 
 if (DEFINED ENABLE_OPEN_SRC)
@@ -325,7 +322,7 @@ target_include_directories(codegen PUBLIC
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     ${CODE_ROOT_DIR}/common
-    ${CMAKE_CURRENT_SOURCE_DIR}/depends/runtime/src
+    ${CODE_ROOT_DIR}/tests/depends/runtime/src
 )
 
 if (ENABLE_OPEN_SRC)
@@ -339,6 +336,7 @@ if (ENABLE_OPEN_SRC)
         att
         json
         ascendc_api_extend
+        ascendc_api_cube_extend
     )
 else ()
     target_link_libraries(codegen PUBLIC
@@ -354,6 +352,7 @@ else ()
         graph
         json
         ascendc_api_extend
+        ascendc_api_cube_extend
     )
 endif ()
 
@@ -381,7 +380,7 @@ if (ENABLE_OPEN_SRC)
             graph
             ascir
             unified_dlog
-            autofuse_runtime_stub
+            runtime_stub
             error_manager
             atrace
             graph_base
@@ -437,7 +436,7 @@ if (ENABLE_OPEN_SRC)
         ascgen_common
         codegen
         optimize
-        autofuse_runtime_stub
+        runtime_stub
     )
 else ()
     target_link_libraries(autofuse PUBLIC
@@ -494,7 +493,7 @@ if (ENABLE_OPEN_SRC)
             json
             graph
             graph_base
-            autofuse_runtime_stub
+            runtime_stub
     )
 else ()
     target_link_libraries(pyautofuse PRIVATE

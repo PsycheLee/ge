@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <google/protobuf/text_format.h>
+#include <experimental/filesystem>
 
 #include "graph/utils/graph_utils.h"
 #include "graph/graph_buffer.h"
@@ -35,6 +36,7 @@
 #include "recover_ir_utils.h"
 
 using namespace ge;
+namespace fs = std::experimental::filesystem;
 namespace {
 ComputeGraphPtr BuildGraphWithConst(const std::string &graph_name = "graph") {
   auto ge_tensor = std::make_shared<GeTensor>();
@@ -407,6 +409,9 @@ TEST_F(UtestReadableDump, test_GenComplex) {
   graph.AddDataEdge(phony_multi_attr_node2, 1, netoutput_gnode, 2);
   graph.AddDataEdge(phony_mix_ios_node, 0, netoutput_gnode, 3);
   graph.AddDataEdge(phony_mix_ios_node, 1, netoutput_gnode, 4);
+
+  std::vector<Operator> outputs = {phony1_op, phony_multi_attr_op2, phony_mix_ios_op};
+  graph.SetOutputs(outputs);
 
   std::string readable_dump = R"(graph("graph_complex"):
   %data : [#users=1] = Node[type=Data] (attrs = {index: 0})

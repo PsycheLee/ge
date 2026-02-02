@@ -20,7 +20,6 @@
 #include <unistd.h>
 #include <iostream>
 #include <securec.h>
-#include <unistd.h>
 using namespace testing;
 using ::testing::_;
 using ::testing::Eq;
@@ -31,16 +30,8 @@ using ::testing::Return;
 class UtestGEProfilingTest : public testing::Test {
  protected:
   void SetUp() {
-    ON_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillByDefault(Invoke(mmMalloc_Normal_Invoke));
-    ON_CALL(MmpaStubMock::GetInstance(), mmTellFile(_)).WillByDefault(Invoke(mmTellFile_Normal_Invoke));
-    ON_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).WillByDefault(Invoke(mmReadFile_Normal_Invoke));
-    ON_CALL(RtStubMock::GetInstance(), rtDumpInit()).WillByDefault(Return(0));
-    ON_CALL(RtStubMock::GetInstance(), access(_,_)).WillByDefault(Return(0));
-    ON_CALL(RtStubMock::GetInstance(), rtMalloc(_,_,_,_)).WillByDefault(Invoke(rtMalloc_Normal_Invoke));
-    ON_CALL(RtStubMock::GetInstance(), rtMemcpy(_,_,_,_,_)).WillByDefault(Invoke(rtMemcpy_Normal_Invoke));
   }
   void TearDown() {
-    Mock::VerifyAndClearExpectations(&MmpaStubMock::GetInstance());
     Mock::VerifyAndClearExpectations(&RtStubMock::GetInstance());
   }
 };
@@ -157,9 +148,6 @@ TEST_F(UtestGEProfilingTest, profiling_so_unnormal) {
 }
 
 TEST_F(UtestGEProfilingTest, profiling_so_test_with_null_initFunc) {
-  char path[4096];
-  ssize_t len = readlink("/proc/self/exe", path, sizeof(path) - 1);
-  printf("len = %ld, binary path:%s\n", len, path);
   int testNum = 1;
   void *ptr = &testNum;
   EXPECT_CALL(RtStubMock::GetInstance(), dlopen(_, _)).Times(1).WillOnce(Return(ptr));

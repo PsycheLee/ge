@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "dflow/base/utils/process_utils.h"
+#include "common/utils/process_utils.h"
 #include <unistd.h>
 #include <cstdlib>
 #include <regex>
@@ -29,10 +29,7 @@ pid_t ProcessUtils::Fork() {
 }
 
 int32_t ProcessUtils::Execute(const std::string &path, char *const *argv) {
-  (void)path;
-  (void)argv;
-  char *argv_stub[] = {const_cast<char*>("echo"),
-    const_cast<char*>("stub exec"), NULL};
+  char *argv_stub[] = {"echo", "stub exec", NULL};
   return execvp("echo", argv_stub);
 }
 

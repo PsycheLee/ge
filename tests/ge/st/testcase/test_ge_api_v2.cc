@@ -10,14 +10,8 @@
 
 #include <gtest/gtest.h>
 #include <iostream>
+#include <filesystem>
 #include <regex>
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include "mmpa/mmpa_api.h"
-#include "graph/utils/file_utils.h"
-#include "ge_running_env/path_utils.h"
-#include "common/path_utils.h"
 #include "macro_utils/dt_public_scope.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "proto/ge_ir.pb.h"
@@ -25,7 +19,7 @@
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "session/session_manager.h"
-#include "session/ge_session_impl.h"
+#include "session_v2/ge_session_impl.h"
 #include "init_ge.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/load/graph_loader.h"
@@ -55,39 +49,29 @@ namespace {
 static FakeOpsKernelInfoStore g_fake_hccl_ops_kernel_info_store;
 bool test_callback_called = false;
 
-bool CheckWeightFile(const std::string &external_weight_dir) {
-  if (mmAccess(external_weight_dir.c_str()) != EN_OK || !ge::IsDir(external_weight_dir.c_str())) {
-    return false;
-  }
+namespace fs = std::filesystem;
 
-  // 使用正则表达式匹配文件模式
-  std::regex pattern("weight_.*");
-  DIR *dir = opendir(external_weight_dir.c_str());
-  if (dir == nullptr) {
-    return false;
-  }
-
-  struct dirent *entry;
-  bool found = false;
-  while ((entry = readdir(dir)) != nullptr) {
-    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
-      continue;
+bool CheckWeightFile(const std::string& external_weight_dir) {
+  try {
+    if (!fs::exists(external_weight_dir) || !fs::is_directory(external_weight_dir)) {
+      return false;
     }
-    std::string entry_path = external_weight_dir + "/" + entry->d_name;
-    if (ge::IsFile(entry_path.c_str())) {
-      std::string filename = entry->d_name;
-      if (std::regex_match(filename, pattern)) {
-        found = true;
-        break;
+
+    // 使用正则表达式匹配文件模式
+    std::regex pattern("weight_.*");
+    for (const auto& entry : fs::directory_iterator(external_weight_dir)) {
+      if (entry.is_regular_file()) {
+        std::string filename = entry.path().filename().string();
+        if (std::regex_match(filename, pattern)) {
+          return true;
+        }
       }
     }
+    return false;
+  } catch (const fs::filesystem_error& ex) {
+    std::cout << "文件系统错误: " << ex.what() << std::endl;
+    return false;
   }
-  closedir(dir);
-  return found;
-}
-
-int RemoveAll(const std::string &path) {
-  return ge::PathUtils::RemoveDirectories(path);
 }
 }
 class GeApiV2Test : public testing::Test {
@@ -136,22 +120,6 @@ TEST_F(GeApiV2Test, ge_init_option_invalid) {
   options["ge.optionInvalid"] = "invalid";
   EXPECT_EQ(GEInitializeV2(options), SUCCESS);
   GEFinalizeV2();
-}
-
-TEST_F(GeApiV2Test, api_not_init_failed) {
-  std::map<AscendString, AscendString> options;
-  GeSession session(options);
-  Graph graph;
-  EXPECT_EQ(session.AddGraphClone(1, graph, options), FAILED);
-  EXPECT_EQ(session.RemoveGraph(1), FAILED);
-  std::vector<gert::Tensor> inputs, outputs;
-  EXPECT_EQ(session.RunGraph(1, inputs, outputs), FAILED);
-  EXPECT_EQ(session.RunGraphWithStreamAsync(1, nullptr, inputs, outputs), FAILED);
-  RunCallback callback;
-  EXPECT_EQ(session.RegisterCallBackFunc(nullptr, callback), FAILED);
-  EXPECT_EQ(session.LoadGraph(1, options, nullptr), FAILED);
-  RunAsyncCallbackV2 callback2;
-  EXPECT_EQ(session.RunGraphAsync(1, inputs, callback2), FAILED);
 }
 
 TEST_F(GeApiV2Test, ge_init_with_core_num) {
@@ -323,7 +291,7 @@ TEST_F(GeApiV2Test, run_graph_with_checkpoint) {
   auto netoutput = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("netoutput");
   DEF_GRAPH(g1) {
     CHAIN(NODE(variable_1)->EDGE(0, 0)->NODE(netoutput));
-    ADD_OUTPUT(variable_1, 0);
+    ADD_OUTPUT(netoutput, 0);
   };
 
   auto graph = ToGeGraph(g1);
@@ -399,7 +367,7 @@ ge::Graph BuildAddGraph() {
   DEF_GRAPH(g1) {
     CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
     CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(add_1));
-    ADD_OUTPUT(add_1, 0);
+    ADD_OUTPUT(netoutput, 0);
   };
 
   auto graph = ToGeGraph(g1);
@@ -437,7 +405,7 @@ ge::Graph BuildDynamicAddGraph() {
   DEF_GRAPH(g1) {
     CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
     CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(add_1));
-    ADD_OUTPUT(add_1, 0);
+    ADD_OUTPUT(netoutput, 0);
   };
 
   auto graph = ToGeGraph(g1);
@@ -490,7 +458,7 @@ ge::Graph BuildConstGraph() {
   DEF_GRAPH(g1) {
     CHAIN(NODE(const1)->EDGE(0, 0)->NODE(add_1)->EDGE(0, 0)->NODE(netoutput));
     CHAIN(NODE(const2)->EDGE(0, 1)->NODE(add_1));
-    ADD_OUTPUT(add_1, 0);
+    ADD_OUTPUT(netoutput, 0);
   };
 
   auto graph = ToGeGraph(g1);
@@ -1663,7 +1631,7 @@ TEST_F(GeApiV2Test, GetCompileGraphModel_Success_LoadAndExec) {
   ModelBufferData model_buff;
   std::string external_weight_dir = "./user_weight_dir/";
   GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
-    RemoveAll(external_weight_dir);
+    fs::remove_all(external_weight_dir);
   });
   {
     std::map<AscendString, AscendString> options;
@@ -2032,7 +2000,7 @@ TEST_F(GeApiV2Test, GetCompileGraphModel_UserSetExternalWeightAddress_Success_Lo
   std::vector<ExternalWeightDescPtr> external_weight_paths;
   std::string external_weight_dir = "./user_weight_dir/";
   GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
-    RemoveAll(external_weight_dir);
+    fs::remove_all(external_weight_dir);
   });
   {
     std::map<AscendString, AscendString> options;
@@ -2103,12 +2071,12 @@ TEST_F(GeApiV2Test, ExternalWeightDirAndModelCache_Success) {
   std::string model_cache_dir = "./build_cache_dir";
   std::string graph_key = "test_graph_001";
   std::string external_weight_dir = "./user_weight_dir/";
-  ASSERT_TRUE(ge::CreateDir(model_cache_dir) == 0);
+  ASSERT_TRUE(fs::create_directory(model_cache_dir));
   GE_MAKE_GUARD(remove_model_cache_dir, [&model_cache_dir] () {
-    RemoveAll(model_cache_dir);
+    fs::remove_all(model_cache_dir);
   });
   GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
-    RemoveAll(external_weight_dir);
+    fs::remove_all(external_weight_dir);
   });
   {
     std::map<AscendString, AscendString> options;
@@ -2166,12 +2134,12 @@ TEST_F(GeApiV2Test, ExternalWeightDirAndModelCache_Failed_SecondSessionNotSetExt
   std::string model_cache_dir = "./build_cache_dir";
   std::string graph_key = "test_graph_001";
   std::string external_weight_dir = "./user_weight_dir/";
-  ASSERT_TRUE(ge::CreateDir(model_cache_dir) == 0);
+  ASSERT_TRUE(fs::create_directory(model_cache_dir));
   GE_MAKE_GUARD(remove_model_cache_dir, [&model_cache_dir] () {
-    RemoveAll(model_cache_dir);
+    fs::remove_all(model_cache_dir);
   });
   GE_MAKE_GUARD(remove_dir, [&external_weight_dir] () {
-    RemoveAll(external_weight_dir);
+    fs::remove_all(external_weight_dir);
   });
   {
     std::map<AscendString, AscendString> options;

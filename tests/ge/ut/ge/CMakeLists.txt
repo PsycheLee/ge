@@ -352,6 +352,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_attr_utils.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_model.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_model_builder.cc"
+    "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
     "${DATA_FLOW_GRAPH_SRC_FILES}"
     "${COMPILER_LINKED_PROTO_SRCS}"
@@ -496,9 +497,11 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/api/session/common/plugin/tbe_plugin_manager.cc"
     "${AIR_CODE_DIR}/api/session/session/inner_session.cc"
     "${AIR_CODE_DIR}/api/session/session/user_hybrid_graph_manager.cc"
-    "${AIR_CODE_DIR}/api/session/session/ge_session_impl.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/inner_ge_session.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/api/session/session/session_manager.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime_utils.cc"
@@ -634,7 +637,6 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/control_trigger_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/cond_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/cond_remove_pass.cc"
-    "${AIR_CODE_DIR}/compiler/graph/passes/symbolic/symbolic_cond_remove_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/for_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/enter_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/variable_optimize/assign_remove_pass.cc"
@@ -672,7 +674,6 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/variable_optimize/split_variable_into_subgraph_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/memory_optimize/concat_notask_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/auto_fuse_pass.cc"
-    "${AIR_CODE_DIR}/compiler/graph/passes/feature/algebraic_simplification_pass.cc"
 )
 
 set(KERNEL_SRC_FILES
@@ -981,7 +982,6 @@ set(PASS_TEST_FILES
     "graph/passes/split_variable_into_subgraph_pass_unittest.cc"
     "graph/passes/concat_notask_pass_unittest.cc"
     "graph/passes/auto_fuse_pass_unittest.cc"
-    "graph/passes/algebraic_simplification_pass_unittest.cc"
     "fusion/pattern_unittest.cc"
     "fusion/fusion_utils_unittest.cc"
     "fusion/subgraph_boundary_unittest.cc"
@@ -1220,6 +1220,8 @@ set(MULTI_PARTS_TEST_FILES
     "session/session_manager_unittest.cc"
     "session_v2/ge_api_v2_unittest.cc"
     "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
+    "session_v2/inner_ge_session_unittest.cc"
+    "session_v2/ge_session_manager_unittest.cc"
     "common/error_tracking_unittest.cc")
 
 set(GE_OPT_INFO_TEST_FILES

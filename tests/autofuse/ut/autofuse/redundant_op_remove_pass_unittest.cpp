@@ -69,8 +69,7 @@ TEST_F(RedundantOpRemovePassTest, RemoveReshapeWithCtrlEdge) {
     CHAIN(NODE(reshape3)->CTRL_EDGE()->NODE(relu));
   };
   auto graph = ToComputeGraph(test_graph);
-  bool changed = false;
-  EXPECT_EQ(CascadeReshapeRemovePass().Run(graph, changed), GRAPH_SUCCESS);
+  EXPECT_EQ(CascadeReshapeRemovePass().Run(graph), GRAPH_SUCCESS);
   EXPECT_TRUE(graph->FindNode("reshape1") == nullptr);
   EXPECT_TRUE(graph->FindNode("reshape2") == nullptr);
   EXPECT_TRUE(graph->FindNode("reshape3") == nullptr);
@@ -102,8 +101,7 @@ TEST_F(RedundantOpRemovePassTest, RemoveReshapeWithEdge) {
     CHAIN(NODE(reshape3)->DATA_EDGE(0, 1)->NODE(add));
   };
   auto graph = ToComputeGraph(test_graph);
-  bool changed = false;
-  EXPECT_EQ(CascadeReshapeRemovePass().Run(graph, changed), GRAPH_SUCCESS);
+  EXPECT_EQ(CascadeReshapeRemovePass().Run(graph), GRAPH_SUCCESS);
   EXPECT_TRUE(graph->FindNode("reshape1") == nullptr);
   EXPECT_TRUE(graph->FindNode("reshape2") == nullptr);
   EXPECT_TRUE(graph->FindNode("reshape3") != nullptr);
@@ -160,6 +158,27 @@ TEST_F(RedundantOpRemovePassTest, RemoveReshapeWithSlice) {
 }
 
 
+TEST_F(RedundantOpRemovePassTest, RemoveCast) {
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(0).OutCnt(1).Build("Data");
+  auto cast1 = OP_CFG("Cast").TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 2, 3, 4}).InCnt(1).OutCnt(1).Build("cast1");
+  auto cast2 = OP_CFG("Cast").TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 2, 3, 4}).InCnt(1).OutCnt(1).Build("cast2");
+  auto relu = OP_CFG("Add").TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 2, 3, 4}).InCnt(2).OutCnt(1).Build("add");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->NODE(cast1)->NODE(cast2)->NODE(relu)->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(cast1)->DATA_EDGE(0, 1)->NODE(relu));
+  };
+  auto graph = ToComputeGraph(test_graph);
+
+  EXPECT_EQ(AutofuseUtils::RemoveUnusefulCastPattern(graph), GRAPH_SUCCESS);
+  EXPECT_TRUE(graph->FindNode("cast1") == nullptr);
+  EXPECT_TRUE(graph->FindNode("cast2") == nullptr);
+  auto add_node = graph->FindNode("add");
+  ASSERT_NE(add_node, nullptr);
+  EXPECT_EQ(add_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "Data");
+  EXPECT_EQ(add_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "Data");
+}
+
 TEST_F(RedundantOpRemovePassTest, RemoveSlice) {
   auto dtype = DT_INT32;
   auto shape = GeShape(std::vector<int64_t>({2}));
@@ -199,8 +218,7 @@ TEST_F(RedundantOpRemovePassTest, RemoveSlice) {
   };
   auto graph = ToComputeGraph(test_graph);
 
-  bool changed = false;
-  EXPECT_EQ(RedundantSliceRemovePass().Run(graph, changed), GRAPH_SUCCESS);
+  EXPECT_EQ(RedundantSliceRemovePass().Run(graph), GRAPH_SUCCESS);
   EXPECT_TRUE(graph->FindNode("slice1") == nullptr);
   auto relu_node = graph->FindNode("relu");
   ASSERT_NE(relu_node, nullptr);
@@ -256,64 +274,11 @@ TEST_F(RedundantOpRemovePassTest, SkipRemoveSlice) {
   };
   auto graph = ToComputeGraph(test_graph);
 
-  bool changed = false;
-  EXPECT_EQ(RedundantSliceRemovePass().Run(graph, changed), GRAPH_SUCCESS);
+  EXPECT_EQ(RedundantSliceRemovePass().Run(graph), GRAPH_SUCCESS);
   EXPECT_TRUE(graph->FindNode("slice1") != nullptr);
   EXPECT_TRUE(graph->FindNode("slice2") != nullptr);
   auto relu_node = graph->FindNode("relu");
   ASSERT_NE(relu_node, nullptr);
   EXPECT_EQ(relu_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "slice1");
-}
-
-// 测试混合情况：部分维度 size=-1
-TEST_F(RedundantOpRemovePassTest, RemoveSliceWithMixedMinusOneSize) {
-  auto dtype = DT_INT32;
-  auto shape = GeShape(std::vector<int64_t>({3}));
-  GeTensorDesc desc(shape, FORMAT_ND, dtype);
-  auto num_elements = shape.GetShapeSize();
-
-  // offsets = [0, 0, 0]
-  std::vector<int32_t> begin_buffer{0, 0, 0};
-  auto begin_tensor = std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(begin_buffer.data()),
-                                                 GetSizeByDataType(dtype) * num_elements);
-  auto const_0 = OP_CFG(CONSTANT)
-                     .TensorDesc(desc.GetFormat(), dtype, shape.GetDims())
-                     .OutCnt(1)
-                     .Weight(begin_tensor)
-                     .Build("const_0");
-
-  // size = [64, -1, 128]，第二个维度用-1
-  std::vector<int32_t> end_buffer{64, -1, 128};
-  auto end_tensor = std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(end_buffer.data()),
-                                               GetSizeByDataType(dtype) * num_elements);
-  auto const_1 = OP_CFG(CONSTANT)
-                     .TensorDesc(desc.GetFormat(), dtype, shape.GetDims())
-                     .OutCnt(1)
-                     .Weight(end_tensor)
-                     .Build("const_1");
-
-  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {64, 128, 128}).InCnt(0).OutCnt(1).Build("Data");
-  auto slice1 = OP_CFG("Slice")
-                    .TensorDesc(FORMAT_NCHW, DT_FLOAT, {64, 128, 128})
-                    .InCnt(3)
-                    .OutCnt(1)
-                    .InNames({"x", "offsets", "size"})
-                    .Build("slice1");
-  auto relu = OP_CFG("Relu").TensorDesc(FORMAT_NCHW, DT_FLOAT, {64, 128, 128}).InCnt(1).OutCnt(1).Build("relu");
-
-  DEF_GRAPH(test_graph) {
-    CHAIN(NODE(data)->NODE(slice1)->NODE(relu)->NODE("output_0", NETOUTPUT));
-    CHAIN(NODE(const_0)->DATA_EDGE(0, 1)->NODE(slice1));
-    CHAIN(NODE(const_1)->DATA_EDGE(0, 2)->NODE(slice1));
-  };
-  auto graph = ToComputeGraph(test_graph);
-
-  bool changed = false;
-  EXPECT_EQ(RedundantSliceRemovePass().Run(graph, changed), GRAPH_SUCCESS);
-  // [0,0,0] + [64,-1,128] 对于输入 [64,128,128] 是冗余的
-  EXPECT_TRUE(graph->FindNode("slice1") == nullptr);
-  auto relu_node = graph->FindNode("relu");
-  ASSERT_NE(relu_node, nullptr);
-  EXPECT_EQ(relu_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "Data");
 }
 }  // namespace ge

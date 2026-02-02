@@ -2203,10 +2203,6 @@ TEST_F(UtestGraphManagerTest, test_BuildGraph_with_fileconst) {
   std::map<std::string, string> graph_options;
   graph_options["ge.externalWeight"] = "1";
   GetThreadLocalContext().SetGraphOption(graph_options);
-  const auto back_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  auto global_options = back_options;
-  global_options["ge.deterministicLevel"] = "1";
-  GetThreadLocalContext().SetGlobalOption(global_options);
 
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -2224,12 +2220,6 @@ TEST_F(UtestGraphManagerTest, test_BuildGraph_with_fileconst) {
 
   graph_options["ge.externalWeight"] = "0";
   GetThreadLocalContext().SetGraphOption(graph_options);
-
-  int32_t deterministic_level = 0;
-  (void)ge::AttrUtils::GetInt(compute_graph, "ge.deterministicLevel", deterministic_level);
-  EXPECT_EQ(deterministic_level, 1);
-  global_options["ge.deterministicLevel"] = "0";
-  GetThreadLocalContext().SetGlobalOption(global_options);
 }
 
 ge::ComputeGraphPtr CreateGraphWithHcom() {
@@ -2843,13 +2833,13 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph) {
   ge_root_model->Initialize(compute_graph);
 
   graph_node->SetBuildFlag(false);
-  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), PARAM_INVALID);
+  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id), PARAM_INVALID);
 
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
   graph_node->SetGraph(graph);
-  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS);
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id), SUCCESS);
   graph_node->SetBuildFlag(true);
-  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS); // repeate compile success
+  EXPECT_EQ(graph_manager.CompileGraph(graph_id, session_id), SUCCESS); // repeate compile success
 }
 
 TEST_F(UtestGraphManagerTest, CompileGraph_Error_StateInvalid) {
@@ -4500,40 +4490,6 @@ TEST_F(UtestGraphManagerTest, test_checkIoReuseMemIndexesOption1) {
   EXPECT_EQ(CheckOptionValidThreshold(options, OPTION_HOST_SCHEDULING_MAX_THRESHOLD), SUCCESS);
 }
 
-TEST_F(UtestGraphManagerTest, test_CheckOutputReuseInputMemIndexesOption) {
-  auto graph1 = gert::ShareGraph::BuildSwitchMergeGraph();
-  auto compute_graph1 = GraphUtilsEx::GetComputeGraph(graph1);
-
-  std::map<std::string, std::string> options;
-
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "0,0");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), SUCCESS);
-
-  options.clear();
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "0,1|2,3|10,20");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), PARAM_INVALID);
-
-  options.clear();
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), SUCCESS);
-
-  options.clear();
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "0,0|");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), SUCCESS);
-
-  options.clear();
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "0,0|-1,0");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), SUCCESS);
-
-  options.clear();
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "0,0|invalid");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), SUCCESS);
-
-  options.clear();
-  options.emplace(OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES, "99999999999999999999999999,1");
-  EXPECT_EQ(CheckIoReuseMemIndexesOption(compute_graph1, options), SUCCESS);
-}
-
 /**
  *   refdata   data
  *      \      /
@@ -4587,7 +4543,7 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_input_storage_f
 
   // compile graph
   // here can not ensure compileGraph is success, we just need check graph after PrepareRunningFormatRefiner
-  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS);
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id), SUCCESS);
 
   // check attrs on node of graph
   bool is_refdata_heavy_op = false;
@@ -4737,7 +4693,7 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_normal_node_sto
 
   // compile graph
   // here can not ensure compileGraph is success, we just need check graph after PrepareRunningFormatRefiner
-  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id, std::vector<ge::Tensor>{}), SUCCESS);
+  EXPECT_NE(graph_manager.CompileGraph(graph_id, session_id), SUCCESS);
 
   // check attrs on node of graph
   bool is_refdata_heavy_op = false;

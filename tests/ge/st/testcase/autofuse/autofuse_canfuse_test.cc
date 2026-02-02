@@ -24,7 +24,6 @@
 #include "common/share_graph.h"
 #include "ge_running_env/fake_op.h"
 #include "common/env_path.h"
-#include "common/platform_context.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
 #include "faker/space_registry_faker.h"
 #include "depends/runtime/src/runtime_stub.h"
@@ -76,7 +75,6 @@ class TestCanfusePass : public testing::Test {
     setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
     setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
     AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
-    PlatformContext::GetInstance().SetPlatform("2201");
   }
 
   void TearDown() override {
@@ -91,7 +89,6 @@ class TestCanfusePass : public testing::Test {
     unsetenv("AUTOFUSE_FLAGS");
     mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
     mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
-    ge::PlatformContext::GetInstance().Reset();
   }
   char old_opp_path_env_[MMPA_MAX_PATH] = {'\0'};
   char old_ld_path_env_[MMPA_MAX_PATH] = {'\0'};
@@ -109,7 +106,6 @@ class TestCanfusePass : public testing::Test {
  * 预期结果:融合lowering生成的两个AscBc为1个，同时校验ascgraph的正确性
  */
 TEST_F(TestCanfusePass, test_canfuse_ele_and_ele_horizontal_fusion_1) {
-  dlog_setlevel(0, 0, 0);
   auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
   ge_env.Reset()
       .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
@@ -156,7 +152,6 @@ TEST_F(TestCanfusePass, test_canfuse_ele_and_ele_horizontal_fusion_1) {
   node_types_to_count.emplace("Store", 2);
   node_types_to_count.emplace("Output", 2);
   EXPECT_EQ(gert::SummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count), "success");
-  dlog_setlevel(0, 3, 0);
 }
 
 /**

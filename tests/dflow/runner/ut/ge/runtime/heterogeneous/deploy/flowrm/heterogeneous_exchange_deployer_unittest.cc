@@ -48,7 +48,7 @@ class HeterogeneousExchangeDeployerTest : public testing::Test {
     MOCK_CONST_METHOD1(CreateTag, Status(ExchangeEndpoint & ));
   };
 
-  stub::MockExchangeService mock_exchange_service_;
+  MockExchangeService mock_exchange_service_;
   FlowGwClientManager client_manager_;
 };
 

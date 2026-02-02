@@ -182,7 +182,7 @@ target_link_options(hccl_engine_stest PRIVATE
 )
 
 target_link_directories(hcce_st_llt PRIVATE
- 	${ASCEND_INSTALL_PATH}/lib64
+    ${ASCEND_INSTALL_PATH}/lib64
 )
 
 target_link_directories(hccl_engine_stest PRIVATE
@@ -201,12 +201,12 @@ target_link_libraries(hcce_st_llt PRIVATE
     GTest::gtest GTest::gtest_main GTest::gmock
     ${LIBRARY_MOCKCPP}
     error_manager
-    hcomm
- 	${REGISTER_LIB}
+    graph
+    graph_base
     metadef
     ascend_protobuf
-    opp_registry
-    register
+    hcomm
+    ${REGISTER_LIB}
     c_sec
     platform
     mmpa
@@ -231,7 +231,7 @@ target_link_libraries(hccl_engine_stest PRIVATE
     metadef
     ascend_protobuf
     hcomm
- 	${REGISTER_LIB}
+    ${REGISTER_LIB}
     hcce_st_llt
     c_sec
     platform
