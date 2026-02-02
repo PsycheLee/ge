@@ -37,6 +37,7 @@ class ConcatApiCall : public ApiCall {
     uint32_t last_trans_repeat_times = 0U;  // for diff dim
     bool any_padded = false;
     bool all_static = true;
+    bool can_use_gather = false;
     ge::Expression dst_col_size_expr;
     ge::Expression dst_row_stride;
     std::vector<ge::Expression> src_col_size_exprs;
