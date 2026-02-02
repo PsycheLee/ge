@@ -67,6 +67,23 @@ Status FindNodeSequence(ge::Node *start_node, std::unordered_set<ge::Node *> &re
 
   return ge::SUCCESS;
 }
+
+Status GenConcatInputNodeSequence(ge::Node *concat_node, std::unordered_set<ge::Node *> &sequences) {
+  GE_ASSERT_NOTNULL(concat_node);
+  const auto &in_data_nodes = concat_node->GetInDataNodes();
+  const bool is_all_from_load =
+      std::all_of(in_data_nodes.begin(), in_data_nodes.end(),
+                  [](const ge::NodePtr &node) -> bool { return ge::ops::IsOps<ge::ascir_op::Load>(node); });
+  if (is_all_from_load) {
+    int64_t node_id = 0;
+    for (const auto &node : in_data_nodes) {
+      node->GetOpDesc()->SetId(node_id);
+      ++node_id;
+      sequences.emplace(node.get());
+    }
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 namespace optimize {
 bool ScheduleUtils::IsNextNodeRemovePad(const ascir::NodeView &node) {
@@ -327,18 +344,23 @@ Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
   }
 
   GELOGI("Graph [%s] will be sorting with specifical rule.", graph.GetName().c_str());
-  std::unordered_set<ge::Node *> reduce_sequences;
+  std::unordered_set<ge::Node *> partial_sequences;
   for (const auto &node : graph.GetAllNodes()) {
     if (IsReduce(node)) {
-      GE_ASSERT_SUCCESS(FindNodeSequence(node.get(), reduce_sequences));
+      GE_ASSERT_SUCCESS(FindNodeSequence(node.get(), partial_sequences));
+    } else if (IsConcat(node)) {
+      GE_ASSERT_SUCCESS(GenConcatInputNodeSequence(node.get(), partial_sequences));
+    } else {
+      // do nothing
     }
+
   }
-  const auto func = [&reduce_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
-    bool is_node1_in_reduce_seq = reduce_sequences.find(node1.get()) != reduce_sequences.end();
-    bool is_node2_in_reduce_seq = reduce_sequences.find(node2.get()) != reduce_sequences.end();
-    if (is_node1_in_reduce_seq && !is_node2_in_reduce_seq) {
+  const auto func = [&partial_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    bool is_node1_in_seq = partial_sequences.find(node1.get()) != partial_sequences.end();
+    bool is_node2_in_seq = partial_sequences.find(node2.get()) != partial_sequences.end();
+    if (is_node1_in_seq && !is_node2_in_seq) {
       return false;
-    } else if (!is_node1_in_reduce_seq && is_node2_in_reduce_seq) {
+    } else if (!is_node1_in_seq && is_node2_in_seq) {
       return true;
     } else {
       return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
