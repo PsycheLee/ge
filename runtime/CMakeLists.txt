@@ -11,4 +11,7 @@
 add_subdirectory(v1)
 add_subdirectory(v2)
 add_subdirectory(stub)
+if(NOT ENABLE_OPEN_SRC)
+    add_subdirectory(c)
+endif()
 add_subdirectory(ops)
