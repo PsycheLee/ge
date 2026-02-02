@@ -19,6 +19,12 @@ struct ConcatTiling {
   uint32_t num_srcs_cols[INPUT_NUM];
 };
 
+struct ConcatByGatherTiling {
+  uint32_t num_rows;
+  uint32_t num_dst_cols;
+  uint32_t num_src_cols;
+};
+
 template<size_t INPUT_NUM>
 struct ConcatTilingPadded {
   uint32_t num_rows;
@@ -407,24 +413,20 @@ __aicore__ inline void ConcatExtendInner(T *dst_addr, T *src_addrs[INPUT_NUM], L
   }
 }
 
-template<typename T, typename U>
-__aicore__ inline void GatherInputs(__ubuf__ T *dst_addr,
-                                    __ubuf__ T *src_addr,
-                                    __ubuf__ U *index_addr,
-                                    uint32_t rows,
-                                    uint32_t dst_cols,
-                                    uint32_t src_cols) {
+template <typename T, typename U>
+__aicore__ inline void GatherInputs(__ubuf__ T *dst_addr, __ubuf__ T *src_addr, __ubuf__ U *index_addr, uint32_t rows,
+                                    uint32_t dst_cols, uint32_t src_cols) {
   constexpr uint32_t kVfLen = AscendC::VECTOR_REG_WIDTH / sizeof(U);
   auto rows_per_loop = static_cast<uint16_t>(kVfLen / dst_cols);
   auto loop_times = static_cast<uint16_t>(rows / rows_per_loop);
   auto stride = rows_per_loop * src_cols;
   uint16_t tail_rows = rows - loop_times * rows_per_loop;
 
-  __VEC_SCOPE__{
+  __VEC_SCOPE__ {
     AscendC::MicroAPI::RegTensor<U> vd0;
     AscendC::MicroAPI::RegTensor<U> vd1;
     AscendC::MicroAPI::RegTensor<T> vd2;
-    AscendC::MicroAPI::RegTensor<uint16_t> vd3; // for b8
+    AscendC::MicroAPI::RegTensor<uint16_t> vd3;  // for b8
     AscendC::MicroAPI::RegTensor<U> vd4;
     AscendC::MicroAPI::RegTensor<U> vd5;
     AscendC::MicroAPI::UnalignReg u0;
@@ -462,7 +464,7 @@ __aicore__ inline void GatherInputs(__ubuf__ T *dst_addr,
 
 template <typename T, typename U, size_t INPUT_NUM>
 __aicore__ inline void ConcatExtendByGatherInner(T *dst_addr, T *src_addrs[INPUT_NUM], LocalTensor<uint8_t> &tmp_buf,
-                                         const ConcatTiling<INPUT_NUM> &tiling) {
+                                                 const ConcatByGatherTiling &tiling) {
   auto seq_tensor = tmp_buf[512].ReinterpretCast<U>();
   auto index_tensor = tmp_buf.ReinterpretCast<U>();
   auto seq_addr = (__ubuf__ U *)seq_tensor.GetPhyAddr();
@@ -470,16 +472,16 @@ __aicore__ inline void ConcatExtendByGatherInner(T *dst_addr, T *src_addrs[INPUT
 
   GenSequence(seq_addr);
   const auto stride = static_cast<uint32_t>(src_addrs[1] - src_addrs[0]);
-  GenGatherIndex(tiling.num_srcs_cols[0], tiling.num_dst_cols, stride, index_addr);
+  GenGatherIndex(tiling.num_src_cols, tiling.num_dst_cols, stride, index_addr);
   GatherInputs((__ubuf__ T *)(uint64_t)dst_addr, (__ubuf__ T *)(uint64_t)src_addrs[0], index_addr, tiling.num_rows,
-               tiling.num_dst_cols, tiling.num_srcs_cols[0]);
+               tiling.num_dst_cols, tiling.num_src_cols);
 }
 
 template<typename T, size_t INPUT_NUM>
 __aicore__ inline void ConcatExtendByGather(T *dst_addr,
                                             T *src_addrs[INPUT_NUM],
                                             AscendC::LocalTensor<uint8_t> &tmp_buf,
-                                            const ConcatTiling<INPUT_NUM> &tiling) {
+                                            const ConcatByGatherTiling &tiling) {
   if constexpr (sizeof(T) == sizeof(uint32_t)) {
     ConcatExtendByGatherInner<T, uint32_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
   } else {
@@ -504,6 +506,27 @@ __aicore__ inline void ConcatExtend(T *dst_addr,
                                     T *src_addrs[INPUT_NUM],
                                     AscendC::LocalTensor<uint8_t> &tmp_buf,
                                     const ConcatTilingPadded<INPUT_NUM> &tiling) {
+  if constexpr (sizeof(T) == sizeof(uint32_t)) {
+    ConcatExtendInner<T, uint32_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
+  } else {
+    ConcatExtendInner<T, uint16_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
+  }
+}
+
+template<typename T, size_t INPUT_NUM>
+__aicore__ inline void ConcatExtendDyn(T *dst_addr,
+                                       T *src_addrs[INPUT_NUM],
+                                       AscendC::LocalTensor<uint8_t> &tmp_buf,
+                                       const ConcatTiling<INPUT_NUM> &tiling) {
+  if (tiling.num_dst_cols * sizeof(T) <= 128) {
+    ConcatByGatherTiling new_tiling {
+      .num_rows = tiling.num_rows,
+      .num_dst_cols = tiling.num_dst_cols,
+      .num_src_cols = tiling.num_srcs_cols[0],
+    };
+    ConcatExtendByGather<T, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, new_tiling);
+    return;
+  }
   if constexpr (sizeof(T) == sizeof(uint32_t)) {
     ConcatExtendInner<T, uint32_t, INPUT_NUM>(dst_addr, src_addrs, tmp_buf, tiling);
   } else {

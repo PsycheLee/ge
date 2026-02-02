@@ -67,6 +67,25 @@ Status FindNodeSequence(ge::Node *start_node, std::unordered_set<ge::Node *> &re
 
   return ge::SUCCESS;
 }
+
+void SortInputForConcat(const ge::NodePtr &concat_node) {
+  const auto &in_data_nodes = concat_node->GetInDataNodes();
+  const bool is_all_from_load =
+      std::all_of(in_data_nodes.begin(), in_data_nodes.end(),
+                  [](const ge::NodePtr &node) -> bool { return ge::ops::IsOps<ge::ascir_op::Load>(node); });
+  if (is_all_from_load) {
+    GELOGD("inputs of concat is all from Load");
+    std::set<int64_t> node_ids;
+    for (const auto &node : in_data_nodes) {
+      node_ids.emplace(node->GetOpDesc()->GetId());
+    }
+    auto it = node_ids.cbegin();
+    for (const auto &node : in_data_nodes) {
+      node->GetOpDesc()->SetId(*it);
+      ++it;
+    }
+  }
+}
 }  // namespace
 namespace optimize {
 bool ScheduleUtils::IsNextNodeRemovePad(const ascir::NodeView &node) {
@@ -313,7 +332,12 @@ Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
   GE_ASSERT_NOTNULL(compute_graph);
   GE_ASSERT_GRAPH_SUCCESS(compute_graph->TopologicalSorting(ge::TopoSortingMode::kRDFS),
                           "TopologicalSorting failed, graph:[%s].", compute_graph->GetName().c_str());
-
+  for (const auto &node : graph.GetAllNodes()) {
+    if (IsConcat(node)) {
+      SortInputForConcat(node);
+      break;
+    }
+  }
   bool is_need_fix_topo = false;
   for (const auto &node : graph.GetAllNodes()) {
     if (IsReduce(node) && IsMulConsumerStruct(node)) {
