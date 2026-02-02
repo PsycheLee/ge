@@ -2227,13 +2227,6 @@ Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::Kerne
 
   GE_ASSERT_SUCCESS(InitPreprocessTask(op_desc), "Init preprocess task of op[%s] failed.", op_desc->GetName().c_str());
 
-  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
-    bool loaded = false;
-    auto &model_mgr = ModelManager::GetInstance();
-    GE_CHK_STATUS_RET(model_mgr.LoadCustAicpuSo(davinci_model_->GetCustAICPUKernel(op_desc), so_name_, loaded),
-                      "[Launch][CustAicpuSo] failed, node: %s", op_desc->GetName().c_str());
-  }
-
   // copy args to new host memory
   args_addr_.resize(static_cast<size_t>(args_size_));
   GE_PRINT_DYNAMIC_MEMORY(new, "cce task physical memory.", sizeof(uint8_t) * args_size_);
