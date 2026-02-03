@@ -26,7 +26,7 @@ std::unordered_map<std::string, TypeInfo> kAvToTypesInfo{
 
     {"VT_LIST_INT", {true, "VT_LIST_INT", "ListInt", "const int64_t *", "const std::vector<int64_t> &"}},
     {"VT_LIST_FLOAT", {true, "VT_LIST_FLOAT", "ListFloat", "const float *", "const std::vector<float> &"}},
-    {"VT_LIST_BOOL", {true, "VT_LIST_BOOL", "ListBool", "const bool *", "const std::vector<uint8_t> &"}},
+    {"VT_LIST_BOOL", {true, "VT_LIST_BOOL", "ListBool", "const bool *", "const std::vector<bool> &"}},
     {"VT_LIST_DATA_TYPE", {true, "VT_LIST_DATA_TYPE", "ListType", "const C_DataType *", "const std::vector<ge::DataType> &"}},
     {"VT_LIST_LIST_INT", {true, "VT_LIST_LIST_INT", "ListListInt", "const int64_t **", "const std::vector<std::vector<int64_t>> &"}},
     {"VT_LIST_STRING", {true, "VT_LIST_STRING", "ListString", "const char **", "const std::vector<const char *> &"}},
