@@ -89,7 +89,12 @@ bool GeModel::LoadTBEKernelStore(const uint8_t *const data, const size_t len) {
 }
 
 bool GeModel::LoadAICPUKernelStore(const uint8_t *const data, const size_t len) {
-  return cust_aicpu_kernal_store_.Load(data, len);
+  if (!cust_aicpu_kernal_store_.Load(data, len)) {
+    return false;
+  }
+  // 建立KernelSo与opName之间的映射关系
+  GE_ASSERT_SUCCESS(cust_aicpu_kernal_store_.BuildKernelSoToOpNameMap(graph_));
+  return true;
 }
 
 void GeModel::SetWeight(const Buffer &weights_buffer) { this->weights_buffer_ = weights_buffer; }
