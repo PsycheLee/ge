@@ -39,7 +39,7 @@ target_include_directories(autofusion_ut PUBLIC
         ${CODE_ROOT_DIR}/../../../../
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_graph/include
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/ge_graph_dsl/include
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/eager_style_graph_builder
+        ${CODE_ROOT_DIR}/../../../../tests/framework/eager_style_graph_builder
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/ut/autofuse
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
         )
