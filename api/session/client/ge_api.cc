@@ -44,6 +44,7 @@
 #include "proto/ge_api.pb.h"
 #include "register/op_registry.h"
 #include "runtime/v2/core/debug/kernel_tracing.h"
+#include "runtime/rt.h"
 #include "session/session_manager.h"
 #include "session/session_utils.h"
 #include "common/checker.h"
@@ -244,6 +245,33 @@ std::string GEGetWarningMsg() {
 
 ge::AscendString GEGetWarningMsgV2() {
   return ge::AscendString(error_message::GetErrMgrWarningMessage().get());
+}
+
+Status GeOm2Utils::MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data) {
+  auto data_buffer = reinterpret_cast<DataBuffer *>(tensor_data);
+  GE_ASSERT_NOTNULL(data_buffer->data);
+  if (is_copied_to_tensor_data) {
+    GE_CHK_RT_RET(
+        rtMemcpy(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE));
+  } else {
+    GE_CHK_RT_RET(
+        rtMemcpy(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE));
+  }
+  return SUCCESS;
+}
+
+Status GeOm2Utils::MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm,
+                                         bool is_copied_to_tensor_data) {
+  auto data_buffer = reinterpret_cast<DataBuffer *>(tensor_data);
+  GE_ASSERT_NOTNULL(data_buffer->data);
+  if (is_copied_to_tensor_data) {
+    GE_CHK_RT_RET(
+        rtMemcpyAsync(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
+  } else {
+    GE_CHK_RT_RET(
+        rtMemcpyAsync(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
+  }
+  return SUCCESS;
 }
 
 // Initialize session，which calls innerSession
