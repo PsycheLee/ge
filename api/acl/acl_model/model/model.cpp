@@ -27,6 +27,7 @@
 #include "common/prof_api_reg.h"
 #include "framework/common/ge_types.h"
 #include "framework/runtime/model_v2_executor.h"
+#include "framework/runtime/om2_model_executor.h"
 #include "framework/runtime/gert_api.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "utils/math_utils.h"
