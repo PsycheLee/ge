@@ -326,7 +326,7 @@ REG_ASC_IR(Add)
 REG_ASC_IR(Sub)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::SubAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::SubAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_BF16, DT_INT8, DT_INT64, DT_UINT8}}}});
+                            {{"T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_BF16, DT_INT8, DT_INT64}}}});
 
 REG_ASC_IR(Div)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::DivAscIrAttImplV2>(),
