@@ -1,0 +1,35 @@
+diff a/tests/autofuse/v35/ut/autofuse/fusion_strategy_solver_v2_unittest.cpp b/tests/autofuse/v35/ut/autofuse/fusion_strategy_solver_v2_unittest.cpp	(rejected hunks)
+@@ -1585,11 +1585,12 @@ TEST_F(UtestFusionStrategySolverV2, Fuse_concat_backward_merge_split) {
+   const FusionStrategySolver fusion_strategy_solver;
+   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+   auto post_nodes_size = graph->GetAllNodesSize();
+-  EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
++  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
+   std::map<size_t, std::set<std::string>> expect_nodes;
+   expect_nodes[0].insert("B");
+-  expect_nodes[0].insert("Mul2Inputs");
+-  expect_nodes[0].insert("SplitFirstDim");
++  // 新方案里这两个先融合成新AscBackend了
++  // expect_nodes[0].insert("Mul2Inputs");
++  // expect_nodes[0].insert("SplitFirstDim");
+   expect_nodes[0].insert("Concat2Inputs");
+   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+ }
+@@ -1621,6 +1622,7 @@ TEST_F(UtestFusionStrategySolverV2, Fuse_concat_backward_no_merge_split) {
+       CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+       CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(split0)->EDGE(0, 1)->NODE(g));
+   };
++
+   auto graph = ToComputeGraph(g1);
+   for (const auto &node : graph->GetAllNodes()) {
+     SetAttrsGroup(node);
+@@ -1634,7 +1636,8 @@ TEST_F(UtestFusionStrategySolverV2, Fuse_concat_backward_no_merge_split) {
+   EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
+   std::map<size_t, std::set<std::string>> expect_nodes;
+   expect_nodes[0].insert("B");
+-  expect_nodes[0].insert("Mul2Inputs");
++  // 新方案里这个节点先和split融合成新AscBackend了
++  // expect_nodes[0].insert("Mul2Inputs");
+   expect_nodes[0].insert("Concat2InputsFirstDim");
+   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+ }
