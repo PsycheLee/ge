@@ -158,26 +158,6 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t
   (void)funcHandle;
   args_addr_ = const_cast<void*>(devArgs);
   (void)reserve;
-//  serialize_dump_info_ = "fake_serialize_dump_info_";
-//  if (argsSize >= sizeof(aicpu::AicpuParamHead) + sizeof(uint64_t) * 2) {
-//    kernel_name_ = "fake_kernel_name";
-//    size_t args_pos = 0UL;
-//    args_pos += sizeof(aicpu::AicpuParamHead);
-//    auto cpu_args1 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(devArgs) + args_pos);
-//    args_pos += sizeof(uint64_t);
-//    auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(devArgs) + args_pos);
-//    auto mem = reinterpret_cast<void *>(cpu_args1);
-//    auto mem_size_ptr = reinterpret_cast<uint64_t *>(cpu_args2);
-//    if (mem_size_ptr == nullptr) {
-//      return;
-//    }
-//    auto mem_size = *mem_size_ptr;
-//    char serialize_dump_info[mem_size + 1];
-//    serialize_dump_info[mem_size] = '\0';
-//    (void)memcpy_s(serialize_dump_info, mem_size + 1, mem, mem_size);
-//    std::string tmp(serialize_dump_info, mem_size);
-//    serialize_dump_info_ = tmp;
-//  }
 }
 
 }  // namespace ge
