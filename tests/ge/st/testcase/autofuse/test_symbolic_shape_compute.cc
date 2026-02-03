@@ -29,8 +29,19 @@
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "stub/gert_runtime_stub.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
+namespace {
+void MarkUserInputAttr(const ComputeGraphPtr &graph) {
+  for (const auto &node : graph->GetDirectNode()) {
+    if (!OpTypeUtils::IsDataNode(node->GetType())) {
+      continue;
+    }
+    AttrUtils::SetBool(node->GetOpDesc(), "_user_input_data", true);
+  }
+}
+}
 class SymbolicShapeComputeST : public testing::Test {
  public:
  protected:
@@ -85,6 +96,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraph) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -157,6 +169,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraphUnkownDimNum) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -228,6 +241,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraphInvalidShapeDynamic) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -292,6 +306,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraphInvalidShapeStatic) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -360,6 +375,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraphInputData0IsEmpty) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -428,6 +444,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraphScalar) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -496,6 +513,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForSimpleGraphShapeNEOriginShape) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -571,6 +589,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForGetConstInput) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
   auto data_op_desc0 = data_node0->GetOpDesc();
@@ -655,6 +674,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForConst) {
   ASSERT_EQ(es_graph->SetOutput(reduce_max, 0), 0);
   auto graph = es_graph->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  MarkUserInputAttr(cg);
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 
@@ -687,6 +707,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForVariable) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto var_node = cg->FindNode("Variable0");
@@ -729,6 +750,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForNoInferFunc) {
     CHAIN(NODE(foo1)->EDGE(0, 0)->NODE(foo2)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
   };
   auto graph = ToComputeGraph(g1);
+  MarkUserInputAttr(graph);
   auto data0 = graph->FindFirstNodeMatchType(ge::DATA);
   ASSERT_NE(data0, nullptr);
   gert::SymbolShape symbol_shape({
@@ -771,6 +793,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForConstantWithRecoverIrAttr) {
     CHAIN(NODE(const22)->EDGE(0, 0)->NODE(foo2))->EDGE(0, 1)->NODE("NetOutput", NETOUTPUT);
   };
   auto graph = ToComputeGraph(g1);
+  MarkUserInputAttr(graph);
   auto const_node = graph->FindFirstNodeMatchType(ge::CONSTANT);
   const_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({2, 2, 3, 4}));
   const_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({2, 2, 3, 4}));
@@ -819,6 +842,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForDecomposedGraph) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
@@ -889,6 +913,7 @@ TEST_F(SymbolicShapeComputeST, TestGeTensorDesc_Copy_With_Attr) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto relu1 = cg->FindFirstNodeMatchType("Relu");
   ASSERT_NE(relu1, nullptr);
@@ -940,6 +965,7 @@ TEST_F(SymbolicShapeComputeST, test_shape_mul) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data_0");
   ASSERT_NE(data_node0, nullptr);
@@ -1016,6 +1042,7 @@ TEST_F(SymbolicShapeComputeST, test_shape_reshape) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto data_node0 = cg->FindNode("data0");
   ASSERT_NE(data_node0, nullptr);
   auto data_op_desc0 = data_node0->GetOpDesc();
@@ -1148,6 +1175,7 @@ TEST_F(SymbolicShapeComputeST, simple_symbolic_kernel_compute) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   // todo: 如果补充了gather、pack等的symbol kernel，继续完善该用例
 }
@@ -1170,6 +1198,7 @@ TEST_F(SymbolicShapeComputeST, test_fill_with_const) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -1204,6 +1233,7 @@ TEST_F(SymbolicShapeComputeST, test_fill_output_size_exceed) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -1239,6 +1269,7 @@ TEST_F(SymbolicShapeComputeST, test_fill_with_value_symbols) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -1269,6 +1300,7 @@ TEST_F(SymbolicShapeComputeST, test_fill_dim_not_const_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -1297,6 +1329,7 @@ TEST_F(SymbolicShapeComputeST, test_fill_node_const_input_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -1318,6 +1351,7 @@ TEST_F(SymbolicShapeComputeST, test_fill_node_const_input_over_limit) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -1357,6 +1391,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_with_const) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1403,6 +1438,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_check_output_size_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1438,6 +1474,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_with_value_symbols) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1471,6 +1508,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_without_symbols_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1494,6 +1532,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_create_expression_failed_double_not_sup
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1517,6 +1556,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_without_symbols_value_input2) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1541,6 +1581,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_2nd_input_dims_invalid) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1564,6 +1605,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_kMultiplesInputIndex_symbols_value_inva
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1587,6 +1629,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_multiples_symbols_over_limit) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1618,6 +1661,7 @@ TEST_F(SymbolicShapeComputeST, test_tile_GetMultiplesDims_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto op_desc = tile_node->GetOpDesc();
@@ -1674,6 +1718,7 @@ TEST_F(SymbolicShapeComputeST, test_pack_with_symbols_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto pack_node = cg->FindFirstNodeMatchType(PACK);
   ASSERT_NE(pack_node, nullptr);
   auto op_desc = pack_node->GetOpDesc();
@@ -1732,6 +1777,7 @@ TEST_F(SymbolicShapeComputeST, test_pack_with_const) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto pack_node = cg->FindFirstNodeMatchType(PACK);
   ASSERT_NE(pack_node, nullptr);
   auto op_desc = pack_node->GetOpDesc();
@@ -1768,6 +1814,7 @@ TEST_F(SymbolicShapeComputeST, test_pack_with_const_abormal_input) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto pack_node = cg->FindFirstNodeMatchType(PACK);
   ASSERT_NE(pack_node, nullptr);
   auto op_desc = pack_node->GetOpDesc();
@@ -1797,6 +1844,7 @@ TEST_F(SymbolicShapeComputeST, test_pack_without_symbolic_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto pack_node = cg->FindFirstNodeMatchType(PACK);
   ASSERT_NE(pack_node, nullptr);
   auto op_desc = pack_node->GetOpDesc();
@@ -1830,6 +1878,7 @@ TEST_F(SymbolicShapeComputeST, test_pack_get_const_value_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto pack_node = cg->FindFirstNodeMatchType(PACK);
   ASSERT_NE(pack_node, nullptr);
   auto op_desc = pack_node->GetOpDesc();
@@ -1880,6 +1929,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_symbols_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -1916,6 +1966,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_AttrStartInput_symbols_value_in
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -1945,6 +1996,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedsliced_with_symbols_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICED);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -1976,6 +2028,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedsliced_without_symbols_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICED);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2029,6 +2082,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_normal) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2070,6 +2124,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_need_normalize) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2111,6 +2166,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_ellipsis_mask) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2152,6 +2208,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_ellipsis_mask_with_begin_m
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2193,6 +2250,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_ellipsis_mask_with_new_axi
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2234,6 +2292,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_ellipsis_mask_with_new_axi
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2276,6 +2335,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_new_axis_mask_when_input_d
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2318,6 +2378,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_with_new_axis_mask_begin_mask_e
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -2365,6 +2426,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_with_symbols_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto tile_op_desc = tile_node->GetOpDesc();
@@ -2414,6 +2476,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_get_const_value_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
   unpack_op_desc->AppendIrAttrName("num");
@@ -2440,6 +2503,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_GetConstInputDims_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
   unpack_op_desc->AddRequiredAttr("num");
@@ -2474,6 +2538,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_with_const) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
   unpack_op_desc->AppendIrAttrName("num");
@@ -2522,6 +2587,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_with_symbols_value) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -2547,6 +2613,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_without_symbols_value) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -2572,6 +2639,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_with_symbols_value3) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -2596,6 +2664,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_with_axis_symbols_error) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_NE(ssi.Infer(cg), UNSUPPORTED);
@@ -2623,6 +2692,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_host_compute1) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto expanddims_node = cg->FindFirstNodeMatchType(EXPANDDIMS);
   ASSERT_NE(expanddims_node, nullptr);
   auto op_desc = expanddims_node->GetOpDesc();
@@ -2658,6 +2728,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_host_compute2) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto expanddims_node = cg->FindFirstNodeMatchType(EXPANDDIMS);
   ASSERT_NE(expanddims_node, nullptr);
   auto op_desc = expanddims_node->GetOpDesc();
@@ -2701,6 +2772,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_with_value_symbols) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto tile_node = cg->FindFirstNodeMatchType(TILE);
   ASSERT_NE(tile_node, nullptr);
   auto tile_op_desc = tile_node->GetOpDesc();
@@ -2762,6 +2834,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_with_const) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2792,6 +2865,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_without_symbolic_value) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2815,6 +2889,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_AxisDims_invalid) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2838,6 +2913,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_AxisInputIndex_invalid_symbolic_
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2861,6 +2937,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_get_const_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2884,6 +2961,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_ConstInputDims_failed) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2918,6 +2996,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_with_const_all_reduce) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto reduce_prod_node = cg->FindFirstNodeMatchType(REDUCEPROD);
   ASSERT_NE(reduce_prod_node, nullptr);
@@ -2958,6 +3037,7 @@ TEST_F(SymbolicShapeComputeST, test_pad_with_symbols_value) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -2993,6 +3073,7 @@ TEST_F(SymbolicShapeComputeST, test_pad_with_symbols_value_but_error_shape) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::PARAM_INVALID);
@@ -3010,6 +3091,7 @@ TEST_F(SymbolicShapeComputeST, test_host_compute_input_size_over_limit) {
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto fill_node = cg->FindFirstNodeMatchType(FILL);
   ASSERT_NE(fill_node, nullptr);
   auto op_desc = fill_node->GetOpDesc();
@@ -3031,6 +3113,7 @@ TEST_F(SymbolicShapeComputeST, test_host_compute_type_not_valid) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -3047,6 +3130,7 @@ TEST_F(SymbolicShapeComputeST, test_host_compute_type_uint32) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -3063,6 +3147,7 @@ TEST_F(SymbolicShapeComputeST, test_host_compute_type_int64_t) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -3079,6 +3164,7 @@ TEST_F(SymbolicShapeComputeST, test_host_compute_type_uint64_t) {
   const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   const SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -3097,6 +3183,7 @@ TEST_F(SymbolicShapeComputeST, test_unsqueeze_hostcompute) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto unsqueeze_node = cg->FindFirstNodeMatchType(UNSQUEEZE);
   ASSERT_NE(unsqueeze_node, nullptr);
   auto op_desc = unsqueeze_node->GetOpDesc();
@@ -3123,6 +3210,7 @@ TEST_F(SymbolicShapeComputeST, test_unsqueeze_hostcompute_without_symbolic_value
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto unsqueeze_node = cg->FindFirstNodeMatchType(UNSQUEEZE);
   ASSERT_NE(unsqueeze_node, nullptr);
   auto op_desc = unsqueeze_node->GetOpDesc();
@@ -3175,6 +3263,7 @@ TEST_F(SymbolicShapeComputeST, test_stridedslice_infershape) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
@@ -3247,6 +3336,7 @@ TEST_F(SymbolicShapeComputeST, InferShapeForGraphWithNodeNotSupportSymbolInfer) 
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   GeTensorDesc foo_input_desc(GeShape({-1, -1, 3, 6}), FORMAT_ND, DT_INT32);
   foo_input_desc.SetOriginShape(GeShape({-1, -1, 3, 6}));
@@ -3305,6 +3395,7 @@ TEST_F(SymbolicShapeComputeST, test_batchmatmulv2_infershape) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto bmmv2_node = cg->FindFirstNodeMatchType("BatchMatMulV2");
   ASSERT_NE(bmmv2_node, nullptr);
   auto op_desc = bmmv2_node->GetOpDesc();
@@ -3338,6 +3429,7 @@ void ConcatV2DHostComputeTestCommon(EsbGraph *graph_, const GeShape &data1_shape
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3409,6 +3501,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute4) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3443,6 +3536,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute5) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3477,6 +3571,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute6_without_value) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3509,6 +3604,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute7_concat_dim_not_valid)
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3543,6 +3639,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute8) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3582,6 +3679,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute9) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3613,6 +3711,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_GetConstInputDims_failed_n1) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3646,6 +3745,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_GetConstInputDims_failed_n2) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3678,6 +3778,7 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_get_symbolic_input_failed) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
   ASSERT_NE(concatv2d_node, nullptr);
   auto op_desc = concatv2d_node->GetOpDesc();
@@ -3711,6 +3812,7 @@ TEST_F(SymbolicShapeComputeST, test_squeeze_hostcompute) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto squeeze_node = cg->FindFirstNodeMatchType(SQUEEZE);
   ASSERT_NE(squeeze_node, nullptr);
   auto op_desc = squeeze_node->GetOpDesc();
@@ -3741,6 +3843,7 @@ TEST_F(SymbolicShapeComputeST, test_squeeze_all_hostcompute) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto squeeze_node = cg->FindFirstNodeMatchType(SQUEEZE);
   ASSERT_NE(squeeze_node, nullptr);
   auto op_desc = squeeze_node->GetOpDesc();
@@ -3772,6 +3875,7 @@ TEST_F(SymbolicShapeComputeST, test_squeeze_data_hostcompute) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   auto data_node0 = cg->FindNode("data_0");
   ASSERT_NE(data_node0, nullptr);
@@ -3841,6 +3945,7 @@ void SelectTestCommon(EsbGraph *graph_, const vector<int32_t> &cond_value, const
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
   ASSERT_NE(select_node, nullptr);
   auto op_desc = select_node->GetOpDesc();
@@ -4073,6 +4178,7 @@ TEST_F(SymbolicShapeComputeST, test_select_inputs_invalid) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
   ASSERT_NE(select_node, nullptr);
   SymbolicShapeInference ssi;
@@ -4102,6 +4208,7 @@ TEST_F(SymbolicShapeComputeST, test_select_shape_invalid) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
   ASSERT_NE(select_node, nullptr);
   SymbolicShapeInference ssi;
@@ -4130,6 +4237,7 @@ TEST_F(SymbolicShapeComputeST, test_select_broadcast_failed1) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
   ASSERT_NE(select_node, nullptr);
   auto op_desc = select_node->GetOpDesc();
@@ -4160,6 +4268,7 @@ TEST_F(SymbolicShapeComputeST, test_select_broadcast_failed2) {
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
   ASSERT_NE(select_node, nullptr);
   auto op_desc = select_node->GetOpDesc();
@@ -4201,6 +4310,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_const_hostcompute_batch_dim_0_success
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -4255,6 +4365,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_const_hostcompute_batch_dim_1_success
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -4309,6 +4420,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_const_hostcompute_batch_dim_2_success
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -4355,6 +4467,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_symbol_value_hostcompute_batch_dim_0_
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto data_node0 = cg->FindNode("data_0");
   ASSERT_NE(data_node0, nullptr);
   auto data_op_desc0 = data_node0->GetOpDesc();
@@ -4420,6 +4533,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_scalar_param_hostcompute_batch_dim_0_
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 
@@ -4460,6 +4574,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_scalar_indices_hostcompute_batch_dim_
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   auto data_node0 = cg->FindNode("data_0");
   ASSERT_NE(data_node0, nullptr);
   auto data_op_desc0 = data_node0->GetOpDesc();
@@ -4527,6 +4642,7 @@ TEST_F(SymbolicShapeComputeST, test_gather_const_hostcompute_batch_dim_2_equal_t
   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
 
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
@@ -4572,6 +4688,7 @@ TEST_F(SymbolicShapeComputeST, test_symbols_value_format_invalid) {
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   cg->FindFirstNodeMatchType(REDUCEPROD)->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_NE(cg, nullptr);
+  MarkUserInputAttr(cg);
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
