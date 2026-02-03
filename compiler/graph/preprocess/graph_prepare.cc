@@ -2366,6 +2366,7 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
         GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] %s", reason.c_str());
         return GE_GRAPH_INIT_FAILED;
       }
+      (void)AttrUtils::SetBool(op, "_user_input_data", true);
       if (IsDynamicDims(input_node)) {
         continue;
       }

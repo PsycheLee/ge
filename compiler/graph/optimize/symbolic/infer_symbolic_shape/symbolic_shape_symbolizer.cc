@@ -19,6 +19,9 @@
 #include "graph/utils/type_utils.h"
 #include "symbolic_infer_util.h"
 #include "symbolic_shape_symbolizer.h"
+
+#include <node_utils.h>
+
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/symbolizer/guard_dfx_context.h"
 
@@ -127,6 +130,17 @@ bool SupportSymbolizeValueSum(const GeTensor &ge_tensor) {
   }
   return true;
 }
+
+bool IsAippInput(const NodePtr &data_node) {
+  auto output_nodes = NodeUtils::GetOutDataNodes(*data_node, nullptr);
+  return output_nodes.size() == 1 && output_nodes[0]->GetType() == AIPP;
+}
+
+bool IsSupportSymbolize(const NodePtr &data_node) {
+  // data是aipp算子的输入不支持泛化
+  GE_WARN_ASSERT(!IsAippInput(data_node), "Data[%s] not support symbolize, output is aipp", data_node->GetNamePtr());
+  return true;
+}
 }
 
 std::string InputShapeSource::GetSourceStr() const {
@@ -195,6 +209,9 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
   GE_ASSERT_NOTNULL(shape_env_attr);
   ShapeEnvGuarder guarder(shape_env_attr);
   for (auto &data_node : data_nodes) {
+    if (!IsSupportSymbolize(data_node)) {
+      continue;
+    }
     auto op_desc = data_node->GetOpDescBarePtr();
     int32_t data_index = -1;
     GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "index", data_index), "get data node %s index failed",
