@@ -10,9 +10,14 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_ops/es_Abs.h"
+#include "eager_style_graph_builder/es_ops/es_Add.h"
+#include "eager_style_graph_builder/es_ops/es_Cast.h"
+#include "eager_style_graph_builder/es_ops/es_Exp.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
+
 #include "stub/gert_runtime_stub.h"
 
 #include "graph/utils/graph_utils_ex.h"
@@ -79,7 +84,7 @@ TEST_F(UtestMatchReplacer, InvalidBoundary_NotSelfContained) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   replace_esb_graph->SetGraphOutput(relu_r, 0);
@@ -125,7 +130,7 @@ TEST_F(UtestMatchReplacer, InvalidBoundary_HasMultiOwnerGraph) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   replace_esb_graph->SetGraphOutput(relu_r, 0);
@@ -170,7 +175,7 @@ TEST_F(UtestMatchReplacer, SingleNode_1Input_1Output_Replace) {
 
   // build replacement graph
   auto replace_graph = es::Graph("pattern");
-  auto esb_graph = replace_graph.GetEsbGraph();
+  auto esb_graph = replace_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto relu = EsRelu(data);
   esb_graph->SetGraphOutput(relu, 0);
@@ -245,7 +250,7 @@ TEST_F(UtestMatchReplacer, TwoNode_2Input_1Output_WithConst_Replace) {
   std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
   std::vector<int64_t> x_reshape_shape({3});
   auto replace_graph_builder = es::Graph("replace");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto add_const = EsCreateConstInt64(replace_esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
   auto add_tensor = EsAdd(EsCreateGraphInput(replace_esb_graph, 0), add_const);
   replace_esb_graph->SetGraphOutput(EsRelu(add_tensor), 0);
@@ -333,7 +338,7 @@ TEST_F(UtestMatchReplacer, InputMultiConsumer_1Input_2Output_Replace) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   auto abs_r = EsAbs(data_replace);
@@ -378,7 +383,7 @@ TEST_F(UtestMatchReplacer, InputMultiConsumer_1Input_2Output_Replace) {
 TEST_F(UtestMatchReplacer, ProducerHasConsumerOutOfBoundary) {
   // build target graph
   auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto target_esb_graph = target_graph_builder.GetCGraphBuilder();
   auto data = EsCreateGraphInput(target_esb_graph, 0);
   auto abs = EsAbs(data);
   auto exp = EsExp(abs,0,0,0);
@@ -403,7 +408,7 @@ TEST_F(UtestMatchReplacer, ProducerHasConsumerOutOfBoundary) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   auto abs_r = EsAbs(data_replace);
@@ -448,7 +453,7 @@ TEST_F(UtestMatchReplacer, ProducerHasConsumerOutOfBoundary) {
 TEST_F(UtestMatchReplacer, ReplaceDataConnectToNetoutput) {
   // build target graph
   auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto target_esb_graph = target_graph_builder.GetCGraphBuilder();
   auto data = EsCreateGraphInput(target_esb_graph, 0);
   auto abs = EsAbs(data);
   auto exp = EsExp(abs,0,0,0);
@@ -473,7 +478,7 @@ TEST_F(UtestMatchReplacer, ReplaceDataConnectToNetoutput) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto abs_r = EsAbs(data_replace);
   replace_esb_graph->SetGraphOutput(data_replace, 0);
@@ -530,7 +535,7 @@ TEST_F(UtestMatchReplacer, delete_nodes_in_boundary) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   replace_esb_graph->SetGraphOutput(data_replace, 0);
   replace_esb_graph->SetGraphOutput(data_replace, 1);
@@ -584,7 +589,7 @@ TEST_F(UtestMatchReplacer, InvalidReplacement_has_cycle) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   auto abs_r = EsAbs(data_replace);
@@ -632,7 +637,7 @@ TEST_F(UtestMatchReplacer, InvalidReplacement_InputSizeNotMatch) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto data_replace1 = EsCreateGraphInput(replace_esb_graph, 1);
   auto relu_r = EsRelu(data_replace);
@@ -679,7 +684,7 @@ TEST_F(UtestMatchReplacer, InvalidReplacement_OutputSizeNotMatch) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   replace_esb_graph->SetGraphOutput(relu_r, 0);

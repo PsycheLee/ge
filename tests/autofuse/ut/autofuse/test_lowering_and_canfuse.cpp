@@ -32,9 +32,9 @@
 #include "common/util/mem_utils.h"
 #include "expression/testcase/source_stub.h"
 #include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "compliant_op_desc_builder.h"
-#include "esb_graph.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "base/att_const_values.h"
 
 using namespace std;
