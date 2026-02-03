@@ -250,6 +250,8 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
   // 给ascbackend node创建子图
   compute_graph = ComGraphMakeShared<ComputeGraph>(node->GetName());
   GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(node->GetOwnerComputeGraph());
+  compute_graph->SetGraphID(node->GetOwnerComputeGraph()->GetGraphID());
 
   if ((node->GetType() == kAscBackendType) || (node->GetType() == kAscBackendNoKernelType)) {
     auto new_node = ConvertAscBackendNodeToAscGraphNode(compute_graph, node);
@@ -471,6 +473,8 @@ Status AutofuseUtils::CopyGraphAndRenameNode(const ComputeGraphPtr &graph, Compu
       std::string copy_fused_graph_name = "HashCopyFusedAscGraph";
       ComputeGraphPtr copy_fused_graph = ComGraphMakeShared<ComputeGraph>(copy_fused_graph_name.c_str());
       GE_ASSERT_NOTNULL(copy_fused_graph);
+      GE_ASSERT_NOTNULL(node->GetOwnerComputeGraph());
+      copy_fused_graph->SetGraphID(node->GetOwnerComputeGraph()->GetGraphID());
       GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(fused_compute_graph, copy_fused_graph, new_counter_ptr));
       auto fuse_attrs = BackendUtils::GetNodeAutoFuseAttr(node);
       GE_ASSERT_NOTNULL(fuse_attrs);

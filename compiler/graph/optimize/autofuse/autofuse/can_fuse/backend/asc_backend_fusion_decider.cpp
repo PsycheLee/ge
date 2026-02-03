@@ -516,6 +516,8 @@ ComputeGraphPtr AscBackendFusionDecider::CreateAscBackendNodeSubGraph(
   const auto &sub_graph =
       ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
   GE_ASSERT_NOTNULL(sub_graph);
+  GE_ASSERT_NOTNULL(node->GetOwnerComputeGraph());
+  sub_graph->SetGraphID(node->GetOwnerComputeGraph()->GetGraphID());
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveNodeToGraph(node, *sub_graph));
   GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums, pre_nodes));
   GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphOutput(sub_graph, node, out_nums, node_output_index));

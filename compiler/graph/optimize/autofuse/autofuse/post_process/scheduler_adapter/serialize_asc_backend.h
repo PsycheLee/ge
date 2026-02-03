@@ -30,6 +30,7 @@ inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
       // 存在需要序列化节点时再拷贝子图
       copy_graph = ComGraphMakeShared<ComputeGraph>("HashCopyGraph");
       GE_ASSERT_NOTNULL(copy_graph);
+      copy_graph->SetGraphID(graph->GetGraphID());
       // hash表示需要先拷贝图替换掉名字
       GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(graph, copy_graph, nullptr));
     }

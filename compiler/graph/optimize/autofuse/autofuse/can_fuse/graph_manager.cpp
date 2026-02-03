@@ -29,6 +29,8 @@ Status FusionGraphManager::CacheGraph(const std::string &graph_name, const Compu
   GELOGD("cache graph: %s.", graph_name.c_str());
   ComputeGraphPtr cache_graph = ComGraphMakeShared<ComputeGraph>(graph_name.c_str());
   GE_ASSERT_NOTNULL(cache_graph);
+  GE_ASSERT_NOTNULL(graph);
+  cache_graph->SetGraphID(graph->GetGraphID());
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyComputeGraph(graph, cache_graph));
   cache_graph->CopyAttrsFrom(*graph);
   name_to_graph_[graph_name] = cache_graph;
