@@ -10,9 +10,10 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -49,7 +50,7 @@ TEST_F(UtestDecomposePass, SingleNode_1Input_1Output) {
    protected:
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
       auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
+      auto esb_graph = replace_graph.GetCGraphBuilder();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto relu = EsRelu(data);
       esb_graph->SetGraphOutput(relu, 0);
@@ -114,7 +115,7 @@ TEST_F(UtestDecomposePass, NotMeetRequirement_NOT_CHANGE) {
     }
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
       auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
+      auto esb_graph = replace_graph.GetCGraphBuilder();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto relu = EsRelu(data);
       esb_graph->SetGraphOutput(relu, 0);
@@ -144,7 +145,7 @@ TEST_F(UtestDecomposePass, ReplacementInvalid_Failed) {
     }
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override { // WRONG REPLACEMENT
       auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
+      auto esb_graph = replace_graph.GetCGraphBuilder();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto data1 = EsCreateGraphInput(esb_graph, 1);
       auto relu = EsRelu(data);
