@@ -10,7 +10,7 @@
 #include "kernel_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
 #include "common/checker.h"
-#include "common/helper/om2/om2_utils.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "graph/utils/attr_utils.h"
@@ -39,7 +39,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   const auto op_index = context.op_index;
   const auto &kernel_name = context.task_def.kernel().kernel_name();
   GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
-  code_stream << "  // " << Om2Utils::GetOpName(context.op_desc) << "\n";
+  code_stream << "  // " << Om2CodegenUtils::GetOpName(context.op_desc) << "\n";
 
   // gen inputs code
   std::vector<std::string> input_var_names;
@@ -172,7 +172,7 @@ aclError KernelTaskDistribute(std::array<GeTensorHandle, N_IN + N_OUT>&& io_tens
 int64_t KernelTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
   const auto task_type = static_cast<ModelTaskType>(task_def.type());
   domi::KernelContext context;
-  if (!Om2Utils::IsAllKernel(task_type)) {
+  if (!Om2CodegenUtils::IsAllKernel(task_type)) {
     const domi::KernelDef &kernel_def = task_def.kernel();
     context = kernel_def.context();
   } else {
@@ -195,9 +195,9 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
   bool op_exec_never_timeout = false;
   if (AttrUtils::GetBool(op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
     cfg.time_out = op_exec_never_timeout;
-    GELOGI("op %s type %s set nevet timeout", op_desc->GetName().c_str(), op_desc->GetTypePtr());
+    GELOGI("op %s type %s set never timeout", op_desc->GetName().c_str(), op_desc->GetTypePtr());
   }
-  if (Om2Utils::IsAllKernel(task_type)) {
+  if (Om2CodegenUtils::IsAllKernel(task_type)) {
     const auto &kernel_def = task_def.kernel_with_handle();
     cfg.block_dim_offset = kernel_def.block_dim_offset();
     cfg.is_block_taks_prefetch = kernel_def.is_block_task_prefetch();
@@ -210,7 +210,7 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
     cfg.is_block_taks_prefetch = kernel_def.is_block_task_prefetch();
     launch_param.block_dim = kernel_def.block_dim() == 0U ? 1U : kernel_def.block_dim();
     auto kernel_type = static_cast<ccKernelType>(kernel_def.context().kernel_type());
-    if (Om2Utils::IsAICoreKernel(kernel_type)) {  // 其他场景下，可能会从RunInfo中获取，待后续补齐
+    if (Om2CodegenUtils::IsAICoreKernel(kernel_type)) {  // 其他场景下，可能会从RunInfo中获取，待后续补齐
       cfg.schedule_mode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
     }
   }
