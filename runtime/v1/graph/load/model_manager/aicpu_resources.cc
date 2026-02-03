@@ -16,8 +16,6 @@
 #include "graph/utils/node_utils.h"
 #include "runtime/rt.h"
 #include "aicpu_resources.h"
-#include "common/kernel_handles_manager/kernel_handle_utils.h"
-#include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
 
 namespace ge {
 namespace {
@@ -154,24 +152,12 @@ Status AiCpuResources::ExecuteKernel(const char_t *const so_name,
   rtStream_t stream = nullptr;
   GE_CHK_RT_RET(rtStreamCreate(&stream, kDefaultPriority));
   GE_MAKE_GUARD_RTSTREAM(stream);
-  KernelRegisterInfo register_info;
-  const std::string so_name_str = so_name == nullptr ? "" : std::string(so_name);
-  GE_ASSERT_SUCCESS(KernelRegisterInfoBuilder::ConstructAicpuRegisterInfo(kernel_name,
-      so_name_str, kernel_name, "AICPUKernel", register_info));
-  const auto bin_name = aicpu_handle_manager_.GenerateKey(register_info);
-  auto bin_handle = aicpu_handle_manager_.GetOrRegisterKernel(register_info, bin_name);
-  GE_ASSERT_NOTNULL(bin_handle);
-  auto func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, kernel_name);
-  GE_ASSERT_NOTNULL(func_handle);
-
-  LaunchKernelParam launch_kernel_param;
-  launch_kernel_param.args = const_cast<void *>(static_cast<const void *>(task_args.data()));
-  launch_kernel_param.args_size = static_cast<uint32_t>(task_args.size());
-  launch_kernel_param.block_dim = 1U;
-  launch_kernel_param.stream = stream;
-  launch_kernel_param.is_host_args = true;
-  GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_kernel_param));
-
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<const void *>(task_args.data()));
+  args_info.argsSize = static_cast<uint32_t>(task_args.size());
+  args_info.isNoNeedH2DCopy = 0U;
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name,
+      kernel_name.c_str(), kKernelBlockDim, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
   GELOGD("Launch kernel successfully, kernel name = %s", kernel_name.c_str());
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGD("Sync stream successfully, kernel name = %s", kernel_name.c_str());
@@ -367,7 +353,7 @@ Status AiCpuResources::BuildModelConfigTask(const AiCpuModelConfig &config, std:
   return SUCCESS;
 }
 
-Status AiCpuResources::SetModelConfig(const AiCpuModelConfig &config) {
+Status AiCpuResources::SetModelConfig(const AiCpuModelConfig &config) const {
   GELOGD("Start to model config");
   std::vector<uint8_t> task_args;
   GE_CHK_STATUS_RET(BuildModelConfigTask(config, task_args), "Failed to init task args");
