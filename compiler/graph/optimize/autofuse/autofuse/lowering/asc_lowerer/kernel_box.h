@@ -230,7 +230,7 @@ class KernelBox {
     bool is_slice_only = true;
     std::set<std::string> slice_ascir_ops = {"ops.Load", "ops.Store", "ops.StoreStridedSlice"};
     LoopOp::StrictTopoExecute(meta_->var.Op().get(), [&is_slice_only, &slice_ascir_ops](const LoopOp *op) -> graphStatus {
-      if (slice_ascir_ops.count(op->Type())) {
+      if (!slice_ascir_ops.count(op->Type())) {
         is_slice_only = false;
       }
       return GRAPH_SUCCESS;
