@@ -18,7 +18,6 @@
 #include "proto/op_mapping.pb.h"
 #include "runtime/stream.h"
 #include "runtime/mem.h"
-#include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
 
 namespace ge {
 struct RealAddressAndSize {
@@ -80,6 +79,7 @@ class DumpOp {
   Status BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload_dump_len);
   toolkit::aicpu::dump::AddressType GetAddrType(const toolkit::aicpu::dump::Task &task, const GeTensorDesc &desc) const;
   Status ExecuteDump(toolkit::aicpu::dump::Task &task, bool need_device_args);
+
   DumpProperties dump_properties_;
   OpDescPtr op_desc_;
   std::vector<uintptr_t> input_addrs_;
@@ -101,7 +101,6 @@ class DumpOp {
   std::string dynamic_om_name_;
   std::uint32_t dynamic_model_id_;
   void *launch_kernel_args_dev_mem_ = nullptr;
-  AicpuKernelHandlesManager aicpu_kernel_handles_manager_;
 };
 }  // namespace ge
 

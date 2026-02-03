@@ -2515,24 +2515,13 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
   GE_MAKE_GUARD(stream_guard, [&stream]() {
     GE_CHK_RT(rtStreamDestroy(stream));
   });
+  rtArgsEx_t args_info = {};
+  args_info.args = const_cast<void *>(static_cast<void *>(args.get()));
+  args_info.argsSize = args_size;
+  args_info.isNoNeedH2DCopy = 0U;
+  GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
+      kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
-  KernelRegisterInfo register_info;
-  GE_ASSERT_SUCCESS(KernelRegisterInfoBuilder::ConstructAicpuRegisterInfo("AicpuCheckTask",
-      "", kernel_name, "AICPUKernel", register_info));
-  AicpuKernelHandlesManager aicpu_kernel_handles_manager;
-  const auto bin_name = aicpu_kernel_handles_manager.GenerateKey(register_info);
-  auto bin_handle = aicpu_kernel_handles_manager.GetOrRegisterKernel(register_info, bin_name);
-  GE_ASSERT_NOTNULL(bin_handle);
-  auto func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, "AicpuCheckTask");
-  GE_ASSERT_NOTNULL(func_handle);
-
-  LaunchKernelParam launch_kernel_param;
-  launch_kernel_param.args = const_cast<void *>(static_cast<void *>(args.get()));
-  launch_kernel_param.args_size = args_size;
-  launch_kernel_param.block_dim = 1U;
-  launch_kernel_param.stream = stream;
-  launch_kernel_param.is_host_args = true;
-  GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_kernel_param));
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
 
   // Check the response

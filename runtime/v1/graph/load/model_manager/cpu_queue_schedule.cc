@@ -12,8 +12,6 @@
 #include "securec.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "framework/common/debug/log.h"
-#include "common/kernel_handles_manager/kernel_handle_utils.h"
-#include "graph/load/model_manager/kernel/kernel_register_info_builder.h"
 
 namespace {
 constexpr uint32_t kCoreDim = 1U;  // for rtCpuKernelLaunch
@@ -37,10 +35,8 @@ const std::string KCpuTaskCheckInputTensorDesc = "checkInputTensorDesc";
 }  // namespace
 
 namespace ge {
-CpuTaskInfo::CpuTaskInfo(rtStream_t const stream,
-    const KernelHandlesManagerPtr &aicpu_handle_manager) : TaskInfo() {
+CpuTaskInfo::CpuTaskInfo(rtStream_t const stream) : TaskInfo() {
   stream_ = stream;
-  aicpu_handle_manager_ = aicpu_handle_manager;
 }
 
 CpuTaskInfo::~CpuTaskInfo() {
@@ -850,22 +846,12 @@ CpuTaskProcessInputsShapeCheck::~CpuTaskProcessInputsShapeCheck() {
 }
 
 Status CpuTaskInfo::LaunchCpuKernel(const std::string &kernel_name) const {
-  KernelRegisterInfo register_info;
-  GE_ASSERT_SUCCESS(KernelRegisterInfoBuilder::ConstructAicpuRegisterInfo(kernel_name,
-      "", kernel_name, "AICPUKernel", register_info));
-  GE_ASSERT_NOTNULL(aicpu_handle_manager_);
-  const auto bin_name = aicpu_handle_manager_->GenerateKey(register_info);
-  auto bin_handle = aicpu_handle_manager_->GetOrRegisterKernel(register_info, bin_name);
-  GE_ASSERT_NOTNULL(bin_handle);
-  auto func_handle = KernelHandleUtils::GetFuncHandle(bin_handle, kernel_name);
-  GE_ASSERT_NOTNULL(func_handle);
-
-  LaunchKernelParam launch_kernel_param;
-  launch_kernel_param.args = args_;
-  launch_kernel_param.args_size = args_size_;
-  launch_kernel_param.block_dim = 1U;
-  launch_kernel_param.stream = stream_;
-  GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_kernel_param));
+  rtArgsEx_t args_info = {};
+  args_info.args = args_;
+  args_info.argsSize = args_size_;
+  args_info.isNoNeedH2DCopy = 1U;
+  GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(nullptr,
+      kernel_name.data(), kCoreDim, &args_info, nullptr, stream_, RT_KERNEL_DEFAULT));
   return SUCCESS;
 }
 }  // namespace ge
