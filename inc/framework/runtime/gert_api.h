@@ -76,9 +76,6 @@ std::unique_ptr<ModelV2Executor> LoadExecutorFromModelData(const ge::ModelData &
                                                            ge::graphStatus &error_code);
 
 VISIBILITY_EXPORT
-std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path, ge::graphStatus &error_code);
-
-VISIBILITY_EXPORT
 std::unique_ptr<StreamExecutor> LoadStreamExecutorFromModelData(const ge::ModelData &model_data, const void *weight_ptr,
                                                                 const size_t weight_size, ge::graphStatus &error_code);
 
