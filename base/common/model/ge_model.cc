@@ -38,7 +38,7 @@ std::shared_ptr<domi::ModelTaskDef> GeModel::GetModelTaskDefPtr() const { return
 
 TBEKernelStore &GeModel::GetTBEKernelStore() { return this->tbe_kernal_store_; }
 
-const CustAICPUKernelStore &GeModel::GetCustAICPUKernelStore() const { return this->cust_aicpu_kernal_store_; }
+CustAICPUKernelStore &GeModel::GetCustAICPUKernelStore() const { return this->cust_aicpu_kernal_store_; }
 
 // use GetWeightData and GetWeightSize instead
 Buffer GeModel::GetWeight() const { return this->weights_buffer_; }
@@ -89,7 +89,10 @@ bool GeModel::LoadTBEKernelStore(const uint8_t *const data, const size_t len) {
 }
 
 bool GeModel::LoadAICPUKernelStore(const uint8_t *const data, const size_t len) {
-  return cust_aicpu_kernal_store_.Load(data, len);
+  if (!cust_aicpu_kernal_store_.Load(data, len)) {
+    return false;
+  }
+  return true;
 }
 
 void GeModel::SetWeight(const Buffer &weights_buffer) { this->weights_buffer_ = weights_buffer; }
