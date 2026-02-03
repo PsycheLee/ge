@@ -184,7 +184,7 @@ Status HcomOmeUtil::GetHcomP2pCount(const ge::GeTensorDesc &tensor_desc,
 Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDataType data_type,
                                  const bool is_allgather, int64_t &count) {
   const auto GetAlignedSize = [](const int64_t input_size)->int64_t {
-    constexpr int32_t align_size = 512;
+    constexpr int32_t align_size = 1024;
     return (input_size + align_size - 1) / align_size * align_size;
   };
   GE_CHECK_NOTNULL(op_desc);
@@ -196,7 +196,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
     return PARAM_INVALID;
   }
   int64_t total_size = 0;
-  constexpr int32_t align_size = 512;
+  constexpr int32_t align_size = 1024;
   int32_t size = 0;
   bool is_continuous_input = false;
   (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_INPUT, is_continuous_input);
