@@ -57,6 +57,7 @@ class JitInferUtilsUT : public testing::Test {
 TEST_F(JitInferUtilsUT, InferGraphAndGetInferredNodes) {
   const auto graph = cg::BuildAbsAddReluReluGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -76,6 +77,7 @@ TEST_F(JitInferUtilsUT, InferGraphAndGetInferredNodes) {
 TEST_F(JitInferUtilsUT, InferGraphSkipWhenSingleOpScene) {
   const auto graph = cg::BuildAbsAddReluReluGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   (void)AttrUtils::SetBool(graph, ATTR_SINGLE_OP_SCENE, true);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
@@ -139,6 +141,7 @@ ComputeGraphPtr BuildAddAbsReLuReshapeGraph(const vector<int64_t> &shape) {
 TEST_F(JitInferUtilsUT, graphContainsUnInferableReshapeShouldBeSliceReshape) {
   const auto graph = BuildAddAbsReLuReshapeGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -193,6 +196,7 @@ ComputeGraphPtr BuildAddAbsReLuReduceSumAbsGraph(const vector<int64_t> &shape) {
 TEST_F(JitInferUtilsUT, graphContainsUnInferableReduceSumShouldBeSliceReducesum) {
   const auto graph = BuildAddAbsReLuReduceSumAbsGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -245,6 +249,7 @@ TEST_F(JitInferUtilsUT, graphContainsConstReshapeShouldContinueInfer) {
   ASSERT_NE(ge_graph, nullptr);
   const auto computerGraph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   ASSERT_NE(computerGraph, nullptr);
+  JitInferUtils::MarkUserInputAttr(computerGraph);
 
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
@@ -312,6 +317,7 @@ ComputeGraphPtr BuildAddAbsReLuConstReduceSumAbsGraph(const vector<int64_t> &sha
 TEST_F(JitInferUtilsUT, graphContainsInferableConstReduceSumShouldBeContinueInfer) {
   const auto graph = BuildAddAbsReLuConstReduceSumAbsGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -353,6 +359,7 @@ TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV1) {
         .Install(FakeOp("Relu").Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(SingleIOForwardInfer));
   const auto graph = cg::BuildAddReluTransposeGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -394,6 +401,7 @@ TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV1) {
 TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV2) {
   const auto graph = cg::BuildAddReluTransposeGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -472,6 +480,7 @@ ComputeGraphPtr BuildAddReshapeReLuConstReduceSumAbsGraph(const vector<int64_t> 
 TEST_F(JitInferUtilsUT, graphContainsConstNodeWithControlEdge) {
     const auto graph = BuildAddReshapeReLuConstReduceSumAbsGraph({-1, -1, -1});
     ASSERT_NE(graph, nullptr);
+    ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
     std::vector<GeTensor> inputs;
     GeTensorDesc td;
     td.SetShape((GeShape({4, 5, 6})));
@@ -550,6 +559,7 @@ ComputeGraphPtr BuildAddReshapeReLuConstReshapeConstReduceSumAbsGraph(const vect
 TEST_F(JitInferUtilsUT, graphContainsConstNodeWithControlEdge2) {
   const auto graph = BuildAddReshapeReLuConstReshapeConstReduceSumAbsGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));

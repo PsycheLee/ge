@@ -58,8 +58,8 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
 
   std::vector<GeTensor> input_tensors(1);
   GeTensorDesc td;
-  td.SetShape((GeShape({-1, -1, -1, -1})));
-  td.SetOriginShape((GeShape({-1, -1, -1, -1})));
+  td.SetShape((GeShape({1, 2, 3, 4})));
+  td.SetOriginShape((GeShape({1, 2, 3, 4})));
   td.SetFormat(FORMAT_ND);
   td.SetOriginFormat(FORMAT_ND);
   td.SetPlacement(Placement::kPlacementDevice);

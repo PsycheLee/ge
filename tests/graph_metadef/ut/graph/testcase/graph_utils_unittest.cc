@@ -2375,9 +2375,13 @@ TEST_F(UtestGraphUtils, CopyGraphDstrGraphIsNull) {
 TEST_F(UtestGraphUtils, GetUserInputDatas) {
   auto builder = ut::GraphBuilder("test_graph0");
   const auto &usr_data_node0 = builder.AddNode("node0", DATA, 1, 1);
+  AttrUtils::SetBool(usr_data_node0->GetOpDesc(), "_user_input_data", true);
   const auto &usr_data_node1 = builder.AddNode("node1", DATA, 1, 1);
+  AttrUtils::SetBool(usr_data_node1->GetOpDesc(), "_user_input_data", true);
   const auto &usr_data_node2 = builder.AddNode("node2", REFDATA, 1, 1);
+  AttrUtils::SetBool(usr_data_node2->GetOpDesc(), "_user_input_data", true);
   const auto &usr_data_node3 = builder.AddNode("node3", AIPPDATA, 1, 1);
+  AttrUtils::SetBool(usr_data_node3->GetOpDesc(), "_user_input_data", true);
   const auto &multi_batch_data = builder.AddNode("ascend_mbatch_shape_data", DATA, 1, 1);
   ge::AttrUtils::SetBool(multi_batch_data->GetOpDesc(), "_is_multi_batch_shape_data", true);
   const auto &const_node = builder.AddNode("const_node0", CONSTANT, 0, 0);
