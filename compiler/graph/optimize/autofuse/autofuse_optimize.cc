@@ -178,6 +178,7 @@ Status AutofuseOptimize::PreProcess(const ge::ComputeGraphPtr &compute_graph) co
 Status AutofuseOptimize::PostProcess(const ge::ComputeGraphPtr &compute_graph) const {
   GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
   // 做完自动融合之后，需要删除剩余的在InsertCastForDataTypeUnconsistantNode接口插入的Cast算子
+  GE_DUMP(compute_graph, "");
   GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(compute_graph));
   return GRAPH_SUCCESS;
 }
