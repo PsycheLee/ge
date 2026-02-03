@@ -10,9 +10,11 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
 #include "jit_execution/exe_points/execution_order.h"

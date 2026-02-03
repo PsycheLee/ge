@@ -8,9 +8,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
+#include "eager_style_graph_builder/es_ops/es_Add.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
+#include "eager_style_graph_builder/es_ops/es_Reshape.h"
+#include "eager_style_graph_builder/es_ops/es_Unique.h"
 #include "framework/common/types.h"
 #include "jit_share_graph.h"
 
@@ -64,10 +68,10 @@ UniqueGraphPtr JitShareGraph::AllNormalNodes(const std::vector<int64_t> &input_d
   auto relu = es::Relu(data);
   auto relu1 = es::Relu(relu);
   es_graph.SetOutput(relu1, 0);
-  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -89,10 +93,10 @@ UniqueGraphPtr JitShareGraph::AllNormalNodesStaticShape() {
   auto relu = es::Relu(data);
   auto relu1 = es::Relu(relu);
   es_graph.SetOutput(relu1, 0);
-  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -147,7 +151,7 @@ UniqueGraphPtr JitShareGraph::OneReshapeNodeWithHostInput(const std::vector<int6
   auto reshape = es::Reshape(add, data2, 4, 4);
   auto relu1 = es::Relu(reshape);
   es_graph.SetOutput(relu1, 0);
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -181,10 +185,10 @@ UniqueGraphPtr JitShareGraph::OneReshapeNode(const std::vector<int64_t> &input1_
   auto reshape = es::Reshape(relu, data1, 4, 4);
   auto relu1 = es::Relu(reshape);
   es_graph.SetOutput(relu1, 0);
-  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -211,10 +215,10 @@ UniqueGraphPtr JitShareGraph::OneReshapeNodeTwoRelu() {
   auto relu1 = es::Relu(data2);
   es_graph.SetOutput(reshape, 0);
   es_graph.SetOutput(relu1, 1);
-  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -243,10 +247,10 @@ UniqueGraphPtr JitShareGraph::TwoReshapeNodeTwoRelu() {
   auto reshape1 = es::Reshape(reshape, data1, 4, 4);
   auto relu1 = es::Relu(reshape1);
   es_graph.SetOutput(relu1, 0);
-  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -290,10 +294,10 @@ UniqueGraphPtr JitShareGraph::OneAddNode() {
   data1.SetShape({-1, -1, -1, -1});
   auto add = es::Add(data0, data1);
   es_graph.SetOutput(add, 0);
-  AddCompileResult(add.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(add.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(add.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(add.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
@@ -322,14 +326,14 @@ UniqueGraphPtr JitShareGraph::OneConstTwoReshapeNodeTwoRelu() {
   auto reshape = es::Reshape(relu, data1, 4, 4);
   std::vector<int64_t> const_data0 = {2, 3, 3, 2};
   std::vector<int64_t> const_dim = {4};
-  auto const_node = EsCreateConstInt64(es_graph.GetEsbGraph(), const_data0.data(), const_dim.data(), const_dim.size());
+  auto const_node = EsCreateConstInt64(es_graph.GetCGraphBuilder(), const_data0.data(), const_dim.data(), const_dim.size());
   auto reshape1 = es::Reshape(reshape, const_node, 4, 4);
   auto relu1 = es::Relu(reshape1);
   es_graph.SetOutput(relu1, 0);
-  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
-  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+  AddCompileResult(relu1.GetCTensorHolder()->GetProducer(), true,
                    "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();

@@ -12,9 +12,17 @@
 #include "common/share_graph.h"
 #include "common/topo_checker.h"
 
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_ops/es_Abs.h"
+#include "eager_style_graph_builder/es_ops/es_Add.h"
+#include "eager_style_graph_builder/es_ops/es_Cast.h"
+#include "eager_style_graph_builder/es_ops/es_Exp.h"
+#include "eager_style_graph_builder/es_ops/es_Identity.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
+#include "eager_style_graph_builder/es_ops/es_Reshape.h"
+#include "eager_style_graph_builder/es_ops/es_TransData.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -31,7 +39,6 @@ class UtestFusionComponent : public testing::Test {
   static void SetUpTestSuite() {}
   static void TearDownTestSuite() {}
 };
-
 
 /**
  * pattern graph:    target graph:          replace graph:
@@ -55,9 +62,9 @@ class UtestFusionComponent : public testing::Test {
 TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
   // build target graph
   auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto target_esb_graph = target_graph_builder.GetCGraphBuilder();
   auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  EsCTensorHolder *last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
     auto abs1 = EsAbs(target_data);
     auto exp = EsExp(abs1, 0 , 0, 0);
@@ -71,7 +78,7 @@ TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
 
   // build pattern
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto abs1 = EsAbs(data);
   auto exp = EsExp(abs1, 0 , 0, 0);
@@ -83,7 +90,7 @@ TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   auto abs_r = EsAbs(data_replace);
@@ -138,9 +145,9 @@ TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
 TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
   // build target graph
   auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto target_esb_graph = target_graph_builder.GetCGraphBuilder();
   auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  EsCTensorHolder *last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
     auto abs1 = EsAbs(target_data);
     auto exp = EsExp(abs1, 0 , 0, 0);
@@ -154,7 +161,7 @@ TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
 
   // build pattern
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto exp = EsExp(data, 0 , 0, 0);
   auto relu = EsRelu(data);
@@ -165,7 +172,7 @@ TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto relu_r = EsRelu(data_replace);
   auto cast_r = EsCast(data_replace, DT_INT64);
@@ -220,9 +227,9 @@ TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
 TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer_MultiOutputs_N2M) {
   // build target graph
   auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto target_esb_graph = target_graph_builder.GetCGraphBuilder();
   auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  EsCTensorHolder *last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
     auto abs1 = EsAbs(target_data);
     auto exp = EsExp(abs1, 0 , 0, 0);
@@ -236,7 +243,7 @@ TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer
 
   // build pattern
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto data1 = EsCreateGraphInput(esb_graph, 1);
   auto exp = EsExp(data, 0 , 0, 0);
@@ -248,7 +255,7 @@ TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer
 
   // build replacement graph
   auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
   auto data_replace1 = EsCreateGraphInput(replace_esb_graph, 1);
   auto relu_r = EsRelu(data_replace);
@@ -282,7 +289,6 @@ TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer
   EXPECT_EQ(add_count, 10);
 }
 
-
 /**
  *      data    const           data   const
  *        |    /                  |     /
@@ -298,7 +304,7 @@ TEST_F(UtestFusionComponent, TwoNode_2Input_1Output_WithConst_Replace) {
 
   // build pattern
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
   std::vector<int64_t> x_reshape_shape({3});
@@ -313,7 +319,7 @@ TEST_F(UtestFusionComponent, TwoNode_2Input_1Output_WithConst_Replace) {
   std::vector<int64_t> add_reshape_const_data({2, 1, 256});
   std::vector<int64_t> add_reshape_shape({3});
   auto replace_graph_builder = es::Graph("replace");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto replace_esb_graph = replace_graph_builder.GetCGraphBuilder();
   auto add_const = EsCreateConstInt64(replace_esb_graph, add_reshape_const_data.data(), add_reshape_shape.data(), add_reshape_shape.size());
   auto add_tensor = EsAdd(EsCreateGraphInput(replace_esb_graph, 0), add_const);
   replace_esb_graph->SetGraphOutput(EsRelu(add_tensor), 0);
