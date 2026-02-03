@@ -10,8 +10,8 @@
 #include <gtest/gtest.h>
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 #include "autofuser.h"

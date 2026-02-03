@@ -11,8 +11,8 @@
 #include <gtest/gtest.h>
 #include <dlfcn.h>
 #include "graph/utils/graph_utils_ex.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
 #include "framework/common/types.h"
@@ -55,7 +55,6 @@ class RuntimeMock : public RuntimeStub {
     return RT_ERROR_NONE;
   }
 };
-
 
 class SymbolizeValueST : public testing::Test {
  public:

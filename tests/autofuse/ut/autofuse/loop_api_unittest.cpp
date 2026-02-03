@@ -16,9 +16,9 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 
-#include "compliant_op_desc_builder.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 #include <gtest/gtest.h>
 using namespace std;
 using namespace testing;
