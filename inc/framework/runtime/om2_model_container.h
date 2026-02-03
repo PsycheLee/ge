@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
 #define AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
 #include "common/ge_visibility.h"
-#include "executor/ge_executor.h"
+#include "common/ge_common/ge_types.h"
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
 #include "runtime/rts/rts_stream.h"
