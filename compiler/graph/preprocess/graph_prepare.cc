@@ -2381,6 +2381,7 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
           return GE_GRAPH_INIT_FAILED;
         }
       }
+      (void)AttrUtils::SetBool(op, "_user_input_data", true);
     }
   }
   if (node_num <= data_num) {
