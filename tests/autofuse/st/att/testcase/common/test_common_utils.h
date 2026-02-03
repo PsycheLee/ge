@@ -187,6 +187,64 @@ inline ge::Status GenTilingCodeToFile(
   return ge::SUCCESS;
 }
 
+// 创建 tiling main 函数模板字符串
+inline std::string CreateTilingMainFunc(
+    const std::string& tiling_data_type,
+    const std::string& block_dim,
+    const std::string& ub_size,
+    const std::vector<std::pair<std::string, std::string>>& params = {},
+    const std::string& error_msg = "tiling func execute failed.") {
+  std::ostringstream oss;
+  oss << R"(#include <iostream>
+#include ")";
+  oss << tiling_data_type << R"(_tiling_data.h"
+using namespace optiling;
+
+void PrintResult()" << tiling_data_type << R"(& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  auto tiling_key = tilingData.get_tiling_key();
+  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  )" << tiling_data_type << R"( tilingData;
+  tilingData.set_block_dim()"<< block_dim << R"();
+  tilingData.set_ub_size()"<< ub_size << R"();
+)";
+  for (const auto& param : params) {
+    oss << "  tilingData.set_" << param.first << "(" << param.second << ");\n";
+  }
+  oss << R"(  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << ")" << error_msg << R"(" << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  return oss.str();
+}
+
+// 运行基本的 tiling 测试验证
+inline void RunBasicTilingTest(
+    const std::string& op_name,
+    const std::vector<ascir::ScheduledResult>& schedule_results,
+    const std::string& config_type = "AxesReorder") {
+  std::map<std::string, std::string> options;
+  options.emplace(kGenConfigType, config_type);
+  ascir::FusedScheduledResult fused_scheduled_result;
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(
+      const_cast<std::vector<ascir::ScheduledResult>&>(schedule_results));
+
+  std::map<std::string, std::string> tiling_funcs;
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  EXPECT_EQ(res, true);
+  EXPECT_EQ(ValidateTilingResult(tiling_funcs), true);
+  PrintTilingDebugInfo(tiling_funcs);
+}
+
 }  // namespace test_common
 }  // namespace att
 

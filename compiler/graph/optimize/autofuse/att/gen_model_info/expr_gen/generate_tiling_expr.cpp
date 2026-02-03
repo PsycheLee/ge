@@ -320,7 +320,7 @@ bool GenerateTilingExpr::IsFromReduceSplit(const SubAxis *sub_axis,
   return false;
 }
 
-// 查找A轴：Vectorized轴里从右向左数所有非R轴、非B轴
+// 查找A轴：Vectorized轴里从右向左数所有非R轴
 // 只从 Store 节点的 loop_axes (SubAxis) 中查找
 std::vector<const AttAxis*> GenerateTilingExpr::FindAAxis(const std::vector<AttAxisPtr> &arg_list) const {
   std::vector<const AttAxis*> result;

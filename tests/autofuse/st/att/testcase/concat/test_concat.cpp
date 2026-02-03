@@ -28,6 +28,8 @@ using namespace ge;
 using HintGraph=AscGraph;
 }
 namespace {
+using att::test_common::CreateTilingMainFunc;
+
 std::string kRunTilingFuncMain = R"(
 #include <iostream>
 #include "Concat_tiling_data.h"
@@ -1827,34 +1829,7 @@ ge::Status ConstructConcatTwoTilingCaseS0S1() {
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
   GE_ASSERT_TRUE(ret == 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.set_S0(1024);
-  tilingData.set_S1(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-  oss << kRunTilingFuncMainLocal;
+  oss << CreateTilingMainFunc("graph_nd", "64", "245760", {{"S0", "1024"}, {"S1", "1024"}});
   oss.close();
   return ge::SUCCESS;
 }

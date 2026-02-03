@@ -88,7 +88,7 @@ private:
   Expr CalcPenaltyCoreNumRatio(const AttAxis *split_axis, const std::vector<const AttAxis*> &a_axes) const;
 
   // 辅助方法：将表达式转换为 upper_bound 形式
-  Expr ApplyUpperBoundTransform(const Expr& size_expr) const;
+  Expr ApplyUpperBoundTransform(const Expr &size_expr) const;
 
   // 辅助方法：获取 cache_line_size
   uint32_t GetCacheLineSize() const;
