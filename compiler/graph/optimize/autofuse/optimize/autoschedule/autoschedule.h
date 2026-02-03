@@ -36,6 +36,10 @@ class AutoSchedule {
   Status DoAutoSchedule();
 
  private:
+  Status PrepareTilingCases(std::vector<TilingCase> &tiling_cases);
+  Status ProcessOneTilingCase(TilingCase &tiling_case, size_t index, bool is_last_axis_reduce,
+                              bool is_reduce_full_load);
+  Status GenerateUBFuseTemplates();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
   Status SelectLoopAxis(ascir::ImplGraph &impl_graph, bool is_reduce_fullload) const;

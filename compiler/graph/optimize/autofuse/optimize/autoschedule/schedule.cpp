@@ -221,11 +221,11 @@ void Scheduler::HandleBlockSplitting(std::vector<ascir::AxisId> &tile_out_axes,
     return;
   }
 
-  tiling_case_.block_tling = graph_.BlockSplit(tiling_case_.block_tiling_id);
-  tile_out_axes.push_back(tiling_case_.block_tling.first->id);
-  tile_out_axes.push_back(tiling_case_.block_tling.second->id);
+  tiling_case_.block_tiling = graph_.BlockSplit(tiling_case_.block_tiling_id);
+  tile_out_axes.push_back(tiling_case_.block_tiling.first->id);
+  tile_out_axes.push_back(tiling_case_.block_tiling.second->id);
 
-  bool has_gather = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeGather);
+  bool has_gather = graph_cache_.HasComputeType(ge::ComputeType::kComputeGather);
   if (has_gather && non_reduce_outer_axes.size() > 1UL) {
     tile_out_axes.insert(tile_out_axes.end(), non_reduce_outer_axes.begin() + 1, non_reduce_outer_axes.end());
   }
@@ -329,7 +329,7 @@ Status Scheduler::ApplyBlockSplitToNode(ascir::NodeView &node, bool is_store_aft
     }
   } else {
     // 多核切R场景，block_tiling_id 是merge出来的, 不需要ApplyTiling
-    ApplyTiling(node, tiling_case_.block_tiling_id, tiling_case_.block_tling);
+    ApplyTiling(node, tiling_case_.block_tiling_id, tiling_case_.block_tiling);
   }
   return ge::SUCCESS;
 }
@@ -373,7 +373,7 @@ void Scheduler::FindVectorizedAxes(std::vector<ascir::AxisId> &vectorized_axes,
     last_ub_size = current_ub_size;
   }
 
-  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
+  bool has_reduce = graph_cache_.HasComputeType(ge::ComputeType::kComputeReduce);
   if (has_reduce && !HasRGroup()) {
     const size_t non_reduce_axis_size = vectorized_axes.size();
     vectorized_axes.insert(vectorized_axes.end(), axes_group_.n_group.begin(), axes_group_.n_group.end());
@@ -448,7 +448,7 @@ Status Scheduler::TileSplit() {
     sorted_node_vectorized_axes.push_back(vectorized_axes[index]);
   }
 
-  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
+  bool has_reduce = graph_cache_.HasComputeType(ge::ComputeType::kComputeReduce);
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -502,7 +502,10 @@ Status Scheduler::DoScheduler() {
     GE_CHK_STATUS_RET(ApplyBlockSplit(new_sched_axes));
   }
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
-  GE_ASSERT_SUCCESS(AlignmentHandler::AlignVectorizedStrides(graph_));
+  auto align_ret = AlignmentHandler::AlignVectorizedStrides(graph_);
+  if (align_ret != ge::SUCCESS) {
+    return align_ret;  // 返回 UNSUPPORTED 让上层跳过这个模板
+  }
   GE_ASSERT_SUCCESS(NodeCacheMarker(graph_).MarkIfNodeNeedsCache());
   ascir::utils::DumpGraph(graph_, "AfterDoTiling");
   return ge::SUCCESS;
