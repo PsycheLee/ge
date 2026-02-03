@@ -10,9 +10,9 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "jit_execution/jit_executor.h"
 #include <vector>
@@ -857,3 +857,4 @@ TEST_F(JitExecutorUT, test_autofuse_flag_with_not_set_slice_schedule) {
   EXPECT_EQ(enable_slice_schedule, false);
   unsetenv("AUTOFUSE_FLAGS");
 }
+

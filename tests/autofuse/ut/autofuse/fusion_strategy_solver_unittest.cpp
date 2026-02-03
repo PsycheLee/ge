@@ -30,8 +30,8 @@
 #include "lowering/op_helper/lower_concat_helper.h"
 #include "can_fuse/graph_manager.h"
 #include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
 
 using namespace std;
 using namespace testing;
