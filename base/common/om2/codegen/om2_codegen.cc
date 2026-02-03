@@ -11,6 +11,7 @@
 #include <fstream>
 #include <sstream>
 #include "common/helper/om2/om2_utils.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "code_generator_factory.h"
 #include "program_generator.h"
@@ -40,7 +41,7 @@ Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除
-    if (!Om2Utils::IsSupportedTask(task_type)) {
+    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
       continue;
     }
     auto &task_code_generator = task_code_generator_list.at(i);
