@@ -125,9 +125,9 @@ vector<std::string> SplitInputShape(const std::string &input_shape) {
 }
 
 Status ConstructShapeFromStr(const std::string &shape_str, GeShape &shape) {
+  // Shape的字符串至少有2个[]字符, 校验shape是否由[]包括
+  GE_ASSERT_TRUE(shape_str.length() >= kLeastStrElementNum && shape_str.front() == '[' && shape_str.back() == ']');
   // 去除中括号
-  // Shape的字符串至少有2个[]字符
-  GE_ASSERT_TRUE(shape_str.length() >= kLeastStrElementNum);
   auto shape_dims_str = shape_str.substr(1, shape_str.length() - kLeastStrElementNum);
   auto dim_strs = ge::StringUtils::Split(shape_dims_str, ',');
   shape.SetDimNum(0UL);
@@ -967,29 +967,53 @@ int32_t CheckLogParamValidAndSetLogLevel(const std::string &log) {
 // option的格式为：0:[1, 2];1:[2, 3]
 Status ParseHintInputShape(std::vector<GeShape> &option_shape) {
   std::string input_option;
-  (void)ge::GetContext().GetOption(kHintInputShape, input_option);
+  (void)ge::GetContext().GetOption(INPUT_HINT_SHAPE, input_option);
   if (input_option.empty()) {
-    GELOGI("Option %s is not set, skip parse hint shape.", kHintInputShape);
+    GELOGI("Option %s is not set, skip parse hint shape.", INPUT_HINT_SHAPE);
     return GRAPH_SUCCESS;
   }
-  GELOGI("Option %s is set, value: %s.", kHintInputShape, input_option.c_str());
+  GELOGI("Option %s is set, value: %s.", INPUT_HINT_SHAPE, input_option.c_str());
   const std::vector<std::string> input_option_strs = ge::StringUtils::Split(input_option, ';');
-  option_shape.resize(input_option_strs.size(), GeShape(kDummyShape));
-  for (const auto &input_option_local : input_option_strs) {
+
+  std::vector<pair<int64_t, GeShape>> parse_shape;
+  parse_shape.reserve(input_option_strs.size());
+  std::set<int64_t> index_set;
+  int64_t max_index = 0L;
+  for (size_t i = 0U; i < input_option_strs.size(); i++) {
+    auto input_option_local = StringUtils::Trim(input_option_strs[i]);
+    // 如果配置的input是空跳过解析
+    if (input_option_local.empty()) {
+      GELOGW("Options[%s] is invalid, Input[%u] is empty.", INPUT_HINT_SHAPE);
+      continue;
+    }
     const std::vector<std::string> index_and_shape_str = ge::StringUtils::Split(input_option_local, ':');
     // :的左右两边必须是有元素的，key和value元素
+    if ()
     GE_ASSERT_TRUE(index_and_shape_str.size() == kLeastStrElementNum,
-        "Options in %s is invalid, which is %s", kHintInputShape, input_option_local.c_str());
+      "Options[%s] is invalid, input[%u][%s] not match pattern: input_index:[n,c,h,w]",
+      INPUT_HINT_SHAPE, i, input_option_local.c_str());
+
     int64_t index = -1;
     GE_ASSERT_SUCCESS(ConvertToInt64(index_and_shape_str.front(), index),
-        "Option: %s is invalid in option %s", input_option_local.c_str(), kHintInputShape);
-    GE_ASSERT_TRUE((index >= 0) && index < static_cast<int64_t>(option_shape.size()),
-        "Shpae index[%ld] is invalid, not between 0-%u", index, option_shape.size());
-    GE_ASSERT_TRUE(option_shape[index].GetDims() == kDummyShape,
-        "Deplicate input index: %lld in option %s", index, kHintInputShape);
+      "Option[%s] is invalid, input[%u][%s] parse index fail.", INPUT_HINT_SHAPE, i, input_option_local.c_str());
+
+    GE_ASSERT_TRUE(index >= 0, "Option[%s] is invalid, input[%u][%s] index is less 0.",
+      INPUT_HINT_SHAPE, i, input_option_local.c_str());
+    GE_ASSERT_TRUE(index_set.find(index) == index_set.end(),
+      "Option[%s] is invalid, input[%u][%s] index duplicate.", INPUT_HINT_SHAPE, i, input_option_local.c_str());
+    index_set.emplace(index);
+    max_index = index > max_index ? index : max_index;
+
     GeShape shape;
-    GE_ASSERT_SUCCESS(ConstructShapeFromStr(index_and_shape_str.back(), shape));
-    option_shape[static_cast<size_t>(index)] = shape;
+    std::string input_shape_str = StringUtils::Trim(index_and_shape_str.back());
+    GE_ASSERT_SUCCESS(ConstructShapeFromStr(input_shape_str, shape),
+      "Input[%u] parse shape[%s] failed.", i, input_shape_str.c_str());
+    parse_shape.emplace_back(std::make_pair(index, shape));
+  }
+
+  option_shape.resize(max_index + 1, GeShape(kDummyShape));
+  for (const auto &shape : parse_shape) {
+    option_shape[shape.first] = shape.second;
   }
   return GRAPH_SUCCESS;
 }
