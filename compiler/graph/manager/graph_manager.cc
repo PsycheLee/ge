@@ -3855,7 +3855,7 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
 
   // all sub graph list of root graph and sub graph
   GE_TRACE_START(EnginePlacer1);
-  TraceOwnerGuard guard2("GE", "DynamicShapePartitioner", compute_graph->GetName());
+  TraceOwnerGuard guard2("GE", "EnginePlacer1", compute_graph->GetName());
   auto &engine_placer = GetCompilerStages(graph_node->GetGraphId()).partitioner.GetEnginePlacer();
   engine_placer.SetComputeGraph(compute_graph);
   if (engine_placer.RunAllSubgraphs() != SUCCESS) {
@@ -3864,6 +3864,16 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   }
   GE_COMPILE_TRACE_TIMESTAMP_END(EnginePlacer1, "OptimizeSubgraph::EnginePlacer1");
   GE_DUMP(compute_graph, "AfterEnginePlacer");
+
+  // 提前执行HostcpuEngineUpdatePass，在动态图划分前标记host CPU引擎
+  GE_TRACE_START(HostcpuEngineUpdatePass);
+  TraceOwnerGuard guard_hostcpu("GE", "HostcpuEngineUpdatePass", compute_graph->GetName());
+  if (engine_placer.RunHostcpuEngineUpdatePass() != SUCCESS) {
+    GELOGE(FAILED, "[Call][Run] HostcpuEngineUpdatePass failed, graph:%s.", compute_graph->GetName().c_str());
+    return FAILED;
+  }
+  GE_COMPILE_TRACE_TIMESTAMP_END(HostcpuEngineUpdatePass, "OptimizeSubgraph::HostcpuEngineUpdatePass");
+  GE_DUMP(compute_graph, "AfterHostcpuEngineUpdatePass");
 
   // ffts+场景采用优先merge静态子图的策略
   GE_TRACE_START(GraphPartitionDynamicShape);
