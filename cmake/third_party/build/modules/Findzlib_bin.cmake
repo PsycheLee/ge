@@ -62,6 +62,8 @@ else()
                             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
                             -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                             -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
+                            # -DUNZ_MAXFILENAMEINZIP 4096配置ZIP中文件名长度，默认值256偏短
+                            -DUNZ_MAXFILENAMEINZIP=4096
                             <SOURCE_DIR>
                         BUILD_COMMAND $(MAKE)
                         EXCLUDE_FROM_ALL TRUE
