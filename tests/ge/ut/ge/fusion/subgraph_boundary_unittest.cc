@@ -12,7 +12,7 @@
 #include <gmock/gmock.h>
 #include <memory>
 
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/es_all_ops.h"
 #include "ge/fusion/subgraph_boundary.h"
 
 #include "graph/utils/graph_utils_ex.h"
@@ -289,7 +289,6 @@ TEST_F(UtestSubgraphBoundary, CreateSubgraphBoundary_MultiInputFromOneTensor) {
   SubgraphOutput subgraph_output2;
   EXPECT_EQ(subgraph_output2.SetOutput({NodeAdapter::Node2GNode(add), 0}), SUCCESS);
 
-
   SubgraphBoundary boundary;
   EXPECT_EQ(boundary.AddInput(0, subgraph_input0), SUCCESS);
   EXPECT_EQ(boundary.AddInput(1, subgraph_input1), SUCCESS);
@@ -298,3 +297,4 @@ TEST_F(UtestSubgraphBoundary, CreateSubgraphBoundary_MultiInputFromOneTensor) {
 }
 } // namespace fusion
 } // namespace ge
+

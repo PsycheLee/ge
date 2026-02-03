@@ -11,9 +11,14 @@
 #include <gtest/gtest.h>
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
+#include "eager_style_graph_builder/es_ops/es_Abs.h"
+#include "eager_style_graph_builder/es_ops/es_Add.h"
+#include "eager_style_graph_builder/es_ops/es_ReduceSum.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
+#include "eager_style_graph_builder/es_ops/es_Reshape.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
 #include "jit_execution/exe_points/execution_order.h"
@@ -102,7 +107,7 @@ std::vector<NodePtr> getPreviousNodes(ComputeGraphPtr graph, size_t nodeNum) {
 }
 
 ComputeGraphPtr BuildAddAbsReLuReshapeGraph(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("graph"), EsDestroyGraphBuilder);
 
   const auto data0 = EsCreateGraphInput(graph.get(), 0);
   EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
@@ -113,7 +118,7 @@ ComputeGraphPtr BuildAddAbsReLuReshapeGraph(const vector<int64_t> &shape) {
   const auto reshape = EsReshape(relu, relu, 3, 3);
   EsSetGraphOutput(reshape, 0);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -153,7 +158,7 @@ TEST_F(JitInferUtilsUT, graphContainsUnInferableReshapeShouldBeSliceReshape) {
 }
 
 ComputeGraphPtr BuildAddAbsReLuReduceSumAbsGraph(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("graph"), EsDestroyGraphBuilder);
 
   const auto data0 = EsCreateGraphInput(graph.get(), 0);
   EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
@@ -166,7 +171,7 @@ ComputeGraphPtr BuildAddAbsReLuReduceSumAbsGraph(const vector<int64_t> &shape) {
   const auto abs2 = EsAbs(reduceSum);
   EsSetGraphOutput(abs2, 0);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -225,7 +230,7 @@ TEST_F(JitInferUtilsUT, graphContainsUnInferableReduceSumShouldBeSliceReducesum)
  *
  */
 TEST_F(JitInferUtilsUT, graphContainsConstReshapeShouldContinueInfer) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("graph"), EsDestroyGraphBuilder);
   auto data0 = EsCreateGraphInputWithDetails(graph.get(), 0, "data0", nullptr);
   std::vector<int64_t> shape = {-1, -1, -1, -1, -1};
   EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
@@ -241,7 +246,7 @@ TEST_F(JitInferUtilsUT, graphContainsConstReshapeShouldContinueInfer) {
   auto reshape = EsReshape(relu, const_0, 0, -1);
   EsSetGraphOutput(reshape, 0);
 
-  auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  auto ge_graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
   ASSERT_NE(ge_graph, nullptr);
   const auto computerGraph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   ASSERT_NE(computerGraph, nullptr);
@@ -269,7 +274,7 @@ TEST_F(JitInferUtilsUT, graphContainsConstReshapeShouldContinueInfer) {
 }
 
 ComputeGraphPtr BuildAddAbsReLuConstReduceSumAbsGraph(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("graph"), EsDestroyGraphBuilder);
 
   const auto data0 = EsCreateGraphInput(graph.get(), 0);
   EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
@@ -285,7 +290,7 @@ ComputeGraphPtr BuildAddAbsReLuConstReduceSumAbsGraph(const vector<int64_t> &sha
   const auto abs2 = EsAbs(reduceSum);
   EsSetGraphOutput(abs2, 0);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -333,7 +338,6 @@ TEST_F(JitInferUtilsUT, graphContainsInferableConstReduceSumShouldBeContinueInfe
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(graph, inputs, infered_nodes), SUCCESS);
   ASSERT_EQ(infered_nodes, nodes);
 }
-
 
 /**
  *  netoutput
@@ -427,7 +431,7 @@ TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV2) {
 }
 
 ComputeGraphPtr BuildAddReshapeReLuConstReduceSumAbsGraph(const vector<int64_t> &shape) {
-    auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+    auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("graph"), EsDestroyGraphBuilder);
 
     const auto data0 = EsCreateGraphInput(graph.get(), 0);
     EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
@@ -443,7 +447,7 @@ ComputeGraphPtr BuildAddReshapeReLuConstReduceSumAbsGraph(const vector<int64_t> 
     const auto abs2 = EsAbs(reduceSum);
     EsSetGraphOutput(abs2, 0);
 
-    const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+    const auto ge_graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
     GE_ASSERT_NOTNULL(ge_graph);
     return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
@@ -496,7 +500,7 @@ TEST_F(JitInferUtilsUT, graphContainsConstNodeWithControlEdge) {
 }
 
 ComputeGraphPtr BuildAddReshapeReLuConstReshapeConstReduceSumAbsGraph(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  auto graph = std::unique_ptr<EsCGraphBuilder, void (*)(EsCGraphBuilder *)>(EsCreateGraphBuilder("graph"), EsDestroyGraphBuilder);
 
   const auto data0 = EsCreateGraphInput(graph.get(), 0);
   EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
@@ -517,7 +521,7 @@ ComputeGraphPtr BuildAddReshapeReLuConstReshapeConstReduceSumAbsGraph(const vect
   const auto abs2 = EsAbs(reduceSum);
   EsSetGraphOutput(abs2, 0);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  const auto ge_graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
   return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }

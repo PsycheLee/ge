@@ -345,7 +345,7 @@ TEST_F(EsGraphBuilderLLT, BuildWithOutputsVector) {
   EXPECT_NE(graph, nullptr);
 }
 
-TEST_F(EsGraphBuilderLLT, GetEsbGraph) {
+TEST_F(EsGraphBuilderLLT, GetCGraphBuilder) {
   EsGraphBuilder builder("test_graph");
   EXPECT_NE(builder.GetCGraphBuilder(), nullptr);
 }
