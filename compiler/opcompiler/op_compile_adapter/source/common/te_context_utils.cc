@@ -42,6 +42,7 @@ std::string TeContextUtils::GetDeterministic()
     return (GetContextValue(ge::DETERMINISTIC) == "1") ? STR_TRUE : STR_FALSE;
 }
 
+
 std::string TeContextUtils::GetDeterministicLevel()
 {
     return GetContextValue("ge.deterministicLevel");
