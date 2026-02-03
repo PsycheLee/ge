@@ -642,6 +642,79 @@ HcclResult HcomOpUtils::GetAivCoreLimit(const ge::OpDescPtr &op, const std::stri
   return HCCL_SUCCESS;
 }
 
+
+HcclResult HcomOpUtils::GetAccuracyCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType,
+                                                    HcclDataType dataType, u64 &count, u32 rankSize) {
+  u64 totalSize = 0;
+  u32 dataTypeSize = 0;
+  const u32 alignSize = 512;  // 以512 Byte 对齐
+
+  CHK_RET(SalGetDataTypeSize(dataType, dataTypeSize));
+  CHK_PRT_RET(dataTypeSize == 0, HCCL_ERROR("[%s][Get][CountFromOpDesc]dataType size is zero.", __func__), HCCL_E_PARA);
+
+  if (sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE) {
+    HCCL_ERROR("[%s][Get][Count] op[%s] get count failed. receive op not support get count.",
+               __func__, sCollectiveType.c_str());
+    return HCCL_E_PARA;
+  } else {
+      for (u64 i = 0; i < op->GetInputsSize(); i++) {
+        u64 blockSize = 0;
+        int64_t inputSize = 0;
+        if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLREDUCE) {
+          CHK_PRT_RET((ge::GRAPH_SUCCESS != ge::TensorUtils::GetSize(*op->GetInputDescPtr(i), inputSize)),
+              HCCL_ERROR("[Get][Count]errNo[0x%016llx] get workspace bytes failed. get size from TensorDesc"
+                          "failed, op : %s"
+                          ", input index : %llu",
+                          HCOM_ERROR_CODE(HCCL_E_PARA), sCollectiveType.c_str(), i),
+              HCCL_E_PARA);
+          CHK_PRT_RET(((u64)inputSize > INVALID_U64 - alignSize),
+              HCCL_ERROR("op[%s] input size[%llu] is "
+                          "overflow.",
+                          sCollectiveType.c_str(), (u64)inputSize),
+              HCCL_E_PARA);
+          blockSize = ((u64)inputSize + alignSize - 1) / alignSize * alignSize;
+          totalSize = totalSize + blockSize;
+        
+          count = totalSize / dataTypeSize;
+          HCCL_INFO("[%s]op[%s] get count[%llu] for allreduce success.", __func__, sCollectiveType.c_str(), count);
+          return HCCL_SUCCESS;
+        }
+
+        inputSize = static_cast<u64>(op->GetInputDescPtr(i)->GetShape().GetShapeSize());
+        // Check for overflow before multiplying
+        CHK_PRT_RET(inputSize > INVALID_U64 / dataTypeSize,
+            HCCL_ERROR("op[%s] input size[%llu] * dataTypeSize[%u] is overflow.",
+                        sCollectiveType.c_str(), (u64)inputSize, dataTypeSize),
+            HCCL_E_PARA);
+        
+        inputSize = inputSize * dataTypeSize;
+        HCCL_INFO("[%s]op[%s] get inputSize[%llu] with dataTypeSize[%llu] for index[%llu] success.", __func__, sCollectiveType.c_str(), (u64)inputSize, (u64)dataTypeSize, i);
+        
+        if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTER) {
+          blockSize = static_cast<u64>(inputSize / rankSize);
+        } else if (sCollectiveType == HCCL_KERNEL_OP_TYPE_ALLGATHER) {
+          blockSize = static_cast<u64>(inputSize);
+        } else if (sCollectiveType || sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST) {
+          blockSize = (static_cast<u64>(inputSize) + alignSize - 1) / alignSize * alignSize;
+        } else {
+          blockSize = static_cast<u64>(inputSize / rankSize);
+        }
+        
+        // Check for overflow before adding to totalSize
+        CHK_PRT_RET(totalSize > INVALID_U64 - blockSize,
+            HCCL_ERROR("op[%s] totalSize[%llu] + blockSize[%llu] is overflow.",
+                        sCollectiveType.c_str(), totalSize, blockSize),
+            HCCL_E_PARA);
+        
+        totalSize = totalSize + blockSize;
+      }
+  }
+  
+  count = totalSize / dataTypeSize;
+  HCCL_INFO("[%s]op[%s] get count[%llu] success.", __func__, sCollectiveType.c_str(), count);
+  return HCCL_SUCCESS;
+}
+
 HcclResult HcomOpUtils::GetCountFromOpDescSuperkernel(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                                       HcclDataType dataType, u64 &count, u32 rankSize) {
   u64 totalSize = 0;
