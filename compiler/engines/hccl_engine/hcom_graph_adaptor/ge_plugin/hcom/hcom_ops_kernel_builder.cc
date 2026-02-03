@@ -30,17 +30,116 @@
 #include "hcom_op_utils.h"
 #include "offline_build_config_parse.h"
 #include "acl/acl_rt.h"
+#include "mmpa/mmpa_api.h"
 
 using namespace std;
+
+namespace {
+HcclResult GetLdLibraryPath(std::string &libPath) {
+  char *getPath = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, getPath);
+  if (getPath == nullptr) {
+    HCCL_ERROR("[AIV][SKGetAlgPath]ENV:LD_LIBRARY_PATH is not set");
+    return HCCL_E_PARA;
+  }
+  libPath = getPath;
+  return HCCL_SUCCESS;
+}
+
+HcclResult GetBinaryPathByDlAddr(std::string &binaryPath) {
+  mmDlInfo infos;
+  mmDladdr(reinterpret_cast<void *>(HcomGetRankSize), &infos);
+  CHK_PRT_RET(infos.dli_fname == nullptr, HCCL_ERROR("[AIV][SKGetAlgPath]get path of libhccl_plf.so failed"),
+              HCCL_E_UNAVAIL);
+
+  char resolvedPath[PATH_MAX];
+  if (realpath(infos.dli_fname, resolvedPath) == nullptr) {
+    HCCL_ERROR("[AIV][SKGetAlgPath]path %s is not a valid real path", infos.dli_fname);
+    return HCCL_E_INTERNAL;
+  }
+  std::string linkPath = resolvedPath;
+  uint32_t linkPathSize = linkPath.length();
+  uint32_t escapeLinkNum = 0;
+  std::string midLinkPath;
+  std::reverse(linkPath.begin(), linkPath.end());
+  for (uint32_t i = 0; i < linkPathSize; i++) {
+    if ('/' == linkPath[i]) {
+      midLinkPath = linkPath.substr(0, i + 1);
+      escapeLinkNum += 1;
+    }
+    if (escapeLinkNum == static_cast<uint32_t>(CreateDir::HCCL_DIR_NUM_ONE)) {
+      break;
+    }
+  }
+  std::reverse(linkPath.begin(), linkPath.end());
+  binaryPath = linkPath.substr(0, linkPath.size() - midLinkPath.size());
+  HCCL_DEBUG("[AIV][SKGetAlgPath]op binary file path[%s]", binaryPath.c_str());
+  return HCCL_SUCCESS;
+}
+
+void GetBinaryPathByLdLibraryPath(const std::string &libPath, const size_t mid, std::string &binaryPath) {
+  u32 diff;
+  if (libPath.find(":", mid) == libPath.npos) {
+    diff = libPath.length() - libPath.rfind(":", mid);
+  } else {
+    diff = libPath.find(":", mid) - libPath.rfind(":", mid);
+  }
+  binaryPath = libPath.substr(libPath.rfind(":", mid) + 1, diff - 1);
+}
+} // namespace
 
 namespace hccl {
 const u32 DEFAULT_TASK_NUM = 254;
 const std::string NO_CALCULATION = "_NO_CALCULATION";
 static std::mutex g_taskNumCalModeMutex;
 REGISTER_OPS_KERNEL_BUILDER(HCCL_OPS_LIB_NAME, hccl::HcomOpsKernelBuilder);
-HcomOpsKernelBuilder::HcomOpsKernelBuilder() {}
+HcomOpsKernelBuilder::HcomOpsKernelBuilder() : optionFeatureBaseRefreshable_(0) {}
 
 HcomOpsKernelBuilder::~HcomOpsKernelBuilder() {}
+
+std::map<std::string, std::pair<std::string, std::string>> AivAlltoAllSuperKernelMap = {
+    {"AlltoAllMeshAivSmallCountExecutor", {"/hccl_a2a_superkernel",  "sk_alltoall"}},
+    {"AlltoAllMeshAivExecutor", {"/hccl_a2a_superkernel", "sk_alltoall"}},
+    {"AlltoAllMeshAivFor91093Executor", {"/hccl_sk_a2a_crossnode",  "sk_alltoall_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivAllGatherSuperKernelMap = {
+    {"AllGatherMeshAivSmallCountExecutor", {"/hccl_ag_superkernel",  "sk_allgather"}},
+    {"AllGatherMeshAivExecutor", {"/hccl_ag_superkernel", "sk_allgather"}},
+    {"AllGatherMeshAivFor91093Executor", {"/hccl_sk_ag_crossnode",  "sk_allgather_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivReduceScatterSuperKernelMap = {
+    {"ReduceScatterMeshAivSmallCountExecutor", {"/hccl_rs_superkernel",  "sk_reducescatter"}},
+    {"ReduceScatterMeshAivExecutor", {"/hccl_rs_superkernel",  "sk_reducescatter"}},
+    {"ReduceScatterMeshAivFor91093Executor", {"/hccl_sk_rs_crossnode",  "sk_reducescatter_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivReduceScatterSuperKernelDeterMap = {
+    {"ReduceScatterMeshAivFor91093Executor", {"/hccl_sk_rs_deter",  "sk_reducescatter_deter"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivAllReduceSuperKernelMap = {
+    {"AllReduceMeshAivSmallCountExecutor", {"/hccl_ar_superkernel",  "sk_allreduce"}},
+    {"AllReduceMeshAivExecutor", {"/hccl_ar_superkernel",  "sk_allreduce"}},
+    {"AllReduceMeshAivFor91093Executor", {"/hccl_sk_ar_crossnode",  "sk_all_reduce_crossnode"}},
+};
+ 
+std::map<std::string, std::pair<std::string, std::string>> AivAllReduceSuperKernelDeterMap = {
+    {"AllReduceMeshAivFor91093Executor", {"/hccl_sk_ar_deter",  "sk_allreduce_deter"}},
+};
+
+std::map<HcclCMDType, std::map<std::string, std::pair<std::string, std::string>>> AivSuperKernelMap = {
+    {HcclCMDType::HCCL_CMD_ALLTOALL, AivAlltoAllSuperKernelMap},
+    {HcclCMDType::HCCL_CMD_ALLGATHER, AivAllGatherSuperKernelMap},
+    {HcclCMDType::HCCL_CMD_REDUCE_SCATTER, AivReduceScatterSuperKernelMap},
+    {HcclCMDType::HCCL_CMD_ALLREDUCE, AivAllReduceSuperKernelMap},
+};
+
+std::map<HcclCMDType, std::map<std::string, std::pair<std::string, std::string>>> AivSuperKernelDeterMap = {
+    {HcclCMDType::HCCL_CMD_REDUCE_SCATTER, AivReduceScatterSuperKernelDeterMap},
+    {HcclCMDType::HCCL_CMD_ALLREDUCE, AivAllReduceSuperKernelDeterMap},
+};
 
 // 返回运行参数，包括workspace 、stream数量以及atomic标志位
 ge::Status HcomOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
@@ -81,9 +180,210 @@ ge::Status HcomOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] Calc Op Running Params failed.", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
+
+  ret = SetSuperKernelScopeAttr(node);
+  CHK_PRT_RET(ret != HCCL_SUCCESS,
+              HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] SetSuperKernelScopeAttr failed.", HCOM_ERROR_CODE(ret)),
+              ge::INTERNAL_ERROR);
+
   HcomSetWorkflowMode(lastWorkflowMode);
   return ge::SUCCESS;
 }
+
+HcclCMDType HcomOpsKernelBuilder::GetSuperKernelOpType(const std::string &sCollectiveType) const {
+  auto iter = HCCL_OPTYPE_NAME_MAP.find(sCollectiveType);
+  return (iter != HCCL_OPTYPE_NAME_MAP.end()) ? iter->second : HcclCMDType::HCCL_CMD_INVALID;
+}
+ 	 
+HcclResult HcomOpsKernelBuilder::PrepareSuperKernelRuntimeParams(const ge::OpDescPtr &opDescPtr,
+                                                                const std::string &sCollectiveType,
+                                                                HcclCMDType opType, HcclDataType &dataType,
+                                                                u64 &count, int64_t &comm, std::string &group,
+                                                                u32 &rankSize, u32 &aivCoreLimit,
+                                                                HcclReduceOp &reduction) {
+  HcclResult ret = HcomOpUtils::ConversionOpDataType(opDescPtr, sCollectiveType, dataType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get data type failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  CHK_RET(GetCommFromOpDesc(opDescPtr, comm, group));
+  CHK_RET(HcomGetRankSize(group.c_str(), &rankSize));
+
+  ret = HcomOpUtils::GetAccuracyCountFromOpDesc(opDescPtr, sCollectiveType, dataType, count, rankSize);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Get][SetSuperKernelScopeAttr]op[%s]: get count failed. ret[%d]", sCollectiveType.c_str(), ret),
+      ret);
+
+  if (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER) {
+    CHK_RET(HcomOpUtils::GetReduction(opDescPtr, reduction));
+  }
+  CHK_RET(HcomOpUtils::GetAivCoreLimit(opDescPtr, sCollectiveType, aivCoreLimit));
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::CheckSuperKernelEligibility(ge::Node &node, const ge::OpDescPtr &opDescPtr,
+                                                            std::string &sCollectiveType,
+                                                            std::string &superKernelScope, HcclCMDType &opType,
+                                                            bool &needProcess) {
+  needProcess = false;
+  if (!opDescPtr) {
+    HCCL_ERROR("desc of node[%s] is null.", node.GetName().c_str());
+    return HCCL_E_PTR;
+  }
+
+  sCollectiveType = opDescPtr->GetType();
+  if (CheckSupportedOP(sCollectiveType) != HCCL_SUCCESS) {
+    HCCL_ERROR("SPK, [HcomOpsKernelBuilder][SetSuperKernelScopeAttr]node [%s] op type [%s] is not supported",
+              node.GetName().c_str(), sCollectiveType.c_str());
+    return HCCL_E_NOT_SUPPORT;
+  }
+
+  if (!ge::AttrUtils::HasAttr(opDescPtr, "_super_kernel_scope")) {
+    HCCL_INFO("SPK, [HcomOpsKernelBuilder][SetSuperKernelScopeAttr]node [%s] op type [%s] has no superKernelScope attr",
+              node.GetName().c_str(), sCollectiveType.c_str());
+    return HCCL_SUCCESS;
+  }
+
+  bool bRet = ge::AttrUtils::GetStr(opDescPtr, "_super_kernel_scope", superKernelScope);
+  HCCL_INFO("SPK, [HcomOpsKernelBuilder][SetSuperKernelScopeAttr]node [%s] op type [%s] has superKernelScope attr[%s]",
+            node.GetName().c_str(), sCollectiveType.c_str(), superKernelScope.c_str());
+  CHK_PRT_RET(
+      !bRet,
+      HCCL_ERROR("[HcomOpsKernelBuilder][SetSuperKernelScopeAttr]node [%s] GetStr superKernelScope failed, op type[%s]",
+                node.GetName().c_str(), sCollectiveType.c_str()),
+      HCCL_E_PARA);
+
+  opType = GetSuperKernelOpType(sCollectiveType);
+  bool isSupportOP = AivSuperKernelMap.find(opType) != AivSuperKernelMap.end();
+  if (!isSupportOP || optionFeatureBaseRefreshable_ == 1) {
+    HCCL_WARNING("super kernel not support opType[%d] optionFeatureBaseRefreshable_[%d]", opType,
+                optionFeatureBaseRefreshable_);
+    opDescPtr->DelAttr("_super_kernel_scope");
+    return HCCL_SUCCESS;
+  }
+
+  needProcess = true;
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::SetAivSuperKernelBinaryAttrs(const ge::OpDescPtr &opDescPtr, HcclCMDType opType,
+                                                              HcclDataType dataType, const std::string &algName) {
+  // Step 1: 标记算子使用 HCCL superkernel 路径
+  ge::AttrUtils::SetBool(opDescPtr, "_hccl", true);
+  std::string binPath;
+  std::string funcName;
+  CHK_RET(SKGetAlgPath(opType, binPath));
+
+  // Step 2: 按 deterministic 与算法名，拼接二进制路径与函数名
+  u8 deterministic = DETERMINISTIC_DISABLE;
+  CHK_RET(GetDeterministic(deterministic));
+  if (deterministic != DETERMINISTIC_DISABLE && 
+    (opType == HcclCMDType::HCCL_CMD_ALLREDUCE || opType == HcclCMDType::HCCL_CMD_REDUCE_SCATTER)) {
+    auto itMap = AivSuperKernelDeterMap.find(opType);
+    auto it = (itMap->second).find(algName);
+    if (it != (itMap->second).end()) {
+      std::string binFilePath = binPath + it->second.first + ".o";
+      ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+      ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+      funcName = it->second.second;
+      ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+    } else {
+      HCCL_WARNING("[%s] no support aiv, del superKernelScope attr", __func__);
+      opDescPtr->DelAttr("_super_kernel_scope");
+    }
+  } else {
+    auto itMap = AivSuperKernelMap.find(opType);
+    auto it = (itMap->second).find(algName);
+    if (it != (itMap->second).end()) {
+      if (algName.find("91093") == std::string::npos) {
+        std::string binFilePath = binPath + it->second.first + "_" + GetDataTypeEnumStr(dataType) + ".o";
+        ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+        funcName = it->second.second;
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName + "_" + GetDataTypeEnumStr(dataType));
+      } else {
+        std::string binFilePath = binPath + it->second.first + ".o";
+        ge::AttrUtils::SetStr(opDescPtr, "bin_file_path", binFilePath);
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_bin_file_path", binFilePath);
+        funcName = it->second.second;
+        ge::AttrUtils::SetStr(opDescPtr, "hcom_func_name", funcName);
+      }
+    } else {
+      HCCL_WARNING("[%s] no support aiv, del superKernelScope attr", __func__);
+      opDescPtr->DelAttr("_super_kernel_scope");
+    }
+  }
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::SetSuperKernelBlockDim(const ge::OpDescPtr &opDescPtr, const std::string &group,
+                                                        HcclCMDType opType, u64 count, HcclDataType dataType,
+                                                        u32 aivCoreLimit, const char *algName, u32 rankSize) {
+  u32 blockDim;
+  CHK_RET(HcomCalcAivCoreNum(group.c_str(), opType, count, 0, dataType, aivCoreLimit, algName, &blockDim));
+  ge::AttrUtils::SetInt(opDescPtr, "hcom_block_dim", blockDim);
+  HCCL_INFO("[HcomOpsKernelBuilder][%s] rankSize[%u] aivCoreLimit[%u] blockDim[%u]", __func__, rankSize,
+            aivCoreLimit, blockDim);
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::SetSuperKernelScopeAttr(ge::Node &node) {
+  HCCL_INFO("SPK, start set SuperKernelScopeAttr.");
+  std::string superKernelScope;
+  std::string sCollectiveType;
+  HcclCMDType opType = HcclCMDType::HCCL_CMD_INVALID;
+  bool needProcess = false;
+  auto opDescPtr = node.GetOpDesc();
+
+  // Step 1: 入口校验与 superkernel 条件判定
+  CHK_RET(CheckSuperKernelEligibility(node, opDescPtr, sCollectiveType, superKernelScope, opType, needProcess));
+  if (!needProcess) {
+    return HCCL_SUCCESS;
+  }
+
+  // Step 2: 收集算法选择所需运行时参数
+  u64 count = 0;
+  HcclDataType dataType = HCCL_DATA_TYPE_RESERVED;
+  std::string group;
+  int64_t comm = 0;
+  u32 rankSize = 0;
+  HcclReduceOp reduction = HcclReduceOp::HCCL_REDUCE_SUM;
+  u32 aivCoreLimit = 0;
+  CHK_RET(PrepareSuperKernelRuntimeParams(opDescPtr, sCollectiveType, opType, dataType, count, comm, group, rankSize,
+                                          aivCoreLimit, reduction));
+
+  // Step 3: 选择算法并判定是否走 AIV
+  bool ifAiv = false;
+  char algName[ALG_NAME_MAX_LEN];
+  CHK_RET(HcomSelectAlg(comm, group.c_str(), count, nullptr, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+  if (!ifAiv) {
+    HCCL_INFO("no support aiv, del superKernelScope attr");
+    opDescPtr->DelAttr("_super_kernel_scope");
+    return HCCL_SUCCESS;
+  }
+
+  // Step 4: 落盘 superkernel 二进制属性并计算 block dim
+  CHK_RET(SetAivSuperKernelBinaryAttrs(opDescPtr, opType, dataType, algName));
+  CHK_RET(SetSuperKernelBlockDim(opDescPtr, group, opType, count, dataType, aivCoreLimit, algName, rankSize));
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) {
+  HCCL_DEBUG("[AIV][SKGetAlgPath] opType[%d] binaryPath[%s]", opType, binaryPath.c_str());
+  std::string libPath;
+  CHK_RET(GetLdLibraryPath(libPath));
+
+  size_t mid = libPath.find("fwkacllib/lib64");
+  if (mid == libPath.npos) {
+    HCCL_WARNING("[AIV][SKGetAlgPath]ENV:LD_LIBRARY_PATH lack fwkacllib/lib64");
+    return GetBinaryPathByDlAddr(binaryPath);
+  }
+  GetBinaryPathByLdLibraryPath(libPath, mid, binaryPath);
+  return HCCL_SUCCESS;
+}
+ 	 
 
 HcclResult HcomOpsKernelBuilder::GetNeedMapRankFromDesc(const ge::OpDescPtr &op, bool &needMapRank) {
   // ATTR_NAME_NEED_MAP_RANK_ID
