@@ -8,18 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <iostream>
-#include <fstream>
-#include "base/base_types.h"
-#include "gtest/gtest.h"
-#include "base/att_const_values.h"
-#include "gen_model_info.h"
-#include "gen_tiling_impl.h"
-#include "autofuse_config/auto_fuse_config.h"
-#include "graph_construct_utils.h"
-#include "common_gen_utils.h"
-#include "tiling_code_generator.h"
-#include "result_checker_utils.h"
+#include "common/test_common_headers.h"
 #include "common/test_common_utils.h"
 
 using namespace att;
@@ -42,34 +31,8 @@ using att::test_common::ValidateTilingResult;
 using att::test_common::PrintTilingDebugInfo;
 using att::test_common::ConstructSingleCaseForReduceSplitPenalty;
 using att::test_common::GenTilingImpl;
-
-static const char* kRunTilingFuncMain = R"(
-#include <iostream>
-#include "ReduceSplitPenalty_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(ReduceSplitPenaltyCaseTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  ReduceSplitPenaltyCaseTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.set_S0(1024);
-  tilingData.set_S1(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
+using att::test_common::CreateTilingMainFunc;
+using att::test_common::RunBasicTilingTest;
 
 // Test Reduce split penalty scenario with Reduce on s2t axis, multi-core on merged axis
 TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
@@ -78,17 +41,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_basic) {
   // - s1Ts2T is the merged axis that gets split for multi-core
   std::vector<ascir::ScheduledResult> schedule_results;
   ASSERT_EQ(ConstructSingleCaseForReduceSplitPenalty(schedule_results), ge::SUCCESS);
-
-  std::map<std::string, std::string> options;
-  options.emplace(kGenConfigType, "AxesReorder");
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-
-  std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3("ReduceSplitPenalty", fused_scheduled_result, options, tiling_funcs, true);
-  EXPECT_EQ(res, true);
-  EXPECT_EQ(ValidateTilingResult(tiling_funcs), true);
-  PrintTilingDebugInfo(tiling_funcs);
+  RunBasicTilingTest("ReduceSplitPenalty", schedule_results);
 }
 
 TEST_F(STestReduceSplitPenalty, reduce_split_penalty_run)
@@ -99,7 +52,7 @@ TEST_F(STestReduceSplitPenalty, reduce_split_penalty_run)
   std::ofstream oss;
   oss.open("tiling_func_main_ReduceSplitPenalty.cpp", std::ios::out);
   oss << "#include \"ReduceSplitPenalty_tiling_data.h\"" << ResultCheckerUtils::DefineCheckerFunction()
-      << kRunTilingFuncMain;
+      << CreateTilingMainFunc("ReduceSplitPenaltyCase", "64", "245760", {{"S0", "1024"}, {"S1", "1024"}});
   oss.close();
   auto ret = std::system(
       "g++ -ggdb3 -O0 tiling_func_main_ReduceSplitPenalty.cpp ReduceSplitPenalty_tiling_func.cpp -o "

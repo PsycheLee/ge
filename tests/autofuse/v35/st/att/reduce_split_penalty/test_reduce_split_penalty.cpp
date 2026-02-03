@@ -8,21 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <iostream>
-#include <fstream>
-#include "base/base_types.h"
-#include "gtest/gtest.h"
-#include "base/att_const_values.h"
-#include "gen_model_info.h"
-#include "gen_tiling_impl.h"
-#include "autofuse_config/auto_fuse_config.h"
-#include "graph_construct_utils.h"
-#include "common_gen_utils.h"
-#include "tiling_code_generator.h"
-#include "result_checker_utils.h"
 #include "common/platform_context.h"
-#include "../../../../st/att/testcase/gen_model_info/runtime_stub.h"
-#include "../../../../st/att/testcase/common/test_common_utils.h"
+#include "gen_model_info/runtime_stub.h"
+#include "common/test_common_headers.h"
+#include "common/test_common_utils.h"
 
 using namespace att;
 class STestReduceSplitPenaltyV2 : public ::testing::Test {
@@ -47,6 +36,7 @@ using att::test_common::ValidateTilingResult;
 using att::test_common::PrintTilingDebugInfo;
 using att::test_common::ConstructSingleCaseForReduceSplitPenalty;
 using att::test_common::GenTilingImpl;
+using att::test_common::RunBasicTilingTest;
 
 // 创建运行测试的main函数内容 (V2版本，包含两个测试用例)
 std::string CreateRunTestMainV2() {
@@ -105,17 +95,7 @@ TEST_F(STestReduceSplitPenaltyV2, reduce_split_penalty_basic) {
   // - s1Ts2T is the merged axis that gets split for multi-core
   std::vector<ascir::ScheduledResult> schedule_results;
   ASSERT_EQ(ConstructSingleCaseForReduceSplitPenalty(schedule_results), ge::SUCCESS);
-
-  std::map<std::string, std::string> options;
-  options.emplace(kGenConfigType, "AxesReorder");
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-
-  std::map<std::string, std::string> tiling_funcs;
-  auto res = GenTilingImplAutoFuseV3("ReduceSplitPenalty", fused_scheduled_result, options, tiling_funcs, true);
-  EXPECT_EQ(res, true);
-  EXPECT_EQ(ValidateTilingResult(tiling_funcs), true);
-  PrintTilingDebugInfo(tiling_funcs);
+  RunBasicTilingTest("ReduceSplitPenalty", schedule_results);
 }
 
 TEST_F(STestReduceSplitPenaltyV2, reduce_split_penalty_run)
