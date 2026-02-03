@@ -30,6 +30,8 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
                                  const gert::OpImplSpaceRegistryV2Ptr &space_registry);
 ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
                                              OpRunInfoV2 &run_info, ge::ConstNodePtr node);
+ge::graphStatus AutofuseNodeWithCatlassMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
+                                                    OpRunInfoV2 &run_info, ge::ConstNodePtr node);
 ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                        OpRunInfoV2 &run_info);
 ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,

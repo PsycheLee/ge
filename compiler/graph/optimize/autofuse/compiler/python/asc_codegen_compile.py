@@ -18,6 +18,7 @@ import tempfile
 import platform
 import json
 import time
+import sys
 
 from tbe.common.buildcfg import get_current_build_config
 from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
@@ -345,6 +346,10 @@ def static_shape_cv_compile(kernel_name, temp_dir, graph_name):
                                           ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
                                           ctypes.c_int(int(get_soc_spec('ub_size'))))
     return result
+
+
+def get_tiling_key_by_catlass_template_name(template_name):
+    return 1
 
 
 def get_cv_ub_fusion_stage_size_name(kernel_name, temp_dir, graph_name):
@@ -1014,6 +1019,143 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
                   device_tiling_content)
 
+
+def create_catlass_cube_tiling_data(kernel_name, temp_dir, graph_name, cube_info):
+    cube_output_type_size, is_batch, cube_block_dim, tiling_data, workspace_size, template_name, use_cv_common = cube_info[:7]
+
+    # 生成host端tiling数据
+    host_tiling_data = f"""
+struct CatlassTilingData {{
+    int32_t baseM;
+    int32_t baseN;
+    int32_t baseK;
+    int32_t l1M;
+    int32_t l1N;
+    int32_t l1K;
+}};
+constexpr CatlassTilingData catlass_tiling_data = {{
+    {tiling_data[0]},  // baseM
+    {tiling_data[1]},  // baseN
+    {tiling_data[2]},  // baseK
+    {tiling_data[3]},  // l1M
+    {tiling_data[4]},  // l1N
+    {tiling_data[5]}   // l1K
+}};
+"""
+
+    class_body = f"const int32_t cube_output_type_size = {cube_output_type_size};\n"
+    class_body += f"const int32_t ub_align_value = 32 / cube_output_type_size;\n"
+    class_body += f"const int32_t basen_align = (catlass_tiling_data.baseN + ub_align_value - 1) " \
+                  f"/ ub_align_value * ub_align_value;\n"
+    class_body += f"const int32_t basen_basem_align = (catlass_tiling_data.baseM * basen_align) / 2 + basen_align;\n"
+    class_body += f"int32_t get_g_basen_basem_align();\n"
+    class_body += f"void set_g_basen_basem_align(int32_t value);\n"
+    class_body += f"const int32_t g_catlass_workspace_size = {workspace_size};\n"
+    class_body += f"const int32_t g_catlass_cube_block_dim = {cube_block_dim};\n"
+
+    # 写入host端文件
+    host_tiling_content = host_tiling_data + class_body
+    generate_file(os.path.join(temp_dir, "host"), "autofuse_cube_tiling_data.h", host_tiling_content)
+    generate_file(os.path.join(temp_dir, "host", "cv_common"), "autofuse_cube_tiling_data.h", host_tiling_content)
+
+    cube_tiling_key = get_tiling_key_by_catlass_template_name(template_name)
+    tiling_key = static_shape_cv_compile(kernel_name=kernel_name, temp_dir=temp_dir,
+                                         graph_name=graph_name)
+    logger.info("CV fusion op, get vector tilingkey(%s)", tiling_key)
+    if use_cv_common is None:
+        use_cv_common = [False]
+
+    device_tiling_content = host_tiling_content
+    if (tiling_key == -1 or cube_tiling_key != 1):
+        logger.info("CV fusion op, entering safety fusion mode. vector_tiling_key=%s, is_batch=%s, cube_tiling_key=%s",
+                    tiling_key, is_batch, cube_tiling_key)
+        device_tiling_content += "\n#define CV_SAFETY_FUSION 1\n"
+        use_cv_common[0] = True
+        vec_block_dim, wss = static_shape_cv_common_compile(kernel_name=kernel_name, temp_dir=temp_dir,
+                                                            graph_name=graph_name)
+        logger.info("CV fusion op, CV_AIC_NUM=[%s] CV_AIV_NUM=[%s] CV_VEC_WSS=[%s]", str(cube_block_dim),
+                    str(vec_block_dim), str(wss))
+        for name, value in [("CV_AIC_NUM", cube_block_dim), ("CV_AIV_NUM", vec_block_dim), ("CV_VEC_WSS", wss)]:
+            if value >= 0:
+                device_tiling_content += f"\n#define {name} {value}\n"
+    else:
+        logger.info("CV fusion op, entering UB fusion mode.")
+        device_tiling_content += "\n#define CV_UB_FUSION 1\n"
+        if (tiling_key == 0):
+            device_tiling_content += "\n#define CV_UB_NO_DB 1\n"
+        else:  # tiling_key 为1表示UB复用循环模板
+            device_tiling_content += "\n#define CV_UB_DB 1\n"
+
+    # 写入device端文件
+    generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
+    generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
+                  device_tiling_content)
+
+
+def try_import_catlass_tiling(catlass_tiling_dir, temp_dir):
+    try:
+        import catlass_tiling_generator  # type: ignore[import-not-found]
+
+        logger.debug(
+            "Found catlass_tiling_generator in python search path, overriding catlass_dir"
+        )
+        catlass_tiling_library_dir = os.path.dirname(catlass_tiling_generator.__file__)
+        assert os.path.isdir(catlass_tiling_library_dir), (
+            f"{catlass_tiling_library_dir} is not a directory"
+        )
+        catlass_tiling_dir = os.path.abspath(
+            os.path.join(
+                catlass_tiling_library_dir,
+                "source",
+            )
+        )
+        return True
+    except ModuleNotFoundError:
+        logger.debug(
+            "catlass_tiling_generator not found in sys.path, trying to import from catlass_tiling_dir"
+        )
+
+    # Copy catlass_tiling_dir python scripts to a temp dir and add the temp dir to Python search path.
+    # This is a temporary hack to avoid catlass_tiling_dir module naming conflicts.
+
+    catlass_tiling_py_full_path = os.path.abspath(
+        os.path.join(catlass_tiling_dir, "python")
+    )
+    tmp_catlass_tiling_py_full_path = os.path.abspath(
+        os.path.join(temp_dir, "python")
+    )
+    dst_link = os.path.join(tmp_catlass_tiling_py_full_path, "catlass_tiling_generator")
+    logger.debug("link catlass_tiling_generator package: [%s], to [%s].", catlass_tiling_py_full_path, dst_link)
+    if os.path.isdir(catlass_tiling_py_full_path):
+        if tmp_catlass_tiling_py_full_path not in sys.path:
+            if os.path.exists(dst_link):
+                assert os.path.islink(dst_link), (
+                    f"{dst_link} is not a symlink. Try to remove {dst_link} manually and try again."
+                )
+                #assert os.path.realpath(os.readlink(dst_link)) == os.path.realpath(
+                #    catlass_tiling_py_full_path
+                #), f"Symlink at {dst_link} does not point to {catlass_tiling_py_full_path}"
+            else:
+                os.makedirs(tmp_catlass_tiling_py_full_path, exist_ok=True)
+                os.symlink(catlass_tiling_py_full_path, dst_link)
+            sys.path.append(dst_link)
+        try:
+            import catlass_tiling_generator
+
+            return True
+        except ImportError as e:
+            logger.debug(
+                "Failed to import catlass_tiling_generator packages: %s, ignoring the catlass_tiling_generator backend.",
+                str(e),
+            )
+    else:
+        logger.debug(
+            "Failed to import catlass_tiling_generator packages: catlass_tiling_generator repo does not exist: %s",
+            catlass_tiling_py_full_path,
+        )
+    return False
+
+
 def ascbc_cube_kernel_tiling_pro(
     *args,
     temp_dir,
@@ -1024,7 +1166,8 @@ def ascbc_cube_kernel_tiling_pro(
     use_list_tensor_desc,
     cube_attrs,
     tiling_key_list,
-    use_cv_common=None
+    use_cv_common=None,
+    enable_catlass
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
@@ -1058,23 +1201,53 @@ def ascbc_cube_kernel_tiling_pro(
     _origin_inputs_, _origin_outputs_, _inputs_ = \
         _build_args(args_list, input_num=mm_input_num, mm_attr1=mm_attr1, mm_attr2=mm_attr2)
 
-    attrs = [mm_attr1, mm_attr2, mm_attr3, mm_attr4]
-    tiling_info = TilingInfo()
+    enable_catlass = cube_attributes.get("enable_catlass", False)
     context = get_context()
-    _change_param_name_to_name(_inputs_)
-    _change_param_name_to_name(_origin_inputs_)
     compile_info = context.get_compile_info()
-    tiling_config = {"name" : "ascendc_op_para_size", "dtype" : "int", "value" : 2 * 1024 * 1024}
-    attrs.append(tiling_config)
+    attrs = [mm_attr1, mm_attr2, mm_attr3, mm_attr4]
     is_batch = cube_attributes.get("is_batch", False)
-    tiling_info, cube_block_dim = _process_tiling_info(is_batch, compile_info, _origin_inputs_, _origin_outputs_, attrs,
-                                                       tiling_key_list)
-
-    logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
-        tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
     cube_output_type_size = cube_attributes.get("type_size", 4)
-    cube_info = [cube_output_type_size, is_batch, cube_block_dim, use_cv_common, has_relu]
-    create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
+
+    if enable_catlass:
+        logger.info("call catlass tiling, kernel_name=[%s], is_batch=[%s], compile_info=[%s], attrs=[%s], "
+                    "origin_inputs_=[%s], origin_outputs_=[%s]", kernel_name,
+                    str(is_batch), str(compile_info), str(attrs), str(_origin_inputs_), str(_origin_outputs_))
+        #catlass_todo
+        #tiling_data = [0, 1, 2, 3, 4, 5]
+        #blockdim = 32
+        #workspace_size = 1024
+        #template_name = "catlass_template"
+
+        catlass_tiling_dir = "/home/x00450419/catlass_tiling_generator"
+        if try_import_catlass_tiling(catlass_tiling_dir, os.getcwd()):
+            from catlass_tiling_generator.tiling_generator import get_catlass_tiling_config
+            blockdim, tiling_data, workspace_size, template_name = get_catlass_tiling_config(is_batch, compile_info,
+                _origin_inputs_, _origin_outputs_, attrs)
+        cube_info = [cube_output_type_size,
+                        is_batch, blockdim, tiling_data, workspace_size, template_name, use_cv_common]
+        logger.info("kernel_name=[%s], catlass cube info[%s]", kernel_name, str(cube_info))
+        create_catlass_cube_tiling_data(kernel_name, temp_dir,
+                                        graph_name, cube_info)
+    else:
+        tiling_info = TilingInfo()
+        _change_param_name_to_name(_inputs_)
+        _change_param_name_to_name(_origin_inputs_)
+        tiling_config = {"name": "ascendc_op_para_size",
+                            "dtype": "int", "value": 2 * 1024 * 1024}
+        attrs.append(tiling_config)
+        tiling_info, cube_block_dim = _process_tiling_info(is_batch, compile_info, _origin_inputs_, _origin_outputs_, attrs,
+                                                            tiling_key_list)
+
+        logger.info("kernel_name=[%s], cube tiling_key[%s], tiling_data=[%s], tiling_file_context=[%s]", kernel_name, str(
+            tiling_info.tiling_key), str(tiling_info.tiling_data), str(tiling_info.file_content))
+        cube_info = [cube_output_type_size,
+                        is_batch, cube_block_dim, use_cv_common]
+        create_cube_tiling_data(kernel_name, temp_dir,
+                                graph_name, tiling_info, cube_info)
+
+
+
+
 
 
 def asc_graph_compile_post(
@@ -1156,13 +1329,15 @@ def asc_graph_compile(*args, temp_dir, params):
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
     use_cv_common = [False]
+    enable_catlass = False
 
     # 处理cube/静态编译分支
     if is_cube and static_compile_flag:
         ascbc_cube_kernel_tiling_pro(args, temp_dir=temp_dir, graph_name=graph_name, kernel_name=kernel_name,
                                      input_num=input_num, output_num=output_num,
                                      use_list_tensor_desc=use_list_tensor_desc, cube_attrs=cube_attrs,
-                                     tiling_key_list=tiling_key_list, use_cv_common=use_cv_common)
+                                     tiling_key_list=tiling_key_list, use_cv_common=use_cv_common,
+                                     enable_catlass=enable_catlass)
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name,
                              tiling_key_list=tiling_key_list, kernel_type_list=kernel_type_list,
                              use_cv_common=use_cv_common, is_cube=is_cube)
@@ -1191,7 +1366,7 @@ def asc_graph_compile(*args, temp_dir, params):
                                                   use_list_tensor_desc=use_list_tensor_desc,
                                                   enable_parallel_compile=enable_parallel_compile,
                                                   tiling_key=tiling_key_list[0], kernel_type=kernel_type_list[0],
-                                                  is_cube=is_cube)
+                                                  is_cube=is_cube, enable_catlass=enable_catlass)
     timestamp_set(False, graph_name, "CompileDevice")
     if use_cv_common and use_cv_common[0]:
         host_build_dir = os.path.join(temp_dir, "host", "cv_common")

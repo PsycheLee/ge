@@ -73,6 +73,11 @@ graphStatus CreateMMSubgraphAttr(const NodePtr &node, vector<const Node *> &comp
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   GE_ASSERT_TRUE(op_desc->SetExtAttr(kMatmulSubgraph, sub_graph));
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  GE_ASSERT_TRUE(op_desc->SetExtAttr("enable_catlass", backend_spec->enable_catlass));
+  GELOGD("Skip lifting cube node %s, cube_real_inputs %zu, enable_catlass %d", node->GetName().c_str(),
+         cube_real_inputs, backend_spec->enable_catlass);
   return GRAPH_SUCCESS;
 }
 

@@ -129,7 +129,7 @@ def _join_path(options, asc_path, is_cube):
                                            "ops_nn", "ascendc", "batch_mat_mul_v3"))
 
 
-def _build_options(temp_build_dir, impl_mode, is_cube):
+def _build_options(temp_build_dir, impl_mode, is_cube, enable_catlass):
     options = ["-x", "cce"]
     ascend_home_path = os.environ.get('ASCEND_HOME_PATH')
     import platform
@@ -152,6 +152,9 @@ def _build_options(temp_build_dir, impl_mode, is_cube):
         asc_path = os.path.realpath(os.path.join(ascend_home_path, "compiler", "asc"))
     _join_path(options, asc_path, is_cube)
     options.append("-I" + os.path.join(temp_build_dir))
+    #catlass_todo
+    if enable_catlass:
+        options.append("-I" + os.path.join(tikcpp_path, "catlass"))
     if impl_mode == "high_performance":
         options.append("-DHIGH_PERFORMANCE=1")
     elif impl_mode == "high_precision":
@@ -202,7 +205,8 @@ def ascbc_kernel_compile(
         enable_parallel_compile,
         tiling_key=-1,
         kernel_type="KERNEL_TYPE_AIV_ONLY",
-        is_cube=False
+        is_cube=False,
+        enable_catlass
 ):
     graph_name = camel_to_snake(graph_name)
     args_list = args[0]
@@ -218,7 +222,7 @@ def ascbc_kernel_compile(
 
     _origin_inputs_, _origin_outputs_, _inputs_, _outputs_ = \
         _build_args(args_list, input_num=input_num, output_num=output_num)
-    _options_ = _build_options(temp_build_dir, impl_mode, is_cube)
+    _options_ = _build_options(temp_build_dir, impl_mode, is_cube, enable_catlass)
     if enable_parallel_compile:
         _options_ += ['--cce-long-call=true']
         os.environ['ASCENDC_PAR_COMPILE_JOB'] = '1'

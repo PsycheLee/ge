@@ -17,6 +17,7 @@
 #include "reg_func/default_reg_func_v2.h"
 #include "symbolizer/symbolic_utils.h"
 #include "ascir_codegen_v2.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace ge {
 namespace ascir {
@@ -1793,12 +1794,16 @@ class MatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "MatMul";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"mat_mul_tiling_key.h",
-            "mat_mul_v3_common.h",
-            "matmul_include_headers.h",
-            "mat_mul_pingpong_basic_cmct.h",
-            "mat_mul_input_k_eq_zero_clear_output.h",
-            "matmul.h"};
+    if (att::AutoFuseConfig::EnableCatlassCodegen()) {
+      return {"catlass_mat_mul_tiling_data.h", "catlass_matmul.h"};
+    } else {
+      return {"mat_mul_tiling_key.h",
+              "mat_mul_v3_common.h",
+              "matmul_include_headers.h",
+              "mat_mul_pingpong_basic_cmct.h",
+              "mat_mul_input_k_eq_zero_clear_output.h",
+              "matmul.h"};
+    }
   }
 };
 
@@ -1811,12 +1816,16 @@ class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "BatchMatMul";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"mat_mul_v3_common.h",
-            "batch_mat_mul_v3_tiling_key.h",
-            "batch_matmul_include_headers.h",
-            "mat_mul_pingpong_basic_cmct.h",
-            "mat_mul_input_k_eq_zero_clear_output.h",
-            "batch_matmul.h"};
+    if (att::AutoFuseConfig::EnableCatlassCodegen()) {
+      return {"catlass_mat_mul_tiling_data.h", "catlass_batch_matmul.h"};
+    } else {
+      return {"mat_mul_v3_common.h",
+              "batch_mat_mul_v3_tiling_key.h",
+              "batch_matmul_include_headers.h",
+              "mat_mul_pingpong_basic_cmct.h",
+              "mat_mul_input_k_eq_zero_clear_output.h",
+              "batch_matmul.h"};
+    }
   }
 };
 

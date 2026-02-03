@@ -22,6 +22,7 @@
 #include "task_generator/reduce_schedule_case_generator.h"
 #include "task_generator/recompute_case_generator.h"
 #include "task_generator/split_schedule_case_generator.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace optimize {
 constexpr size_t kMaxVecQueNum = 14UL;
@@ -67,13 +68,15 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   // 10代表unit单元大小
   ret->max_group_num_per_compile_unit = 10;
   ret->enable_matmul_lowering_to_matmul = true;
+  ret->enable_catlass = att::AutoFuseConfig::EnableCatlassCodegen();
   GELOGD(
       "platform_v2, enable_non_tail_gather = %d, enable_reduce_gather_fusion = %d, "
       "enable_gather_concat_fusion = %d, enable_gather_broadcast_fusion = %d, "
-      "enable_gather_elementwise_forward_fusion = %d, max load_num = %u, max input num = %u",
+      "enable_gather_elementwise_forward_fusion = %d, max load_num = %u, max input num = %u, enable_catlass = %d",
       ret->gather_spec.enable_non_tail_gather, ret->gather_spec.enable_reduce_gather_fusion,
       ret->gather_spec.enable_gather_concat_fusion, ret->gather_spec.enable_gather_broadcast_fusion,
-      ret->gather_spec.enable_gather_elementwise_forward_fusion, ret->max_load_num, ret->max_input_nums_after_fuse);
+      ret->gather_spec.enable_gather_elementwise_forward_fusion, ret->max_load_num, ret->max_input_nums_after_fuse,
+      ret->enable_catlass);
   ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_UNNORMAL);
   // 256*1024是UB size
   ret->set_local_memory_size = 256 * 1024 - 8 * 1024 - 32 * 1024;

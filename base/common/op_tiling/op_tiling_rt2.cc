@@ -68,6 +68,7 @@ const std::string kCompileInfoTmpName = "temp";
 const std::string kMatMulSubgraphName = "matmul_subgraph";
 const std::string kMatMulNodeType = "MatMulV3";
 const std::string kMatMulBatchMatmulNodeType = "BatchMatMulV3";
+const std::string kEnableCatlass = "enable_catlass";
 constexpr int32_t kSocVersionLen = 50;
 
 gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
@@ -755,6 +756,24 @@ static ge::graphStatus HandleAutofuseTilingCallback(gert::KernelContext *kernel_
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus AutofuseNodeWithCatlassMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
+                                                    OpRunInfoV2 &run_info, ge::ConstNodePtr node) {
+  ge::Operator matmul_op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(matmul_op);
+  size_t wk_size = 0U;
+  uint32_t aiv_num = 0U;
+  const auto callback1 = [&run_info, &wk_size, &aiv_num,
+                          &op_desc](gert::KernelContext *kernel_context) -> ge::graphStatus {
+    return HandleAutofuseTilingCallback(kernel_context, run_info, wk_size, aiv_num, op_desc);
+  };
+  (void)AutofuseNodeTiling(op, ge_platform_infos, callback1);
+  GELOGI("Get autofuse matmul op(%s) tiling key: %llu aic_num: %u, aiv_num: %u", op_desc->GetName().c_str(),
+         run_info.GetTilingKey(), aiv_num / 2, aiv_num);
+  GE_ASSERT_TRUE(aiv_num > 0U);
+  run_info.SetBlockDim(aiv_num / 2);
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus AutofuseNodeWithMatmulTiling(const ge::Operator &op, const fe::PlatFormInfos &ge_platform_infos,
                                              OpRunInfoV2 &run_info, ge::ConstNodePtr node) {
   ge::Operator matmul_op = ge::OpDescUtils::CreateOperatorFromNode(node);
@@ -795,11 +814,17 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
                                 .GetPlatformInfoWithOutSocVersion(ge_platform_infos, opti_compilation_info));
     ge::ComputeGraphPtr matmul_subgraph = nullptr;
     matmul_subgraph = op_desc->TryGetExtAttr(kMatMulSubgraphName, matmul_subgraph);
+    bool enable_catlass = false;
+    enable_catlass = op_desc->TryGetExtAttr(kEnableCatlass, enable_catlass);
     if (matmul_subgraph != nullptr) {
-      GELOGI("Get autofuse matmul node: %s", op_desc->GetName().c_str());
+      GELOGI("Get autofuse matmul node: %s, is enable catlass: %d", op_desc->GetName().c_str(), enable_catlass);
       for (auto &node : matmul_subgraph->GetAllNodes()) {
         if ((node->GetType() == kMatMulNodeType.c_str()) || (node->GetType() == kMatMulBatchMatmulNodeType.c_str())) {
-          GE_ASSERT_GRAPH_SUCCESS(AutofuseNodeWithMatmulTiling(op, ge_platform_infos, run_info, node));
+          if (enable_catlass) {
+            GE_ASSERT_GRAPH_SUCCESS(AutofuseNodeWithCatlassMatmulTiling(op, ge_platform_infos, run_info, node));
+          } else {
+            GE_ASSERT_GRAPH_SUCCESS(AutofuseNodeWithMatmulTiling(op, ge_platform_infos, run_info, node));
+          }
           return ge::GRAPH_SUCCESS;
         }
       }

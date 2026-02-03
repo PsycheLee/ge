@@ -2407,7 +2407,12 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result) &&
       !ascgen_utils::IsJustCubeFixpip(fused_schedule_result) &&
       !ascgen_utils::IsCubeCommonFusedScheduled(fused_schedule_result)) {
-    ss << "  *context->GetWorkspaceSizes(1) = 16 * 1024 * 1024;" << std::endl;
+    if (att::AutoFuseConfig::EnableCatlassCodegen()) {
+      ss << "  *context->GetWorkspaceSizes(1) = g_catlass_workspace_size + 16 * 1024 * 1024;" << std::endl;
+      ss << "  context->SetBlockDim(g_catlass_cube_block_dim * 2);" << std::endl;
+    } else {
+      ss << "  *context->GetWorkspaceSizes(1) = 16 * 1024 * 1024;" << std::endl;
+    }
   } else {
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
   }

@@ -54,6 +54,18 @@ Register::Register() {
 #include "batch_matmul_include_headers_str.h"
 
   };
+  const std::string kAscendccatlass_mat_mul_tiling_key = {
+#include "catlass_mat_mul_tiling_key_str.h"
+
+  };
+  const std::string kAscendccatlass_matmul = {
+#include "catlass_matmul_str.h"
+
+  };
+  const std::string kAscendccatlass_batch_matmul = {
+#include "catlass_batch_matmul_str.h"
+
+  };
   std::unordered_map<std::string, std::string> api_to_file{
       {"matmul.h", kAscendcMatmulStr},
       {"matmul_include_headers.h", kAscendcmat_mul_include_headers},
@@ -63,7 +75,10 @@ Register::Register() {
       {"mat_mul_pingpong_basic_cmct.h", kAscendcmat_mul_pingpong_basic_cmct},
       {"mat_mul_input_k_eq_zero_clear_output.h", kAscendcmat_mul_input_k_eq_zero_clear_output},
       {"batch_matmul.h", kAscendcbatch_matmul},
-      {"batch_matmul_include_headers.h", kAscendcbatch_matmul_include_headers}};
+      {"batch_matmul_include_headers.h", kAscendcbatch_matmul_include_headers},
+      {"catlass_matmul.h", kAscendccatlass_matmul},
+      {"catlass_batch_matmul.h", kAscendccatlass_batch_matmul},
+      {"catlass_mat_mul_tiling_key.h", kAscendccatlass_mat_mul_tiling_key}};
 
   AscendCApiRegistry::GetInstance().RegisterApi(api_to_file);
 }

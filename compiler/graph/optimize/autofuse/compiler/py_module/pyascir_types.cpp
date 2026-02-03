@@ -18,6 +18,7 @@
 
 #include "pyascir_types.h"
 #include "common/common_utils.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 /** SizeExpr */
 namespace pyascir {
@@ -858,6 +859,8 @@ static bool ProcessImplGraphs(PyObject *result_dict, const std::vector<ge::AscGr
       uint32_t mm_input_num = 0U;
       PY_ASSERT_GRAPH_SUCCESS(ascgen_utils::GetMutmulInputNum(node, mm_input_num));
       SET_DICT_LONG(attr_dict, "input_num", mm_input_num);
+      PyDict_SetItemString(attr_dict, "enable_catlass",
+                           att::AutoFuseConfig::EnableCatlassCodegen() ? Py_True : Py_False);
       // 将属性字典添加到结果中
       PyDict_SetItemString(result_dict, "cube_attributes", attr_dict);
 

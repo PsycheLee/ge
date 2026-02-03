@@ -22,7 +22,7 @@ target_link_options(ascir_builtin_ops PRIVATE
         -Wl,--exclude-libs,All
         )
 
-target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register ascend_protobuf)
+target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register ascend_protobuf mmpa)
 
 target_include_directories(ascir_builtin_ops PRIVATE
         ${GE_METADEF_INC_DIR}

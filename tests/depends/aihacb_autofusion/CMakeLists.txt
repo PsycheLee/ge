@@ -57,6 +57,7 @@ add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})
 target_include_directories(ascir_builtin_ops_stub PUBLIC
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/common
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
         ${GE_METADEF_DIR}/graph/ascendc_ir/generator

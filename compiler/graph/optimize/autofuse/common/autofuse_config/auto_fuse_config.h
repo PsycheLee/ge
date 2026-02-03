@@ -18,6 +18,7 @@
 #include "common/checker.h"
 #include "ge_common/ge_api_types.h"
 #include "ascgen_log.h"
+#include "mmpa/mmpa_api.h"
 
 namespace att {
 using char_t = char;
@@ -188,6 +189,13 @@ class AutoFuseConfig {
   }
   static PgoStrategyConfig &MutablePgoStrategyConfig() {
     return MutableConfig().pgo_strategy_config_;
+  }
+  static bool EnableCatlassCodegen() {
+    const char_t *env_value = std::getenv("ENABLE_CATLASS");
+    if (env_value != nullptr) {
+      return true;
+    }
+    return false;
   }
 
  private:
