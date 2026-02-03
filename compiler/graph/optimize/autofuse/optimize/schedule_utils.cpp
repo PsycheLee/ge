@@ -710,9 +710,9 @@ bool ScheduleUtils::IsScalarBrc(const ge::AscNodePtr &node) {
   if (!IsBroadcast(node)) {
     return false;
   }
-  const auto &strides = node->inputs[0].attr.strides;
-  return std::all_of(strides.begin(), strides.end(), [](const ge::Expression &stride) {
-    return ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero);
+  const auto &repeats = node->inputs[0].attr.repeats;
+  return std::all_of(repeats.begin(), repeats.end(), [](const ge::Expression &repeat) {
+    return ascgen_utils::ExpressEq(repeat, ge::sym::kSymbolOne);
   });
 }
 
