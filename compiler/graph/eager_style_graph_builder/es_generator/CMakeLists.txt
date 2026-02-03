@@ -33,6 +33,7 @@ target_link_libraries(geir_collector PRIVATE
 
 add_library(gen_esb_impl STATIC
         gen_esb.cc
+        ir_proto_codec.cc
         utils.cc
         generator_manager.cc
         )
@@ -44,6 +45,7 @@ target_link_libraries(gen_esb_impl PRIVATE
         graph_base
         error_manager
         geir_collector
+        json
         c_sec
         -lstdc++fs
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
@@ -51,7 +53,6 @@ target_link_libraries(gen_esb_impl PRIVATE
         )
 add_executable(gen_esb main.cc)
 target_compile_options(gen_esb PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-target_link_libraries(gen_esb PRIVATE gen_esb_impl intf_pub cmd_flag_info_static metadef)
+target_link_libraries(gen_esb PRIVATE gen_esb_impl intf_pub cmd_flag_info_static metadef json)
 install(TARGETS gen_esb OPTIONAL
         RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR})
-
