@@ -81,7 +81,9 @@ graphStatus GraphUtilsEx::InferShapeInNeed(const ComputeGraphPtr &graph) {
 std::vector<NodePtr> GraphUtilsEx::GetUserInputDataNodes(const ComputeGraphPtr &compute_graph) {
   std::vector<NodePtr> user_input_nodes;
   for (const auto &node : compute_graph->GetInputNodes()) {
-    if (!AttrUtils::HasAttr(node->GetOpDesc(), "_is_multi_batch_shape_data")) {
+    bool is_user_input_data = false;
+    if (AttrUtils::GetBool(node->GetOpDesc(), "_user_input_data", is_user_input_data)
+      && is_user_input_data) {
       user_input_nodes.emplace_back(node);
     }
   }
