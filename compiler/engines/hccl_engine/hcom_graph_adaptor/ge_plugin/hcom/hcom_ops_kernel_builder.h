@@ -38,6 +38,8 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult SetOpAtomicInputIndex(ge::Node &node, const std::string &sCollectiveType) override;
   HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, HcclDataType dataType,
                                 u64 &count);
+  HcclResult SetSuperKernelScopeAttr(ge::Node &node);
+  HcclResult SKGetAlgPath(HcclCMDType opType, std::string &binaryPath);
   HcclResult GetHcomReceiveOpOutputSize(const ge::OpDescPtr &op, u32 dataTypeSize, u64 &outputSize);
   HcclResult GetRootGraphID(const ge::Node &node, uint32_t &graphId);
   HcclResult GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t &hcomComm, std::string &sGroup);
@@ -66,10 +68,12 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult GetNeedMapRankFromDesc(const ge::OpDescPtr &op, bool &needMapRank);
   HcclResult GenerateTaskPrivateDef(const ge::Node &node, HCCL_KERNEL_INFO_PRIVATE_DEF &privateDefBuf,
                                     domi::TaskDef &taskDef, const std::string sCollectiveType);
-  HcclResult JudgeIsAivMode(ge::Node &node, std::string sGroup, std::string sCollectiveType, bool& ifAiv);
   HcclResult GetCountsFromOpDesc(const ge::Node &node, void*& counts, HcclCMDType opType);
   HcclResult SetAttachedStreamInfoList(ge::Node &node, const std::string &group);  // 设置附属从流信息
+  HcclResult JudgeIsAivMode(ge::Node &node, std::string sGroup, std::string sCollectiveType, bool& ifAiv);
   HcclResult TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef, const std::string sCollectiveType, const u32 aivCoreLimit);
+
+  int32_t optionFeatureBaseRefreshable_;
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
