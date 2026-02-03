@@ -10,7 +10,7 @@
 #ifndef DFLOW_INC_COMMON_DF_CHK_H_
 #define DFLOW_INC_COMMON_DF_CHK_H_
 
-#include "common/ge_common/debug/log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "acl/acl.h"
 
 // -----------------runtime related macro definitions-------------------------------
