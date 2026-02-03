@@ -38,6 +38,8 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult SetOpAtomicInputIndex(ge::Node &node, const std::string &sCollectiveType) override;
   HcclResult GetCountFromOpDesc(const ge::OpDescPtr &op, const std::string &sCollectiveType, HcclDataType dataType,
                                 u64 &count);
+  HcclResult SetSuperKernelScopeAttr(ge::Node &node);
+  HcclResult SKGetAlgPath(HcclCMDType opType, std::string &binaryPath);
   HcclResult GetHcomReceiveOpOutputSize(const ge::OpDescPtr &op, u32 dataTypeSize, u64 &outputSize);
   HcclResult GetRootGraphID(const ge::Node &node, uint32_t &graphId);
   HcclResult GetCommFromOpDesc(const ge::OpDescPtr &op, int64_t &hcomComm, std::string &sGroup);
