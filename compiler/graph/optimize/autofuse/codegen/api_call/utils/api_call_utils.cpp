@@ -329,6 +329,20 @@ void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx
 }
 
 void SaveApiLoopAxisParams(const VectorizedAxisLoopMergeStatus &merge_info, ApiLoopParams &param) {
+  if ((ge::SymbolicUtils::StaticCheckEq(merge_info.inputs_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+       ge::SymbolicUtils::StaticCheckEq(merge_info.inputs_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue) ||
+      (ge::SymbolicUtils::StaticCheckEq(merge_info.outputs_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+       ge::SymbolicUtils::StaticCheckEq(merge_info.outputs_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue)) {
+      // 对应的场景为: 输入和输出tensor尾轴stride不等于0或1，这种情况需要补轴。
+    merge_info.merge_repeats.emplace_back(ge::ops::One);
+    merge_info.merge_repeats_str.emplace_back("1");
+    for (size_t i = 0; i < merge_info.inputs_strides.size(); i++) {
+      merge_info.inputs_strides[i].emplace_back(ge::ops::Zero);
+    }
+    for (size_t i = 0; i < merge_info.outputs_strides.size(); i++) {
+      merge_info.outputs_strides[i].emplace_back(ge::ops::Zero);
+    }
+  }
   param.inputs_strides.resize(merge_info.inputs_strides.size());
   param.outputs_strides.resize(merge_info.outputs_strides.size());
   if (merge_info.merge_repeats.size() == 1) {
@@ -343,7 +357,6 @@ void SaveApiLoopAxisParams(const VectorizedAxisLoopMergeStatus &merge_info, ApiL
     for (size_t i = 0; i < param.inputs_strides.size(); i++) {
       param.inputs_strides[i].assign(merge_info.inputs_strides[i].begin(), merge_info.inputs_strides[i].end() - 1);
     }
-
     for (size_t i = 0; i < param.outputs_strides.size(); i++) {
       param.outputs_strides[i].assign(merge_info.outputs_strides[i].begin(), merge_info.outputs_strides[i].end() - 1);
     }
@@ -505,12 +518,12 @@ bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_
 void GenerateLinkStoreEventCode(const Tensor& ub, const std::string& offset_str, std::stringstream& ss) {
   std::hash<std::string> hasher;
   [[maybe_unused]] size_t hasher_value = hasher(offset_str);
-  
+
   std::stringstream ss_event_id;
   std::stringstream ss_sync_flag_id;
   ss_event_id << ub << "_e_mte3_2_mte2_" << offset_str;
   ss_sync_flag_id << ub << "_s_mte3_2_mte2_" << offset_str;
-  
+
   ss << "auto " << ss_event_id.str() << " = tpipe.AllocEventID<HardEvent::MTE3_MTE2>();" << std::endl;
   ss << "TQueSync<PIPE_MTE3, PIPE_MTE2> " << ss_sync_flag_id.str() << ";" << std::endl;
   ss << ss_sync_flag_id.str() << ".SetFlag(" << ss_event_id.str() << ");" << std::endl;
