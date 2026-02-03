@@ -137,14 +137,11 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t
     auto mem = reinterpret_cast<void *>(cpu_args1);
     args_pos += sizeof(uint64_t);
     auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(hostArgs) + args_pos);
-    if (cpu_args2 == nullptr) {
+    auto mem_size_ptr = reinterpret_cast<uint64_t *>(cpu_args2);
+    if (mem_size_ptr < 0x1000) {
       return;
     }
-    uintptr_t addr = reinterpret_cast<uintptr_t>(cpu_args2);
-    if (addr < 0x1000) {
-      return;
-    }
-    auto mem_size = *reinterpret_cast<uint64_t *>(cpu_args2);
+    auto mem_size = *mem_size_ptr;
     char serialize_dump_info[mem_size + 1];
     serialize_dump_info[mem_size] = '\0';
     (void)memcpy_s(serialize_dump_info, mem_size + 1, mem, mem_size);
