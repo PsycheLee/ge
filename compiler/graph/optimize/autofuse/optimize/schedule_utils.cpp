@@ -692,6 +692,7 @@ bool ScheduleUtils::HasComputeType(const ascir::ImplGraph &impl_graph, const ge:
   return false;
 }
 
+// 这里只支持单输入单输出brc，慎用！
 bool ScheduleUtils::IsScalarBroadcastNode(const ascir::NodeView &node) {
   GELOGD("%s[%s] output_size=%u, input_size=%u", node->GetTypePtr(), node->GetNamePtr(), node->GetOutDataNodesSize(),
          node->GetInDataNodesSize());
@@ -703,6 +704,16 @@ bool ScheduleUtils::IsScalarBroadcastNode(const ascir::NodeView &node) {
     return false;
   }
   return ascgen_utils::IsScalarInput(node->inputs[0].attr.repeats);
+}
+
+bool ScheduleUtils::IsScalarBrc(const ge::AscNodePtr &node) {
+  if (!IsBroadcast(node)) {
+    return false;
+  }
+  const auto &strides = node->inputs[0].attr.strides;
+  return std::all_of(strides.begin(), strides.end(), [](const ge::Expression &stride) {
+    return ascgen_utils::ExpressEq(stride, ge::sym::kSymbolZero);
+  });
 }
 
 bool ScheduleUtils::HasSameInput(const ge::AscNodePtr &node) {
