@@ -33,6 +33,9 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
  private:
   Om2ModelContainer container_;
 };
+
+VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path,
+                                                                    ge::graphStatus &error_code);
 }  // namespace gert
 
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_EXECUTOR_H_
