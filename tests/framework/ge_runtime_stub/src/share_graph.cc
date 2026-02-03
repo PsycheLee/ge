@@ -1575,12 +1575,14 @@ ComputeGraphPtr ShareGraph::BuildSingleNodeGraph(const std::string &node_type,
   SetNoStorage(data1->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[0]);
   SetShapeRangeNoStorage(data1->GetOpDesc(), min_shape[0], max_shape[0]);
   data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  AttrUtils::SetBool(data1->GetOpDesc(), "_user_input_data", true);
 
   auto data2 = graph->FindNode("data2");
   AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
   SetNoStorage(data2->GetOpDesc(), ge::FORMAT_ND, DT_FLOAT, shape[1]);
   SetShapeRangeNoStorage(data2->GetOpDesc(), min_shape[1], max_shape[1]);
   data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+  AttrUtils::SetBool(data2->GetOpDesc(), "_user_input_data", true);
 
   auto add1 = graph->FindNode("add1");
   add1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
@@ -6464,6 +6466,7 @@ ComputeGraphPtr ShareGraph::SimpleFooGraph() {
     if (node->GetType() == "RefData") {
       ge::AttrUtils::SetInt(node->GetOpDesc(), "index", index++);
       node->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+      AttrUtils::SetBool(node->GetOpDesc(), "_user_input_data", true);
     }
   }
   auto netoutput = main_graph->FindFirstNodeMatchType("NetOutput");
@@ -12003,6 +12006,7 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
   data1->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
   data1->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
   data1->GetOpDescBarePtr()->SetStreamId(0);
+  AttrUtils::SetBool(data1->GetOpDesc(), "_user_input_data", true);
 
   auto data2 = graph->FindNode("data2");
   SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
@@ -12010,6 +12014,7 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
   data2->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
   data2->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
   data2->GetOpDescBarePtr()->SetStreamId(0);
+  AttrUtils::SetBool(data2->GetOpDesc(), "_user_input_data", true);
 
   auto add1 = graph->FindNode("add1");
   AddCompileResult(add1, false);
@@ -12141,6 +12146,7 @@ ComputeGraphPtr ShareGraph::GraphDynamicAndStaticGraphWithVariables(int64_t &str
                     .InCnt(1)
                     .OutCnt(1)
                     .Attr(ATTR_NAME_INDEX, 0)
+                    .Attr("_user_input_data", 1)
                     .Build("data_1");
   data_1->SetStreamId(0);
   auto var_2 = OP_CFG("Variable")
@@ -12148,6 +12154,7 @@ ComputeGraphPtr ShareGraph::GraphDynamicAndStaticGraphWithVariables(int64_t &str
                    .InCnt(1)
                    .OutCnt(1)
                    .Attr(ATTR_NAME_INDEX, 1)
+                   .Attr("_user_input_data", 1)
                    .Build("var2");
   var_2->SetStreamId(0);
   var_2->SetOutputOffset({137438953572});

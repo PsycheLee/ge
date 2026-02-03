@@ -28,6 +28,7 @@ class JitInferUtils {
 
   static Status InferGraphAndGetInferredNodes(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                               std::vector<NodePtr> &infered_nodes);
+  static Status MarkUserInputAttr(const ComputeGraphPtr &graph);
 };
 }  // namespace ge
 

@@ -33,8 +33,18 @@
 #include "api/aclgrph/option_utils.h"
 #include "ge_local_context.h"
 #include "register/optimization_option_registry.h"
+#include "graph/utils/graph_utils_ex.h"
 
 namespace ge {
+std::vector<NodePtr> GraphUtilsEx::GetUserInputDataNodes(const ComputeGraphPtr &compute_graph) {
+  std::vector<NodePtr> user_input_nodes;
+  for (const auto &node : compute_graph->GetInputNodes()) {
+    if (!AttrUtils::HasAttr(node->GetOpDesc(), "_is_multi_batch_shape_data")) {
+      user_input_nodes.emplace_back(node);
+    }
+  }
+  return user_input_nodes;
+}
 bool EnableSliceSchedule() { // 桩函数
   const char_t *auto_fuse_options = nullptr;
   MM_SYS_GET_ENV(MM_ENV_AUTOFUSE_FLAGS, auto_fuse_options);
