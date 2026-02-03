@@ -13,8 +13,8 @@
 
 #include <map>
 #include <mutex>
-#include "acl/acl_rt.h"
 #include "framework/common/debug/ge_log.h"
+#include "runtime/rt.h"
 
 namespace ge {
 // acl action types
@@ -25,8 +25,8 @@ enum class MngActionType : uint32_t {
 };
 
 typedef union {
-  aclrtStream stream;
-  aclrtContext context;
+  rtStream_t stream;
+  rtContext_t context;
   int32_t device_id;
 } MngResourceHandle;
 
