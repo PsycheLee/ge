@@ -406,6 +406,12 @@ class GE_FUNC_VISIBILITY Session {
  private:
   uint64_t sessionId_{0};
 };
+
+class GE_FUNC_VISIBILITY GeOm2Utils {
+ public:
+  static Status MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
+  static Status MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
+};
 }  // namespace ge
 extern "C" {
 ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
