@@ -63,10 +63,20 @@ bool IsUnInferedNode(const NodePtr &node) {
 }
 }
 
+Status JitInferUtils::MarkUserInputAttr(const ComputeGraphPtr &graph) {
+  for (const auto &node : graph->GetDirectNode()) {
+    if (!OpTypeUtils::IsDataNode(node->GetType())) {
+      continue;
+    }
+    GE_ASSERT_TRUE(AttrUtils::SetBool(node->GetOpDesc(), "_user_input_data", true));
+  }
+  return SUCCESS;
+}
+
 Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                           std::vector<NodePtr> &infered_nodes) {
-  PrepareBeforeInferSymbol(graph, inputs);
-  InferGraphAndGetInferredNodes(graph, inputs, infered_nodes);
+  GE_ASSERT_SUCCESS(PrepareBeforeInferSymbol(graph, inputs));
+  GE_ASSERT_SUCCESS(InferGraphAndGetInferredNodes(graph, inputs, infered_nodes));
   return SUCCESS;
 }
 
@@ -83,6 +93,7 @@ Status JitInferUtils::PrepareBeforeInferSymbol(const ComputeGraphPtr &graph, con
   GE_ASSERT_SUCCESS(graph_prepare.PrepareInit(graph_node, graph->GetSessionID()));
   GE_ASSERT_SUCCESS(graph_optimize.HandleSummaryOp(graph));
   graph_prepare.SetGraphNormalized(true);  // to skip GraphOptimize::OptimizeAfterGraphNormalization
+  GE_ASSERT_SUCCESS(MarkUserInputAttr(graph));
   GE_ASSERT_SUCCESS(graph_prepare.NormalizeGraph(graph, graph_node->GetOptions(), inputs));
   GE_ASSERT_SUCCESS(graph_prepare.PrepareDynShape());
 

@@ -84,6 +84,7 @@ ComputeGraphPtr BuildAddAbsReLuReshapeAbsGraph(const vector<int64_t> &shape) {
 TEST_F(JitFullPartitionUT, return_partition_two_graph_can_infer_success_when_origin_graph_infered_not_full) {
   const auto graph = BuildAddAbsReLuReshapeAbsGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -111,6 +112,7 @@ TEST_F(JitFullPartitionUT, return_partition_two_graph_can_infer_success_when_ori
 
   // infer sliced_graph
   infered_nodes.clear();
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.sliced_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.sliced_graph, inputs, infered_nodes), SUCCESS);
   for (size_t i = 0; i < nodes.size(); ++i) {
     ASSERT_EQ(infered_nodes.at(i)->GetName(), nodes.at(i)->GetName());
@@ -122,6 +124,7 @@ TEST_F(JitFullPartitionUT, return_partition_two_graph_can_infer_success_when_ori
   for (auto it : partition_result.remaining_graph->GetAllNodes()) {
     uninfered_nodes.push_back(it);
   }
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.remaining_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.remaining_graph, inputs, infered_nodes), SUCCESS);
   for (size_t i = 0; i < infered_nodes.size(); ++i) {
     ASSERT_EQ(infered_nodes.at(i)->GetName(), uninfered_nodes.at(i)->GetName());
@@ -144,6 +147,7 @@ TEST_F(JitFullPartitionUT, return_partition_two_graph_can_infer_success_when_ori
 TEST_F(JitFullPartitionUT, return_partition_one_graph) {
   const auto graph = cg::BuildAbsAddReluReluGraph({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -171,6 +175,7 @@ TEST_F(JitFullPartitionUT, return_partition_one_graph) {
 
   // infer sliced_graph again
   infered_nodes.clear();
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.sliced_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.sliced_graph, inputs, infered_nodes), SUCCESS);
   std::sort(infered_nodes.begin(), infered_nodes.end());
   ASSERT_EQ(infered_nodes, nodes);
@@ -216,6 +221,7 @@ ComputeGraphPtr BuildAddAbsReLuReshapeGraph2(const vector<int64_t> &shape) {
 TEST_F(JitFullPartitionUT, return_partition_two_graph_conatins_uninferable_reshape) {
   const auto graph = BuildAddAbsReLuReshapeGraph2({-1, -1, -1});
   ASSERT_NE(graph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(graph), SUCCESS);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -244,6 +250,7 @@ TEST_F(JitFullPartitionUT, return_partition_two_graph_conatins_uninferable_resha
 
   // infer sliced_graph again
   infered_nodes.clear();
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.sliced_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.sliced_graph, inputs, infered_nodes), SUCCESS);
   std::sort(infered_nodes.begin(), infered_nodes.end());
   for (size_t i = 0; i < infered_nodes.size(); ++i) {
@@ -291,6 +298,7 @@ TEST_F(JitFullPartitionUT, return_partition_one_graph_can_infer_success_when_ori
   ASSERT_NE(ge_graph, nullptr);
   const auto computerGraph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   ASSERT_NE(computerGraph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(computerGraph), SUCCESS);
 
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
@@ -324,6 +332,7 @@ TEST_F(JitFullPartitionUT, return_partition_one_graph_can_infer_success_when_ori
 
   // infer sliced_graph
   infered_nodes.clear();
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.sliced_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.sliced_graph, inputs, infered_nodes), SUCCESS);
   ASSERT_EQ(infered_nodes, nodes);
 }
@@ -367,6 +376,7 @@ TEST_F(JitFullPartitionUT, return_partition_two_graph_can_infer_success_when_ori
   ASSERT_NE(ge_graph, nullptr);
   const auto computerGraph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   ASSERT_NE(computerGraph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(computerGraph), SUCCESS);
 
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
@@ -426,6 +436,7 @@ TEST_F(JitFullPartitionUT, return_partition_second_graph_can_infer_success_when_
   ASSERT_NE(ge_graph, nullptr);
   const auto computerGraph = GraphUtilsEx::GetComputeGraph(*ge_graph);
   ASSERT_NE(computerGraph, nullptr);
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(computerGraph), SUCCESS);
 
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
@@ -455,6 +466,7 @@ TEST_F(JitFullPartitionUT, return_partition_second_graph_can_infer_success_when_
 
   // infer sliced_graph
   infered_nodes.clear();
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.sliced_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.sliced_graph, inputs, infered_nodes), SUCCESS);
   for (size_t i = 0; i < nodes.size(); ++i) {
     ASSERT_EQ(infered_nodes.at(i)->GetName(), nodes.at(i)->GetName());
@@ -466,6 +478,7 @@ TEST_F(JitFullPartitionUT, return_partition_second_graph_can_infer_success_when_
   for (auto it : partition_result.remaining_graph->GetAllNodes()) {
     uninfered_nodes.push_back(it);
   }
+  ASSERT_EQ(JitInferUtils::MarkUserInputAttr(partition_result.remaining_graph), SUCCESS);
   ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.remaining_graph, inputs, infered_nodes), SUCCESS);
   ASSERT_EQ(infered_nodes.size(), 5);
   for (size_t i = 0; i < infered_nodes.size(); ++i) {
