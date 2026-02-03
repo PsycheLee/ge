@@ -9,6 +9,7 @@
  */
 
 #include "register/stream_manage_func_registry.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 StreamMngFuncRegistry &StreamMngFuncRegistry::GetInstance() {
