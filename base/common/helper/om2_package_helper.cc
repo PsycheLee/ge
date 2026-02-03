@@ -18,11 +18,42 @@
 #include "debug/ge_attr_define.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "common/helper/om2/om2_utils.h"
 
 namespace ge {
 namespace {
 constexpr auto kAttrKernelName = "_kernelname";
+Status GetDynamicBatchInfo(const OpDescPtr &op_desc, JsonFile::json &batch_info,
+                           JsonFile::json &user_designate_shape_order, int32_t dynamic_type) {
+  uint32_t batch_num = 0U;
+  if (!AttrUtils::GetInt(op_desc, ATTR_NAME_BATCH_NUM, batch_num)) {
+    GELOGI("Not multi-batch Node: %s", op_desc->GetName().c_str());
+    return SUCCESS;
+  }
+  batch_info.clear();
+
+  (void)AttrUtils::GetInt(op_desc, ATTR_DYNAMIC_TYPE, dynamic_type);
+  std::vector<std::string> user_designate_shape_order_vec;
+  (void)AttrUtils::GetListStr(op_desc, ATTR_USER_DESIGNEATE_SHAPE_ORDER, user_designate_shape_order_vec);
+  for (const auto &s : user_designate_shape_order_vec) {
+    user_designate_shape_order.push_back(s);
+  }
+  for (uint32_t i = 0U; i < batch_num; ++i) {
+    std::vector<int64_t> batch_shape;
+    const std::string attr_name = ATTR_NAME_PRED_VALUE + "_" + std::to_string(i);
+    if (!AttrUtils::GetListInt(op_desc, attr_name, batch_shape)) {
+      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail", attr_name.c_str(),
+                           op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) fail", attr_name.c_str(),
+             op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      batch_info.clear();
+      return FAILED;
+    }
+    batch_info.push_back(batch_shape);
+  }
+  return SUCCESS;
+}
 }  // namespace
 Status Om2PackageHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
                                            ModelBufferData &model, const bool is_unknown_shape) {
@@ -110,8 +141,7 @@ Status Om2PackageHelper::SaveTbeKernels(std::shared_ptr<ZipArchiveWriter> &zip_w
     if ((kernel_bin != nullptr) && (added_kernels.count(kernel_name) == 0)) {
       GELOGD("[OM2] Save kernel for node [%s], kernel name is [%s]", node_name.c_str(), kernel_name.c_str());
       const auto entry_path = kernel_bin_dir + Om2Utils::GetKernelNameWithExtension(kernel_name);
-      GE_ASSERT_TRUE(zip_writer->WriteBytes(entry_path, kernel_bin->GetBinData(), kernel_bin->GetBinDataSize()));
-      added_kernels.emplace(kernel_name);
+      GE_ASSERT_TRUE(zip_writer->WriteBytes(entry_path, kernel_bin->GetBinData(), kernel_bin->GetBinDataSize(), false));
     }
   }
   GELOGI("[OM2] Successfully saved all TBE kernels");
@@ -144,10 +174,11 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
     }
   }
 
-  auto fill_tensor_info = [](JsonFile &tensor_info, const ConstGeTensorDescPtr &tensor_desc) -> Status {
+  auto fill_tensor_info = [](JsonFile &tensor_info, const ConstGeTensorDescPtr &tensor_desc, int64_t tensor_size) -> Status {
     tensor_info.Set("shape", tensor_desc->GetShape().GetDims())
         .Set("data_type", TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()))
-        .Set("format", TypeUtils::FormatToSerialString(tensor_desc->GetFormat()));
+        .Set("format", TypeUtils::FormatToSerialString(tensor_desc->GetFormat()))
+        .Set("size", tensor_size);
     std::vector<std::pair<int64_t, int64_t>> range;
     if (tensor_desc->GetShapeRange(range) == SUCCESS) {
       tensor_info.Set("shape_range", range);
@@ -160,10 +191,26 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
 
   for (const auto &[index, op_desc] : input_op_list) {
     const auto &tensor_desc = op_desc->GetInputDescPtr(0);
+    int64_t input_size = 0;
+    if (AttrUtils::GetInt(*op_desc->GetOutputDescPtr(0U), ATTR_NAME_SPECIAL_INPUT_SIZE, input_size) &&
+        (input_size > 0)) {
+      GELOGI("data[%s] output has special size [%" PRId64 "]", op_desc->GetName().c_str(), input_size);
+    } else {
+      GE_CHK_STATUS_RET(TensorUtils::GetSize(*tensor_desc, input_size), "[Get][InputSize] failed in op: %s.",
+                        op_desc->GetName().c_str());
+    }
     GE_ASSERT_NOTNULL(tensor_desc);
     JsonFile input_info;
     input_info.Set("name", op_desc->GetName()).Set("index", index);
-    GE_ASSERT_SUCCESS(fill_tensor_info(input_info, tensor_desc));
+    GE_ASSERT_SUCCESS(fill_tensor_info(input_info, tensor_desc, input_size));
+    std::vector<int64_t> model_input_dims;
+    if (op_desc->HasAttr(ATTR_NAME_INPUT_DIMS)) {
+      // When static aipp is set, need to get the model input dims which processed by aipp
+      (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_DIMS, model_input_dims);
+    } else {
+      model_input_dims = tensor_desc->GetShape().GetDims();
+    }
+    input_info.Set("shape_v2", model_input_dims);
     input_json_array.push_back(input_info.Raw());
   }
   model_meta_info.Set("inputs", input_json_array);
@@ -172,6 +219,10 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
   std::vector<std::string> out_node_name;
   (void)AttrUtils::GetListStr(ge_model, ATTR_MODEL_OUT_NODES_NAME, out_node_name);
 
+  auto dynamic_output_shape_info_json = JsonFile::json::array();
+  auto batch_info = JsonFile::json::array();
+  auto user_designate_shape_order = JsonFile::json::array();
+  int32_t dynamic_type = 0;
   for (const auto &op_desc : output_op_list) {
     const auto out_size = op_desc->GetInputsSize();
     for (size_t i = 0UL; i < out_size; ++i) {
@@ -188,13 +239,33 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
       }
       const auto &tensor_desc = op_desc->GetInputDescPtr(i);
       GE_ASSERT_NOTNULL(tensor_desc);
+      int64_t tensor_size = 0;
+      if (AttrUtils::GetInt(tensor_desc, ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size) && (tensor_size > 0)) {
+        GELOGI("netoutput[%s] [%zu]th input has special size [%" PRId64 "]", op_desc->GetName().c_str(), i, tensor_size);
+      } else {
+        (void)TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size);
+      }
       // todo FORMAT_FRACTAL_Z 在 ModelIntroduction::CreateOutput 有个特殊处理？
       output_info.Set("name", output_name).Set("index", i);
-      GE_ASSERT_SUCCESS(fill_tensor_info(output_info, tensor_desc));
+      GE_ASSERT_SUCCESS(fill_tensor_info(output_info, tensor_desc, tensor_size));
       output_json_array.push_back(output_info.Raw());
+    }
+    std::vector<std::string> shape_info;
+    if (AttrUtils::GetListStr(op_desc, ATTR_NAME_DYNAMIC_OUTPUT_DIMS, shape_info)) {
+      for (const auto &s : shape_info) {
+        dynamic_output_shape_info_json.push_back(s);
+      }
+    }
+    if (op_desc->GetType() == CASE) {
+      GE_ASSERT_SUCCESS(GetDynamicBatchInfo(op_desc, batch_info, user_designate_shape_order, dynamic_type));
     }
   }
   model_meta_info.Set("outputs", output_json_array);
+  model_meta_info.Set("dynamic_output_shape", dynamic_output_shape_info_json);
+  model_meta_info.Set("dynamic_batch_info", batch_info);
+  model_meta_info.Set("user_designate_shape_order", user_designate_shape_order);
+  model_meta_info.Set("dynamic_type", dynamic_type);
+  model_meta_info.Set("name", ge_model->GetName());
 
   const auto model_meta_info_str = model_meta_info.Dump();
   const auto model_meta_entry_path = FormatOm2Path(OM2_MODEL_META_PATH_FORMAT, std::to_string(model_index).c_str());
