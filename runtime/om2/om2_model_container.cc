@@ -9,10 +9,12 @@
 #include <regex>
 #include "runtime/om2_model_container.h"
 #include "common/helper/om2/om2_utils.h"
+#include "common/helper/om2/json_file.h"
 #include "common/helper/om2/zip_archive.h"
 #include "graph/utils/type_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
+#include "common/checker.h"
 
 namespace gert {
 namespace {
