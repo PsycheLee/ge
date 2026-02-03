@@ -13,7 +13,7 @@
 #include <thread>
 #include "framework/common/types.h"
 #include "framework/common/debug/ge_log.h"
-#include "runtime/rt_mem_queue.h"
+#include "runtime/rt_external.h"
 #include "common/utils/bind_cpu_utils.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/ge_common/util.h"

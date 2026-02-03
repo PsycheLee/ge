@@ -12,7 +12,7 @@
 #define AIR_RUNTIME_DEPLOY_EXECUTOR_SCHED_TASK_INFO_H
 
 #include <cstdint>
-#include "runtime/rt_dfx.h"
+#include "runtime/rt_external.h"
 #include "ge/ge_api_types.h"
 #include "framework/common/ge_types.h"
 #include "framework/common/runtime_tensor_desc.h"

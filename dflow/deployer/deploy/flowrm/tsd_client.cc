@@ -11,7 +11,6 @@
 #include "deploy/flowrm/tsd_client.h"
 #include <atomic>
 #include "aicpu/queue_schedule/dgw_client.h"
-#include "runtime/dev.h"
 #include "mmpa/mmpa_api.h"
 #include "plog.h"
 #include "common/debug/log.h"
@@ -22,6 +21,7 @@
 #include "common/ge_common/util.h"
 #include "acl/acl.h"
 #include "common/df_chk.h"
+#include "runtime/rt_external.h"
 
 namespace ge {
 namespace {

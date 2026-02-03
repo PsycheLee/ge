@@ -11,8 +11,7 @@
 #include "config_parser.h"
 #include <exception>
 #include <nlohmann/json.hpp>
-#include "runtime/dev.h"
-#include "runtime/config.h"
+#include "runtime/rt_external.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/debug/log.h"
 #include "dflow/base/utils/process_utils.h"

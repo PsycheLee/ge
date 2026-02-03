@@ -11,7 +11,7 @@
 #include "executor/cpu_sched_model_builder.h"
 #include "securec.h"
 #include "framework/common/debug/log.h"
-#include "runtime/stream.h"
+#include "runtime/rt_external.h"
 #include "common/debug/ge_log.h"
 #include "graph/def_types.h"
 #include "graph/manager/util/hcom_ome_util.h"

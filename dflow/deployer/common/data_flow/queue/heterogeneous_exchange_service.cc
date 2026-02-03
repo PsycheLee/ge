@@ -16,9 +16,7 @@
 #include "dflow/base/exec_runtime/execution_runtime.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "runtime/rt_mem_queue.h"
 #include "common/utils/bind_cpu_utils.h"
-#include "rt_error_codes.h"
 #include "common/utils/rts_api_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/util/mem_utils.h"
@@ -26,7 +24,7 @@
 #include "common/utils/heterogeneous_profiler.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"
-
+#include "runtime/rt_external.h"
 #include "acl/acl.h"
 #include "common/df_chk.h"
 
