@@ -21,7 +21,7 @@ Status PneModel::SetLogicDeviceId(const std::string &logic_device_id) {
     }
     return SUCCESS;
   }
-  GE_CHECK_NOTNULL(root_graph_);
+  DF_CHECK_NOTNULL(root_graph_);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(root_graph_, ATTR_NAME_DEPLOY_DEVICE_ID, logic_device_id), FAILED,
                          "Failed to set attribute: %s", ATTR_NAME_DEPLOY_DEVICE_ID.c_str());
   GELOGI("Model[%s] set logical device = %s.", GetModelName().c_str(), logic_device_id.c_str());
@@ -51,7 +51,7 @@ Status PneModel::SetRedundantLogicDeviceId(const std::string &logic_device_id) {
     return SUCCESS;
   }
 
-  GE_CHECK_NOTNULL(root_graph_);
+  DF_CHECK_NOTNULL(root_graph_);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(root_graph_, ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID, logic_device_id), FAILED,
                          "Failed to set attribute: %s", ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID.c_str());
   GELOGI("Model[%s] set redundant logical device = %s.", GetModelName().c_str(), logic_device_id.c_str());

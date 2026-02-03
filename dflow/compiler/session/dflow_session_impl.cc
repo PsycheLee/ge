@@ -72,7 +72,7 @@ class DefaultNpuProcessNodeEngineImpl : public ProcessNodeEngineImpl {
                     const std::map<std::string, std::string> &options, const std::vector<GeTensor> &inputs,
                     PneModelPtr &model) override {
     GELOGD("Build graph begin, graph_id=%u, graph_name=%s.", graph_id, compute_graph->GetName().c_str());
-    GE_CHECK_NOTNULL(ge_session_);
+    DF_CHECK_NOTNULL(ge_session_);
 
     // option
     std::map<ge::AscendString, ge::AscendString> ascend_options;
@@ -91,7 +91,7 @@ class DefaultNpuProcessNodeEngineImpl : public ProcessNodeEngineImpl {
     model_data.model_data = model_buffer_data.data.get();
     model_data.model_len = model_buffer_data.length;
     model = FlowModelHelper::ToPneModel(model_data, compute_graph);
-    GE_CHECK_NOTNULL(model);
+    DF_CHECK_NOTNULL(model);
 
     GELOGD("Build graph end, graph_id=%u, graph_name=%s.", graph_id, compute_graph->GetName().c_str());
     return SUCCESS;
@@ -156,11 +156,11 @@ Status DFlowSessionImpl::Initialize(const std::map<std::string, std::string> &op
   }
 
   ge_session_ = MakeShared<GeSession>(ascend_options);
-  GE_CHECK_NOTNULL(ge_session_);
+  DF_CHECK_NOTNULL(ge_session_);
 
   GE_CHK_STATUS_RET(InitializeExecutionRuntime(options_), "Failed to init execution runtime");
   auto pneImpl = MakeShared<DefaultNpuProcessNodeEngineImpl>(ge_session_);
-  GE_CHECK_NOTNULL(pneImpl);
+  DF_CHECK_NOTNULL(pneImpl);
   GE_CHK_STATUS_RET(dflow_graph_manager_.Initialize(options_, pneImpl), "Failed to init dflow graph manager");
   is_initialized_ = true;
   return SUCCESS;
@@ -195,7 +195,7 @@ Status DFlowSessionImpl::AddGraph(uint32_t graph_id, const dflow::FlowGraph &gra
   }
   const auto &ge_graph = graph.ToGeGraph();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(ge_graph);
-  GE_CHECK_NOTNULL(compute_graph);
+  DF_CHECK_NOTNULL(compute_graph);
   compute_graph->SetSessionID(session_id_);
   std::string session_graph_id = std::to_string(session_id_) + "_" + std::to_string(graph_id);
   (void)AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
@@ -214,7 +214,7 @@ Status DFlowSessionImpl::AddGraph(uint32_t graph_id, const Graph &graph,
                                   const std::map<std::string, std::string> &options) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  GE_CHECK_NOTNULL(compute_graph);
+  DF_CHECK_NOTNULL(compute_graph);
   compute_graph->SetSessionID(session_id_);
   std::string session_graph_id = std::to_string(session_id_) + "_" + std::to_string(graph_id);
   (void)AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
@@ -346,7 +346,7 @@ Status DFlowSessionImpl::FeedDataFlowGraph(uint32_t graph_id, const std::vector<
   }
   auto model_id = flow_model->GetModelId();
   auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  DF_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
   auto ret = heterogeneous_executor->FeedData(indexes, ge_inputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(FAILED, "[Feed][Data]failed, DFlowSession:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id, model_id);
@@ -375,7 +375,7 @@ Status DFlowSessionImpl::FeedDataFlowGraph(uint32_t graph_id, const std::vector<
 
   auto model_id = flow_model->GetModelId();
   auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  DF_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
   auto ret = heterogeneous_executor->FeedFlowMsg(indexes, inputs, timeout);
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
                          ret, "[Feed][FlowMsg]failed, DFlowSession:%lu, graph_id=%u, model_id=%u.",
@@ -397,7 +397,7 @@ Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector
   }
   std::vector<GeTensor> ge_outputs;
   auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  DF_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
 
   ret = heterogeneous_executor->FetchData(indexes, ge_outputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
@@ -421,7 +421,7 @@ Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector
     return FAILED;
   }
   auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  DF_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
 
   ret = heterogeneous_executor->FetchFlowMsg(indexes, outputs, timeout);
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
@@ -448,10 +448,10 @@ Status DFlowSessionImpl::FeedRawData(uint32_t graph_id, const std::vector<RawDat
     GELOGI("Skip feed raw data as run flag is false.");
     return SUCCESS;
   }
-  GE_CHECK_NOTNULL(flow_model, ", DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
+  DF_CHECK_NOTNULL(flow_model, ", DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
   const auto model_id = flow_model->GetModelId();
   auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
+  DF_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
   const auto ret = heterogeneous_executor->FeedRawData(raw_data_list, index, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(FAILED, "[Feed][Data]failed, DFlowSessionImpl:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id,

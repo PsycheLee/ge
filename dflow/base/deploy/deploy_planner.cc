@@ -268,7 +268,7 @@ Status DeployPlannerBase::Initialize() {
   UpdateRelationForControlIo();  // add control input/output for submodels if needed
   UpdateRelationForDynamicSched();
   relation_reader_ = MakeUnique<ModelRelationReader>(model_relation_);
-  GE_CHECK_NOTNULL(relation_reader_);
+  DF_CHECK_NOTNULL(relation_reader_);
   GE_CHK_STATUS_RET(relation_reader_->Initialize(), "Failed to initialize model relation reader");
   const auto &root_model_endpoint_info = model_relation_.root_model_endpoint_info;
   head_model_queue_info_.output_endpoint_names = root_model_endpoint_info.input_endpoint_names;
@@ -283,7 +283,7 @@ Status DeployPlannerBase::Initialize() {
 }
 
 Status DeployPlanner::PrepareModelsAndRelation(ModelRelation &model_relation) {
-  GE_CHECK_NOTNULL(root_model_->GetModelRelation().get());
+  DF_CHECK_NOTNULL(root_model_->GetModelRelation().get());
   ModelRelationFlattener flattener(root_model_);
   std::map<std::string, PneModelPtr> name_to_models;
   GE_CHK_STATUS_RET_NOLOG(flattener.Flatten(model_relation, name_to_models));
@@ -428,7 +428,7 @@ Status DeployPlannerBase::AssignEnqueueQueues() {
     const auto &invoke_model_keys = it.second.invoke_model_keys;
     for (const auto &invoke_model_key : invoke_model_keys) {
       auto invoked_model_queue_info = relation_reader_->GetInvokedModelQueueInfo(invoke_model_key);
-      GE_CHECK_NOTNULL(invoked_model_queue_info, ", get invoked model queue info is null, model_name = %s",
+      DF_CHECK_NOTNULL(invoked_model_queue_info, ", get invoked model queue info is null, model_name = %s",
                        model_instance_name.c_str());
       // invoked model input is as feed for this model
       GE_CHK_STATUS_RET_NOLOG(
@@ -484,7 +484,7 @@ Status DeployPlannerBase::ResolveInvokedFusion() {
       }
       const auto &fusion_inputs = it2->second;
       auto invoked_model_queue_info = relation_reader_->GetInvokedModelQueueInfo(invoke_model_key);
-      GE_CHECK_NOTNULL(invoked_model_queue_info, ", get invoked model queue info is null, model_name = %s",
+      DF_CHECK_NOTNULL(invoked_model_queue_info, ", get invoked model queue info is null, model_name = %s",
                        model_instance_name.c_str());
       // invoked model input is as feed for this model
       GE_CHK_STATUS_RET(ResolveModelInvokedFusion(model_instance_name,
@@ -1878,7 +1878,7 @@ ModelRelationFlattener::ModelRelationFlattener(PneModelPtr root_model) : root_mo
 Status ModelRelationFlattener::Flatten(ModelRelation &flattened_model_relation,
                                        std::map<std::string, PneModelPtr> &name_to_models) {
   const auto &model_relation = root_model_->GetModelRelation();
-  GE_CHECK_NOTNULL(model_relation, ", FlowModel's ModelRelation is nullptr, model_name = %s",
+  DF_CHECK_NOTNULL(model_relation, ", FlowModel's ModelRelation is nullptr, model_name = %s",
                    root_model_->GetModelName().c_str());
   flattened_model_relation_.root_model_endpoint_info = model_relation->root_model_endpoint_info;
   flattened_model_relation_.invoked_model_queue_infos = model_relation->invoked_model_queue_infos;
@@ -1887,7 +1887,7 @@ Status ModelRelationFlattener::Flatten(ModelRelation &flattened_model_relation,
     const auto &submodel_info_info = it.second;
     const auto &model_name = it.first;
     const auto submodel = root_model_->GetSubmodel(model_name);
-    GE_CHECK_NOTNULL(submodel, ", Failed to get submodel, submodel_name = %s", model_name.c_str());
+    DF_CHECK_NOTNULL(submodel, ", Failed to get submodel, submodel_name = %s", model_name.c_str());
     GE_CHK_STATUS_RET(FlattenSubmodel(submodel_info_info, submodel, 0), "Failed to flatten submodel %s",
                       model_name.c_str());
   }
@@ -1908,7 +1908,7 @@ bool ModelRelationFlattener::NeedFlatten(const PneModelPtr &root_model) {
 }
 
 Status ModelRelationFlattener::Flatten(const PneModelPtr &root_model) {
-  GE_CHECK_NOTNULL(root_model);
+  DF_CHECK_NOTNULL(root_model);
   const auto is_need_flatten = NeedFlatten(root_model);
   if (!is_need_flatten) {
     GELOGD("model is no need flatten, model %s", root_model->GetModelName().c_str());
@@ -1918,10 +1918,10 @@ Status ModelRelationFlattener::Flatten(const PneModelPtr &root_model) {
     GELOGD("model need flatten but relation is null, need build relation, model %s",
            root_model->GetModelName().c_str());
     const auto &root_graph = root_model->GetRootGraph();
-    GE_CHECK_NOTNULL(root_graph, ", need build model relation, but root graph is null, model %s",
+    DF_CHECK_NOTNULL(root_graph, ", need build model relation, but root graph is null, model %s",
                      root_model->GetModelName().c_str());
     auto model_relation = MakeShared<ModelRelation>();
-    GE_CHECK_NOTNULL(model_relation, ", need build model relation, but make shared failed, model %s",
+    DF_CHECK_NOTNULL(model_relation, ", need build model relation, but make shared failed, model %s",
                      root_model->GetModelName().c_str());
     GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*root_graph, *model_relation),
                       "Failed to build ModelRelation from root graph: %s.", root_graph->GetName().c_str());
@@ -1929,7 +1929,7 @@ Status ModelRelationFlattener::Flatten(const PneModelPtr &root_model) {
     GELOGD("make model relation success, model %s", root_model->GetModelName().c_str());
   }
   auto flattened_model_relation = MakeShared<ModelRelation>();
-  GE_CHECK_NOTNULL(flattened_model_relation, ", Failed to make flatten model relation for model %s",
+  DF_CHECK_NOTNULL(flattened_model_relation, ", Failed to make flatten model relation for model %s",
                    root_model->GetModelName().c_str());
   ModelRelationFlattener flattener(root_model);
   std::map<std::string, PneModelPtr> flattened_submodels;
@@ -1960,7 +1960,7 @@ Status ModelRelationFlattener::FlattenSubmodel(const ModelRelation::ModelEndpoin
   GELOGD("To flatten submodel %s(%s) to parent model %s", pne_model->GetModelName().c_str(),
          pne_model->GetModelType().c_str(), parent_model_queue_info.model_name.c_str());
   const auto &model_relation = pne_model->GetModelRelation();
-  GE_CHECK_NOTNULL(model_relation);
+  DF_CHECK_NOTNULL(model_relation);
   GE_CHK_STATUS_RET_NOLOG(CheckConsistency(parent_model_queue_info, model_relation->root_model_endpoint_info));
   auto name_refs = BuildNameRefs(parent_model_queue_info, model_relation->root_model_endpoint_info);
   // add inner queue defs
@@ -1973,7 +1973,7 @@ Status ModelRelationFlattener::FlattenSubmodel(const ModelRelation::ModelEndpoin
     ReplaceQueueNames(name_refs, submodel_info_info.input_endpoint_names);
     ReplaceQueueNames(name_refs, submodel_info_info.output_endpoint_names);
     auto submodel = pne_model->GetSubmodel(submodel_info_info.model_name);
-    GE_CHECK_NOTNULL(submodel, "Failed to get submodel, parent_model = %s, submodel_name = %s",
+    DF_CHECK_NOTNULL(submodel, "Failed to get submodel, parent_model = %s, submodel_name = %s",
                      pne_model->GetModelName().c_str(), submodel_info_info.model_name.c_str());
     GE_CHK_STATUS_RET(FlattenSubmodel(submodel_info_info, submodel, depth + 1), "Failed to flatten submodel %s",
                       submodel_info_info.model_name.c_str());

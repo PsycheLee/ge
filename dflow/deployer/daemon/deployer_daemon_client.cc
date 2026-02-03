@@ -108,7 +108,7 @@ Status DeployerDaemonClient::ForkSubDeployerProcess(const std::string &group_nam
 Status DeployerDaemonClient::ForkAndInit() {
   // 1. create message queue
   deployer_msg_client_ = CreateMessageClient();
-  GE_CHECK_NOTNULL(deployer_msg_client_);
+  DF_CHECK_NOTNULL(deployer_msg_client_);
   const std::string queue_name_suffix = "sub_deployer_" + std::to_string(client_id_);
   GE_CHK_STATUS_RET(deployer_msg_client_->CreateMessageQueue(queue_name_suffix, req_msg_queue_id_, rsp_msg_queue_id_),
                     "Failed to create message queue for sub deployer");
@@ -129,7 +129,7 @@ Status DeployerDaemonClient::ForkAndInit() {
 
 Status DeployerDaemonClient::ProcessHeartbeatRequest(const deployer::DeployerRequest &request,
                                                      deployer::DeployerResponse &response) {
-  GE_CHECK_NOTNULL(deployer_msg_client_);
+  DF_CHECK_NOTNULL(deployer_msg_client_);
   if (sub_deployer_proc_stat_ == ProcStatus::NORMAL) {
     GELOGI("[Process][Request] client heartbeat dose not expired, client_id = %ld.", client_id_);
     GE_CHK_STATUS_RET(deployer_msg_client_->SendRequest(request, response, kHeartbeatTimeoutSec));
@@ -152,7 +152,7 @@ Status DeployerDaemonClient::ProcessHeartbeatRequest(const deployer::DeployerReq
 Status DeployerDaemonClient::ProcessDeployRequest(const deployer::DeployerRequest &request,
                                                   deployer::DeployerResponse &response) {
   GELOGD("Begin to process deploy request, type:%s", deployer::DeployerRequestType_Name(request.type()).c_str());
-  GE_CHECK_NOTNULL(deployer_msg_client_);
+  DF_CHECK_NOTNULL(deployer_msg_client_);
   GE_CHK_STATUS_RET_NOLOG(deployer_msg_client_->SendRequest(request, response, -1));
   GELOGD("Success to process deploy request, type:%s", deployer::DeployerRequestType_Name(request.type()).c_str());
   return SUCCESS;

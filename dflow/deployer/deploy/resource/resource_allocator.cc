@@ -44,7 +44,7 @@ Status ResourceAllocator::UpdateDeviceInfo(std::vector<DeployPlan::DeviceInfo> &
     auto device_info = ResourceManager::GetInstance().GetDeviceInfo(plan_device_info.GetNodeId(),
                                                                     plan_device_info.GetDeviceId(),
                                                                     plan_device_info.GetType());
-    GE_CHECK_NOTNULL(device_info);
+    DF_CHECK_NOTNULL(device_info);
     plan_device_info.SetOsId(device_info->GetOsId());
     plan_device_info.SetHcomDeviceId(device_info->GetHcomDeviceId());
   }
@@ -78,8 +78,8 @@ Status ResourceAllocator::CheckAndFilterByCompileResource(const DeviceInfo *devi
   if (!is_need_to_check_) {
     return SUCCESS;
   }
-  GE_CHECK_NOTNULL(compile_resource_);
-  GE_CHECK_NOTNULL(device_info);
+  DF_CHECK_NOTNULL(compile_resource_);
+  DF_CHECK_NOTNULL(device_info);
   if (device_info->GetDeviceType() == DeviceType::CPU) {
     if (curr_res_info.host_resource_type != compile_resource_->host_resource_type) {
       GELOGE(FAILED, "Current host resource %s is not same as compile stage host resource %s",
@@ -118,7 +118,7 @@ Status ResourceAllocator::CheckAfterFilterDevice(const std::set<std::string> &de
   if (!is_need_to_check_) {
     return SUCCESS;
   }
-  GE_CHECK_NOTNULL(compile_resource_);
+  DF_CHECK_NOTNULL(compile_resource_);
   for (const auto &logic_dev_id : compile_resource_->logic_dev_id_to_res_type) {
     if (device_index.count(logic_dev_id.first) == 0) {
       GELOGE(FAILED, "Can not fount logic device id %s from compile resource in curent env.",

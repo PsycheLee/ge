@@ -70,7 +70,7 @@ Status DynamicModelExecutor::Initialize() {
   const std::string aicpu_so_name = is_host_ ? kHostAicpu : kAicpu;
   aicpu_handle_ = mmDlopen(aicpu_so_name.c_str(), static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
       static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHECK_NOTNULL(aicpu_handle_);
+  DF_CHECK_NOTNULL(aicpu_handle_);
   GELOGI("Executor dlopen[%s] success.", aicpu_so_name.c_str());
   if (!is_host_) {
     std::string parallel_mode;
@@ -329,7 +329,7 @@ Status DynamicModelExecutor::PublishOutputWithoutExecute() {
     void *dst_head_buf = nullptr;
     uint64_t dst_head_size = 0U;
     GE_CHK_RT_RET(rtMbufGetPrivInfo(output_mbuf_addresses_[i], &dst_head_buf, &dst_head_size));
-    GE_CHECK_NOTNULL(dst_head_buf);
+    DF_CHECK_NOTNULL(dst_head_buf);
     GE_CHK_BOOL_RET_STATUS(dst_head_size >= sizeof(ExchangeService::MsgInfo), FAILED,
                            "dst_head_size = %lu, size of ExchangeService::MsgInfo = %zu.",
                            dst_head_size, sizeof(ExchangeService::MsgInfo));
@@ -347,7 +347,7 @@ Status DynamicModelExecutor::PublishOutputWithoutExecute() {
     GELOGD("The output[%zu] data ret code = %d.", i, msg_info->ret_code);
     void *buffer_data = nullptr;
     GE_CHK_RT_RET(rtMbufGetBuffAddr(output_mbuf_addresses_[i], &buffer_data));
-    GE_CHECK_NOTNULL(buffer_data);
+    DF_CHECK_NOTNULL(buffer_data);
     auto *const runtime_tensor_desc = reinterpret_cast<RuntimeTensorDesc *>(buffer_data);
     // empty tensor shape: dim_num = 1; dim_value = 0;
     runtime_tensor_desc->shape[0] = 1L;
@@ -421,7 +421,7 @@ Status DynamicModelExecutor::UpdateBufferDataAddr(size_t index, void *&buffer_da
   auto buffer_base = PtrToPtr<void, uint8_t>(buffer_data);
   for (int32_t i = 0; i < input_fusion_offsets_[index]; ++i) {
     auto input_base = PtrAdd(buffer_base, buffer_size, total_offset);
-    GE_CHECK_NOTNULL(input_base);
+    DF_CHECK_NOTNULL(input_base);
     GE_CHECK_LE(total_offset, buffer_size - sizeof(RuntimeTensorDesc));
     auto tensor_desc = PtrToPtr<uint8_t, RuntimeTensorDesc>(buffer_base);
     total_offset += sizeof(RuntimeTensorDesc);
@@ -491,7 +491,7 @@ Status DynamicModelExecutor::PrepareInputs(std::vector<DataBuffer> &model_inputs
 }
 
 Status DynamicModelExecutor::ParseModelDesc(const ComputeGraphPtr &root_graph) {
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   input_tensor_descs_.resize(num_inputs_);
   input_tensor_sizes_.resize(num_inputs_);
   is_input_dynamic_.resize(num_inputs_);
@@ -516,7 +516,7 @@ Status DynamicModelExecutor::ParseModelDesc(const ComputeGraphPtr &root_graph) {
                              "Data index of node %s out of range, index = %u num_inputs = %zu",
                              node->GetName().c_str(), index, is_input_dynamic_.size());
       const auto &tensor_desc = node->GetOpDesc()->MutableOutputDesc(0U);
-      GE_CHECK_NOTNULL(tensor_desc);
+      DF_CHECK_NOTNULL(tensor_desc);
       input_tensor_descs_[index] = *tensor_desc;
       int64_t tensor_size = -1;
       GE_CHK_STATUS_RET_NOLOG(GetTensorSize(*tensor_desc, tensor_size));
@@ -574,7 +574,7 @@ bool DynamicModelExecutor::IsEventOutput(const int64_t index) const {
 
 Status DynamicModelExecutor::GetInputAndOutputNum(const ComputeGraphPtr &root_graph,
                                                   const ModelQueueParam &model_queue_param) {
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   input_events_num_ = model_queue_param.input_events.size();
   GE_ASSERT_TRUE(input_events_num_ == 0, "input_events_num_ not equal to 0.");  // delete when delete event situation
   output_events_num_ = model_queue_param.output_events.size();
@@ -848,7 +848,7 @@ Status DynamicModelExecutor::LoadWithAicpuSd(const ComputeGraphPtr &root_graph,
   const std::string kLoadFunc =
       ((input_events_num_ + output_events_num_) == 0UL) ? "AicpuLoadModelWithQ" : "AicpuLoadModel";
   const auto load_func = reinterpret_cast<int32_t (*)(void *)>(mmDlsym(aicpu_handle_, kLoadFunc.c_str()));
-  GE_CHECK_NOTNULL(load_func);
+  DF_CHECK_NOTNULL(load_func);
   int32_t ret = load_func(&model_.model_info_);
   if (ret != 0) {
     GELOGE(FAILED, "Failed to invoke AicpuLoadModelWithQ, ret = %d", ret);
@@ -1064,7 +1064,7 @@ Status DynamicModelExecutor::DoLoadModel(const ModelData &model_data, const Comp
   rtCtxSetCurrent(rt_context_);
   GE_CHK_STATUS_RET(InitExternalWeightMem(root_graph, external_weight_mem_data_), "Failed to init external weright mem.");
   handle_ = aclmdlCreateConfigHandle();
-  GE_CHECK_NOTNULL(handle_, "Create acl load config handle failed.");
+  DF_CHECK_NOTNULL(handle_, "Create acl load config handle failed.");
   GE_CHK_STATUS_RET(GenerateLoadConfig(model_data, external_weight_mem_data_, handle_));
   ret = aclmdlLoadWithConfig(handle_, &model_id_);
   if (ret != ACL_SUCCESS) {
@@ -1080,7 +1080,7 @@ Status DynamicModelExecutor::DoLoadModel(const ModelData &model_data, const Comp
 Status DynamicModelExecutor::GenerateLoadConfig(const ModelData &model_data, const std::vector<FileConstantMem> &external_weight_mem_data, aclmdlConfigHandle *handle) {
   GELOGD("[GenerateLoadConfig] Start to generate acl type load config.");
   aclError ret;
-  GE_CHECK_NOTNULL(handle, "Failed to create acl config handle.");
+  DF_CHECK_NOTNULL(handle, "Failed to create acl config handle.");
   for (auto &external_weight : external_weight_mem_data) {
     ret = aclmdlSetExternalWeightAddress(handle, external_weight.file_name.c_str(), 
                                                     const_cast<void *>(external_weight.device_mem), external_weight.mem_size);
@@ -1103,7 +1103,7 @@ Status DynamicModelExecutor::InitExternalWeightMem(const ComputeGraphPtr &root_g
   // load external weight
   for (const auto &node : root_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     if (op_desc->GetType() != FILECONSTANT) {
       continue;
     }
@@ -1162,10 +1162,10 @@ Status DynamicModelExecutor::CreateInputDataset(const std::vector<DataBuffer> &i
   input_data_buffer_.resize(num_inputs_);
   acl_tensor_desc_.resize(num_inputs_);
   input_dataset_ = aclmdlCreateDataset();
-  GE_CHECK_NOTNULL(input_dataset_);
+  DF_CHECK_NOTNULL(input_dataset_);
   for (size_t i = 0U; i < num_inputs_; ++i){
     input_data_buffer_[i] = aclCreateDataBuffer(inputs[i].data, static_cast<size_t>(inputs[i].length));
-    GE_CHECK_NOTNULL(input_data_buffer_[i]);
+    DF_CHECK_NOTNULL(input_data_buffer_[i]);
     ret = aclmdlAddDatasetBuffer(input_dataset_, input_data_buffer_[i]);
     GE_ASSERT_TRUE(ret == ACL_SUCCESS, "Failed to add acl input databuffer to dataset.");
   }
@@ -1189,15 +1189,15 @@ Status DynamicModelExecutor::CreateOutputDataset(const std::vector<DataBuffer> &
   // acl type output
   output_data_buffer_.resize(num_outputs_);
   model_desc_ = aclmdlCreateDesc();
-  GE_CHECK_NOTNULL(model_desc_);
+  DF_CHECK_NOTNULL(model_desc_);
   auto ret = aclmdlGetDesc(model_desc_, model_id_);
   GE_ASSERT_TRUE(ret == ACL_SUCCESS, "Failed to get acl model description.");
 
   output_dataset_ = aclmdlCreateDataset();
-  GE_CHECK_NOTNULL(output_dataset_);
+  DF_CHECK_NOTNULL(output_dataset_);
   for (size_t i = 0; i < num_outputs_; ++i){
     output_data_buffer_[i] = aclCreateDataBuffer(outputs[i].data, static_cast<size_t>(outputs[i].length));
-    GE_CHECK_NOTNULL(output_data_buffer_[i]);
+    DF_CHECK_NOTNULL(output_data_buffer_[i]);
     ret = aclmdlAddDatasetBuffer(output_dataset_, output_data_buffer_[i]);
     GE_ASSERT_TRUE(ret == ACL_SUCCESS, "Failed to add acl output databuffer to dataset.");
   }
@@ -1253,7 +1253,7 @@ Status DynamicModelExecutor::GetGlobalStepAddr() {
     aclError ret = aclrtMalloc(&new_allocated_global_step_, sizeof(int64_t), ACL_MEM_MALLOC_HUGE_FIRST);
     GE_ASSERT_TRUE(ret == ACL_SUCCESS, "Failed to malloc device mem.");
   }
-  GE_CHECK_NOTNULL(new_allocated_global_step_);
+  DF_CHECK_NOTNULL(new_allocated_global_step_);
   global_step_ = PtrToValue(new_allocated_global_step_);
   GELOGI("Create global step success.");
   return SUCCESS;
@@ -1325,7 +1325,7 @@ Status DynamicModelExecutor::AicpuClearModel(const int32_t clear_type) {
   const auto clear_func =
     reinterpret_cast<int32_t (*)(const ReDeployConfig *const)>(mmDlsym(aicpu_handle_,
     aicpuModelClearFuncName));
-  GE_CHECK_NOTNULL(clear_func);
+  DF_CHECK_NOTNULL(clear_func);
   ReDeployConfig config;
   config.modelIdNum = 1U;
   config.modelIdsAddr = PtrToValue(&aicpu_model_id_);
@@ -1338,14 +1338,14 @@ Status DynamicModelExecutor::AicpuClearModel(const int32_t clear_type) {
 Status DynamicModelExecutor::CheckLocalAicpuSupportExceptionNotify() const {
   const auto notify_func = reinterpret_cast<int32_t (*)(const DataFlowExceptionNotify *const)>(
       mmDlsym(aicpu_handle_, kModelProcessDataException));
-  GE_CHECK_NOTNULL(notify_func);
+  DF_CHECK_NOTNULL(notify_func);
   return SUCCESS;
 }
 
 Status DynamicModelExecutor::ExceptionNotify(uint32_t type, uint64_t trans_id) {
   const auto notify_func = reinterpret_cast<int32_t (*)(const DataFlowExceptionNotify *const)>(
       mmDlsym(aicpu_handle_, kModelProcessDataException));
-  GE_CHECK_NOTNULL(notify_func);
+  DF_CHECK_NOTNULL(notify_func);
   DataFlowExceptionNotify notify_info{};
   notify_info.transId = trans_id;
   notify_info.type = type;

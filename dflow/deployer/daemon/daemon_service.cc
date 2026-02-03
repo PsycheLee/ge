@@ -170,7 +170,7 @@ void DaemonService::ProcessHeartbeatRequest(const deployer::DeployerRequest &req
 
 Status DaemonService::InitClientManager() {
   client_manager_ = MakeUnique<DaemonClientManager>();
-  GE_CHECK_NOTNULL(client_manager_);
+  DF_CHECK_NOTNULL(client_manager_);
   GE_CHK_STATUS_RET(client_manager_->Initialize(), "Failed to initialize ClientManager");
   return SUCCESS;
 }
@@ -230,7 +230,7 @@ void DaemonService::Finalize() {
 
 Status DeployerDaemonService::Initialize() {
   daemon_service_ = MakeUnique<DaemonService>();
-  GE_CHECK_NOTNULL(daemon_service_);
+  DF_CHECK_NOTNULL(daemon_service_);
   return daemon_service_->Initialize();
 }
 

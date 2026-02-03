@@ -31,7 +31,7 @@ Status NPUProcessNodeEngine::Finalize() {
 Status NPUProcessNodeEngine::BuildGraph(uint32_t graph_id, ComputeGraphPtr &compute_graph,
                                         const std::map<std::string, std::string> &options,
                                         const std::vector<GeTensor> &inputs, PneModelPtr &model) {
-  GE_CHECK_NOTNULL(impl_);
+  DF_CHECK_NOTNULL(impl_);
   GE_CHK_STATUS_RET(impl_->BuildGraph(graph_id, compute_graph, options, inputs, model),
                     "Failed to build graph, graph_id=%u, graph_name=%s", graph_id, compute_graph->GetName().c_str());
 

@@ -157,11 +157,11 @@ Status ProxyDynamicModelExecutor::CheckInputs() {
   is_need_execute_model_ = true;
   data_ret_code_ = 0;
   void *req_mbuf = model_execute_param_.req_mbuf;
-  GE_CHECK_NOTNULL(req_mbuf);
+  DF_CHECK_NOTNULL(req_mbuf);
   void *head_buf = nullptr;
   uint64_t head_size = 0U;
   GE_CHK_RT_RET(rtMbufGetPrivInfo(reinterpret_cast<rtMbufPtr_t>(req_mbuf), &head_buf, &head_size));
-  GE_CHECK_NOTNULL(head_buf);
+  DF_CHECK_NOTNULL(head_buf);
   GE_CHECK_GE(head_size, sizeof(ExchangeService::MsgInfo));
   ExchangeService::MsgInfo *msg_info = reinterpret_cast<ExchangeService::MsgInfo *>(
       static_cast<char_t *>(head_buf) + head_size - sizeof(ExchangeService::MsgInfo));
@@ -237,7 +237,7 @@ Status ProxyDynamicModelExecutor::PrepareInputs(std::vector<DataBuffer> &model_i
              input_tensor_sizes_[i], *addr, device_id_, model_id_, runtime_model_id_);
       req_data_offset += sizeof(uint64_t);
     }
-    GE_CHECK_NOTNULL(data_buffer.data);
+    DF_CHECK_NOTNULL(data_buffer.data);
     data_buffer.placement = kPlacementDevice;
     model_inputs.emplace_back(data_buffer);
   }
@@ -311,7 +311,7 @@ Status ProxyDynamicModelExecutor::UpdateOutputs(std::vector<DataBuffer> &model_o
   if (!dynamic_output_tensor_descs.empty()) {
     void *buffer_addr = nullptr;
     GE_CHK_RT_RET(rtMbufGetBuffAddr(model_execute_param_.resp_mbuf, &buffer_addr));
-    GE_CHECK_NOTNULL(buffer_addr);
+    DF_CHECK_NOTNULL(buffer_addr);
     GE_CHK_BOOL_RET_STATUS(memcpy_s(static_cast<uint8_t *>(buffer_addr), buffer_size,
                                     dynamic_output_tensor_descs.data(),
                                     dynamic_output_tensor_descs.size() * sizeof(RuntimeTensorDesc)) == EOK,
@@ -337,7 +337,7 @@ Status ProxyDynamicModelExecutor::PublishOutputWithoutExecute() {
 
   void *buffer_addr = nullptr;
   GE_CHK_STATUS_RET(rtMbufGetBuffAddr(model_execute_param_.resp_mbuf, &buffer_addr));
-  GE_CHECK_NOTNULL(buffer_addr);
+  DF_CHECK_NOTNULL(buffer_addr);
   for (size_t i = 0UL; i < dynamic_output_num; i++) {
     RuntimeTensorDesc *runtime_tensor_desc = reinterpret_cast<RuntimeTensorDesc *>(buffer_addr);
     // empty tensor shape: dim_num = 1; dim_value = 0;
@@ -406,10 +406,10 @@ void ProxyDynamicModelExecutor::Dispatcher() {
 Status ProxyDynamicModelExecutor::PrepareMsgMbuf(rtMbufPtr_t &req_msg_mbuf, rtMbufPtr_t &resp_msg_mbuf) const {
   GE_CHK_STATUS_RET_NOLOG(DoDequeue(device_id_, static_cast<uint32_t>(req_msg_queue_id_),
                                     req_msg_mbuf, kMsgQueueDequeueTimeout));
-  GE_CHECK_NOTNULL(req_msg_mbuf);
+  DF_CHECK_NOTNULL(req_msg_mbuf);
   GE_DISMISSABLE_GUARD(req_msg_mbuf, [req_msg_mbuf]() {rtMbufFree(req_msg_mbuf);});
   GE_CHK_RT_RET(rtMbufAlloc(&resp_msg_mbuf, resp_total_len_));
-  GE_CHECK_NOTNULL(resp_msg_mbuf);
+  DF_CHECK_NOTNULL(resp_msg_mbuf);
   GE_DISMISSABLE_GUARD(resp_msg_mbuf, [resp_msg_mbuf]() {rtMbufFree(resp_msg_mbuf);});
   GE_CHK_RT_RET(rtMbufSetDataLen(resp_msg_mbuf, resp_total_len_));
   GE_CHK_RT_RET(CopyMbufHead(req_msg_mbuf, resp_msg_mbuf));
@@ -472,7 +472,7 @@ Status ProxyDynamicModelExecutor::DequeueMbuf(const int32_t device_id, const uin
     return RT_ERROR_TO_GE_STATUS(ret);
   }
   GE_CHK_RT_RET(rtMbufAlloc(&mbuf, data_buffer_size));
-  GE_CHECK_NOTNULL(mbuf);
+  DF_CHECK_NOTNULL(mbuf);
   GE_DISMISSABLE_GUARD(mbuf, [mbuf]() {rtMbufFree(mbuf);});
   uint64_t head_size = 0U;
   void *control_data = nullptr;

@@ -377,7 +377,7 @@ Status SchedTaskPostprocessDynamicOutput::Init(const uint64_t resp_msg_mbuf_addr
                          "size of output_mbuf_addrs[%zu].",
                          output_static_tensor_num, dynamic_outputs_num, output_mbuf_addrs.size());
   if (output_static_tensor_num != 0UL) {
-    GE_CHECK_NOTNULL(output_static_tensor_descs);
+    DF_CHECK_NOTNULL(output_static_tensor_descs);
   }
   const size_t outputs_num = output_mbuf_addrs.size();
   const size_t inputs_num = input_mbuf_addrs.size();

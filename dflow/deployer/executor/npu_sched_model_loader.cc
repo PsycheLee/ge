@@ -224,7 +224,7 @@ Status NpuSchedModelLoader::CreateSchedTasks() {
 
 Status NpuSchedModelLoader::DistributeTasks() const {
   for (auto &task : sched_tasks_) {
-    GE_CHECK_NOTNULL(task);
+    DF_CHECK_NOTNULL(task);
     GE_CHK_STATUS_RET(task->Distribute());
   }
   return SUCCESS;
@@ -280,7 +280,7 @@ Status NpuSchedModelLoader::CreateModelBatchDequeueTask(const aclrtStream stream
                                                         std::vector<uint64_t> &mbuf_addrs) {
   // create model batch dequeue task
   const auto task = MakeShared<SchedTaskModelBatchDequeue>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   std::vector<uint64_t> unique_input_mbuf_addrs;
   GE_CHK_STATUS_RET_NOLOG(task->Init(queue_ids, align_interval, align_offsets, mbuf_addrs));
   sched_tasks_.push_back(task);
@@ -292,7 +292,7 @@ Status NpuSchedModelLoader::CreateModelGatherDequeueTask(const aclrtStream strea
                                                          std::vector<uint64_t> &mbuf_addrs) {
   // create model batch dequeue task
   const auto task = MakeShared<SchedTaskModelGatherDequeue>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(queues, input_align_attrs_, mbuf_addrs));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -318,7 +318,7 @@ Status NpuSchedModelLoader::UpdateFusionInputsMbufAddr(const std::vector<uint64_
 
 Status NpuSchedModelLoader::CreatePrepareDynamicInputOutputTask(const aclrtStream stream) {
   const auto task = MakeShared<SchedTaskPrepareDynamicInputOutput>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(input_dynamic_flags_, input_mbuf_addrs_,
                                      model_queue_param_.input_fusion_offsets, output_tensor_sizes_,
                                      output_mbuf_addrs_, req_msg_mbuf_addr_, enable_post_process_v2_));
@@ -329,7 +329,7 @@ Status NpuSchedModelLoader::CreatePrepareDynamicInputOutputTask(const aclrtStrea
 Status NpuSchedModelLoader::CreateEnqueueTask(const aclrtStream stream, const uint32_t queue_id,
                                               const uint64_t mbuf_addr) {
   const auto task = MakeShared<SchedTaskModelEnqueue>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(queue_id, mbuf_addr));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -342,7 +342,7 @@ uint32_t NpuSchedModelLoader::GenerateNotifyId() const {
 
 Status NpuSchedModelLoader::CreateNotifyRecordTask(const aclrtStream stream, const uint32_t notify_id) {
   const auto task = MakeShared<SchedTaskNotifyRecord>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(notify_id));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -350,7 +350,7 @@ Status NpuSchedModelLoader::CreateNotifyRecordTask(const aclrtStream stream, con
 
 Status NpuSchedModelLoader::CreateNotifyWaitTask(const aclrtStream stream, const uint32_t notify_id) {
   const auto task = MakeShared<SchedTaskNotifyWait>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(notify_id));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -358,7 +358,7 @@ Status NpuSchedModelLoader::CreateNotifyWaitTask(const aclrtStream stream, const
 
 Status NpuSchedModelLoader::CreateStreamRepeatTask(const aclrtStream stream) {
   const auto task = MakeShared<SchedTaskStreamRepeat>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(runtime_model_id_));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -367,7 +367,7 @@ Status NpuSchedModelLoader::CreateStreamRepeatTask(const aclrtStream stream) {
 Status NpuSchedModelLoader::CreateZeroCopyTask(const aclrtStream stream, const std::vector<uint64_t> &src_addrs,
                                                std::vector<uint64_t> &dst_addrs) {
   const auto task = MakeShared<SchedTaskZeroCopy>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(src_addrs, dst_addrs));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -376,7 +376,7 @@ Status NpuSchedModelLoader::CreateZeroCopyTask(const aclrtStream stream, const s
 Status NpuSchedModelLoader::CreateDequeueTask(const aclrtStream stream, const uint32_t queue_id,
                                               uint64_t &mbuf_addr) {
   const auto task = MakeShared<SchedTaskModelDequeue>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(queue_id, mbuf_addr));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -384,7 +384,7 @@ Status NpuSchedModelLoader::CreateDequeueTask(const aclrtStream stream, const ui
 
 Status NpuSchedModelLoader::CreatePostprocessDynamicOutputTask(const aclrtStream stream) {
   const auto task = MakeShared<SchedTaskPostprocessDynamicOutput>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(resp_msg_mbuf_addr_, postproc_input_mbuf_addrs_, postproc_output_mbuf_addrs_,
                                      output_dynamic_flags_, output_static_tensor_descs_, output_static_tensor_num_,
                                      enable_post_process_v2_));
@@ -405,7 +405,7 @@ Status NpuSchedModelLoader::CreateModelBatchEnqueueTask(const aclrtStream stream
                                                         const std::vector<uint32_t> &queue_ids,
                                                         const std::vector<uint64_t> &mbuf_addrs) {
   const auto task = MakeShared<SchedTaskModelBatchEnqueue>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   GE_CHK_STATUS_RET_NOLOG(task->Init(queue_ids, mbuf_addrs));
   sched_tasks_.push_back(task);
   return SUCCESS;
@@ -413,7 +413,7 @@ Status NpuSchedModelLoader::CreateModelBatchEnqueueTask(const aclrtStream stream
 
 Status NpuSchedModelLoader::CreateMarkStepTask(const aclrtStream stream) {
   const auto task = MakeShared<SchedTaskMarkStep>(stream);
-  GE_CHECK_NOTNULL(task);
+  DF_CHECK_NOTNULL(task);
   const auto dump_step = DumpManager::GetInstance().GetDumpProperties(kInferSessionId).GetDumpStep();
   GE_CHK_STATUS_RET_NOLOG(task->Init(model_queue_param_.group_total_count, model_queue_param_.group_index,
                                      model_queue_param_.group_policy, dump_step, global_step_));

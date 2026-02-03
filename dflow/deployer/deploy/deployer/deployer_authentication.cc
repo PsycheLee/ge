@@ -104,14 +104,14 @@ Status DeployerAuthentication::AuthSign(const std::string &data, std::string &si
   GE_CHK_BOOL_RET_STATUS(get_sign_data_proc != nullptr, FAILED, "[Dlsym][So] failed, func name = %s, error_msg = %s",
                          kFuncNameGetSignLength, mmDlerror());
   auto result = new_proc();
-  GE_CHECK_NOTNULL(result);
+  DF_CHECK_NOTNULL(result);
   GE_MAKE_GUARD(result, ([result, delete_proc]() {
     delete_proc(result);
   }));
   auto ret = sign_proc(reinterpret_cast<const unsigned char *>(data.c_str()), data.length(), result);
   GE_CHK_STATUS_RET(ret, "Failed to auth sign, ret = %d.", ret);
   auto sign = get_sign_data_proc(result);
-  GE_CHECK_NOTNULL(sign);
+  DF_CHECK_NOTNULL(sign);
   auto sign_len = get_sign_len_proc(result);
   sign_data = std::string(reinterpret_cast<const char *>(sign), sign_len);
   GEEVENT("Deployer auth sign successfully, data = %s.", data.c_str());

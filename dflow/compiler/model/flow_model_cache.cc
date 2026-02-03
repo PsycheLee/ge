@@ -82,7 +82,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
                                          const std::string &cache_dir,
                                          const std::string &graph_key) {
   cache_enable_ = false;
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   if (root_graph->TryGetExtAttr<bool>("_is_built_in_for_data_flow", false)) {
     GELOGI("The graph[%s] is no need cache.", root_graph->GetName().c_str());
     return SUCCESS;
@@ -123,7 +123,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
 
 Status FlowModelCache::Init(const ComputeGraphPtr &root_graph) {
   cache_enable_ = false;
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   std::string original_graph_name;
   if (AttrUtils::GetStr(root_graph, kSuspendGraphOriginalName, original_graph_name) &&
       (!original_graph_name.empty())) {
@@ -181,7 +181,7 @@ Status FlowModelCache::Init(const ComputeGraphPtr &root_graph) {
   graph_id_ = root_graph->GetGraphID();
   cache_enable_ = true;
   const auto &external_weight_manager = ExternalWeightManagerPool::Instance().GetManager(GetContext().SessionId());
-  GE_CHECK_NOTNULL(external_weight_manager);
+  DF_CHECK_NOTNULL(external_weight_manager);
   external_weight_manager->SetWeightPath(cache_dir_ + kFinalWeightDirName);
   GELOGI("Init end, cache_dir=%s, graph_key=%s, cache_file=%s, index_file=%s, cache manual check = %d.",
          cache_dir_.c_str(), cache_index_.graph_key.c_str(), cache_index_.cache_file_name.c_str(),

@@ -36,7 +36,7 @@ Status DeployerProxy::Initialize(const std::vector<NodeConfig> &node_config_list
   for (size_t i = 0U; i < node_config_list.size(); ++i) {
     const auto &node_config = node_config_list[i];
     auto deployer = CreateDeployer(node_config);
-    GE_CHECK_NOTNULL(deployer);
+    DF_CHECK_NOTNULL(deployer);
     GE_CHK_STATUS_RET(deployer->Initialize(), "Failed to initialize deployer, id = %zu", i);
     deployers_.emplace_back(std::move(deployer));
     auto node_key = node_config.ipaddr + ":" + std::to_string(node_config.port);
@@ -50,7 +50,7 @@ Status DeployerProxy::Initialize(const NodeConfig &node_config) {
   std::lock_guard<std::mutex> lk(mu_);
   deployers_.clear();
   auto deployer = CreateDeployer(node_config, false);
-  GE_CHECK_NOTNULL(deployer);
+  DF_CHECK_NOTNULL(deployer);
   GE_CHK_STATUS_RET(deployer->Initialize(), "Failed to initialize deployer.");
   deployers_.emplace_back(std::move(deployer));
   GELOGI("Deployer initialized successfully.");

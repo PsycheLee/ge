@@ -112,7 +112,7 @@ Status FlowModelSender::GetAllRelatedVarManager(
     device_ids[node_id].emplace(device_info.GetDeviceId());
     // static graph in non soc device no need to transfer fileconst, load on host thread
     auto root_graph = model->GetRootGraph();
-    GE_CHECK_NOTNULL(root_graph);
+    DF_CHECK_NOTNULL(root_graph);
     if (node_id != local_node_id) {
       for (const auto &node : root_graph->GetAllNodes()) {
         if (node->GetType() == FILECONSTANT) {
@@ -132,7 +132,7 @@ Status FlowModelSender::GetOpFileInfo(const OpDescPtr &op_desc,
                                       size_t &offset,
                                       size_t &length) {
   ge::ConstGeTensorDescPtr tensor_desc = op_desc->GetOutputDescPtr(0U);
-  GE_CHECK_NOTNULL(tensor_desc);
+  DF_CHECK_NOTNULL(tensor_desc);
   int64_t total_length = 0;
   GE_CHK_STATUS_RET(TensorUtils::GetTensorSizeInBytes(*tensor_desc, total_length),
                     "Failed to get size of file constant(%s).", op_desc->GetName().c_str());
@@ -189,7 +189,7 @@ Status FlowModelSender::TransferFileConstants(
                         std::to_string(length) + "_" +
                         std::to_string(node_id);
         ge::ConstGeTensorDescPtr tensor_desc = op_desc->GetOutputDescPtr(0U);
-        GE_CHECK_NOTNULL(tensor_desc);
+        DF_CHECK_NOTNULL(tensor_desc);
 
         SendInfo send_info;
         send_info.session_id = session_id;
@@ -280,7 +280,7 @@ Status FlowModelSender::CopyOneWeightToTransfer(const SendInfo &send_info,
                     "Get or create transfer weight flow route plan failed.");
   auto local_route =
       FlowRouteManager::GetInstance().QueryRoute(FlowRouteType::kTransferFlowRoute, remote_route.route_id());
-  GE_CHECK_NOTNULL(local_route);
+  DF_CHECK_NOTNULL(local_route);
   std::vector<DeployQueueAttr> queue_attrs;
   local_route->GetQueueAttrs(queue_attrs);
   GE_CHK_BOOL_RET_STATUS(queue_attrs.size() >= 1U, FAILED,
@@ -293,7 +293,7 @@ Status FlowModelSender::CopyOneWeightToTransfer(const SendInfo &send_info,
   });
 
   auto tensor_desc = op_desc->MutableOutputDesc(0);
-  GE_CHECK_NOTNULL(tensor_desc);
+  DF_CHECK_NOTNULL(tensor_desc);
   rtMemType_t memory_type = RT_MEMORY_HBM;
   auto mem_type = static_cast<uint32_t>(RT_MEMORY_DEFAULT);
   if (AttrUtils::GetInt(op_desc, ATTR_OUTPUT_MEMORY_TYPE, mem_type) && (mem_type == 1)) {  // 1: rdma
@@ -303,11 +303,11 @@ Status FlowModelSender::CopyOneWeightToTransfer(const SendInfo &send_info,
   deployer::DeployerRequest request;
   request.set_type(deployer::kDownloadSharedContent);
   auto shared_content_desc_request = request.mutable_shared_content_desc_request();
-  GE_CHECK_NOTNULL(shared_content_desc_request);
+  DF_CHECK_NOTNULL(shared_content_desc_request);
   shared_content_desc_request->mutable_device_ids()->Add(devices.begin(), devices.end());
   *shared_content_desc_request->mutable_flow_route() = remote_route;
   auto shared_content_description = shared_content_desc_request->mutable_shared_content_desc();
-  GE_CHECK_NOTNULL(shared_content_description);
+  DF_CHECK_NOTNULL(shared_content_description);
   shared_content_description->set_session_id(session_id);
   shared_content_description->set_node_name(op_desc->GetName());
   shared_content_description->set_total_length(file_constant_size);
@@ -329,7 +329,7 @@ Status FlowModelSender::CreateInputStream(const std::string &constant_file_path,
                                           unique_ptr<std::istream> &in_stream) {
   std::string real_path = RealPath(constant_file_path.c_str());
   auto file_stream = MakeUnique<std::ifstream>(real_path, std::ifstream::binary);
-  GE_CHECK_NOTNULL(file_stream);
+  DF_CHECK_NOTNULL(file_stream);
   if (!file_stream->is_open()) {
     GELOGE(GRAPH_FAILED, "[Open][File] %s failed.", real_path.c_str());
     REPORT_INNER_ERR_MSG("E19999", "open file:%s failed.", real_path.c_str());
@@ -378,7 +378,7 @@ Status FlowModelSender::DeployDevCfg(int32_t dev_id, DeviceDebugConfig::ConfigTy
   }
   std::string conf_data;
   const auto &conf = DeviceMaintenanceCfgManager::GetInstance().GetDevMaintenanceConfig(dev_id);
-  GE_CHECK_NOTNULL(conf);
+  DF_CHECK_NOTNULL(conf);
   if (conf->GetJsonDataByType(conf_type, conf_data) != SUCCESS) {
     GELOGI("Do not have device cfg, cfg type[%d].", static_cast<int32_t>(conf_type));
     return SUCCESS;
@@ -490,7 +490,7 @@ Status FlowModelSender::TransferDeployPlan(const DeployState &deploy_state) {
   for (const auto &it : devices_used) {
     const auto &target_device = *it.second;
     const auto *node_info = DeployerProxy::GetInstance().GetNodeInfo(target_device.GetNodeId());
-    GE_CHECK_NOTNULL(node_info);
+    DF_CHECK_NOTNULL(node_info);
     auto &submodel_descs = grouped_by_target_device[target_device.GetKey()];
     for (const auto &submodel_desc : submodel_descs) {
       GEEVENT("Model deployment info, model_name = %s, model_type = %s, graph_id = %u, %s, device_id = %d.",
@@ -605,7 +605,7 @@ Status FlowModelSender::BuildSubmodelDescs(
       for (const auto &submodel_info_ptr : submodel_infos) {
         const auto &submodel_info = *submodel_info_ptr.first;
         deployer::SubmodelDesc submodel_desc;
-        GE_CHECK_NOTNULL(submodel_info.model, "Submodel is nullptr.");
+        DF_CHECK_NOTNULL(submodel_info.model, "Submodel is nullptr.");
         const auto &model_name = submodel_info.model->GetModelName();
         submodel_desc.set_model_name(model_name);
         submodel_desc.set_model_instance_name(submodel_info_ptr.second);
@@ -649,7 +649,7 @@ Status FlowModelSender::BuildSubmodelDescs(
         }
         submodel_desc.set_execute_times(-1);
         const ComputeGraphPtr root_graph = submodel_info.model->GetRootGraph();
-        GE_CHECK_NOTNULL(root_graph);
+        DF_CHECK_NOTNULL(root_graph);
         bool is_dynamic = false;
         (void)AttrUtils::GetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic);
         is_dynamic = (is_dynamic || root_graph->GetGraphUnknownFlag());
@@ -773,7 +773,7 @@ Status FlowModelSender::BuildUpdateDeployPlanRequest(
 bool FlowModelSender::CacheLocalModel(const DeployPlan::SubmodelInfo &submodel) {
   int32_t local_node_id = ResourceManager::GetInstance().GetLocalNodeId();
   if (submodel.device_info.GetNodeId() == local_node_id) {
-    GE_CHECK_NOTNULL(submodel.model);
+    DF_CHECK_NOTNULL(submodel.model);
     // saved model path is empty for cache from old version
     if (!submodel.model->GetSavedModelPath().empty()) {
       return true;
@@ -805,7 +805,7 @@ Status FlowModelSender::TransferSubmodels(DeployState &deploy_state) {
                                    model_to_devices.size(), false);
   for (const auto &it : model_to_devices) {
     const auto &pne_model = it.first;
-    GE_CHECK_NOTNULL(pne_model);
+    DF_CHECK_NOTNULL(pne_model);
     std::future<std::tuple<Status, PneModelPtr, ModelBufferData>> fut =
         serialize_thread_pool.commit([&pne_model]() -> std::tuple<Status, PneModelPtr, ModelBufferData> {
       ModelBufferData model_buff;
@@ -879,7 +879,7 @@ Status FlowModelSender::TransferFile(int32_t target_node_id,
   deployer::DeployerRequest request;
   request.set_type(deployer::kTransferFile);
   auto download_request = request.mutable_transfer_file_request();
-  GE_CHECK_NOTNULL(download_request);
+  DF_CHECK_NOTNULL(download_request);
   download_request->set_path(path);
   download_request->set_eof(false);
   auto *buffer = static_cast<const uint8_t *>(content);
@@ -912,7 +912,7 @@ Status FlowModelSender::TransferFile(int32_t target_node_id,
 Status FlowModelSender::GetDeviceInfo(int32_t node_id, int32_t device_id, int32_t device_type,
                                       DeployPlan::DeviceInfo &deploy_device_info) {
   auto device_info = ResourceManager::GetInstance().GetDeviceInfo(node_id, device_id, device_type);
-  GE_CHECK_NOTNULL(device_info);
+  DF_CHECK_NOTNULL(device_info);
   deploy_device_info = DeployPlan::DeviceInfo(device_info->GetDeviceType(),
                                               device_info->GetNodeId(),
                                               device_info->GetDeviceId());

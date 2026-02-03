@@ -28,7 +28,7 @@ constexpr int32_t kMaxParseModelThreadPoolSize = 8;
 }
 Status EventHandler::Initialize() {
   context_ = MakeUnique<ExecutorContext>();
-  GE_CHECK_NOTNULL(context_);
+  DF_CHECK_NOTNULL(context_);
   context_->SetBaseDir(base_dir_);
   GE_CHK_STATUS_RET_NOLOG(context_->Initialize());
   return SUCCESS;

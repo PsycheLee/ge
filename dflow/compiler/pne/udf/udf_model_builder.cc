@@ -61,7 +61,7 @@ std::string GetUdfModelNameByFileName(const std::string &om_file) {
 namespace ge {
 Status UdfModelBuilder::Build(UdfModel &udf_model) const {
   auto graph = udf_model.GetRootGraph();
-  GE_CHECK_NOTNULL(graph);
+  DF_CHECK_NOTNULL(graph);
   GE_DUMP(graph, "Before_UDF_Build");
   udf_model.SetModelName(graph->GetName());
   udf_model.SetModelType(PNE_ID_UDF);
@@ -73,9 +73,9 @@ Status UdfModelBuilder::Build(UdfModel &udf_model) const {
          static_cast<int32_t>(is_heavy_load));
   auto buffer_configs =graph->TryGetExtAttr<std::vector<CompileConfigJson::BufCfg>>(kBufferConfig, {});
   for (const NodePtr &node : graph->GetDirectNode()) {
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
     OpDescPtr op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     const std::string &op_type = op_desc->GetType();
     if (OpTypeUtils::IsDataNode(op_type)) {
       (void)AttrUtils::SetBool(op_desc->MutableOutputDesc(0), ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, no_tiling);
@@ -113,10 +113,10 @@ Status UdfModelBuilder::BuildFlowFuncOp(const OpDescPtr &op_desc, const bool is_
                     "Failed to set deploy resource for graph[%s]", graph->GetName().c_str());
   udf::UdfModelDef &udf_model_def = udf_model.MutableUdfModelDef();
   udf::UdfDef *udf_def = udf_model_def.add_udf_def();
-  GE_CHECK_NOTNULL(udf_def);
+  DF_CHECK_NOTNULL(udf_def);
   for (const auto &cfg : buffer_configs) {
     auto *cfg_proto = udf_def->add_user_buf_cfg();
-    GE_CHECK_NOTNULL(cfg_proto);
+    DF_CHECK_NOTNULL(cfg_proto);
     cfg_proto->set_total_size(cfg.total_size);
     cfg_proto->set_blk_size(cfg.blk_size);
     cfg_proto->set_max_buf_size(cfg.max_buf_size);
@@ -142,7 +142,7 @@ Status UdfModelBuilder::BuildFlowFuncOp(const OpDescPtr &op_desc, const bool is_
 Status UdfModelBuilder::SetDeployResource(const OpDescPtr &op_desc, UdfModel &udf_model, bool is_heavy_load,
                                           const std::string &resource_type) const {
   std::shared_ptr<ModelDeployResource> resource = MakeShared<ModelDeployResource>();
-  GE_CHECK_NOTNULL(resource);
+  DF_CHECK_NOTNULL(resource);
   resource->resource_type = resource_type;
   resource->is_heavy_load = is_heavy_load;
   int32_t cpu_num = -1;
@@ -183,7 +183,7 @@ Status UdfModelBuilder::BuildUdfDef(const OpDescPtr &op_desc, udf::UdfDef &udf_d
 
   const auto attrs_map = op_desc->GetAllAttrs();
   auto *udf_attrs = udf_def.mutable_attrs();
-  GE_CHECK_NOTNULL(udf_attrs);
+  DF_CHECK_NOTNULL(udf_attrs);
   for (const auto &iter : attrs_map) {
     if (kUdfBaseAttrNames.find(iter.first) != kUdfBaseAttrNames.end()) {
       continue;
@@ -311,7 +311,7 @@ Status UdfModelBuilder::GetAndCheckAttrs(const OpDescPtr &op_desc, const Compute
   std::smatch match_result;
   GE_CHK_BOOL_RET_STATUS(std::regex_match(release_pkg_path, match_result, dir_pattern), PARAM_INVALID,
                           "Invalid release path: %s", release_pkg_path.c_str());
-  GE_CHECK_NOTNULL(graph);
+  DF_CHECK_NOTNULL(graph);
   cache_release_info = graph->TryGetExtAttr<std::string>("_cache_graph_info_for_data_flow_cache", "");
   om_model_file = graph->TryGetExtAttr<std::string>("_cache_graph_udf_om_file", "");
   if (!cache_release_info.empty() && om_model_file.empty()) {
@@ -406,7 +406,7 @@ Status UdfModelBuilder::GenReleasePackage(UdfModel &udf_model, const OpDescPtr &
   const auto udf_def_size = udf_model_def.udf_def_size();
   GE_ASSERT_TRUE(udf_def_size == 1, "udf def size should be 1");
   udf::UdfDef *udf_def = udf_model_def.mutable_udf_def(0);
-  GE_CHECK_NOTNULL(udf_def);
+  DF_CHECK_NOTNULL(udf_def);
   if (udf_def->bin_name() == kUdfBuildInBinName) {
     GELOGD("Builtin udf need to set release package.");
     // builtin model need not be genenrate tar.gz
@@ -449,7 +449,7 @@ Status UdfModelBuilder::SetAttr(const std::string &attr_name, const AnyValue &va
 Status UdfModelBuilder::GetReleaseInfo(const std::string &release_path, std::string &release_info) {
   const std::string cmd = "ls -Rl --full-time --ignore=*release.tar.gz " + release_path + " 2>&1";
   FILE *pipe = popen(cmd.c_str(), "r");
-  GE_CHECK_NOTNULL(pipe);
+  DF_CHECK_NOTNULL(pipe);
   release_info = "";
   constexpr int32_t buffer_len = 128;
   char buffer[buffer_len];

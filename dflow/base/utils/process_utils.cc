@@ -83,7 +83,7 @@ Status ProcessUtils::GetIpaddr(const std::string &name, std::string &ipaddr) {
     struct sockaddr_in *addr = reinterpret_cast<struct sockaddr_in *>(&(ifr->ifr_addr));
     char_t ip[INET_ADDRSTRLEN]{};
     auto addr_ret = inet_ntop(AF_INET, &(addr->sin_addr), ip, INET_ADDRSTRLEN);
-    GE_CHECK_NOTNULL(addr_ret);
+    DF_CHECK_NOTNULL(addr_ret);
     std::string r_name = ifr->ifr_name;
     if  (r_name != name) {
       ifr += 1;

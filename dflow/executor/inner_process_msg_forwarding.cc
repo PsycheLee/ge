@@ -24,9 +24,9 @@ InnerProcessMsgForwarding::~InnerProcessMsgForwarding() {
 Status InnerProcessMsgForwarding::Initialize(const std::vector<DeployQueueAttr> &status_input_queue_attrs)
 {
   const auto execution_runtime = ExecutionRuntime::GetInstance();
-  GE_CHECK_NOTNULL(execution_runtime);
+  DF_CHECK_NOTNULL(execution_runtime);
   exchange_service_ = &execution_runtime->GetExchangeService();
-  GE_CHECK_NOTNULL(exchange_service_);
+  DF_CHECK_NOTNULL(exchange_service_);
   if (status_input_queue_attrs.empty()) {
     GELOGE(FAILED, "Status queue size can not be 0.");
     return FAILED;

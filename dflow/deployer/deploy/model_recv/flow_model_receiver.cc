@@ -106,7 +106,7 @@ Status FlowModelReceiver::AppendToFile(const std::string &path, const char_t *fi
       GE_CHK_BOOL_RET_STATUS(fd >= 0, FAILED, "Failed to open file, path = %s", path.c_str());
       (void) mmClose(fd);
       auto receiving_file_stream = MakeUnique<std::ofstream>(path, std::ios::out | std::ios::binary);
-      GE_CHECK_NOTNULL(receiving_file_stream);
+      DF_CHECK_NOTNULL(receiving_file_stream);
       GE_CHK_BOOL_RET_STATUS(receiving_file_stream->good(), FAILED, "Failed to open file for write, path = %s",
                              path.c_str());
       output_file = receiving_file_stream.get();

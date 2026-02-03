@@ -60,7 +60,7 @@ Status InnerPpLoader::LoadModelPp(const dataflow::ProcessPoint &process_point, D
     const auto &root_graph = flow_model->GetRootGraph();
     if (flow_model->GetModelRelation() == nullptr) {
       auto model_relation = MakeUnique<ModelRelation>();
-      GE_CHECK_NOTNULL(model_relation);
+      DF_CHECK_NOTNULL(model_relation);
       GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*root_graph, *model_relation),
                         "Failed to build model relation for graph[%s].", pp_name.c_str());
       flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));

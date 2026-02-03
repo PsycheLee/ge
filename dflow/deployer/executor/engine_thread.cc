@@ -102,7 +102,7 @@ Status EngineThread::Run() {
   while (is_running_.load()) {
     std::shared_ptr<deployer::ExecutorRequest> request;
     auto response = MakeShared<deployer::ExecutorResponse>();
-    GE_CHECK_NOTNULL(response);
+    DF_CHECK_NOTNULL(response);
     if ((!task_queue_.Pop(request)) || (request == nullptr) || (request->type() == deployer::kExecutorFinalize)) {
       GELOGI("Got end of request");
       event_handler_.Finalize();  // destroy rank table need rts context

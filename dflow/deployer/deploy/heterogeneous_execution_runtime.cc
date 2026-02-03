@@ -94,7 +94,7 @@ const std::map<std::string, std::string> &HeterogeneousExecutionRuntime::GetComp
 
 ge::Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
   auto heterogeneous_runtime = ge::MakeShared<ge::HeterogeneousExecutionRuntime>();
-  GE_CHECK_NOTNULL(heterogeneous_runtime);
+  DF_CHECK_NOTNULL(heterogeneous_runtime);
   GE_CHK_STATUS_RET_NOLOG(heterogeneous_runtime->Initialize(options));
   ge::ExecutionRuntime::SetExecutionRuntime(heterogeneous_runtime);
   return ge::SUCCESS;

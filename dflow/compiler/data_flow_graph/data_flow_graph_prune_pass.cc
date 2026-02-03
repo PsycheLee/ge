@@ -45,7 +45,7 @@ Status DataFlowGraphPrunePass::Run(ge::ComputeGraphPtr graph) {
     nodes_seen.insert(node_ptr);
     while (!queue.empty()) {
       NodePtr node = queue.front();
-      GE_CHECK_NOTNULL(node->GetOpDesc());
+      DF_CHECK_NOTNULL(node->GetOpDesc());
       queue.pop_front();
       for (auto &in_node : node->GetInAllNodes()) {
         if (nodes_seen.insert(in_node).second) {

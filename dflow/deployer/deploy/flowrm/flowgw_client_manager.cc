@@ -75,7 +75,7 @@ Status FlowGwClientManager::GetHcomHandle(int32_t device_id,
                                           int32_t device_type,
                                           uint64_t &handle) {
   auto client = GetClient(device_id, device_type);
-  GE_CHECK_NOTNULL(client);
+  DF_CHECK_NOTNULL(client);
   return client->GetOrCreateHcomHandle(handle);
 }
 
@@ -96,7 +96,7 @@ Status FlowGwClientManager::CreateFlowGwGroup(
     const std::vector<const ExchangeEndpoint *> &endpoint_list,
     int32_t &group_id) {
   auto client = GetClient(device_id, device_type);
-  GE_CHECK_NOTNULL(client);
+  DF_CHECK_NOTNULL(client);
   GE_CHK_STATUS_RET(client->CreateFlowGwGroup(endpoint_list, group_id), "Failed to create flowgw group.");
   return SUCCESS;
 }
@@ -105,7 +105,7 @@ Status FlowGwClientManager::DestroyFlowGwGroup(int32_t device_id,
                                                int32_t device_type,
                                                int32_t group_id) {
   auto client = GetClient(device_id, device_type);
-  GE_CHECK_NOTNULL(client);
+  DF_CHECK_NOTNULL(client);
   GE_CHK_STATUS_RET(client->DestroyFlowGwGroup(group_id), "Failed to destroy flowgw group.");
   return SUCCESS;
 }
@@ -288,7 +288,7 @@ Status FlowGwClientManager::ConfigSchedInfoToDataGw(const uint32_t device_id, co
                                                     const uint32_t input, const uint32_t output,
                                                     const uint32_t root_model_id) {
   auto client = GetClient(device_id, device_type);
-  GE_CHECK_NOTNULL(client);
+  DF_CHECK_NOTNULL(client);
   GE_CHK_STATUS_RET(client->ConfigSchedInfoToDataGw(device_id, input_indice, input, output, root_model_id, is_proxy),
                     "Failed to config sched info to datagw.");
   return SUCCESS;

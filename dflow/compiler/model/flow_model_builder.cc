@@ -55,8 +55,8 @@ std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
 namespace ge {
 Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                                               const ComputeGraphPtr &added_graph) {
-  GE_CHECK_NOTNULL(cached_graph);
-  GE_CHECK_NOTNULL(added_graph);
+  DF_CHECK_NOTNULL(cached_graph);
+  DF_CHECK_NOTNULL(added_graph);
   bool is_data_flow_graph = false;
   (void)AttrUtils::GetBool(added_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
   if (!is_data_flow_graph) {
@@ -107,7 +107,7 @@ Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraph
 Status FlowModelBuilder::BuildModel(Graph &graph, const std::vector<GeTensor> &input_tensors,
                                     const std::map<std::string, std::string> &options, FlowModelPtr &flow_model) const {
   ComputeGraphPtr root_graph = GraphUtilsEx::GetComputeGraph(graph);
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   GE_DUMP(root_graph, "FlowGraphPreRunBegin");
   GELOGI("Build model start, graph id = %d, graph_name = %s", root_graph->GetGraphID(), root_graph->GetName().c_str());
 
@@ -120,13 +120,13 @@ Status FlowModelBuilder::BuildModel(Graph &graph, const std::vector<GeTensor> &i
     const auto compute_graph_cached = flow_model->GetRootGraph();
     GE_CHK_STATUS_RET(CheckCacheGraphIoNodesWithGraphAdded(compute_graph_cached, root_graph),
                      "Input nodes or outputs nodes in cached graph is not same as graph added.");
-    GE_CHECK_NOTNULL(compute_graph_cached);
+    DF_CHECK_NOTNULL(compute_graph_cached);
     graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph_cached);
     return SUCCESS;
   }
 
   flow_model = MakeShared<FlowModel>(root_graph);
-  GE_CHECK_NOTNULL(flow_model);
+  DF_CHECK_NOTNULL(flow_model);
   flow_model->SetModelName(root_graph->GetName());
   CacheParam cache_param = {flow_model_cache.EnableCache(), flow_model_cache.ManualCheck(),
                             flow_model_cache.DebugMode()};
@@ -213,9 +213,9 @@ Status FlowModelBuilder::BuildModelEschedPriority(const FlowModelPtr &flow_model
 Status FlowModelBuilder::MergeInvokedModel(const FlowModelPtr &flow_model, const std::string &invoke_key,
                                            const FlowModelPtr &invoked_flow_model, bool invoked_by_built_in) {
   auto model_relation = flow_model->GetModelRelation();
-  GE_CHECK_NOTNULL(model_relation);
+  DF_CHECK_NOTNULL(model_relation);
   auto invoked_model_relation = invoked_flow_model->GetModelRelation();
-  GE_CHECK_NOTNULL(invoked_model_relation);
+  DF_CHECK_NOTNULL(invoked_model_relation);
   model_relation->submodel_endpoint_infos.insert(invoked_model_relation->submodel_endpoint_infos.begin(),
                                                  invoked_model_relation->submodel_endpoint_infos.end());
   model_relation->endpoints.insert(model_relation->endpoints.cend(), invoked_model_relation->endpoints.begin(),
@@ -229,7 +229,7 @@ Status FlowModelBuilder::MergeInvokedModel(const FlowModelPtr &flow_model, const
   auto &invoked_submodels = invoked_flow_model->GetSubmodels();
   for (auto &invoked_submodel_iter : invoked_submodels) {
     auto &invoked_submodel = invoked_submodel_iter.second;
-    GE_CHECK_NOTNULL(invoked_submodel);
+    DF_CHECK_NOTNULL(invoked_submodel);
     (void)AttrUtils::SetBool(invoked_submodel->GetRootGraph(), kAttrNameInvokedByBuiltIn, invoked_by_built_in);
     GE_CHK_STATUS_RET(flow_model->AddSubModel(invoked_submodel, invoked_submodel->GetModelType()),
                       "Failed to add invoked sub model[%s] to root model", invoked_submodel->GetModelName().c_str());
@@ -241,7 +241,7 @@ Status FlowModelBuilder::GetInputDataTensorDescs(const ComputeGraph &graph,
                                                  std::vector<GeTensorDesc> &input_tensor_descs) {
   std::map<int32_t, NodePtr> ordered_data_node_map;
   for (const auto &node : graph.GetDirectNode()) {
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
     if (OpTypeUtils::IsDataNode(node->GetType())) {
       int32_t index = -1;
       GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_INDEX, index), FAILED,
@@ -255,7 +255,7 @@ Status FlowModelBuilder::GetInputDataTensorDescs(const ComputeGraph &graph,
   input_tensor_descs.reserve(ordered_data_node_map.size());
   for (const auto &it : ordered_data_node_map) {
     const auto op_desc = it.second->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     const GeTensorDesc &data_in_desc = op_desc->GetInputDesc(0);
     input_tensor_descs.emplace_back(data_in_desc.GetShape(), data_in_desc.GetFormat(), data_in_desc.GetDataType());
   }
@@ -372,7 +372,7 @@ Status FlowModelBuilder::CheckAndSetUdfInvokeKeys(const std::shared_ptr<PneModel
     return SUCCESS;
   }
   const auto &graph = pne_model->GetRootGraph();
-  GE_CHECK_NOTNULL(graph);
+  DF_CHECK_NOTNULL(graph);
   if (!AttrUtils::HasAttr(graph, dflow::ATTR_NAME_FLOW_FUNC_INVOKE_KEYS)) {
     // no attribute means no need invoke other model.
     return SUCCESS;
@@ -396,8 +396,8 @@ Status FlowModelBuilder::CheckAndSetUdfInvokeKeys(const std::shared_ptr<PneModel
 Status FlowModelBuilder::SetUdfInvokeKeysRecursively(const std::shared_ptr<PneModel> &pne_model,
                                                      const std::shared_ptr<ModelRelation> &model_relation,
                                                      int32_t depth) {
-  GE_CHECK_NOTNULL(pne_model);
-  GE_CHECK_NOTNULL(model_relation);
+  DF_CHECK_NOTNULL(pne_model);
+  DF_CHECK_NOTNULL(model_relation);
   const auto &submodels = pne_model->GetSubmodels();
 
   // leaf model
@@ -447,7 +447,7 @@ Status FlowModelBuilder::MergeDataFlowLoadedModel(const DataFlowGraph &data_flow
 Status FlowModelBuilder::PostProcessSubFlowModel(const DataFlowGraph &data_flow_graph, const FlowModelPtr &flow_model,
                                                  const ComputeGraphPtr &subgraph, const FlowModelPtr &sub_flow_model) {
   const std::string graph_name = subgraph->GetName();
-  GE_CHECK_NOTNULL(sub_flow_model);
+  DF_CHECK_NOTNULL(sub_flow_model);
   std::string pne_id = PNE_ID_NPU;
   (void)AttrUtils::GetStr(subgraph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
   if (pne_id == PNE_ID_UDF) {
@@ -459,7 +459,7 @@ Status FlowModelBuilder::PostProcessSubFlowModel(const DataFlowGraph &data_flow_
       data_flow_graph.GetInvokedModelFusionAttrs(invoke_keys, invoked_model_attrs);
       if (!invoked_model_attrs.empty()) {
         const auto graph = sub_flow_model->GetRootGraph();
-        GE_CHECK_NOTNULL(graph);
+        DF_CHECK_NOTNULL(graph);
         (void)AttrUtils::SetStr(graph, kAttrNameInvokedModelFusionInputs, invoked_model_attrs);
         GELOGI("Set fusion attr size[%zu] for graph [%s] success.", invoked_model_attrs.size(), graph_name.c_str());
       }
@@ -576,7 +576,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
                           graph_name.c_str());
       } else {
         sub_flow_model = MakeShared<FlowModel>(graph);
-        GE_CHECK_NOTNULL(sub_flow_model);
+        DF_CHECK_NOTNULL(sub_flow_model);
         if (pne_id == PNE_ID_UDF) {
           GE_CHK_STATUS_RET(this->DoBuildGraph(graph, options, {}, true, sub_flow_model),
                             "Failed to build graph, graph[%s].", graph_name.c_str());
@@ -664,7 +664,7 @@ Status FlowModelBuilder::RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model,
   // subgraph cache without whole graph remove subgraphs
   if (cache_param.enable_cache && cache_param.debug_mode) {
     const auto compute_graph = flow_model->GetRootGraph();
-    GE_CHECK_NOTNULL(compute_graph);
+    DF_CHECK_NOTNULL(compute_graph);
     auto subgraphs = compute_graph->GetAllSubgraphs();
     for (const auto &graph : subgraphs) {
       compute_graph->RemoveSubgraph(graph->GetName());
@@ -715,7 +715,7 @@ Status FlowModelBuilder::InitProcessNodeEngines(const std::map<std::string, std:
   }
 
   for (auto &process_node_engine_pair : engines) {
-    GE_CHECK_NOTNULL(process_node_engine_pair.second);
+    DF_CHECK_NOTNULL(process_node_engine_pair.second);
     auto engine_id = process_node_engine_pair.first;
     // every graph manger has one ProcessNodeEngine instance
     auto pne = ProcessNodeEngineManager::GetInstance().CloneEngine(engine_id);
@@ -791,7 +791,7 @@ Status FlowModelBuilder::GetEngine(const std::string &pne_id, ProcessNodeEngineP
   GE_CHK_BOOL_RET_STATUS(find_ret != process_node_engines_.cend(), GE_CLI_GE_NOT_INITIALIZED,
                          "[Run][GetEngine] failed find process node engine for pne_id: [%s].", pne_id.c_str());
   engine = find_ret->second;
-  GE_CHECK_NOTNULL(engine, "process node engine is null, pne_id=%s.", pne_id.c_str());
+  DF_CHECK_NOTNULL(engine, "process node engine is null, pne_id=%s.", pne_id.c_str());
   return SUCCESS;
 }
 
@@ -819,7 +819,7 @@ Status FlowModelBuilder::UpdateDeployInfo(const ComputeGraphPtr &graph, const Fl
   (void)AttrUtils::GetStr(graph, ATTR_NAME_LOGIC_DEV_ID, logic_device_id);
   (void)AttrUtils::GetStr(graph, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID, redundant_logic_device_id);
   for (const auto &sub_model : flow_model->GetSubmodels()) {
-    GE_CHECK_NOTNULL(sub_model.second);
+    DF_CHECK_NOTNULL(sub_model.second);
     std::string old_logic_device_id = sub_model.second->GetLogicDeviceId();
     if (old_logic_device_id != logic_device_id) {
         sub_model.second->SetLogicDeviceId(logic_device_id);
@@ -857,11 +857,11 @@ Status FlowModelBuilder::ProcessNetOutput(const ComputeGraphPtr &compute_graph) 
 Status FlowModelBuilder::ModifyDataIndex(const ComputeGraphPtr &compute_graph) {
   std::vector<OpDescPtr> data_desc;
   std::set<int64_t> indexes;
-  GE_CHECK_NOTNULL(compute_graph);
+  DF_CHECK_NOTNULL(compute_graph);
   for (auto &input_node : compute_graph->GetDirectNode()) {
-    GE_CHECK_NOTNULL(input_node);
+    DF_CHECK_NOTNULL(input_node);
     auto op_desc = input_node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       int64_t index = std::numeric_limits<int64_t>::max();
       (void)AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, index);

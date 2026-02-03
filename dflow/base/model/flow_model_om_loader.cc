@@ -88,7 +88,7 @@ Status ParseModeldata(const flow_model::proto::SubmodelDef &flow_submodel_def, c
   ComputeGraphPtr root_graph;
   auto ret = FlowModelOmLoader::TransModelDataToComputeGraph(model_data, root_graph);
   GE_CHK_STATUS_RET(ret, "Failed to trans model data to compute graph");
-  GE_CHECK_NOTNULL(root_graph, "[ParseModelData] load root graph is null");
+  DF_CHECK_NOTNULL(root_graph, "[ParseModelData] load root graph is null");
   GraphModelPtr graph_model_ptr = MakeShared<ge::GraphModel>(root_graph);
   GE_ASSERT_NOTNULL(graph_model_ptr);
   GE_CHK_STATUS_RET(graph_model_ptr->Init(model_data), "Failed to init graph model.");
@@ -164,7 +164,7 @@ Status LoadSerializedModel(flow_model::proto::SubmodelDef &flow_submodel_def, co
     return FAILED;
   }
   const auto serialized_model = MakeShared<SerializedModel>(graph);
-  GE_CHECK_NOTNULL(serialized_model, ", make SerializedModel failed");
+  DF_CHECK_NOTNULL(serialized_model, ", make SerializedModel failed");
 
   ge::ModelData model;
   ModelBufferData model_buff;
@@ -173,7 +173,7 @@ Status LoadSerializedModel(flow_model::proto::SubmodelDef &flow_submodel_def, co
     const auto &om_data = flow_submodel_def.om_data();
     serialized_model->SetIsBuiltinModel(true);
     std::shared_ptr<uint8_t> data_buf(new (std::nothrow) uint8_t[om_data.size()], std::default_delete<uint8_t[]>());
-    GE_CHECK_NOTNULL(data_buf, ", make data buf failed, size=%zu", om_data.size());
+    DF_CHECK_NOTNULL(data_buf, ", make data buf failed, size=%zu", om_data.size());
     if (memcpy_s(data_buf.get(), om_data.size(), om_data.c_str(), om_data.size()) != EOK) {
       GELOGE(FAILED, "copy data failed, size=%zu.", om_data.size());
       return FAILED;
@@ -204,7 +204,7 @@ Status LoadSerializedModel(flow_model::proto::SubmodelDef &flow_submodel_def, co
   if (flow_submodel_def.has_deploy_resource()) {
     const auto &deploy_resource_proto = flow_submodel_def.deploy_resource();
     const auto deploy_resource = MakeShared<ModelDeployResource>();
-    GE_CHECK_NOTNULL(deploy_resource);
+    DF_CHECK_NOTNULL(deploy_resource);
     deploy_resource->resource_type = deploy_resource_proto.resource_type();
     deploy_resource->is_heavy_load = deploy_resource_proto.is_heavy_load();
     // deploy resource other field is not support now.
@@ -245,7 +245,7 @@ Status FlowModelOmLoader::TransModelDataToComputeGraph(const ge::ModelData &mode
   ModelHelper model_helper;
   GE_CHK_STATUS_RET(model_helper.LoadRootModel(model_data), "[Load][RootModel] failed.");
   root_graph = model_helper.GetGeRootModel()->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   return SUCCESS;
 }
 
@@ -259,9 +259,9 @@ Status FlowModelOmLoader::LoadToFlowModel(const ge::ModelData &model_data, FlowM
   GE_CHK_STATUS_RET(ret, "check model partitions failed.");
   // load Root Graph
   const auto root_graph = LoadRootGraph(model_partitions[kFlowModelPartitionsModeDefIdx]);
-  GE_CHECK_NOTNULL(root_graph, ", load root graph is null");
+  DF_CHECK_NOTNULL(root_graph, ", load root graph is null");
   const auto tmp_flow_model = MakeShared<FlowModel>(root_graph);
-  GE_CHECK_NOTNULL(tmp_flow_model, ", load root graph is null");
+  DF_CHECK_NOTNULL(tmp_flow_model, ", load root graph is null");
   std::vector<string> submodel_names;
   ret = LoadFlowModelPartition(model_partitions[kFlowModelPartitionsFlowModelIdx], tmp_flow_model, submodel_names);
   GE_CHK_STATUS_RET(ret, "load flow model partition failed.");
@@ -338,7 +338,7 @@ Status FlowModelOmLoader::LoadFlowModelPartition(const ModelPartition &flow_mode
 
   if (flow_model_def.has_relation()) {
     const auto model_relation = MakeShared<ModelRelation>();
-    GE_CHECK_NOTNULL(model_relation, ", make shared for model relation failed, model_name %s",
+    DF_CHECK_NOTNULL(model_relation, ", make shared for model relation failed, model_name %s",
                      flow_model_def.model_name().c_str());
     ConvertModelRealtion(flow_model_def.relation(), *model_relation);
     flow_model->SetModelRelation(model_relation);
@@ -355,7 +355,7 @@ Status FlowModelOmLoader::LoadFlowModelPartition(const ModelPartition &flow_mode
     flow_model->SetModelsEschedPriority(models_esched_priority);
   }
   const auto compile_resource = MakeShared<ModelCompileResource>();
-  GE_CHECK_NOTNULL(compile_resource);
+  DF_CHECK_NOTNULL(compile_resource);
   const auto &proto_compile_resource = flow_model_def.compile_resource();
   compile_resource->host_resource_type = proto_compile_resource.host_resource_type();
   for (const auto &dev_to_type : proto_compile_resource.logic_device_id_to_resource_type()) {
@@ -415,7 +415,7 @@ Status FlowModelOmLoader::LoadFlowSubmodelPartition(const std::vector<ModelParti
                           "LoadModeldata failed, model_name=%s, model_type=%s",
                           flow_submodel_def.model_name().c_str(), flow_submodel_def.model_type().c_str());
       }
-      GE_CHECK_NOTNULL(submodel, ", load flow submodel failed, model_name=%s, model_type=%s.",
+      DF_CHECK_NOTNULL(submodel, ", load flow submodel failed, model_name=%s, model_type=%s.",
                        flow_submodel_def.model_name().c_str(), flow_submodel_def.model_type().c_str());
 
       submodel->SetModelName(flow_submodel_def.model_name());
@@ -447,13 +447,13 @@ Status FlowModelOmLoader::RefreshModel(const FlowModelPtr &flow_model, const std
   for (const auto &submodel_iter : flow_model->GetSubmodels()) {
     const auto &model_name = submodel_iter.first;
     const auto &submodel = submodel_iter.second;
-    GE_CHECK_NOTNULL(submodel, ", submodel is null, submodel_name=%s", model_name.c_str());
+    DF_CHECK_NOTNULL(submodel, ", submodel is null, submodel_name=%s", model_name.c_str());
     // udf model has no file constant now
     if (submodel->GetModelType() == PNE_ID_UDF) {
       continue;
     }
     const auto &submodel_graph = submodel->GetRootGraph();
-    GE_CHECK_NOTNULL(submodel_graph, ", submodel root graph is null, submodel_name=%s", model_name.c_str());
+    DF_CHECK_NOTNULL(submodel_graph, ", submodel root graph is null, submodel_name=%s", model_name.c_str());
 
     GE_CHK_STATUS_RET(FileConstantUtils::SetExternalPath(submodel_graph, model_path), "Failed to set external path:%s.",
                       model_path.c_str());

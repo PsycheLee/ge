@@ -60,7 +60,7 @@ void DfsFind(const std::string &node, const std::map<std::string, std::vector<st
 }
 
 Status GetModelInputAlignAttrs(const ComputeGraphPtr &root_graph, InputAlignAttrs &input_align_attrs) {
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   int64_t cache_num = 0;
   if (AttrUtils::GetInt(root_graph, ATTR_NAME_DATA_FLOW_INPUTS_ALIGN_MAX_CACHE_NUM, cache_num)) {
     // max cache num is 1024.
@@ -257,7 +257,7 @@ Status MasterModelDeployer::CreateRankTable(HcomRankTable &rank_table) {
   std::map<std::string, std::vector<HcomRank>> ip_to_ranks;
   for (int32_t node_id = 0; node_id < num_nodes; ++node_id) {
     const auto *node_info = DeployerProxy::GetInstance().GetNodeInfo(node_id);
-    GE_CHECK_NOTNULL(node_info);
+    DF_CHECK_NOTNULL(node_info);
     const auto &device_list = node_info->GetDeviceList();
     for (const auto &device_info : device_list) {
       if (!device_info.SupportHcom()) {
@@ -354,7 +354,7 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model, DeployRe
   // register device status callback
   auto root_model_id = ++model_id_gen_;
 
-  GE_CHECK_NOTNULL(flow_model->GetRootGraph());
+  DF_CHECK_NOTNULL(flow_model->GetRootGraph());
   DeployState deploy_state(flow_model);
   GE_CHK_STATUS_RET(DeployStateUpdate(deploy_state, root_model_id, flow_model));
 
@@ -541,7 +541,7 @@ Status MasterModelDeployer::SetDeployResult(const DeployState &state, DeployResu
     };
   }
   auto *route = DeployContext::LocalContext().QueryFlowRoute(state.GetRootModelId());
-  GE_CHECK_NOTNULL(route);
+  DF_CHECK_NOTNULL(route);
   GE_CHK_BOOL_RET_STATUS(GetModelIoQueueAttrs(state.GetDeployPlan(), *route, deploy_result) == SUCCESS, FAILED,
                          "Failed to get model queues");
   GE_CHK_BOOL_RET_STATUS(GetDynamicSchedModelIoQueueIds(state.GetDeployPlan(), *route, deploy_result) == SUCCESS,

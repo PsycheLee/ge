@@ -31,7 +31,7 @@ const std::string kAttrIsolatedData = "_isolate_data_after_prune";
 Status ModelRelationBuilder::BuildFromRootGraph(const ComputeGraph &root_graph,
                                                 std::unique_ptr<ModelRelation> &model_relation) {
   model_relation = MakeUnique<ModelRelation>();
-  GE_CHECK_NOTNULL(model_relation);
+  DF_CHECK_NOTNULL(model_relation);
   GE_CHK_STATUS_RET_NOLOG(DoBuild(root_graph));
   *model_relation = std::move(model_relation_);
   return SUCCESS;
@@ -71,7 +71,7 @@ Status ModelRelationBuilder::BuildForSingleModel(const ComputeGraph &root_graph,
   std::vector<std::string> external_queue_names;
   for (const auto &node : root_graph.GetDirectNode()) {
     const auto &op_type = node->GetType();
-    GE_CHECK_NOTNULL(node->GetOpDesc());
+    DF_CHECK_NOTNULL(node->GetOpDesc());
     if ((op_type == DATA) || OpTypeUtils::IsInputRefData(node->GetOpDesc())) {
       std::string unused;
       GE_CHK_STATUS_RET(CreateQueueForDataNode(*node, root_graph.GetName(), unused),
@@ -107,14 +107,14 @@ Status ModelRelationBuilder::BuildForSingleModel(const ComputeGraph &root_graph,
 }
 
 Status ModelRelationBuilder::CheckNetOutputNode(const NodePtr &node) const {
-  GE_CHECK_NOTNULL(node);
-  GE_CHECK_NOTNULL(node->GetOpDesc());
+  DF_CHECK_NOTNULL(node);
+  DF_CHECK_NOTNULL(node->GetOpDesc());
   for (const auto &in_data_anchor : node->GetAllInDataAnchors()) {
-    GE_CHECK_NOTNULL(in_data_anchor);
+    DF_CHECK_NOTNULL(in_data_anchor);
     const auto out_data_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(out_data_anchor);
+    DF_CHECK_NOTNULL(out_data_anchor);
     const auto peer_node = out_data_anchor->GetOwnerNodeBarePtr();
-    GE_CHECK_NOTNULL(peer_node);
+    DF_CHECK_NOTNULL(peer_node);
     if (peer_node->GetType() != PARTITIONEDCALL) {
       GELOGE(INTERNAL_ERROR, "Peer node of NetOutput is not a PartitionedCall, type = %s",
              peer_node->GetType().c_str());
@@ -127,19 +127,19 @@ Status ModelRelationBuilder::CheckNetOutputNode(const NodePtr &node) const {
 Status ModelRelationBuilder::DoBuildForData(const NodePtr &node,
                                             std::map<NodePtr, std::map<int32_t, std::string>> &paired_inputs,
                                             const ComputeGraph &root_graph) {
-  GE_CHECK_NOTNULL(node);
-  GE_CHECK_NOTNULL(node->GetOpDesc());
+  DF_CHECK_NOTNULL(node);
+  DF_CHECK_NOTNULL(node->GetOpDesc());
   GELOGD("Begin to build relation for data node: %s.", node->GetName().c_str());
   const bool inner_node_flag = CheckInnerNode(node);
   std::string queue_name;
   GE_CHK_STATUS_RET(CreateQueueForDataNode(*node, root_graph.GetName(), queue_name, inner_node_flag),
                     "Failed to create queue for data: %s", node->GetName().c_str());
   const auto &out_data_anchor = node->GetOutDataAnchor(kDataOutputAnchorIndex);
-  GE_CHECK_NOTNULL(out_data_anchor);
+  DF_CHECK_NOTNULL(out_data_anchor);
   for (const auto &in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-    GE_CHECK_NOTNULL(in_data_anchor);
+    DF_CHECK_NOTNULL(in_data_anchor);
     const auto &peer_node = in_data_anchor->GetOwnerNode();
-    GE_CHECK_NOTNULL(peer_node);
+    DF_CHECK_NOTNULL(peer_node);
     if (peer_node->GetType() != PARTITIONEDCALL) {
       GELOGE(INTERNAL_ERROR, "Peer node of Data is not a PartitionedCall, type = %s", peer_node->GetType().c_str());
       return INTERNAL_ERROR;
@@ -171,7 +171,7 @@ Status ModelRelationBuilder::DoBuildForPartitionedCall(const ComputeGraph &subgr
   GE_CHK_STATUS_RET_NOLOG(GetOrCreateModelEndpointInfo(*node->GetOpDesc(), model_queues));
   GE_CHK_STATUS_RET_NOLOG(CreateExternalEndpointInfo(subgraph, model_queues));
   for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
-    GE_CHECK_NOTNULL(out_data_anchor);
+    DF_CHECK_NOTNULL(out_data_anchor);
     const size_t output_idx = static_cast<size_t>(out_data_anchor->GetIdx());
     const std::string queue_name = node->GetName() + ":" + std::to_string(output_idx);
     const bool is_dummy = out_data_anchor->GetPeerInDataAnchors().empty();
@@ -179,10 +179,10 @@ Status ModelRelationBuilder::DoBuildForPartitionedCall(const ComputeGraph &subgr
     bool all_output_inner_nodes_flag = !out_data_anchor->GetPeerInDataAnchors().empty();
     GELOGD("out_data_anchor->GetPeerInDataAnchors() size is %zu.", out_data_anchor->GetPeerInDataAnchors().size());
     for (const auto &in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-      GE_CHECK_NOTNULL(in_data_anchor);
+      DF_CHECK_NOTNULL(in_data_anchor);
       const auto &dequeue_node = in_data_anchor->GetOwnerNode();
-      GE_CHECK_NOTNULL(dequeue_node);
-      GE_CHECK_NOTNULL(dequeue_node->GetOpDesc());
+      DF_CHECK_NOTNULL(dequeue_node);
+      DF_CHECK_NOTNULL(dequeue_node->GetOpDesc());
       const bool inner_node_flag = CheckInnerNode(dequeue_node);
       all_output_inner_nodes_flag = !inner_node_flag ? false : all_output_inner_nodes_flag;
       GELOGD("Dequeue node:%s, inner_node_flag:%d, all_output_inner_nodes_flag:%d.",
@@ -219,7 +219,7 @@ Status ModelRelationBuilder::DoBuildForPartitionedCall(const ComputeGraph &subgr
 Status ModelRelationBuilder::DoBuildForNetOutput(const NodePtr &node,
                                                  const std::map<NodePtr, std::map<int32_t, std::string>>
                                                  &paired_inputs) {
-  GE_CHECK_NOTNULL(node);
+  DF_CHECK_NOTNULL(node);
   GELOGD("Begin to build model relation for netoutput node:%s.", node->GetName().c_str());
   GE_CHK_STATUS_RET_NOLOG(CheckNetOutputNode(node));
   std::vector<std::string> unused;
@@ -243,7 +243,7 @@ Status ModelRelationBuilder::DoBuild(const ComputeGraph &root_graph) {
       GE_CHK_STATUS_RET_NOLOG(DoBuildForData(node, paired_inputs, root_graph));
     } else if (op_type == PARTITIONEDCALL) {
       const auto subgraph = root_graph.GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
-      GE_CHECK_NOTNULL(subgraph);
+      DF_CHECK_NOTNULL(subgraph);
       GE_CHK_STATUS_RET_NOLOG(DoBuildForPartitionedCall(*subgraph, node, paired_inputs));
     } else if (op_type == NETOUTPUT) {
       GE_CHK_STATUS_RET_NOLOG(DoBuildForNetOutput(node, paired_inputs));
@@ -376,7 +376,7 @@ Status ModelRelationBuilder::CreateExternalEndpointInfo(const ComputeGraph &subg
 Status ModelRelationBuilder::GetInputQueueNames(const NodePtr &node,
                                                 const map<NodePtr, std::map<int32_t, std::string>> &paired_inputs,
                                                 std::vector<std::string> &input_queue_names) {
-  GE_CHECK_NOTNULL(node);
+  DF_CHECK_NOTNULL(node);
   const auto &op_desc = node->GetOpDesc();
   GE_CHECK_LE(op_desc->GetInputsSize(), static_cast<uint64_t>(INT32_MAX));
   const int32_t input_size = static_cast<int32_t>(op_desc->GetInputsSize());
@@ -450,7 +450,7 @@ Status ModelRelationReader::BatchGetEndpoints(const vector<std::string> &endpoin
                                               vector<const Endpoint *> &endpoints) const {
   for (const auto &endpoint_name : endpoint_names) {
     auto endpoint = GetEndpoint(endpoint_name);
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     endpoints.emplace_back(endpoint);
   }
   return SUCCESS;

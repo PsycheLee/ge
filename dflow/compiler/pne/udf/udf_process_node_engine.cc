@@ -37,7 +37,7 @@ Status UdfProcessNodeEngine::BuildGraph(uint32_t graph_id, ComputeGraphPtr &comp
   (void)options;
   (void)inputs;
   UdfModelPtr udf_model = MakeShared<UdfModel>(compute_graph);
-  GE_CHECK_NOTNULL(udf_model);
+  DF_CHECK_NOTNULL(udf_model);
   GE_CHK_STATUS_RET(UdfModelBuilder::GetInstance().Build(*udf_model), "Failed to build udf model.");
   model = udf_model;
   return SUCCESS;

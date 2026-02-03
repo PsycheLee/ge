@@ -174,7 +174,7 @@ Status HeterogeneousDeployPlanner::ReindexDevices() {
     auto device = ResourceManager::GetInstance().GetDeviceInfo(device_info.GetNodeId(),
                                                                device_info.GetDeviceId(),
                                                                device_info.GetType());
-    GE_CHECK_NOTNULL(device);
+    DF_CHECK_NOTNULL(device);
     auto index_key = device->ToIndex();
     index_to_devices_[index_key] = device_info;
     GELOGD("Add device = %s, index key = %s", device_info.GetDesc().c_str(), index_key.c_str());
@@ -361,15 +361,15 @@ void HeterogeneousDeployPlanner::GetValidLogicDeviceId(std::string &device_id) {
 Status HeterogeneousDeployPlanner::PrepareForSingleFlowModel(std::map<std::string, PneModelPtr> &name_to_models,
                                                              ModelRelation &model_relation) {
   const auto &flow_model = models_.front();
-  GE_CHECK_NOTNULL(flow_model);
+  DF_CHECK_NOTNULL(flow_model);
   if (flow_model->GetSubmodels().size() == 1U) {
     GELOGD("Prepare for single flow model with single submodel");
     const auto &root_model = flow_model->GetSubmodels().begin()->second;
     const auto &root_graph = root_model->GetRootGraph();
-    GE_CHECK_NOTNULL(root_graph);
+    DF_CHECK_NOTNULL(root_graph);
     if (flow_model->GetModelRelation() == nullptr) {
       flow_model->SetModelRelation(MakeShared<ModelRelation>());
-      GE_CHECK_NOTNULL(flow_model->GetModelRelation());
+      DF_CHECK_NOTNULL(flow_model->GetModelRelation());
       GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*root_graph, *flow_model->GetModelRelation()),
                         "Failed to build model relation");
     } else if (flow_model->GetModelRelation()->IsEmpty()) {
@@ -390,7 +390,7 @@ Status HeterogeneousDeployPlanner::PrepareForSingleFlowModel(std::map<std::strin
 Status HeterogeneousDeployPlanner::UnfoldSubModel(const ModelRelation::ModelEndpointInfo &model_endpoint_info,
                                                   const FlowModel &model,
                                                   std::map<std::string, PneModelPtr> &name_to_models) {
-  GE_CHECK_NOTNULL(model.GetModelRelation());
+  DF_CHECK_NOTNULL(model.GetModelRelation());
   GE_CHK_STATUS_RET(ValidateModelAndRelation(model.GetSubmodels(), *model.GetModelRelation()),
                     "Failed to validate model and relation for submodel: %s", model.GetModelName().c_str());
   ModelRelation model_relation = *model.GetModelRelation(); // copy
@@ -404,7 +404,7 @@ Status HeterogeneousDeployPlanner::UnfoldSubModel(const ModelRelation::ModelEndp
   for (const auto &submodel_it : model.GetSubmodels()) {
     const auto &inner_model_name = submodel_it.first;
     auto queue_info = reader.GetSubmodelQueueInfo(inner_model_name);
-    GE_CHECK_NOTNULL(queue_info);
+    DF_CHECK_NOTNULL(queue_info);
     std::string merged_model_name = model.GetModelName() + ":" + inner_model_name;
     // add inner submodel to merged model relation
     name_to_models.emplace(merged_model_name, submodel_it.second);
@@ -416,7 +416,7 @@ Status HeterogeneousDeployPlanner::UnfoldSubModel(const ModelRelation::ModelEndp
 Status HeterogeneousDeployPlanner::MergeModels(std::map<std::string, PneModelPtr> &name_to_models,
                                                ModelRelation &model_relation) {
   // initialize merged model relation
-  GE_CHECK_NOTNULL(root_model_relation_);
+  DF_CHECK_NOTNULL(root_model_relation_);
   merged_model_relation_.root_model_endpoint_info.input_endpoint_names =
       root_model_relation_->root_model_endpoint_info.input_endpoint_names;
   merged_model_relation_.root_model_endpoint_info.output_endpoint_names =
@@ -546,7 +546,7 @@ Status HeterogeneousDeployPlanner::AssignSubmodelsQueueDeviceInfo(const std::str
     auto device = ResourceManager::GetInstance().GetDeviceInfo(queue_device_info.GetNodeId(),
                                                                queue_device_info.GetDeviceId(),
                                                                queue_device_info.GetType());
-    GE_CHECK_NOTNULL(device);
+    DF_CHECK_NOTNULL(device);
     queue_device_info.SetSupportFlowgw(device->SupportFlowgw());
     if (queue_device_info.GetProxyDeviceId() == -1) {
       auto head_npu_device = ResourceManager::GetInstance().GetHeadNpuDeviceInfo(queue_device_info.GetNodeId());

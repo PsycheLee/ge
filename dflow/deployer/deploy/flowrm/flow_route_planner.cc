@@ -236,7 +236,7 @@ Status FlowRoutePlanner::AddFlowRoutePlanBindings(const DeployPlan &deploy_plan,
       auto new_binding = src_queue_info->owned ?
                          flow_route_plan.add_bindings_before_load() :
                          flow_route_plan.add_bindings();
-      GE_CHECK_NOTNULL(new_binding);
+      DF_CHECK_NOTNULL(new_binding);
       new_binding->set_src_index(src_q_idx);
       new_binding->set_dst_index(dst_q_idx);
     }
@@ -266,7 +266,7 @@ Status FlowRoutePlanner::AddGroupEntries(const DeployPlan &deploy_plan,
 Status FlowRoutePlanner::GetDeviceHcomInfo(const DeployPlan::DeviceInfo &device_info, uint32_t &rank_id) {
   auto dev_info = ResourceManager::GetInstance().GetDeviceInfo(device_info.GetNodeId(),
                                                                device_info.GetDeviceId(), device_info.GetType());
-  GE_CHECK_NOTNULL(dev_info);
+  DF_CHECK_NOTNULL(dev_info);
   const auto &ip = dev_info->GetDeviceIp();
   auto device_id = dev_info->GetHcomDeviceId();
   GELOGI("Get remote device info success, ip = %s, device_id = %d", ip.c_str(), device_id);

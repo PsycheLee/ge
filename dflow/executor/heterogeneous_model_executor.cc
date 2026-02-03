@@ -158,10 +158,10 @@ void HeterogeneousModelExecutor::AbnormalStatusCallbackInit() {
 }
 
 Status HeterogeneousModelExecutor::Initialize() {
-  GE_CHECK_NOTNULL(flow_model_);
+  DF_CHECK_NOTNULL(flow_model_);
   GE_CHK_BOOL_RET_STATUS(!flow_model_->GetSubmodels().empty(), INTERNAL_ERROR, "Sub models in flow model is empty.");
   GE_CHK_STATUS_RET_NOLOG(WrapSingleModel());
-  GE_CHECK_NOTNULL(model_relation_);
+  DF_CHECK_NOTNULL(model_relation_);
 
   std::vector<uint32_t> input_queue_ids;
   std::vector<uint32_t> control_input_queue_ids;
@@ -190,9 +190,9 @@ Status HeterogeneousModelExecutor::Initialize() {
   GE_CHK_STATUS_RET(ParseOutputTensorInfo(), "Failed to parse output tensor info, model name = %s",
                     flow_model_->GetModelName().c_str());
   const auto execution_runtime = ExecutionRuntime::GetInstance();
-  GE_CHECK_NOTNULL(execution_runtime);
+  DF_CHECK_NOTNULL(execution_runtime);
   exchange_service_ = &execution_runtime->GetExchangeService();
-  GE_CHECK_NOTNULL(exchange_service_);
+  DF_CHECK_NOTNULL(exchange_service_);
   GE_CHK_STATUS_RET(io_helper_.Initialize(), "Failed to init model io helper.");
 
   if (is_exception_catch_ || is_dynamic_sched_) {
@@ -251,14 +251,14 @@ Status HeterogeneousModelExecutor::WrapSingleModel() {
   }
   for (const auto &pne_model_pair : flow_model_->GetSubmodels()) {
     const PneModelPtr &single_model = pne_model_pair.second;
-    GE_CHECK_NOTNULL(single_model);
+    DF_CHECK_NOTNULL(single_model);
     if (!single_model->GetSubmodels().empty()) {
       model_relation_ = single_model->GetModelRelation();
       break;
     }
 
     auto model_relation = ge::MakeShared<ModelRelation>();
-    GE_CHECK_NOTNULL(model_relation);
+    DF_CHECK_NOTNULL(model_relation);
     GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*single_model->GetRootGraph(),
                                                                  *model_relation),
                       "Failed to build model relation for single model");
@@ -300,7 +300,7 @@ Status HeterogeneousModelExecutor::BuildFusionInputTensorMapping() {
 
 Status HeterogeneousModelExecutor::GetIndicesToTensorDesc(const ComputeGraphPtr &compute_graph,
                                                           std::map<int64_t, GeTensorDescPtr> &indices_to_tensor_descs) {
-  GE_CHECK_NOTNULL(compute_graph);
+  DF_CHECK_NOTNULL(compute_graph);
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (!OpTypeUtils::IsDataNode(NodeUtils::GetNodeType(node))) {
       continue;
@@ -312,7 +312,7 @@ Status HeterogeneousModelExecutor::GetIndicesToTensorDesc(const ComputeGraphPtr 
     }
     GELOGD("Data index of node [%s] = [%" PRId64 "]", node->GetName().c_str(), index);
     auto input_desc = node->GetOpDesc()->MutableOutputDesc(kDataOutputIndexVal0);
-    GE_CHECK_NOTNULL(input_desc);
+    DF_CHECK_NOTNULL(input_desc);
     (void)indices_to_tensor_descs.emplace(index, input_desc);
   }
   return SUCCESS;
@@ -323,7 +323,7 @@ Status HeterogeneousModelExecutor::BuildInputTensorDescMapping(std::map<std::str
     const auto &submodel_name = it.first;
     const auto &input_endpoint_names = it.second.input_endpoint_names;
     const auto submodel = GetSubmodel(flow_model_, submodel_name);
-    GE_CHECK_NOTNULL(submodel);
+    DF_CHECK_NOTNULL(submodel);
     std::map<int64_t, GeTensorDescPtr> indices_to_tensor_descs;
     GE_CHK_STATUS_RET_NOLOG(GetIndicesToTensorDesc(submodel->GetRootGraph(), indices_to_tensor_descs));
     if (indices_to_tensor_descs.size() != input_endpoint_names.size()) {
@@ -359,17 +359,17 @@ Status HeterogeneousModelExecutor::BuildInputTensorDescMapping(std::map<std::str
 }
 
 Status HeterogeneousModelExecutor::BuildOutputTensorDescMapping(std::map<std::string, GeTensorDescPtr> &mapping) {
-  GE_CHECK_NOTNULL(flow_model_);
+  DF_CHECK_NOTNULL(flow_model_);
   for (const auto &it : model_relation_->submodel_endpoint_infos) {
     const auto &submodel_name = it.first;
     const auto &output_endpoint_names = it.second.output_endpoint_names;
     const auto submodel = GetSubmodel(flow_model_, submodel_name);
-    GE_CHECK_NOTNULL(submodel);
+    DF_CHECK_NOTNULL(submodel);
     const auto &subgraph = submodel->GetRootGraph();
     const auto net_output = subgraph->FindFirstNodeMatchType(NETOUTPUT);
-    GE_CHECK_NOTNULL(net_output);
+    DF_CHECK_NOTNULL(net_output);
     const auto op_desc = net_output->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     auto output_desc_list = op_desc->GetAllInputsDescPtr();
     if (output_desc_list.size() != output_endpoint_names.size()) {
       GELOGE(PARAM_INVALID, "Number of outputs(%zu) mismatches that of output queues(%zu), sub model name = %s",
@@ -657,7 +657,7 @@ Status HeterogeneousModelExecutor::DequeueOutputTensors(std::vector<GeTensor> &o
       GELOGD("MakeShared start size=%" PRId64, output_tensor_raw_size);
       aligned_ptr = MakeShared<AlignedPtr>(output_tensor_raw_size, kAlignmentVal64);
       GELOGD("MakeShared end size=%" PRId64, output_tensor_raw_size);
-      GE_CHECK_NOTNULL(aligned_ptr);
+      DF_CHECK_NOTNULL(aligned_ptr);
       control_info.skip_size = sizeof(RuntimeTensorDesc);
     }
 
@@ -1555,7 +1555,7 @@ Status HeterogeneousModelExecutor::FeedFlowMsg(const std::vector<uint32_t> &inde
     GE_CHK_BOOL_RET_STATUS((i < input_queue_attrs_.size()), FAILED,
         "idx must be less than input num, idx=%zu, input num=%zu.", idx, input_queue_attrs_.size());
     auto feed_input = std::dynamic_pointer_cast<FlowMsgBase>(inputs[idx]);
-    GE_CHECK_NOTNULL(feed_input);
+    DF_CHECK_NOTNULL(feed_input);
     feed_inputs.emplace_back(feed_input);
     const auto &queue_attr = input_queue_attrs_[i];
     if (queue_attr.queue_id == UINT32_MAX) {

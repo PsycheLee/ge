@@ -66,7 +66,7 @@ Status UdfAttrUtils::SetListStringAttr(const AnyValue &value, udf::AttrValue &at
   std::vector<std::string> attr_value;
   GE_CHK_STATUS_RET(value.GetValue(attr_value), "Get vector<string> from AnyValue failed.");
   auto *array_attr = attr.mutable_array();
-  GE_CHECK_NOTNULL(array_attr);
+  DF_CHECK_NOTNULL(array_attr);
   for (const auto &element : attr_value) {
     array_attr->add_s(element);
   }
@@ -77,7 +77,7 @@ Status UdfAttrUtils::SetListIntAttr(const AnyValue &value, udf::AttrValue &attr)
   std::vector<int64_t> attr_value;
   GE_CHK_STATUS_RET(value.GetValue(attr_value), "Get vector<int64_t> from AnyValue failed.");
   auto *array_attr = attr.mutable_array();
-  GE_CHECK_NOTNULL(array_attr);
+  DF_CHECK_NOTNULL(array_attr);
   for (const auto element : attr_value) {
     array_attr->add_i(element);
   }
@@ -88,7 +88,7 @@ Status UdfAttrUtils::SetListFloatAttr(const AnyValue &value, udf::AttrValue &att
   std::vector<float> attr_value;
   GE_CHK_STATUS_RET(value.GetValue(attr_value), "Get vector<float> from AnyValue failed.");
   auto *array_attr = attr.mutable_array();
-  GE_CHECK_NOTNULL(array_attr);
+  DF_CHECK_NOTNULL(array_attr);
   for (const auto element : attr_value) {
     array_attr->add_f(element);
   }
@@ -99,7 +99,7 @@ Status UdfAttrUtils::SetListBoolAttr(const AnyValue &value, udf::AttrValue &attr
   std::vector<bool> attr_value;
   GE_CHK_STATUS_RET(value.GetValue(attr_value), "Get vector<bool> from AnyValue failed.");
   auto *array_attr = attr.mutable_array();
-  GE_CHECK_NOTNULL(array_attr);
+  DF_CHECK_NOTNULL(array_attr);
   for (const auto element : attr_value) {
     array_attr->add_b(element);
   }
@@ -110,7 +110,7 @@ Status UdfAttrUtils::SetListDataTypeAttr(const AnyValue &value, udf::AttrValue &
   std::vector<DataType> attr_value;
   GE_CHK_STATUS_RET(value.GetValue(attr_value), "Get vector<DataType> from AnyValue failed.");
   auto *array_attr = attr.mutable_array();
-  GE_CHECK_NOTNULL(array_attr);
+  DF_CHECK_NOTNULL(array_attr);
   for (const auto element : attr_value) {
     array_attr->add_type(static_cast<int32_t>(element));
   }
@@ -121,10 +121,10 @@ Status UdfAttrUtils::SetListListIntAttr(const AnyValue &value, udf::AttrValue &a
   std::vector<std::vector<int64_t>> attr_value;
   GE_CHK_STATUS_RET(value.GetValue(attr_value), "Get vector<vector<int64_t>> from AnyValue failed.");
   auto *list_list_i = attr.mutable_list_list_i();
-  GE_CHECK_NOTNULL(list_list_i);
+  DF_CHECK_NOTNULL(list_list_i);
   for (const auto &elements : attr_value) {
     auto *list_i = list_list_i->add_list_i();
-    GE_CHECK_NOTNULL(list_i);
+    DF_CHECK_NOTNULL(list_i);
     for (const auto element : elements) {
       list_i->add_i(element);
     }

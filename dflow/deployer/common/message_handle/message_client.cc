@@ -108,7 +108,7 @@ Status MessageClient<Request, Response>::Initialize(int32_t pid, const std::func
                                                     bool waiting_rsp) {
   pid_ = pid;
   get_stat_func_ = get_stat_func;
-  GE_CHECK_NOTNULL(get_stat_func_);
+  DF_CHECK_NOTNULL(get_stat_func_);
   GE_CHK_STATUS_RET_NOLOG(InitMessageQueue());
   running_ = true;
   if (parallel_send_) {
@@ -144,7 +144,7 @@ Status MessageClient<Request, Response>::DequeueMessage(std::shared_ptr<Response
     GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::MbufGetBufferSize(mbuf, buffer_size));
     google::protobuf::io::ArrayInputStream stream(buffer_addr, static_cast<int32_t>(buffer_size));
     auto rsp = MakeShared<Response>();
-    GE_CHECK_NOTNULL(rsp);
+    DF_CHECK_NOTNULL(rsp);
     GE_CHK_BOOL_RET_STATUS(rsp->ParseFromZeroCopyStream(&stream), FAILED, "Failed to parse message from proto");
     response = rsp;
   }

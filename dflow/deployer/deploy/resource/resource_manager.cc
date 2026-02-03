@@ -28,7 +28,7 @@ Status ResourceManager::Initialize() {
   GELOGI("Get deployer number success, node num = %d.", num_nodes);
   for (int32_t node_id = 0; node_id < num_nodes; ++node_id) {
     const auto *node_info = DeployerProxy::GetInstance().GetNodeInfo(node_id);
-    GE_CHECK_NOTNULL(node_info);
+    DF_CHECK_NOTNULL(node_info);
     GELOGI("Node[%d] has device size = %zu.", node_id, node_info->GetDeviceList().size());
     for (const auto &device_info : node_info->GetDeviceList()) {
       auto new_device = device_info;

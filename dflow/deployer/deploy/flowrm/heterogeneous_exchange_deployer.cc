@@ -18,7 +18,7 @@
 namespace ge {
 Status ExchangeRoute::GetQueueId(int32_t queue_index, uint32_t &queue_id) const {
   auto endpoint = MutableEndpoint(queue_index);
-  GE_CHECK_NOTNULL(endpoint);
+  DF_CHECK_NOTNULL(endpoint);
   GE_CHK_BOOL_RET_STATUS((endpoint->type == ExchangeEndpointType::kEndpointTypeQueue ||
                           endpoint->type == ExchangeEndpointType::kEndpointTypeRefQueue ||
                           endpoint->type == ExchangeEndpointType::kEndpointTypeDummyQueue),
@@ -31,7 +31,7 @@ Status ExchangeRoute::GetQueueId(int32_t queue_index, uint32_t &queue_id) const 
 
 Status ExchangeRoute::GetFusionOffset(int32_t queue_index, int32_t &fusion_offset) const {
   auto endpoint = MutableEndpoint(queue_index);
-  GE_CHECK_NOTNULL(endpoint);
+  DF_CHECK_NOTNULL(endpoint);
   fusion_offset = endpoint->fusion_offset;
   return SUCCESS;
 }
@@ -65,7 +65,7 @@ bool ExchangeRoute::IsProxyQueue(int32_t queue_index) const {
 
 Status ExchangeRoute::GetQueueAttr(int32_t queue_index, DeployQueueAttr &queue_attr) const {
   auto endpoint = MutableEndpoint(queue_index);
-  GE_CHECK_NOTNULL(endpoint);
+  DF_CHECK_NOTNULL(endpoint);
   GE_CHK_BOOL_RET_STATUS((endpoint->type == ExchangeEndpointType::kEndpointTypeQueue ||
                           endpoint->type == ExchangeEndpointType::kEndpointTypeRefQueue ||
                           endpoint->type == ExchangeEndpointType::kEndpointTypeDummyQueue),
@@ -179,7 +179,7 @@ Status HeterogeneousExchangeDeployer::GetSrcEndpointIndices(std::set<int32_t> &s
   for (const auto &binding : GetAllBindings()) {
     auto src_index = binding.src_index();
     auto endpoint_desc = GetEndpointDesc(src_index);
-    GE_CHECK_NOTNULL(endpoint_desc);
+    DF_CHECK_NOTNULL(endpoint_desc);
     if (endpoint_desc->type() == static_cast<int32_t>(ExchangeEndpointType::kEndpointTypeGroup)) {
       auto &group_desc = endpoint_desc->group_desc();
       for (int32_t j = 0; j < group_desc.endpoint_indices_size(); ++j) {
@@ -212,7 +212,7 @@ Status HeterogeneousExchangeDeployer::CreateExchangeEndpoints() {
   for (int32_t i = 0; i < route_plan_.endpoints_size(); ++i) {
     const auto &endpoint_desc = route_plan_.endpoints(i);
     auto endpoint_ptr = MakeShared<ExchangeEndpoint>();
-    GE_CHECK_NOTNULL(endpoint_ptr);
+    DF_CHECK_NOTNULL(endpoint_ptr);
     auto &endpoint = *endpoint_ptr;
     endpoint.index = i;
     UpdateCommonInfo(endpoint, endpoint_desc);
@@ -266,9 +266,9 @@ Status HeterogeneousExchangeDeployer::CreateExchangeEndpoints() {
 Status HeterogeneousExchangeDeployer::CreateGroups(const std::vector<int32_t> &group_indices) {
   for (auto index : group_indices) {
     auto endpoint_desc = GetEndpointDesc(index);
-    GE_CHECK_NOTNULL(endpoint_desc);
+    DF_CHECK_NOTNULL(endpoint_desc);
     auto endpoint = deploying_.MutableEndpoint(index, ExchangeEndpointType::kEndpointTypeGroup);
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     GE_CHK_STATUS_RET(CreateGroupTags(index, *endpoint_desc, *endpoint), "Create group failed.");
   }
   return SUCCESS;
@@ -336,20 +336,20 @@ Status HeterogeneousExchangeDeployer::BindEndpoints(const std::vector<deployer::
     // pointers were checked in CreateTags
     auto src_queue_desc = GetEndpointDesc(binding.src_index());
     auto dst_queue_desc = GetEndpointDesc(binding.dst_index());
-    GE_CHECK_NOTNULL(src_queue_desc);
-    GE_CHECK_NOTNULL(dst_queue_desc);
+    DF_CHECK_NOTNULL(src_queue_desc);
+    DF_CHECK_NOTNULL(dst_queue_desc);
     auto src_endpoint = deploying_.MutableEndpoint(binding.src_index(), src_queue_desc->type());
     auto dst_endpoint = deploying_.MutableEndpoint(binding.dst_index(), dst_queue_desc->type());
-    GE_CHECK_NOTNULL(src_endpoint);
-    GE_CHECK_NOTNULL(dst_endpoint);
+    DF_CHECK_NOTNULL(src_endpoint);
+    DF_CHECK_NOTNULL(dst_endpoint);
 
     std::pair<const ExchangeEndpoint *, const ExchangeEndpoint *> queue_route;
     if ((src_endpoint->type == ExchangeEndpointType::kEndpointTypeGroup) &&
         (src_endpoint->endpoint_indices.size() == 1U)) {
       auto queue_desc = GetEndpointDesc(src_endpoint->endpoint_indices[0]);
-      GE_CHECK_NOTNULL(queue_desc);
+      DF_CHECK_NOTNULL(queue_desc);
       auto endpoint = deploying_.MutableEndpoint(src_endpoint->endpoint_indices[0], queue_desc->type());
-      GE_CHECK_NOTNULL(endpoint);
+      DF_CHECK_NOTNULL(endpoint);
       GELOGI("Bind src endpoint is group, element size = 1, change src endpoint, "
              "index[%d->%d], type[%d->%d], id[%u->%u]",
              binding.src_index(), src_endpoint->endpoint_indices[0],
@@ -361,9 +361,9 @@ Status HeterogeneousExchangeDeployer::BindEndpoints(const std::vector<deployer::
     if ((dst_endpoint->type == ExchangeEndpointType::kEndpointTypeGroup) &&
         (dst_endpoint->endpoint_indices.size() == 1U)) {
       auto queue_desc = GetEndpointDesc(dst_endpoint->endpoint_indices[0]);
-      GE_CHECK_NOTNULL(queue_desc);
+      DF_CHECK_NOTNULL(queue_desc);
       auto endpoint = deploying_.MutableEndpoint(dst_endpoint->endpoint_indices[0], queue_desc->type());
-      GE_CHECK_NOTNULL(endpoint);
+      DF_CHECK_NOTNULL(endpoint);
       GELOGD("Bind dst endpoint is group, element size = 1, change dst index[%d -> %d], type[%d], id[%u]",
              binding.dst_index(), dst_endpoint->endpoint_indices[0], queue_desc->type(), endpoint->id);
       dst_endpoint = endpoint;
@@ -394,9 +394,9 @@ Status HeterogeneousExchangeDeployer::CreateGroup(int32_t group_index,
   std::vector<const ExchangeEndpoint *> endpoint_list;
   for (const auto index : group_endpoint.endpoint_indices) {
     auto endpoint_desc = GetEndpointDesc(index);
-    GE_CHECK_NOTNULL(endpoint_desc);
+    DF_CHECK_NOTNULL(endpoint_desc);
     auto endpoint = deploying_.MutableEndpoint(index, endpoint_desc->type());
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     if (endpoint->type == ExchangeEndpointType::kEndpointTypeGroup) {
       GELOGE(INTERNAL_ERROR, "Type of endpoint of group can't be group");
       return INTERNAL_ERROR;
@@ -413,9 +413,9 @@ Status HeterogeneousExchangeDeployer::CreateGroup(int32_t group_index,
   GELOGD("DataGW group created, name = %s, group id = %d", group_endpoint.name.c_str(), group_id);
   for (const auto index : group_endpoint.endpoint_indices) {
     auto endpoint_desc = GetEndpointDesc(index);
-    GE_CHECK_NOTNULL(endpoint_desc);
+    DF_CHECK_NOTNULL(endpoint_desc);
     auto endpoint = deploying_.MutableEndpoint(index, endpoint_desc->type());
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     GEEVENT("[IO info] Group element added, group = [%s], element = [%s], group info=[%s], element info=[%s]",
             group_endpoint.GetKey().c_str(), endpoint->GetKey().c_str(),
             group_endpoint.DebugString().c_str(), endpoint->DebugString().c_str());
@@ -559,9 +559,9 @@ Status HeterogeneousExchangeDeployer::UpdateExceptionRoutes(ExchangeRoute &deplo
   std::vector<std::pair<const ExchangeEndpoint *, const ExchangeEndpoint *>> exception_routes;
   for (auto it = deployed.queue_routes_.begin(); it != deployed.queue_routes_.end();) {
     auto src = deployed.MutableEndpoint(it->first->index);
-    GE_CHECK_NOTNULL(src);
+    DF_CHECK_NOTNULL(src);
     auto dst =  deployed.MutableEndpoint(it->second->index);
-    GE_CHECK_NOTNULL(dst);
+    DF_CHECK_NOTNULL(dst);
     auto src_is_exception = CheckExceptionBind(src, exception_devices, del_endpoints, deployed);
     auto dst_is_exception = CheckExceptionBind(dst, exception_devices, del_endpoints, deployed);
     GELOGI("[UpdateExceptionRoutes] check exception route end, src endpoint = %s, dst endpoint = %s,"
@@ -592,7 +592,7 @@ Status HeterogeneousExchangeDeployer::UpdateExceptionRoutes(ExchangeRoute &deplo
     // group和queue本身可以不删除，信息不会变多，在undeploy时同意删除，提前删除会有坏设备上进程范围该资源导致异常日志
     GELOGI("[UpdateExceptionRoutes] invalid endpoint = %s.", endpoint->DebugString().c_str());
     auto mutable_endpoint = deployed.MutableEndpoint(endpoint->index);
-    GE_CHECK_NOTNULL(mutable_endpoint);
+    DF_CHECK_NOTNULL(mutable_endpoint);
     mutable_endpoint->is_del = false; // 更新后的部署信息均为normal状态，绑定关系已经刷新
   }
   return SUCCESS;

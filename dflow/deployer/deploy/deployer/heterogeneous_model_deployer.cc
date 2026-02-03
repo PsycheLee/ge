@@ -144,7 +144,7 @@ Status HeterogeneousModelDeployer::BuildDeployPlan(DeployState &deploy_state) {
   }
 
   const auto &flow_model = deploy_state.GetFlowModel();
-  GE_CHECK_NOTNULL(flow_model);
+  DF_CHECK_NOTNULL(flow_model);
   bool is_host_cpu = GetContext().GetHostExecFlag();
   for (const auto &it : flow_model->GetSubmodels()) {
     auto &pne_model = it.second;
@@ -220,7 +220,7 @@ Status HeterogeneousModelDeployer::LoadRemoteModel(int32_t node_id, uint32_t roo
   deployer::DeployerRequest request;
   request.set_type(deployer::kLoadModel);
   auto load_model_request = request.mutable_load_model_request();
-  GE_CHECK_NOTNULL(load_model_request);
+  DF_CHECK_NOTNULL(load_model_request);
   load_model_request->set_root_model_id(root_model_id);
   deployer::DeployerResponse response;
   auto ret = DeployerProxy::GetInstance().SendRequest(node_id, request, response);
@@ -257,7 +257,7 @@ Status HeterogeneousModelDeployer::ClearNodelExceptionData(uint32_t node_id, uin
   deployer::DeployerRequest request;
   request.set_type(deployer::kClearModelData);
   auto model_data_clear_req = request.mutable_model_data_clear();
-  GE_CHECK_NOTNULL(model_data_clear_req);
+  DF_CHECK_NOTNULL(model_data_clear_req);
   model_data_clear_req->mutable_root_model_ids()->Add(model_id);
   
   for (auto device_info : device_infos) {
@@ -288,7 +288,7 @@ Status HeterogeneousModelDeployer::DoUndeployModel(int32_t node_id, uint32_t roo
   deployer::DeployerRequest request;
   request.set_type(deployer::kUnloadModel);
   auto unload_model_req = request.mutable_unload_model_request();
-  GE_CHECK_NOTNULL(unload_model_req);
+  DF_CHECK_NOTNULL(unload_model_req);
   unload_model_req->set_model_id(root_model_id);
   deployer::DeployerResponse response;
   GE_CHK_STATUS_RET(DeployerProxy::GetInstance().SendRequest(node_id, request, response),

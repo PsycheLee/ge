@@ -81,7 +81,7 @@ Status ModelDeployerDaemon::StartSubDeployer(int32_t argc, char_t **argv) {
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::MbufInit());
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::EschedAttachDevice(0));
   deployer_message_server_ = MakeShared<MessageServer>(0, req_msg_queue_id_, rsp_msg_queue_id_);
-  GE_CHECK_NOTNULL(deployer_message_server_);
+  DF_CHECK_NOTNULL(deployer_message_server_);
   GE_CHK_STATUS_RET_NOLOG(deployer_message_server_->Initialize());
 
   std::map<std::string, std::string> args_option;
@@ -119,13 +119,13 @@ void ModelDeployerDaemon::GrpcWaitForShutdown() const {
 Status ModelDeployerDaemon::ParseCmdLineArgs(int32_t argc, char_t **argv) {
   GE_CHK_BOOL_RET_STATUS(argc >= kExpectedArgCount, PARAM_INVALID, "Sub deployer arg count (%d) is invalid", argc);
   const char_t *parent_group_name = argv[1];
-  GE_CHECK_NOTNULL(parent_group_name);
+  DF_CHECK_NOTNULL(parent_group_name);
   parent_group_name_ = std::string(parent_group_name);
   const char_t *req_msg_queue_id = argv[2];
-  GE_CHECK_NOTNULL(req_msg_queue_id);
+  DF_CHECK_NOTNULL(req_msg_queue_id);
   GE_CHK_STATUS_RET(ToNumber(req_msg_queue_id, req_msg_queue_id_), "Request queue id %s is invalid", req_msg_queue_id);
   const char_t *rsp_msg_queue_id = argv[3];
-  GE_CHECK_NOTNULL(rsp_msg_queue_id);
+  DF_CHECK_NOTNULL(rsp_msg_queue_id);
   GE_CHK_STATUS_RET(ToNumber(rsp_msg_queue_id, rsp_msg_queue_id_), "Response queue id %s is invalid", rsp_msg_queue_id);
   GELOGI("[Parse][Args] success, parent_group_name:%s, req_msg_queue_id:%u, rsp_msg_queue_id:%u",
          parent_group_name_.c_str(), req_msg_queue_id_, rsp_msg_queue_id_);

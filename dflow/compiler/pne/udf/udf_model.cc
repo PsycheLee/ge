@@ -27,7 +27,7 @@ Status UdfModel::SerializeModel(ModelBufferData &model_buff) {
       uint32_t data_len = 0U;
       std::string saved_model_path = GetSavedModelPath();
       auto buff = GetBinFromFile(saved_model_path, data_len);
-      GE_CHECK_NOTNULL(buff, ". Open file fail, path=%s", saved_model_path.c_str());
+      DF_CHECK_NOTNULL(buff, ". Open file fail, path=%s", saved_model_path.c_str());
       model_buff.data.reset(reinterpret_cast<uint8_t *>(buff.release()), std::default_delete<uint8_t[]>());
       model_buff.length = static_cast<uint64_t>(data_len);
   }
@@ -57,7 +57,7 @@ Status UdfModel::UnSerializeModel(const ModelBufferData &model_buff) {
     GELOGE(FAILED, "User define udf does not support unserialize model.");
     return FAILED;
   }
-  GE_CHECK_NOTNULL(model_buff.data);
+  DF_CHECK_NOTNULL(model_buff.data);
   GE_CHK_BOOL_RET_STATUS(udf_model_def_.ParseFromArray(model_buff.data.get(), model_buff.length), FAILED,
                          "Failed to parse UdfModelDef from array.");
   return SUCCESS;

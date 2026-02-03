@@ -10,7 +10,7 @@
 #ifndef DFLOW_INC_COMMON_DF_CHK_H_
 #define DFLOW_INC_COMMON_DF_CHK_H_
 
-#include "common/ge_common/debug/log.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "acl/acl.h"
 
 // -----------------runtime related macro definitions-------------------------------
@@ -53,6 +53,16 @@
       }                                                             \
       (addr) = nullptr;                                             \
     }                                                               \
+  } while (false)
+
+// Check if the parameter is null. If yes, return PARAM_INVALID and record the error
+#define DF_CHECK_NOTNULL(val, ...)                                                          \
+  do {                                                                                      \
+    if ((val) == nullptr) {                                                                 \
+      REPORT_INNER_ERR_MSG("E19999", "Param:" #val " is nullptr, check invalid" __VA_ARGS__); \
+      GELOGE(ge::FAILED, "[Check][Param:" #val "]null is invalid" __VA_ARGS__);             \
+      return ge::PARAM_INVALID;                                                             \
+    }                                                                                       \
   } while (false)
 
 #define DF_MAKE_GUARD_ACLSTREAM(var)    \

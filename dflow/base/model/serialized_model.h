@@ -27,7 +27,7 @@ class SerializedModel : public PneModel {
       uint32_t data_len = 0U;
       std::string reosurce_file = GetSavedModelPath();
       auto buff = GetBinFromFile(reosurce_file, data_len);
-      GE_CHECK_NOTNULL(buff, "open so fail, path=%s", reosurce_file.c_str());
+      DF_CHECK_NOTNULL(buff, "open so fail, path=%s", reosurce_file.c_str());
       model_buff.data.reset(reinterpret_cast<uint8_t *>(buff.release()), std::default_delete<uint8_t[]>());
       model_buff.length = static_cast<uint64_t>(data_len);
     }

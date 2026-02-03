@@ -56,7 +56,7 @@ Status CpuSchedEventDispatcher::Initialize(int32_t device_id, bool host_exec_fla
   const std::string kInitFunc = "InitCpuScheduler";
   const auto init_func =
       reinterpret_cast<int32_t (*)(const CpuSchedInitParam * const)>(mmDlsym(aicpu_handle_, kInitFunc.c_str()));
-  GE_CHECK_NOTNULL(init_func);
+  DF_CHECK_NOTNULL(init_func);
   auto ret = init_func(&init_param);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED, "Failed to invoke InitHostAICPUScheduler, ret = %d", ret);
   running_ = true;

@@ -100,9 +100,9 @@ Status FlowModelOmSaver::SaveToModelData(ModelBufferData &model_buff) {
 
 Status FlowModelOmSaver::AddModelDefPartition() {
   const auto &root_graph = flow_model_->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   ComputeGraphPtr graph_for_save = MakeShared<ComputeGraph>(root_graph->GetName());
-  GE_CHECK_NOTNULL(graph_for_save);
+  DF_CHECK_NOTNULL(graph_for_save);
   const auto graph_filter = [](const Node &, const char_t *, const ComputeGraphPtr &) -> bool {
     return false;
   };
@@ -268,9 +268,9 @@ Status FlowModelOmSaver::SaveOmDataToFile(const std::shared_ptr<PneModel> &submo
                                           flow_model::proto::SubmodelDef &submodel_def,
                                           ModelBufferData &serialize_buff,
                                           const std::string &split_om_data_base_dir) const {
-  GE_CHECK_NOTNULL(submodel);
+  DF_CHECK_NOTNULL(submodel);
   const auto root_graph = submodel->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   const std::string &normalize_name = submodel->GetNormalizedModelName();
   const std::string &graph_name = root_graph->GetName();
   const std::string file_name = normalize_name.empty() ? (graph_name + ".om") :

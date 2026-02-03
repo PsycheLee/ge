@@ -40,14 +40,14 @@ Status HeterogeneousModelIoHelper::Initialize() {
   if (thread_num > 1U) {
     thread_num = thread_num > kDefaultThreadNum ? kDefaultThreadNum : thread_num;
     pool_ = MakeUnique<ThreadPool>("ge_dpl_ioeq", thread_num, false);
-    GE_CHECK_NOTNULL(pool_);
+    DF_CHECK_NOTNULL(pool_);
     GELOGI("Create thread pool success, thread num = %zu.", thread_num);
   }
 
   const auto execution_runtime = ExecutionRuntime::GetInstance();
-  GE_CHECK_NOTNULL(execution_runtime);
+  DF_CHECK_NOTNULL(execution_runtime);
   exchange_service_ = &execution_runtime->GetExchangeService();
-  GE_CHECK_NOTNULL(exchange_service_);
+  DF_CHECK_NOTNULL(exchange_service_);
   return SUCCESS;
 }
 
@@ -272,18 +272,18 @@ Status HeterogeneousModelIoHelper::FetchFlowMsg(const DeployQueueAttr &queue_att
   if (msg_type == MsgType::MSG_TYPE_TENSOR_DATA) {
     if (is_null_data) {
       auto null_flow_msg = MakeShared<EmptyDataFlowMsg>();
-      GE_CHECK_NOTNULL(null_flow_msg);
+      DF_CHECK_NOTNULL(null_flow_msg);
       GE_CHK_STATUS_RET(null_flow_msg->BuildNullData(mbuf), "Failed to build null data");
       flow_msg = null_flow_msg;
     } else {
       auto tensor_flow_msg = MakeShared<TensorFlowMsg>();
-      GE_CHECK_NOTNULL(tensor_flow_msg);
+      DF_CHECK_NOTNULL(tensor_flow_msg);
       GE_CHK_STATUS_RET(tensor_flow_msg->BuildTensor(mbuf, *output_desc), "Failed to build tensor");
       flow_msg = tensor_flow_msg;
     }
   } else {
     auto raw_data_flow_msg = MakeShared<RawDataFlowMsg>();
-    GE_CHECK_NOTNULL(raw_data_flow_msg);
+    DF_CHECK_NOTNULL(raw_data_flow_msg);
     GE_CHK_STATUS_RET(raw_data_flow_msg->BuildRawData(mbuf), "Failed to build raw data");
     flow_msg = raw_data_flow_msg;
   }

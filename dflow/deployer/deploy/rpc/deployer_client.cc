@@ -51,7 +51,7 @@ Status DeployerClient::GrpcClient::Init(const std::string &address) {
 
   stub_ = deployer::DeployerService::NewStub(channel);
   address_ = address;
-  GE_CHECK_NOTNULL(stub_);
+  DF_CHECK_NOTNULL(stub_);
   return SUCCESS;
 }
 
@@ -94,7 +94,7 @@ DeployerClient::~DeployerClient() = default;
 
 Status DeployerClient::Initialize(const std::string &address) {
   grpc_client_ = MakeUnique<DeployerClient::GrpcClient>();
-  GE_CHECK_NOTNULL(grpc_client_);
+  DF_CHECK_NOTNULL(grpc_client_);
   GE_CHK_BOOL_RET_STATUS(grpc_client_->Init(address) == SUCCESS,
                          FAILED,
                          "[Init][Client]Init grpc client failed, address:%s",

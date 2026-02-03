@@ -403,7 +403,7 @@ void DevMaintenanceCfgUtils::GetLogEnvs(std::map<std::string, std::string> &log_
 Status DeviceMaintenanceCfgManager::CreateDevMaintenanceConfig(int32_t device_id) {
   std::lock_guard<std::mutex> lk(mu_);
   std::unique_ptr<DeviceMaintenanceMasterCfg> new_conf = MakeUnique<DeviceMaintenanceMasterCfg>();
-  GE_CHECK_NOTNULL(new_conf);
+  DF_CHECK_NOTNULL(new_conf);
   new_conf->InitDevMaintenanceConfigs();
   device_configs_.emplace(device_id, std::move(new_conf));
   return SUCCESS;

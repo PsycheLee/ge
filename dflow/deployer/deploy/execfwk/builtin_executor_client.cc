@@ -72,7 +72,7 @@ Status BuiltinExecutorClient::ForAndInit(int32_t device_id, std::unique_ptr<Exec
   // 1. create message queue
   int32_t msg_queue_device_id = 0;
   message_client = CreateExecutorMessageClient(msg_queue_device_id);
-  GE_CHECK_NOTNULL(message_client);
+  DF_CHECK_NOTNULL(message_client);
   const std::string name_suffix = "executor_" + std::to_string(device_id);
   uint32_t req_msg_queue_id = UINT32_MAX;
   uint32_t rsp_msg_queue_id = UINT32_MAX;
@@ -131,7 +131,7 @@ Status BuiltinExecutorClient::DoForkChildProcess(int32_t device_id,
 
 Status BuiltinExecutorClient::LoadModel(deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc) {
   GELOGD("[Load][Model] begin.");
-  GE_CHECK_NOTNULL(message_client_);
+  DF_CHECK_NOTNULL(message_client_);
   GE_CHK_STATUS_RET_NOLOG(GrantQueues(load_model_desc));
   GE_CHK_STATUS_RET_NOLOG(GrantDynamicSchedQueues(load_model_desc));
   GE_TIMESTAMP_START(PreLoadModel);
@@ -175,7 +175,7 @@ Status BuiltinExecutorClient::UnloadModel(uint32_t model_id) {
   GELOGD("[Unload][Model] begin.");
   deployer::ExecutorRequest executor_request;
   auto exec_req_body = executor_request.mutable_unload_model_message();
-  GE_CHECK_NOTNULL(exec_req_body);
+  DF_CHECK_NOTNULL(exec_req_body);
   exec_req_body->set_model_id(model_id);
   deployer::ExecutorResponse executor_response;
   constexpr int64_t kTimeoutSec = 300; // s
@@ -199,7 +199,7 @@ Status BuiltinExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t t
   }
   deployer::ExecutorRequest executor_request;
   auto clear_req_body = executor_request.mutable_clear_model_message();
-  GE_CHECK_NOTNULL(clear_req_body);
+  DF_CHECK_NOTNULL(clear_req_body);
   clear_req_body->set_model_id(model_id);
   clear_req_body->set_clear_msg_type(type);
 
@@ -224,7 +224,7 @@ Status BuiltinExecutorClient::DataFlowExceptionNotify(const deployer::DataFlowEx
   deployer::ExecutorRequest executor_request;
   executor_request.set_type(deployer::ExecutorRequestType::kExecutorExceptionNotify);
   auto exception_notify_req_body = executor_request.mutable_exception_notify_request();
-  GE_CHECK_NOTNULL(exception_notify_req_body);
+  DF_CHECK_NOTNULL(exception_notify_req_body);
   *exception_notify_req_body = req_body;
 
   deployer::ExecutorResponse executor_response;

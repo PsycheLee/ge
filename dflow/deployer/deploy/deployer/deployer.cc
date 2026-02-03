@@ -271,7 +271,7 @@ Status RemoteDeployer::Initialize() {
   GELOGI("Initialize remote deploy client started, address = %s", rpc_address.c_str());
   node_info_.SetAddress(rpc_address);
   client_ = CreateClient();
-  GE_CHECK_NOTNULL(client_);
+  DF_CHECK_NOTNULL(client_);
   GE_CHK_STATUS_RET(client_->Initialize(rpc_address), "Failed to create rpc client");
   if (node_config_.lazy_connect) {
     GE_CHK_STATUS_RET(InitNodeInfoByDeviceList(), "Failed to init node info.");
@@ -316,7 +316,7 @@ Status RemoteDeployer::SendInitRequest(const deployer::DeployerRequest request,
       (void) mmSleep(kInitTryWaitInterval);  // mmSleep max wait 1s
     }
     GEEVENT("[Send][Request] send init request, try time = %d, address = %s.", i + 1, node_config_.ipaddr.c_str());
-    GE_CHECK_NOTNULL(client_.get());
+    DF_CHECK_NOTNULL(client_.get());
     ret = client_->SendRequest(request, response);
     if (ret == SUCCESS && response.error_code() == SUCCESS) {
       break;

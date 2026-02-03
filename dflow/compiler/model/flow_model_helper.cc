@@ -53,9 +53,9 @@ Status FlowModelHelper::LoadModelDataToFlowModel(const ModelData &model_data, Fl
   ComputeGraphPtr root_graph = nullptr;
   Status ret = FlowModelOmLoader::TransModelDataToComputeGraph(model_data, root_graph);
   GE_CHK_STATUS_RET(ret, "Failed to trans model data to compute graph");
-  GE_CHECK_NOTNULL(root_graph, "load root graph is null");
+  DF_CHECK_NOTNULL(root_graph, "load root graph is null");
   flow_model = MakeShared<FlowModel>(root_graph);
-  GE_CHECK_NOTNULL(flow_model);
+  DF_CHECK_NOTNULL(flow_model);
   GraphModelPtr graph_model_ptr = MakeShared<ge::GraphModel>(root_graph);
   GE_ASSERT_NOTNULL(graph_model_ptr);
   GE_CHK_STATUS_RET(graph_model_ptr->Init(model_data), "Failed to init graph model.");
@@ -66,7 +66,7 @@ Status FlowModelHelper::LoadModelDataToFlowModel(const ModelData &model_data, Fl
 
 Status FlowModelHelper::UpdateSessionGraphId(const FlowModelPtr &flow_model, const std::string &session_graph_id) {
   const auto &root_graph = flow_model->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph, ", flow model root graph is null");
+  DF_CHECK_NOTNULL(root_graph, ", flow model root graph is null");
   std::string old_session_graph_id;
   if (AttrUtils::GetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, old_session_graph_id) &&
       (old_session_graph_id == session_graph_id)) {
@@ -135,7 +135,7 @@ Status FlowModelHelper::TransModelDataToFlowModel(const ge::ModelData &model_dat
     if (flow_model->GetModelRelation() == nullptr) {
       GELOGI("flow_model->GetModelRelation() == nullptr");
       auto sub_model_relation = std::make_shared<ge::ModelRelation>();
-      GE_CHECK_NOTNULL(sub_model_relation);
+      DF_CHECK_NOTNULL(sub_model_relation);
       const auto &graph = flow_model->GetRootGraph();
       GE_DUMP(graph, "flow_model_" + graph->GetName());
       GE_CHK_STATUS_RET(ge::ModelRelationBuilder().BuildForSingleModel(*graph, *sub_model_relation),
@@ -169,9 +169,9 @@ Status FlowModelHelper::EnsureWithModelRelation(const FlowModelPtr &flow_model) 
     return SUCCESS;
   }
   auto graph = flow_model->GetRootGraph();
-  GE_CHECK_NOTNULL(graph);
+  DF_CHECK_NOTNULL(graph);
   auto model_relation = MakeUnique<ModelRelation>();
-  GE_CHECK_NOTNULL(model_relation);
+  DF_CHECK_NOTNULL(model_relation);
   GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*graph, *model_relation),
                     "Failed to build ModelRelation from root graph: %s.", graph->GetName().c_str());
   flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));

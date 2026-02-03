@@ -137,7 +137,7 @@ Status DeployContext::ProcessMultiVarManager(const deployer::MultiVarManagerRequ
       GE_CHECK_LE(var_managers_.size(), kMaxDeviceSize);
       if (var_manager == nullptr) {
         auto new_manager = MakeUnique<DeployerVarManager>();
-        GE_CHECK_NOTNULL(new_manager);
+        DF_CHECK_NOTNULL(new_manager);
         GE_CHK_STATUS_RET(new_manager->Initialize(std::move(var_manager_info)),
                           "Failed to initialize VarManager, device_id = %d, session_id = %lu",
                           device_id, session_id);
@@ -231,7 +231,7 @@ Status DeployContext::ProcessSharedContent(const deployer::SharedContentDescRequ
 
     for (int32_t device_id : request.device_ids()) {
       auto var_manager = GetVarManager(device_id, session_id);
-      GE_CHECK_NOTNULL(var_manager);
+      DF_CHECK_NOTNULL(var_manager);
       uint32_t transfer_queue_id = 0U;
       GE_CHK_STATUS_RET(GetOrCreateTransferQueue(device_id, transfer_queue_id), "Failed to get transfer queue");
       GELOGD("enqueue to queue[%u] in device[%d]", transfer_queue_id, device_id);
@@ -626,7 +626,7 @@ Status DeployContext::SetModelInfo(const DeployState &deploy_state,
   auto root_model_id = deploy_state.GetRootModelId();
   auto graph_id = deploy_state.GetGraphId();
   auto submodel_descs = deploy_state.GetLocalSubmodels(key);
-  GE_CHECK_NOTNULL(submodel_descs);
+  DF_CHECK_NOTNULL(submodel_descs);
   request.set_root_model_id(root_model_id);
   request.set_graph_id(graph_id);
   for (const auto &submodel_desc : *submodel_descs) {
@@ -1102,7 +1102,7 @@ Status DeployContext::PreDeployLocalFlowRoute(uint32_t root_model_id) {
   GELOGI("Start to deploy flow route on node: %d", local_flow_route_plan.first);
   auto exchange_deployer = MakeUnique<HeterogeneousExchangeDeployer>(
       HService::GetInstance(), local_flow_route_plan.second, flowgw_client_manager_);
-  GE_CHECK_NOTNULL(exchange_deployer);
+  DF_CHECK_NOTNULL(exchange_deployer);
   GE_CHK_STATUS_RET(exchange_deployer->PreDeploy());
   deploy_state->node_exchange_deployer_pair_ = std::make_pair(local_flow_route_plan.first,
                                                               std::move(exchange_deployer));
@@ -1169,7 +1169,7 @@ Status DeployContext::InitProcessResource(const deployer::InitProcessResourceReq
   std::vector<int32_t> res_ids(request.res_ids().begin(), request.res_ids().end());
   bool is_proxy = static_cast<int32_t>(NPU) == device_type;
   auto client = flowgw_client_manager_.GetOrCreateClient(device_id, device_type, res_ids, is_proxy);
-  GE_CHECK_NOTNULL(client);
+  DF_CHECK_NOTNULL(client);
   const auto &rank_table = request.rank_table();
   if (!rank_table.empty()) {
     GELOGI("[Init][ProcessResource] Deploy kFlowGwInit rank table start, rank table = %s", rank_table.c_str());

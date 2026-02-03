@@ -192,7 +192,7 @@ Status DFlowSession::AddGraph(uint32_t graph_id, const FlowGraph &graph, const s
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
   const std::string graph_name = graph.GetName();
   GE_ASSERT_TRUE((!graph_name.empty()), "Add graph failed, get graph name failed.");
@@ -219,7 +219,7 @@ Status DFlowSession::RemoveGraph(uint32_t graph_id) {
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRemoveGraph);
   GELOGT(TRACE_INIT, "DFlowSession RemoveGraph start, graph_id: %u", graph_id);
@@ -240,7 +240,7 @@ Status DFlowSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
     return FAILED;
   }
 
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kBuildGraph);
   GELOGT(TRACE_INIT, "start to build graph, session_id: %lu, graph_id: %u, input size %zu",
@@ -273,7 +273,7 @@ Status DFlowSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
     return FAILED;
   }
 
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
 
   GELOGI("Feed data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
@@ -296,7 +296,7 @@ Status DFlowSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   GE_CHK_BOOL_RET_STATUS(g_dflow_ge_initialized, FAILED,
                          "[Feed][FlowMsg]Failed because lack GEInitialize call before.");
 
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
 
   GELOGI("Feed flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
@@ -315,7 +315,7 @@ Status DFlowSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &
     REPORT_INNER_ERR_MSG("E19999", "Feed raw data failed because lack GEInitialize call before.");
     return FAILED;
   }
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
 
   GELOGI("Feed raw data to data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
@@ -342,7 +342,7 @@ Status DFlowSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
     return FAILED;
   }
 
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
 
   GELOGI("Fetch data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
@@ -366,7 +366,7 @@ Status DFlowSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
                                    std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
   GE_CHK_BOOL_RET_STATUS(g_dflow_ge_initialized, FAILED,
                          "[Fetch][FlowMsg]Failed because lack GEInitialize call before.");
-  GE_CHECK_NOTNULL(dflow_session_impl_);
+  DF_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
 
   GELOGI("Fetch flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);

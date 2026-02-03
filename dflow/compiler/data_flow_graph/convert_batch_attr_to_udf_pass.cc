@@ -177,20 +177,20 @@ Status ConvertBatchAttrToUdfPass::CreateCountBatchDesc(const Node &node, int32_t
 Status ConvertBatchAttrToUdfPass::UpdateAnchor(const Node &node, int32_t node_index, const Node &batch,
                                                int32_t batch_index) const {
   auto in_anchor = node.GetInDataAnchor(node_index);
-  GE_CHECK_NOTNULL(in_anchor);
+  DF_CHECK_NOTNULL(in_anchor);
   auto peer_anchor = in_anchor->GetPeerOutAnchor();
-  GE_CHECK_NOTNULL(peer_anchor);
-  GE_CHECK_NOTNULL(peer_anchor->GetOwnerNode());
+  DF_CHECK_NOTNULL(peer_anchor);
+  DF_CHECK_NOTNULL(peer_anchor->GetOwnerNode());
   GE_CHK_STATUS_RET(GraphUtils::RemoveEdge(peer_anchor, in_anchor),
                     "Failed to remove edge between node[%s] and node[%s] input[%d].",
                     peer_anchor->GetOwnerNode()->GetName().c_str(), node.GetName().c_str(), node_index);
   auto batch_out_anchor = batch.GetOutDataAnchor(batch_index);
-  GE_CHECK_NOTNULL(batch_out_anchor);
+  DF_CHECK_NOTNULL(batch_out_anchor);
   GE_CHK_STATUS_RET(GraphUtils::AddEdge(batch_out_anchor, in_anchor),
                     "Failed to add edge between node[%s] and node[%s] input[%d].", batch.GetName().c_str(),
                     node.GetName().c_str(), batch_index);
   auto batch_in_anchor = batch.GetInDataAnchor(batch_index);
-  GE_CHECK_NOTNULL(batch_in_anchor);
+  DF_CHECK_NOTNULL(batch_in_anchor);
   GE_CHK_STATUS_RET(GraphUtils::AddEdge(peer_anchor, batch_in_anchor),
                     "Failed to add edge between node[%s] and node[%s] input[%d].",
                     peer_anchor->GetOwnerNode()->GetName().c_str(), batch.GetName().c_str(), batch_index);
@@ -214,9 +214,9 @@ Status ConvertBatchAttrToUdfPass::InsertBatch(const Node &node, int32_t index, B
                          "set ext attr[%s] to batch[%s] failed", kExtAttrDeployAffinityNode,
                          batch_desc->GetName().c_str());
   auto compute_graph = node.GetOwnerComputeGraph();
-  GE_CHECK_NOTNULL(compute_graph);
+  DF_CHECK_NOTNULL(compute_graph);
   auto batch_node = compute_graph->AddNode(batch_desc);
-  GE_CHECK_NOTNULL(batch_node);
+  DF_CHECK_NOTNULL(batch_node);
   GE_CHK_STATUS_RET(UpdateAnchor(node, index, *batch_node, 0), "Failed update anchor[%d] for node[%s].", index,
                     node.GetName().c_str());
 
@@ -224,19 +224,19 @@ Status ConvertBatchAttrToUdfPass::InsertBatch(const Node &node, int32_t index, B
 }
 
 Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
-  GE_CHECK_NOTNULL(graph);
+  DF_CHECK_NOTNULL(graph);
   bool exception_catch = false;
   (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, exception_catch);
   GE_TRACE_START(ConvertBatchAttrToUdfPass);
   BatchType batch_type = BatchType::kInvalidBatch;
   bool insert_batch_node = false;
   for (const auto &node : graph->GetDirectNode()) {
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
     if (node->GetType() != FLOWNODE) {
       continue;
     }
     auto op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     const auto &input_descs = op_desc->GetAllInputsDescPtr();
     for (size_t i = 0; i < input_descs.size(); ++i) {
       bool input_has_time_batch_attr = AttrUtils::HasAttr(input_descs.at(i), dflow::ATTR_NAME_TIME_BATCH_TIME_WINDOW);

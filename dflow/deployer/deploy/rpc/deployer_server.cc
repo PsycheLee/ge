@@ -92,10 +92,10 @@ DeployerServer::DeployerServer() = default;
 DeployerServer::~DeployerServer() = default;
 
 Status DeployerServer::Run() {
-  GE_CHECK_NOTNULL(service_provider_);
+  DF_CHECK_NOTNULL(service_provider_);
   GE_CHK_STATUS_RET(service_provider_->Initialize(), "Failed to initialize service provider");
   impl_ = MakeUnique<DeployerServer::Impl>(service_provider_.get());
-  GE_CHECK_NOTNULL(impl_);
+  DF_CHECK_NOTNULL(impl_);
   return impl_->Run();
 }
 

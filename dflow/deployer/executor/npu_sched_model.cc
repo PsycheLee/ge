@@ -34,8 +34,8 @@ NpuSchedModelHandler CreateNpuSchedModelHandler() {
 
 uint32_t LoadNpuSchedModel(NpuSchedModelHandler handler, NpuSchedLoadParam *load_param) {
   auto loader = static_cast<ge::NpuSchedModelLoader *>(handler);
-  GE_CHECK_NOTNULL(loader);
-  GE_CHECK_NOTNULL(load_param);
+  DF_CHECK_NOTNULL(loader);
+  DF_CHECK_NOTNULL(load_param);
   loader->SetModelId(load_param->model_id);
   loader->SetDeviceId(load_param->device_id);
   auto inputs_num = load_param->model_queue_param.input_queues_attrs.size();
@@ -69,7 +69,7 @@ uint32_t LoadNpuSchedModel(NpuSchedModelHandler handler, NpuSchedLoadParam *load
 
 uint32_t UnloadNpuSchedModel(NpuSchedModelHandler handler) {
   auto loader = static_cast<ge::NpuSchedModelLoader *>(handler);
-  GE_CHECK_NOTNULL(loader);
+  DF_CHECK_NOTNULL(loader);
   GE_CHK_STATUS_RET(loader->UnloadModel(), "Failed to unload npu sched model.");
   GELOGI("Npu sched model unload success.");
   return 0U;

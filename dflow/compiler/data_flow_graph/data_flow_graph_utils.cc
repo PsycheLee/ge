@@ -18,7 +18,7 @@ namespace ge {
 Status DataFlowGraphUtils::CreateFlowNodeOpDesc(const std::string &op_name, uint32_t input_num, uint32_t output_num,
                                                 OpDescPtr &op_desc) {
   op_desc = MakeShared<OpDesc>(op_name, FLOWNODE);
-  GE_CHECK_NOTNULL(op_desc);
+  DF_CHECK_NOTNULL(op_desc);
   GE_CHK_STATUS_RET(op_desc->AddDynamicInputDesc(dflow::ATTR_NAME_DATA_FLOW_INPUT, input_num),
                     "Failed to add inputs for op[%s], inputs num[%u].", op_name.c_str(), input_num);
   GE_CHK_STATUS_RET(op_desc->AddDynamicOutputDesc(dflow::ATTR_NAME_DATA_FLOW_OUTPUT, output_num),
@@ -29,7 +29,7 @@ Status DataFlowGraphUtils::CreateFlowNodeOpDesc(const std::string &op_name, uint
 Status DataFlowGraphUtils::CreateFlowFuncOpDesc(const std::string &op_name, uint32_t input_num, uint32_t output_num,
                                                 OpDescPtr &op_desc) {
   op_desc = MakeShared<OpDesc>(op_name, FLOWFUNC);
-  GE_CHECK_NOTNULL(op_desc);
+  DF_CHECK_NOTNULL(op_desc);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetInt(op_desc, "__dynamic_input_x_cnt", input_num), FAILED,
                          "Failed to set attr[__dynamic_input_x_cnt] for op[%s], value[%u].", op_name.c_str(),
                          input_num);
@@ -52,11 +52,11 @@ Status DataFlowGraphUtils::CreateBuiltInFunctionProcessPoint(const std::string &
   process_point.set_is_built_in(true);
   for (const auto &udf_func : udf_funcs) {
     auto *func = process_point.add_funcs();
-    GE_CHECK_NOTNULL(func);
+    DF_CHECK_NOTNULL(func);
     *func = udf_func;
   }
   auto *process_point_attrs = process_point.mutable_attrs();
-  GE_CHECK_NOTNULL(process_point_attrs);
+  DF_CHECK_NOTNULL(process_point_attrs);
   for (const auto &attr : attrs) {
     (*process_point_attrs)[attr.first] = attr.second;
   }
@@ -64,19 +64,19 @@ Status DataFlowGraphUtils::CreateBuiltInFunctionProcessPoint(const std::string &
 }
 
 Status DataFlowGraphUtils::BindProcessPointToFlowNode(dataflow::ProcessPoint &process_point, OpDescPtr &op_desc) {
-  GE_CHECK_NOTNULL(op_desc);
+  DF_CHECK_NOTNULL(op_desc);
   std::string name = op_desc->GetName();
   const auto input_size = op_desc->GetInputsSize();
   for (size_t i = 0U; i < input_size; ++i) {
     auto in_edge = process_point.add_in_edges();
-    GE_CHECK_NOTNULL(in_edge);
+    DF_CHECK_NOTNULL(in_edge);
     in_edge->set_node_name(name);
     in_edge->set_index(static_cast<int64_t>(i));
   }
   const auto output_size = op_desc->GetOutputsSize();
   for (size_t i = 0U; i < output_size; ++i) {
     auto out_edge = process_point.add_out_edges();
-    GE_CHECK_NOTNULL(out_edge);
+    DF_CHECK_NOTNULL(out_edge);
     out_edge->set_node_name(name);
     out_edge->set_index(static_cast<int64_t>(i));
   }

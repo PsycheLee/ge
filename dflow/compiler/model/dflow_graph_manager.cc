@@ -138,7 +138,7 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
   GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph, inputs, graph_options, flow_model),
                     "Build graph failed, graph_id=%u.", graph_id);
   GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");
-  GE_CHECK_NOTNULL(flow_model);
+  DF_CHECK_NOTNULL(flow_model);
   {
     std::lock_guard<std::mutex> lock(model_mutex_);
     flow_model_map_.emplace(graph_id, flow_model);
@@ -166,7 +166,7 @@ Status DflowGraphManager::GetGraphModelId(uint32_t graph_id, uint32_t &model_id)
   const auto iter = flow_model_map_.find(graph_id);
   if (iter != flow_model_map_.end()) {
     const auto flow_model = iter->second;
-    GE_CHECK_NOTNULL(flow_model);
+    DF_CHECK_NOTNULL(flow_model);
     model_id = flow_model->GetModelId();
   }
   return SUCCESS;

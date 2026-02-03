@@ -38,7 +38,7 @@ constexpr const char *kDeployInfoFile = "deploy_info_file";
 Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &data_flow_graph,
                                                           const std::string &deploy_info_path) {
   const auto &root_graph = data_flow_graph.GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   std::map<std::string, std::pair<std::string, std::string>> deploy_logic_device_map;
   // key:flow_node_name; value:vector of <flow node invoke name, invoke name> pairs
   std::map<std::string, std::vector<std::pair<std::string, std::string>>> invoke_deploy_map;
@@ -61,7 +61,7 @@ Status DataFlowGraphAutoDeployer::AutoDeployDataFlowGraph(const DataFlowGraph &d
       continue;
     }
     auto op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     bool is_heavy_load = false;
     (void)AttrUtils::GetBool(op_desc, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, is_heavy_load);
     std::string node_deploy_name;
@@ -166,9 +166,9 @@ Status DataFlowGraphAutoDeployer::GetNodeDeployName(const DataFlowGraph &data_fl
   std::string node_affinity_name = op_desc->TryGetExtAttr(kExtAttrDeployAffinityNode, std::string(""));
   if (!node_affinity_name.empty()) {
     const auto &root_graph = data_flow_graph.GetRootGraph();
-    GE_CHECK_NOTNULL(root_graph);
+    DF_CHECK_NOTNULL(root_graph);
     const auto affinity_node = root_graph->FindNode(node_affinity_name);
-    GE_CHECK_NOTNULL(affinity_node);
+    DF_CHECK_NOTNULL(affinity_node);
     return GetNodeDeployName(data_flow_graph, affinity_node->GetOpDesc(), node_deploy_name, depth + 1);
   }
 
@@ -246,14 +246,14 @@ Status DataFlowGraphAutoDeployer::SelectResourceType(const std::vector<std::stri
 
 Status DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(const DataFlowGraph &data_flow_graph) {
   const auto &root_graph = data_flow_graph.GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   const auto &subgraphs = data_flow_graph.GetAllSubgraphs();
   for (const NodePtr &node : root_graph->GetDirectNode()) {
     if (node->GetType() != FLOWNODE) {
       continue;
     }
     auto op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     GE_CHK_STATUS_RET(UpdateFlowNodeSubGraphDeployInfo(op_desc, data_flow_graph),
                       "update flow node[%s] subgraph deploy info failed", node->GetName().c_str());
     ge::NamedAttrs compile_results;
@@ -268,7 +268,7 @@ Status DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(const DataFlowGraph &
       GE_CHK_BOOL_RET_STATUS(iter != subgraphs.cend(), FAILED, "Cannot find pp[%s]'s subgraph.", attr.first.c_str());
       // for each subgraph, only has one FlowFunc Node
       const auto flow_func_node = (*iter).second->FindFirstNodeMatchType(FLOWFUNC);
-      GE_CHECK_NOTNULL(flow_func_node);
+      DF_CHECK_NOTNULL(flow_func_node);
       ge::NamedAttrs current_compile_result;
       GE_CHK_STATUS_RET(compile_results.GetItem(attr.first).GetValue<ge::NamedAttrs>(current_compile_result),
                         "Get pp[%s]'s compile result failed.", attr.first.c_str());
@@ -297,7 +297,7 @@ Status DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(const DataFlowGraph &
                              node->GetName().c_str());
 
       auto flow_func_desc = flow_func_node->GetOpDesc();
-      GE_CHECK_NOTNULL(flow_func_desc);
+      DF_CHECK_NOTNULL(flow_func_desc);
       GE_CHK_BOOL_RET_STATUS(
           ge::AttrUtils::SetStr(flow_func_desc, ATTR_NAME_DATA_FLOW_PROCESS_POINT_RELEASE_PKG, release_dir), FAILED,
           "Set pp[%s]'s attr[%s], value[%s] to node[%s] failed.", attr.first.c_str(),

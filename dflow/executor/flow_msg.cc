@@ -147,7 +147,7 @@ Status FlowMsgBase::GetMsgType(rtMbufPtr_t mbuf, MsgType &msg_type, bool &is_nul
   void *head_buf = nullptr;
   uint64_t head_size = 0U;
   GE_CHK_RT_RET(rtMbufGetPrivInfo(mbuf, &head_buf, &head_size));
-  GE_CHECK_NOTNULL(head_buf);
+  DF_CHECK_NOTNULL(head_buf);
   GE_CHK_BOOL_RET_STATUS(head_size >= sizeof(ExchangeService::MsgInfo), FAILED,
                          "Invalid head, size must >=%zu", sizeof(ExchangeService::MsgInfo));
   ExchangeService::MsgInfo *msg_info = reinterpret_cast<ExchangeService::MsgInfo *>(
@@ -163,7 +163,7 @@ Status FlowMsgBase::BuildFlowMsg(rtMbufPtr_t mbuf) {
   void *head_buf = nullptr;
   uint64_t head_size = 0U;
   GE_CHK_RT_RET(rtMbufGetPrivInfo(mbuf, &head_buf, &head_size));
-  GE_CHECK_NOTNULL(head_buf);
+  DF_CHECK_NOTNULL(head_buf);
 
   if (head_size > kMbufHeadEndOfSequencePos) {
     uint8_t end_of_sequence = *(static_cast<uint8_t *>(head_buf) + kMbufHeadEndOfSequencePos);
@@ -194,7 +194,7 @@ Status FlowMsgBase::MbufAlloc(size_t size) {
   if (head_size > kMbufHeadEndOfSequencePos) {
     *(static_cast<uint8_t *>(head_buf) + kMbufHeadEndOfSequencePos) = 0U;
   }
-  GE_CHECK_NOTNULL(head_buf);
+  DF_CHECK_NOTNULL(head_buf);
   if (head_size >= sizeof(ExchangeService::MsgInfo)) {
     msg_info_ = reinterpret_cast<ExchangeService::MsgInfo *>(
         static_cast<char_t *>(head_buf) + head_size - sizeof(ExchangeService::MsgInfo));
@@ -279,11 +279,11 @@ Status TensorFlowMsg::AllocTensor(const TensorDesc &tensor_desc) {
                 flow_msg_size, sizeof(runtime_tensor_desc), cpy_ret);
 
   tensor_ = MakeShared<Tensor>(tensor_desc);
-  GE_CHECK_NOTNULL(tensor_);
+  DF_CHECK_NOTNULL(tensor_);
 
   uint8_t *tensor_data = static_cast<uint8_t *>(msg_buffer) + sizeof(runtime_tensor_desc);
   rtMbufPtr_t tensor_mbuf = MbufCopyRef();
-  GE_CHECK_NOTNULL(tensor_mbuf);
+  DF_CHECK_NOTNULL(tensor_mbuf);
   GE_DISMISSABLE_GUARD(tensor_mbuf, ([tensor_mbuf]() { GE_CHK_RT(rtMbufFree(tensor_mbuf)); }));
   const AlignedPtr::Deleter deleter = [tensor_mbuf](const uint8_t *const ptr){
     (void)ptr;
@@ -344,7 +344,7 @@ Status TensorFlowMsg::BuildTensor(rtMbufPtr_t mbuf, const GeTensorDesc &output_d
                          tensor_data_size, tensor_raw_size);
   auto tensor_desc = TensorAdapter::GeTensorDesc2TensorDesc(ge_tensor_desc);
   tensor_ = MakeShared<Tensor>(tensor_desc);
-  GE_CHECK_NOTNULL(tensor_);
+  DF_CHECK_NOTNULL(tensor_);
 
   uint8_t *tensor_data = static_cast<uint8_t *>(buffer) + sizeof(RuntimeTensorDesc);
   rtMbufPtr_t tensor_mbuf = nullptr;

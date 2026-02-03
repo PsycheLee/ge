@@ -83,7 +83,7 @@ Status DaemonClientManager::CreateAndInitClient(const std::string &peer_uri,
   }
   int64_t new_client_id = client_id_gen_;
   auto new_client = CreateClient(new_client_id);
-  GE_CHECK_NOTNULL(new_client);
+  DF_CHECK_NOTNULL(new_client);
   GE_CHK_STATUS_RET_NOLOG(new_client->Initialize(deployer_envs));
   clients_.emplace(new_client_id, std::move(new_client));
   ++client_id_gen_;

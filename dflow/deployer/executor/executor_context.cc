@@ -176,11 +176,11 @@ void ExecutorContext::SetBaseDir(const std::string &base_dir) {
 Status ExecutorContext::ParseModel(uint32_t root_model_id, uint32_t model_id, const std::string &model_path) {
   GELOGI("Parse model begin, root_model_id = %u, submodel_id = %u", root_model_id, model_id);
   auto handle = GetOrCreateModelHandle(root_model_id, model_id);
-  GE_CHECK_NOTNULL(handle);
+  DF_CHECK_NOTNULL(handle);
   auto model = LocalContext().GetLocalModel(root_model_id, model_id);
   if (model != nullptr) {
     auto graph_model = std::dynamic_pointer_cast<GraphModel>(model);
-    GE_CHECK_NOTNULL(graph_model, "cast to graph model failed, model name=%s", model->GetModelName().c_str());
+    DF_CHECK_NOTNULL(graph_model, "cast to graph model failed, model name=%s", model->GetModelName().c_str());
     handle->SetModelData(graph_model->GetModelData());
     handle->SetRootGraph(graph_model->GetRootGraph());
     GELOGI("Parse model from cache success");
@@ -349,7 +349,7 @@ Status ExecutorContext::DestroyRankTable() {
   constexpr const char *kHcclPath = "libhccl.so";
   const auto handle = mmDlopen(kHcclPath, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
       static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHECK_NOTNULL(handle);
+  DF_CHECK_NOTNULL(handle);
   GE_MAKE_GUARD(not_used_var, [&handle] {
     if (mmDlclose(handle) != 0) {
       GELOGW("Failed to close handle %s", mmDlerror());
@@ -500,7 +500,7 @@ Status ExecutorContext::LoadModel(const deployer::ExecutorRequest_LoadModelReque
          param.need_report_status, param.is_dynamic_sched, param.is_head);
 
   auto handle = GetOrCreateModelHandle(root_model_id, sub_model_id);
-  GE_CHECK_NOTNULL(handle);
+  DF_CHECK_NOTNULL(handle);
   handle->SetExecuteTimes(request.execute_times());
   handle->SetIsDynamicProxyControlled(request.is_dynamic_proxy_controlled());
   handle->SetScope(request.scope());
@@ -569,7 +569,7 @@ Status ExecutorContext::ModelHandle::GetModelRuntimeIdOrHandle(std::vector<uint3
     if (is_dynamic_proxy_controlled_) {
       const ProxyDynamicModelExecutor *const proxyDynamicModel =
         dynamic_cast<const ProxyDynamicModelExecutor *>(dynamic_model_executor_.get());
-      GE_CHECK_NOTNULL(proxyDynamicModel);
+      DF_CHECK_NOTNULL(proxyDynamicModel);
       davinci_model_runtime_ids.emplace_back(proxyDynamicModel->GetRuntimeModelId());
     }
     dynamic_model_handles.emplace_back(this);
@@ -591,7 +591,7 @@ Status ExecutorContext::ModelHandle::ParseModel(const std::string &model_path) {
   GE_CHK_STATUS_RET(ModelParserBase::LoadFromFile(model_path.c_str(), 0, model),
                     "Load model from file[%s] failed.", model_path.c_str());
   GE_CHK_STATUS_RET(FlowModelOmLoader::TransModelDataToComputeGraph(model, root_graph_), "Failed to trans Modeldata to ComputeGraph");
-  GE_CHECK_NOTNULL(root_graph_, "load root graph is null");
+  DF_CHECK_NOTNULL(root_graph_, "load root graph is null");
   model_data_ = model;
   model_data_from_cache_ = true;
   return SUCCESS;
@@ -695,7 +695,7 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const ModelData &model_dat
     GE_CHK_STATUS_RET(CheckAicpuAlignTask(model_queue_param.input_align_attrs),
                       "[Check][Align] attrs failed.");
     dynamic_model_executor_ = CreateProxyDynamicModelExecutor();
-    GE_CHECK_NOTNULL(dynamic_model_executor_);
+    DF_CHECK_NOTNULL(dynamic_model_executor_);
     GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->Initialize());
     GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->LoadModel(model_data, root_graph, model_queue_param));
     GE_TIMESTAMP_EVENT_END(LoadModel, "LoadDynamicModel");
@@ -707,7 +707,7 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const ModelData &model_dat
     GELOGD("Load dynamic model, is_dynamic = %d, is_dynamic_proxy_controlled = %d.",
            static_cast<int32_t>(is_dynamic), static_cast<int32_t>(is_dynamic_proxy_controlled_));
     dynamic_model_executor_ = CreateDynamicModelExecutor(is_host);
-    GE_CHECK_NOTNULL(dynamic_model_executor_);
+    DF_CHECK_NOTNULL(dynamic_model_executor_);
     GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->Initialize());
     if (IsEnableExceptionCatch()) {
       GE_CHK_STATUS_RET(dynamic_model_executor_->CheckLocalAicpuSupportExceptionNotify(),
@@ -728,7 +728,7 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const ModelData &model_dat
   GE_CHK_STATUS_RET(DynamicModelExecutor::InitExternalWeightMem(root_graph, external_weight_mem_data), "Failed to init external weright mem.");
   if (params.input_queues.empty() && params.output_queues.empty()) {
     handle_ = aclmdlCreateConfigHandle();
-    GE_CHECK_NOTNULL(handle_, "Create acl load config handle failed.");
+    DF_CHECK_NOTNULL(handle_, "Create acl load config handle failed.");
     GE_CHK_STATUS_RET(DynamicModelExecutor::GenerateLoadConfig(model_data, external_weight_mem_data, handle_));
     ret = aclmdlLoadWithConfig(handle_, &inner_model_id_);
     if (ret != ACL_SUCCESS) {

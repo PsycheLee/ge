@@ -129,7 +129,7 @@ Status DataFlowGraph::CheckAndFixDataFlowAttrs() const {
 }
 
 Status DataFlowGraph::Initialize() {
-  GE_CHECK_NOTNULL(root_graph_);
+  DF_CHECK_NOTNULL(root_graph_);
   graph_name_ = data_flow_scope_.empty() ? root_graph_->GetName() : data_flow_scope_ + "/" + root_graph_->GetName();
   GE_TRACE_START(Initialize);
   GE_DUMP(root_graph_, "DataFlowGraph");
@@ -140,7 +140,7 @@ Status DataFlowGraph::Initialize() {
   GE_CHK_STATUS_RET(pass_manager.Run(root_graph_), "Failed to run data flow passes for graph[%s].",
                     graph_name_.c_str());
   for (const NodePtr &node : root_graph_->GetDirectNode()) {
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
     if (NeedSkip(node->GetType())) {
       continue;
     }
@@ -195,13 +195,13 @@ Status DataFlowGraph::UpdateInputsFlowAttrs(const NodePtr &node) {
         continue;
       }
       auto data_out_anchor = n->GetOutDataAnchor(0);
-      GE_CHECK_NOTNULL(data_out_anchor);
+      DF_CHECK_NOTNULL(data_out_anchor);
       for (const auto &in_data_anchor : data_out_anchor->GetPeerInDataAnchors()) {
-        GE_CHECK_NOTNULL(in_data_anchor);
+        DF_CHECK_NOTNULL(in_data_anchor);
         const auto &dst_node = in_data_anchor->GetOwnerNode();
-        GE_CHECK_NOTNULL(dst_node);
+        DF_CHECK_NOTNULL(dst_node);
         const auto &dst_op_desc = dst_node->GetOpDesc();
-        GE_CHECK_NOTNULL(dst_op_desc);
+        DF_CHECK_NOTNULL(dst_op_desc);
         auto dst_input_desc = dst_op_desc->MutableInputDesc(in_data_anchor->GetIdx());
         for (const auto &iter : op_desc->GetInputDescPtr(i)->GetAllAttrs()) {
           GE_CHK_STATUS_RET(dst_input_desc->SetAttr(iter.first, iter.second),
@@ -373,7 +373,7 @@ Status DataFlowGraph::CheckFlowNode(const NodePtr &node) const {
   size_t with_balance_attr_num = 0;
   for (const auto &in_node : in_all_nodes) {
     const auto op_desc = in_node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     const bool has_balance_scatter = AttrUtils::HasAttr(op_desc, dflow::ATTR_NAME_BALANCE_SCATTER);
     const bool has_balance_gather = AttrUtils::HasAttr(op_desc, dflow::ATTR_NAME_BALANCE_GATHER);
     if (has_balance_scatter || has_balance_gather) {
@@ -436,9 +436,9 @@ Status DataFlowGraph::GetInvokedModelFusionAttrs(const std::vector<std::string> 
       continue;
     }
     const auto &flow_mdoel = model_iter->second;
-    GE_CHECK_NOTNULL(flow_mdoel);
+    DF_CHECK_NOTNULL(flow_mdoel);
     const auto root_graph = flow_mdoel->GetRootGraph();
-    GE_CHECK_NOTNULL(root_graph);
+    DF_CHECK_NOTNULL(root_graph);
     std::string fusion_inputs;
     (void)AttrUtils::GetStr(root_graph, kModelPpFusionInputs, fusion_inputs);
     if (!fusion_inputs.empty()) {

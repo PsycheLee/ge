@@ -22,7 +22,7 @@ FlowModelManager &FlowModelManager::GetInstance() {
 
 Status FlowModelManager::DoLoadFlowModel(uint32_t model_id, const FlowModelPtr &flow_model) {
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
-  GE_CHECK_NOTNULL(execution_runtime);
+  DF_CHECK_NOTNULL(execution_runtime);
   auto &model_deployer = execution_runtime->GetModelDeployer();
   DeployResult deploy_result{};
   GE_CHK_STATUS_RET(model_deployer.DeployModel(flow_model, deploy_result), "deploy model failed, model_id:%u.",
@@ -31,7 +31,7 @@ Status FlowModelManager::DoLoadFlowModel(uint32_t model_id, const FlowModelPtr &
 
   ScopeGuard load_guard([this, executor, &deploy_result]() { StopAndUnloadModel(executor, deploy_result.model_id); });
 
-  GE_CHECK_NOTNULL(executor);
+  DF_CHECK_NOTNULL(executor);
   executor->SetModelId(model_id);
   GE_CHK_STATUS_RET(executor->Initialize(), "executor init failed, model_id:%u.", model_id);
   GE_CHK_STATUS_RET(executor->ModelRunStart(), "[Start][Model] failed, model_id:%u.", model_id);
@@ -55,7 +55,7 @@ Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &f
 Status FlowModelManager::ExecuteFlowModel(uint32_t model_id, const std::vector<GeTensor> &inputs,
                                           std::vector<GeTensor> &outputs) {
   const auto executor = GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(executor, ", find flow model executor failed, model_id=%u.", model_id);
+  DF_CHECK_NOTNULL(executor, ", find flow model executor failed, model_id=%u.", model_id);
   return executor->Execute(inputs, outputs);
 }
 

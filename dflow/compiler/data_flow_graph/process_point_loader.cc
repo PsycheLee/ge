@@ -54,8 +54,8 @@ constexpr const char_t *ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES = "_dflow_d
 
 Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_point,
                                             DataFlowGraph &data_flow_graph, const NodePtr &node) {
-  GE_CHECK_NOTNULL(data_flow_graph.root_graph_);
-  GE_CHECK_NOTNULL(node);
+  DF_CHECK_NOTNULL(data_flow_graph.root_graph_);
+  DF_CHECK_NOTNULL(node);
   GELOGI("load process point[%s] on node[%s], type=%d", process_point.name().c_str(), node->GetNamePtr(),
          process_point.type());
   if (process_point.name().length() > kMaxPpNameLen) {
@@ -212,7 +212,7 @@ Status ProcessPointLoader::CreateFlowFuncOpDescFromProcessPoint(const dataflow::
 Status ProcessPointLoader::AddInputsForFlowFunc(NodePtr &flow_func_node, ComputeGraphPtr &compute_graph) {
   for (size_t i = 0; i < flow_func_node->GetOpDesc()->GetInputsSize(); ++i) {
     const auto data_op = MakeShared<OpDesc>(flow_func_node->GetName() + "_" + DATA + "_" + std::to_string(i), DATA);
-    GE_CHECK_NOTNULL(data_op);
+    DF_CHECK_NOTNULL(data_op);
     GeTensorDesc tensor_desc;
     GE_CHK_STATUS_RET(data_op->AddInputDesc(tensor_desc), "Failed to add input desc to op[%s].",
                       data_op->GetName().c_str());
@@ -222,7 +222,7 @@ Status ProcessPointLoader::AddInputsForFlowFunc(NodePtr &flow_func_node, Compute
                            "Failed to set attr[%s] for data node[%s].", ATTR_NAME_INDEX.c_str(),
                            data_op->GetName().c_str());
     auto data_node = compute_graph->AddNode(data_op);
-    GE_CHECK_NOTNULL(data_node);
+    DF_CHECK_NOTNULL(data_node);
     GE_CHK_STATUS_RET(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), flow_func_node->GetInDataAnchor(i)),
                       "Failed to add edge from node[%s] output[0] to node[%s] input[%zu]", data_node->GetName().c_str(),
                       flow_func_node->GetName().c_str(), i);
@@ -234,14 +234,14 @@ Status ProcessPointLoader::AddInputsForFlowFunc(NodePtr &flow_func_node, Compute
 
 Status ProcessPointLoader::AddOutputsForFlowFunc(NodePtr &flow_func_node, ComputeGraphPtr &compute_graph) {
   const auto net_output_op = MakeShared<OpDesc>(flow_func_node->GetName() + "_" + NETOUTPUT, NETOUTPUT);
-  GE_CHECK_NOTNULL(net_output_op);
+  DF_CHECK_NOTNULL(net_output_op);
   for (size_t i = 0; i < flow_func_node->GetOpDesc()->GetOutputsSize(); ++i) {
     GeTensorDesc tensor_desc;
     GE_CHK_STATUS_RET(net_output_op->AddInputDesc(tensor_desc), "Failed to add input desc to op[%s].",
                       net_output_op->GetName().c_str());
   }
   auto net_output_node = compute_graph->AddNode(net_output_op);
-  GE_CHECK_NOTNULL(net_output_node);
+  DF_CHECK_NOTNULL(net_output_node);
   for (size_t i = 0; i < flow_func_node->GetOpDesc()->GetOutputsSize(); ++i) {
     GE_CHK_STATUS_RET(GraphUtils::AddEdge(flow_func_node->GetOutDataAnchor(i), net_output_node->GetInDataAnchor(i)),
                       "Failed to add edge from node[%s] output[%zu] to node[%s] input[%zu]",
@@ -492,7 +492,7 @@ Status ProcessPointLoader::SetNMappingAttrIfHasStreamInput(const CompileConfigJs
 
 Status ProcessPointLoader::AddFlowFuncToComputeGraph(const OpDescPtr &flow_func_desc, ComputeGraphPtr &compute_graph) {
   auto flow_func_node = compute_graph->AddNode(flow_func_desc);
-  GE_CHECK_NOTNULL(flow_func_node);
+  DF_CHECK_NOTNULL(flow_func_node);
   GE_CHK_STATUS_RET(AddInputsForFlowFunc(flow_func_node, compute_graph), "Failed to add inputs to FlowFunc node[%s].",
                     flow_func_node->GetName().c_str());
   GE_CHK_STATUS_RET(AddOutputsForFlowFunc(flow_func_node, compute_graph), "Failed to add outputs to FlowFunc node[%s].",
@@ -502,7 +502,7 @@ Status ProcessPointLoader::AddFlowFuncToComputeGraph(const OpDescPtr &flow_func_
 
 Status ProcessPointLoader::CompileUserFunctionProcessPoint(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
     const std::string &pp_name, const ComputeGraphPtr &compute_graph, const NodePtr &node, DataFlowGraph &data_flow_graph) {
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
 
   if (func_pp_cfg.built_in_flow_func) {
     FunctionCompile::CompileResult result;
@@ -515,7 +515,7 @@ Status ProcessPointLoader::CompileUserFunctionProcessPoint(const CompileConfigJs
     const std::string cache_dir = FlowModelCache::GetCacheDirFromContext();
     const std::string graph_key = FlowModelCache::GetGraphKeyFromContext();
     FlowModelCache sub_flow_model_cache;
-    GE_CHECK_NOTNULL(compute_graph);
+    DF_CHECK_NOTNULL(compute_graph);
     GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(compute_graph, cache_dir, graph_key),
                       "Failed to init subgraphs flow model cache.");
     bool match_cache = false;
@@ -550,14 +550,14 @@ Status ProcessPointLoader::CompileUserFunctionProcessPoint(const CompileConfigJs
 
 Status ProcessPointLoader::SetUserFunctionProcessPointAttrs(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
     const ComputeGraphPtr &compute_graph, const NodePtr &node, const OpDescPtr &flow_func_desc) {
-    GE_CHECK_NOTNULL(compute_graph);
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(compute_graph);
+    DF_CHECK_NOTNULL(node);
 
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(compute_graph, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, func_pp_cfg.heavy_load), FAILED,
                          "Failed to set attr[%s] for graph[%s], value=%d.", ATTR_NAME_DATA_FLOW_HEAVY_LOAD,
                          compute_graph->GetName().c_str(), static_cast<int32_t>(func_pp_cfg.heavy_load));
   const auto &op_desc = node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
+  DF_CHECK_NOTNULL(op_desc);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(op_desc, ATTR_NAME_DATA_FLOW_HEAVY_LOAD, func_pp_cfg.heavy_load),
                          FAILED, "Failed to set attr[%s] for node[%s].", ATTR_NAME_DATA_FLOW_HEAVY_LOAD,
                          node->GetName().c_str());
@@ -576,7 +576,7 @@ Status ProcessPointLoader::SetUserFunctionProcessPointAttrs(const CompileConfigJ
   GE_CHK_BOOL_RET_STATUS(!(is_balance_scatter && is_balance_gather), FAILED,
                          "The attr[%s] and attr[%s] cannot be set on the same node[%s]",
                          dflow::ATTR_NAME_BALANCE_SCATTER, dflow::ATTR_NAME_BALANCE_GATHER, node->GetName().c_str());
-  GE_CHECK_NOTNULL(flow_func_desc);
+  DF_CHECK_NOTNULL(flow_func_desc);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetBool(flow_func_desc, ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE,
                          func_pp_cfg.visible_device_enable),
                          FAILED, "Failed to set attr[%s] for func[%s].", ATTR_NAME_DATA_FLOW_VISIBLE_DEVICE_ENABLE,
@@ -660,7 +660,7 @@ Status ProcessPointLoader::CreateFunctionProcessPointComputeGraph(const DataFlow
   const auto name = data_flow_graph.IsRootDataFlow() ? graph_name
                                                      : data_flow_graph.GetDataFlowScope() + graph_name;
   compute_graph = MakeShared<ComputeGraph>(name);
-  GE_CHECK_NOTNULL(compute_graph);
+  DF_CHECK_NOTNULL(compute_graph);
   compute_graph->SetInputSize(input_num);
   compute_graph->SetOutputSize(output_num);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF), FAILED,
@@ -739,11 +739,11 @@ Status ProcessPointLoader::UpdateGraphInputsDesc(const CompileConfigJson::GraphP
   }
   for (size_t i = 0U; i < input_nodes.size(); ++i) {
     const auto &node = input_nodes.at(i);
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
     GE_CHK_BOOL_RET_STATUS(OpTypeUtils::IsDataNode(node->GetType()), FAILED, "The node type[%s] is not data node.",
                            node->GetType().c_str());
     const auto &op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    DF_CHECK_NOTNULL(op_desc);
     int64_t index = 0;
     GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, index), FAILED,
                            "Failed to get attr[%s] from op[%s].", ATTR_NAME_INDEX.c_str(), op_desc->GetName().c_str());
@@ -751,7 +751,7 @@ Status ProcessPointLoader::UpdateGraphInputsDesc(const CompileConfigJson::GraphP
                            "The op[%s] attr[%s] value[%ld] is out of range [0, %zu).", op_desc->GetName().c_str(),
                            ATTR_NAME_INDEX.c_str(), index, graph_pp_cfg.inputs_tensor_desc_config.size());
     auto input_desc = op_desc->MutableInputDesc(0);
-    GE_CHECK_NOTNULL(input_desc);
+    DF_CHECK_NOTNULL(input_desc);
     if (std::get<0>(graph_pp_cfg.inputs_tensor_desc_config[index].dtype_config)) {
       input_desc->SetDataType(std::get<1>(graph_pp_cfg.inputs_tensor_desc_config[index].dtype_config));
     }
@@ -770,7 +770,7 @@ Status ProcessPointLoader::AddSubGraphsToProcessPointGraph(const ComputeGraphPtr
                                                            const ComputeGraphPtr &pp_graph) {
   std::vector<std::string> move_graph_names;
   for (const auto &subgraph : root_graph->GetAllSubgraphs()) {
-    GE_CHECK_NOTNULL(subgraph);
+    DF_CHECK_NOTNULL(subgraph);
     auto parent_graph = subgraph->GetParentGraph();
     while (parent_graph != nullptr) {
       if (parent_graph == pp_graph) {
@@ -793,7 +793,7 @@ Status ProcessPointLoader::AddSubGraphsToProcessPointGraph(const ComputeGraphPtr
 
 Status ProcessPointLoader::SetFlowAttrToGraph(const NodePtr &node, const ComputeGraphPtr &graph) {
   auto op_desc = node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
+  DF_CHECK_NOTNULL(op_desc);
   if (op_desc->HasAttr(ATTR_NAME_FLOW_ATTR)) {
     bool value = false;
     GE_CHK_BOOL_RET_STATUS(AttrUtils::GetBool(op_desc, ATTR_NAME_FLOW_ATTR, value), FAILED, "Failed to get attr[%s]",
@@ -836,7 +836,7 @@ Status ProcessPointLoader::PreProcessSubgraphAttrs(const ComputeGraphPtr &subgra
     if (node->GetType() == NETOUTPUT) {
       for (size_t index = 0UL; index < node->GetOpDesc()->GetAllInputsSize(); index++) {
         const auto &in_tensor = node->GetOpDesc()->MutableInputDesc(index);
-        GE_CHECK_NOTNULL(in_tensor);
+        DF_CHECK_NOTNULL(in_tensor);
         size_t parent_node_index = 0;
         if (AttrUtils::GetInt(in_tensor, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
           (void) in_tensor->DelAttr(ATTR_NAME_PARENT_NODE_INDEX);
@@ -853,8 +853,8 @@ Status ProcessPointLoader::PreProcessSubgraphAttrs(const ComputeGraphPtr &subgra
 }
 
 Status ProcessPointLoader::RemoveGraphFromParent(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_graph) {
-  GE_CHECK_NOTNULL(root_graph);
-  GE_CHECK_NOTNULL(sub_graph);
+  DF_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(sub_graph);
   auto parent_node = sub_graph->GetParentNode();
   if ((parent_node != nullptr) && (parent_node->GetOpDesc() != nullptr)) {
     parent_node->GetOpDesc()->RemoveSubgraphInstanceName(sub_graph->GetName());
@@ -877,7 +877,7 @@ Status ProcessPointLoader::FixGraphOutputNode(const ComputeGraphPtr &graph) {
   }
   for (const auto &in_data_anchor : netoutput_node->GetAllInDataAnchorsPtr()) {
     const auto &peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(peer_out_anchor, "Graph[%s] node[%s] input[%d] peer out anchor is null", graph->GetName().c_str(),
+    DF_CHECK_NOTNULL(peer_out_anchor, "Graph[%s] node[%s] input[%d] peer out anchor is null", graph->GetName().c_str(),
                      netoutput_node->GetNamePtr(), in_data_anchor->GetIdx());
     graph->AddOutputNodeByIndex(peer_out_anchor->GetOwnerNode(), peer_out_anchor->GetIdx());
   }
@@ -899,7 +899,7 @@ Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &p
                          "The graph process point[%s] graphs size should be [1], but got [%d].",
                          process_point.name().c_str(), process_point.graphs_size());
   auto temp_graph = data_flow_graph.root_graph_->GetSubgraph(process_point.graphs(0));
-  GE_CHECK_NOTNULL(temp_graph);
+  DF_CHECK_NOTNULL(temp_graph);
   GE_CHK_STATUS_RET(RemoveGraphFromParent(data_flow_graph.root_graph_, temp_graph),
                     "Failed to remove graph from parent failed, graph[%s], pp name[%s].", temp_graph->GetName().c_str(),
                     process_point.name().c_str());
@@ -971,7 +971,7 @@ Status ProcessPointLoader::TransferInputShapeToRange(const ComputeGraphPtr &grap
     }
     std::string temp_shape_range;
     for (const auto &node : graph->GetDirectNode()) {
-      GE_CHECK_NOTNULL(node);
+      DF_CHECK_NOTNULL(node);
       if (OpTypeUtils::IsDataNode(node->GetType())) {
         const auto iter = name_to_range.find(node->GetName());
         if (iter == name_to_range.cend()) {
@@ -1065,7 +1065,7 @@ Status ProcessPointLoader::SetEschedPriorities(const ComputeGraphPtr &graph, con
 }
 
 Status ProcessPointLoader::SetDataFlowScope(const OpDescPtr &flow_func_desc, const std::string &data_flow_scope) {
-  GE_CHECK_NOTNULL(flow_func_desc);
+  DF_CHECK_NOTNULL(flow_func_desc);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(flow_func_desc, ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE, data_flow_scope),
                          FAILED, "Failed to set attr[%s] for func[%s].", ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE,
                          flow_func_desc->GetNamePtr());
@@ -1076,7 +1076,7 @@ Status ProcessPointLoader::SetDataFlowScope(const OpDescPtr &flow_func_desc, con
 
 Status ProcessPointLoader::SetDataFlowInvokedScopes(const OpDescPtr &flow_func_desc,
                                                     const std::vector<std::string> &invoked_scopes) {
-  GE_CHECK_NOTNULL(flow_func_desc);
+  DF_CHECK_NOTNULL(flow_func_desc);
   GE_CHK_BOOL_RET_STATUS(AttrUtils::SetListStr(flow_func_desc,
                          ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES, invoked_scopes),
                          FAILED, "Failed to set attr[%s] for func[%s].", ATTR_NAME_DATA_FLOW_DATA_FLOW_INVOKED_SCOPES,

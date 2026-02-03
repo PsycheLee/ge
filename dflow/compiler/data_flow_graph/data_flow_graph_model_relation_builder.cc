@@ -36,11 +36,11 @@ Status DataFlowGraphModelRelationBuilder::DoBuildForNodeOutput(
     const std::string &endpoint_name,
     std::map<NodePtr, std::map<int, std::string>> &paired_inputs) {
   const auto &out_data_anchor = node->GetOutDataAnchor(0);
-  GE_CHECK_NOTNULL(out_data_anchor);
+  DF_CHECK_NOTNULL(out_data_anchor);
   for (const auto &in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-    GE_CHECK_NOTNULL(in_data_anchor);
+    DF_CHECK_NOTNULL(in_data_anchor);
     const auto &peer_node = in_data_anchor->GetOwnerNode();
-    GE_CHECK_NOTNULL(peer_node);
+    DF_CHECK_NOTNULL(peer_node);
     if (peer_node->GetType() != FLOWNODE) {
       GELOGE(FAILED, "Peer node of Data is not a FlowNode, type = %s", peer_node->GetType().c_str());
       return FAILED;
@@ -65,7 +65,7 @@ Status DataFlowGraphModelRelationBuilder::DoBuildForFlowNode(
   // create queue for submodels outputs, and set input to peer submodel
   Status ret = SUCCESS;
   for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
-    GE_CHECK_NOTNULL(out_data_anchor);
+    DF_CHECK_NOTNULL(out_data_anchor);
     const int32_t output_idx = out_data_anchor->GetIdx();
     const std::string queue_name = data_flow_graph.GetDataFlowScope() + node->GetName() + ":"
                                    + std::to_string(output_idx);
@@ -81,10 +81,10 @@ Status DataFlowGraphModelRelationBuilder::DoBuildForFlowNode(
         data_flow_graph, {node->GetName(), output_idx, kNodeFlowInfoTypeOut}, model_queues, queue_index));
     model_queues->output_endpoint_names[queue_index] = queue_name;
     for (const auto &in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-      GE_CHECK_NOTNULL(in_data_anchor);
+      DF_CHECK_NOTNULL(in_data_anchor);
       const auto &dequeue_node = in_data_anchor->GetOwnerNode();
-      GE_CHECK_NOTNULL(dequeue_node);
-      GE_CHECK_NOTNULL(dequeue_node->GetOpDesc());
+      DF_CHECK_NOTNULL(dequeue_node);
+      DF_CHECK_NOTNULL(dequeue_node->GetOpDesc());
       if (dequeue_node->GetType() == FLOWNODE) {
         ModelRelation::ModelEndpointInfo *dst_model_queues = nullptr;
         GE_CHK_STATUS_RET_NOLOG(GetOrCreateModelQueueInfoForDataFlowGraph(
@@ -116,7 +116,7 @@ Status DataFlowGraphModelRelationBuilder::GetOrCreateModelQueueInfoForDataFlowGr
                          "The index[%d] need less than node[%s] %s size[%zu].", node_flow_info.index,
                          node_flow_info.name.c_str(), node_flow_info.type.c_str(), node_map_graphs_it->second.size());
   const auto &graph = node_map_graphs_it->second[node_flow_info.index].first;
-  GE_CHECK_NOTNULL(graph);
+  DF_CHECK_NOTNULL(graph);
   const std::string model_name = graph->GetName();
   queue_index = node_map_graphs_it->second[node_flow_info.index].second;
   const auto &it = model_relation_.submodel_endpoint_infos.find(model_name);
@@ -146,14 +146,14 @@ Status DataFlowGraphModelRelationBuilder::BuildFromDataFlowGraph(const DataFlowG
                                                                  std::unique_ptr<ModelRelation> &model_relation) {
   GELOGD("Begin to build model relation from data flow graph[%s].", data_flow_graph.GetName().c_str());
   const auto &root_graph = data_flow_graph.GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
+  DF_CHECK_NOTNULL(root_graph);
   model_relation_.root_model_endpoint_info.model_name = root_graph->GetName();
   std::map<NodePtr, std::map<int, std::string>> paired_inputs;
   GE_CHK_STATUS_RET(root_graph->TopologicalSorting(), "Failed to topological sort, graph[%s].",
                     root_graph->GetName().c_str());
   Status ret = SUCCESS;
   for (const auto &node : root_graph->GetDirectNode()) {
-    GE_CHECK_NOTNULL(node);
+    DF_CHECK_NOTNULL(node);
     const auto &op_type = node->GetType();
     if (OpTypeUtils::IsDataNode(op_type)) {
       GE_CHK_STATUS_RET_NOLOG(DoBuildForFlowData(data_flow_graph, node, paired_inputs));
@@ -175,7 +175,7 @@ Status DataFlowGraphModelRelationBuilder::BuildFromDataFlowGraph(const DataFlowG
     return ret;
   }
   model_relation = MakeUnique<ModelRelation>();
-  GE_CHECK_NOTNULL(model_relation);
+  DF_CHECK_NOTNULL(model_relation);
   *model_relation = std::move(model_relation_);
   GELOGD("Build model relation from data flow graph[%s] successfully.", data_flow_graph.GetName().c_str());
   return SUCCESS;

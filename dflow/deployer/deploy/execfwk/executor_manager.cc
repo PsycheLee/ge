@@ -78,7 +78,7 @@ Status ExecutorManager::GetOrCreateExecutorClient(const ExecutorManager::Executo
                                                                                executor_key.process_mode,
                                                                                executor_key.is_proxy,
                                                                                device_id);
-    GE_CHECK_NOTNULL(executor_client);
+    DF_CHECK_NOTNULL(executor_client);
     executor_client->SetContext(client_context);
     executor_clients_[executor_key] = std::move(executor_client);
     *client = executor_clients_[executor_key].get();

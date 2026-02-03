@@ -196,7 +196,7 @@ Status FlowGwClient::InitFlowGwClient() const {
   std::string proc_sign = "";
   uint32_t count = 0;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   constexpr uint32_t kMaxInitTimes = 30U;
   while (count++ < kMaxInitTimes) {
     GEEVENT("Init datagw client begin, flowgw server pid=%d, "
@@ -227,7 +227,7 @@ Status FlowGwClient::SetHcclProtocol() const {
                                      bqs::HcclProtocolType::TCP;
   std::vector<int32_t> results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
                          "[Set][HcclProtocol] failed, ret = %d, hccl protocol = %u, device_id = %u.",
@@ -239,7 +239,7 @@ Status FlowGwClient::SetHcclProtocol() const {
 
 Status FlowGwClient::WaitConfigEffect() {
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->WaitConfigEffect(0, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0 || ret == kFlowGwNotSupport, FAILED,
                          "[Wait][ConfigEffect] failed, ret = %d, device_id = %u, pid = %d.", ret, device_id_, pid_);
@@ -252,7 +252,7 @@ Status FlowGwClient::UpdateProfiling() const {
   cfg.cfg.profCfg.profMode = bqs::ProfilingMode::PROFILING_OPEN;
   std::vector<int32_t> results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
                          "[Update][Profiling] failed, ret = %d, device_id = %u.", ret, device_id_);
@@ -262,7 +262,7 @@ Status FlowGwClient::UpdateProfiling() const {
 
 Status FlowGwClient::CreateHcomHandle() {
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t res = dgw_client->CreateHcomHandle(rank_table_, rank_id_, nullptr, hcom_handle_, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(res == 0, FAILED,
                          "Init datagw handle failed, rank_table is %s, device_id is %u, rank_id is %d",
@@ -283,7 +283,7 @@ Status FlowGwClient::CreateFlowGwGroup(const std::vector<const ExchangeEndpoint 
   cfg.cfg.groupCfg.endpoints = const_cast<bqs::Endpoint *>(&endpoints[0]);
   std::vector<int32_t> results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
                          "[Create][Group] failed, ret = %d, endpoint size=%zu, device id=%u.",
@@ -299,7 +299,7 @@ Status FlowGwClient::DestroyFlowGwGroup(int32_t group_id) const {
   cfg.cfg.groupCfg.groupId = group_id;
   std::vector<int32_t> results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
                          "[Destroy][Group] failed, ret = %d, group_id = %d, device id = %u, datagw pid = %d.",
@@ -334,7 +334,7 @@ Status FlowGwClient::ClearFlowgwModelData(const std::set<uint32_t> &model_ids, c
 
   std::vector<int32_t> results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
                          "[ClearModelExceptionData] failed, ret = %d, type = %d, device id = %u, datagw pid = %d.",
@@ -476,7 +476,7 @@ Status FlowGwClient::BindQueues(
   cfg.cfg.routesCfg.routes = const_cast<bqs::Route *>(routes.data());
   std::vector<int32_t> bind_results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, bind_results, kWaitTimeoutInSec);
   PrintFlowRoute(queue_routes, ret != 0);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -497,7 +497,7 @@ Status FlowGwClient::UnbindQueues(
   cfg.cfg.routesCfg.routes = const_cast<bqs::Route *>(routes.data());
   std::vector<int32_t> results;
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   int32_t ret = dgw_client->UpdateConfig(cfg, results, kWaitTimeoutInSec);
   PrintFlowRoute(queue_routes, ret != 0);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
@@ -521,7 +521,7 @@ bool FlowGwClient::IsExceptionGroup(const ExchangeEndpoint *group_endpoint,
     std::map<int32_t, std::shared_ptr<ExchangeEndpoint>> &endpoints) const {
   for (auto indice : group_endpoint->endpoint_indices) {
     auto endpoint = GetEndpoint(endpoints, indice);
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     if (endpoint->is_del) {
       return true;
     }
@@ -535,7 +535,7 @@ Status FlowGwClient::UpdateGroupRoute(const ExchangeEndpoint *group_endpoint,
   std::vector<int32_t> new_endpoint_indices;
   for (auto indice : group_endpoint->endpoint_indices) {
     auto endpoint = GetEndpoint(endpoints, indice);
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     if (!endpoint->is_del) {
       new_endpoint_indices.emplace_back(indice);
     }
@@ -551,14 +551,14 @@ Status FlowGwClient::UpdateGroupRoute(const ExchangeEndpoint *group_endpoint,
   std::vector<const ExchangeEndpoint *> endpoint_list;
   for (const auto index : new_endpoint_indices) {
     auto endpoint = GetEndpoint(endpoints, index);
-    GE_CHECK_NOTNULL(endpoint);
+    DF_CHECK_NOTNULL(endpoint);
     endpoint_list.emplace_back(endpoint);
   }
   GE_CHK_STATUS_RET(CreateFlowGwGroup(endpoint_list, group_id),
                     "[UpdateExceptionRoutes] Failed to create flowgw new group.");
   GELOGI("[UpdateExceptionRoutes] create new group, group id = %d.", group_id);
   auto mutable_group_endpoint = GetEndpoint(endpoints, group_endpoint->index);
-  GE_CHECK_NOTNULL(mutable_group_endpoint);
+  DF_CHECK_NOTNULL(mutable_group_endpoint);
   mutable_group_endpoint->id = static_cast<uint32_t>(group_id);
   mutable_group_endpoint->endpoint_indices = new_endpoint_indices;
   return SUCCESS;
@@ -642,7 +642,7 @@ Status FlowGwClient::DestroyHcomHandle() {
   }
   GEEVENT("[Destroy][Handle] begin, hcom_handle = %lu, device_id = %u, pid = %d", hcom_handle_, device_id_, pid_);
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
   const int32_t ret = dgw_client->DestroyHcomHandle(hcom_handle_, kDestroyHcomWaitTimeoutInSec);
   GE_CHK_BOOL_RET_STATUS(ret == 0, FAILED,
                          "[Destroy][Handle] failed, hcom_handle=%lu, device id=%u",
@@ -673,7 +673,7 @@ Status FlowGwClient::ConfigSchedInfoToDataGw(const uint32_t device_id, const int
                                              const uint32_t input, const uint32_t output,
                                              const uint32_t root_model_id, const bool is_proxy) const {
   auto dgw_client = bqs::DgwClient::GetInstance(device_id_, pid_, is_proxy_);
-  GE_CHECK_NOTNULL(dgw_client);
+  DF_CHECK_NOTNULL(dgw_client);
 
   GE_CHK_STATUS_RET(GrantQueue(device_id, input, pid_, GrantType::kReadOnly),
                     "DynamicSched Grant src queue failed, device id=%u, input queue id=%d, datagw pid=%d",

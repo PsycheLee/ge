@@ -510,7 +510,7 @@ Status HeterogeneousExchangeService::ProcessEnqueueBuff(const int32_t device_id,
     auto &buf_info = queue_buf_info[num_buffs];
     buf_info.len = buff.len;
     buf_info.addr = buff.addr;
-    GE_CHECK_NOTNULL(buf_info.addr);
+    DF_CHECK_NOTNULL(buf_info.addr);
     ++num_buffs;
   }
   rtMemQueueBuff_t queue_buf = {.contextAddr = header_buff,
@@ -606,7 +606,7 @@ Status HeterogeneousExchangeService::ProcessEnqueueMbuf(const int32_t device_id,
       GELOGW("Length of buff[%zu] is 0, skip.", i);
       continue;
     }
-    GE_CHECK_NOTNULL(buffs[i].addr);
+    DF_CHECK_NOTNULL(buffs[i].addr);
     GE_CHK_STATUS_RET(
         MultiThreadCopy(remaining_buffer, remaining_size, static_cast<uint8_t *>(buffs[i].addr), buffs[i].len),
         "Failed to copy data to remaining_buffer, dst size = %zu, copy size = %zu", remaining_size, buffs[i].len);
@@ -641,7 +641,7 @@ Status HeterogeneousExchangeService::Enqueue(int32_t device_id, uint32_t queue_i
 }
 
 Status HeterogeneousExchangeService::CheckResult(void *head_buf, size_t head_size, ControlInfo &control_info) {
-  GE_CHECK_NOTNULL(head_buf);
+  DF_CHECK_NOTNULL(head_buf);
   if (head_size > kMbufHeadEndOfSequencePos) {
     uint64_t value = PtrToValue(head_buf);
     uint8_t end_of_sequence = *(reinterpret_cast<uint8_t *>(value + kMbufHeadEndOfSequencePos));
@@ -822,7 +822,7 @@ Status HeterogeneousExchangeService::ProcessDequeueBuffTensor(int32_t device_id,
                            queue_data_size, tensor_raw_size);
     if (queue_data_size > 0U) {
       auto output_aligned_ptr = AlignedPtr::BuildFromData(aligned_ptr + sizeof(RuntimeTensorDesc), deleter);
-      GE_CHECK_NOTNULL(output_aligned_ptr);
+      DF_CHECK_NOTNULL(output_aligned_ptr);
       tensor.SetData(output_aligned_ptr, static_cast<uint64_t>(tensor_raw_size));
       // buffer will be freed by tensor
       GE_DISMISS_GUARD(aligned_ptr);
@@ -867,7 +867,7 @@ Status HeterogeneousExchangeService::DequeueTensor(int32_t device_id, uint32_t q
   if (tensor_raw_size > 0) {
     auto output_aligned_ptr = MakeShared<AlignedPtr>(tensor_raw_size, kAlignmentVal64);
     GELOGD("Tensor buffer allocated, size = %zu", tensor_raw_size);
-    GE_CHECK_NOTNULL(output_aligned_ptr);
+    DF_CHECK_NOTNULL(output_aligned_ptr);
     auto check_buffer_size = static_cast<size_t>(data_buffer_size) >=
         sizeof(RuntimeTensorDesc) + static_cast<size_t>(tensor_raw_size);
     GE_CHK_BOOL_RET_STATUS(check_buffer_size, FAILED, "Dequeue size[%lu] is less than [%zu]",
@@ -1028,7 +1028,7 @@ Status HeterogeneousExchangeService::DequeueMbuf(int32_t device_id,
       void *head_buf = nullptr;
       uint64_t head_size = 0U;
       uint64_t trans_id = UINT64_MAX;
-      GE_CHECK_NOTNULL(m_buf);
+      DF_CHECK_NOTNULL(m_buf);
       const rtError_t get_ret = rtMbufGetPrivInfo(*m_buf, &head_buf, &head_size);
       if ((get_ret == RT_ERROR_NONE) && (head_buf != nullptr) && (head_size >= sizeof(MsgInfo))) {
         const MsgInfo *const msg_info =

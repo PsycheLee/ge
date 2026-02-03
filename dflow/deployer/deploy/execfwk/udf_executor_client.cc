@@ -150,7 +150,7 @@ Status UdfExecutorClient::DistributeModel(
     deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc_buff;
     load_model_desc_buff.set_root_model_id(load_model_desc.root_model_id());
     auto model_desc = load_model_desc_buff.add_models();
-    GE_CHECK_NOTNULL(model_desc);
+    DF_CHECK_NOTNULL(model_desc);
     *model_desc = load_model_desc.models(i);
     load_model_descs.emplace_back(std::move(load_model_desc_buff));
   }
@@ -234,7 +234,7 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
   uint32_t req_msg_queue_id = UINT32_MAX;
   uint32_t rsp_msg_queue_id = UINT32_MAX;
   const auto message_client = MakeShared<ExecutorMessageClient>(device_id);
-  GE_CHECK_NOTNULL(message_client);
+  DF_CHECK_NOTNULL(message_client);
   GE_CHK_STATUS_RET(message_client->CreateMessageQueue(name_suffix, req_msg_queue_id, rsp_msg_queue_id, is_proxy_),
                     "[Create][Message] queues for udf executor failed.");
 
@@ -396,7 +396,7 @@ Status UdfExecutorClient::ClearModelRunningData(uint32_t model_id, int32_t type,
 
   deployer::ExecutorRequest executor_request;
   auto control_message = executor_request.mutable_clear_model_message();
-  GE_CHECK_NOTNULL(control_message);
+  DF_CHECK_NOTNULL(control_message);
   control_message->set_clear_msg_type(static_cast<int32_t>(type));
   control_message->set_model_id(model_id);
 
@@ -460,7 +460,7 @@ Status UdfExecutorClient::DataFlowExceptionNotify(const deployer::DataFlowExcept
   deployer::ExecutorRequest executor_request;
   executor_request.set_type(deployer::ExecutorRequestType::kExecutorExceptionNotify);
   auto exception_notify_req_body = executor_request.mutable_exception_notify_request();
-  GE_CHECK_NOTNULL(exception_notify_req_body);
+  DF_CHECK_NOTNULL(exception_notify_req_body);
   *exception_notify_req_body = req_body;
 
   const uint32_t parallel_num = (notify_pid_and_message_clients.size() > kMaxThreadNumToSendMsg)

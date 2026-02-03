@@ -29,7 +29,7 @@ class ModelDeployerDaemon {
  private:
   template<typename T>
   Status ToNumber(const char_t *num_str, T &value) const {
-    GE_CHECK_NOTNULL(num_str);
+    DF_CHECK_NOTNULL(num_str);
     std::stringstream ss(num_str);
     ss >> value;
     GE_CHK_BOOL_RET_STATUS(!ss.fail(), PARAM_INVALID, "Failed to convert [%s] to number", num_str);

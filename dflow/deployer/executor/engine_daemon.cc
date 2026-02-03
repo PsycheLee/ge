@@ -73,7 +73,7 @@ Status EngineDaemon::InitializeWithArgs(int32_t argc, char_t **argv) {
   rtMemQueueSetInputPara para = {};
   (void) rtMemQueueSet(msg_queue_device_id_, RT_MQ_QUEUE_ENABLE_LOCAL_QUEUE, &para);
   executor_message_server_ = MakeShared<MessageServer>(msg_queue_device_id_, req_msg_queue_id_, rsp_msg_queue_id_);
-  GE_CHECK_NOTNULL(executor_message_server_);
+  DF_CHECK_NOTNULL(executor_message_server_);
   GE_CHK_STATUS_RET_NOLOG(executor_message_server_->Initialize());
   event_handler_.SetBaseDir(base_dir_);
   GE_CHK_STATUS_RET_NOLOG(event_handler_.Initialize());
@@ -349,16 +349,16 @@ Status EngineDaemon::ParseCmdLineArgs(int32_t argc, char_t **argv) {
     return PARAM_INVALID;
   }
   const char_t *memory_group_name = argv[1];
-  GE_CHECK_NOTNULL(memory_group_name);
+  DF_CHECK_NOTNULL(memory_group_name);
   mem_group_name_ = std::string(memory_group_name);
   const char_t *req_msg_queue_id = argv[2];
-  GE_CHECK_NOTNULL(req_msg_queue_id);
+  DF_CHECK_NOTNULL(req_msg_queue_id);
   GE_CHK_STATUS_RET_NOLOG(ToNumber(req_msg_queue_id, req_msg_queue_id_));
   const char_t *rsp_msg_queue_id = argv[3];
-  GE_CHECK_NOTNULL(rsp_msg_queue_id);
+  DF_CHECK_NOTNULL(rsp_msg_queue_id);
   GE_CHK_STATUS_RET_NOLOG(ToNumber(rsp_msg_queue_id, rsp_msg_queue_id_));
   const char_t *device_id = argv[4];
-  GE_CHECK_NOTNULL(device_id);
+  DF_CHECK_NOTNULL(device_id);
   GE_CHK_STATUS_RET_NOLOG(ToNumber(device_id, device_id_));
   TransArray2ArgsOption(kExpectedArgCount - 1, argc, argv);
   GE_CHK_STATUS_RET(InitializeWithKVArgs(), "Failed to init with kv args.");
