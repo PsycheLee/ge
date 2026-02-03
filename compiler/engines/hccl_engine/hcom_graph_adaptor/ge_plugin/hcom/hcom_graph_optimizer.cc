@@ -39,6 +39,7 @@ HcomGraphOptimizer::HcomGraphOptimizer()
 
 HcomGraphOptimizer::~HcomGraphOptimizer() {}
 
+<<<<<<< HEAD
 std::map<std::string, std::pair<std::string, std::string>> AivAlltoAllSuperKernelMap = {
     {"AlltoAllMeshAivSmallCountExecutor", {"/hccl_a2a_superkernel", "sk_alltoall"}},
     {"AlltoAllMeshAivExecutor", {"/hccl_a2a_superkernel", "sk_alltoall"}},
@@ -107,6 +108,8 @@ std::map<HcclCMDType, std::map<std::string, std::pair<std::string, std::string>>
     {HcclCMDType::HCCL_CMD_ALLREDUCE, AivAllReduceSuperKernelMapV2},
 };
 
+=======
+>>>>>>> 7aad3d72 (get accuracy count for static graph)
 ge::Status HcomGraphOptimizer::Initialize(const std::map<std::string, std::string> &options,
                                           ge::OptimizeUtility *const optimizeUtility) {
   HCCL_INFO("init hccl graph optimizer.");
@@ -282,13 +285,6 @@ ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
   ret = SetUnknownShapeAttr(graph, uknownShapeGraph);
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Optimize][OriginalGraph]graph[%s]: SetUnknownShapeAttr failed. ret[%d]",
-                         graph.GetName().c_str(), ret),
-              ge::INTERNAL_ERROR);
-
-  // superkernel流程，只允许在静态图下进行
-  ret = SetSuperKernelScopeAttr(graph);
-  CHK_PRT_RET(ret != HCCL_SUCCESS,
-              HCCL_ERROR("[Optimize][OriginalGraph]graph[%s]: SetSuperKernelScopeAttr failed. ret[%d]",
                          graph.GetName().c_str(), ret),
               ge::INTERNAL_ERROR);
 
@@ -678,6 +674,7 @@ HcclResult HcomGraphOptimizer::SetUnknownShapeAttr(ge::ComputeGraph &graph, bool
   return HCCL_SUCCESS;
 }
 
+<<<<<<< HEAD
 HcclResult SKGetAlgPath(HcclCMDType opType, std::string &binaryPath) {
   HCCL_DEBUG("[AIV][SKGetAlgPath] opType[%d] binaryPath[%s]", opType, binaryPath.c_str());
   // 获取二进制文件路径
@@ -905,6 +902,8 @@ HcclResult HcomGraphOptimizer::SetSuperKernelScopeAttr(ge::ComputeGraph &graph) 
   return HCCL_SUCCESS;
 }
 
+=======
+>>>>>>> 7aad3d72 (get accuracy count for static graph)
 HcclResult HcomGraphOptimizer::SetHcomOpFormat(ge::OpDescPtr &opDescPtr) {
   CHK_SMART_PTR_NULL(opDescPtr);
   bool bRet = false;
