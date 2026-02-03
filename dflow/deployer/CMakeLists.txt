@@ -81,17 +81,8 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         dl
         -Wl,--as-needed
         data_flow_base
+        acl_rt
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(npu_sched_model_loader PRIVATE
-                -Wl,--no-as-needed
-                acl_rt)
-else ()
-        target_link_libraries(npu_sched_model_loader PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
 ########################################## libmodel_deployer #################################
 set(HELPER_COMMON_SRC_LIST
@@ -227,7 +218,7 @@ target_link_options(model_deployer PRIVATE
 
 target_link_libraries(model_deployer PRIVATE
         intf_pub
-        ascendcl
+        acl_rt
         msprof_headers
         cce_headers
         datagw_headers
@@ -255,16 +246,6 @@ target_link_libraries(model_deployer PRIVATE
         -Wl,--as-needed
         json
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(model_deployer PRIVATE
-                -Wl,--no-as-needed
-                acl_rt)
-else ()
-        target_link_libraries(model_deployer PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
 ########################################## model_deployer_daemon ###############################
 set(DEPLOYER_DAEMON_SRC_FILE
@@ -337,17 +318,8 @@ target_link_libraries(deployer_daemon PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         json
+        acl_rt
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(deployer_daemon PRIVATE
-                -Wl,--no-as-needed
-                acl_rt)
-else ()
-        target_link_libraries(deployer_daemon PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
 ########################################## npu_executor ###############################
 set(EXECUTOR_COMMON_SRC_LIST
@@ -453,19 +425,8 @@ target_link_libraries(npu_executor_main PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         data_flow_base
+        acl_rt
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(npu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                acl_mdl
-                acl_rt)
-else ()
-        target_link_libraries(npu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
-
 
 ########################################## host_cpu_executor ###############################
 set(HOST_CPU_EXECUTOR_INC_LIST
@@ -563,19 +524,9 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         ge_executor_shared
         -Wl,--as-needed
         data_flow_base
+        acl_rt
+        acl_mdl
         )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(host_cpu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                acl_rt
-                acl_mdl
-                )
-else ()
-        target_link_libraries(host_cpu_executor_main PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
 install(TARGETS npu_sched_model_loader model_deployer deployer_daemon npu_executor_main host_cpu_executor_main OPTIONAL
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}

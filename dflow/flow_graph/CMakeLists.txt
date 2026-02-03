@@ -63,21 +63,11 @@ if (NOT TARGET flow_graph)
             -ldl
             PUBLIC
             metadef_headers
+            acl_rt
     )
 
     target_link_libraries(flow_graph PRIVATE ascend_protobuf error_manager)
     target_compile_options(flow_graph PRIVATE -O2)
-
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(flow_graph PRIVATE
-                -Wl,--no-as-needed
-                acl_rt)
-else ()
-        target_link_libraries(flow_graph PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
     install(TARGETS flow_graph
             EXPORT dflow-targets

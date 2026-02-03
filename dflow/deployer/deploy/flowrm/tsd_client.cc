@@ -249,8 +249,8 @@ Status TsdClient::ForkSubprocess(int32_t device_id,
   // need send back log
   constexpr int32_t kLogSaveMode = 2;
   config.envs.emplace("ASCEND_LOG_SAVE_MODE", std::to_string(kLogSaveMode));
-  uint32_t host_pid = 0U;
-  DF_CHK_ACL_RET(aclrtDeviceGetBareTgid(reinterpret_cast<int32_t *>(&host_pid)));
+  int32_t host_pid = 0U;
+  DF_CHK_ACL_RET(aclrtDeviceGetBareTgid(&host_pid));
   config.envs.emplace("ASCEND_HOSTPID", std::to_string(host_pid));
 
   std::vector<ProcEnvParam> env_list;

@@ -100,7 +100,7 @@ target_link_libraries(dflow_runner
         ge_compiler
         -Wl,--as-needed
         graph
-        ascendcl
+        acl_rt
         graph_base
         ge_common
         ge_common_base
@@ -120,15 +120,5 @@ target_link_libraries(dflow_runner
     PUBLIC
         air_headers
 )
-
-if ("${BUILD_COMPONENT}" STREQUAL "dflow-executor")
-        target_link_libraries(dflow_runner PRIVATE
-                -Wl,--no-as-needed
-                acl_rt)
-else ()
-        target_link_libraries(dflow_runner PRIVATE
-                -Wl,--no-as-needed
-                ascendcl)
-endif ()
 
 endif()
