@@ -49,4 +49,16 @@ ge::graphStatus Om2ModelExecutor::GetModelDescInfo(std::vector<ge::TensorDesc> &
 ge::graphStatus Om2ModelExecutor::GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) {
   return container_.GetUserDesignateShapeOrder(user_designate_shape_order);
 }
+
+std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path, ge::graphStatus &error_code) {
+  auto executor = std::unique_ptr<Om2ModelExecutor>(new (std::nothrow) Om2ModelExecutor());
+  if (executor == nullptr) {
+    error_code = ge::FAILED;
+    GELOGE(ge::FAILED, "Constructing Om2ModelExecutor failed.");
+    return executor;
+  }
+  error_code = executor->Load(archive_path);
+  GE_ASSERT_SUCCESS(error_code);
+  return executor;
+}
 }  // namespace gert

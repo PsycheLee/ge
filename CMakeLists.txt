@@ -549,7 +549,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
                     stub_acl_op_compiler)
 
             add_custom_target(ge-executor)
-            add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
+            add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert om2_executor register
                     graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base hcom_executor)
             add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
             add_dependencies(ge-executor runtime_update_model_param_dav_2201)
