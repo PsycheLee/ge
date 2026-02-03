@@ -89,7 +89,10 @@ bool GeModel::LoadTBEKernelStore(const uint8_t *const data, const size_t len) {
 }
 
 bool GeModel::LoadAICPUKernelStore(const uint8_t *const data, const size_t len) {
-  return cust_aicpu_kernal_store_.Load(data, len);
+  if (!cust_aicpu_kernal_store_.Load(data, len)) {
+    return false;
+  }
+  return true;
 }
 
 void GeModel::SetWeight(const Buffer &weights_buffer) { this->weights_buffer_ = weights_buffer; }
