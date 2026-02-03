@@ -277,7 +277,11 @@ class PatternMatcherImpl {
         if (static_cast<size_t>(curr_out_idx + 1) < p_output_count) {
           // has next output anchor
           const size_t next_out_idx = curr_out_idx + 1;
-          candidates.emplace(idx_2_coordinate_seqs_[next_out_idx].CurrentMatchCoordinate());
+          if (!idx_2_coordinate_seqs_[next_out_idx].OutOfEnd()) {
+              candidates.emplace(idx_2_coordinate_seqs_[next_out_idx].CurrentMatchCoordinate());
+          } else {
+              candidates.pop();  // 当前图输出的coordinate出栈，下一个coordinate候选者入栈
+          }
         } else {
           // found match， 非main_coordinate_seq的cursor置0，准备进入下一个图实例匹配
           // 校验stack里node个数符合pattern中输出个数
@@ -344,6 +348,7 @@ Status PatternMatcherImpl::UpdateAllMatchCoordinates(const ComputeGraphPtr &t_gr
     auto &p_out_data_anchor = p_idx_2_out_anchors[i];
     auto p_out_node = p_out_data_anchor->GetOwnerNode();
     if (matched_cor_seq.size() > i) {
+      // 已存在主坐标序列，更新
       GE_ASSERT_SUCCESS(GetMatchCoordinatesByIdx(t_graph, p_out_node, idx_of_output, matched_cor_seq[i]));  // 可以挪到matchbranch里面做
     } else {
       MatchCoordinateSeq cor_seq;
