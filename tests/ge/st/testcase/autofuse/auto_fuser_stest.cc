@@ -13,7 +13,7 @@
 #include "faker/space_registry_faker.h"
 #include <map>
 
-#include "compliant_op_desc_builder.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
@@ -32,9 +32,13 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "all_ops_cpp.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_ops/es_Abs.h"
+#include "eager_style_graph_builder/es_ops/es_Add.h"
+#include "eager_style_graph_builder/es_ops/es_Div.h"
+#include "eager_style_graph_builder/es_ops/es_Mul.h"
+#include "eager_style_graph_builder/es_ops/es_Sub.h"
 
 namespace ge {
 class AutofuserUT : public testing::Test {
@@ -56,13 +60,13 @@ es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<i
       std::make_shared<GeTensor>(desc, reinterpret_cast<const uint8_t *>(value.data()), sizeof(T) * value.size());
   const auto c = ge::CompliantOpDescBuilder()
                      .OpType("Const")
-                     .Name(("Const" + std::to_string(graph.GetEsbGraph()->NextNodeIndex())).c_str())
+                     .Name(("Const" + std::to_string(graph.GetCGraphBuilder()->NextNodeIndex())).c_str())
                      .IrDefOutputs({{"y", ge::kIrOutputRequired, ""}})
                      .IrDefAttrs({{"value", ge::kAttrOptional, "Tensor", ge::AnyValue::CreateFrom(*tensor)}})
                      .InstanceOutputShape("y", dims)
                      .Build();
-  auto ge_graph = graph.GetEsbGraph()->GetComputeGraph();
-  return graph.GetEsbGraph()->GetEsbTensorFromNode(ge_graph->AddNode(c), 0);
+  auto ge_graph = graph.GetCGraphBuilder()->GetComputeGraph();
+  return graph.GetCGraphBuilder()->GetCTensorHolder(ge_graph->AddNode(c), 0);
 }
 
 template <typename T>

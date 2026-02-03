@@ -10,9 +10,17 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_ops/es_Abs.h"
+#include "eager_style_graph_builder/es_ops/es_Add.h"
+#include "eager_style_graph_builder/es_ops/es_AddLayerNorm.h"
+#include "eager_style_graph_builder/es_ops/es_Cast.h"
+#include "eager_style_graph_builder/es_ops/es_Exp.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
+#include "eager_style_graph_builder/es_ops/es_Reshape.h"
+#include "eager_style_graph_builder/es_ops/es_TransData.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -83,7 +91,7 @@ void ExpectMatchedBoundaryEqualWith(const SubgraphBoundary &actual_boundary, con
  */
 std::unique_ptr<Graph> BuildPartialOutputAnchorsAsPatternOutputGraph(DataType cast_dst_type) {
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data0 = EsCreateGraphInput(esb_graph, 0);
   auto data1 = EsCreateGraphInput(esb_graph, 1);
   auto data2 = EsCreateGraphInput(esb_graph, 2);
@@ -110,7 +118,7 @@ class UtestPatternMatcher : public testing::Test {
   static void TearDownTestSuite() {}
 
  private:
-  static std::unordered_map<std::string, EsbTensor *> case_2_tensor_;
+  static std::unordered_map<std::string, EsCTensorHolder *> case_2_tensor_;
  protected:
   static Graph target_graph0;
   static Graph target_graph1;
@@ -183,7 +191,7 @@ TEST_F(UtestPatternMatcher, SingleNode_1Input_1Output_Match) {
   auto target_compute_graph = GraphUtilsEx::GetComputeGraph(target_graph0);
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
   esb_graph->SetGraphOutput(transdata, 0);
@@ -233,7 +241,7 @@ TEST_F(UtestPatternMatcher, SingleNode_1Input_1Output_Match) {
 TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_Match) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
 
   std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
@@ -270,7 +278,7 @@ TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_Match) {
 TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_EnableValueMatch_ValueMiss) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
 
   std::vector<int64_t> x_reshape_const_data({-1, 2, 256});
@@ -294,7 +302,6 @@ TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_EnableValueMatch
   EXPECT_EQ(match_ret.size(), 0);
 }
 
-
 /**
  *      data    const
  *        |    /
@@ -307,7 +314,7 @@ TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_EnableValueMatch
 TEST_F(UtestPatternMatcher, TwoNode_2Input_1Output_WithConst_Match) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
 
   std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
@@ -349,7 +356,7 @@ TEST_F(UtestPatternMatcher, TwoNode_2Input_1Output_WithConst_Match) {
 TEST_F(UtestPatternMatcher, 3Node_1Input_2Output_Match) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto abs1 = EsAbs(data);
   auto exp = EsExp(abs1, 0 , 0, 0);
@@ -389,7 +396,7 @@ TEST_F(UtestPatternMatcher, 3Node_1Input_2Output_Match) {
 TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_Match) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto exp = EsExp(data, 0 , 0, 0);
   auto relu = EsRelu(data);
@@ -433,7 +440,7 @@ TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_Match) {
 TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_TargetNode_ProducerIsDiff_Miss) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto exp = EsExp(data, 0 , 0, 0);
   auto relu = EsRelu(data);
@@ -444,7 +451,7 @@ TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_TargetNode_ProducerIsDiff
 
   // build target graph
   auto target_graph_builder = es::Graph("target_graph");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto target_esb_graph = target_graph_builder.GetCGraphBuilder();
   auto t_data = EsCreateGraphInput(target_esb_graph, 0);
   auto t_abs1 = EsAbs(t_data);
   auto t_abs2 = EsAbs(t_data);
@@ -481,7 +488,7 @@ TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_TargetNode_ProducerIsDiff
 TEST_F(UtestPatternMatcher, 3Node_1Input_2Output_Miss) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto abs1 = EsAbs(data);
   auto exp = EsExp(abs1, 0 , 0, 0);
@@ -514,7 +521,7 @@ TEST_F(UtestPatternMatcher, 3Node_1Input_2Output_Miss) {
 TEST_F(UtestPatternMatcher, 2Patterns_Match) {
   // build pattern graph0
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
 
   std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
@@ -528,7 +535,7 @@ TEST_F(UtestPatternMatcher, 2Patterns_Match) {
 
   // build pattern graph1
   auto pattern_graph1= es::Graph("pattern1");
-  auto esb_graph1 = pattern_graph1.GetEsbGraph();
+  auto esb_graph1 = pattern_graph1.GetCGraphBuilder();
   auto transdata1 = EsTransData(EsCreateGraphInput(esb_graph1, 0), "0", "29", 0, 0, 0);
   auto reshape1 = EsReshape(transdata1, EsCreateGraphInput(esb_graph1, 1), 0, 0);
   esb_graph1->SetGraphOutput(reshape1, 0);
@@ -618,7 +625,7 @@ TEST_F(UtestPatternMatcher, InvalidPattern_DynamicOutputNodeInPattern_Miss) {
 TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_Match) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data0 = EsCreateGraphInput(esb_graph, 0);
   auto data1 = EsCreateGraphInput(esb_graph, 1);
   auto data2 = EsCreateGraphInput(esb_graph, 2);
@@ -668,7 +675,7 @@ TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_M
 TEST_F(UtestPatternMatcher, PatternOutNode_PartialOutputAnchorsAsPatternOutput_EnableIrAttrMatch_Match) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data0 = EsCreateGraphInput(esb_graph, 0);
   auto data1 = EsCreateGraphInput(esb_graph, 1);
   auto data2 = EsCreateGraphInput(esb_graph, 2);
@@ -754,7 +761,7 @@ TEST_F(UtestPatternMatcher, InvalidBoundary_NotSelfContained_Miss) {
 
   // build pattern graph
   auto pattern_graph_builder = es::Graph("pattern");
-  auto pattern_esb_graph = pattern_graph_builder.GetEsbGraph();
+  auto pattern_esb_graph = pattern_graph_builder.GetCGraphBuilder();
   auto data_pattern = EsCreateGraphInput(pattern_esb_graph, 0);
   auto abs1 = EsAbs(data_pattern);
   auto relu = EsRelu(abs1);
@@ -794,7 +801,7 @@ TEST_F(UtestPatternMatcher, InvalidBoundary_ForceSelfContained_Match) {
 
   // build pattern graph
   auto pattern_graph_builder = es::Graph("pattern");
-  auto pattern_esb_graph = pattern_graph_builder.GetEsbGraph();
+  auto pattern_esb_graph = pattern_graph_builder.GetCGraphBuilder();
   auto data_pattern = EsCreateGraphInput(pattern_esb_graph, 0);
   auto abs1 = EsAbs(data_pattern);
   auto relu = EsRelu(abs1);

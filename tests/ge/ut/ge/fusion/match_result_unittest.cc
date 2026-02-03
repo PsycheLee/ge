@@ -10,9 +10,12 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+
+#include "eager_style_graph_builder/es_all_ops.h"
+#include "eager_style_graph_builder/es_ops/es_Abs.h"
+#include "eager_style_graph_builder/es_ops/es_Exp.h"
+#include "eager_style_graph_builder/es_ops/es_Relu.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -47,7 +50,7 @@ class UtestMatchResult : public testing::Test {
 TEST_F(UtestMatchResult, GetCapturedTensor) {
   // build pattern graph
   auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
   auto data = EsCreateGraphInput(esb_graph, 0);
   auto abs1 = EsAbs(data);
   auto exp = EsExp(abs1, 0 , 0, 0);

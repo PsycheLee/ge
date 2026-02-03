@@ -8,14 +8,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-
 #include <memory>
 #include <gtest/gtest.h>
 #include <dlfcn.h>
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
+#include "eager_style_graph_builder/es_c_graph_builder.h"
+
 #include "faker/space_registry_faker.h"
 #include "common/env_path.h"
 #include "common/topo_checker.h"
@@ -40,7 +39,6 @@ class GuardCacheUT : public testing::Test {
     EXPECT_NE(attr, nullptr);
     ShapeEnvGuarder guard(attr);
 
-
     // s0xs1 维度的张量  与  s2xs3的张量 且 s0>s2
     auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
     auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
@@ -63,7 +61,6 @@ class GuardCacheUT : public testing::Test {
     EXPECT_NE(attr, nullptr);
     ShapeEnvGuarder guard(attr);
 
-
     // s0xs1 维度的张量  与  s2xs3的张量 且 s0=s2
     auto symbol0 = attr->CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
     auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
@@ -85,7 +82,6 @@ class GuardCacheUT : public testing::Test {
     auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
     EXPECT_NE(attr, nullptr);
     ShapeEnvGuarder guard(attr);
-
 
     // s0xs1 维度的张量  与  s2xs3的张量 且 s0<s2
     auto symbol0 = attr->CreateSymbol(1, MakeShared<InputShapeSource>(0, 0));
@@ -114,20 +110,20 @@ protected:
      auto ascend_install_path = EnvPath().GetAscendInstallPath();
      setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
      setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-     graph_ = EsCreateGraph("Hello");
+     graph_ = EsCreateGraphBuilder("Hello");
      guardCheckCache_ = new GuardCheckCache(2, nullptr);
  }
  void TearDown() override {
-     EsDestroyGraph(graph_);
+     EsDestroyGraphBuilder(graph_);
      graph_ = nullptr;
      unsetenv("ASCEND_OPP_PATH");
      unsetenv("LD_LIBRARY_PATH");
      delete guardCheckCache_;
  }
-    EsbGraph *graph_{nullptr};
-    EsbGraph *graph1_{nullptr};
-    EsbGraph *graph2_{nullptr};
-    EsbGraph *graph3_{nullptr};
+    EsCGraphBuilder *graph_{nullptr};
+    EsCGraphBuilder *graph1_{nullptr};
+    EsCGraphBuilder *graph2_{nullptr};
+    EsCGraphBuilder *graph3_{nullptr};
 
     GuardCheckCache *guardCheckCache_{nullptr};
 };
@@ -188,12 +184,11 @@ TEST_F(GuardCacheUT, load_guard_check_func) {
   dlog_setlevel(0, 3, 0);
 }
 
-
 TEST_F(GuardCacheUT, check_priority_feat) {
   dlog_setlevel(0, 1, 0);
-  graph1_ = EsCreateGraph("Hello");
-  graph2_ = EsCreateGraph("Hello");
-  graph3_ = EsCreateGraph("Hello");
+  graph1_ = EsCreateGraphBuilder("Hello");
+  graph2_ = EsCreateGraphBuilder("Hello");
+  graph3_ = EsCreateGraphBuilder("Hello");
   auto computer_graph1 = make_computer_graph1();
   auto computer_graph2 = make_computer_graph2();
   auto computer_graph3 = make_computer_graph3();
@@ -228,17 +223,17 @@ TEST_F(GuardCacheUT, check_priority_feat) {
   EXPECT_EQ(gep_find->GetPriority(), 3);
   EXPECT_EQ(gep2->GetPriority(), 0);
 
-  EsDestroyGraph(graph1_);
-  EsDestroyGraph(graph2_);
-  EsDestroyGraph(graph3_);
+  EsDestroyGraphBuilder(graph1_);
+  EsDestroyGraphBuilder(graph2_);
+  EsDestroyGraphBuilder(graph3_);
   dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(GuardCacheUT, check_aging_feat) {
   dlog_setlevel(0, 1, 0);
-  graph1_ = EsCreateGraph("Hello");
-  graph2_ = EsCreateGraph("Hello");
-  graph3_ = EsCreateGraph("Hello");
+  graph1_ = EsCreateGraphBuilder("Hello");
+  graph2_ = EsCreateGraphBuilder("Hello");
+  graph3_ = EsCreateGraphBuilder("Hello");
   auto computer_graph1 = make_computer_graph1();
   auto computer_graph2 = make_computer_graph2();
   auto computer_graph3 = make_computer_graph3();
@@ -290,10 +285,9 @@ TEST_F(GuardCacheUT, check_aging_feat) {
     EXPECT_NE(item->GetCompiledGraphId(), 2);
   }
 
-
-  EsDestroyGraph(graph1_);
-  EsDestroyGraph(graph2_);
-  EsDestroyGraph(graph3_);
+  EsDestroyGraphBuilder(graph1_);
+  EsDestroyGraphBuilder(graph2_);
+  EsDestroyGraphBuilder(graph3_);
   dlog_setlevel(0, 3, 0);
 }
 
