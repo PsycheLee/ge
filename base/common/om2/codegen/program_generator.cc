@@ -13,6 +13,7 @@
 #include <unordered_set>
 #include "common/om2/codegen/ast/ast_nodes.h"
 #include "common/helper/om2/om2_utils.h"
+#include "common/om2/codegen/om2_codegen_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
@@ -222,14 +223,14 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
     return SUCCESS;
   }
   auto task_type = static_cast<ModelTaskType>(task_def.type());
-  auto kernel_type = Om2Utils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
+  auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def.kernel_with_handle().context().kernel_type()
                                                       : task_def.kernel().context().kernel_type();
   std::stringstream code_stream;
   // 当前仅支持了Aicore算子
-  if (Om2Utils::IsAllKernel(task_type) || Om2Utils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
+  if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
     std::string magic;
-    GE_CHK_STATUS_RET(Om2Utils::GetMagic(op_desc, magic), "Magic value is invalid.");
-    auto kernel_file_name = Om2Utils::GetKernelNameWithExtension(kernel_name);
+    GE_CHK_STATUS_RET(Om2CodegenUtils::GetMagic(op_desc, magic), "Magic value is invalid.");
+    auto kernel_file_name = Om2CodegenUtils::GetKernelNameWithExtension(kernel_name);
     uint32_t func_handle_index = func_handle_indices.size();
 
     code_stream << "  OM2_CHK_STATUS(RegisterAicoreKernel(bin_handles_[" << func_handle_index << "], func_handles_["
@@ -261,7 +262,7 @@ Status GenRegisterKernelsImpl(Om2CodegenContext &context, Program &program) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除
-    if (!Om2Utils::IsSupportedTask(task_type)) {
+    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
       GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
       continue;
     }
@@ -618,7 +619,7 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除
-    if (!Om2Utils::IsSupportedTask(task_type)) {
+    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
       GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
       continue;
     }
