@@ -415,7 +415,8 @@ bool IsStaticGraph(const ge::AscGraph &origin_graph){
 }
 
 std::string GetStaticScoreFunc(const ge::AscNodePtr &nddma_node, std::stringstream &ss){
-  int score = 1;
+  // 默认打分为0，ATT根据性能公式选择模板
+  int32_t score = 0;
   const int low_score = -1;
   // case1: B8,B16类型时，若尾轴对齐，低分
   if (IsValidDataType(nddma_node) && ScheduleUtils::IsTailAxisAlignedBy(nddma_node)) {
