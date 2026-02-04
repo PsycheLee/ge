@@ -15,12 +15,7 @@ set(SRC_LIST
         )
 
 set(COMPILE_OPTIONS
-        -Werror
-        -Wextra
-        -Wfloat-equal
-        -O2
-        -fno-common
-        -fvisibility=hidden
+		${AIR_COMMON_COMPILE_OPTION}
         )
 
 set(COMPILE_DEFINITIONS
@@ -68,6 +63,7 @@ target_link_libraries(cmd_flag_info_static PRIVATE
 		metadef_headers
 		-lrt
 		-ldl
+		${AIR_COMMON_LINK_OPTION}
 		)
 ############ atc_static ############
 add_library(atc_static ${SRC_LIST})

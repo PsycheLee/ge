@@ -31,12 +31,7 @@ target_compile_definitions(slice PRIVATE
 )
 
 target_compile_options(slice PRIVATE
-    -fvisibility=default
-    -O2
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fno-common
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_include_directories(slice PRIVATE
@@ -66,6 +61,7 @@ target_link_libraries(slice
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
 )

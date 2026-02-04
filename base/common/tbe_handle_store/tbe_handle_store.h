@@ -139,10 +139,7 @@ class KernelBinRegistry {
 
 class HandleRegistry {
  public:
-  static HandleRegistry &GetInstance() {
-    static HandleRegistry instance;
-    return instance;
-  }
+  static HandleRegistry &GetInstance();
 
   bool AddHandle(std::unique_ptr<HandleHolder> &&holder);
 
