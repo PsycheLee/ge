@@ -20,12 +20,11 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   Om2ModelExecutor(Om2ModelExecutor &&) = delete;
   Om2ModelExecutor &operator=(const Om2ModelExecutor &) = delete;
   Om2ModelExecutor &operator=(Om2ModelExecutor &&) = delete;
-  ge::graphStatus Load(const std::string &model_path);
+  ge::graphStatus Load(ge::ModelData &model_data);
   ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
-  ge::graphStatus RunAsync(void *const stream, std::vector<ge::DataBuffer *> &inputs,
-                           std::vector<ge::DataBuffer *> &outputs);
+  ge::graphStatus RunAsync(void *stream, std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
   ge::graphStatus GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
-                                   const bool new_model_desc = false);
+                                   bool new_model_desc = false);
   ge::graphStatus GetModelAttrs(std::vector<std::string> &dynamic_output_shape);
   ge::graphStatus GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type);
   ge::graphStatus GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order);
@@ -34,11 +33,11 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   Om2ModelContainer container_;
 };
 
+VISIBILITY_EXPORT ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data);
+VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data,
+                                                                            ge::graphStatus &error_code);
 VISIBILITY_EXPORT ge::graphStatus MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
 VISIBILITY_EXPORT static ge::graphStatus MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
-
-VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path,
-                                                                    ge::graphStatus &error_code);
 }  // namespace gert
 
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_EXECUTOR_H_
