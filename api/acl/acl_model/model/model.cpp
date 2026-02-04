@@ -417,11 +417,18 @@ static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint3
     auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
                                                     acl::AclResourceManager::GetInstance().CreateRtSession();
     ACL_REQUIRES_NOT_NULL(rtSession);
-    ge::graphStatus ret = ge::GRAPH_SUCCESS;
-    std::unique_ptr<gert::Om2ModelExecutor> executor;
-    executor = gert::LoadOm2Executor(std::string(modelPath), ret);
-    if (ret != ge::GRAPH_SUCCESS) {
-      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2Executor failed, ge result[%u]", ret);
+    ge::ModelData modelData;
+    auto ret = gert::LoadOm2DataFromFile(modelPath, modelData);
+    std::shared_ptr<void> dataGuarder;
+    dataGuarder.reset(modelData.model_data, [](const void *const p) { delete[] static_cast<const uint8_t *>(p); });
+    if (ret != ge::SUCCESS) {
+      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2DataFromFile failed, ge result[%u]", ret);
+      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, ret);
+    if (ret != ge::SUCCESS) {
+      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", ret);
       return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
     }
     ACL_REQUIRES_NOT_NULL(executor);
