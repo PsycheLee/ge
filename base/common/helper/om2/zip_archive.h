@@ -22,9 +22,33 @@ extern "C" {
 }
 
 namespace ge {
+struct OpaqueMemFile {
+  const uint8_t *buffer;
+  size_t length;
+  size_t position;
+};
+
+struct ZipDataDeleter {
+  bool owns_memory;  // 是否需要释放内存
+
+  void operator()(const uint8_t *ptr) const {
+    if (owns_memory && ptr != nullptr) {
+      delete[] ptr;
+    }
+  }
+};
+using UniqueZipData = std::unique_ptr<uint8_t[], ZipDataDeleter>;
+
 class RAIIZipArchive {
  public:
-  explicit RAIIZipArchive(const std::string &zip_path);
+  /**
+   * Constructs a RAIIZipArchive object using a ZIP archive that already
+   * resides in memory.
+   * @param data Pointer to the beginning of the ZIP data in memory.
+   * @param length Size of the ZIP data in bytes.
+   */
+  RAIIZipArchive(const uint8_t *data, size_t length);
+
   ~RAIIZipArchive();
   bool IsGood() const {
     return zip_handle_ != nullptr;
@@ -41,14 +65,13 @@ class RAIIZipArchive {
    * @return true if extraction succeeded, false otherwise.
    */
   bool ExtractToFile(const std::string &entry_name, const std::string &output_dir) const;
-  std::unique_ptr<uint8_t[]> ExtractToMem(const std::string &entry_name, size_t &buff_size) const;
+  UniqueZipData ExtractToMem(const std::string &entry_name, size_t &buff_size) const;
 
  private:
-  std::unique_ptr<uint8_t[]> FastReadRawDataToMem(const std::string &entry_name, size_t pos_in_central_dir,
-                                                  size_t buff_size) const;
+  UniqueZipData FastReadRawDataToMem(const std::string &entry_name, size_t pos_in_central_dir, size_t buff_size) const;
 
  private:
-  std::string zip_path_;
+  OpaqueMemFile mem_file_{};
   unzFile zip_handle_ = nullptr;
 };
 
@@ -56,7 +79,7 @@ class ZipArchiveWriter {
  public:
   explicit ZipArchiveWriter(const std::string &archive_path);
   ~ZipArchiveWriter();
-  bool WriteFile(const std::string &entry_name, const std::string &src_file_path);
+  bool WriteFile(const std::string &entry_name, const std::string &src_file_path, bool compress = true);
   /**
    * Write a memory buffer as a file entry into the opened zip archive.
    * @param entry_name  Name of the file inside the zip archive.
