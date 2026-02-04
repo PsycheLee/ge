@@ -30,6 +30,13 @@ target_link_libraries(stub_geir_ops
         )
 
 # 3. 使用 add_es_library_and_whl 函数生成 ES API 包
+# 检查 FIRST_ES_LINKABLE_AND_ALL_TARGET 缓存变量引用的 target 是否存在
+# 如果不存在（可能是 smart_build 重新配置导致），清除缓存变量以避免依赖错误
+if (DEFINED FIRST_ES_LINKABLE_AND_ALL_TARGET AND NOT TARGET ${FIRST_ES_LINKABLE_AND_ALL_TARGET})
+    message(STATUS "[ES] Clearing stale FIRST_ES_LINKABLE_AND_ALL_TARGET cache (target '${FIRST_ES_LINKABLE_AND_ALL_TARGET}' not found)")
+    unset(FIRST_ES_LINKABLE_AND_ALL_TARGET CACHE)
+endif()
+
 add_es_library_and_whl(
         ES_LINKABLE_AND_ALL_TARGET es_ut_test
         OPP_PROTO_TARGET stub_geir_ops
