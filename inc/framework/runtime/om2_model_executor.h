@@ -34,6 +34,9 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   Om2ModelContainer container_;
 };
 
+VISIBILITY_EXPORT ge::graphStatus MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
+VISIBILITY_EXPORT static ge::graphStatus MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
+
 VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2Executor(const std::string &archive_path,
                                                                     ge::graphStatus &error_code);
 }  // namespace gert

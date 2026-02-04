@@ -679,11 +679,11 @@ Status GenRunImpl(Om2CodegenContext &context, Program &program) {
       const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
       input_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, "
                                        << output_offsets[0] << ");" << std::endl;
-      input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(ge::GeOm2Utils::MemcpyTensorData(input_data[" << tmp_index
+      input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(gert::MemcpyTensorData(input_data[" << tmp_index
                                        << "], " << addr_var_name << "));" << std::endl;
       input_memcpy_tensor_data_async_content << "  auto " << addr_var_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, "
                                              << output_offsets[0] << ");" << std::endl;
-      input_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(ge::GeOm2Utils::MemcpyTensorDataAsync(input_data["
+      input_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(gert::MemcpyTensorDataAsync(input_data["
                                              << tmp_index << "], " << addr_var_name << ", exe_stream));" << std::endl;
       input_data_index++;
     } else if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
