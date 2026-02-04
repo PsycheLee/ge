@@ -18,10 +18,10 @@
 #include "ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "pattern_fusion/decompose_large_const_pass.h"
 
-#include "all_ops_cpp.h"
+#include "es_test_ops/es_test_ops.h"
 #include "graph/compute_graph.h"
 #include "framework/omg/parser/parser_types.h"
-#include "esb_graph.h"
+#include "es_graph_builder.h"
 #include "esb_funcs_cpp.h"
 #include "graph_utils_ex.h"
 #include "lowering/lowerings.h"
