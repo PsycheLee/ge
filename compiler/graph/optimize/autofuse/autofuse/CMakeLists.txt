@@ -36,13 +36,7 @@ else ()
 endif ()
 
 target_compile_options(aihac_autofusion PRIVATE
-        -fvisibility=default
-        -O2
-        -Werror
-        -fno-common
-        -Wextra
-        -Wfloat-equal
-        -Wall
+        ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_link_options(aihac_autofusion PRIVATE
@@ -51,6 +45,7 @@ target_link_options(aihac_autofusion PRIVATE
 
 if (ENABLE_OPEN_SRC)
         target_link_libraries(aihac_autofusion PUBLIC
+               ${AIR_COMMON_LINK_OPTION}
                graph
                unified_dlog
                atrace_share
@@ -67,6 +62,7 @@ if (ENABLE_OPEN_SRC)
         )
 else ()
         target_link_libraries(aihac_autofusion PRIVATE
+               ${AIR_COMMON_LINK_OPTION}
                graph
                unified_dlog
                atrace_share
