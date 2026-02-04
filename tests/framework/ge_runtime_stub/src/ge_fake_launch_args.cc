@@ -137,7 +137,7 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t
     args_pos += sizeof(uint64_t);
     auto mem = reinterpret_cast<void *>(cpu_args1);
     auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(hostArgs) + args_pos);
-    if (cpu_args2 == 0 || cpu_args2 > 0x7fffffffffff) {
+    if (cpu_args2 < 0x1000) {
       return;
     }
     auto mem_size = *reinterpret_cast<uint64_t *>(cpu_args2);
