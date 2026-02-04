@@ -10,8 +10,8 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
+#include "es_test_ops/es_test_ops_c.h"
 #include "eager_style_graph_builder/esb_funcs_cpp.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"

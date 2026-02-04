@@ -51,7 +51,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         metadef_headers
         easy_graph_b
         ge_graph_dsl_b
-        autofuse_eager_graph_builder_lib
+        eager_graph_builder_lib
         atrace
         graph_base
         graph
