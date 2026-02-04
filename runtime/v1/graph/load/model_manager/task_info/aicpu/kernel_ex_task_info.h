@@ -84,7 +84,6 @@ class KernelExTaskInfo : public TaskInfo {
   rtFuncHandle GetFuncHandle();
   uint32_t task_id_{0U};
   uint32_t stream_id_{0U};
-  uint32_t dump_flag_{RT_KERNEL_DEFAULT};
   uint32_t kernel_buf_size_{0U};
   DavinciModel *davinci_model_{nullptr};
   OpDescPtr op_desc_;
@@ -95,7 +94,6 @@ class KernelExTaskInfo : public TaskInfo {
   std::vector<void *> io_addrs_;
   std::vector<uint64_t> io_addr_mem_types_;
   int32_t deploy_type_flag_{0};
-  uint32_t qos_level_flag_{0U};
   tagRtMemcpyKind memcpy_kind_{RT_MEMCPY_HOST_TO_DEVICE};
   rtMemType_t mem_type_{RT_MEMORY_HBM};
   bool is_blocking_aicpu_op_{false};
