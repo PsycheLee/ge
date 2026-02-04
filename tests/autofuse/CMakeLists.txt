@@ -139,6 +139,8 @@ add_subdirectory(depends/trace)
 add_subdirectory(depends/runtime)
 add_subdirectory(depends/common)
 add_subdirectory(framework)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../framework/eager_style_graph_builder
+                 ${CMAKE_BINARY_DIR}/framework_eager_style_graph_builder)
 add_subdirectory(st)
 add_subdirectory(ut)
 
