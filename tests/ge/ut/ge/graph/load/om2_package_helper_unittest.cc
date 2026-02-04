@@ -30,7 +30,7 @@ GeRootModelPtr CreateGeRootModel() {
   auto &compute_graph = ge_root_model->GetRootGraph();
 
   compute_graph->SetGraphUnknownFlag(false);
-  for (const auto& node : compute_graph->GetDirectNode()) {
+  for (const auto &node : compute_graph->GetDirectNode()) {
     auto op_desc = node->GetOpDesc();
     if ((op_desc != nullptr) && (op_desc->GetType() == DATA)) {
       op_desc->SetOutputOffset({1024});
@@ -60,6 +60,25 @@ class Om2PackageHelperUt : public testing::Test {
     unsetenv("ASCEND_HOME_PATH");
   }
 
+  static std::vector<uint8_t> ReadFileToVector(const std::string &path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+      return {};
+    }
+    file.seekg(0, std::ios::end);
+    const std::streamsize size = file.tellg();
+    file.seekg(0, std::ios::beg);
+    if (size < 0) {
+      return {};
+    }
+    std::vector<uint8_t> buffer(static_cast<size_t>(size));
+    if (!file.read(reinterpret_cast<char *>(buffer.data()), size)) {
+      return {};
+    }
+
+    return buffer;
+  }
+
  public:
   std::string test_case_name;
   std::string test_work_dir;
@@ -74,7 +93,8 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok) {
   EXPECT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
   EXPECT_EQ(mmAccess2(output_file.c_str(), M_F_OK), EOK);
 
-  RAIIZipArchive archive(output_file);
+  const auto model_buf = ReadFileToVector(output_file);
+  RAIIZipArchive archive(model_buf.data(), model_buf.size());
   EXPECT_TRUE(archive.IsGood());
   const auto file_names = archive.ListFiles();
   const std::set<std::string> expect_files = {
@@ -87,7 +107,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok) {
       "fake_test/manifest.json",
   };
   EXPECT_EQ(file_names.size(), expect_files.size());
-  for (const auto& file_name : file_names) {
+  for (const auto &file_name : file_names) {
     EXPECT_GE(expect_files.count(file_name), 0);
   }
 }
