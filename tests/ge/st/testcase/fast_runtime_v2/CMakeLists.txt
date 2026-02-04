@@ -59,7 +59,7 @@ target_link_options(st_fast_runtime2_test PRIVATE
         -Wl,-Bsymbolic
         )
 
-target_link_libraries(st_fast_runtime2_test PRIVATE 
+target_link_libraries(st_fast_runtime2_test PRIVATE
         intf_pub
         GTest::gtest
         GTest::gtest_main
