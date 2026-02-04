@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -368,17 +368,17 @@ class AICoreLoweringST : public testing::Test {
     if (rollback) {
       if (rollback_fail) {
         EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "ReportRollbackError"), 1);
-        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithHandle"), 0);
+        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 0);
       } else {
         EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "AicpuLaunchTfKernel"), 1);
-        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithHandle"), 0);
+        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 0);
       }
     } else {
       if (is_mix) {
-        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchMixKernelWithHandle"), 1);
+        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
       } else {
         EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "AicpuLaunchTfKernel"), 0);
-        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithHandle"), 1);
+        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
       }
     }
 
@@ -462,13 +462,13 @@ class AICoreLoweringST : public testing::Test {
     ess->PrintExecutionSummary();
     if (rollback) {
       EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "AicpuLaunchTfKernel"), 1);
-      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithFlag"), 0);
+      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 0);
     } else {
       if (is_mix) {
         EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchMixKernelWithFlag"), 1);
       } else {
         EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "AicpuLaunchTfKernel"), 0);
-        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithFlag"), 1);
+        EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
       }
     }
 
@@ -534,9 +534,9 @@ class AICoreLoweringST : public testing::Test {
               ge::GRAPH_SUCCESS);
     ess->PrintExecutionSummary();
     if (sup_empty) {
-      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithFlag"), 0);
+      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 0);
     } else {
-      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithFlag"), 1);
+      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
     }
     Shape expect_out_shape;
     if (sup_empty) {
@@ -614,7 +614,7 @@ class AICoreLoweringST : public testing::Test {
               ge::GRAPH_SUCCESS);
     ess->PrintExecutionSummary();
 
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelWithHandle"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "LaunchKernelV2"), 1);
 
     Shape expect_out_shape{1, 2, 3, 4};
     EXPECT_EQ(outputs.GetTensorList()[0]->GetShape().GetStorageShape(), expect_out_shape);
@@ -688,7 +688,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeBase) {
   auto ess = StartExecutorStatistician(model_executor);
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({2, 3}, 4);
-  FakeTensors outputs = FakeTensors({3, 4}, 2);
+  FakeTensors outputs = FakeTensors({5, 6, 4}, 2);
   // 4、图执行
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -697,7 +697,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeBase) {
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(),
                                     inputs.size(),outputs.GetTensorList(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelWithHandle"), 2);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelV2"), 2);
   Shape expect_out_shape{5, 6, 4};
   auto output_shape0 = outputs.GetTensorList()[0]->GetShape().GetStorageShape();
   ASSERT_EQ(output_shape0.GetDimNum(), expect_out_shape.GetDimNum());
@@ -745,7 +745,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeWithTilingCacheAndInferMerge) {
   auto ess = StartExecutorStatistician(model_executor);
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({2, 3}, 4);
-  FakeTensors outputs = FakeTensors({3, 4}, 2);
+  FakeTensors outputs = FakeTensors({5, 6, 4}, 2);
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
   auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
@@ -797,7 +797,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeTilingParse) {
   auto ess = StartExecutorStatistician(model_executor);
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({2, 3}, 4);
-  FakeTensors outputs = FakeTensors({3, 4}, 2);
+  FakeTensors outputs = FakeTensors({5, 6, 4}, 2);
   // 4、图执行
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -806,7 +806,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeTilingParse) {
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(),
                                     inputs.size(),outputs.GetTensorList(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelWithHandle"), 2);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelV2"), 2);
   Shape expect_out_shape{5, 6, 4};
   auto output_shape0 = outputs.GetTensorList()[0]->GetShape().GetStorageShape();
   ASSERT_EQ(output_shape0.GetDimNum(), expect_out_shape.GetDimNum());
@@ -847,7 +847,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeDlopenAutofuseSoNodeCheck) {
   auto ess = StartExecutorStatistician(model_executor);
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({2, 3}, 4);
-  FakeTensors outputs = FakeTensors({3, 4}, 2);
+  FakeTensors outputs = FakeTensors({5, 6, 4}, 2);
   // 4、图执行
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -856,7 +856,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeDlopenAutofuseSoNodeCheck) {
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(),
                                     inputs.size(),outputs.GetTensorList(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelWithHandle"), 2);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelV2"), 2);
   Shape expect_out_shape{5, 6, 4};
   auto output_shape0 = outputs.GetTensorList()[0]->GetShape().GetStorageShape();
   ASSERT_EQ(output_shape0.GetDimNum(), expect_out_shape.GetDimNum());
@@ -897,7 +897,7 @@ TEST_F(AICoreLoweringST, AutofuseInferKernelTraceTest) {
   auto ess = StartExecutorStatistician(model_executor);
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   FakeTensors inputs = FakeTensors({2, 3}, 4);
-  FakeTensors outputs = FakeTensors({3, 4}, 2);
+  FakeTensors outputs = FakeTensors({5, 6, 4}, 2);
   // 4、图执行
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
