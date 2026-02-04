@@ -115,6 +115,7 @@ target_include_directories(ut_acl_model_src PRIVATE
     ${BASE_DIR}/api/acl/acl_model
     ${BASE_DIR}/api/acl/common
     ${METADEF_DIR}/pkg_inc
+    ${AIR_CODE_DIR}/inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
@@ -162,6 +163,7 @@ target_include_directories(ut_acl_cblas_src PRIVATE
     ${BASE_DIR}/api/acl/acl_op_executor
     ${BASE_DIR}/api/acl/acl_model
     ${METADEF_DIR}/pkg_inc
+    ${AIR_CODE_DIR}/inc
     ${ASCEND_INSTALL_PATH}
     ${ASCEND_INSTALL_PATH}/include/acl
     ${ASCEND_INSTALL_PATH}/include/external
