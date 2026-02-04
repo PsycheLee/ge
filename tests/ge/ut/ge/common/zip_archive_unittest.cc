@@ -44,8 +44,8 @@ class ZipArchiveUt : public ::testing::Test {
       zip_fileinfo zi;
       memset_s(&zi, sizeof(zi), 0, sizeof(zi));
 
-      auto ret = zipOpenNewFileInZip64(zf, file_name.c_str(), &zi, nullptr, 0, nullptr, 0, nullptr, method,
-                                       compress_flag, 1);
+      auto ret =
+          zipOpenNewFileInZip64(zf, file_name.c_str(), &zi, nullptr, 0, nullptr, 0, nullptr, method, compress_flag, 1);
 
       if (ret != ZIP_OK) {
         (void)zipClose(zf, nullptr);
@@ -67,20 +67,48 @@ class ZipArchiveUt : public ::testing::Test {
     (void)zipClose(zf, nullptr);
   }
 
-  std::string CreateTempFile(const std::string &file_name, const std::string &content) {
-    // Create a temporary file for testing WriteFile success case
-    const std::string full_path = PathUtils::Join({test_work_dir, file_name});
-    std::ofstream ofs(full_path, std::ios::out);
-    if (ofs.is_open()) {
-      ofs << content;
-      ofs.close();
+  static std::vector<uint8_t> ReadFileToVector(const std::string &path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+      return {};
     }
+    file.seekg(0, std::ios::end);
+    const std::streamsize size = file.tellg();
+    file.seekg(0, std::ios::beg);
+    if (size < 0) {
+      return {};
+    }
+    std::vector<uint8_t> buffer(static_cast<size_t>(size));
+    if (!file.read(reinterpret_cast<char *>(buffer.data()), size)) {
+      return {};
+    }
+
+    return buffer;
+  }
+
+  std::string CreateTempFile(const std::string &file_name, const size_t file_size = 100) {
+    const std::string full_path = PathUtils::Join({test_work_dir, file_name});
+    std::ofstream ofs(full_path, std::ios::out | std::ios::binary);
+    if (!ofs.is_open()) {
+      return {};
+    }
+
+    constexpr size_t kBlockSize = 4096;
+    const std::string block(kBlockSize, 'a');
+    size_t written = 0;
+    while (written < file_size) {
+      const size_t to_write = std::min(kBlockSize, file_size - written);
+      ofs.write(block.data(), to_write);
+      written += to_write;
+    }
+    ofs.close();
     return full_path;
   }
 
   void CheckExtractedFiles(const std::string &zipfile_path,
                            const std::unordered_set<std::string> &expected_entries) const {
-    RAIIZipArchive unzip_file(zipfile_path);
+    const auto file_buf = ReadFileToVector(zipfile_path);
+    RAIIZipArchive unzip_file(file_buf.data(), file_buf.size());
     ASSERT_TRUE(unzip_file.IsGood());
     const auto file_names = unzip_file.ListFiles();
     ASSERT_EQ(expected_entries.size(), file_names.size());
@@ -97,6 +125,11 @@ class ZipArchiveUt : public ::testing::Test {
   const std::string kZipFileBaseName = "fake_test";
 };
 
+TEST_F(ZipArchiveUt, TestRaiiZipArchive_Fail_InvalidFileOrData) {
+  RAIIZipArchive unzip_file_invalid_data(nullptr, 0);
+  EXPECT_EQ(unzip_file_invalid_data.IsGood(), false);
+}
+
 TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_DecompressArchive) {
   const std::string archive_path = PathUtils::Join({test_work_dir, "__test.zip"});
   const std::vector<std::pair<std::string, std::string>> entries = {
@@ -104,16 +137,19 @@ TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_DecompressArchive) {
       {"doc/doc1.txt", "Document 1 inside zip.\n-- EOF --"},
   };
   CreateTestZipArchive(archive_path, entries);
-  // 测试读取与解压功能
-  RAIIZipArchive archive(archive_path);
-  EXPECT_EQ(archive.IsGood(), true);
-  const auto file_names = archive.ListFiles();
-  const std::string extract_path = PathUtils::Join({test_work_dir, "temp_extract"});
-  ASSERT_EQ(CreateDir(extract_path), 0);
-  ASSERT_EQ(file_names.size(), 2);
-  for (const auto &file_name : file_names) {
-    ASSERT_TRUE(archive.ExtractToFile(file_name, extract_path));
-    ASSERT_TRUE(fs::exists(PathUtils::Join({extract_path, file_name})));
+  // 测试从内存读取与解压功能
+  {
+    const auto zip_file_buf = ReadFileToVector(archive_path);
+    RAIIZipArchive archive(zip_file_buf.data(), zip_file_buf.size());
+    EXPECT_EQ(archive.IsGood(), true);
+    const auto file_names = archive.ListFiles();
+    const std::string extract_path = PathUtils::Join({test_work_dir, "temp_extract"});
+    ASSERT_EQ(CreateDir(extract_path), 0);
+    ASSERT_EQ(file_names.size(), 2);
+    for (const auto &file_name : file_names) {
+      ASSERT_TRUE(archive.ExtractToFile(file_name, extract_path));
+      ASSERT_TRUE(fs::exists(PathUtils::Join({extract_path, file_name})));
+    }
   }
 }
 
@@ -124,38 +160,72 @@ TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMem) {
       {"example/demo1.txt", data_str1},
   };
   CreateTestZipArchive(archive_path, entries);
-  // 测试读取与解压功能
-  RAIIZipArchive archive(archive_path);
-  EXPECT_EQ(archive.IsGood(), true);
-  const auto file_names = archive.ListFiles();
-  ASSERT_EQ(file_names.size(), 1);
-  for (const auto &file_name : file_names) {
-    size_t buff_size = 0UL;
-    const auto buff_data = archive.ExtractToMem(file_name, buff_size);
-    ASSERT_NE(buff_data, nullptr);
-    EXPECT_EQ(buff_size, data_str1.size());
-    ASSERT_TRUE(std::memcmp(buff_data.get(), data_str1.data(), buff_size) == 0);
+  // 测试从内存读取与解压功能
+  {
+    const auto file_buf = ReadFileToVector(archive_path);
+    RAIIZipArchive archive(file_buf.data(), file_buf.size());
+    EXPECT_EQ(archive.IsGood(), true);
+    const auto file_names = archive.ListFiles();
+    ASSERT_EQ(file_names.size(), 1);
+    for (const auto &file_name : file_names) {
+      size_t buff_size = 0UL;
+      const auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      ASSERT_NE(buff_data, nullptr);
+      EXPECT_EQ(buff_size, data_str1.size());
+      ASSERT_TRUE(std::memcmp(buff_data.get(), data_str1.data(), buff_size) == 0);
+    }
   }
 }
 
 TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMemNoCompression) {
   const std::string archive_path = PathUtils::Join({test_work_dir, "__test.zip"});
-  std::string data_str1 = "1234test_zip_archive";
+  std::string data_str1(123456, 'c');
   const std::vector<std::pair<std::string, std::string>> entries = {
       {"example1/demo1.txt", data_str1},
       {"example2/demo2.txt", data_str1},
   };
-  CreateTestZipArchive(archive_path, entries, false);
-  RAIIZipArchive archive(archive_path);
-  EXPECT_EQ(archive.IsGood(), true);
-  const auto file_names = archive.ListFiles();
-  ASSERT_EQ(file_names.size(), 2);
-  for (const auto &file_name : file_names) {
-    size_t buff_size = 0UL;
-    const auto buff_data = archive.ExtractToMem(file_name, buff_size);
-    ASSERT_NE(buff_data, nullptr);
-    EXPECT_EQ(buff_size, data_str1.size());
-    ASSERT_TRUE(std::memcmp(buff_data.get(), data_str1.data(), buff_size) == 0);
+  CreateTestZipArchive(archive_path, entries);
+  // 测试从内存读取与解压功能
+  {
+    const auto file_buf = ReadFileToVector(archive_path);
+    RAIIZipArchive archive(file_buf.data(), file_buf.size());
+    EXPECT_EQ(archive.IsGood(), true);
+    const auto file_names = archive.ListFiles();
+    ASSERT_EQ(file_names.size(), 2);
+    for (const auto &file_name : file_names) {
+      size_t buff_size = 0UL;
+      const auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      ASSERT_NE(buff_data, nullptr);
+      EXPECT_EQ(buff_size, data_str1.size());
+      ASSERT_TRUE(std::memcmp(buff_data.get(), data_str1.data(), buff_size) == 0);
+    }
+  }
+}
+
+TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMemNoCompressionLargeFile) {
+  const std::string archive_path = PathUtils::Join({test_work_dir, "__test.zip"});
+  constexpr size_t file_size = static_cast<size_t>(std::numeric_limits<uint32_t>::max()) + 1;
+  {
+    ZipArchiveWriter zip_writer(archive_path);
+    const std::string file_path = CreateTempFile("fake_test.txt", file_size);
+    ASSERT_TRUE(zip_writer.IsGood());
+    EXPECT_TRUE(zip_writer.WriteFile("fake_test.txt", file_path, false));
+    ASSERT_TRUE(zip_writer.WriteEndOfFile());
+    ASSERT_FALSE(zip_writer.IsGood());
+  }
+  // 测试从内存读取与解压功能
+  {
+    const auto file_buf = ReadFileToVector(archive_path);
+    RAIIZipArchive archive(file_buf.data(), file_buf.size());
+    EXPECT_EQ(archive.IsGood(), true);
+    const auto file_names = archive.ListFiles();
+    ASSERT_EQ(file_names.size(), 1);
+    for (const auto &file_name : file_names) {
+      size_t buff_size = 0UL;
+      const auto buff_data = archive.ExtractToMem(file_name, buff_size);
+      ASSERT_NE(buff_data, nullptr);
+      EXPECT_EQ(buff_size, file_size);
+    }
   }
 }
 
@@ -184,7 +254,7 @@ TEST_F(ZipArchiveUt, TestZipArchiveWriter_Fail_StateAfterFinalization) {
   EXPECT_TRUE(zip_writer.IsGood());
   EXPECT_TRUE(zip_writer.WriteEndOfFile());
   EXPECT_FALSE(zip_writer.IsGood());
-  EXPECT_FALSE(zip_writer.WriteFile("test.txt", CreateTempFile("fake_test.txt", "something here ..")));
+  EXPECT_FALSE(zip_writer.WriteFile("test.txt", CreateTempFile("fake_test.txt")));
 }
 
 TEST_F(ZipArchiveUt, TestZipArchiveWriter_Ok_WriteBytesAndFileSucc) {
@@ -192,7 +262,7 @@ TEST_F(ZipArchiveUt, TestZipArchiveWriter_Ok_WriteBytesAndFileSucc) {
   const auto zipfile_path = PathUtils::Join({test_work_dir, zipfile_name});
   const std::string buffer = "123-abc-TestZipArchiveWriter_Ok_WriteBytesSucc";
   const std::string arc_name = "ok/file1.txt";
-  const std::string file_path = CreateTempFile("fake_test.txt", "something here ..");
+  const std::string file_path = CreateTempFile("fake_test.txt");
   const std::string arc_name2 = "ok/ok/file2.txt";
 
   ZipArchiveWriter zip_writer(zipfile_path);
@@ -211,7 +281,7 @@ TEST_F(ZipArchiveUt, TestZipArchiveWriter_Ok_RepeatedAddSameFile) {
   const auto zipfile_path = PathUtils::Join({test_work_dir, zipfile_name});
   const std::string buffer = "123-abc-TestZipArchiveWriter_Ok_WriteBytesSucc";
   const std::string arc_name = "ok/file1.txt";
-  const std::string file_path = CreateTempFile("fake_test.txt", "something here ..");
+  const std::string file_path = CreateTempFile("fake_test.txt");
   const std::string arc_name2 = "ok/ok/file2.txt";
 
   // 重复添加相同文件
