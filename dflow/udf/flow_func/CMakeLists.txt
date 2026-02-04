@@ -53,16 +53,12 @@ target_include_directories(flow_func PRIVATE
 
 target_compile_options(flow_func PRIVATE
     -ftrapv
-    -O2
+    ${AIR_COMMON_COMPILE_OPTION}
     -fvisibility-inlines-hidden
-    -fvisibility=hidden
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fno-common
 )
 
 target_link_libraries(flow_func PRIVATE
+    ${AIR_COMMON_LINK_OPTION}
     $<BUILD_INTERFACE:intf_pub>
     $<BUILD_INTERFACE:slog_headers>
     $<BUILD_INTERFACE:mmpa_headers>

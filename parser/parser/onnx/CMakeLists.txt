@@ -27,11 +27,7 @@ add_dependencies(fmk_onnx_parser
 )
 
 target_compile_options(fmk_onnx_parser PRIVATE
-    -Werror
-    -fno-common
-    -fvisibility=hidden
-    -Wextra
-    -Wfloat-equal
+    ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_compile_definitions(fmk_onnx_parser PRIVATE
@@ -69,6 +65,7 @@ target_link_libraries(fmk_onnx_parser
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
         error_manager
     PUBLIC
         parser_headers
