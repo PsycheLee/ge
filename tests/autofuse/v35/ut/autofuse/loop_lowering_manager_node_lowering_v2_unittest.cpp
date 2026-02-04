@@ -24,9 +24,9 @@
 #include "ascgen_log.h"
 
 #include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
-#include "compliant_op_desc_builder.h"
+#include "es_test/es_test_ops.h"
+#include "es_graph_builder.h"
+#include "compliant_node_builder.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include <gtest/gtest.h>
 

@@ -25,9 +25,9 @@
 #include "platform_context.h"
 
 #include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
-#include "compliant_op_desc_builder.h"
+#include "es_test/es_test_ops.h"
+#include "es_graph_builder.h"
+#include "compliant_node_builder.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include <gtest/gtest.h>
 
@@ -2309,7 +2309,7 @@ tmp5 = ascir.Output(Output_0, [tmp4])
 )");
 }
 
-EsbTensor *EsPartitionedCall(EsbTensor *x1) {
+EsCTensorHolder *EsPartitionedCall(EsCTensorHolder *x1) {
   GE_ASSERT_NOTNULL(x1);
   auto &graph = x1->GetOwner();
 
