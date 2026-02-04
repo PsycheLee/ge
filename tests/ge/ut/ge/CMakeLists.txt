@@ -2045,7 +2045,7 @@ target_link_libraries(ut_jit_execution
         ge_common_base
         ge_graph_dsl
         rt2_registry_static
-        eager_graph_builder ge_davinci_model gert ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format
+        eager_graph_builder es_test_ops ge_davinci_model gert ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format
         -Wl,--no-whole-archive
         ge_ut_common
         ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main -lrt -ldl -lgcov

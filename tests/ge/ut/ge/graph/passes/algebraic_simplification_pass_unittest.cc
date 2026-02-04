@@ -12,13 +12,13 @@
 #include <string>
 
 #include "compiler/graph/passes/feature/algebraic_simplification_pass.h"
-#include "all_ops_cpp.h"
-#include "compliant_op_desc_builder.h"
+#include "es_test_ops/es_test_ops_ops.h"
+#include "compliant_node_builder.h"
 #include "graph_utils_ex.h"
 #include "tensor_adapter.h"
 #include "common/types.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
+#include "es_test_ops/es_test_ops_ops_c.h"
 #include "graph/operator_reg.h"
 
 namespace ge {
