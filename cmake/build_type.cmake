@@ -15,6 +15,7 @@ if (CMAKE_BUILD_TYPE MATCHES GCOV)
             -g
             --coverage -fprofile-arcs -ftest-coverage
             -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+            -DFUNC_VISIBILITY
             )
     set(AIR_COV_COMPILE_OPTION
             --coverage -fprofile-arcs -ftest-coverage

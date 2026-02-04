@@ -1,4 +1,4 @@
-include(${GE_METADEF_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
 add_library(aihac_ir_register SHARED
         ascir_register.cc
         ascir_registry.cc
@@ -15,6 +15,7 @@ target_link_libraries(aihac_ir_register PRIVATE
         -Wl,--no-as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
         graph
         PUBLIC
         aihac_ir
@@ -28,6 +29,8 @@ add_library(ascir_generate SHARED
         )
 target_clone_compile_and_link_options(aihac_ir_register ascir_generate)
 
+target_compile_options(ascir_generate PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+
 target_include_directories(ascir_generate PRIVATE
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/inc/graph
@@ -40,6 +43,7 @@ target_link_libraries(ascir_generate PRIVATE
         -Wl,--no-as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
         aihac_ir_register
         aihac_ir
         ascend_protobuf_shared_headers
@@ -47,17 +51,21 @@ target_link_libraries(ascir_generate PRIVATE
         metadef_headers)
 
 add_executable(ascir_ops_header_generator ascir_ops_generator_main.cc)
-target_compile_options(ascir_ops_header_generator PRIVATE -Wextra -Wfloat-equal)
+target_compile_options(ascir_ops_header_generator PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_compile_definitions(ascir_ops_header_generator PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 target_link_libraries(ascir_ops_header_generator PRIVATE ascir_generate
         intf_pub
+        unified_dlog
         -Wl,--no-as-needed
+        c_sec
+        static_mmpa
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
         c_sec
-        static_mmpa)
+        static_mmpa
+        ${AIR_COMMON_LINK_OPTION})
 include(generator.cmake)
 
 

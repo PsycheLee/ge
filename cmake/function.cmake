@@ -201,3 +201,19 @@ macro(find_package_if_target_not_exists pkg)
         find_package(${pkg} ${ARGN})
     endif ()
 endmacro()
+
+function(target_clone_compile_and_link_options original_library target_library)
+    get_target_property(linkOpts ${original_library} LINK_OPTIONS)
+    get_target_property(compileOptions ${original_library} COMPILE_OPTIONS)
+
+    if (linkOpts)
+        target_link_options(${target_library} PRIVATE
+                ${linkOpts}
+                )
+    endif()
+    if (compileOptions)
+        target_compile_options(${target_library} PRIVATE
+                ${compileOptions}
+                )
+    endif()
+endfunction()

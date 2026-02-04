@@ -47,10 +47,11 @@ target_link_libraries(gen_esb_impl PRIVATE
         c_sec
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
         )
 add_executable(gen_esb main.cc)
 target_compile_options(gen_esb PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-target_link_libraries(gen_esb PRIVATE c_sec metadef  intf_pub cmd_flag_info_static gen_esb_impl)
+target_link_libraries(gen_esb PRIVATE c_sec metadef  intf_pub cmd_flag_info_static gen_esb_impl ${AIR_COMMON_LINK_OPTION})
 install(TARGETS gen_esb OPTIONAL
         RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR})
 
