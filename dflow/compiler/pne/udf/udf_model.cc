@@ -86,4 +86,9 @@ std::string UdfModel::GetLogicDeviceId(bool is_redundant) const {
   }
   return logic_device_id;
 }
+
+UdfModelBuilder &UdfModelBuilder::GetInstance() {
+  static UdfModelBuilder instance;
+  return instance;
+}
 }  // namespace ge

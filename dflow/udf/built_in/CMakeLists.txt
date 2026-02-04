@@ -29,15 +29,8 @@ target_include_directories(built_in_flowfunc PRIVATE
 
 target_compile_options(built_in_flowfunc PRIVATE
     -ftrapv
-    -O2
     -fvisibility-inlines-hidden
-    -fvisibility=hidden
-    -Werror
-    -Wextra
-    -fstack-protector-all
-    -fPIC
-    -Wfloat-equal
-    -fno-common
+    ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_link_libraries(built_in_flowfunc PRIVATE
@@ -49,6 +42,8 @@ target_link_libraries(built_in_flowfunc PRIVATE
     PUBLIC c_sec
     flow_func
     ascend_hal_stub
+    dl
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 set(INSTALL_LIBRARY_DIR lib)

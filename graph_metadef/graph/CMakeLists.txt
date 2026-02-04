@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${GE_METADEF_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
 
 ######### for base #############
 set(GRAPH_BASE_SOURCE_LIST
@@ -175,18 +175,19 @@ target_link_libraries(graph_base
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         metadef
         -Wl,--as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         metadef_headers
 )
 
 target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager)
-target_compile_options(graph_base PRIVATE -O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION} -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
 if (NOT ENABLE_OPEN_SRC)
@@ -210,7 +211,7 @@ add_library(graph SHARED
     ${GRAPH_SOURCE_LIST}
     $<TARGET_OBJECTS:metadef_attr_group_protos_obj>
 )
-target_compile_options(graph PRIVATE -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION} -DNO_METADEF_ABI_COMPATIABLE)
 
 target_compile_options(graph PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
@@ -245,7 +246,7 @@ target_link_libraries(graph
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         platform
         metadef
@@ -253,6 +254,7 @@ target_link_libraries(graph
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         metadef_headers
 )
@@ -303,6 +305,7 @@ else()
             static_mmpa
             -Wl,--no-as-needed
             c_sec
+            unified_dlog
             slog
             json
             platform
@@ -310,6 +313,7 @@ else()
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
             -ldl
+            ${AIR_COMMON_LINK_OPTION}
             PUBLIC
             metadef_headers
             )
@@ -319,8 +323,8 @@ else()
     target_link_libraries(graph_share PRIVATE ascend_protobuf error_manager)
     target_link_libraries(graph_static PRIVATE ascend_protobuf_static)
 
-    target_compile_options(graph_share PRIVATE -O2)
-    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:-O2 -fPIC -Wextra -Wfloat-equal>)
+    target_compile_options(graph_share PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+    target_compile_options(graph_static PRIVATE $<$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>:${AIR_COMMON_DYNAMIC_COMPILE_OPTION}>)
 
     set_target_properties(graph_static PROPERTIES
             WINDOWS_EXPORT_ALL_SYMBOLS TRUE
