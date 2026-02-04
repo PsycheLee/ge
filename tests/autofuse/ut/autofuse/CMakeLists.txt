@@ -48,7 +48,7 @@ target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         -Wl,--no-as-needed
         easy_graph_b
         ge_graph_dsl_b
-        autofuse_eager_graph_builder_lib
+        eager_graph_builder_lib
         ascir_ops_headers
         aihac_symbolizer
         atrace
