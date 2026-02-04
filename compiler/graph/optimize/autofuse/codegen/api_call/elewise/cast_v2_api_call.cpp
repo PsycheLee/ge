@@ -66,7 +66,7 @@ Status CastV2ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   VectorizedAxisLoopMergeStatus merge_info;
   bool status = GenerateVectorizedAxisMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
   GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
-  SaveApiLoopAxisParams(merge_info, param);
+  SaveApiLoopAxisParams(merge_info, param, this->api_name_);
   stringstream ss;
   size_t outer_repeats_size = param.outer_repeats.size();
   if (outer_repeats_size == 0U) {
