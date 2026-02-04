@@ -54,15 +54,10 @@ target_compile_definitions(udf_dump PRIVATE
 
 target_compile_options(udf_dump PRIVATE
     -ftrapv
-    -O2
+    ${AIR_COMMON_COMPILE_OPTION}
     -fvisibility-inlines-hidden
-    -fvisibility=hidden
     -Wno-unused-parameter   # protobuf has many unused-parameter alarms
     -Wno-array-bounds       # protobuf has array-bounds alarms on higher g++
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fno-common
 )
 
 target_link_libraries(udf_dump PRIVATE
@@ -76,6 +71,8 @@ target_link_libraries(udf_dump PRIVATE
     ascend_protobuf_static
     flow_func
     $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>
+    dl
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 set(INSTALL_LIBRARY_DIR lib)

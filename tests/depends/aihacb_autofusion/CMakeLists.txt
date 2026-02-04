@@ -51,6 +51,8 @@ file(GLOB ASCIR_SOURCES
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/*.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/generator/ascir_builtin_ops.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/v35/ascir/reg_func/*.cpp"
+        "${AIR_CODE_DIR}/graph_metadef/graph/ascendc_ir/generator/ascir_register.cc"
+        "${AIR_CODE_DIR}/graph_metadef/graph/attr/attr_store.cc"
         "${AIR_CODE_DIR}/tests/graph_metadef/ut/ascendc_ir/stub/*.cc")
 
 add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})

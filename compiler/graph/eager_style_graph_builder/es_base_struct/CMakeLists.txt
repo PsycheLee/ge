@@ -26,6 +26,7 @@ add_library(eager_style_graph_builder_base SHARED ${EAGER_STYLE_GRAPH_BUILDER})
 target_compile_options(eager_style_graph_builder_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 target_link_libraries(eager_style_graph_builder_base
         PRIVATE
+        ${AIR_COMMON_LINK_OPTION}
         intf_pub
         slog_headers
         unified_dlog

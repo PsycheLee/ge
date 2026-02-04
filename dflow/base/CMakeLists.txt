@@ -43,12 +43,7 @@ target_compile_definitions(data_flow_base PRIVATE
 )
 
 target_compile_options(data_flow_base PRIVATE
-    -O2
-    -fno-common
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fvisibility=default
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_include_directories(data_flow_base SYSTEM PRIVATE
@@ -63,6 +58,7 @@ target_include_directories(data_flow_base SYSTEM PRIVATE
     ${AIR_CODE_DIR}/dflow
     ${AIR_CODE_DIR}/dflow/inc
     ${AIR_CODE_DIR}/dflow/inc/data_flow
+    ${AIR_CODE_DIR}/dflow/deployer
 )
 
 target_link_options(data_flow_base PRIVATE
@@ -83,6 +79,7 @@ target_link_libraries(data_flow_base PRIVATE
     -Wl,--as-needed
     -lrt
     -ldl
+    ${AIR_COMMON_LINK_OPTION}
     json
 )
 
