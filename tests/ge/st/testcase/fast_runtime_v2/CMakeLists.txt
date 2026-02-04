@@ -59,7 +59,14 @@ target_link_options(st_fast_runtime2_test PRIVATE
         -Wl,-Bsymbolic
         )
 
-target_link_libraries(st_fast_runtime2_test PRIVATE 
+# Workaround: CMake RPATH cycle prevents automatic inclusion of some library paths.
+# Explicitly add the RPATH for libeager_style_graph_builder_base.so to resolve runtime loading.
+if (TARGET eager_style_graph_builder_base)
+    target_link_options(st_fast_runtime2_test PRIVATE
+            "-Wl,-rpath,$<TARGET_FILE_DIR:eager_style_graph_builder_base>")
+endif()
+
+target_link_libraries(st_fast_runtime2_test PRIVATE
         intf_pub
         GTest::gtest
         GTest::gtest_main
@@ -79,6 +86,7 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         ge_compiler
         st_stubs
         eager_graph_builder_lib
+        es_test_ops
         -Wl,--whole-archive
         rt2_registry_static
         gert_op_impl_static
