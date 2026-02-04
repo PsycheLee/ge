@@ -25,7 +25,7 @@ class CustAICPUKernelStore : public KernelStore {
 
   void LoadCustAICPUKernelBinToOpDesc(const std::shared_ptr<OpDesc> &op_desc) const;
 
-  graphStatus BuildKernelSoToOpNameMap(const ComputeGraphPtr &graph);
+  graphStatus BuildKernelSoToOpNameMap(const ComputeGraphPtr &graph) const;
  private:
   // 保存KernelSo属性与算子名字之间的映射，用于从om中查找算子kernel
   std::unordered_map<std::string, std::string> kernel_so_to_op_name_map_;

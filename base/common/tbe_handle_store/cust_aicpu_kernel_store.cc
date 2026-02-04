@@ -21,14 +21,11 @@ void CustAICPUKernelStore::LoadCustAICPUKernelBinToOpDesc(const std::shared_ptr<
   std::string kernel_so_name;
   (void)ge::AttrUtils::GetStr(op_desc, "kernelSo", kernel_so_name);
   if (kernel_so_name.empty()) {
-    GELOGE(ge::FAILED, "JH: LoadCustAICPUKernelBinToOpDesc 1 op: %s", op_desc->GetNamePtr());
     return;
   }
   std::string bin_key = op_desc->GetName();
   auto iter = kernel_so_to_op_name_map_.find(kernel_so_name);
-  GELOGE(ge::FAILED, "JH: LoadCustAICPUKernelBinToOpDesc 2 op: %s", op_desc->GetNamePtr());
   if (iter != kernel_so_to_op_name_map_.end()) {
-    GELOGE(ge::FAILED, "JH: LoadCustAICPUKernelBinToOpDesc 3 op: %s", op_desc->GetNamePtr());
     GELOGI("Node: %s has same aicpu kernel with node: %s, kernel_so_name: %s",
         op_desc->GetNamePtr(), iter->second.c_str(), kernel_so_name.c_str());
     bin_key = iter->second;
@@ -42,7 +39,7 @@ void CustAICPUKernelStore::LoadCustAICPUKernelBinToOpDesc(const std::shared_ptr<
   }
 }
 
-graphStatus CustAICPUKernelStore::BuildKernelSoToOpNameMap(const ComputeGraphPtr &graph) {
+graphStatus CustAICPUKernelStore::BuildKernelSoToOpNameMap(const ComputeGraphPtr &graph) const {
   for (const auto &node : graph->GetAllNodes()) {
     std::string kernel_so_name;
     GE_ASSERT_NOTNULL(node);
