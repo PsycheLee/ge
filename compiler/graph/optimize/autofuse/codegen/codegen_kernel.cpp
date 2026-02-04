@@ -1526,16 +1526,24 @@ Status TPipe::LocalTBufAllocLoopTwice(std::string &result) const {
   for (auto &pair : this->bufs) {
     auto &buf = pair.second;
     if (!buf.tmp_buf_reuse) {
-      GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp), "Codegen TBuf alloc failed(tmp buf not reuse).");
+      if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+        GE_CHK_STATUS_RET(this->LocalTBufAssign(buf, tmp), "Codegen TBuf assign failed(no tmp buf).");
+      } else {
+        GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp), "Codegen TBuf alloc failed(no tmp buf).");        
+      }
       ss << tmp;
     }
   }
   for (auto &pair : this->bufs) {
     auto &buf = pair.second;
     if (buf.tmp_buf_reuse) {
-      GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp), "Codegen TBuf alloc failed(tmp buf is reuse).");
+      if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+        GE_CHK_STATUS_RET(this->LocalTBufAssign(buf, tmp), "Codegen TBuf assign failed(tmp buf).");
+      } else {
+        GE_CHK_STATUS_RET(this->LocalTBufAlloc(buf, tmp), "Codegen TBuf alloc failed(tmp buf).");        
+      }
       ss << tmp;
-      ss << this->AllocTmpBuf(buf);
+      ss << this->tpipe.tmp_buf.Str() << "_" << to_string(buf.id)  << " = " << buf.name << ".Get<uint8_t>();" << std::endl;
     }
   }
   ss << std::endl;
@@ -4595,30 +4603,27 @@ Status TPipe::LocalTensorDefine(std::string &result) const {
   return ge::SUCCESS;
 }
 
-Status TPipe::LocalTBufAssign(std::string &result) const {
+Status TPipe::LocalTBufAssign(const TBuf &buf, std::string &result) const {
   stringstream ss;
-  for (auto &pair : this->bufs) {
-    auto &buf = pair.second;
-    std::string reuse_dtype_name = "";
-    std::vector<const Tensor *> reuse_buf_tensors;
-    bool is_buf_reuse = true;
+  std::string reuse_dtype_name = "";
+  std::vector<const Tensor *> reuse_buf_tensors;
+  bool is_buf_reuse = true;
 
-    GE_CHK_STATUS_RET(ParseTBufReuse(buf, reuse_dtype_name, is_buf_reuse, reuse_buf_tensors),
-                      "Codegen parse tbuf reuse failed");
+  GE_CHK_STATUS_RET(ParseTBufReuse(buf, reuse_dtype_name, is_buf_reuse, reuse_buf_tensors),
+                    "Codegen parse tbuf reuse failed");
 
-    std::string init;
-    GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
-    ss << init << std::endl;
+  std::string init;
+  GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
+  ss << init << std::endl;
 
-    if (!is_buf_reuse) {
-      ss << buf.AllocBuf(false) << std::endl;
-    } else {
-      ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name, false) << std::endl;
-      reuse_buf_tensors[0]->no_need_realloc = true;
-      for (size_t i = 1; i < reuse_buf_tensors.size(); i++) {
-        reuse_buf_tensors[i]->no_need_realloc = true;
-        ss << reuse_buf_tensors[i]->name << " = " << reuse_buf_tensors[0]->name << ";" << std::endl;
-      }
+  if (!is_buf_reuse) {
+    ss << buf.AllocBuf(false) << std::endl;
+  } else {
+    ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name, false) << std::endl;
+    reuse_buf_tensors[0]->no_need_realloc = true;
+    for (size_t i = 1; i < reuse_buf_tensors.size(); i++) {
+      reuse_buf_tensors[i]->no_need_realloc = true;
+      ss << reuse_buf_tensors[i]->name << " = " << reuse_buf_tensors[0]->name << ";" << std::endl;
     }
   }
   ss << std::endl;
@@ -4813,11 +4818,9 @@ class AutoFusionVector {
     auto &buf = pair.second;
     result << "    " << buf.Define() << std::endl;
     result << "    " << buf.buf.AsArg() << ";" << std::endl;
+    result << "    " << this->tpipe.tmp_buf.AsArg() << "_" << to_string(buf.id)<< std::endl;
   }
-  result << "    TBuf<TPosition::VECCALC> tmp_tbuf;" << std::endl;
   result << "    TBuf<TPosition::VECCALC> buf_cube;" << std::endl;
-
-  result << "    " << this->tpipe.tmp_buf.AsArg() << "_0;" << std::endl;
 
   if (!this->pre_api_extract_dup.empty()) {
     result << this->tpipe.GenDuplicateBufDefine(this->pre_api_extract_dup) << std::endl;
@@ -4865,11 +4868,8 @@ class AutoFusionVector {
   result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
   result << "cLocal_ = " << ub_tensor->name << ";" << std::endl << std::endl;
 
-  GE_CHK_STATUS_RET(this->tpipe.LocalTBufAssign(tmp), "Local tbuf define failed");
+  GE_CHK_STATUS_RET(this->tpipe.LocalTBufAllocLoopTwice(tmp), "Local tbuf define failed");
   result << tmp;
-
-  result << "tpipe.InitBuffer(tmp_tbuf, 0);" << std::endl;
-  result << "tmp_buf_0 = " << "tmp_tbuf.Get<uint8_t>();" << std::endl << std::endl;
 
   if (!this->pre_api_extract_dup.empty()) {
     result << this->tpipe.GenDuplicateBufAssign(this->pre_api_extract_dup) << std::endl;
