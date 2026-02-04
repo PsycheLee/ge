@@ -46,10 +46,7 @@ add_dependencies(parser_common
 )
 
 target_compile_options(parser_common PRIVATE
-    -Werror
-    -fno-common
-    -Wextra
-    -Wfloat-equal
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_compile_definitions(parser_common PRIVATE
@@ -85,6 +82,7 @@ target_link_libraries(parser_common
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         parser_headers
 )

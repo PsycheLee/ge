@@ -136,6 +136,10 @@ target_include_directories(_caffe_parser PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
 )
 
+target_compile_options(_caffe_parser PRIVATE
+        ${AIR_COMMON_COMPILE_OPTION}
+        )
+
 target_link_options(_caffe_parser PRIVATE
     -Wl,-Bsymbolic
 )
@@ -146,6 +150,8 @@ target_link_libraries(_caffe_parser
         -Wl,--no-as-needed
         ascend_protobuf
         -Wl,--as-needed
+        -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         parser_headers
 )
