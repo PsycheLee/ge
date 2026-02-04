@@ -211,9 +211,7 @@ build_test() {
 
   env
 
-  MAKE_TEST_TARGET="test_main
-                    test_load_broadcast_store_codegen \
-                    test_load_broadcast_multi_axis_store_codegen"
+  MAKE_TEST_TARGET="test_main"
   if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
     MAKE_TEST_TARGET="${MAKE_TEST_TARGET} \
                       test_ascendc_api_v35"
@@ -231,35 +229,7 @@ build_test() {
   echo "$(date '+%F %T') run test_main success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
-  RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
-  if [ $? -ne 0 ]
-  then
-    echo "execute command: test_main  failed."
-    return 1
-  fi
-  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
-    RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/v35/ut/ascendc/test_ascendc_api_v35 && ${RUN_TEST_CASE}
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: test_ascendc_api_v35  failed."
-      return 1
-    fi
-  fi
-  cd -
-
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
-  cd ${BUILD_PATH}/tests/autofuse/ut/e2e/load_broadcast_store_expect_code/
-  RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/e2e/load_broadcast_store_expect_code/test_load_broadcast_store_codegen && ${RUN_TEST_CASE}
-  if [ $? -ne 0 ]
-  then
-    echo "execute command: test_load_broadcast_store_codegen  failed."
-    return 1
-  fi
-  cd -
-
-  cd ${BUILD_PATH}/tests/autofuse/ut/e2e/load_broadcast_multi_axis_store_expect_code/
-  RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/e2e/load_broadcast_multi_axis_store_expect_code/test_load_broadcast_multi_axis_store_codegen && ${RUN_TEST_CASE}
-  #make -j${THREAD_NUM} test
+  ctest -j${THREAD_NUM}
   if [ $? -ne 0 ]
   then
     echo "execute command: test_load_broadcast_multi_axis_store_codegen failed."
