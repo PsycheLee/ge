@@ -31,16 +31,10 @@ target_compile_definitions(udf_compiler PRIVATE
 )
 
 target_compile_options(udf_compiler PRIVATE
-    -O2
-    -fno-common
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fvisibility=default
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_include_directories(udf_compiler SYSTEM PRIVATE
-        .
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
@@ -79,6 +73,7 @@ target_link_libraries(udf_compiler PRIVATE
     json
     -lrt
     -ldl
+    ${AIR_COMMON_LINK_OPTION}
     crypto_static
 )
 
