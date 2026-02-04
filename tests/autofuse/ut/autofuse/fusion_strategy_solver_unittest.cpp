@@ -1099,6 +1099,136 @@ class UtestFusionStrategySolver : public testing::Test {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  static std::shared_ptr<ge::AscGraph> CreateStridedSlice(ge::AscGraph &graph, std::vector<Expression> begins, std::vector<Expression> ends,
+                                                          std::vector<Expression> strides = {Symbol(1),Symbol(1),Symbol(1),Symbol(1),Symbol(1)}) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("data1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = b.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+
+    ge::ascir_op::Load load(graph.GetName().c_str());
+    load.x = {x1.y};
+    Expression offset = B * C * D * E * begins[0] + C * D * E * begins[1] + D * E * begins[2] + E * begins[3] + begins[4];
+    load.ir_attr.SetOffset(offset);
+    load.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *load.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    std::vector<Expression> repeats;
+    for (size_t i = 0; i < begins.size(); ++i) {
+      repeats.push_back((ends[i] - begins[i]) / strides[i]);
+    }
+    *load.y.repeats = repeats;
+    *load.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = load.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = repeats;
+    *x_store.y.strides = loop::ContiguousStrides(repeats);
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = repeats;
+    *x_out.y.strides = loop::ContiguousStrides(repeats);
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  static std::shared_ptr<ge::AscGraph> CreateStridedSliceAndBroadcast(ge::AscGraph &graph, std::vector<Expression> begins, std::vector<Expression> ends,
+                                                          std::vector<Expression> strides = {Symbol(1),Symbol(1),Symbol(1),Symbol(1),Symbol(1)}) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("data1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = b.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+
+    ge::ascir_op::Load load(graph.GetName().c_str());
+    load.x = {x1.y};
+    Expression offset = B * C * D * E * begins[0] + C * D * E * begins[1] + D * E * begins[2] + E * begins[3] + begins[4];
+    load.ir_attr.SetOffset(offset);
+    load.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *load.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    std::vector<Expression> repeats;
+    for (size_t i = 0; i < begins.size(); ++i) {
+      repeats.push_back((ends[i] - begins[i]) / strides[i]);
+    }
+    *load.y.repeats = repeats;
+    *load.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Broadcast broadcast("add_broadcast_abs");
+    broadcast.x = x1.y;
+    broadcast.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *broadcast.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *broadcast.y.repeats = {A, B, C, D, E};
+    *broadcast.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = broadcast.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, C, D, E};
+    *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
   static Status SetAttrsGroup(const NodePtr &node) {
     auto op_desc = node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
@@ -1142,6 +1272,21 @@ class UtestFusionStrategySolver : public testing::Test {
       attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kPointwise);
     } else if (node->GetName() == "A1") {
       attr->SetAscGraph(CreatAddAscGraph(add_graph, 2, 2));
+    } else if (node->GetName().find("NewSliceFirstDim") != std::string::npos) {
+      attr->SetAscGraph(CreateStridedSlice(add_graph,
+                                  {{Symbol(2),Symbol(0),Symbol(0),Symbol(0),Symbol(0)}},
+                                   {Symbol(3),Symbol(10),Symbol(20),Symbol(32),Symbol(16)}),
+                        loop::FuseType::kSliceSplit);
+    } else if (node->GetName().find("NewSlice") != std::string::npos) {
+      attr->SetAscGraph(CreateStridedSlice(add_graph,
+                                  {{Symbol(0),Symbol(0),Symbol(0),Symbol(0),Symbol(0)}},
+                                   {Symbol(1),Symbol(10),Symbol(20),Symbol(32),Symbol(16)}),
+                        loop::FuseType::kSliceSplit);
+    } else if (node->GetName().find("NewSliceWithBroadcast") != std::string::npos) {
+      attr->SetAscGraph(CreateStridedSliceAndBroadcast(add_graph,
+                                  {{Symbol(0),Symbol(0),Symbol(0),Symbol(0),Symbol(0)}},
+                                   {Symbol(1),Symbol(10),Symbol(20),Symbol(32),Symbol(16)}),
+                        loop::FuseType::kSliceSplit);
     } else if (node->GetName().find("SliceNode") != std::string::npos) {
       attr->SetAscGraph(CreatSplitAscGraph(add_graph), loop::FuseType::kSliceSplit);
     } else if (node->GetName().find("Slice") != std::string::npos ) {
@@ -2509,7 +2654,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_split_first_dim_concat_ok) {
 }
 
 /*
- *    data1  data2   data3  
+ *    data1  data2   data3
  *      \\     |     //
  *       \   gather  /
  *        \    |    /
@@ -2564,7 +2709,7 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_concat) {
 }
 
 /*
- *    data1 data2 data3  
+ *    data1 data2 data3
  *      \     |     /
  *          gather
  *            |
@@ -2707,7 +2852,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_Broadcast_Failed1) {
 }
 
 /*
- *    data1 data2 data3  
+ *    data1 data2 data3
  *      \ \   |   /  /
  *       \  gather  /
  *        \   |    /
@@ -2772,10 +2917,10 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_gather) {
  *        \   |   /       |
  *          gather        |
  *          /    \        /
- *       reduce  abs1    / 
+ *       reduce  abs1    /
  *        \        \    /
- *         \        add   
- *          \       / 
+ *         \        add
+ *          \       /
  *          netoutput
  */
 TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
@@ -4447,4 +4592,147 @@ TEST_F(UtestFusionStrategySolver, Reduce_Can_Not_Fuse_With_Elementwise_Has_Scala
   EXPECT_EQ(pre_nodes_size - 1, post_nodes_size);
 }
 
+TEST_F(UtestFusionStrategySolver, Slice_Can_Not_Fuse_With_Broadcast) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,20,32,16}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto slice = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,20,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("NewSlice");
+  auto broadcast = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Broadcast");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(slice));
+    CHAIN(NODE(slice)->EDGE(0, 1)->NODE(broadcast));
+    CHAIN(NODE(broadcast)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+}
+
+TEST_F(UtestFusionStrategySolver, Slice_Can_Fuse_With_Elem) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,20,32,16}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto slice = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,20,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("NewSlice");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(slice));
+    CHAIN(NODE(slice)->EDGE(0, 1)->NODE(d));
+    CHAIN(NODE(d)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+}
+
+TEST_F(UtestFusionStrategySolver, Slice_Can_Fuse_With_Slice) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,25,32,16}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto slice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,25,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("NewSlice");
+  auto slice2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,20,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                  .OutNames({"y"}).Build("NewSliceFirstDim");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(slice1));
+    CHAIN(NODE(slice1)->EDGE(0, 1)->NODE(slice2));
+    CHAIN(NODE(slice2)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+}
+
+TEST_F(UtestFusionStrategySolver, Elem_Cannot_Fuse_With_Slice) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,25,32,16}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto slice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,25,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("NewSlice");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,10,20,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(d));
+    CHAIN(NODE(d)->EDGE(0, 1)->NODE(slice1));
+    CHAIN(NODE(slice1)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+}
+TEST_F(UtestFusionStrategySolver, Elem_Cannot_Fuse_With_SliceFirstDim) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,25,32,16}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto slice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,20,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("NewSliceFirstDim");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {5,10,25,32,16}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(d));
+    CHAIN(NODE(d)->EDGE(0, 1)->NODE(slice1));
+    CHAIN(NODE(slice1)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  const auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+}
 } // namespace ge
