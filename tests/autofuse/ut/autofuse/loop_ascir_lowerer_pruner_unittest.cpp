@@ -36,9 +36,9 @@
 #include "platform_context.h"
 
 #include "expression/testcase/source_stub.h"
-#include "all_ops_cpp.h"
-#include "compliant_op_desc_builder.h"
-#include "esb_graph.h"
+#include "es_test_ops/es_test_ops.h"
+#include "compliant_node_builder.h"
+#include "es_graph_builder.h"
 #include "op_creator_register.h"
 
 using namespace std;
