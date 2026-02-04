@@ -126,7 +126,7 @@ target_link_libraries(register
     PRIVATE
         intf_pub
         msprof_headers
-        cce_headers
+        aicpu_headers
         runtime_headers
         -Wl,--whole-archive
         op_tiling_o2

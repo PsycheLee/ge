@@ -25,6 +25,7 @@ cmake_print_variables(CMAKE_BUILD_COMPONENT)
 cmake_print_variables(ENABLE_BUILD_DEVICE)
 cmake_print_variables(USE_CXX11_ABI)
 cmake_print_variables(CMAKE_TOOLCHAIN_FILE)
+cmake_print_variables(LLVM_PATH)
 cmake_print_variables(CMAKE_MODULE_PATH)
 
 if(ENABLE_BUILD_DEVICE)
