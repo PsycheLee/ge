@@ -130,21 +130,22 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t
   (void)placeHolderNum;
   serialize_dump_info_ = "fake_serialize_dump_info_";
   if (args_size >= sizeof(aicpu::AicpuParamHead) + sizeof(uint64_t) * 2) {
-    try {
-      kernel_name_ = "fake_kernel_name";
-      size_t args_pos = 0UL;
-      args_pos += sizeof(aicpu::AicpuParamHead);
-      auto cpu_args1 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(hostArgs) + args_pos);
-      args_pos += sizeof(uint64_t);
-      auto mem = reinterpret_cast<void *>(cpu_args1);
-      auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(hostArgs) + args_pos);
-      auto mem_size = *reinterpret_cast<uint64_t *>(cpu_args2);
-      char serialize_dump_info[mem_size + 1];
-      serialize_dump_info[mem_size] = '\0';
-      (void)memcpy_s(serialize_dump_info, mem_size + 1, mem, mem_size);
-      std::string tmp(serialize_dump_info, mem_size);
-      serialize_dump_info_ = tmp;
-    } catch (...) {}
+    kernel_name_ = "fake_kernel_name";
+    size_t args_pos = 0UL;
+    args_pos += sizeof(aicpu::AicpuParamHead);
+    auto cpu_args1 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(hostArgs) + args_pos);
+    args_pos += sizeof(uint64_t);
+    auto mem = reinterpret_cast<void *>(cpu_args1);
+    auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(hostArgs) + args_pos);
+    if (cpu_args2 == 0 || cpu_args2 < 0x10000 || cpu_args2 > 0x7fffffffffff) {
+      return;
+    }
+    auto mem_size = *reinterpret_cast<uint64_t *>(cpu_args2);
+    char serialize_dump_info[mem_size + 1];
+    serialize_dump_info[mem_size] = '\0';
+    (void)memcpy_s(serialize_dump_info, mem_size + 1, mem, mem_size);
+    std::string tmp(serialize_dump_info, mem_size);
+    serialize_dump_info_ = tmp;
   }
 }
 
