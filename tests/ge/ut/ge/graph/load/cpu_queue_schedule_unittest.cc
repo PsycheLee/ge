@@ -16,6 +16,7 @@
 #include "runtime_stub.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
+#include "v1/graph/load/model_manager/kernel/model_kernel_handles_manager.h"
 
 using namespace std;
 extern std::string g_runtime_stub_mock;
