@@ -84,6 +84,12 @@ bool IsNotLoopAxis(ascir::ImplGraph &impl_graph, int64_t axis,
   }
   return true;
 }
+
+void AppendIdIfValid(std::stringstream &ss, const std::string &prefix, int64_t id) {
+  if (id != -1) {
+    ss << prefix << id;
+  }
+}
 }  // namespace
 
 namespace optimize::autoschedule {
@@ -177,7 +183,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
   }
 }
 
-// 尽量不生成切size=1轴的tilingcase
+// 尽量不生成切size=1轴的tiling case
 Status AutoSchedule::PruneTilingCase(std::vector<TilingCase> &tiling_cases) const {
   auto all_axis = graph_.GetAllAxis();
   for (auto it = tiling_cases.begin(); it != tiling_cases.end();) {
@@ -202,11 +208,13 @@ Status AutoSchedule::PruneTilingCase(std::vector<TilingCase> &tiling_cases) cons
 
 static std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &tiling_case) {
   std::stringstream ss;
-  ss << graph_name << "_general";
-  auto id_str = ascir::utils::IdentifierToStr;
-  ss << "_" << id_str(tiling_case.block_tiling_id);
-  ss << "_" << id_str(tiling_case.ub_tiling_id_x) << "_" << id_str(tiling_case.ub_tiling_id_y) << "_"
-     << id_str(tiling_case.ub_tiling_id_r);
+  ss << graph_name;
+
+  AppendIdIfValid(ss, "_B", tiling_case.block_tiling_id);
+  AppendIdIfValid(ss, "_X", tiling_case.ub_tiling_id_x);
+  AppendIdIfValid(ss, "_Y", tiling_case.ub_tiling_id_y);
+  AppendIdIfValid(ss, "_R", tiling_case.ub_tiling_id_r);
+
   return ss.str();
 }
 

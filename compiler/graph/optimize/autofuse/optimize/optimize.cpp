@@ -38,6 +38,61 @@ using namespace ge::ops;
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
 constexpr int64_t kInvalidNodeId = -1;
+constexpr size_t kMaxGraphNameLength = 50;  // 截断后的最大graph name长度
+
+// 截断 graph name，保留前 kMaxGraphNameLength 个字符
+std::string TruncateGraphName(const std::string &name) {
+  if (name.length() <= kMaxGraphNameLength) {
+    return name;
+  }
+  return name.substr(0, kMaxGraphNameLength);
+}
+
+// graph_name添加索引格式为: base_name_R{result_idx}G{group_idx}C{impl_idx}
+std::string GenerateIndexedGraphName(const std::string &base_name,
+                                     size_t result_idx,  // ScheduledResult index
+                                     size_t group_idx,   // ScheduleGroup index
+                                     size_t impl_idx) {  // ImplGraph index
+  return base_name + "_S" + std::to_string(result_idx) + "G" + std::to_string(group_idx) + "C" +
+         std::to_string(impl_idx);
+}
+
+void RenameGraphsWithIndex(const std::string &base_graph_name, std::vector<ascir::ScheduledResult> &scheduled_results) {
+  for (size_t result_idx = 0UL; result_idx < scheduled_results.size(); ++result_idx) {
+    auto &scheduled_result = scheduled_results[result_idx];
+    for (size_t group_idx = 0UL; group_idx < scheduled_result.schedule_groups.size(); ++group_idx) {
+      auto &schedule_group = scheduled_result.schedule_groups[group_idx];
+
+      std::vector<std::pair<std::string, std::string> > old_new_score_func_keys;
+      for (size_t impl_idx = 0UL; impl_idx < schedule_group.impl_graphs.size(); ++impl_idx) {
+        auto &impl_graph = schedule_group.impl_graphs[impl_idx];
+        std::string old_name = impl_graph.GetName();
+        std::string new_name = GenerateIndexedGraphName(base_graph_name, result_idx, group_idx, impl_idx);
+
+        // 修改 impl_graph 的 name
+        auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
+        compute_graph->SetName(new_name);
+        GELOGD("Rename graph: [%s] -> [%s]", old_name.c_str(), new_name.c_str());
+        // 如果有 scorefunc，记录需要修改的 key
+        auto score_func_iter = schedule_group.graph_name_to_score_funcs.find(old_name);
+        if (score_func_iter != schedule_group.graph_name_to_score_funcs.end()) {
+          old_new_score_func_keys.emplace_back(old_name, new_name);
+        }
+      }
+
+      // 修改 scorefunc 的 key
+      for (const auto &[old_key, new_key]: old_new_score_func_keys) {
+        auto iter = schedule_group.graph_name_to_score_funcs.find(old_key);
+        if (iter != schedule_group.graph_name_to_score_funcs.end()) {
+          auto score_func = iter->second;
+          schedule_group.graph_name_to_score_funcs.erase(iter);
+          schedule_group.graph_name_to_score_funcs[new_key] = score_func;
+          GELOGD("Update score func key: [%s] -> [%s]", old_key.c_str(), new_key.c_str());
+        }
+      }
+    }
+  }
+}
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id_idx, const int64_t post_id_idx) {
   for (const auto &node : graph.GetAllNodes()) {
@@ -657,7 +712,10 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
-  ascir::ImplGraph optimize_graph(hint_graph.GetName().c_str());
+
+  // 截断 graph name
+  std::string base_graph_name = TruncateGraphName(hint_graph.GetName());
+  ascir::ImplGraph optimize_graph(base_graph_name.c_str());
   GE_ASSERT_TRUE(optimize_graph.CopyFrom(hint_graph));
 
   // dtype 兜底处理：针对算子实际支持的 dtype 与注册不一致的情况，插入必要的 Cast
@@ -685,6 +743,10 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
                       i);
     GELOGI("AutoScheduler task[%zu] end", i);
   }
+
+  // 统一修改所有 ScheduledResult 中的 graph name，添加索引后缀
+  RenameGraphsWithIndex(base_graph_name, scheduled_results);
+
   return ge::SUCCESS;
 }
 
