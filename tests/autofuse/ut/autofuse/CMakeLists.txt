@@ -39,7 +39,7 @@ target_include_directories(autofusion_ut PUBLIC
         ${CODE_ROOT_DIR}/../../../../
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_graph/include
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/ge_graph_dsl/include
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/eager_style_graph_builder
+        ${CODE_ROOT_DIR}/../../../../tests/framework/eager_style_graph_builder
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/ut/autofuse
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
         )
@@ -48,7 +48,7 @@ target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         -Wl,--no-as-needed
         easy_graph_b
         ge_graph_dsl_b
-        autofuse_eager_graph_builder_lib
+        eager_graph_builder_lib
         ascir_ops_headers
         aihac_symbolizer
         atrace
