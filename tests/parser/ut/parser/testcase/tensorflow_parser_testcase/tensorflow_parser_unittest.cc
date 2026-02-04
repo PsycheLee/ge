@@ -6268,6 +6268,11 @@ TEST_F(UtestTensorflowCustomOpParser, FullCoverage_AllBranches) {
   attr_int->set_type("int");
   attr_int->mutable_default_value()->set_i(5);
 
+  auto* fixed_in_default_attr = op_def.add_attr();
+  fixed_in_default_attr->set_name("fixed_in_default");
+  fixed_in_default_attr->set_type("bool");
+  fixed_in_default_attr->mutable_default_value()->set_b(true);
+
   auto* attr_type = op_def.add_attr();
   attr_type->set_name("T");
   attr_type->set_type("type");
@@ -6314,6 +6319,7 @@ TEST_F(UtestTensorflowCustomOpParser, FullCoverage_AllBranches) {
   EXPECT_NE(reg_op.find("    .ATTR(num, Int, 5)\n"), std::string::npos);
   EXPECT_NE(reg_op.find("    .ATTR(dims, IntList, {1, 2})\n"), std::string::npos);
   EXPECT_NE(reg_op.find("    .ATTR(extra, String, \"extra_val\")\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(fixed_in_default, Bool, true)\n"), std::string::npos);
 }
 
 TEST_F(UtestTensorflowParser, FullKeyValuesCheck) {

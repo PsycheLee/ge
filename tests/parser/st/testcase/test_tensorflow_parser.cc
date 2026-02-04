@@ -5813,6 +5813,11 @@ TEST_F(STestTensorflowCustomOpParser, FullCoverage_AllBranches) {
   fixed_input->set_name("fixed_in");
   fixed_input->set_type(domi::tensorflow::DT_BOOL);
 
+  auto* fixed_in_default_attr = op_def.add_attr();
+  fixed_in_default_attr->set_name("fixed_in_default");
+  fixed_in_default_attr->set_type("bool");
+  fixed_in_default_attr->mutable_default_value()->set_b(true);
+
   auto* list_input = op_def.add_input_arg();
   list_input->set_name("list_in");
   list_input->set_type_list_attr("TList");
@@ -5870,5 +5875,6 @@ TEST_F(STestTensorflowCustomOpParser, FullCoverage_AllBranches) {
   EXPECT_NE(reg_op.find("    .ATTR(num, Int, 5)\n"), std::string::npos);
   EXPECT_NE(reg_op.find("    .ATTR(dims, IntList, {1, 2})\n"), std::string::npos);
   EXPECT_NE(reg_op.find("    .ATTR(extra, String, \"extra_val\")\n"), std::string::npos);
+  EXPECT_NE(reg_op.find("    .ATTR(fixed_in_default, Bool, true)\n"), std::string::npos);
 }
 } // namespace ge
