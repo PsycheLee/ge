@@ -519,10 +519,6 @@ TEST_F(ExecutorDumperUT, DoDataDump_Ok_WithHostAddr) {
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
   // check dump_op
-  uint64_t stub_func_addr = 0x1700;
-  void* funcHandle = reinterpret_cast<void *>(static_cast<uintptr_t>(stub_func_addr));
-  auto cpu_args = stub.GetRtsRuntimeStub().PopLaunchArgsBy(funcHandle);
-  (void) cpu_args;
   auto cpu_args2 = stub.GetRtsRuntimeStub().PopCpuLaunchArgsByKernelName("cpu_new_args_launch_with_place_holder");
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info;
   op_mapping_info.ParseFromString(cpu_args2->GetSerializeDumpInfo());
