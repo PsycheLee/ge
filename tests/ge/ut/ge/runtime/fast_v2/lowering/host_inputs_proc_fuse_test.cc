@@ -36,7 +36,7 @@ class HostInputsProcFuseUT : public testing::Test {};
  * before HostInputsProcFuse pass:
  *                netoutput
  *                    |
- *           LaunchKernelWithHandle
+ *           LaunchKernelV2
  *           /                 \
  * MakeSureTensorAtDevice  MakeSureTensorAtDevice
  *        |                             |
@@ -49,7 +49,7 @@ class HostInputsProcFuseUT : public testing::Test {};
  *  after HostInputsProcFuse pass:
  *                netoutput
  *                    |
- *           LaunchKernelWithHandle
+ *           LaunchKernelV2
  *                    |
  *            OptimizeHostInputs
  *             /               \
@@ -81,7 +81,6 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
   ge::DumpGraph(exe_graph.get(), "single_node_main_graph");
   ge::DumpGraph(exe_graph.get(), "ModelOutZeroCopy_SingleAicoreNode_main");
   ASSERT_NE(main_graph, nullptr);
-#if 0
   EXPECT_EQ(ExeGraphSummaryChecker(main_graph)
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 1},
                                         {"AllocModelOutTensor", 1},
@@ -91,9 +90,9 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"Data", 6},
                                         {"FreeBatchHbm", 1},
                                         {"FreeMemory", 3},
-                                        {"CompatibleInferShape", 1},
+                                        {"InferShape", 1},
                                         {"InnerData", 32},
-                                        {"LaunchKernelWithHandle", 1},
+                                        {"LaunchKernelV2", 1},
                                         {"CopyFlowLaunch", 1},
                                         {"SplitRtStreams", 1},
                                         {"OutputData", 1},
@@ -105,7 +104,6 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"TilingAppendWorkspace", 1},
                                         {"TilingAppendDfxInfo", 1}}),
             "success");
-#endif
 
   auto netoutput = ge::ExecuteGraphUtils::FindNodeFromAllNodes(main_graph, "NetOutput");
   ASSERT_NE(netoutput, nullptr);
@@ -143,9 +141,9 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
  *             netoutput
  *               /
  *              /
- *  LaunchKernelWithHandle2
+ *  LaunchKernelV22
  *           \            ...  ...
- *            \          LaunchKernelWithHandle1
+ *            \          LaunchKernelV21
  *             \          /                \
  *          MakeSureTensorAtDevice  MakeSureTensorAtDevice
  *                      |                          |
@@ -159,9 +157,9 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
  *             netoutput
  *               /
  *              /
- *  LaunchKernelWithHandle2
+ *  LaunchKernelV22
  *           \            ...  ...
- *     CopyFlowLaunch     LaunchKernelWithHandle1
+ *     CopyFlowLaunch     LaunchKernelV21
  *             \          /                \
  *              \   CopyFlowLaunch        OptimizeHostInputs
  *               \       |                          |
@@ -193,7 +191,6 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
   ge::DumpGraph(main_graph, "HostInputsProcFuse_TwoAddNodeExeGraph2");
   ge::DumpGraph(main_graph, "HostInputsProcFuse_TwoAddNodeExeGraph2");
   ASSERT_NE(main_graph, nullptr);
-#if 0
   EXPECT_EQ(ExeGraphSummaryChecker(main_graph)
                 .StrictDirectNodeTypes({{"AllocBatchHbm", 2},
                                         {"AllocMemHbm", 1},
@@ -204,9 +201,9 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"Data", 6},
                                         {"FreeBatchHbm", 2},
                                         {"FreeMemory", 5},
-                                        {"CompatibleInferShape", 2},
-                                        {"InnerData", 51},
-                                        {"LaunchKernelWithHandle", 2},
+                                        {"InferShape", 2},
+                                        {"InnerData", 52},
+                                        {"LaunchKernelV2", 2},
                                         {"SplitRtStreams", 1},
                                         {"CopyFlowLaunch", 2},
                                         {"OutputData", 1},
@@ -218,7 +215,6 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"TilingAppendWorkspace", 2},
                                         {"TilingAppendDfxInfo", 2}}),
             "success");
-#endif
 
   auto netoutput = ge::ExecuteGraphUtils::FindNodeFromAllNodes(main_graph, "NetOutput");
   ASSERT_NE(netoutput, nullptr);
@@ -255,7 +251,7 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
  *before HostInputsProcFuse pass:
  *                 netoutput
  *                    |
- *           LaunchKernelWithFlag
+ *           LaunchKernelV2
  *           /                  \
  * MakeSureTensorAtDevice  MakeSureTensorAtDevice
  *        |                             |
@@ -269,7 +265,7 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
  * after HostInputsProcFuse pass:
  *                  netoutput
  *                      |
- *            LaunchKernelWithFlag
+ *            LaunchKernelV2
  *                      |
  *              OptimizeHostInputs
  *              /                \
@@ -309,9 +305,9 @@ TEST_F(HostInputsProcFuseUT, TestAicoreStaticGraph) {
                                         {"FreeBatchHbm", 1},
                                         {"FreeMemory", 4},
                                         {"FreeTensorMemory", 1},
-                                        {"InnerData", 28},
+                                        {"InnerData", 32},
                                         {"SplitRtStreams", 1},
-                                        {"LaunchKernelWithFlag", 1},
+                                        {"LaunchKernelV2", 1},
                                         {"CopyFlowLaunch", 1},
                                         {"OutputData", 1},
                                         {"NetOutput", 1},
