@@ -83,14 +83,14 @@ ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::
   return ge::SUCCESS;
 }
 }  // namespace
-ge::Status Om2ModelContainer::ParseModel(const std::string &model_path) {
+ge::Status Om2ModelContainer::ParseModel(ge::ModelData &model_data) {
   if (!model_info_list_.empty()) {
     model_info_list_.clear();
   }
   std::string ws_dir;
   GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir, ""));
   ws_dir_ = ws_dir;
-  ge::RAIIZipArchive archive(model_path);
+  ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
   GE_ASSERT_TRUE(archive.IsGood());
   const auto file_names = archive.ListFiles();
 

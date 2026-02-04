@@ -11,6 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
 #include "common/ge_visibility.h"
 #include "common/ge_common/ge_types.h"
+#include "common/helper/om2/zip_archive.h"
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
 #include "runtime/rts/rts_stream.h"
@@ -37,22 +38,22 @@ struct RunModelInfo {
 
 struct KernelBinInfo {
   std::string file;
-  std::unique_ptr<uint8_t[]> data;
+  ge::UniqueZipData data;
   size_t data_size;
 };
 
 class VISIBILITY_EXPORT Om2ModelContainer {
  public:
   ~Om2ModelContainer();
-  ge::Status ParseModel(const std::string &model_path);
+  ge::Status ParseModel(ge::ModelData &model_data);
   ge::Status LoadSharedObject();
   ge::Status ResolveSymbols();
   ge::graphStatus CreateModel();
   ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
-  ge::graphStatus RunAsync(void *const stream, std::vector<ge::DataBuffer *> &inputs,
+  ge::graphStatus RunAsync(void *stream, std::vector<ge::DataBuffer *> &inputs,
                            std::vector<ge::DataBuffer *> &outputs);
   ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
-                                   const bool new_model_desc = false) const;
+                                   bool new_model_desc = false) const;
   ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const;
   ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type) const;
   ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const;
@@ -60,7 +61,7 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   std::string ws_dir_;
   std::string kernel_bin_dir_;
   std::vector<RunModelInfo> model_info_list_;
-  std::unique_ptr<uint8_t[]> weight_buf_;
+  ge::UniqueZipData weight_buf_;
   std::vector<KernelBinInfo> kernel_bin_info_;
 };
 } // namespace gert
