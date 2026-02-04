@@ -32,8 +32,6 @@ class SuperKernelV2TaskInfo : public TaskInfo {
 
   ~SuperKernelV2TaskInfo() override {
     davinci_model_ = nullptr;
-    stub_func_ = nullptr;
-    sm_desc_ = nullptr;
     args_ = nullptr;
   }
 
@@ -64,9 +62,6 @@ class SuperKernelV2TaskInfo : public TaskInfo {
 
   Status GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) override;
 
-  void ResetArgsEx() {
-    args_ex_ = rtArgsEx_t{};
-  }
   void PostProcess(const domi::TaskDef &task_def) override;
   bool CallSaveDumpInfo() const override  { return call_save_dump_; }
  private:
@@ -124,10 +119,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   void InsertL0DumpList(size_t node_idx, size_t io_idx, bool is_input);
   void InsertCustToRelevantOffset(size_t node_idx, size_t io_idx, bool is_input);
   rtFuncHandle GetFuncHandle();
-  rtArgsEx_t args_ex_{};
-  const void *stub_func_{nullptr};
   void *args_{nullptr};
-  void *sm_desc_{nullptr};
   uint32_t block_dim_{0U};
   uint32_t args_size_{0U};
   uint32_t task_id_{0U};
@@ -137,7 +129,6 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   std::vector<uint64_t> io_addr_mem_types_;
   DavinciModel *davinci_model_{nullptr};
   size_t io_addr_offset_{0U};
-  rtTaskCfgInfo_t cfg_ = {};
   ModelTaskType task_type_ = ModelTaskType::MODEL_TASK_KERNEL;
   std::shared_ptr<Operator> operator_;
   ArgsIoAddrsUpdater args_io_addrs_updater_;
@@ -145,6 +136,8 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   ArgsFormatInfo args_format_holder_;
   ccKernelType kernel_type_{ccKernelType::CCE_AI_CORE};
   uint32_t local_memory_size_ = 0U;  // for simt op
+  uint8_t schedule_mode_{0U};
+  uint32_t block_dim_offset_{0UL};
 
   // super kernel 特有的数据结构
   std::vector<int32_t> sub_node_op_index_list_;  // 和args format里subtask的顺序保持一致

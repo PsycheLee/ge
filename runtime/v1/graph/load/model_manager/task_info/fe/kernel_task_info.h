@@ -45,7 +45,6 @@ class KernelTaskInfo : public TaskInfo {
 
   ~KernelTaskInfo() override {
     davinci_model_ = nullptr;
-    stub_func_ = nullptr;
     args_ = nullptr;
   }
 
@@ -142,7 +141,6 @@ class KernelTaskInfo : public TaskInfo {
 
   std::vector<FusionOpInfo> fusion_op_info_;
   void UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs);
-  Status DistributeAicoreTask();
   Status InitTVMTask(const domi::KernelDef &kernel_def);
   Status InitTVMTask(const domi::KernelDefWithHandle &kernel_def);
   Status InitTVMTask();
@@ -187,7 +185,6 @@ class KernelTaskInfo : public TaskInfo {
 
   Status AssembleArgs(const std::vector<uint64_t> &io_addrs);
   Status AssembleKernelNamesAndLaunch();
-  Status LaunchAicpuKernelWithArgs();
   void InitFusionDumpInfo(const OpDescPtr &op_desc, const domi::TaskDef &task_def);
   void InitDumpArgs(const size_t offset);
 
@@ -242,8 +239,6 @@ class KernelTaskInfo : public TaskInfo {
   void SetExceptionCallback(rtBinHandle bin_handle);
   Status DistributeTask();
   rtArgsEx_t args_ex_{};
-  rtAicpuArgsEx_t aicpu_args_ex_{};
-  const void *stub_func_{nullptr};
   void *args_{nullptr};
   uint32_t block_dim_{0U};
   uint32_t args_size_{0U};
@@ -267,7 +262,6 @@ class KernelTaskInfo : public TaskInfo {
   bool call_save_dump_ = false;
   int32_t deploy_type_flag_{0};
   uint32_t qos_level_flag_{0U};
-  rtTaskCfgInfo_t cfg_ = {};
 
   // aicpu ext_info device mem
   void *aicpu_ext_info_addr_ = nullptr;
@@ -285,7 +279,6 @@ class KernelTaskInfo : public TaskInfo {
   size_t tiling_data_size_ = 0UL;
   bool has_tiling_{false};
   std::string node_info_;
-  void *handle_ = nullptr;
   ModelTaskType task_type_ = ModelTaskType::MODEL_TASK_KERNEL;
   uint32_t op_index_ = 0U;
   bool clear_atomic_ = false;
@@ -293,6 +286,9 @@ class KernelTaskInfo : public TaskInfo {
   uint32_t local_memory_size_ = 0U;  // for simt op
   bool is_block_task_prefetch_{false};
   bool is_data_dump_{false};
+  uint8_t schedule_mode_{0U};
+  uint32_t block_dim_offset_{0UL};
+
   struct AICPUCustomInfo {
    private:
     friend class KernelTaskInfo;

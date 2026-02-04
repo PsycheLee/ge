@@ -468,7 +468,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
 
   // Old model will not take this value, its default value is 0,need to convert to the real default value 1.
   block_dim_ = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();
-  cfg_.blockDimOffset = kernel_def.block_dim_offset();
+  block_dim_offset_ = kernel_def.block_dim_offset();
   is_block_task_prefetch_ = kernel_def.is_block_task_prefetch();
   is_separately_clean_task_ = IsSeparatelyCleanTask(op_desc_, kernel_def.kernel_name());
 
@@ -513,7 +513,7 @@ Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const
 
   // Old model will not take this value, its default value is 0,need to convert to the real default value 1.
   block_dim_ = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();
-  cfg_.blockDimOffset = kernel_def.block_dim_offset();
+  block_dim_offset_ = kernel_def.block_dim_offset();
   is_block_task_prefetch_ = kernel_def.is_block_task_prefetch();
   GE_CHK_STATUS_RET_NOLOG(InitKernelByContext(task_def, context, args));
 
@@ -592,9 +592,9 @@ Status KernelTaskInfo::DistributeTask() {
     launch_kernel_param.block_dim = 1U;
   }
   launch_kernel_param.stream = stream_;
-  launch_kernel_param.launch_config.schedule_mode = cfg_.schemMode;
+  launch_kernel_param.launch_config.schedule_mode = schedule_mode_;
   launch_kernel_param.launch_config.local_memory_size = local_memory_size_;
-  launch_kernel_param.launch_config.block_dim_offset = cfg_.blockDimOffset;
+  launch_kernel_param.launch_config.block_dim_offset = block_dim_offset_;
   launch_kernel_param.launch_config.is_block_task_prefetch = is_block_task_prefetch_;
   launch_kernel_param.launch_config.is_data_dump = is_data_dump_;
   if ((task_type_ == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL) || (task_type_ == ModelTaskType::MODEL_TASK_VECTOR_KERNEL)) {
@@ -658,81 +658,15 @@ Status KernelTaskInfo::Distribute() {
       return FAILED;
     }
   }
-  GELOGI("KernelTaskInfo Distribute Success, op: %s, taskid: %d, stubfunc: %p, blockdim: %d, "
+  GELOGI("KernelTaskInfo Distribute Success, op: %s, taskid: %d, blockdim: %d, "
          "streamid: %u, stream: %p, dump_flag: %u",
-         op_desc_->GetName().c_str(), task_id_, stub_func_, block_dim_, stream_id_, stream_, dump_flag_);
+         op_desc_->GetName().c_str(), task_id_, block_dim_, stream_id_, stream_, dump_flag_);
   if (!domi::GetContext().is_online_model) {
     op_desc_.reset(); // Release OpDesc after Distribute.
     operator_.reset();
     super_kernel_op_desc_.reset();
     sk_sub_operator_.reset();
   }
-  return SUCCESS;
-}
-
-Status KernelTaskInfo::DistributeAicoreTask() {
-  GE_CHECK_NOTNULL(op_desc_);
-  GE_ASSERT_SUCCESS(ReportL0ExceptionDumpInfo(op_desc_, l0_dump_list_), "[%s] report l0 exception dump addr failed",
-                    op_desc_->GetNamePtr());
-  // call rtKernelLaunch for current task
-  const string op_name = op_desc_->GetName();
-  GELOGD("Start to launch kernel of %s.", op_name.c_str());
-  SetTaskTag(op_name.c_str());
-  args_ex_.args = args_;
-  args_ex_.argsSize =
-      customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
-  args_ex_.isNoNeedH2DCopy = 1U;
-  cfg_.dumpflag = dump_flag_;
-  cfg_.localMemorySize = local_memory_size_;
-  bool op_exec_never_timeout = false;
-  if (AttrUtils::GetBool(op_desc_, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
-    cfg_.neverTimeout = 1;
-    GELOGI("op %s type %s set never timeout", op_name.c_str(), op_desc_->GetTypePtr());
-  }
-  switch (task_type_) {
-    case ModelTaskType::MODEL_TASK_KERNEL:
-      GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex_, nullptr,
-                                             stream_, dump_flag_, &cfg_));
-      break;
-    case ModelTaskType::MODEL_TASK_ALL_KERNEL:
-      GE_CHK_RT_RET(rtKernelLaunchWithHandleV2(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
-      break;
-    case ModelTaskType::MODEL_TASK_VECTOR_KERNEL:
-      GE_CHK_RT_RET(rtVectorCoreKernelLaunch(stub_func_, block_dim_, &args_ex_, nullptr,
-                                             stream_, dump_flag_, &cfg_));
-      break;
-    case ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL:
-      GE_CHK_RT_RET(
-          rtVectorCoreKernelLaunchWithHandle(handle_, tiling_key_, block_dim_, &args_ex_, nullptr, stream_, &cfg_));
-      break;
-    default:
-      // misra
-      break;
-  }
-
-  GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
-  GE_CHK_RT_RET(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)));
-  std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
-  std::shared_ptr<TilingContextAddr> tiling_context_addr =
-      op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
-  if (tiling_context_addr != nullptr) {
-    auto sink_info = MakeShared<TilingSinkTaskInfo>();
-    GE_ASSERT_NOTNULL(sink_info);
-    sink_info->task_id = task_id_;
-    sink_info->stream = stream_;
-    sink_info->ffts_task_handle = nullptr;
-    GE_ASSERT_TRUE(op_desc_->SetExtAttr(kTilingSinkTaskInfo, sink_info));
-    is_support_redistribute_ = false;
-    GELOGW("Redistribute is not supported in tiling, is_support_redistribute_ set to false");
-  } else {
-    is_support_redistribute_ = true;
-  }
-
-  GELOGI(
-      "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, is no need h2d copy : %u, "
-      "tiling key: %" PRIu64 ", block dim: %u, stream_id: %u, task_id: %u, local memory size: %u.",
-      op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
-      args_ex_.isNoNeedH2DCopy, tiling_key_, block_dim_, stream_id_, task_id_, local_memory_size_);
   return SUCCESS;
 }
 
@@ -1712,12 +1646,12 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
     GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(run_info.get()), "Update run info by tiling result failed.");
     // 软同步操作后会刷新runInfo，需要重新memcheck
     GELOGD("OpName: %s update schedule mode from tiling info: %u", op_desc_->GetNamePtr(),
-           static_cast<uint32_t>(cfg_.schemMode));
+           static_cast<uint32_t>(schedule_mode_));
   }
 
   if (run_info != nullptr) {
     local_memory_size_ = run_info->GetLocalMemorySize();
-    cfg_.schemMode = static_cast<uint8_t>(run_info->GetScheduleMode() & k2BitsMask);
+    schedule_mode_ = static_cast<uint8_t>(run_info->GetScheduleMode() & k2BitsMask);
     if (run_info->GetAllTilingData().str().empty()) {
       GELOGD("Tiling data of %s is empty.", op_desc_->GetNamePtr());
       return SUCCESS;
@@ -1986,9 +1920,9 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) 
   GELOGD("Do InitTVMTask with handle of %s.", op_desc_->GetName().c_str());
   GE_CHK_STATUS_RET_NOLOG(InitTVMContext(kernel_def.context()));
   node_info_ = kernel_def.node_info() + "/";
-  cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
+  schedule_mode_ = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
   GELOGD("OpName: %s set schedule mode from kernel def: %u",
-      op_desc_->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode));
+      op_desc_->GetName().c_str(), static_cast<uint32_t>(schedule_mode_));
   return InitTVMTask();
 }
 
@@ -2007,9 +1941,9 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
     io_addr_mem_types_.resize(io_addrs_.size(), static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
   }
 
-  cfg_.schemMode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
+  schedule_mode_ = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
   GELOGD("OpName: %s set schedule mode from kernel def: %u",
-      op_desc_->GetName().c_str(), static_cast<uint32_t>(cfg_.schemMode));
+      op_desc_->GetName().c_str(), static_cast<uint32_t>(schedule_mode_));
   return InitTVMTask();
 }
 
@@ -2227,13 +2161,6 @@ Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::Kerne
 
   GE_ASSERT_SUCCESS(InitPreprocessTask(op_desc), "Init preprocess task of op[%s] failed.", op_desc->GetName().c_str());
 
-  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
-    bool loaded = false;
-    auto &model_mgr = ModelManager::GetInstance();
-    GE_CHK_STATUS_RET(model_mgr.LoadCustAicpuSo(davinci_model_->GetCustAICPUKernel(op_desc), so_name_, loaded),
-                      "[Launch][CustAicpuSo] failed, node: %s", op_desc->GetName().c_str());
-  }
-
   // copy args to new host memory
   args_addr_.resize(static_cast<size_t>(args_size_));
   GE_PRINT_DYNAMIC_MEMORY(new, "cce task physical memory.", sizeof(uint8_t) * args_size_);
@@ -2288,7 +2215,6 @@ Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
     args_size_max -= addrs_size;
   }
   // kernel_name
-  aicpu_args_ex_.kernelNameAddrOffset = static_cast<uint32_t>(cur_offset - args_format_holder_.sink_tensor_size);
   const size_t kernel_name_size = kernel_name_.size() + 1UL;
   GE_ASSERT(args_size_max >= kernel_name_size);
   GE_ASSERT_EOK(strncpy_s(reinterpret_cast<char_t *>(&(args_addr_[cur_offset])), args_size_max, kernel_name_.c_str(),
@@ -2297,7 +2223,6 @@ Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
   args_size_max -= kernel_name_size;
 
   // so_name
-  aicpu_args_ex_.soNameAddrOffset = static_cast<uint32_t>(cur_offset - args_format_holder_.sink_tensor_size);
   const size_t so_name_size = so_name_.size() + 1UL;
   GE_ASSERT(args_size_max >= so_name_size);
   GE_ASSERT_EOK(strncpy_s(reinterpret_cast<char_t *>(&(args_addr_[cur_offset])), args_size_max, so_name_.c_str(),
@@ -2307,11 +2232,8 @@ Status KernelTaskInfo::InitAicpuKfcTask(const domi::KernelDef &kernel_def) {
 
   args_ = ValueToPtr(PtrToValue(args_) + args_format_holder_.sink_tensor_size);
 
-  GELOGD(
-      "Init AicpuKfc Kernel successfully, Op:[%s], kernel_name_offset:[%u], so_name_offset:[%u], "
-      "sink_tensor_size:[%zu]. ",
-      op_desc_->GetNamePtr(), aicpu_args_ex_.kernelNameAddrOffset,
-      aicpu_args_ex_.soNameAddrOffset, args_format_holder_.sink_tensor_size);
+  GELOGD("Init AicpuKfc Kernel successfully, Op:[%s], sink_tensor_size:[%zu]. ",
+      op_desc_->GetNamePtr(), args_format_holder_.sink_tensor_size);
   GE_CHK_STATUS_RET(AssembleArgs(io_addrs_), "[Assemble][Addrs] failed, node: %s", op_desc_->GetName().c_str());
   return SUCCESS;
 }
@@ -2556,26 +2478,6 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
   // blockDim is reserved parameter, set to 1
   GE_CHK_RT_RET(rtAicpuKernelLaunchWithFlag(PtrToPtr<void, rtKernelLaunchNames_t>(kernel_name_arg_), block_dim_,
                                             &args_ex_, nullptr, stream_, dump_flag_));
-  is_support_redistribute_ = true;
-  return SUCCESS;
-}
-
-Status KernelTaskInfo::LaunchAicpuKernelWithArgs() {
-  aicpu_args_ex_.isNoNeedH2DCopy = true;
-  aicpu_args_ex_.args = args_;
-  aicpu_args_ex_.argsSize = args_size_;
-  aicpu_args_ex_.hostInputInfoPtr = nullptr;
-  aicpu_args_ex_.kernelOffsetInfoPtr = nullptr;
-  aicpu_args_ex_.hostInputInfoNum = 0U;
-  aicpu_args_ex_.kernelOffsetInfoNum = 0U;
-
-  uint32_t flag = RT_KERNEL_DEFAULT;
-  if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
-    flag |= static_cast<uint32_t>(RT_KERNEL_CUSTOM_AICPU);
-  }
-  const uint32_t rt_kernel_type = CcKernelTypeToRtKernelType(kernel_type_);
-  GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type, op_desc_->GetNamePtr(), block_dim_, &aicpu_args_ex_,
-                                                nullptr, stream_, flag));
   is_support_redistribute_ = true;
   return SUCCESS;
 }
