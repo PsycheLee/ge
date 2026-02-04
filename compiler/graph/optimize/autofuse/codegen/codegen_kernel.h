@@ -337,7 +337,7 @@ class TPipe : public Variable {
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
   Status GetCVFusionCubeOutputUBTensorIdAndQueId(const ascir::ImplGraph &graph);
   Status LocalTensorDefine(std::string &result) const;
-  Status LocalTBufAssign(std::string &result) const;
+  Status LocalTBufAssign(const TBuf &buf, std::string &result) const;
   std::string TensorSizeDefine() const;
   std::string TensorSizeAssign(std::string dtype_name) const;
   std::string GenDuplicateBufDefine(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
