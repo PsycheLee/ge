@@ -1,36 +1,99 @@
-# -----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
-# CANN Open Software License Agreement Version 2.0 (the "License").
-# Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
-# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-# See LICENSE in the root of the software repository for the full text of the License.
-# -----------------------------------------------------------------------------------------------------------
+if(TARGET eager_graph_builder)
+    message(STATUS "[ES Autofuse] eager_graph_builder target already exists, skipping")
+    return()
+endif()
 
-file(GLOB_RECURSE EAGER_GRAPH_BUILDER CONFIGURE_DEPENDS "*.cpp")
+if(AUTOFUSE_EAGER_STYLE_GRAPH_BUILDER_PROCESSED)
+    return()
+endif()
+set(AUTOFUSE_EAGER_STYLE_GRAPH_BUILDER_PROCESSED TRUE CACHE INTERNAL "Flag to prevent multiple processing")
 
-# Use different target name to avoid conflict with tests/framework/eager_style_graph_builder
-add_library(autofuse_eager_graph_builder STATIC ${EAGER_GRAPH_BUILDER})
+set(ES_OUTPUT_PATH ${CMAKE_CURRENT_BINARY_DIR}/es_output)
 
-target_compile_options(autofuse_eager_graph_builder
-    PRIVATE
-        -Werror=format
-        -Wno-deprecated-declarations
-        -Wall -Wfloat-equal
-        #        -Werror
-        -Wno-subobject-linkage
-        )
+file(GLOB_RECURSE EAGER_GRAPH_BUILDER_SRCS CONFIGURE_DEPENDS "*.cc")
+list(FILTER EAGER_GRAPH_BUILDER_SRCS EXCLUDE REGEX ".*all_ops\\.cc$")
+add_library(eager_graph_builder STATIC ${EAGER_GRAPH_BUILDER_SRCS})
 
-target_link_libraries(autofuse_eager_graph_builder PRIVATE
-        intf_pub
-        slog_headers
-        mmpa_headers
-        metadef_headers
+target_compile_options(eager_graph_builder PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal)
+
+target_link_libraries(eager_graph_builder PRIVATE
+        graph
+        graph_base
         c_sec
+        mmpa
+        unified_dlog
         -ldl
 )
 
-add_library(autofuse_eager_graph_builder_lib INTERFACE)
-target_link_libraries(autofuse_eager_graph_builder_lib INTERFACE autofuse_eager_graph_builder)
-target_include_directories(autofuse_eager_graph_builder_lib INTERFACE ${CMAKE_CURRENT_LIST_DIR})
+# 添加生成的 ES 算子头文件路径
+target_include_directories(eager_graph_builder PRIVATE
+        ${ES_OUTPUT_PATH}/include
+        ${ASCEND_ROOT}/include
+        ${ASCEND_ROOT}/include/graph
+        ${GE_METADEF_INC_DIR}/external
+        ${GE_METADEF_INC_DIR}/external/graph
+)
+
+add_library(eager_graph_builder_lib INTERFACE)
+target_link_libraries(eager_graph_builder_lib INTERFACE eager_graph_builder)
+target_include_directories(eager_graph_builder_lib INTERFACE 
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${ES_OUTPUT_PATH}/include
+)
+
+message(STATUS "[ES Test Ops] Generating ES API for autofuse test framework")
+
+# 检查 ASCEND_ROOT 或 ASCEND_INSTALL_PATH 环境变量
+if (NOT DEFINED ASCEND_ROOT AND NOT DEFINED ENV{ASCEND_HOME_PATH})
+    message(WARNING "[ES Test Ops] ASCEND_ROOT/ASCEND_HOME_PATH not set, skipping ES API generation")
+    return()
+endif()
+
+if (DEFINED ASCEND_ROOT)
+    set(ASCEND_PATH ${ASCEND_ROOT})
+else()
+    set(ASCEND_PATH $ENV{ASCEND_HOME_PATH})
+endif()
+message(STATUS "[ES Test Ops] ASCEND_PATH: ${ASCEND_PATH}")
+
+# 引入 generate_es_package.cmake
+if (EXISTS "${ASCEND_PATH}/include/ge/cmake/generate_es_package.cmake")
+    list(APPEND CMAKE_MODULE_PATH "${ASCEND_PATH}/include/ge/cmake")
+    find_package(GenerateEsPackage REQUIRED)
+    message(STATUS "[ES Test Ops] Using GenerateEsPackage from run package")
+else()
+    message(FATAL_ERROR "[ES Test Ops] Cannot find generate_es_package.cmake. Please ensure:\n"
+            "  Run package is installed and ASCEND_ROOT/ASCEND_HOME_PATH is set correctly")
+endif()
+
+# 生成测试算子API（如果目标不存在才创建）
+if(NOT TARGET test_ops_proto)
+    add_library(test_ops_proto SHARED
+        ${CMAKE_CURRENT_LIST_DIR}/proto/test_ops.cc
+    )
+
+    target_compile_definitions(test_ops_proto PRIVATE OP_PROTO_LIB)
+    target_compile_options(test_ops_proto PRIVATE
+        -fvisibility=hidden
+    )
+
+    target_include_directories(test_ops_proto PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}/proto
+        ${ASCEND_PATH}/include
+    )
+endif()
+
+# 调用 add_es_library 生成测试算子ES API（如果目标不存在才创建）
+if(NOT TARGET es_test_ops_all)
+    add_es_library(
+        ES_LINKABLE_AND_ALL_TARGET es_test_ops
+        OPP_PROTO_TARGET test_ops_proto
+        OUTPUT_PATH ${ES_OUTPUT_PATH}
+    )
+endif()
+
+# 添加对生成的 ES 算子库的依赖
+add_dependencies(eager_graph_builder es_test_ops_all)
+target_link_libraries(eager_graph_builder PRIVATE es_test_ops_linkable)
+
+message(STATUS "[ES Test Ops] Configuration completed. ES APIs will be generated in build directory")
