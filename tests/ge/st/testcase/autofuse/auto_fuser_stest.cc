@@ -13,7 +13,7 @@
 #include "faker/space_registry_faker.h"
 #include <map>
 
-#include "compliant_op_desc_builder.h"
+#include "compliant_node_builder.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
@@ -32,9 +32,9 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "all_ops_cpp.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
+#include "es_test_ops/es_test_ops_ops_c.h"
+#include "es_test_ops/es_test_ops_ops.h"
 
 namespace ge {
 class AutofuserUT : public testing::Test {
