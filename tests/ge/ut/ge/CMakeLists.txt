@@ -2027,6 +2027,7 @@ target_compile_definitions(ut_jit_execution PRIVATE
 target_include_directories(ut_jit_execution PRIVATE
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${AIR_CODE_DIR}/tests/ge/st/stubs/utils
+        ${AIR_CODE_DIR}/tests/framework/eager_style_graph_builder/build/es_output/include
         ${ASCEND_INSTALL_PATH}/include
         ${ASCGEN_DIR}/inc
 )
