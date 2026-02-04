@@ -41,7 +41,6 @@ target_link_libraries(ascir_ops_header_generator PRIVATE
         -Wl,--no-as-needed
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
-        aihac_ir_register
         PUBLIC
         metadef_headers)
 endif()
@@ -80,7 +79,7 @@ target_link_options(ascir_builtin_ops_stub PRIVATE
         -Wl,--exclude-libs,All
         )
 
-target_link_libraries(ascir_builtin_ops_stub PUBLIC aihac_ir_register ascend_protobuf)
+target_link_libraries(ascir_builtin_ops_stub PRIVATE intf_pub metadef_headers unified_dlog ascend_protobuf)
 
 set(ops_header_dir ${CMAKE_CURRENT_BINARY_DIR})
 

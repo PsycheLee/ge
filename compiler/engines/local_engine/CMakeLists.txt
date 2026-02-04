@@ -35,11 +35,7 @@ add_dependencies(ge_local_engine
 )
 
 target_compile_options(ge_local_engine PRIVATE
-    -Werror
-    -fno-common
-    -Wextra
-    -Wfloat-equal
-    -fvisibility=hidden
+    ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_compile_definitions(ge_local_engine PRIVATE
@@ -74,6 +70,7 @@ target_link_libraries(ge_local_engine PRIVATE
     c_sec
     unified_dlog
     -Wl,--as-needed
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 ######### atclib/libge_local_engine.so #############

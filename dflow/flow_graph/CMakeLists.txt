@@ -60,12 +60,13 @@ if (NOT TARGET flow_graph)
             -Wl,--as-needed
             $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
             -ldl
+            ${AIR_COMMON_LINK_OPTION}
             PUBLIC
             metadef_headers
     )
 
     target_link_libraries(flow_graph PRIVATE ascend_protobuf error_manager)
-    target_compile_options(flow_graph PRIVATE -O2)
+    target_compile_options(flow_graph PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
     install(TARGETS flow_graph
             EXPORT dflow-targets

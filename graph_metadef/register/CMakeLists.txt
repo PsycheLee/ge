@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${GE_METADEF_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
 set(SRC_LIST
     "register.cpp"
     "register_custom_pass.cpp"
@@ -95,6 +95,7 @@ add_library(register SHARED
 )
 
 target_compile_options(register PRIVATE
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
     $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:/utf-8>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
@@ -125,6 +126,7 @@ target_link_options(register PRIVATE
 target_link_libraries(register
     PRIVATE
         intf_pub
+        ${AIR_COMMON_LINK_OPTION}
         msprof_headers
         cce_headers
         runtime_headers

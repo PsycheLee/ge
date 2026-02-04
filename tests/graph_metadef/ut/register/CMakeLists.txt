@@ -19,6 +19,7 @@ include_directories(${GE_METADEF_DIR})
 include_directories(${GE_METADEF_DIR}/register)
 include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include)
 include_directories(${AIR_CODE_DIR}/inc/framework)
+include_directories(${ASCEND_INSTALL_PATH}/pkg_inc/aicpu)
 
 file(GLOB_RECURSE REGISTER_UT_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/register/*.cc" )
 file(GLOB_RECURSE UTILS_FILES CONFIGURE_DEPENDS "${GE_METADEF_TEST_DIR}/ut/graph/common/*.cc" )

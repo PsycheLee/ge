@@ -27,12 +27,7 @@ target_compile_definitions(cpu_compiler PRIVATE
 )
 
 target_compile_options(cpu_compiler PRIVATE
-    -O2
-    -fno-common
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fvisibility=default
+    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_include_directories(cpu_compiler SYSTEM PRIVATE
@@ -73,6 +68,7 @@ target_link_libraries(cpu_compiler PRIVATE
     json
     -lrt
     -ldl
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 install(TARGETS cpu_compiler OPTIONAL

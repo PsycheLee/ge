@@ -59,6 +59,8 @@ target_link_libraries(ut_flow_graph PRIVATE
         json
         graph
         graph_base
+        metadef
+        error_manager
         flow_graph_protos_obj
         -Wl,--no-as-needed
         unified_dlog

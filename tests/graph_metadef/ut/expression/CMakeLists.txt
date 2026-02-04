@@ -49,6 +49,7 @@ target_link_libraries(ut_expression PRIVATE
     register
     rt2_registry_static
     opp_registry
+    metadef
     slog
     symengine Boost::boost aihac_symbolizer
     GTest::gtest GTest::gtest_main ascend_protobuf error_manager graph_base graph slog_stub c_sec json mmpa_stub -lrt -ldl
