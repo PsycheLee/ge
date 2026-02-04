@@ -15,8 +15,6 @@
 #include "graph/def_types.h"
 #include "runtime_stub.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
-#include "v1/graph/load/model_manager/kernel/model_kernel_handles_manager.h"
 
 using namespace std;
 extern std::string g_runtime_stub_mock;
@@ -35,8 +33,7 @@ class UtestCpuQueueSchedule : public testing::Test {
 
 // test Init_CpuTaskZeroCopy_succ
 TEST_F(UtestCpuQueueSchedule, CpuTaskZeroCopy_Init) {
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskZeroCopy cpu_task_zero_copy(nullptr, aicpu_kernel_handles_manager);
+  CpuTaskZeroCopy cpu_task_zero_copy(nullptr);
   std::vector<uintptr_t> mbuf_list;
   map<uint32_t, ZeroCopyOffset> outside_addrs;
   ZeroCopyOffset addr_mapping;
@@ -63,8 +60,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskZeroCopy_InitAddrs_fail) {
   ZeroCopyOffset member;
   outside_addrs[0] = member;
 
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskZeroCopy cpu_task_zero_copy(nullptr, aicpu_kernel_handles_manager);
+  CpuTaskZeroCopy cpu_task_zero_copy(nullptr);
   EXPECT_EQ(cpu_task_zero_copy.InitAddrs(mbuf_list, outside_addrs, is_no_tiling_list, cpy_args), PARAM_INVALID);
 
   std::map<uintptr_t, std::vector<uintptr_t>> m;
@@ -78,18 +74,17 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskZeroCopy_InitAddrs_fail) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
   dlog_setlevel(-1, 0, 1);
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskZeroCopy cpu_task_zero_copy(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskActiveEntry cpu_task_active_entry(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskModelDequeue cpu_task_model_dequeue(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskModelRepeat cpu_task_model_repeat(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskWaitEndGraph cpu_task_wait_end_graph(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskModelEnqueue cpu_task_model_enqueue(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskProcessOutput cpu_task_post_dynamic_output(nullptr, ProcessStage::kPostDynamic, aicpu_kernel_handles_manager);
-  CpuTaskProcessOutput cpu_task_post_static_output(nullptr, ProcessStage::kPostStatic, aicpu_kernel_handles_manager);
-  CpuTaskProcessOutput cpu_task_prepare_output(nullptr, ProcessStage::kPrepare, aicpu_kernel_handles_manager);
-  CpuTaskMarkStep cpu_task_mark_step(nullptr, aicpu_kernel_handles_manager);
-  CpuTaskProcessInputsMemCopy cpu_task_process_input_mem_cp(nullptr, aicpu_kernel_handles_manager);
+  CpuTaskZeroCopy cpu_task_zero_copy(nullptr);
+  CpuTaskActiveEntry cpu_task_active_entry(nullptr);
+  CpuTaskModelDequeue cpu_task_model_dequeue(nullptr);
+  CpuTaskModelRepeat cpu_task_model_repeat(nullptr);
+  CpuTaskWaitEndGraph cpu_task_wait_end_graph(nullptr);
+  CpuTaskModelEnqueue cpu_task_model_enqueue(nullptr);
+  CpuTaskProcessOutput cpu_task_post_dynamic_output(nullptr, ProcessStage::kPostDynamic);
+  CpuTaskProcessOutput cpu_task_post_static_output(nullptr, ProcessStage::kPostStatic);
+  CpuTaskProcessOutput cpu_task_prepare_output(nullptr, ProcessStage::kPrepare);
+  CpuTaskMarkStep cpu_task_mark_step(nullptr);
+  CpuTaskProcessInputsMemCopy cpu_task_process_input_mem_cp(nullptr);
   EXPECT_EQ(cpu_task_zero_copy.Distribute(), FAILED);
   EXPECT_EQ(cpu_task_active_entry.Distribute(), FAILED);
   EXPECT_EQ(cpu_task_model_dequeue.Distribute(), FAILED);
@@ -179,8 +174,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskInfo_Init_args_valid) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelDequeue_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelDequeue cpu_task_model_dequeue(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelDequeue cpu_task_model_dequeue(stream);
   uint32_t queue_id = 0U;
   uintptr_t in_mbuf = 0U;
 
@@ -201,8 +195,8 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelDequeue_Init_failed) {
 }
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskZeroCopy_Init_failed) {
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskZeroCopy cpu_task_zero_copy(nullptr, aicpu_kernel_handles_manager);
+  rtStream_t stream = nullptr;
+  CpuTaskZeroCopy cpu_task_zero_copy(stream);
   std::vector<uintptr_t> mbuf_list;
   std::map<uint32_t, ZeroCopyOffset> outside_addrs;
   std::vector<bool> is_no_tiling_list;
@@ -225,8 +219,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskZeroCopy_Init_failed) {
 TEST_F(UtestCpuQueueSchedule, CpuTaskProcessOutput_Init_failed) {
   rtStream_t stream = nullptr;
   ProcessStage stage = ProcessStage::kPrepare;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskProcessOutput cpu_task_process_output(stream, stage, aicpu_kernel_handles_manager);
+  CpuTaskProcessOutput cpu_task_process_output(stream, stage);
   uintptr_t addr = 0U;
   uint32_t size = 0U;
   uintptr_t in_mbuf = 0U;
@@ -249,8 +242,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskProcessOutput_Init_failed) {
 TEST_F(UtestCpuQueueSchedule, CpuTaskProcessOutput_Init_success) {
   rtStream_t stream = nullptr;
   ProcessStage stage = ProcessStage::kPrepare;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskProcessOutput cpu_task_process_output(stream, stage, aicpu_kernel_handles_manager);
+  CpuTaskProcessOutput cpu_task_process_output(stream, stage);
   uintptr_t addr = 0U;
   uint32_t size = 0U;
   uintptr_t in_mbuf = 0U;
@@ -265,8 +257,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskProcessOutput_Init_success) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelEnqueue_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelEnqueue cpu_task_model_enqueue(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelEnqueue cpu_task_model_enqueue(stream);
   uint32_t queue_id = 0;
   uintptr_t out_mbuf = 0U;
 
@@ -286,8 +277,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelEnqueue_Init_failed) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskMarkStep_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskMarkStep cpu_task_mark_step(stream, aicpu_kernel_handles_manager);
+  CpuTaskMarkStep cpu_task_mark_step(stream);
   GroupInfo group_info;
   group_info.group_total_count = 0U;
   group_info.group_index = 0U;
@@ -313,8 +303,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskMarkStep_Init_failed) {
 TEST_F(UtestCpuQueueSchedule, CpuTaskMarkStep_Init_Succ) {
   rtStream_t stream;
   rtStreamCreate(&stream, 0);
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskMarkStep cpu_task_mark_step(stream, aicpu_kernel_handles_manager);
+  CpuTaskMarkStep cpu_task_mark_step(stream);
   GroupInfo group_info;
   group_info.group_total_count = 0U;
   group_info.group_index = 0U;
@@ -333,8 +322,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskMarkStep_Init_Succ) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskActiveEntry_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskActiveEntry cpu_task_active_entry(stream, aicpu_kernel_handles_manager);
+  CpuTaskActiveEntry cpu_task_active_entry(stream);
   rtStream_t stream2 = nullptr;
 
   EXPECT_NE(cpu_task_active_entry.Init(stream2), SUCCESS);   //??
@@ -353,8 +341,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskActiveEntry_Init_failed) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskWaitEndGraph_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskWaitEndGraph cpu_task_wait_end_graph(stream, aicpu_kernel_handles_manager);
+  CpuTaskWaitEndGraph cpu_task_wait_end_graph(stream);
   uint32_t model_id = 0U;
 
   EXPECT_EQ(cpu_task_wait_end_graph.Init(model_id), SUCCESS);
@@ -373,8 +360,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskWaitEndGraph_Init_failed) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelReportStatus_Init) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelReportStatus cpu_task_model_report_status(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelReportStatus cpu_task_model_report_status(stream);
   const uint32_t model_uuid = 0U;
   const QueueAttrs status_output_queue = {0, 0, 0, 0};
   const QueueAttrs input_queue = {0, 0, 0, 0};
@@ -391,8 +377,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelReportStatus_Init) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelReportStatus_Distribute) {
   rtStream_t stream = (rtStream_t)99;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelReportStatus cpu_task_model_report_status(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelReportStatus cpu_task_model_report_status(stream);
   cpu_task_model_report_status.args_size_ = 1;
   cpu_task_model_report_status.args_ = (void *)1;
 
@@ -402,8 +387,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelReportStatus_Distribute) {
 
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelRepeat_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelRepeat cpu_task_model_repeat(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelRepeat cpu_task_model_repeat(stream);
   uint32_t model_id = 0U;
 
   EXPECT_EQ(cpu_task_model_repeat.Init(model_id), SUCCESS);
@@ -423,8 +407,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelRepeat_Init_failed) {
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelBatchDequeue) {
   rtStream_t stream;
   rtStreamCreate(&stream, 0);
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelBatchDequeue dequeue_task(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelBatchDequeue dequeue_task(stream);
 
   domi::TaskDef task_def;
   DavinciModel *davinci_model = nullptr;
@@ -443,8 +426,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelBatchDequeue) {
 TEST_F(UtestCpuQueueSchedule, CpuTaskModelGatherDequeue) {
   rtStream_t stream;
   rtStreamCreate(&stream, 0);
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskModelGatherDequeue dequeue_task(stream, aicpu_kernel_handles_manager);
+  CpuTaskModelGatherDequeue dequeue_task(stream);
 
   domi::TaskDef task_def;
   DavinciModel *davinci_model = nullptr;
@@ -499,8 +481,7 @@ TEST_F(UtestCpuQueueSchedule, CpuTaskModelGatherDequeue) {
 
 TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskProcessInputsMemCopy cpu_task_input_cp(stream, aicpu_kernel_handles_manager);
+  CpuTaskProcessInputsMemCopy cpu_task_input_cp(stream);
   std::vector<uintptr_t> mbuf_list;
   std::vector<uintptr_t> data_addr_list;
   std::vector<uint64_t> length_list;
@@ -520,8 +501,7 @@ TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_failed) {
 TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_Succ) {
   int32_t stream_addr = 0x123;
   rtStream_t stream = static_cast<void *>(&stream_addr);
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskProcessInputsMemCopy cpu_task_input_cp(stream, aicpu_kernel_handles_manager);
+  CpuTaskProcessInputsMemCopy cpu_task_input_cp(stream);
   std::vector<uintptr_t> mbuf_list;
   std::vector<uintptr_t> data_addr_list;
   std::vector<uint64_t> length_list;
@@ -536,8 +516,7 @@ TEST_F(UtestCpuQueueSchedule, CpuInputMemCpy_Init_Succ) {
 
 TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_failed) {
   rtStream_t stream = nullptr;
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskProcessInputsShapeCheck cpu_task_input_shape_chk(stream, aicpu_kernel_handles_manager);
+  CpuTaskProcessInputsShapeCheck cpu_task_input_shape_chk(stream);
   cpu_task_input_shape_chk.args_size_ = 1;
   std::vector<uintptr_t> mbuf_list;
   std::vector<int32_t> input_fusion_offset_list;
@@ -556,8 +535,7 @@ TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_failed) {
 TEST_F(UtestCpuQueueSchedule, CpuInputShapeCheck_Init_Succ) {
   int32_t stream_addr = 0x123;
   rtStream_t stream = static_cast<void *>(&stream_addr);
-  KernelHandlesManagerPtr aicpu_kernel_handles_manager = std::make_shared<AicpuKernelHandlesManager>();
-  CpuTaskProcessInputsShapeCheck cpu_task_input_shape_chk(stream, aicpu_kernel_handles_manager);
+  CpuTaskProcessInputsShapeCheck cpu_task_input_shape_chk(stream);
   std::vector<uintptr_t> mbuf_list;
   std::vector<int32_t> input_fusion_offset_list;
   mbuf_list.emplace_back(0x1);
