@@ -24,19 +24,21 @@ void CustAICPUKernelStore::LoadCustAICPUKernelBinToOpDesc(const std::shared_ptr<
     GELOGE(ge::FAILED, "JH: LoadCustAICPUKernelBinToOpDesc 1 op: %s", op_desc->GetNamePtr());
     return;
   }
+  std::string bin_key = op_desc->GetName();
   auto iter = kernel_so_to_op_name_map_.find(kernel_so_name);
   GELOGE(ge::FAILED, "JH: LoadCustAICPUKernelBinToOpDesc 2 op: %s", op_desc->GetNamePtr());
   if (iter != kernel_so_to_op_name_map_.end()) {
     GELOGE(ge::FAILED, "JH: LoadCustAICPUKernelBinToOpDesc 3 op: %s", op_desc->GetNamePtr());
     GELOGI("Node: %s has same aicpu kernel with node: %s, kernel_so_name: %s",
         op_desc->GetNamePtr(), iter->second.c_str(), kernel_so_name.c_str());
-    const auto &kernel_bin = FindKernel(iter->second);
-    if (kernel_bin != nullptr) {
-      GE_IF_BOOL_EXEC(!op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, kernel_bin),
-                      GELOGW("LoadKernelCustAICPUBinToOpDesc: SetExtAttr for kernel_bin failed"));
-      GELOGI("Load cust aicpu kernel:%s, %zu, op name: %s",
-          kernel_bin->GetName().c_str(), kernel_bin->GetBinDataSize(), op_desc->GetNamePtr());
-    }
+    bin_key = iter->second;
+  }
+  const auto &kernel_bin = FindKernel(bin_key);
+  if (kernel_bin != nullptr) {
+    GE_IF_BOOL_EXEC(!op_desc->SetExtAttr(OP_EXTATTR_CUSTAICPU_KERNEL, kernel_bin),
+                    GELOGW("LoadKernelCustAICPUBinToOpDesc: SetExtAttr for kernel_bin failed"));
+    GELOGI("Load cust aicpu kernel:%s, bin data size: %zu, op name: %s, bin key: %s",
+        kernel_bin->GetName().c_str(), kernel_bin->GetBinDataSize(), op_desc->GetNamePtr(), bin_key.c_str());
   }
 }
 
