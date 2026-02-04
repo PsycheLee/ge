@@ -30,8 +30,8 @@
 #include "lowering/op_helper/lower_concat_helper.h"
 #include "can_fuse/graph_manager.h"
 #include "op_creator_register.h"
-#include "all_ops_cpp.h"
-#include "esb_graph.h"
+#include "es_test_ops_ops.h"
+#include "es_graph_builder.h"
 #include "platform_context.h"
 #include "depends/runtime/src/runtime_stub.h"
 
