@@ -10,9 +10,9 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
+#include "es_test_ops_ops_c.h"
+#include "eager_style_graph_builder/esb_funcs.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -27,7 +27,7 @@
 
 namespace ge {
 namespace fusion {
-using namespace es;
+using namespace ge::es;
 class UtestDecomposePass : public testing::Test {
  public:
   static void SetUpTestSuite() {
@@ -48,8 +48,8 @@ TEST_F(UtestDecomposePass, SingleNode_1Input_1Output) {
    TransDataToReluPass(const std::vector<AscendString> &op_types): DecomposePass(op_types) {}
    protected:
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
+      auto replace_graph = ge::es::EsGraphBuilder("replacement");
+      auto esb_graph = replace_graph.GetCGraphBuilder();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto relu = EsRelu(data);
       esb_graph->SetGraphOutput(relu, 0);
@@ -113,8 +113,8 @@ TEST_F(UtestDecomposePass, NotMeetRequirement_NOT_CHANGE) {
       return false;
     }
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
+      auto replace_graph = ge::es::EsGraphBuilder("replacement");
+      auto esb_graph = replace_graph.GetCGraphBuilder();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto relu = EsRelu(data);
       esb_graph->SetGraphOutput(relu, 0);
@@ -143,8 +143,8 @@ TEST_F(UtestDecomposePass, ReplacementInvalid_Failed) {
       return true;
     }
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override { // WRONG REPLACEMENT
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
+      auto replace_graph = ge::es::EsGraphBuilder("replacement");
+      auto esb_graph = replace_graph.GetCGraphBuilder();
       auto data = EsCreateGraphInput(esb_graph, 0);
       auto data1 = EsCreateGraphInput(esb_graph, 1);
       auto relu = EsRelu(data);
