@@ -748,6 +748,7 @@ void TeJsonAssemble::OutputsDescToJsonProcess(nlohmann::json &json_str, const st
     std::vector<int64_t> currShape;
     std::string atomicType;
     std::string tensordtype;
+    bool is_null_output = false;
     TensorType tensorType = TT_REQ;
     if (idx < outputs.size()) {
         const std::vector<TbeOpTensor> &tensors = outputs[idx].GetTensors();
@@ -772,6 +773,7 @@ void TeJsonAssemble::OutputsDescToJsonProcess(nlohmann::json &json_str, const st
             (void)tensors[0].GetCAxisValue(cAxisValue);
             (void)tensors[0].GetAtomicType(atomicType);
             (void)tensors[0].GetType(tensordtype);
+            (void)tensors[0].GetIsNullOutput(is_null_output);
             ddrBaseProp = tensors[0].GetDdrBaseProp();
         }
     }
@@ -789,6 +791,13 @@ void TeJsonAssemble::OutputsDescToJsonProcess(nlohmann::json &json_str, const st
             hasDataAnchor = false;
         }
         peerSize = 1;
+    } else {
+        if (is_null_output) {
+            TE_DBGLOG("Op[%s] with peer size 0 and tensorType optional create output desc json with is_null_output %d",
+                outputParam.node->GetOpDesc()->GetName().c_str(), is_null_output);
+            outputDescJson["is_null_output"] = is_null_output;
+            json_str["output_desc"].push_back(outputDescJson);
+        }
     }
     TE_DBGLOG("Peers size: %d, node: %s", peerSize, outputParam.keyName.c_str());
     for (size_t i = 0; i < peerSize; ++i) {

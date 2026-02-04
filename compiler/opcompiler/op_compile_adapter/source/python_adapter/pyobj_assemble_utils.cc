@@ -622,12 +622,37 @@ bool GetPyObjectOfInputConst(const TbeOpTensor &paraTensor, PyObject *&pyTensor,
     return true;
 }
 
+bool GetPyObjOfNullOutput(const TbeOpTensor &paraTensor, PyObject *&pyTensor, bool &, const TbeOpInfo &opinfo)
+{
+    (void)opinfo;
+    PyObject *pyTrue = HandleManager::Instance().get_py_true();
+    PyObject *pyFalse = HandleManager::Instance().get_py_false();
+    bool isPyTrueFalseNullptr = pyTrue == nullptr || pyFalse == nullptr;
+    if (isPyTrueFalseNullptr) {
+        TE_FUSION_LOG_EXEC(TE_FUSION_LOG_ERROR, "Failed to get pyTrue or pyFalse from class HandleManager.");
+        return false;
+    }
+    bool isNullOutput = false;
+    paraTensor.GetIsNullOutput(isNullOutput);
+    if (isNullOutput) {
+        TE_DBGLOG("Get the isNullOutput as true");
+        int ires = HandleManager::Instance().TE_PyDict_SetItemString(pyTensor, "isNullOutput",
+                                                                    isNullOutput ? pyTrue : pyFalse);
+        TE_FUSION_CHECK_WITH_DUMP_PYERR((ires != 0), {
+            TE_FUSION_LOG_EXEC(TE_FUSION_LOG_ERROR, "Failed to add isNullOutput to pyObj.");
+            return false;
+        });
+    }
+    return true;
+}
+
 const std::vector<GetPyTensorByTbeOpTensor> PY_TENSOR_GET_FUNCS = {
     GetPyObjOfShape,          GetPyObjOfOriShape,         GetPyObjOfFormat,               GetPyObjOfCurSubFormat,
     GetPyObjOfOriFormat,      GetPyObjOfDtype,            GetPyObjOfAddrType,             GetPyObjOfTotalShape,
     GetPyObjOfSliceOffset,    GetPyObjOfL1Info,           GetPyObjOfValidShape,           GetPyObjSplitIndex,
     GetPyObjOfIsFirstLayer,   GetPyObjOfShapeRange,       GetPyObjOfOriginalShapeRange,   GetPyObjOfValueRange,
-    GetPyObjOfConstValue,     GetPyObjAtomicAtrr,         GetPyObjOfCAxisValue,           GetPyObjectOfInputConst
+    GetPyObjOfConstValue,     GetPyObjAtomicAtrr,         GetPyObjOfCAxisValue,           GetPyObjectOfInputConst,
+    GetPyObjOfNullOutput
 };
 
 /*

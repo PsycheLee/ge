@@ -37,6 +37,8 @@ bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc);
 
 bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr);
 
+bool IsNullOutputPermitted(const ge::OpDescPtr &op_desc_ptr);
+
 bool IsSubGraphNetOutput(const ge::OpDescPtr &op_desc_ptr);
 
 bool CheckFallbackAclnn(const ge::OpDescPtr &op_desc_ptr);
