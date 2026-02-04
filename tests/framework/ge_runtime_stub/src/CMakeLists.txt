@@ -44,4 +44,5 @@ target_link_libraries(ge_runtime_stub PRIVATE
         ge_common
         ge_common_base
         eager_graph_builder_lib
+        es_test_ops
         )
