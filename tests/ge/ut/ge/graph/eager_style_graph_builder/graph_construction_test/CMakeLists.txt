@@ -30,6 +30,11 @@ target_link_libraries(stub_geir_ops
         )
 
 # 3. 使用 add_es_library_and_whl 函数生成 ES API 包
+if (DEFINED FIRST_ES_LINKABLE_AND_ALL_TARGET AND NOT TARGET ${FIRST_ES_LINKABLE_AND_ALL_TARGET})
+    message(STATUS "[ES] Clearing stale FIRST_ES_LINKABLE_AND_ALL_TARGET cache (target '${FIRST_ES_LINKABLE_AND_ALL_TARGET}' not found)")
+    unset(FIRST_ES_LINKABLE_AND_ALL_TARGET CACHE)
+endif()
+
 add_es_library_and_whl(
         ES_LINKABLE_AND_ALL_TARGET es_ut_test
         OPP_PROTO_TARGET stub_geir_ops
