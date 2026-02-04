@@ -789,6 +789,7 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
                 ${OPP_PROTO_PATH}
                 ${GEN_CODE_DIR}
                 ${MODULE_NAME}
+                "${CMAKE_BINARY_DIR}/tests/depends/slog"
                 ${ARG_EXCLUDE_OPS}
                 # 步骤2: 代码生成完成后，动态生成 wrapper 文件的 include 内容
                 COMMAND ${CMAKE_COMMAND} -P ${GENERATE_WRAPPER_SCRIPT}

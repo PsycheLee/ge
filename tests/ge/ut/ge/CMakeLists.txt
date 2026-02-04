@@ -1664,7 +1664,7 @@ target_link_libraries(ut_libge_multiparts_utest
     flow_graph
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
-    gert gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
+    gert gert_op_impl ge_davinci_model eager_graph_builder es_test_ops ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
     -Wl,--no-whole-archive
     ge_running_env ge_runtime_stub st_stubs  GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
@@ -1711,7 +1711,7 @@ target_link_libraries(ut_libge_symbol_infer_utest
         intf_pub
         -Wl,--whole-archive
         rt2_registry_static
-        ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
+        ge_davinci_model eager_graph_builder es_test_ops ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
         -Wl,--no-whole-archive
         ge_runtime_stub st_stubs GTest::gtest_main GTest::gmock_main -lrt -ldl -lgcov
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
@@ -2045,7 +2045,7 @@ target_link_libraries(ut_jit_execution
         ge_common_base
         ge_graph_dsl
         rt2_registry_static
-        eager_graph_builder ge_davinci_model gert ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format
+        eager_graph_builder es_test_ops ge_davinci_model gert ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format
         -Wl,--no-whole-archive
         ge_ut_common
         ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main -lrt -ldl -lgcov
