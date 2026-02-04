@@ -26,19 +26,16 @@ target_include_directories(udf_profiling PRIVATE
 
 target_compile_options(udf_profiling PRIVATE
     -ftrapv
-    -O2
+    ${AIR_COMMON_COMPILE_OPTION}
     -fvisibility-inlines-hidden
-    -fvisibility=hidden
-    -Werror
-    -Wextra
-    -Wfloat-equal
-    -fno-common
 )
 
 target_link_libraries(udf_profiling PRIVATE
     $<BUILD_INTERFACE:intf_pub>
     $<BUILD_INTERFACE:slog_headers>
     $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>
+    dl
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 set(INSTALL_LIBRARY_DIR lib)
