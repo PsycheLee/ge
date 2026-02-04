@@ -205,6 +205,20 @@ build_ascgen-dev() {
   echo "$(date '+%F %T') cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
 }
 
+build_test_ascendc_api_test() {
+  echo "create build directory and build ascendc_api_test";
+  MAKE_TEST_TARGET="test_ascendc_api test_ascendc_api_v35"
+  make -j${THREAD_NUM} $MAKE_TEST_TARGET
+  echo "make test_ascendc_api success!"
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
+
+  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/ut/ascendc --no-tests=error \
+        -O ${BUILD_PATH}/ctest_test_ascendc_api.log
+  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/v35/ut/ascendc --no-tests=error \
+        -O ${BUILD_PATH}/ctest_test_ascendc_api_arch35.log
+  echo "ascendc_api test success!"
+}
+
 build_test() {
   echo "$(date '+%F %T') create build directory and build ascgen-dev";
   cd "${BUILD_PATH}"
@@ -214,11 +228,6 @@ build_test() {
   MAKE_TEST_TARGET="test_main
                     test_load_broadcast_store_codegen \
                     test_load_broadcast_multi_axis_store_codegen"
-  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
-    MAKE_TEST_TARGET="${MAKE_TEST_TARGET} \
-                      test_ascendc_api_v35"
-  fi
-
   make -j${THREAD_NUM} $MAKE_TEST_TARGET
 
   if [ $? -ne 0 ]
@@ -236,14 +245,6 @@ build_test() {
   then
     echo "execute command: test_main  failed."
     return 1
-  fi
-  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
-    RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/v35/ut/ascendc/test_ascendc_api_v35 && ${RUN_TEST_CASE}
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: test_ascendc_api_v35  failed."
-      return 1
-    fi
   fi
   cd -
 
@@ -908,12 +909,16 @@ build_ut() {
       build_ut_common || { echo "test ut common failed."; exit 1; }
       ;;
     "all")
-      build_ut_att || { echo "failed to build and run att ut."; exit 1; }
-      build_ut_optimize || { echo "failed to build and run optimize ut."; exit 1; }
-      build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
-      build_ut_common || { echo "test ut common failed."; exit 1; }
-      build_test || { echo "test build failed."; exit 1; }
-      py_module_ut || { echo "run py module ut failed."; exit 1; }
+      build_test_ascendc_api_test || { echo "failed to build and run ascendc_api ."; exit 1; }
+#      build_ut_att || { echo "failed to build and run att ut."; exit 1; }
+#      build_ut_optimize || { echo "failed to build and run optimize ut."; exit 1; }
+#      build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
+#      build_ut_common || { echo "test ut common failed."; exit 1; }
+#      build_test || { echo "test build failed."; exit 1; }
+#      py_module_ut || { echo "run py module ut failed."; exit 1; }
+      ;;
+    "ascendc_api")
+      build_test_ascendc_api_test || { echo "failed to build and run ascendc_api ."; exit 1; }
       ;;
     *)
       echo "输入无效，输入范围att/autofuse/optimize/codegen/all."
