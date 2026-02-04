@@ -38,6 +38,8 @@ class JsonFile {
     }
   }
 
+  explicit JsonFile(json j) noexcept : data_(std::move(j)), valid_(true) {}
+
   bool IsValid() const {
     return valid_;
   }
