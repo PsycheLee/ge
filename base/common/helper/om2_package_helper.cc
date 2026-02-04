@@ -117,7 +117,7 @@ Status Om2PackageHelper::SaveConstants(std::shared_ptr<ZipArchiveWriter> &zip_wr
   const std::string constants_json_str = json_file.Dump();
   const auto constants_config_path =
       FormatOm2Path(OM2_CONSTANTS_CONFIG_PATH_FORMAT, std::to_string(model_index).c_str());
-  GE_ASSERT_TRUE(zip_writer->WriteBytes(constants_config_path, constants_json_str.data(), constants_json_str.size()));
+  GE_ASSERT_TRUE(zip_writer->WriteBytes(constants_config_path, constants_json_str.data(), constants_json_str.size(), false));
 
   GELOGI("[OM2] Successfully saved model constants, total size = %zu bytes", ge_model->GetWeightSize());
   return SUCCESS;
@@ -268,7 +268,7 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
 
   const auto model_meta_info_str = model_meta_info.Dump();
   const auto model_meta_entry_path = FormatOm2Path(OM2_MODEL_META_PATH_FORMAT, std::to_string(model_index).c_str());
-  GE_ASSERT_TRUE(zip_writer->WriteBytes(model_meta_entry_path, model_meta_info_str.data(), model_meta_info_str.size()));
+  GE_ASSERT_TRUE(zip_writer->WriteBytes(model_meta_entry_path, model_meta_info_str.data(), model_meta_info_str.size(), false));
   GELOGI("Successfully saved model manifest");
   return SUCCESS;
 }
@@ -282,7 +282,7 @@ Status Om2PackageHelper::SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_wri
   (void)AttrUtils::GetStr(ge_model, ATTR_MODEL_ATC_CMDLINE, atc_cmdline);
   json_file.Set(OM2_ATC_COMMAND, atc_cmdline);
   const auto manifest_str = json_file.Dump();
-  GE_ASSERT_TRUE(zip_writer->WriteBytes(OM2_MANIFEST_PATH, manifest_str.data(), manifest_str.size()));
+  GE_ASSERT_TRUE(zip_writer->WriteBytes(OM2_MANIFEST_PATH, manifest_str.data(), manifest_str.size(), false));
   return SUCCESS;
 }
 
@@ -296,7 +296,7 @@ Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> 
   const std::string artifacts_base_dir = FormatOm2Path(OM2_RUNTIME_DIR_FORMAT, std::to_string(model_index).c_str());
   for (const auto &src_file_path : output_files) {
     const std::string entry_name = artifacts_base_dir + StringUtils::GetFileName(src_file_path);
-    GE_ASSERT_TRUE(zip_writer->WriteFile(entry_name, src_file_path), "Failed to write file [%s]",
+    GE_ASSERT_TRUE(zip_writer->WriteFile(entry_name, src_file_path, false), "Failed to write file [%s]",
                    src_file_path.c_str());
   }
   GELOGI("[OM2] Successfully saved all codegen artifacts");
