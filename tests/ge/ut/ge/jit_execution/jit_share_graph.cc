@@ -8,9 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "eager_style_graph_builder/all_ops_cpp.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "es_test_ops_ops.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
+#include "eager_style_graph_builder/compliant_node_builder.h"
 #include "framework/common/types.h"
 #include "jit_share_graph.h"
 
