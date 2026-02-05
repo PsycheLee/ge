@@ -113,7 +113,10 @@ std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_d
   return executor;
 }
 
-ge::graphStatus MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data) {
+}  // namespace gert
+
+namespace om2 {
+int32_t MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data) {
   auto data_buffer = reinterpret_cast<ge::DataBuffer *>(tensor_data);
   GE_ASSERT_NOTNULL(data_buffer->data);
   if (is_copied_to_tensor_data) {
@@ -123,20 +126,19 @@ ge::graphStatus MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_co
     GE_CHK_RT_RET(
         rtMemcpy(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE));
   }
-  return ge::GRAPH_SUCCESS;
+  return ge::SUCCESS;
 }
 
-ge::graphStatus MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm,
-                                         bool is_copied_to_tensor_data) {
+int32_t MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data) {
   auto data_buffer = reinterpret_cast<ge::DataBuffer *>(tensor_data);
   GE_ASSERT_NOTNULL(data_buffer->data);
   if (is_copied_to_tensor_data) {
-    GE_CHK_RT_RET(
-        rtMemcpyAsync(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
+    GE_CHK_RT_RET(rtMemcpyAsync(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length,
+                                RT_MEMCPY_DEVICE_TO_DEVICE, stm));
   } else {
-    GE_CHK_RT_RET(
-        rtMemcpyAsync(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
+    GE_CHK_RT_RET(rtMemcpyAsync(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length,
+                                RT_MEMCPY_DEVICE_TO_DEVICE, stm));
   }
-  return ge::GRAPH_SUCCESS;
+  return ge::SUCCESS;
 }
-}  // namespace gert
+}  // namespace om2
