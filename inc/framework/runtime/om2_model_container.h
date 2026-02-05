@@ -11,7 +11,6 @@
 #define AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
 #include "common/ge_visibility.h"
 #include "common/ge_common/ge_types.h"
-#include "common/helper/om2/zip_archive.h"
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
 #include "runtime/rts/rts_stream.h"
@@ -38,7 +37,7 @@ struct RunModelInfo {
 
 struct KernelBinInfo {
   std::string file;
-  ge::UniqueZipData data;
+  ge::UniqueByteBuffer data;
   size_t data_size;
 };
 
@@ -61,7 +60,7 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   std::string ws_dir_;
   std::string kernel_bin_dir_;
   std::vector<RunModelInfo> model_info_list_;
-  ge::UniqueZipData weight_buf_;
+  ge::UniqueByteBuffer weight_buf_;
   std::vector<KernelBinInfo> kernel_bin_info_;
 };
 } // namespace gert
