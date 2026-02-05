@@ -331,8 +331,8 @@ typedef void *Om2ModelHandle;
 typedef void *GeTensorHandle;
 
 // TODO: Remove - legacy async interface for tensor data transfer. Originally defined in libom2_executor.so.
-ge::Status MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
-ge::Status MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
+int32_t MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
+int32_t MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
 
 struct BinDataInfo {
   const void *data;
@@ -700,12 +700,12 @@ Status GenRunImpl(Om2CodegenContext &context, Program &program) {
         const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
         output_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, "
                                           << input_offsets[i] << ");" << std::endl;
-        output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(ge::GeOm2Utils::MemcpyTensorData(output_data["
+        output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(om2::MemcpyTensorData(output_data["
                                           << output_data_index << "], " << addr_var_name << ", true));" << std::endl;
         output_memcpy_tensor_data_async_content << "  auto " << addr_var_name
                                                 << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << input_offsets[i] << ");"
                                                 << std::endl;
-        output_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(ge::GeOm2Utils::MemcpyTensorDataAsync(output_data["
+        output_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(om2::MemcpyTensorDataAsync(output_data["
                                                 << output_data_index << "], " << addr_var_name
                                                 << ", exe_stream, true));" << std::endl;
         output_data_index++;
@@ -805,6 +805,9 @@ Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <vector>
+#include <unordered_map>
+#include <functional>
 
 #include "securec.h"
 #include "acl/acl.h"
