@@ -165,7 +165,7 @@ Status KernelExTaskInfo::AssembleInputOutputAddr() {
   return SUCCESS;
 }
 
-rtFuncHandle KernelExTaskInfo::GetFuncHandle() {
+aclrtFuncHandle KernelExTaskInfo::GetFuncHandle() {
   auto kernel_handles_manager = davinci_model_->GetKernelHandlesManager(KernelHandleType::kAicpu);
   GE_ASSERT_NOTNULL(kernel_handles_manager);
   GE_ASSERT_NOTNULL(op_desc_);
