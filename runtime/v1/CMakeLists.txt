@@ -463,6 +463,8 @@ target_include_directories(hybrid_executor PRIVATE
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/runtime/include/external/acl/error_codes
+    ${TOP_DIR}/hcomm/pkg_inc
+    ${TOP_DIR}/hcomm/include
 )
 
 target_link_options(hybrid_executor PRIVATE
