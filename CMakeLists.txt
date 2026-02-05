@@ -550,9 +550,11 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
             add_dependencies(ge-executor ge_common ge_executor_shared ge_common_base davinci_executor hybrid_executor gert register
                     graph npu_sched_model_loader lowering register_static graph_base model_deployer data_flow_base hcom_executor)
             add_dependencies(ge-executor acl_mdl acl_mdl_impl acl_op_executor acl_op_executor_impl acl_cblas)
-            add_dependencies(ge-executor runtime_update_model_param_dav_2201)
             add_dependencies(ge-executor ge_common_stub stub_lowering atc_stub_graph gert_stub hybrid_executor_stub stub_register stub_acl_mdl
                     stub_acl_cblas stub_acl_op_executor)
+            if(ENABLE_BUILD_DEVICE) # 交叉编译
+                add_dependencies(ge-executor runtime_update_model_param_dav_2201)
+            endif()
         else()
             # MDC 运行态编译
             message("[MDC compile] MDC compile target set.")

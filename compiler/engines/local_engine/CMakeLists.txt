@@ -66,7 +66,6 @@ target_link_libraries(ge_local_engine PRIVATE
     intf_pub
     msprof_headers
     runtime_headers
-    cce_headers
     -Wl,--no-as-needed
     graph
     graph_base

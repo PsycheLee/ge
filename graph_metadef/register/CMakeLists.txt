@@ -199,7 +199,7 @@ target_link_libraries(register_static PRIVATE
     slog_headers
     msprof_headers
     mmpa_headers
-    cce_headers
+    aicpu_headers
     runtime_headers
     metadef_headers
 )

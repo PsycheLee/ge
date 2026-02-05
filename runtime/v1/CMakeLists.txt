@@ -556,7 +556,7 @@ target_link_libraries(hybrid_executor_stub PRIVATE
     mmpa_headers
     runtime_headers
     metadef_headers
-    cce_headers
+    aicpu_headers
     c_sec_headers
     ascend_protobuf_shared_headers
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>

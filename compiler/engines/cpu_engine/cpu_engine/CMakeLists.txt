@@ -188,7 +188,7 @@ target_link_libraries(host_cpu_engine PRIVATE
     intf_pub
     msprof_headers
     runtime_headers
-    cce_headers
+    aicpu_headers
     air_headers
     c_sec_headers
     mmpa_headers
