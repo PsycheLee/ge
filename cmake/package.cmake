@@ -277,9 +277,11 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
                 ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64/stub/minios/aarch64
         )
-        install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/dav_2201/UpdateModelParam_dav_2201.o
-                DESTINATION ${BUILD_COMPONENT}/lib64
-        )
+        if(ENABLE_BUILD_DEVICE)
+            install(FILES ${CMAKE_SOURCE_DIR}/build/runtime/ops/update_model_param/dav_2201/UpdateModelParam_dav_2201.o
+                    DESTINATION ${BUILD_COMPONENT}/lib64
+            )
+        endif()
     else()
        # MDC 运行态编译
         install(TARGETS ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas

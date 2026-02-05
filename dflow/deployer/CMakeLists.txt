@@ -217,7 +217,6 @@ target_link_libraries(model_deployer PRIVATE
         intf_pub
         ascendcl
         msprof_headers
-        cce_headers
         datagw_headers
         metadef_headers
         hccl_headers

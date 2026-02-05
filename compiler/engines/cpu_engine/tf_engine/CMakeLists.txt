@@ -66,7 +66,6 @@ add_library(aicpu_tf_engine SHARED
 target_link_libraries(aicpu_tf_engine PRIVATE
     intf_pub
     msprof_headers
-    cce_headers
     air_headers
     datagw_headers
     c_sec_headers
