@@ -146,3 +146,8 @@
 
    可以发现模型已按预期优化，即ReLu被移动到到Concat前。
 
+   - 若未获得预期结果，可设置如下环境变量将日志打印到屏幕，来定位原因。
+     ```bash
+      export ASCEND_SLOG_PRINT_TO_STDOUT=1 #日志打印到屏幕
+      export ASCEND_GLOBAL_LOG_LEVEL=0 #日志级别为debug级别
+     ```
