@@ -307,7 +307,7 @@ void KernelTaskInfo::UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs) {
   }
 }
 
-rtBinHandle KernelTaskInfo::GetBinHandle(const domi::TaskDef &task_def) const {
+aclrtBinHandle KernelTaskInfo::GetBinHandle(const domi::TaskDef &task_def) const {
   if (IsAllKernel(task_type_) || ModelUtils::IsAICoreKernel(kernel_type_)) {
     auto kernel_handles_manager = davinci_model_->GetKernelHandlesManager(KernelHandleType::kAicore);
     GE_ASSERT_NOTNULL(kernel_handles_manager);
@@ -351,7 +351,7 @@ rtBinHandle KernelTaskInfo::GetBinHandle(const domi::TaskDef &task_def) const {
   return nullptr;
 }
 
-void KernelTaskInfo::SetExceptionCallback(rtBinHandle bin_handle) {
+void KernelTaskInfo::SetExceptionCallback(aclrtBinHandle bin_handle) {
   const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
     static_cast<gert::OppImplVersionTag>(op_desc_->GetOppImplVersion()));
   if (space_registry == nullptr) {
@@ -372,7 +372,7 @@ void KernelTaskInfo::SetExceptionCallback(rtBinHandle bin_handle) {
   }
 }
 
-rtFuncHandle KernelTaskInfo::GetFuncHandle(const domi::TaskDef &task_def) {
+aclrtFuncHandle KernelTaskInfo::GetFuncHandle(const domi::TaskDef &task_def) {
   auto bin_handle = GetBinHandle(task_def);
   GE_ASSERT_NOTNULL(bin_handle);
   GE_ASSERT_NOTNULL(op_desc_);
@@ -585,7 +585,7 @@ Status KernelTaskInfo::DistributeTask() {
   launch_kernel_param.launch_config.is_block_task_prefetch = is_block_task_prefetch_;
   launch_kernel_param.launch_config.is_data_dump = is_data_dump_;
   if ((task_type_ == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL) || (task_type_ == ModelTaskType::MODEL_TASK_VECTOR_KERNEL)) {
-    launch_kernel_param.launch_config.engine_type = RT_ENGINE_TYPE_AIV;
+    launch_kernel_param.launch_config.engine_type = ACL_RT_ENGINE_TYPE_AIV;
   }
   bool op_exec_never_timeout = false;
   if (AttrUtils::GetBool(op_desc_, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout)
