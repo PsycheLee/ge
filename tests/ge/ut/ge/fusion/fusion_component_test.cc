@@ -12,9 +12,7 @@
 #include "common/share_graph.h"
 #include "common/topo_checker.h"
 
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "tests/ge/ut/ge/fusion/es_ops/es_apis.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -22,6 +20,7 @@
 
 #include "ge/fusion/pattern_matcher.h"
 #include "ge/fusion/pattern.h"
+#include "ge/es_graph_builder.h"
 #include "ge/fusion/graph_rewriter.h"
 
 namespace ge {
@@ -31,7 +30,6 @@ class UtestFusionComponent : public testing::Test {
   static void SetUpTestSuite() {}
   static void TearDownTestSuite() {}
 };
-
 
 /**
  * pattern graph:    target graph:          replace graph:
@@ -54,45 +52,38 @@ class UtestFusionComponent : public testing::Test {
  */
 TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
   // build target graph
-  auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
-  auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  auto target_graph_builder = es::EsGraphBuilder("target");
+  auto target_data = target_graph_builder.CreateInput(0);
+  es::EsTensorHolder last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
-    auto abs1 = EsAbs(target_data);
-    auto exp = EsExp(abs1, 0 , 0, 0);
-    auto relu = EsRelu(abs1);
-    last_add = EsAdd(exp, relu);
+    auto abs1 = es::Abs(target_data);
+    auto exp = es::Exp(abs1, 0, 0, 0);
+    auto relu = es::Relu(abs1);
+    last_add = es::Add(exp, relu);
     target_data = last_add;
   }
-  target_esb_graph->SetGraphOutput(EsIdentity(last_add), 0);
-  ComputeGraphPtr target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_graph_builder.Build());
+  ComputeGraphPtr target_compute_graph =
+      GraphUtilsEx::GetComputeGraph(*target_graph_builder.BuildAndReset({es::Identity(last_add)}));
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
   // build pattern
-  auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
-  auto data = EsCreateGraphInput(esb_graph, 0);
-  auto abs1 = EsAbs(data);
-  auto exp = EsExp(abs1, 0 , 0, 0);
-  auto relu = EsRelu(abs1);
-  esb_graph->SetGraphOutput(exp, 0);
-  esb_graph->SetGraphOutput(relu, 1);
-  auto graph = pattern_graph.Build();
+  auto pattern_graph = es::EsGraphBuilder("pattern");
+  auto data = pattern_graph.CreateInput(0);
+  auto abs1 = es::Abs(data);
+  auto exp = es::Exp(abs1, 0, 0, 0);
+  auto relu = es::Relu(abs1);
+  auto graph = pattern_graph.BuildAndReset({exp, relu});
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
 
   // build replacement graph
-  auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
-  auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
-  auto relu_r = EsRelu(data_replace);
-  auto abs_r = EsAbs(data_replace);
-  replace_esb_graph->SetGraphOutput(relu_r, 0);
-  replace_esb_graph->SetGraphOutput(abs_r, 1);
-  auto replace_graph = replace_graph_builder.Build();
+  auto replace_graph_builder = es::EsGraphBuilder("repalce");
+  auto data_replace = replace_graph_builder.CreateInput(0);
+  auto relu_r = es::Relu(data_replace);
+  auto abs_r = es::Abs(data_replace);
+  auto replace_graph = replace_graph_builder.BuildAndReset({relu_r, abs_r});
 
   // Simulate pass core match and replace
-  PatternMatcher matcher(std::move(pattern), target_graph);
+  PatternMatcher matcher(std::move(pattern), std::move(target_graph));
   std::unique_ptr<MatchResult> match;
   GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "before_replace_abs");
   while ((match = matcher.MatchNext()), match != nullptr) {
@@ -108,8 +99,7 @@ TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
   for (const auto &node : target_compute_graph->GetDirectNode()) {
     if (node->GetType() == "Add") {
       auto checker = gert::NodeTopoChecker(node);
-      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"},{"Abs"}}),
-                "success");
+      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"}, {"Abs"}}), "success");
       add_count++;
     }
   }
@@ -137,41 +127,34 @@ TEST_F(UtestFusionComponent, InputSingleConsumer_MultiOutputs_N2M) {
  */
 TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
   // build target graph
-  auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
-  auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  auto target_graph_builder = es::EsGraphBuilder("target");
+  auto target_data = target_graph_builder.CreateInput(0);
+  es::EsTensorHolder last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
-    auto abs1 = EsAbs(target_data);
-    auto exp = EsExp(abs1, 0 , 0, 0);
-    auto relu = EsRelu(abs1);
-    last_add = EsAdd(exp, relu);
+    auto abs1 = es::Abs(target_data);
+    auto exp = es::Exp(abs1, 0, 0, 0);
+    auto relu = es::Relu(abs1);
+    last_add = es::Add(exp, relu);
     target_data = last_add;
   }
-  target_esb_graph->SetGraphOutput(EsIdentity(last_add), 0);
-  ComputeGraphPtr target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_graph_builder.Build());
+  ComputeGraphPtr target_compute_graph =
+      GraphUtilsEx::GetComputeGraph(*target_graph_builder.BuildAndReset({es::Identity(last_add)}));
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
   // build pattern
-  auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
-  auto data = EsCreateGraphInput(esb_graph, 0);
-  auto exp = EsExp(data, 0 , 0, 0);
-  auto relu = EsRelu(data);
-  esb_graph->SetGraphOutput(exp, 0);
-  esb_graph->SetGraphOutput(relu, 1);
-  auto graph = pattern_graph.Build();
+  auto pattern_graph = es::EsGraphBuilder("pattern");
+  auto data = pattern_graph.CreateInput(0);
+  auto exp = es::Exp(data, 0, 0, 0);
+  auto relu = es::Relu(data);
+  auto graph = pattern_graph.BuildAndReset({exp, relu});
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
 
   // build replacement graph
-  auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
-  auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
-  auto relu_r = EsRelu(data_replace);
-  auto cast_r = EsCast(data_replace, DT_INT64);
-  replace_esb_graph->SetGraphOutput(relu_r, 0);
-  replace_esb_graph->SetGraphOutput(cast_r, 1);
-  auto replace_graph = replace_graph_builder.Build();
+  auto replace_graph_builder = es::EsGraphBuilder("repalce");
+  auto data_replace = replace_graph_builder.CreateInput(0);
+  auto relu_r = es::Relu(data_replace);
+  auto cast_r = es::Cast(data_replace, DT_INT64);
+  auto replace_graph = replace_graph_builder.BuildAndReset({relu_r, cast_r});
 
   // Simulate pass core match and replace
   PatternMatcher matcher(std::move(pattern), target_graph);
@@ -190,8 +173,7 @@ TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
   for (const auto &node : target_compute_graph->GetDirectNode()) {
     if (node->GetType() == "Add") {
       auto checker = gert::NodeTopoChecker(node);
-      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"},{"Cast"}}),
-                "success");
+      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"}, {"Cast"}}), "success");
       add_count++;
     }
   }
@@ -219,43 +201,36 @@ TEST_F(UtestFusionComponent, InputMultiConsumer_MultiOutputs_N2M) {
  */
 TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer_MultiOutputs_N2M) {
   // build target graph
-  auto target_graph_builder = es::Graph("target");
-  auto target_esb_graph = target_graph_builder.GetEsbGraph();
-  auto target_data = EsCreateGraphInput(target_esb_graph, 0);
-  EsbTensor *last_add = nullptr;
+  auto target_graph_builder = es::EsGraphBuilder("target");
+  auto target_data = target_graph_builder.CreateInput(0);
+  es::EsTensorHolder last_add = nullptr;
   for (size_t i = 0u; i < 10; ++i) {
-    auto abs1 = EsAbs(target_data);
-    auto exp = EsExp(abs1, 0 , 0, 0);
-    auto relu = EsRelu(abs1);
-    last_add = EsAdd(exp, relu);
+    auto abs1 = es::Abs(target_data);
+    auto exp = es::Exp(abs1, 0, 0, 0);
+    auto relu = es::Relu(abs1);
+    last_add = es::Add(exp, relu);
     target_data = last_add;
   }
-  target_esb_graph->SetGraphOutput(EsIdentity(last_add), 0);
-  ComputeGraphPtr target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_graph_builder.Build());
+  ComputeGraphPtr target_compute_graph =
+      GraphUtilsEx::GetComputeGraph(*target_graph_builder.BuildAndReset({es::Identity(last_add)}));
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
   // build pattern
-  auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
-  auto data = EsCreateGraphInput(esb_graph, 0);
-  auto data1 = EsCreateGraphInput(esb_graph, 1);
-  auto exp = EsExp(data, 0 , 0, 0);
-  auto relu = EsRelu(data1);
-  esb_graph->SetGraphOutput(exp, 0);
-  esb_graph->SetGraphOutput(relu, 1);
-  auto graph = pattern_graph.Build();
+  auto pattern_graph = es::EsGraphBuilder("pattern");
+  auto data = pattern_graph.CreateInput(0);
+  auto data1 = pattern_graph.CreateInput(1);
+  auto exp = es::Exp(data, 0, 0, 0);
+  auto relu = es::Relu(data1);
+  auto graph = pattern_graph.BuildAndReset({exp, relu});
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
 
   // build replacement graph
-  auto replace_graph_builder = es::Graph("repalce");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
-  auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
-  auto data_replace1 = EsCreateGraphInput(replace_esb_graph, 1);
-  auto relu_r = EsRelu(data_replace);
-  auto cast_r = EsCast(data_replace1, DT_INT64);
-  replace_esb_graph->SetGraphOutput(relu_r, 0);
-  replace_esb_graph->SetGraphOutput(cast_r, 1);
-  auto replace_graph = replace_graph_builder.Build();
+  auto replace_graph_builder = es::EsGraphBuilder("repalce");
+  auto data_replace = replace_graph_builder.CreateInput(0);
+  auto data_replace1 = replace_graph_builder.CreateInput(1);
+  auto relu_r = es::Relu(data_replace);
+  auto cast_r = es::Cast(data_replace1, DT_INT64);
+  auto replace_graph = replace_graph_builder.BuildAndReset({relu_r, cast_r});
 
   // Simulate pass core match and replace
   PatternMatcher matcher(std::move(pattern), target_graph);
@@ -274,14 +249,12 @@ TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer
   for (const auto &node : target_compute_graph->GetDirectNode()) {
     if (node->GetType() == "Add") {
       auto checker = gert::NodeTopoChecker(node);
-      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"},{"Cast"}}),
-                "success");
+      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"}, {"Cast"}}), "success");
       add_count++;
     }
   }
   EXPECT_EQ(add_count, 10);
 }
-
 
 /**
  *      data    const           data   const
@@ -293,31 +266,29 @@ TEST_F(UtestFusionComponent, TargetInputMultiConsumer_PatternInputSingleConsumer
  *      out                       out
  */
 TEST_F(UtestFusionComponent, TwoNode_2Input_1Output_WithConst_Replace) {
-  ComputeGraphPtr target_compute_graph =  gert::ShareGraph::LstmpGraph();
+  ComputeGraphPtr target_compute_graph = gert::ShareGraph::LstmpGraph();
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
   // build pattern
-  auto pattern_graph = es::Graph("pattern");
-  auto esb_graph = pattern_graph.GetEsbGraph();
-  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto pattern_graph = es::EsGraphBuilder("pattern");
+  auto data = pattern_graph.CreateInput(0);
   std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
   std::vector<int64_t> x_reshape_shape({3});
-  auto shape_const = EsCreateConstInt64(esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
-  auto reshape = EsReshape(data, shape_const, 0, 0);
-  auto transdata = EsTransData(reshape, "0", "29", 0, 0, 0);
-  esb_graph->SetGraphOutput(transdata, 0);
-  auto graph = pattern_graph.Build();
+  auto shape_const = pattern_graph.CreateConst(x_reshape_const_data,x_reshape_shape);
+  auto reshape = es::Reshape(data, shape_const, 0, 0);
+  auto transdata = es::TransData(reshape, "0", "29", 0, 0, 0);
+  auto graph = pattern_graph.BuildAndReset({transdata});
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
 
   // build replacement
   std::vector<int64_t> add_reshape_const_data({2, 1, 256});
   std::vector<int64_t> add_reshape_shape({3});
-  auto replace_graph_builder = es::Graph("replace");
-  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
-  auto add_const = EsCreateConstInt64(replace_esb_graph, add_reshape_const_data.data(), add_reshape_shape.data(), add_reshape_shape.size());
-  auto add_tensor = EsAdd(EsCreateGraphInput(replace_esb_graph, 0), add_const);
-  replace_esb_graph->SetGraphOutput(EsRelu(add_tensor), 0);
-  auto replace_graph = replace_graph_builder.Build();
+  auto replace_graph_builder = es::EsGraphBuilder("replace");
+
+  auto replace_data = replace_graph_builder.CreateInput(0);
+  auto add_const = replace_graph_builder.CreateConst(add_reshape_const_data,add_reshape_shape);
+  auto add_tensor = es::Add(replace_data, add_const);
+  auto replace_graph = replace_graph_builder.BuildAndReset({es::Relu(add_tensor)});
 
   // build boundary
   PatternMatcher matcher(std::move(pattern), target_graph);
@@ -340,8 +311,7 @@ TEST_F(UtestFusionComponent, TwoNode_2Input_1Output_WithConst_Replace) {
     }
     if (node->GetType() == "Relu") {
       auto checker = gert::NodeTopoChecker(node);
-      EXPECT_EQ(checker.StrictConnectFrom({{"Add"}}),
-                "success");
+      EXPECT_EQ(checker.StrictConnectFrom({{"Add"}}), "success");
       EXPECT_EQ(checker.StrictConnectTo(0, {{"DynamicRNNV3"}}), "success");
     }
     if (node->GetType() == "Add") {
@@ -363,4 +333,4 @@ TEST_F(UtestFusionComponent, TwoNode_2Input_1Output_WithConst_Replace) {
   }
 }
 }  // namespace fusion
-} // namespace ge
+}  // namespace ge

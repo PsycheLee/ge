@@ -358,7 +358,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         endif ()
 
         if (ENABLE_PARSER_ST)
-            add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test)
+            add_dependencies(select_targets graphtuner_executor st_parser graph_engine_compile_test fusion_pass_test)
         endif ()
 
         if(ENABLE_DFLOW_ST)
@@ -371,6 +371,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                     ut_libge_multiparts_utest
                     ut_libge_symbol_infer_utest
                     ut_libge_others_utest
+                    ut_libge_fusion_pass_utest
                     ut_libge_distinct_load_utest
                     ut_libge_kernel_utest
                     ut_libge_label_maker_utest

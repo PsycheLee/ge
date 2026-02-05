@@ -10,9 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "tests/ge/ut/ge/fusion/es_ops/es_apis.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -21,6 +19,7 @@
 
 #include "ge/fusion/pass/pattern_fusion_pass.h"
 #include "ge/fusion/pattern.h"
+#include "ge/es_graph_builder.h"
 
 #include "common/topo_checker.h"
 #include "register/custom_pass_context_impl.h"
@@ -50,22 +49,19 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output) {
     std::vector<PatternUniqPtr> Patterns() override {
       std::vector<PatternUniqPtr> patterns;
       // build pattern graph
-      auto pattern_graph = es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
-      esb_graph->SetGraphOutput(transdata, 0);
-      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto transdata = TransData(data, "0", "29", 0, 0, 0);
+      auto graph = pattern_graph.BuildAndReset({transdata});
+      auto pattern = std::make_unique<Pattern>(std::move(*graph));
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu});
     }
   };
 
@@ -114,22 +110,20 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_AfterInfershape) {
    protected:
     std::vector<PatternUniqPtr> Patterns() override {
       std::vector<PatternUniqPtr> patterns;
-      auto pattern_graph = es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
-      esb_graph->SetGraphOutput(transdata, 0);
-      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      // build pattern graph
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto transdata = TransData(data, "0", "29", 0, 0, 0);
+      auto graph = pattern_graph.BuildAndReset({transdata});
+      auto pattern = std::make_unique<Pattern>(std::move(*graph));
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph_builder = es::Graph("replacement");
-      auto esb_graph = replace_graph_builder.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      auto repalcement_graph = replace_graph_builder.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = Relu(data);
+      auto repalcement_graph = replace_graph.BuildAndReset({relu});
       // mock infer func
       const auto stub_infer_func = [](Operator &op) {
         auto input_shape = op.GetInputDesc(0).GetShape();
@@ -144,7 +138,7 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_AfterInfershape) {
 
       std::vector<SubgraphInput> subgraph_inputs;
       match_result->ToSubgraphBoundary()->GetAllInputs(subgraph_inputs);
-      std::vector<Shape> input_shapes;
+      std::vector<ge::Shape> input_shapes;
       for (const auto &subgraph_input : subgraph_inputs) {
         auto boundary_input = subgraph_input.GetAllInputs();
 
@@ -223,12 +217,11 @@ TEST_F(UtestPatternFusionPass, NotMeetRequirement) {
     std::vector<PatternUniqPtr> Patterns() override {
       std::vector<PatternUniqPtr> patterns;
       // build pattern graph
-      auto pattern_graph = es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
-      esb_graph->SetGraphOutput(transdata, 0);
-      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto transdata = TransData(data, "0", "29", 0, 0, 0);
+      auto graph = pattern_graph.BuildAndReset({transdata});
+      auto pattern = std::make_unique<Pattern>(std::move(*graph));
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
@@ -236,12 +229,10 @@ TEST_F(UtestPatternFusionPass, NotMeetRequirement) {
       return false;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu});
     }
   };
 
@@ -259,12 +250,11 @@ TEST_F(UtestPatternFusionPass, RepalceFailed) {
     std::vector<PatternUniqPtr> Patterns() override {
       std::vector<PatternUniqPtr> patterns;
       // build pattern graph
-      auto pattern_graph = es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
-      esb_graph->SetGraphOutput(transdata, 0);
-      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto transdata = TransData(data, "0", "29", 0, 0, 0);
+      auto graph = pattern_graph.BuildAndReset({transdata});
+      auto pattern = std::make_unique<Pattern>(std::move(*graph));
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
@@ -272,14 +262,11 @@ TEST_F(UtestPatternFusionPass, RepalceFailed) {
       return true;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto data1 = EsCreateGraphInput(esb_graph, 1);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      esb_graph->SetGraphOutput(data1, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto data1 = replace_graph.CreateInput(1);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu, data1});
     }
   };
 
@@ -309,22 +296,18 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_EnableIrAttrMatch_NotCh
     std::vector<PatternUniqPtr> Patterns() override {
       std::vector<PatternUniqPtr> patterns;
       // build pattern graph
-      auto pattern_graph = es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
-      esb_graph->SetGraphOutput(transdata, 0);
-      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto transdata = es::TransData(data, "0", "29", 0, 0, 0);
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset({transdata})));
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = es::Relu(data);
+      return replace_graph.BuildAndReset({relu});
     }
   };
 
@@ -349,19 +332,20 @@ TEST_F(UtestPatternFusionPass, SingleNode_1Input_1Output_EnableIrAttrMatch_NotCh
 //          netoutput
 TEST_F(UtestPatternFusionPass, CycleMakerPass_NotChange) {
   // define target graph
-  auto target_graph_builder = es::Graph("target");
-  auto esb_target_graph = target_graph_builder.GetEsbGraph();
-  auto data0 = EsCreateGraphInput(esb_target_graph, 0);
-  auto data1 = EsCreateGraphInput(esb_target_graph, 1);
-  auto abs = EsAbs(data0);
-  auto relu = EsRelu(abs);
-  auto abs1 = EsAbs(relu);
-  auto relu1 = EsRelu(data1);
-  auto add = EsAdd(abs1, relu1);
-  GraphUtils::AddEdge(abs->GetProducer()->GetOutControlAnchor(), relu1->GetProducer()->GetInControlAnchor());
-  GraphUtils::AddEdge(relu1->GetProducer()->GetOutControlAnchor(), abs1->GetProducer()->GetInControlAnchor());
-  esb_target_graph->SetGraphOutput(add, 0);
-  auto target_graph = std::make_shared<Graph>(*target_graph_builder.Build());
+  auto target_graph_builder = EsGraphBuilder("target");
+
+  auto data0 = target_graph_builder.CreateInput(0);
+  auto data1 = target_graph_builder.CreateInput(1);
+  auto abs = Abs(data0);
+  auto relu = Relu(abs);
+  auto abs1 = Abs(relu);
+  auto relu1 = Relu(data1);
+  auto add = Add(abs1, relu1);
+  GraphUtils::AddEdge(NodeAdapter::GNode2Node(*abs.GetProducer())->GetOutControlAnchor(),
+    NodeAdapter::GNode2Node(*relu1.GetProducer())->GetInControlAnchor());
+  GraphUtils::AddEdge(NodeAdapter::GNode2Node(*relu1.GetProducer())->GetOutControlAnchor(),
+    NodeAdapter::GNode2Node(*abs1.GetProducer())->GetInControlAnchor());
+  auto target_graph = std::make_shared<Graph>(*target_graph_builder.BuildAndReset({add}));
 
   class CycleMakerPass : public PatternFusionPass {
    public:
@@ -369,22 +353,18 @@ TEST_F(UtestPatternFusionPass, CycleMakerPass_NotChange) {
    protected:
     std::vector<PatternUniqPtr> Patterns() override {
       std::vector<PatternUniqPtr> patterns;
-      auto pattern_graph = es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto abs1 = EsAbs(EsRelu(EsAbs(data)));
-      esb_graph->SetGraphOutput(abs1, 0);
-      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.Build()));
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto abs1 = Abs(Relu(Abs(data)));
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset({abs1})));
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu});
     }
   };
 
@@ -400,35 +380,33 @@ TEST_F(UtestPatternFusionPass, CaptureTensors) {
     std::vector<PatternUniqPtr> Patterns() override {
       // build pattern graph
       std::vector<PatternUniqPtr> patterns;
-      auto pattern_graph = ::es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto data1 = EsCreateGraphInput(esb_graph, 1);
-      auto add_tensor = EsAdd(data, data1);
-      esb_graph->SetGraphOutput(add_tensor, 0);
-      auto graph = pattern_graph.Build();
-      auto pattern = std::make_unique<Pattern>(std::move(*graph));
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
+      auto data1 = pattern_graph.CreateInput(1);
+      auto add_tensor = es::Add(data, data1);
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset({add_tensor})));
 
-      pattern->CaptureTensor({NodeAdapter::Node2GNode(data->GetProducer()), 0})
-          .CaptureTensor({NodeAdapter::Node2GNode(data1->GetProducer()), 0});
+      pattern->CaptureTensor({*data.GetProducer(), 0})
+          .CaptureTensor({*data1.GetProducer(), 0});
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
     bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
       NodeIo capture_io_0;
       NodeIo capture_io_1;
+      std::vector<NodeIo> node_outputs;
+      EXPECT_EQ(match_result->GetPattern()->GetCapturedTensors(node_outputs), SUCCESS);
+      EXPECT_EQ(node_outputs.size(), 2);
       EXPECT_EQ(match_result->GetCapturedTensor(0, capture_io_0), SUCCESS);
       EXPECT_EQ(match_result->GetCapturedTensor(1, capture_io_1), SUCCESS);
       return true;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = ::es::Graph("pattern");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto data1 = EsCreateGraphInput(esb_graph, 1);
-      auto add_tensor = EsAdd(data, data1);
-      esb_graph->SetGraphOutput(add_tensor, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto data1 = replace_graph.CreateInput(1);
+      auto add_tensor = es::Add(data, data1);
+      return replace_graph.BuildAndReset({add_tensor});
     }
   };
 
@@ -446,19 +424,14 @@ TEST_F(UtestPatternFusionPass, CaptureData) {
     std::vector<PatternUniqPtr> Patterns() override {
       // build pattern graph
       std::vector<PatternUniqPtr> patterns;
-      auto pattern_graph = ::es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
       std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
       std::vector<int64_t> x_reshape_shape({3});
-      auto shape_const =
-          EsCreateConstInt64(esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
-      auto reshape = EsReshape(data, shape_const, 0, 0);
-      esb_graph->SetGraphOutput(reshape, 0);
-      auto graph = pattern_graph.Build();
-      auto pattern = std::make_unique<Pattern>(std::move(*graph));
-
-      pattern->CaptureTensor({NodeAdapter::Node2GNode(shape_const->GetProducer()), 0});
+      auto shape_const =pattern_graph.CreateConst(x_reshape_const_data, x_reshape_shape);
+      auto reshape = es::Reshape(data, shape_const, 0, 0);
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset({reshape})));
+      pattern->CaptureTensor(shape_const);
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
@@ -471,16 +444,13 @@ TEST_F(UtestPatternFusionPass, CaptureData) {
       return true;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = ::es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
       std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
       std::vector<int64_t> x_reshape_shape({3});
-      auto shape_const =
-          EsCreateConstInt64(esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
-      auto reshape = EsReshape(data, shape_const, 0, 0);
-      esb_graph->SetGraphOutput(reshape, 0);
-      return replace_graph.Build();
+      auto shape_const =replace_graph.CreateConst(x_reshape_const_data, x_reshape_shape);
+      auto reshape = es::Reshape(data, shape_const, 0, 0);
+      return replace_graph.BuildAndReset({reshape});
     }
   };
 
@@ -498,19 +468,15 @@ TEST_F(UtestPatternFusionPass, GetPatternName) {
     std::vector<PatternUniqPtr> Patterns() override {
       // build pattern graph
       std::vector<PatternUniqPtr> patterns;
-      auto pattern_graph = ::es::Graph("pattern");
-      auto esb_graph = pattern_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto pattern_graph = EsGraphBuilder("pattern");
+      auto data = pattern_graph.CreateInput(0);
       std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
       std::vector<int64_t> x_reshape_shape({3});
-      auto shape_const =
-          EsCreateConstInt64(esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
-      auto reshape = EsReshape(data, shape_const, 0, 0);
-      esb_graph->SetGraphOutput(reshape, 0);
-      auto graph = pattern_graph.Build();
+      auto shape_const = pattern_graph.CreateConst(x_reshape_const_data, x_reshape_shape);
+      auto reshape = Reshape(data, shape_const, 0, 0);
+      auto graph = pattern_graph.BuildAndReset({reshape});
       auto pattern = std::make_unique<Pattern>(std::move(*graph));
 
-      pattern->CaptureTensor({NodeAdapter::Node2GNode(shape_const->GetProducer()), 0});
       patterns.emplace_back(std::move(pattern));
       return patterns;
     }
@@ -520,16 +486,14 @@ TEST_F(UtestPatternFusionPass, GetPatternName) {
       return true;
     }
     std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
-      auto replace_graph = ::es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto replace_graph = EsGraphBuilder("pattern");
+      auto data = replace_graph.CreateInput(0);
       std::vector<int64_t> x_reshape_const_data({-1, 1, 256});
       std::vector<int64_t> x_reshape_shape({3});
-      auto shape_const =
-          EsCreateConstInt64(esb_graph, x_reshape_const_data.data(), x_reshape_shape.data(), x_reshape_shape.size());
-      auto reshape = EsReshape(data, shape_const, 0, 0);
-      esb_graph->SetGraphOutput(reshape, 0);
-      return replace_graph.Build();
+      auto shape_const = replace_graph.CreateConst(x_reshape_const_data, x_reshape_shape);
+      auto reshape = Reshape(data, shape_const, 0, 0);
+      auto graph = replace_graph.BuildAndReset({reshape});
+      return replace_graph.BuildAndReset({reshape});
     }
   };
 

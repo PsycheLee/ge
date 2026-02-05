@@ -468,6 +468,7 @@ target_link_libraries(ge_compiler
     PUBLIC
         air_headers
         metadef_headers
+        eager_style_graph_builder_base
 )
 
     ###############################################################

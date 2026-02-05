@@ -982,21 +982,34 @@ set(PASS_TEST_FILES
     "graph/passes/concat_notask_pass_unittest.cc"
     "graph/passes/auto_fuse_pass_unittest.cc"
     "graph/passes/algebraic_simplification_pass_unittest.cc"
-    "fusion/pattern_unittest.cc"
-    "fusion/fusion_utils_unittest.cc"
-    "fusion/subgraph_boundary_unittest.cc"
-    "fusion/graph_rewriter_unittest.cc"
     "fusion/node_matcher/constant_node_matcher_unittest.cc"
     "fusion/node_matcher/data_node_matcher_unittest.cc"
     "fusion/node_matcher/normal_node_matcher_unittest.cc"
+)
+
+set(FUSION_PASS_TEST_FILES
+    "fusion/es_ops/es_Relu.cpp"
+    "fusion/es_ops/es_TransData.cpp"
+    "fusion/es_ops/es_Shape.cpp"
+    "fusion/es_ops/es_Abs.cpp"
+    "fusion/es_ops/es_Exp.cpp"
+    "fusion/es_ops/es_Add.cpp"
+    "fusion/es_ops/es_Identity.cpp"
+    "fusion/es_ops/es_Cast.cpp"
+    "fusion/es_ops/es_Reshape.cpp"
+    "fusion/es_ops/es_AddLayerNorm.cpp"
+    "fusion/pattern_unittest.cc"
     "fusion/pattern_matcher_unittest.cc"
-    "fusion/pattern_matcher_config_unittest.cc"
     "fusion/match_result_unittest.cc"
     "fusion/fusion_component_test.cc"
     "fusion/pass/pattern_fusion_pass_unittest.cc"
     "fusion/pass/decompose_pass_unittest.cc"
     "fusion/pass/reg_pass_unittest.cc"
     "fusion/pass/fusion_pass_executor_unittest.cc"
+    "fusion/fusion_utils_unittest.cc"
+    "fusion/graph_rewriter_unittest.cc"
+    "fusion/subgraph_boundary_unittest.cc"
+    "fusion/pattern_matcher_config_unittest.cc"
 )
 
 set(KERNEL_TEST_FILES
@@ -1388,6 +1401,7 @@ target_link_libraries(ge_ut_common PRIVATE
     crypto_static
     ascendcl_stub
     data_flow_base
+    eager_style_graph_builder_base
 )
 
 target_link_libraries(ge_ut_common PUBLIC
@@ -1579,6 +1593,7 @@ target_link_libraries(ge_pass_common PRIVATE
     json
     aihac_autofusion
     ascendcl_stub
+    eager_style_graph_builder_base
 #    aihacb_autofusion
 )
 
@@ -1818,6 +1833,49 @@ target_link_libraries(ut_libge_others_utest
 
 add_test(NAME ut_libge_others_utest COMMAND ut_libge_others_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_others_utest.xml)
 set_tests_properties(ut_libge_others_utest PROPERTIES LABELS "ut;ge_common;ut_libge_others_utest" DEPENDS ut_libge_distinct_load_utest)
+
+# libge_fusion_pass_utest
+add_executable(ut_libge_fusion_pass_utest
+        ${FUSION_PASS_TEST_FILES}
+        ${JIT_EXECUTION_SRC_FILES}
+        ${COMMON_TEST_FILES}
+)
+
+add_dependencies(ut_libge_fusion_pass_utest mdat)
+
+target_compile_options(ut_libge_fusion_pass_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        -Wno-subobject-linkage
+)
+
+target_include_directories(ut_libge_fusion_pass_utest PRIVATE
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${ASCEND_INSTALL_PATH}/include
+        ${ASCGEN_DIR}/inc
+)
+
+target_compile_definitions(ut_libge_fusion_pass_utest PRIVATE
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+
+target_link_libraries(ut_libge_fusion_pass_utest
+        eager_style_graph_builder_base
+        intf_pub
+        metadef_headers
+        ascendcl_stub
+        ${AIR_COMMON_LINK_OPTION}
+        -Wl,--whole-archive
+        ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
+        rt2_registry_static
+        -Wl,--no-whole-archive
+        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
+)
+
+add_test(NAME ut_libge_fusion_pass_utest COMMAND ut_libge_fusion_pass_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_fusion_pass_utest.xml)
+set_tests_properties(ut_libge_fusion_pass_utest PROPERTIES LABELS "ut;ge_common;ut_libge_fusion_pass_utest" DEPENDS ut_libge_distinct_load_utest)
 
 # libge_label_maker_utest
 add_executable(ut_libge_label_maker_utest

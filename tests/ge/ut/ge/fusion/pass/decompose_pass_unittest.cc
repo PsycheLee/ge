@@ -10,9 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "tests/ge/ut/ge/fusion/es_ops/es_apis.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -21,6 +19,7 @@
 
 #include "ge/fusion/pass/decompose_pass.h"
 #include "ge/fusion/pattern.h"
+#include "ge/es_graph_builder.h"
 
 #include "common/topo_checker.h"
 #include "register/custom_pass_context_impl.h"
@@ -30,8 +29,7 @@ namespace fusion {
 using namespace es;
 class UtestDecomposePass : public testing::Test {
  public:
-  static void SetUpTestSuite() {
-  }
+  static void SetUpTestSuite() {}
   static void TearDownTestSuite() {}
 };
 /**
@@ -45,15 +43,15 @@ class UtestDecomposePass : public testing::Test {
 TEST_F(UtestDecomposePass, SingleNode_1Input_1Output) {
   // define pass
   class TransDataToReluPass : public DecomposePass {
-   TransDataToReluPass(const std::vector<AscendString> &op_types): DecomposePass(op_types) {}
+   public:
+    TransDataToReluPass(const std::vector<AscendString> &op_types) : DecomposePass(op_types) {}
+
    protected:
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu});
     }
   };
 
@@ -68,7 +66,8 @@ TEST_F(UtestDecomposePass, SingleNode_1Input_1Output) {
   for (const auto &node : target_compute_graph->GetDirectNode()) {
     if (node->GetType() == "DynamicRNNV3") {
       auto checker = gert::NodeTopoChecker(node);
-      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"}, {CONSTANT}, {CONSTANT}, {"Relu"}, {"Relu"}, {CONSTANT}}), "success");
+      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"}, {CONSTANT}, {CONSTANT}, {"Relu"}, {"Relu"}, {CONSTANT}}),
+                "success");
       EXPECT_EQ(checker.StrictConnectTo(0, {{"Relu"}}), "success");
       EXPECT_EQ(checker.StrictConnectTo(1, {{"Relu"}}), "success");
       EXPECT_EQ(checker.StrictConnectTo(2, {{"Relu"}}), "success");
@@ -93,11 +92,11 @@ TEST_F(UtestDecomposePass, SingleNode_1Input_1Output) {
       // check pass_name attr
       const std::string kPassName = "pass_name";
       std::vector<std::string> pass_names;
-      const bool has_pass_name_attr =
-          ge::AttrUtils::GetListStr(node->GetOpDesc(), kPassName, pass_names);
+      const bool has_pass_name_attr = ge::AttrUtils::GetListStr(node->GetOpDesc(), kPassName, pass_names);
       EXPECT_TRUE(has_pass_name_attr);
       EXPECT_TRUE(pass_names.size() == 1);
-      EXPECT_STREQ(pass_names[0].c_str(), "ge::fusion::UtestDecomposePass_SingleNode_1Input_1Output_Test::TestBody()::TransDataToReluPass");
+      EXPECT_STREQ(pass_names[0].c_str(),
+                   "ge::fusion::UtestDecomposePass_SingleNode_1Input_1Output_Test::TestBody()::TransDataToReluPass");
     }
   }
   EXPECT_EQ(transdata_2_relu_pass.Run(target_graph, context), NOT_CHANGED);
@@ -108,17 +107,16 @@ TEST_F(UtestDecomposePass, NotMeetRequirement_NOT_CHANGE) {
   class TransDataToReluPass : public DecomposePass {
    public:
     TransDataToReluPass(const std::vector<AscendString> &op_type) : DecomposePass(op_type) {}
+
    protected:
     bool MeetRequirements(const GNode &matched_node) override {
       return false;
     }
     std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      return replace_graph.Build();
+      auto replace_graph = EsGraphBuilder("replacement");
+      auto data = replace_graph.CreateInput(0);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu});
     }
   };
 
@@ -137,20 +135,20 @@ TEST_F(UtestDecomposePass, NotMeetRequirement_NOT_CHANGE) {
 TEST_F(UtestDecomposePass, ReplacementInvalid_Failed) {
   // define pass
   class TransDataToReluPass : public DecomposePass {
-    TransDataToReluPass(const std::vector<AscendString> &op_types): DecomposePass(op_types) {}
+   public:
+    TransDataToReluPass(const std::vector<AscendString> &op_types) : DecomposePass(op_types) {}
+
    protected:
     bool MeetRequirements(const GNode &matched_node) override {
       return true;
     }
-    std::unique_ptr<Graph> Replacement(const GNode &matched_node) override { // WRONG REPLACEMENT
-      auto replace_graph = es::Graph("replacement");
-      auto esb_graph = replace_graph.GetEsbGraph();
-      auto data = EsCreateGraphInput(esb_graph, 0);
-      auto data1 = EsCreateGraphInput(esb_graph, 1);
-      auto relu = EsRelu(data);
-      esb_graph->SetGraphOutput(relu, 0);
-      esb_graph->SetGraphOutput(data1, 1);
-      return replace_graph.Build();
+    std::unique_ptr<Graph> Replacement(const GNode &matched_node) override {  // WRONG REPLACEMENT
+      auto replace_graph = EsGraphBuilder("replacement");
+
+      auto data = replace_graph.CreateInput(0);
+      auto data1 = replace_graph.CreateInput(1);
+      auto relu = Relu(data);
+      return replace_graph.BuildAndReset({relu, data1});
     }
   };
 
@@ -162,5 +160,5 @@ TEST_F(UtestDecomposePass, ReplacementInvalid_Failed) {
   EXPECT_NE(ret, NOT_CHANGED);
   EXPECT_NE(ret, SUCCESS);
 }
-} // namespace fusion
-} // namespace ge
+}  // namespace fusion
+}  // namespace ge

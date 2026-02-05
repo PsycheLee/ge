@@ -63,6 +63,12 @@ class MatchResult {
   Status GetCapturedTensor(size_t capture_idx, NodeIo &node_output) const;
 
   /**
+  * 获取match result对应的pattern指针
+  * @return
+  */
+  const Pattern* GetPattern() const;
+
+  /**
    * 获取pattern中的pattern graph
    * @return
    */

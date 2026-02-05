@@ -161,20 +161,11 @@ add_executable(graph_engine_compile_test
         "${AIR_CODE_DIR}/tests/ge/st/testcase/common_setup.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/jit_execution/jit_share_graph.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/graph/common/ge_utils_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/fusion_utils_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/constant_node_matcher_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/data_node_matcher_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/normal_node_matcher_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_matcher_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_matcher_config_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/subgraph_boundary_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/graph_rewriter_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/match_result_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/pattern_fusion_pass_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/decompose_pass_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc"
-        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_autofuse_offline.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_v1_loop.cc"
         "${AIR_CODE_DIR}/tests/ge/st/testcase/test_deleted_op.cc"
@@ -221,6 +212,71 @@ target_link_libraries(graph_engine_compile_test
         -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub 
         gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
         )
+
+################################################################################
+# build fusion_pass_test
+add_executable(fusion_pass_test
+        "${AIR_CODE_DIR}/tests/ge/st/testcase/test_main.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Relu.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_TransData.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Shape.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Abs.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Exp.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Add.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Identity.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Cast.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_Reshape.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/es_ops/es_AddLayerNorm.cpp"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_matcher_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/match_result_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/pattern_fusion_pass_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/decompose_pass_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/fusion_utils_unittest.cc"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/graph_rewriter_unittest.cc"
+)
+
+target_compile_definitions(fusion_pass_test PRIVATE
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        google=ascend_private
+        CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
+)
+
+target_compile_options(fusion_pass_test PRIVATE
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -fno-access-control
+        -O0 -g
+        -Wno-write-strings
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+)
+
+target_include_directories(fusion_pass_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+        ${AIR_CODE_DIR}/tests/framework/macro_utils
+        ${ASCGEN_DIR}/inc
+        ${AIR_CODE_DIR}/inc
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+)
+
+target_link_libraries(fusion_pass_test
+        intf_pub
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -Wl,--whole-archive
+        graphengine
+        ascendcl_stub
+        flow_graph
+        -Wl,--no-whole-archive ge_runtime_stub
+        gert_op_impl ge_running_env ge_graph_dsl st_stubs ge_runtime_stub
+        GTest::gtest_main GTest::gtest GTest::gmock_main
+        -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
+        eager_style_graph_builder_base
+)
 
 add_subdirectory(fast_runtime_v2)
 add_subdirectory(fast_runtime_v2/dvpp/dvpp_rtkernel)

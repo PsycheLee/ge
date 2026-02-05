@@ -133,6 +133,10 @@ class MatchResultImpl {
     return captured_tensors_.GetCapturedTensor(capture_idx, node_output);
   }
 
+  const Pattern* GetPattern() const {
+    return pattern_;
+  }
+
   const Graph &GetPatternGraph() const {
     return pattern_->GetGraph();
   }
@@ -202,7 +206,7 @@ class MatchResultImpl {
         }
         captured_index++;
       }
-      matched_captured_tensor_.resize(captured_index + 1);
+      matched_captured_tensor_.resize(captured_index);
     }
 
     Status TryCaptureMatchedTensor(const NodeIo &p_node_output, const NodeIo &matched_node_output) {
@@ -231,6 +235,7 @@ class MatchResultImpl {
       node_output = {NodeAdapter::Node2GNode(out_data_anchor->GetOwnerNode()), out_data_anchor->GetIdx()};
       return SUCCESS;
     }
+
    private:
     std::set<OutDataAnchorPtr> pattern_captured_set_;
     std::map<OutDataAnchorPtr, size_t> pattern_captured_tensor_2_idx_;
@@ -325,6 +330,11 @@ std::unique_ptr<SubgraphBoundary> MatchResult::ToSubgraphBoundary() const {
 Status MatchResult::GetCapturedTensor(size_t captured_idx, NodeIo &node_output) const {
   GE_ASSERT_NOTNULL(impl_);
   return impl_->GetCapturedTensor(captured_idx, node_output);
+}
+
+const Pattern* MatchResult::GetPattern() const {
+  GE_ASSERT_NOTNULL(impl_);
+  return impl_->GetPattern();
 }
 
 const Graph &MatchResult::GetPatternGraph() const {
