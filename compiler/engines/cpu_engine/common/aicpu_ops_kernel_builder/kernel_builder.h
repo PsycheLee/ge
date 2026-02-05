@@ -99,10 +99,7 @@ class KernelBuilder {
    */
   virtual ge::Status GenSingleOpRunTask(const ge::NodePtr &node,
                                         STR_FWK_OP_KERNEL &task,
-                                        std::string &task_info) {
-    return ge::FAILED;
-  };
-
+                                        std::string &task_info) = 0;
   /**
    * Generate the task
    * @param count the memcopy times
@@ -111,10 +108,7 @@ class KernelBuilder {
    * @return status whether this operation success
    */
   virtual ge::Status GenMemCopyTask(uint64_t count, STR_FWK_OP_KERNEL &task,
-                                    std::string &task_info) {
-    return ge::FAILED;
-  };
-
+                                    std::string &task_info) = 0;
  protected:
   /**
    * Get workspace info
