@@ -805,6 +805,9 @@ Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <vector>
+#include <unordered_map>
+#include <functional>
 
 #include "securec.h"
 #include "acl/acl.h"
