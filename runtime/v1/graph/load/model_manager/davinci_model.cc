@@ -8858,7 +8858,15 @@ Status DavinciModel::LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_
     }
 
     if (need_update_with_op_desc) {
-      GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_to_load));
+      int32_t device_id = -1;
+      GE_CHK_RT_RET(rtGetDevice(&device_id));
+      fe::PlatFormInfos platform_infos_bak;
+      GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
+                     static_cast<uint32_t>(device_id), platform_infos_bak, true) == 0,
+                     "Get runtime platformInfos by device failed, deviceId = %d", device_id);
+
+      GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_bak));
+      platform_infos_to_load = platform_infos_bak;
     }
 
     auto it_to_launch = cust_platform_infos_addr_to_launch_.find(addr_key);
@@ -9014,10 +9022,15 @@ Status DavinciModel::LaunchFromOpMasterSo() {
 }
 
 Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node) {
-  const std::string soc_info = "SoCInfo";
-  fe::PlatFormInfos temp_info = platform_infos_;
+  int32_t device_id = -1;
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  fe::PlatFormInfos platform_infos_bak;
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
+                 static_cast<uint32_t>(device_id), platform_infos_bak, true) == 0,
+                 "Get runtime platformInfos by device failed, deviceId = %d", device_id);
+
   std::string addr_key;
-  bool need_update_with_op_desc = NeedUpdateCoreCountWithOpDesc(node, temp_info, addr_key);
+  bool need_update_with_op_desc = NeedUpdateCoreCountWithOpDesc(node, platform_infos_bak, addr_key);
 
   const auto &it = platform_infos_addr_.find(addr_key);
   if (it != platform_infos_addr_.cend()) {
@@ -9031,8 +9044,8 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodeP
   // platform_infos_在初始化过程中被rts/device级/global级/session级核数配置刷新过
   fe::PlatFormInfos *plat_form_info_ptr = &platform_infos_;
   if (need_update_with_op_desc) {
-    GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, temp_info));
-    plat_form_info_ptr = &temp_info;
+    GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_bak));
+    plat_form_info_ptr = &platform_infos_bak;
   }
   GE_CHK_STATUS_RET(LoadPlatformInfos(plat_form_info_ptr, copy_size, dev_addr, false, node), "Failed to load platform infos");
   // rtcpulaunch
