@@ -16,6 +16,7 @@
 #include "graph/def_types.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 class KernelExTaskInfo : public TaskInfo {
@@ -81,7 +82,7 @@ class KernelExTaskInfo : public TaskInfo {
   Status AssembleKernelBuffer(const STR_FWK_OP_KERNEL * const fwk_op_kernel) const;
   Status InitInputOutputAddr(const PisToArgs &args, const IowAddrs &iow_addrs);
   Status AssembleInputOutputAddr();
-  rtFuncHandle GetFuncHandle();
+  aclrtFuncHandle GetFuncHandle();
   uint32_t task_id_{0U};
   uint32_t stream_id_{0U};
   uint32_t kernel_buf_size_{0U};
@@ -107,7 +108,7 @@ class KernelExTaskInfo : public TaskInfo {
   std::vector<void *> workspace_data_addrs_;
   ArgsIoAddrsUpdater args_io_addrs_updater_;
   ArgsPlacement pls_{ArgsPlacement::kArgsPlacementHbm};
-  rtFuncHandle func_handle_{nullptr};
+  aclrtFuncHandle func_handle_{nullptr};
   bool is_data_dump_{false};
 };
 }  // namespace ge
