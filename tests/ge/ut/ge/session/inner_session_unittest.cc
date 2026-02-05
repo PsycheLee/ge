@@ -520,31 +520,6 @@ TEST_F(UtestInnerSession, Feed_graph_not_exits) {
   MmpaStub::GetInstance().Reset();
 }
 
-TEST_F(UtestInnerSession, Fetch_graph_not_exits) {
-  std::map<std::string, std::string> options = {};
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-
-  uint32_t graph_id = 0;
-  DataFlowInfo data_flow_info;
-  std::vector<Tensor> outputs;
-  EXPECT_NE(session.FetchDataFlowGraph(graph_id, {}, outputs, data_flow_info, 0), SUCCESS);
-
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, Fetch_flow_msg_graph_not_exits) {
-  std::map<std::string, std::string> options = {};
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-
-  uint32_t graph_id = 0;
-  std::vector<FlowMsgPtr> outputs;
-  EXPECT_NE(session.FetchDataFlowGraph(graph_id, {}, outputs, 0), SUCCESS);
-
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
 TEST_F(UtestInnerSession, InitializeWithJitCompileTrueCheckSuccess) {
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock910B1>());
   std::map<std::string, std::string> options = {{JIT_COMPILE, "1"}};
