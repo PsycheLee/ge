@@ -36,7 +36,13 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
     repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
   }
   AscendC::PipeBarrier<PIPE_V>();
-  Compare(compare_out, src0, src1, mode, mask, repeat_times, repeat_params);
+  uint32_t calc_size = 0;
+  if (repeat_times > MAX_REPEAT_TIME) {
+    for (; calc_size + MAX_REPEAT_TIME < repeat_times; calc_size += MAX_REPEAT_TIME) {
+      Compare(compare_out[calc_size], src0[calc_size], src1[calc_size], mode, mask, MAX_REPEAT_TIME, repeat_params);
+    }
+  }
+  Compare(compare_out[calc_size], src0[calc_size], src1[calc_size], mode, mask, (repeat_times - calc_size), repeat_params);
   Duplicate<half, true>(select_out, 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, 1, 8);
   AscendC::PipeBarrier<PIPE_V>();
   repeat_params = {1, 1, 1, 8, 8, 8};
