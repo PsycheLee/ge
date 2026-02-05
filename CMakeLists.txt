@@ -222,7 +222,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(OP_PROTO_DIR ${AIR_CODE_DIR}/tests/depends/op_stub/op_proto/inc)
     set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
     set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
-    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
+    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef) 
 
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
     set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
