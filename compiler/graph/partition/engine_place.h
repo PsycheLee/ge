@@ -52,6 +52,7 @@ class EnginePlacer {
   Status Run(bool direct_node_flag = true);
   Status AssignCompositeEngine();
   Status ReAssignEngine();
+  Status RunHostcpuEngineUpdatePass();
 
   // Get the unique node-engine map
   const NodeEngineMap &GetNodeEngineMap(bool is_composite_engine_mode) const;
