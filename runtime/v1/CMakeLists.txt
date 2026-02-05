@@ -227,6 +227,8 @@ target_include_directories(ge_executor PRIVATE
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/runtime/include/external/acl/error_codes
+    ${TOP_DIR}/hcomm/pkg_inc
+    ${TOP_DIR}/hcomm/include
 )
 
 target_link_libraries(ge_executor PRIVATE
@@ -290,6 +292,8 @@ target_include_directories(ge_executor_shared PRIVATE
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/runtime/include/external/acl/error_codes
+    ${TOP_DIR}/hcomm/pkg_inc
+    ${TOP_DIR}/hcomm/include
 )
 
 target_link_options(ge_executor_shared PRIVATE
