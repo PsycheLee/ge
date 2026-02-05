@@ -57,6 +57,8 @@ class AscGraphImpl {
 
   Expression CreateSizeVar(const std::string &name);
 
+  void ClearSizeVar();
+
   std::pair<AxisPtr, AxisPtr> BlockSplit(const int64_t axis_id, const std::string &outer_axis_name,
                                          const std::string &inner_axis_name);
 
