@@ -330,6 +330,10 @@ constexpr int32_t OUTPUT_NUM = )" +
 typedef void *Om2ModelHandle;
 typedef void *GeTensorHandle;
 
+// TODO: Remove - legacy async interface for tensor data transfer. Originally defined in libom2_executor.so.
+ge::Status MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
+ge::Status MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
+
 struct BinDataInfo {
   const void *data;
   size_t size;
@@ -805,7 +809,6 @@ Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
-#include "ge/ge_api.h"
 )";
   WriteInterfaceHeader(program, RAW_CODE_STMT(include_header));
   GenInterfaceHeaderMacros(context, program);
