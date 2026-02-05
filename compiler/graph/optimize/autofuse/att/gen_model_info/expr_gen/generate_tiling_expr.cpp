@@ -397,8 +397,8 @@ std::vector<SubAxis*> GenerateTilingExpr::CollectStoreSubAxes() const {
 }
 
 // 通过名称匹配添加 A 轴
-void GenerateTilingExpr::AddAxisByName(const SubAxis* sub_axis, const std::vector<AttAxisPtr>& arg_list,
-                                        std::vector<const AttAxis*>& result) const {
+void GenerateTilingExpr::AddAxisByName(const SubAxis *sub_axis, const std::vector<AttAxisPtr> &arg_list,
+                                        std::vector<const AttAxis*> &result) const {
   for (const auto &axis : arg_list) {
     if (axis->name == sub_axis->name) {
       result.push_back(axis.get());
@@ -408,21 +408,36 @@ void GenerateTilingExpr::AddAxisByName(const SubAxis* sub_axis, const std::vecto
   }
 }
 
-// 将表达式转换为 upper_bound 形式
-Expr GenerateTilingExpr::ApplyUpperBoundTransform(const Expr& size_expr) const {
+// 应用符号转换（通用函数）
+Expr GenerateTilingExpr::ApplySymbolTransform(const Expr &size_expr,
+                                              const SymbolTransformFunc &transform_func) const {
   auto symbols = size_expr.FreeSymbols();
   std::vector<std::pair<Expr, Expr>> replace_pairs;
 
-  for (const auto& sym : symbols) {
+  for (const auto &sym : symbols) {
     if (sym.IsConstExpr()) {
       continue;
     }
     std::string sym_name = Str(sym);
-    std::string upper_bound_expr = sym_name + ".upper_bound(" + sym_name + ".upper_bound_vars)";
-    replace_pairs.emplace_back(sym, ge::Symbol(upper_bound_expr.c_str()));
+    std::string transformed_expr = transform_func(sym_name);
+    replace_pairs.emplace_back(sym, ge::Symbol(transformed_expr.c_str()));
   }
 
   return size_expr.Replace(replace_pairs);
+}
+
+// 将表达式转换为 upper_bound 形式
+Expr GenerateTilingExpr::ApplyUpperBoundTransform(const Expr &size_expr) const {
+  return ApplySymbolTransform(size_expr, [](const std::string &sym_name) {
+    return sym_name + ".upper_bound(" + sym_name + ".upper_bound_vars)";
+  });
+}
+
+// 将原始轴转换为 axis.value 形式
+Expr GenerateTilingExpr::ApplyOriginalAxisTransform(const Expr &size_expr) const {
+  return ApplySymbolTransform(size_expr, [](const std::string &sym_name) {
+    return sym_name + ".value";
+  });
 }
 
 // 获取 cache_line_size
@@ -460,11 +475,14 @@ Expr GenerateTilingExpr::CalcPenaltyCoreNumRatio(const AttAxis *split_axis,
       final_size = ApplyUpperBoundTransform(size_expr);
       GELOGD("[DFX] CalcPenaltyCoreNumRatio: a_axis=%s (INNER, Tile), size=%s -> upper_bound=%s",
              a_axis->name.c_str(), Str(size_expr).c_str(), Str(final_size).c_str());
+    } else if (a_axis->axis_pos == AxisPosition::ORIGIN) {
+      final_size = ApplyOriginalAxisTransform(size_expr);
+      GELOGD("[DFX] CalcPenaltyCoreNumRatio: a_axis=%s (ORIGIN, Tile), size=%s -> size_value=%s",
+             a_axis->name.c_str(), Str(size_expr).c_str(), Str(final_size).c_str());
     } else {
       GELOGD("[DFX] CalcPenaltyCoreNumRatio: a_axis=%s (%s), size=%s (no upper_bound)",
              a_axis->name.c_str(),
-             a_axis->axis_pos == AxisPosition::OUTER ? "OUTER" :
-             a_axis->axis_pos == AxisPosition::MERGED ? "MERGED" : "ORIGIN",
+             a_axis->axis_pos == AxisPosition::OUTER ? "OUTER" : "MERGED",
              Str(size_expr).c_str());
     }
 

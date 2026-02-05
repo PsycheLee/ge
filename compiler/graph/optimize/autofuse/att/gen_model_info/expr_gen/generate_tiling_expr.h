@@ -16,6 +16,7 @@
 #include <string>
 #include <map>
 #include <set>
+#include <functional>
 #include "base/base_types.h"
 #include "gen_model_info.h"
 #include "parser/tuning_space.h"
@@ -90,11 +91,17 @@ private:
   // 辅助方法：将表达式转换为 upper_bound 形式
   Expr ApplyUpperBoundTransform(const Expr &size_expr) const;
 
+  Expr ApplyOriginalAxisTransform(const Expr &size_expr) const;
+
   // 辅助方法：获取 cache_line_size
   uint32_t GetCacheLineSize() const;
 
   // 辅助方法：应用惩罚配置到 ModelInfo
   void ApplyPenaltyConfigToModelInfo(ModelInfo &model_info);
+
+  // 辅助方法：应用符号转换（通用函数）
+  using SymbolTransformFunc = std::function<std::string(const std::string&)>;
+  Expr ApplySymbolTransform(const Expr &size_expr, const SymbolTransformFunc &transform_func) const;
 
   TuningSpacePtr tuning_space_;
 };
