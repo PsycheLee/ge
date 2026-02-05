@@ -133,7 +133,7 @@ Status SuperKernelV2TaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, D
   return SUCCESS;
 }
 
-rtFuncHandle SuperKernelV2TaskInfo::GetFuncHandle() {
+aclrtFuncHandle SuperKernelV2TaskInfo::GetFuncHandle() {
   auto kernel_handles_manager = davinci_model_->GetKernelHandlesManager(KernelHandleType::kAicore);
   GE_ASSERT_NOTNULL(kernel_handles_manager);
   KernelRegisterInfo register_info;
