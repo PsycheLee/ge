@@ -175,6 +175,18 @@ struct DataBuffer {
                  placement(0U) {}
 };
 
+struct ConditionalDeleter {
+  bool owns_memory;  // 是否需要释放内存
+
+  void operator()(const uint8_t *ptr) const {
+    if (owns_memory && ptr != nullptr) {
+      delete[] ptr;
+    }
+  }
+};
+using UniqueByteBuffer = std::unique_ptr<uint8_t[], ConditionalDeleter>;
+
+
 ///
 /// @ingroup domi_ome
 /// @brief External input data
