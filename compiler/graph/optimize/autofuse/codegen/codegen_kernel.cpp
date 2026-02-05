@@ -1152,9 +1152,7 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
   stringstream ss;
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
-  if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
-    ss << this->name << "." << "InitBuffer(" << que << ", " << que.buf_num << ", " << "stage_size);";
-  } else if (!using_att_calc_qbt_size_) {
+  if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse || !using_att_calc_qbt_size_) {
     ss << this->name << "."
        << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
   } else {
@@ -1351,10 +1349,10 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     tensor_size_max << ")";
     tensor_bufnum_max << ")";
 
-    if (using_att_calc_qbt_size_) {
-      ss << "// " << que.size.DefineConst(tensor_size_max.str()) << std::endl;
-    } else {
+    if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse || !using_att_calc_qbt_size_) {
       ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    } else {
+      ss << "// " << que.size.DefineConst(tensor_size_max.str()) << std::endl;
     }
     ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
     if (this->cv_fusion_type != ascir::CubeTemplateType::kUBFuse) {
