@@ -24,6 +24,7 @@
 #include "framework/common/types.h"
 #include "register/op_tiling_registry.h"
 #include "common/dump/kernel_tracing_utils.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 class SuperKernelV2TaskInfo : public TaskInfo {
@@ -118,7 +119,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   Status AppendInputOutputAddr(size_t node_idx, size_t ir_idx, bool is_input);
   void InsertL0DumpList(size_t node_idx, size_t io_idx, bool is_input);
   void InsertCustToRelevantOffset(size_t node_idx, size_t io_idx, bool is_input);
-  rtFuncHandle GetFuncHandle();
+  aclrtFuncHandle GetFuncHandle();
   void *args_{nullptr};
   uint32_t block_dim_{0U};
   uint32_t args_size_{0U};
@@ -157,7 +158,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   std::map<SubNodeIoIndex, size_t> sub_node_io_idx_to_super_kernel_io_idx_;
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   std::vector<uint64_t> l0_dump_list_;
-  rtFuncHandle func_handle_{nullptr};
+  aclrtFuncHandle func_handle_{nullptr};
   bool is_block_task_prefetch_{false};
   bool is_data_dump_{false};
 };
