@@ -30,13 +30,34 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
   
   // 由于轴内是连续的， mask直接使用last_axis
   const uint64_t mask = last_axis;
-  // compare mask必须是连续的，所以dst_repeat_stride为8
-  BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-  if (src1.GetSize() * sizeof(T) == 32){
-    repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-  }
+  BinaryRepeatParams repeat_params;
   AscendC::PipeBarrier<PIPE_V>();
-  Compare(compare_out, src0, src1, mode, mask, repeat_times, repeat_params);
+  uint64_t calc_repeat_time = 0;
+  uint64_t offset = calc_repeat_time * mask;
+  if (repeat_times > MAX_REPEAT_TIME) {
+    for (; calc_repeat_time + MAX_REPEAT_TIME < repeat_times; calc_repeat_time += MAX_REPEAT_TIME) {
+      offset = calc_repeat_time * mask;
+      if (src1.GetSize() * sizeof(T) == 32) {
+        // compare mask必须是连续的，所以dst_repeat_stride为8
+        repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+        Compare(compare_out[offset], src0[offset], src1, mode, mask, MAX_REPEAT_TIME, repeat_params);
+      } else {
+        // compare mask必须是连续的，所以dst_repeat_stride为8
+        repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+        Compare(compare_out[offset], src0[offset], src1[offset], mode, mask, MAX_REPEAT_TIME, repeat_params);
+      }
+    }
+  }
+  offset = calc_repeat_time * mask;
+  if (src1.GetSize() * sizeof(T) == 32) {
+    // compare mask必须是连续的，所以dst_repeat_stride为8
+    repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+    Compare(compare_out[offset], src0[offset], src1, mode, mask, (repeat_times - calc_size), repeat_params);
+  } else {
+    // compare mask必须是连续的，所以dst_repeat_stride为8
+    repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+    Compare(compare_out[offset], src0[offset], src1[offset], mode, mask, (repeat_times - calc_size), repeat_params);
+  }
   Duplicate<half, true>(select_out, 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, 1, 8);
   AscendC::PipeBarrier<PIPE_V>();
   repeat_params = {1, 1, 1, 8, 8, 8};
