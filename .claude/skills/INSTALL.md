@@ -39,16 +39,25 @@ ln -s ~/claude-skills/shared_resources ~/.claude/skills/shared_resources
 
 ## 配置
 
-### 配置项目路径
+### 配置项目路径（仅需配置一次）
 
-修改 `shared_resources/path.json` 文件，将 `${WORKSPACE}` 替换为你的 GE 项目根目录的绝对路径：
+编辑 skills 根目录的 `config.json` 文件：
 
+**方法 1：手动指定路径（推荐）**
 ```json
 {
-  "project_root": "/home/user/code/ge",
-  ...
+  "project_root": "/home/user/code/ge"
 }
 ```
+
+**方法 2：自动检测（留空即可）**
+```json
+{
+  "project_root": ""
+}
+```
+
+如果留空，skills 会自动使用 `git rev-parse --show-toplevel` 检测当前 git 仓库根目录。
 
 ### 验证配置
 
@@ -74,15 +83,16 @@ claude
 ├── ascir_dtype_register/
 │   ├── SKILL.md              # Skill 定义
 │   ├── README.md             # 使用说明
-│   └── res/
+│   └── reference/
 │       └── graph.md          # 图结构说明
 ├── end2end_st_generation/
 │   ├── SKILL.md              # Skill 定义
 │   ├── README.md             # 使用说明
-│   └── res/
+│   └── reference/
 │       └── templates/        # 代码生成模板
+├── config.json              # 项目路径配置
 ├── shared_resources/
-│   ├── path.json            # 项目路径配置（需要修改）
+│   ├── path.json            # 相对路径配置
 │   ├── dtype.md             # 数据类型定义
 │   └── graph.md             # 图结构说明
 ```

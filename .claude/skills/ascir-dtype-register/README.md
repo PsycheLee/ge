@@ -40,7 +40,7 @@
 ## 工作流程
 
 1. **验证输入** - 检查参数完整性
-2. **加载配置** - 从 `res/path.json` 读取文件路径
+2. **加载配置** - 从 `reference/path.json` 读取文件路径
 3. **验证 ASCIR** - 确认操作符已存在
 4. **检查重复** - 验证 dtype 未被注册
 5. **注册 dtype** - 添加到 ASCIR registry
@@ -73,23 +73,6 @@ AddCastFeature(DT_INT8, DT_INT32);
 
 ## 依赖文件
 
-- `res/path.json` - 文件路径配置
+- `reference/path.json` - 文件路径配置
 - `../shared_resources/dtype.md` - 数据类型定义
 - `../shared_resources/graph_pattern_summary.md` - 图模式
-
-## 配置
-
-编辑 `res/path.json` 设置版本路径：
-
-```json
-{
-  "v1": {
-    "ascir_registry_file": "path/to/v1/registry.h",
-    "codegen_feature_registry_file": "path/to/v1/registry.cpp"
-  },
-  "v2": {
-    "ascir_registry_file": "path/to/v2/registry.h",
-    "codegen_feature_registry_file": "path/to/v2/registry.cpp"
-  }
-}
-```

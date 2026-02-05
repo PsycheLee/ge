@@ -1,0 +1,5 @@
+{
+  "comment": "用户配置区域 - 请根据您的实际情况修改",
+  "project_root": "~/code/ge-eco/",
+  "comment_example": "示例: /home/user/code/ge-eco 或留空自动检测"
+}

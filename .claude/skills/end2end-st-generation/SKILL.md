@@ -2,11 +2,16 @@
 name: end2end-st-generation
 description: 为 GE 算子生成完整的端到端系统测试（ST）用例。创建包含 CMakeLists.txt、后端生成器和期望内核文件的测试目录。支持完整生成模式（包含图函数）和仅测试模式。
 argument-hint: <case_name> <dtype> [inputs] [operations]
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, Skill(graph-generation *)
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, Task
 model: sonnet
 ---
 
 你正在为 GE 算子生成端到端系统测试用例。这将创建一个包含所有必要文件的完整测试目录结构。
+
+## 配置说明
+
+- `config.json`：项目根目录（绝对路径或为空时自动检测）
+- `shared_resources/path.json`：相对路径配置
 
 ## 输入参数
 
@@ -47,15 +52,36 @@ model: sonnet
 
 如果未设置 `--no-graph` 且提供了操作：
 
-1. 调用 `Skill(graph-generation)` 并传入：
-   - operations：从 $3 解析
-   - inputs：$2
-   - dtype：$1
-   - case_name：$0
-   - dim_nums：从 --dims 标志（默认 3）
-   - version：从 --version 标志（默认 "v2"）
+1. 使用 `Task` 工具启动 general-purpose 子 agent 执行图生成：
+   ```
+   Task(
+     subagent_type: "general-purpose",
+     prompt: "请执行 graph-generation skill 生成 share_graph 函数。
 
-2. 等待图生成完成
+参数：
+- operations: {operations}
+- inputs: {inputs}
+- dtype: {dtype}
+- case_name: {case_name}
+- dims: {dims}
+
+请完成以下任务：
+1. 生成内层 ASC 图函数 Create{CaseName}AscGraph
+2. 生成外层融合图函数 {CaseName}FusedGraph
+3. 在 share_graph.h 中添加函数声明
+4. 在 share_graph.cc 中添加函数实现
+
+确保：
+- 函数名不冲突（如有冲突添加后缀 _1, _2 等）
+- 正确处理 namespace 闭合
+- 保留原有代码结构"
+   )
+   ```
+
+2. 等待子 agent 完成并验证：
+   - 检查 share_graph.h 中是否添加了声明
+   - 检查 share_graph.cc 中是否添加了实现
+   - 如果失败，停止工作流程并报告错误
 
 ### 步骤 4：创建测试目录结构
 
@@ -68,7 +94,7 @@ model: sonnet
 
 ### 步骤 5：生成 CMakeLists.txt
 
-使用模板：`res/templates/CMakeLists_template.md`
+使用模板：`reference/templates/CMakeLists_template.md`
 
 替换占位符：
 - `{case_name}`：测试用例名称
@@ -76,7 +102,7 @@ model: sonnet
 
 ### 步骤 6：生成后端生成器
 
-使用模板：`res/templates/backend_generator_template.md`
+使用模板：`reference/templates/backend_generator_template.md`
 
 替换占位符：
 - `{case_name}`：测试用例名称
@@ -86,7 +112,7 @@ model: sonnet
 
 ### 步骤 7：生成期望内核
 
-使用模板：`res/templates/expect_kernel_template.md`
+使用模板：`reference/templates/expect_kernel_template.md`
 
 替换占位符：
 - `{case_name}`：测试用例名称
@@ -126,7 +152,7 @@ git add {backend_e2e_dir}/{case_name}_test/
 
 ## 模板
 
-所有模板都在 `res/templates/` 中：
+所有模板都在 `reference/templates/` 中：
 - `CMakeLists_template.md`：测试 CMakeLists 结构
 - `backend_generator_template.md`：后端生成器实现
 - `expect_kernel_template.md`：期望内核验证
