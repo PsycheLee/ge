@@ -62,7 +62,6 @@ target_link_options(ge_runner_v2 PRIVATE
 target_link_libraries(ge_runner_v2
     PRIVATE
         intf_pub
-        cce_headers
         ge_compiler
         ge_executor_shared
         davinci_executor
@@ -147,7 +146,6 @@ target_link_options(ge_runner PRIVATE
 target_link_libraries(ge_runner
     PRIVATE
         intf_pub
-        cce_headers
         ge_compiler
         ge_executor_shared
         davinci_executor

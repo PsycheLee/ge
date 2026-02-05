@@ -111,7 +111,7 @@ target_link_libraries(rts_engine PRIVATE
     intf_pub
     msprof_headers
     runtime_headers
-    cce_headers
+    aicpu_headers
     air_headers
     -Wl,--no-as-needed
     slog
