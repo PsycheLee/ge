@@ -125,7 +125,7 @@ Status ScheduleGroupGraphPartitioner::RecordAxisSizes(const std::vector<ge::Expr
                                                       const std::vector<int64_t> &axis_ids,
                                                       std::map<ge::AxisId, ge::Expression> &axis_id_to_size) {
   for (size_t j = 0UL; j < repeats.size(); ++j) {
-    if (ge::SymbolicUtils::StaticCheckEq(repeats[j], ops::One) == ge::TriBool::kFalse) {
+    if (ge::SymbolicUtils::StaticCheckEq(repeats[j], ops::One) != ge::TriBool::kTrue) {
       const auto axis_id = axis_ids[j];
       if (!axis_id_to_size.emplace(axis_id, repeats[j]).second) {
         GE_ASSERT_TRUE(ge::SymbolicUtils::StaticCheckEq(repeats[j], axis_id_to_size[axis_id]) == TriBool::kTrue,
