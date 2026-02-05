@@ -24,6 +24,7 @@
 #include "framework/common/types.h"
 #include "register/op_tiling_registry.h"
 #include "common/dump/kernel_tracing_utils.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 struct ArgsFormatInfo {
@@ -234,9 +235,9 @@ class KernelTaskInfo : public TaskInfo {
   Status AppendInputOutputAddr(size_t ir_idx, bool is_input);
   Status PreprocessForSkNode();
   Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) const;
-  rtBinHandle GetBinHandle(const domi::TaskDef &task_def) const;
-  rtFuncHandle GetFuncHandle(const domi::TaskDef &task_def);
-  void SetExceptionCallback(rtBinHandle bin_handle);
+  aclrtBinHandle GetBinHandle(const domi::TaskDef &task_def) const;
+  aclrtFuncHandle GetFuncHandle(const domi::TaskDef &task_def);
+  void SetExceptionCallback(aclrtBinHandle bin_handle);
   Status DistributeTask();
   rtArgsEx_t args_ex_{};
   void *args_{nullptr};
@@ -321,7 +322,7 @@ class KernelTaskInfo : public TaskInfo {
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   std::vector<uint64_t> l0_dump_list_;
   int64_t args_offset_from_pls_{0};
-  rtFuncHandle func_handle_{nullptr};
+  aclrtFuncHandle func_handle_{nullptr};
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_TASK_INFO_KERNEL_TASK_INFO_H_
