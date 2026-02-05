@@ -14,7 +14,7 @@
 #include <fstream>
 #include <unordered_set>
 
-#include "external/graph/types.h"
+#include "common/ge_common/ge_types.h"
 
 extern "C" {
 #include "minizip/zip.h"
@@ -27,17 +27,6 @@ struct OpaqueMemFile {
   size_t length;
   size_t position;
 };
-
-struct ZipDataDeleter {
-  bool owns_memory;  // 是否需要释放内存
-
-  void operator()(const uint8_t *ptr) const {
-    if (owns_memory && ptr != nullptr) {
-      delete[] ptr;
-    }
-  }
-};
-using UniqueZipData = std::unique_ptr<uint8_t[], ZipDataDeleter>;
 
 class RAIIZipArchive {
  public:
@@ -65,10 +54,10 @@ class RAIIZipArchive {
    * @return true if extraction succeeded, false otherwise.
    */
   bool ExtractToFile(const std::string &entry_name, const std::string &output_dir) const;
-  UniqueZipData ExtractToMem(const std::string &entry_name, size_t &buff_size) const;
+  UniqueByteBuffer ExtractToMem(const std::string &entry_name, size_t &buff_size) const;
 
  private:
-  UniqueZipData FastReadRawDataToMem(const std::string &entry_name, size_t pos_in_central_dir, size_t buff_size) const;
+  UniqueByteBuffer FastReadRawDataToMem(const std::string &entry_name, size_t pos_in_central_dir, size_t buff_size) const;
 
  private:
   OpaqueMemFile mem_file_{};
