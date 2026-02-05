@@ -47,14 +47,14 @@
    运行软件包中设置环境变量脚本，命令如下：
    
    ```
-   source ${ASCEND_PATH}/setenv.sh
+   source ${ASCEND_PATH}/set_env.sh
    ```
    
    `${ASCEND_PATH}`为CANN软件包安装目录下的cann路径。请替换相关软件包的实际安装路径，例如`${INSTALL_PATH}/cann`。
 
 2. 根据实际情况修改**CMakeLists.txt**文件中的如下信息。
 
-   - ASCEND_PATH：可以设置默认的软件包路径，如果通过setenv.bash设置了`$ASCEND_HOME_PATH`，无需修改。
+   - ASCEND_PATH：可以设置默认的软件包路径，如果通过set_env.sh设置了`$ASCEND_HOME_PATH`，无需修改。
 
    - target_include_directories：需要包含的头文件，对于本示例，无需修改。如果是用户自行开发的代码，当需要添加头文件时，在示例下方直接增加行即可，注意不要删除原有项目。如果网络中有自定义算子，请增加自定义算子的原型定义头文件。
 
@@ -70,14 +70,14 @@
    mkdir build && cd build
    cmake ..
    ```
-   执行后，在**build**目录下产生es_all_build目录，内含es构图api的头文件及源码
+   执行后，在**build**目录下产生的es_all_build/generated_code目录中包含es构图api的头文件及源码。
 
-5. 执行如下命令编译自定义pass so，并将编译后的动态库文件libfuse_matmul_add_for_capture_tensor_sample_pass.so拷贝到自定义融合pass目录下，其中“xxx”为用户自定义目录。
-   可以在make后增加可选参数`-j<N>`用于并行执行构建任务，`N`推荐选择CPU核心数或CPU核心数+1。
+4. 执行make命令编译自定义pass so，成功编译后通过make install将动态库文件libfuse_matmul_add_for_capture_tensor_sample_pass.so安装到自定义融合pass目录下。
+   可以在make后增加可选参数`-j$(nproc)`用于并行执行构建任务，`$(nproc)`动态获取CPU核心数。
    ```
-   make [-j<N>] fuse_matmul_add_for_capture_tensor_sample_pass
-   cp ./libfuse_matmul_add_pass.so ${ASCEND_PATH}/opp/vendors/xxx/custom_fusion_passes/libfuse_matmul_add_for_capture_tensor_sample_pass.so
-   ```
+   make -j$(nproc) fuse_matmul_add_for_capture_tensor_sample_pass
+   make install
+    ```
 
 ## 程序运行<a name="section4524573456563512"></a>
 
@@ -86,7 +86,7 @@
     - 运行软件包中设置环境变量脚本，命令如下：
 
       ```
-      source ${ASCEND_PATH}/setenv.sh
+      source ${ASCEND_PATH}/set_env.sh
       ```
 
       `${ASCEND_PATH}`请替换相关软件包的实际安装路径。
