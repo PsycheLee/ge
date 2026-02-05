@@ -38,9 +38,9 @@ edit shared_resources/path.json
 ```
 claude-skills/
 ├── shared_resources/          # 共享资源
-├── ascir-dtype-register/      # Skill 1
-├── end2end-st-generation/     # Skill 2
-└── graph-generation/          # Skill 3
+├── ascir-dtype-register/      # ascir 数据类型注册
+├── end2end-st-generation/     # 端到端ST生成
+└── graph-generation/          # share_graph构图函数生成
 ```
 
 ## 安装
@@ -48,5 +48,3 @@ claude-skills/
 参阅 [INSTALL.md](./INSTALL.md)
 
 ---
-
-**Note**: 原 skills 已备份至 `bak_*` 目录，验证后可删除。

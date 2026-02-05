@@ -1,12 +1,17 @@
 ---
 name: graph-generation
 description: 为 GE 算子生成 share_graph 组合函数。创建包含 ASCIR 算子的融合图函数，支持一元、二元、操作链和广播操作。用于构建测试或算子组合的计算图时使用。
-argument-hint: <operations> <inputs> <dtype> <case_name> [--scalars VALUES]
+argument-hint: <operations> <inputs> <dtype> <case_name> [--dims N] [--scalars VALUES]
 allowed-tools: Read, Edit, Grep
 model: sonnet
 ---
 
 你正在为 GE 框架生成 share_graph 组合函数。这涉及创建两个函数：一个内层 ASC 图构建器和一个外层融合图包装器。
+
+## 配置说明
+
+- `config.json`：项目根目录（绝对路径或为空时自动检测）
+- `shared_resources/path.json`：相对路径配置
 
 ## 输入参数
 
@@ -15,6 +20,7 @@ model: sonnet
 - `$1`（必需）：输入数量（1 为一元，2 为二元）
 - `$2`（必需）：数据类型（如 DT_FLOAT、DT_FLOAT16、DT_INT8）
 - `$3`（必需）：用例名称（小写带下划线，例如 "add_abs_float"）
+- `--dims`（可选）：维度数量（默认：3）
 - `--scalars`（可选）：标量广播值（逗号分隔，例如 "1.0,2.0"）
 
 ## 工作流程
@@ -42,11 +48,11 @@ model: sonnet
 
 ### 步骤 4：生成内层函数
 
-使用模板 `res/templates/asc_graph_template.md` 生成 ASC 图构建器。
+使用模板 `reference/templates/asc_graph_template.md` 生成 ASC 图构建器。
 
 ### 步骤 5：生成外层函数
 
-使用模板 `res/templates/fused_graph_template.md` 生成融合图包装器。
+使用模板 `reference/templates/fused_graph_template.md` 生成融合图包装器。
 
 **重要**：根据函数名判断是否传递 dtype 参数
 - 函数名包含数据类型（如 `AddAbsBf16`）：不传递 dtype
@@ -69,14 +75,17 @@ model: sonnet
 ## 调用示例
 
 ```bash
-# 一元操作
+# 一元操作（默认3维）
 /graph-generation Sqrt 1 DT_FLOAT sqrt_float
+
+# 一元操作（4维）
+/graph-generation Sqrt 1 DT_FLOAT sqrt_float --dims 4
 
 # 二元操作
 /graph-generation Add 2 DT_FLOAT add_float
 
 # 操作链
-/graph-generation Add,Abs 2 DT_FLOAT add_abs_float
+/graph-generation Add,Abs 2 DT_FLOAT add_abs_float --dims 3
 
 # 标量广播
 /graph-generation Add 1 DT_FLOAT add_scalar_float --scalars 1.0
@@ -87,8 +96,8 @@ model: sonnet
 
 ## 模板
 
-- `res/templates/asc_graph_template.md`：内层 ASC 图构建器模板
-- `res/templates/fused_graph_template.md`：外层融合图包装器模板
+- `reference/templates/asc_graph_template.md`：内层 ASC 图构建器模板
+- `reference/templates/fused_graph_template.md`：外层融合图包装器模板
 
 ## 输出
 

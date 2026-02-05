@@ -9,6 +9,12 @@ model: sonnet
 
 你正在为 ASCIR 算子注册新的数据类型。这是一个多步骤工作流程，需要在关键阶段获得用户确认。
 
+## 配置说明
+
+- `config.json`：项目根目录（绝对路径或为空时自动检测）
+- `shared_resources/path.json`：相对路径配置
+- `reference/path.json`：skill 专用相对路径配置
+
 ## 输入参数
 
 从用户输入中处理这些参数：
@@ -31,7 +37,7 @@ model: sonnet
 
 ### 步骤 2：加载配置
 
-读取 `res/path.json` 根据版本（默认："v2"）获取文件路径：
+读取 `reference/path.json` 根据版本（默认："v2"）获取文件路径：
 - `ascir_registry_file`：ASCIR 算子注册表
 - `codegen_feature_registry_file`：代码生成特性注册表
 

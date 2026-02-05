@@ -72,9 +72,9 @@
 ### 固定流程
 
 1. **创建目录** - `{backend_e2e_dir}/{case_name}_test/`
-2. **生成 CMakeLists.txt** - 使用模板 `res/templates/CMakeLists_template.md`
-3. **生成 backend generator** - 使用模板 `res/templates/backend_generator_template.md`
-4. **生成 expect kernel** - 使用模板 `res/templates/expect_kernel_template.md`
+2. **生成 CMakeLists.txt** - 使用模板 `reference/templates/CMakeLists_template.md`
+3. **生成 backend generator** - 使用模板 `reference/templates/backend_generator_template.md`
+4. **生成 expect kernel** - 使用模板 `reference/templates/expect_kernel_template.md`
 5. **确认期望值计算** - 询问用户计算方式
 6. **更新父 CMakeLists** - 添加 `add_subdirectory({case_name}_test)`
 7. **添加到 Git** - `git add` 所有新文件
@@ -109,9 +109,9 @@ operations: ["Sqrt"]
 
 - `../shared_resources/path.json` - 路径配置
 - `../shared_resources/dtype.md` - 数据类型定义
-- `res/templates/CMakeLists_template.md` - CMakeLists 模板
-- `res/templates/backend_generator_template.md` - Backend Generator 模板
-- `res/templates/expect_kernel_template.md` - Expect Kernel 模板
+- `reference/templates/CMakeLists_template.md` - CMakeLists 模板
+- `reference/templates/backend_generator_template.md` - Backend Generator 模板
+- `reference/templates/expect_kernel_template.md` - Expect Kernel 模板
 
 ## 相关文档
 - [graph-generation skill](../graph-generation/README.md) - 构图函数生成

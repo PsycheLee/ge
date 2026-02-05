@@ -71,12 +71,12 @@
 ### 生成阶段
 
 1. **生成内层函数** (CreateXXXAscGraph)
-   - 使用模板 `res/templates/asc_graph_template.md`
+   - 使用模板 `reference/templates/asc_graph_template.md`
    - 根据 operations 生成操作链代码
    - 处理 scalars（如果有）
 
 2. **生成外层函数** (XXXFusedGraph)
-   - 使用模板 `res/templates/fused_graph_template.md`
+   - 使用模板 `reference/templates/fused_graph_template.md`
    - 创建 data 节点、AscGraph 节点、NetOutput 节点
    - 连接边
 
@@ -142,5 +142,5 @@ ge::ComputeGraphPtr {FunctionName}FusedGraph(size_t dims_size);
 - `../shared_resources/path.json` - 路径配置
 - `../shared_resources/dtype.md` - 数据类型定义
 - `../shared_resources/graph_pattern_summary.md` - 图模式总结
-- `res/templates/asc_graph_template.md` - 内层函数模板
-- `res/templates/fused_graph_template.md` - 外层函数模板
+- `reference/templates/asc_graph_template.md` - 内层函数模板
+- `reference/templates/fused_graph_template.md` - 外层函数模板

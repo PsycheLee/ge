@@ -1,0 +1,24 @@
+{
+  "versions": {
+    "v1": {
+      "ascir_registry": "project_root/compiler/graph/optimize/autofuse/ascir/generator/ascir_builtin_ops.cpp",
+      "codegen_ascir_impl": "project_root/compiler/graph/optimize/autofuse/ascir/generator/v1_ascir_codegen_impl.h",
+      "att_ascir_impl": "project_root/compiler/graph/optimize/autofuse/ascir/generator/v1_ascir_att_impl.h",
+      "ascir_api_perf": "project_root/compiler/graph/optimize/autofuse/att/api_perf_register/ascir_api_perf_v1.cpp",
+      "temp_buffer_dir": "project_root/compiler/graph/optimize/autofuse/ascir/reg_func"
+    },
+    "v2": {
+      "ascir_registry": "project_root/compiler/graph/optimize/autofuse/v35/ascir/generator/ascir_builtin_ops.cpp",
+      "codegen_ascir_impl": "project_root/compiler/graph/optimize/autofuse/v35/ascir/generator/v2_ascir_codegen_impl.h",
+      "att_ascir_impl": "project_root/compiler/graph/optimize/autofuse/v35/ascir/generator/v2_ascir_att_impl.h",
+      "ascir_api_perf": "project_root/compiler/graph/optimize/autofuse/v35/att/api_perf_register/ascir_api_perf_v2.cpp",
+      "temp_buffer_dir": "project_root/compiler/graph/optimize/autofuse/v35/ascir/reg_func"
+    }
+  },
+  "ascgraph_info_complete": "project_root/compiler/graph/optimize/autofuse/common/ascgraph_info_complete.cpp",
+  "att_const_values": "project_root/compiler/graph/optimize/autofuse/att/base/att_const_values.h",
+  "pyascir": "project_root/compiler/graph/optimize/autofuse/compiler/py_module/pyascir.h",
+  "ascir_api": "project_root/compiler/graph/optimize/autofuse/compiler/python/ascir_api.py",
+
+  "default_version": "v2"
+}
