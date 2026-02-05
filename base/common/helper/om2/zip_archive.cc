@@ -327,7 +327,7 @@ bool RAIIZipArchive::ExtractToFile(const std::string &entry_name, const std::str
   return true;
 }
 
-UniqueZipData RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t &buff_size) const {
+UniqueByteBuffer RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t &buff_size) const {
   GE_ASSERT_NOTNULL(zip_handle_, "Invalid status of archive");
 
   auto uz_ret = unzLocateFile(zip_handle_, entry_name.c_str(), 0);
@@ -351,7 +351,7 @@ UniqueZipData RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t
     return FastReadRawDataToMem(entry_name, file_pos.pos_in_zip_directory, buff_size);
   }
 
-  auto buffer = UniqueZipData(new (std::nothrow) uint8_t[buff_size], ZipDataDeleter{true});
+  auto buffer = UniqueByteBuffer(new (std::nothrow) uint8_t[buff_size], ConditionalDeleter{true});
   GE_ASSERT_NOTNULL(buffer, "Failed to allocate buffer, size = %zu", buff_size);
   size_t total_read = 0;
   int32_t bytes_read = 0;
@@ -371,7 +371,7 @@ UniqueZipData RAIIZipArchive::ExtractToMem(const std::string &entry_name, size_t
   return buffer;
 }
 
-UniqueZipData RAIIZipArchive::FastReadRawDataToMem(const std::string &entry_name, const size_t pos_in_central_dir,
+UniqueByteBuffer RAIIZipArchive::FastReadRawDataToMem(const std::string &entry_name, const size_t pos_in_central_dir,
                                                    const size_t buff_size) const {
   GELOGI("Begin to read raw data of entry [%s]", entry_name.c_str());
 
@@ -388,7 +388,7 @@ UniqueZipData RAIIZipArchive::FastReadRawDataToMem(const std::string &entry_name
   GELOGI("Successfully get raw data of entry [%s], offset = %zu, size = %zu", entry_name.c_str(), raw_data_offset,
          buff_size);
 
-  return UniqueZipData(const_cast<uint8_t *>(mem_file_.buffer + raw_data_offset), ZipDataDeleter{false});
+  return UniqueByteBuffer(const_cast<uint8_t *>(mem_file_.buffer + raw_data_offset), ConditionalDeleter{false});
 }
 
 ZipArchiveWriter::ZipArchiveWriter(const std::string &archive_path)
