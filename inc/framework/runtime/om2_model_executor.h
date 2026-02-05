@@ -36,8 +36,12 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
 VISIBILITY_EXPORT ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data);
 VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data,
                                                                             ge::graphStatus &error_code);
-VISIBILITY_EXPORT ge::graphStatus MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
-VISIBILITY_EXPORT ge::graphStatus MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
 }  // namespace gert
+
+namespace om2 {
+VISIBILITY_EXPORT int32_t MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
+VISIBILITY_EXPORT int32_t MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm,
+                                                bool is_copied_to_tensor_data = false);
+}  // namespace om2
 
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_EXECUTOR_H_
