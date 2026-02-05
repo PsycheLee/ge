@@ -187,7 +187,7 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
   const auto task_type = static_cast<ModelTaskType>(task_def.type());
   launch_param.stream_id = task_def.stream_id();
   auto &cfg = launch_param.launch_config;
-  GELOGE(0, "op %s has task type %u", op_desc->GetName().c_str(), task_def.type());
+  GELOGD("op %s has task type %u", op_desc->GetName().c_str(), task_def.type());
   if ((task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL) ||
       (task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL)) {
     cfg.engineType = "ACL_RT_ENGINE_TYPE_AIV";
