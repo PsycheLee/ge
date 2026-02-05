@@ -285,18 +285,7 @@ Status InnerSession::Finalize() {
   return ret;
 }
 
-Status InnerSession::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
-  static std::mutex mu;
-  std::lock_guard<std::mutex> lk(mu);
-  const auto is_heterogeneous = ExecutionRuntimeUtils::IsHeterogeneous();
-  if (is_heterogeneous && (ExecutionRuntime::GetInstance() == nullptr)) {
-    GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
-  }
-  return SUCCESS;
-}
-
 Status InnerSession::InnerInitialize() {
-  GE_CHK_STATUS_RET(InitializeExecutionRuntime(options_), "Failed to init execution runtime");
   Status ret = model_executor_.Initialize(options_, session_id_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GraphExecutor] failed, InnerSession:%lu.", session_id_);
