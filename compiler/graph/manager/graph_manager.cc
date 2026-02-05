@@ -3868,21 +3868,18 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   // 提前执行HostcpuEngineUpdatePass，在动态图划分前标记host CPU引擎
   GE_TRACE_START(HostcpuEngineUpdatePass);
   TraceOwnerGuard guard_hostcpu("GE", "HostcpuEngineUpdatePass", compute_graph->GetName());
-  if (engine_placer.RunHostcpuEngineUpdatePass() != SUCCESS) {
-    GELOGE(FAILED, "[Call][Run] HostcpuEngineUpdatePass failed, graph:%s.", compute_graph->GetName().c_str());
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(engine_placer.RunHostcpuEngineUpdatePass());
   GE_COMPILE_TRACE_TIMESTAMP_END(HostcpuEngineUpdatePass, "OptimizeSubgraph::HostcpuEngineUpdatePass");
   GE_DUMP(compute_graph, "AfterHostcpuEngineUpdatePass");
 
   // DynamicShapePartition + EnginePlacer2
-  GE_CHECK_SUCCESS(DoDynamicShapePartition(graph_node, compute_graph), return ret);
+  GE_ASSERT_SUCCESS(DoDynamicShapePartition(graph_node, compute_graph));
 
   // SubgraphPartitionAndOptimization for CompositeEngine and AtomicEngine
-  GE_CHECK_SUCCESS(DoSubgraphPartitionWithMode(graph_node, compute_graph, session_id,
-                 EnginePartitioner::Mode::kCompositeEnginePartitioning, "CompositeEngine"), return ret);
-  GE_CHECK_SUCCESS(DoSubgraphPartitionWithMode(graph_node, compute_graph, session_id,
-                 EnginePartitioner::Mode::kAtomicEnginePartitioning, "AtomicEngine"), return ret);
+  GE_ASSERT_SUCCESS(DoSubgraphPartitionWithMode(graph_node, compute_graph, session_id,
+                    EnginePartitioner::Mode::kCompositeEnginePartitioning, "CompositeEngine"));
+  GE_ASSERT_SUCCESS(DoSubgraphPartitionWithMode(graph_node, compute_graph, session_id,
+                    EnginePartitioner::Mode::kAtomicEnginePartitioning, "AtomicEngine"));
 
   GE_ASSERT_SUCCESS(VerifyCommNodesOrderAfterEngineAssigned(compute_graph));
   return SUCCESS;
