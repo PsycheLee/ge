@@ -2,15 +2,16 @@
 
 本目录提供了融合Pass相关的样例：
 
-| 样例                              | 样例链接                                                                   |
-|---------------------------------|------------------------------------------------------------------------|
-| MatMul+Add融合为GEMM自定义pass样例      | [README](1_fuse_matmul_add_pass/README.md)                             |
-| capture tensor 功能的使用            | [README](2_fuse_matmul_add_pass_with_capture_tensor/readme.md)         |
-| PatternMatcherConfig 功能的使用      | [README](3_fuse_matmul_add_pass_with_pattern_matcher_config/readme.md) |
-| 删除加零操作的自定义pass样例                | [README](4_add_zero_pass/README.md)                                    |
-| 自定义算子的自定义pass样例                 | [README](5_add_zero_pass_in_custom_op/readme.md)                             |
-| 拆分分组卷积的自定义pass样例                | [README](6_decompose_grouped_conv_to_splited_pass/README.md)           |
-| 移动Concat后ReLu至Concat前的自定义pass样例 | [README](7_move_relu_before_concat_pass/README.md)                     |
+| 样例                                       | 样例链接                                                                   |
+|------------------------------------------|------------------------------------------------------------------------|
+| MatMul+Add融合为GEMM自定义pass样例               | [README](1_fuse_matmul_add_pass/README.md)                             |
+| capture tensor 功能的使用                     | [README](2_fuse_matmul_add_pass_with_capture_tensor/readme.md)         |
+| PatternMatcherConfig 功能的使用               | [README](3_fuse_matmul_add_pass_with_pattern_matcher_config/readme.md) |
+| 删除加零操作的自定义pass样例                         | [README](4_add_zero_pass/README.md)                                    |
+| 自定义算子的自定义pass样例                          | [README](5_add_zero_pass_in_custom_op/readme.md)                             |
+| 拆分分组卷积的自定义pass样例                         | [README](6_decompose_grouped_conv_to_splited_pass/README.md)           |
+| 移动Concat后ReLu至Concat前的自定义pass样例          | [README](7_move_relu_before_concat_pass/README.md)                     |
+| 修改Conv中data_format并删除Transpose的自定义pass样例 | [README](8_modify_conv_data_format_pass/README.md)                     |
 
 ## 开发指南
 
