@@ -367,6 +367,8 @@ target_include_directories(davinci_executor PRIVATE
     ${TOP_DIR}/metadef/inc
     ${TOP_DIR}/runtime/include/external/acl
     ${TOP_DIR}/runtime/include/external/acl/error_codes
+    ${TOP_DIR}/hcomm/pkg_inc
+    ${TOP_DIR}/hcomm/include
 )
 
 target_link_options(davinci_executor PRIVATE
