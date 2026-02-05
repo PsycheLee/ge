@@ -165,7 +165,7 @@ target_link_libraries(aicpu_ascend_engine PRIVATE
     intf_pub
     msprof_headers
     runtime_headers
-    cce_headers
+    aicpu_headers
     air_headers
     c_sec_headers
     mmpa_headers
@@ -211,7 +211,7 @@ target_link_libraries(host_cpu_opskernel_builder PRIVATE
     intf_pub
     msprof_headers
     runtime_headers
-    cce_headers
+    aicpu_headers
     air_headers
     c_sec_headers
     mmpa_headers

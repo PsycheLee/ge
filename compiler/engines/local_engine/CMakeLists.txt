@@ -168,7 +168,7 @@ target_link_libraries(ge_local_opskernel_builder PRIVATE
     intf_pub
     msprof_headers
     runtime_headers
-    cce_headers
+    aicpu_headers
     -Wl,--no-as-needed
     ascend_protobuf
     c_sec

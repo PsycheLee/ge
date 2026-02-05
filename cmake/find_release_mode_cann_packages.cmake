@@ -22,11 +22,11 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     find_package_if_target_not_exists(ascendcl MODULE REQUIRED)
     if(ENABLE_BUILD_DEVICE)
         find_package_if_target_not_exists(cce MODULE REQUIRED)
-        find_package_if_target_not_exists(atrace MODULE REQUIRED)
     endif()
     if(NOT MDC_COMPILE_RUNTIME)
         find_package_if_target_not_exists(datagw MODULE REQUIRED)
         find_package_if_target_not_exists(ascend_hal MODULE REQUIRED)
+        find_package_if_target_not_exists(atrace MODULE REQUIRED)
     endif()
     
     # 使用medadef发布包编译
