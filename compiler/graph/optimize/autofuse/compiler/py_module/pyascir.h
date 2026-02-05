@@ -107,5 +107,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(FloorDiv)         \
   OP(Gelu)             \
   OP(Split)            \
-  OP(Axpy)
+  OP(Axpy)             \
+  OP(Acos)
 #endif
