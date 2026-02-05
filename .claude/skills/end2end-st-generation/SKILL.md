@@ -2,7 +2,6 @@
 name: end2end-st-generation
 description: 为 GE 算子生成完整的端到端系统测试（ST）用例。创建包含 CMakeLists.txt、后端生成器和期望内核文件的测试目录。支持完整生成模式（包含图函数）和仅测试模式。
 argument-hint: <case_name> <dtype> [inputs] [operations]
-disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash, AskUserQuestion, Skill(graph-generation *)
 model: sonnet
 ---
