@@ -3478,35 +3478,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     for (auto &group_tiling_case : group_tiling_case_ids) {
       min_tiling_case_size = std::min(group_tiling_case.second, min_tiling_case_size);
     }
-    GE_ASSERT_TRUE(config_.force_tiling_case.single_case < min_tiling_case_size, "Force tiling "
-                   "case[%d] should be less than[%d]", config_.force_tiling_case.single_case, min_tiling_case_size);
-
-    // 分组模式校验
-    if (!config_.force_tiling_case.is_single_mode) {
-      for (const auto &group_case : config_.force_tiling_case.group_cases) {
-        size_t force_group_id = group_case.first;
-        int32_t force_case_id = group_case.second.first;
-
-        // 查找该 group_id 对应的实际 case 数量
-        size_t group_case_size = 0UL;
-        bool group_found = false;
-        for (const auto &model : tiling_model_info_) {
-          if (model.schedule_group_ident.group_id == force_group_id) {
-            group_case_size = group_tiling_case_ids[model.schedule_group_ident.GetItemPrefix()];
-            group_found = true;
-            break;
-          }
-        }
-
-        // 校验 group_id 是否存在
-        GE_ASSERT_TRUE(group_found, "Force tiling case group_id[%zu] not found in tiling_model_info_", force_group_id);
-
-        // 校验 case_id 是否超出上限
-        GE_ASSERT_TRUE(force_case_id < static_cast<int32_t>(group_case_size),
-                       "Force tiling case[%d] for group[%zu] should be less than[%zu]",
-                       force_case_id, force_group_id, group_case_size);
-      }
-    }
+    GE_ASSERT_SUCCESS(ValidateForceTilingCase(group_tiling_case_ids, min_tiling_case_size));
 
     std::string tiling_case = (config_.force_tiling_case.is_single_mode && config_.force_tiling_case.single_case < 0)
                                 ? "tilingCaseId"
@@ -3562,7 +3534,79 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    tiling_func_.AddLine("}");
    return ge::SUCCESS;
  }
- 
+
+ ge::Status TilingCodeGenImpl::ValidateForceTilingCase(
+     const std::map<string, int32_t> &group_tiling_case_ids,
+     int32_t min_tiling_case_size) const {
+   // 如果配置了 force_schedule_result，但当前 tiling_model_info_ 不包含该 result，
+   // 说明当前是 GenTilingBody 在处理单个 result，跳过该校验（留给 GenTilingTail 处理）
+   if (config_.force_schedule_result >= 0) {
+     bool has_force_result = false;
+     for (const auto &model : tiling_model_info_) {
+       if (static_cast<int64_t>(model.schedule_group_ident.impl_graph_id) == config_.force_schedule_result) {
+         has_force_result = true;
+         break;
+       }
+     }
+     if (!has_force_result) {
+       GELOGD("Skip force tiling case validation: current model info does not contain result[%ld]",
+              config_.force_schedule_result);
+       return ge::SUCCESS;
+     }
+   }
+
+   GE_ASSERT_SUCCESS(ValidateSingleModeForceTilingCase(min_tiling_case_size));
+   if (!config_.force_tiling_case.is_single_mode) {
+     GE_ASSERT_SUCCESS(ValidateGroupModeForceTilingCase(group_tiling_case_ids));
+   }
+   return ge::SUCCESS;
+ }
+
+ ge::Status TilingCodeGenImpl::ValidateSingleModeForceTilingCase(int32_t min_tiling_case_size) const {
+   GE_ASSERT_TRUE(config_.force_tiling_case.single_case < min_tiling_case_size,
+                  "Force tiling case[%d] should be less than[%d]",
+                  config_.force_tiling_case.single_case, min_tiling_case_size);
+   return ge::SUCCESS;
+ }
+
+ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
+    const std::map<string, int32_t> &group_tiling_case_ids) const {
+  // 遍历当前传入的 tiling_model_info_，只校验这些 group
+  // 因为 GenTilingBody 每次只传入单个 group，而不是所有 groups
+  for (const auto &model : tiling_model_info_) {
+    size_t cur_group_id = model.schedule_group_ident.group_id;
+    int64_t cur_result_id = static_cast<int64_t>(model.schedule_group_ident.impl_graph_id);
+
+    // 如果配置了 force_schedule_result，跳过非指定 result 的 group
+    if (config_.force_schedule_result >= 0 && cur_result_id != config_.force_schedule_result) {
+      continue;
+    }
+
+    // 查找该 group 是否有强制指定的 case
+    auto it = config_.force_tiling_case.group_cases.find(cur_group_id);
+    if (it == config_.force_tiling_case.group_cases.end()) {
+      continue;  // 该 group 没有强制指定，跳过
+    }
+
+    int32_t force_case_id = it->second.first;
+
+    // 获取该 group 的 case 数量
+    auto case_it = group_tiling_case_ids.find(model.schedule_group_ident.GetItemPrefix());
+    GE_ASSERT_TRUE(case_it != group_tiling_case_ids.end(), "Group[%zu] in result[%ld] not found in "
+                                                          "group_tiling_case_ids", cur_group_id, cur_result_id);
+    size_t group_case_size = case_it->second;
+
+    GELOGD("Validate force tiling case: result[%ld] group[%zu] case[%d] < size[%zu]",
+           cur_result_id, cur_group_id, force_case_id, group_case_size);
+
+    // 校验 case_id 是否超出上限
+    GE_ASSERT_TRUE(force_case_id < static_cast<int32_t>(group_case_size),
+                   "Force tiling case[%d] for group[%zu] should be less than[%zu] in result[%ld]",
+                   force_case_id, cur_group_id, group_case_size, cur_result_id);
+  }
+  return ge::SUCCESS;
+}
+
  ge::Status TilingCodeGenImpl::GenScheduleGroupTilingTail() {
    if (config_.gen_tiling_data) {
      if (!is_uniq_group_) {
