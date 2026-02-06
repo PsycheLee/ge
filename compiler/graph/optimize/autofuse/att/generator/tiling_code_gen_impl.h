@@ -112,7 +112,7 @@ class TilingCodeGenImpl {
   void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
 
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
-  void GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
+  ge::Status GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
   void GenPGOUpdateTilingInfo(const size_t asc_graph_id, const size_t impl_graph_id);
   ge::Status GenPGOGetScheduleResultPerGroup(const size_t asc_graph_id, const size_t impl_graph_id,
                                              const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
