@@ -17,6 +17,7 @@
 #include "reg_func/default_reg_func_v2.h"
 #include "symbolizer/symbolic_utils.h"
 #include "ascir_codegen_v2.h"
+#include "ascir.h"
 
 namespace ge {
 namespace ascir {
@@ -48,6 +49,42 @@ GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, 
     }
   }
   return conversion_dtype;
+}
+
+bool IsAllVecAxisContinuous(const ge::AscNode &node) {
+  AscNodeInputs node_inputs = node.inputs;
+  AscNodeOutputs node_outputs = node.outputs;
+  for (size_t i = 0; i < node_inputs().size(); i++) {
+    if (node_inputs[i].attr.vectorized_axis.size() == 1) {
+      continue;
+    }
+    auto &attr = node_inputs[i].attr;
+    for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
+      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
+      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in vectorized_axis");
+      auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      ::ascir::SizeExpr cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
+      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
+        return false;
+      }
+    }
+  }
+  for (size_t i = 0; i < node_outputs().size(); i++) {
+    if (node_outputs[i].attr.vectorized_axis.size() == 1) {
+      continue;
+    }
+    auto &attr = node_outputs[i].attr;
+    for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
+      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
+      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in vectorized_axis");
+      auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      ::ascir::SizeExpr cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
+      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 /*********************************************************************************/
@@ -903,6 +940,22 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Compare";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeOutputs node_outputs = node.outputs;
+    if (node_outputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
+  }
 };
 
 class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -926,6 +979,23 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare_reg_base.h"};
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Compare";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return true;
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeOutputs node_outputs = node.outputs;
+    if (node_outputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
   }
 };
 
@@ -967,6 +1037,22 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     }
     return conversion_dtype;
   }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Compare";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeOutputs node_outputs = node.outputs;
+    if (node_outputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
+  }
 };
 
 class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -986,6 +1072,22 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Compare";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeOutputs node_outputs = node.outputs;
+    if (node_outputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
   }
 };
 
@@ -1008,6 +1110,22 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Compare";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeOutputs node_outputs = node.outputs;
+    if (node_outputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
+  }
 };
 
 class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -1027,6 +1145,22 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Compare";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeOutputs node_outputs = node.outputs;
+    if (node_outputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
   }
 };
 
@@ -1356,6 +1490,25 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
     GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
     return !is_scalar_list[0]; // 除第1个外都支持Scalar
   }
+
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroWhereApiCall";
+  }
+
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Select";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    return true;
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeInputs node_inputs = node.inputs;
+    if (node_inputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
+  }
 };
 
 class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -1377,6 +1530,23 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
     return !is_scalar_list[0]; // 除第1个外都支持Scalar
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroWhereApiCall";
+  }
+
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Select";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    AscNodeInputs node_inputs = node.inputs;
+    if (node_inputs[0].anchor.GetPeerInDataAnchors().size() != 1) {
+      return false;
+    }
+    return true;
   }
 };
 /*********************************************************************************/
