@@ -346,7 +346,7 @@ class TPipe : public Variable {
   Status BlkTensorAssign(std::string &result) const;
  private:
   Status ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_buf_reuse,
-                        std::vector<const Tensor *>& reuse_buf_tensors) const;
+                        std::vector<const Tensor *>& reuse_buf_tensors, std::stringstream &tensor_size_max) const;
   bool using_att_calc_qbt_size_ = true;
 };
 
