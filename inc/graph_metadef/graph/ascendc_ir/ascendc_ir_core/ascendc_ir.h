@@ -553,6 +553,7 @@ class AscGraph {
   graphStatus CreateSizeVar(const Expression &expression);
   Expression CreateSizeVar(const int64_t value);
   Expression CreateSizeVar(const std::string &name);
+  void ClearSizeVar();
   Axis &CreateAxis(const std::string &name, const Expression &size);
   Axis &CreateAxis(const std::string &name, Axis::Type type, const Expression &size, const std::vector<AxisId> &from,
                    AxisId split_peer);

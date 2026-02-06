@@ -1,0 +1,521 @@
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-8.3.4, pluggy-1.5.0
+rootdir: /home/xr/codes/ge/tests/autofuse/ut/python
+collected 100 items
+
+test_python_ascir.py ..F....F...F.............Fss....F.ss.s.....F....... [ 51%]
+.................................................                        [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestAscir.test_graph_create_axis _______________________
+
+    @staticmethod
+    def test_graph_create_axis():
+        graph = ascir.HintGraph("test")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+    
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        z3 = graph.create_axis("z3", 512)
+        z4 = graph.create_axis("z4", s1 + s2)
+    
+        debug_str = ascir.utils.debug_str(graph)
+>       assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0(0) : ORIGINAL, size:s0, \n",
+            "  z1(1) : ORIGINAL, size:s1, \n",
+            "  z2(2) : ORIGINAL, size:s2, \n",
+            "  z3(3) : ORIGINAL, size:512, \n",
+            "  z4(4) : ORIGINAL, size:(s1 + s2), \n",
+            "Nodes:\n",
+        ])
+E       AssertionError: assert 'Graph: test\...: 1\nNodes:\n' == 'Graph: test\...), \nNodes:\n'
+E         
+E         Skipping 55 identical leading characters in diff, use -v to show
+E         -   z0(0) : ORIGINAL, size:s0, 
+E         -   z1(1) : ORIGINAL, size:s1, 
+E         -   z2(2) : ORIGINAL, size:s2, 
+E         -   z3(3) : ORIGINAL, size:512, 
+E         -   z4(4) : ORIGINAL, size:(s1 + s2), ...
+E         
+E         ...Full output truncated (6 lines hidden), use '-vv' to show
+
+test_python_ascir.py:97: AssertionError
+__________________ TestAscir.test_graph_create_node_with_axis __________________
+
+    @staticmethod
+    def test_graph_create_node_with_axis():
+        graph = ascir.HintGraph("test")
+    
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+    
+        z0 = graph.create_axis("z0", s0)
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", 512)
+    
+        x = ascir.ops.Data("x", graph)
+        x.attr.sched.axis = [z0, z1, z2]
+    
+        load = ascir.ops.Load("load")
+        x.y.dtype = ascir.dtypes.float16
+        x.y.axis = [z0, z1, z2]
+        assert x.y.axis == [z0.id, z1.id, z2.id]
+        x.y.size = [s0, s1, 512]
+        assert x.y.size == [s0, s1, 512]
+        x.y.strides = [s1 * 512, 512, ascir.SizeExpr(1)]
+        assert x.y.strides == [s1 * 512, 512, ascir.SizeExpr(1)]
+        debug_str = ascir.utils.debug_str(graph)
+>       assert debug_str == "".join([
+            "Graph: test\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "Axis:\n",
+            "  z0(0) : ORIGINAL, size:s0, \n",
+            "  z1(1) : ORIGINAL, size:s1, \n",
+            "  z2(2) : ORIGINAL, size:512, \n",
+            "Nodes:\n",
+            "  x: Data (0)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z0, z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float16\n",
+            "    .y.axis = {z0, z1, z2, }\n",
+            "    .y.repeats = {s0, s1, 512, }\n",
+            "    .y.strides = {(512 * s1), 512, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+E       AssertionError: assert 'Graph: test\...trides = {}\n' == 'Graph: test\...trides = {}\n'
+E         
+E         Skipping 45 identical leading characters in diff, use -v to show
+E         -   z0(0) : ORIGINAL, size:s0, 
+E         -   z1(1) : ORIGINAL, size:s1, 
+E         -   z2(2) : ORIGINAL, size:512, 
+E         +   z0(0) : s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1
+E         +   z1(1) : s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1...
+E         
+E         ...Full output truncated (14 lines hidden), use '-vv' to show
+
+test_python_ascir.py:220: AssertionError
+________________ TestAutofuseLoadAbsStore.test_construct_graph _________________
+
+self = <test_python_ascir.TestAutofuseLoadAbsStore object at 0x76c25b8f3250>
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+>       assert debug_str == "".join([
+            "Graph: LoadAbsStore\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0(0) : ORIGINAL, size:(100 + s0), \n",
+            "  z1(1) : ORIGINAL, size:s1, \n",
+            "  z2(2) : ORIGINAL, size:s2, \n",
+            "  buf_z0(3) : ORIGINAL, size:100, \n",
+            "  buf_z1(4) : ORIGINAL, size:s1, \n",
+            "  buf_z2(5) : ORIGINAL, size:s2, \n",
+            "Nodes:\n",
+            "  arg3_1: Data (0)\n",
+            "    .ir_attr =  {.index = i: 0\n    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  load: Load (1)\n",
+            "    .ir_attr =  {.offset = expression: \"0\"\n    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = load\n"
+            "    .x = arg3_1.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  abs: Abs (2)\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = elewise\n"
+            "    .x = load.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  store: Store (3)\n",
+            "    .ir_attr =  {.offset = expression: \"1\"\n    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = store\n"
+            "    .x = abs.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  buf1: Output (4)\n",
+            "    .ir_attr =  {.index = i: 0\n    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = store.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+E       AssertionError: assert 'Graph: LoadA...trides = {}\n' == 'Graph: LoadA...trides = {}\n'
+E         
+E         Skipping 63 identical leading characters in diff, use -v to show
+E         -   z0(0) : ORIGINAL, size:(100 + s0), 
+E         -   z1(1) : ORIGINAL, size:s1, 
+E         -   z2(2) : ORIGINAL, size:s2, 
+E         -   buf_z0(3) : ORIGINAL, size:100, 
+E         -   buf_z1(4) : ORIGINAL, size:s1, ...
+E         
+E         ...Full output truncated (75 lines hidden), use '-vv' to show
+
+test_python_ascir.py:431: AssertionError
+_______________ TestAutofuseGatherAbsStore.test_construct_graph ________________
+
+self = <test_python_ascir.TestAutofuseGatherAbsStore object at 0x76c25b8f2ad0>
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+>       assert debug_str == "".join([
+            "Graph: GatherAbsStore\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "  z0(0) : ORIGINAL, size:4001, \n",
+            "  z1(1) : ORIGINAL, size:100, \n",
+            "  z2(2) : ORIGINAL, size:1000, \n",
+            "Nodes:\n",
+            "  data_0: Data (0)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z0, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z0, }\n",
+            "    .y.repeats = {4001, }\n",
+            "    .y.strides = {1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  data_1: Data (1)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = int64_t\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  gather_0: Gather (2)\n",
+            "    .ir_attr =  {.axis = i: 0\n",
+            "    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = gather\n",
+            "    .x1 = data_0.y\n",
+            "    .x2 = data_1.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  abs_0: Abs (3)\n",
+            "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = elewise\n",
+            "    .x = gather_0.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  store_0: Store (4)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = store\n",
+            "    .x = abs_0.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  output_0: Output (5)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = store_0.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+E       AssertionError: assert 'Graph: Gathe...trides = {}\n' == 'Graph: Gathe...trides = {}\n'
+E         
+E         Skipping 35 identical leading characters in diff, use -v to show
+E         -   z0(0) : ORIGINAL, size:4001, 
+E         -   z1(1) : ORIGINAL, size:100, 
+E         -   z2(2) : ORIGINAL, size:1000, 
+E         +   z0(0) : 4001, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1
+E         +   z1(1) : 100, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1...
+E         
+E         ...Full output truncated (79 lines hidden), use '-vv' to show
+
+test_python_ascir.py:1191: AssertionError
+_________________ TestCodeGenLoadAbsStore.test_construct_graph _________________
+
+self = <test_python_ascir.TestCodeGenLoadAbsStore object at 0x76c25b930ca0>
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        try:
+            graph.infer_dtypes()
+        except Exception as e:
+            print(e.args)
+        debug_str = ascir.utils.debug_str(graph)
+>       assert debug_str == "".join([
+            "Graph: LoadAbsStore\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0(0) : ORIGINAL, size:s0, \n",
+            "  z1(1) : ORIGINAL, size:s1, \n",
+            "  z2(2) : ORIGINAL, size:s2, \n",
+            "  buf_z0(3) : ORIGINAL, size:s0, \n",
+            "  buf_z1(4) : ORIGINAL, size:s1, \n",
+            "  buf_z2(5) : ORIGINAL, size:s2, \n",
+            "Nodes:\n",
+            "  arg3_1: Data (0)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  load: Load (1)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = load\n"
+            "    .x = arg3_1.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  abs: Abs (2)\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = elewise\n"
+            "    .x = load.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  store: Store (3)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = store\n"
+            "    .x = abs.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+            "  buf1: Output (4)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n"
+            "      .compute_type = invalid\n"
+            "    .x = store.y\n"
+            "    .y.dtype = float16\n"
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+E       AssertionError: assert 'Graph: LoadA...trides = {}\n' == 'Graph: LoadA...trides = {}\n'
+E         
+E         Skipping 63 identical leading characters in diff, use -v to show
+E         -   z0(0) : ORIGINAL, size:s0, 
+E         -   z1(1) : ORIGINAL, size:s1, 
+E         -   z2(2) : ORIGINAL, size:s2, 
+E         -   buf_z0(3) : ORIGINAL, size:s0, 
+E         -   buf_z1(4) : ORIGINAL, size:s1, ...
+E         
+E         ...Full output truncated (71 lines hidden), use '-vv' to show
+
+test_python_ascir.py:1501: AssertionError
+_____________ TestAutofuseLoadTransposeStore.test_construct_graph ______________
+
+self = <test_python_ascir.TestAutofuseLoadTransposeStore object at 0x76c25b931b40>
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+>       assert debug_str == "".join([
+            "Graph: LoadTransposeStore\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "  z0(0) : ORIGINAL, size:100, \n",
+            "  z1(1) : ORIGINAL, size:200, \n",
+            "  z2(2) : ORIGINAL, size:300, \n",
+            "  buf_z0(3) : ORIGINAL, size:100, \n",
+            "  buf_z1(4) : ORIGINAL, size:200, \n",
+            "  buf_z2(5) : ORIGINAL, size:300, \n",
+            "Nodes:\n",
+            "  arg3_1: Data (0)\n",
+            "    .ir_attr =  {.index = i: 0\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {100, 200, 300, }\n",
+            "    .y.strides = {60000, 300, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  load: Load (1)\n",
+            "    .ir_attr =  {.offset = expression: \"0\"\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = load\n",
+            "    .x = arg3_1.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {100, 200, 300, }\n",
+            "    .y.strides = {60000, 300, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  Transpose0: Transpose (2)\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = transpose\n",
+            "    .x = load.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
+            "    .y.repeats = {200, 100, 300, }\n",
+            "    .y.strides = {30000, 300, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  store: Store (3)\n",
+            "    .ir_attr =  {.offset = expression: \"1\"\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = store\n",
+            "    .x = Transpose0.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
+            "    .y.repeats = {200, 100, 300, }\n",
+            "    .y.strides = {30000, 300, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  buf1: Output (4)\n",
+            "    .ir_attr =  {.index = i: 0\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = store.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
+            "    .y.repeats = {200, 100, 300, }\n",
+            "    .y.strides = {30000, 300, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+E       AssertionError: assert 'Graph: LoadT...trides = {}\n' == 'Graph: LoadT...trides = {}\n'
+E         
+E         Skipping 39 identical leading characters in diff, use -v to show
+E         -   z0(0) : ORIGINAL, size:100, 
+E         -   z1(1) : ORIGINAL, size:200, 
+E         -   z2(2) : ORIGINAL, size:300, 
+E         -   buf_z0(3) : ORIGINAL, size:100, 
+E         -   buf_z1(4) : ORIGINAL, size:200, ...
+E         
+E         ...Full output truncated (75 lines hidden), use '-vv' to show
+
+test_python_ascir.py:2181: AssertionError
+=========================== short test summary info ============================
+FAILED test_python_ascir.py::TestAscir::test_graph_create_axis - AssertionErr...
+FAILED test_python_ascir.py::TestAscir::test_graph_create_node_with_axis - As...
+FAILED test_python_ascir.py::TestAutofuseLoadAbsStore::test_construct_graph
+FAILED test_python_ascir.py::TestAutofuseGatherAbsStore::test_construct_graph
+FAILED test_python_ascir.py::TestCodeGenLoadAbsStore::test_construct_graph - ...
+FAILED test_python_ascir.py::TestAutofuseLoadTransposeStore::test_construct_graph
+=================== 6 failed, 89 passed, 5 skipped in 0.61s ====================
+[INFO] RUNTIME(544276,python3):2026-02-06-10:52:11.695.132 [task_fail_callback_data_manager.cc:98] 544276 ~TaskFailCallBackManager: Destructor.

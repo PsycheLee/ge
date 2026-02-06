@@ -330,6 +330,13 @@ ge::Expression AscGraphImpl::CreateSizeVar(const std::string &name) {
   return graph_attr_group_ptr->size_vars.back()->expr;
 }
 
+void AscGraphImpl::ClearSizeVar() {
+  const auto graph_attr_group_ptr = GetOrCreateGraphAttrsGroup();
+  if (graph_attr_group_ptr != nullptr) {
+    graph_attr_group_ptr->size_vars.clear();
+  }
+}
+
 AxisPtr AscGraphImpl::CreateAxis(const std::string &name, Axis::Type type,
                                  const Expression &size, const std::vector<int64_t> &from, const int64_t split_peer) {
   const auto graph_attr_group_ptr = GetOrCreateGraphAttrsGroup();
@@ -1007,6 +1014,9 @@ Expression AscGraph::CreateSizeVar(const std::string &name) {
   return impl_->CreateSizeVar(name);
 }
 
+void AscGraph::ClearSizeVar() {
+  impl_->ClearSizeVar();
+}
 graphStatus AscGraph::CreateSizeVar(const Expression &expression) {
   return impl_->CreateSizeVar(expression);
 }
