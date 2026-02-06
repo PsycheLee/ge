@@ -109,6 +109,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
 
   Program program;
   GE_ASSERT_SUCCESS(GenerateKernelRegSource(context, program));
+  GE_ASSERT_SUCCESS(GenerateArgsManagerSource(context, program));
   GE_ASSERT_SUCCESS(GenerateInterfaceHeader(context, program));
   GE_ASSERT_SUCCESS(GenerateResourcesSource(context, program));
   GE_ASSERT_SUCCESS(GenerateLoadAndRunSource(context, program));

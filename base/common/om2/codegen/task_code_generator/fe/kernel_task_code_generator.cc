@@ -38,68 +38,76 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   const auto &input_offsets = context.op_desc->GetInputOffset();
   const auto op_index = context.op_index;
   const auto &kernel_name = context.task_def.kernel().kernel_name();
+  auto task_type = static_cast<ModelTaskType>(context.task_def.type());
+  auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? context.task_def.kernel_with_handle().context().kernel_type()
+                                                      : context.task_def.kernel().context().kernel_type();
   GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
   code_stream << "  // " << Om2CodegenUtils::GetOpName(context.op_desc) << "\n";
-
-  // gen inputs code
-  std::vector<std::string> input_var_names;
-  for (size_t i = 0U; i < context.op_desc->GetAllInputsSize(); ++i) {
-    const GeTensorDescPtr tensor_desc = context.op_desc->MutableInputDesc(static_cast<uint32_t>(i));
-    GE_IF_BOOL_EXEC(tensor_desc == nullptr,
-                    GELOGD("Op: %s, Index: %zu, has no input", context.op_desc->GetName().c_str(), i);
-                    continue);
-    int64_t data_offset = input_offsets[i];
-    std::string input_ptr_name;
-    if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
-      GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end());
-      input_ptr_name = context.weight_offset_to_varname[data_offset];
-    } else {
-      if (context.data_offset_to_varname.find(data_offset) != context.data_offset_to_varname.end()) {
-        input_var_names.push_back(context.data_offset_to_varname[data_offset]);
-        continue;
+  // aicore
+  if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
+    // gen inputs code
+    std::vector<std::string> input_var_names;
+    for (size_t i = 0U; i < context.op_desc->GetAllInputsSize(); ++i) {
+      const GeTensorDescPtr tensor_desc = context.op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      GE_IF_BOOL_EXEC(tensor_desc == nullptr,
+                      GELOGD("Op: %s, Index: %zu, has no input", context.op_desc->GetName().c_str(), i);
+                      continue);
+      int64_t data_offset = input_offsets[i];
+      std::string input_ptr_name;
+      if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
+        GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end());
+        input_ptr_name = context.weight_offset_to_varname[data_offset];
+      } else {
+        if (context.data_offset_to_varname.find(data_offset) != context.data_offset_to_varname.end()) {
+          input_var_names.push_back(context.data_offset_to_varname[data_offset]);
+          continue;
+        }
+        input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(i);
+        code_stream << "  auto " << input_ptr_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << input_offsets[i]
+                    << ");\n";
+        context.data_offset_to_varname[data_offset] = input_ptr_name;
       }
-      input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(i);
-      code_stream << "  auto " << input_ptr_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << input_offsets[i]
+      input_var_names.push_back(input_ptr_name);
+    }
+
+    // gen outputs code
+    const auto &output_offsets = context.op_desc->GetOutputOffset();
+    std::vector<std::string> output_var_names;
+    for (size_t i = 0U; i < output_offsets.size(); ++i) {
+      std::string output_ptr_name = "op" + std::to_string(op_index) + "_output" + std::to_string(i);
+      code_stream << "  auto " << output_ptr_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << output_offsets[i]
                   << ");\n";
-      context.data_offset_to_varname[data_offset] = input_ptr_name;
+      context.data_offset_to_varname[output_offsets[i]] = output_ptr_name;
+      output_var_names.push_back(output_ptr_name);
     }
-    input_var_names.push_back(input_ptr_name);
-  }
 
-  // gen outputs code
-  const auto &output_offsets = context.op_desc->GetOutputOffset();
-  std::vector<std::string> output_var_names;
-  for (size_t i = 0U; i < output_offsets.size(); ++i) {
-    std::string output_ptr_name = "op" + std::to_string(op_index) + "_output" + std::to_string(i);
-    code_stream << "  auto " << output_ptr_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << output_offsets[i]
-                << ");\n";
-    context.data_offset_to_varname[output_offsets[i]] = output_ptr_name;
-    output_var_names.push_back(output_ptr_name);
-  }
-
-  // gather params
-  std::stringstream io_tensor_handle_list;
-  for (size_t i = 0U; i < input_var_names.size(); i++) {
-    if (i != 0U) {
+    // gather params
+    std::stringstream io_tensor_handle_list;
+    for (size_t i = 0U; i < input_var_names.size(); i++) {
+      if (i != 0U) {
+        io_tensor_handle_list << ", ";
+      }
+      io_tensor_handle_list << input_var_names[i];
+    }
+    for (const auto &output_var_name : output_var_names) {
       io_tensor_handle_list << ", ";
+      io_tensor_handle_list << output_var_name;
     }
-    io_tensor_handle_list << input_var_names[i];
+    const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
+    LaunchKernelParam param;
+    AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
+    code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
+    code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
+                << ");\n";
+    // gen kernel launch code
+    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute<" << input_offsets.size() << ", " << output_offsets.size()
+                << ">({" << io_tensor_handle_list.str() << "}, func_handles_[" << context.func_handle_indices[kernel_name]
+                << "], " << param.block_dim << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name
+                << ".cfg)));\n";
+  } else if () {
+    // aicpu
+  } else {
   }
-  for (const auto &output_var_name : output_var_names) {
-    io_tensor_handle_list << ", ";
-    io_tensor_handle_list << output_var_name;
-  }
-  const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
-  LaunchKernelParam param;
-  AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
-  code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
-  code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
-              << ");\n";
-  // gen kernel launch code
-  code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute<" << input_offsets.size() << ", " << output_offsets.size()
-              << ">({" << io_tensor_handle_list.str() << "}, func_handles_[" << context.func_handle_indices[kernel_name]
-              << "], " << param.block_dim << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name
-              << ".cfg)));\n";
 
   context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   return SUCCESS;
@@ -147,23 +155,56 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
   holder.cfg.numAttrs = actual_cfg_num;
 }
 
-template <size_t N_IN, size_t N_OUT>
-aclError KernelTaskDistribute(std::array<GeTensorHandle, N_IN + N_OUT>&& io_tensor_handles,
-                                    aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+aclError KernelTaskDistribute(ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream,
+                              aclrtLaunchKernelCfg *config) {
+  OM2_CHK_STATUS(args_info);
   OM2_CHK_STATUS(
      aclrtLaunchKernelWithHostArgs(
          func_handle,
          block_dim,
          stream,
          config,
-         io_tensor_handles.data(),
-         sizeof(io_tensor_handles),
+         args_info->addr,
+         args_info->size,
          nullptr,
          0
      )
   );
   return ACL_SUCCESS;
 }
+
+aclError AssembleAicpuArgs(uint8_t *ext_info, uint32_t ext_info_len, void *ext_info_mem_ptr, void *args_mem_ptr)
+{
+  std::unique_ptr<uint8_t[]> ext_info_ = std::make_unique<uint8_t[]>(ext_info_len);
+  auto ret = memcpy_s(ext_info_.get(), ext_info_len, ext_info, ext_info_len);
+  if (ret != 0) {
+    return ACL_ERROR_FAILURE;
+  }
+  std::vector<AicpuShapeAndType *> input_shape_and_type;
+  std::vector<AicpuShapeAndType *> output_shape_and_type_;
+  uint32_t *update_addr_ = nullptr;
+  input_shape_and_type.clear();
+  output_shape_and_type_.clear();
+
+  const auto ext_info_data = ext_info_.get();
+  size_t offset = 0UL;
+  while((offset + sizeof(AicpuExtInfo)) <= ext_info_len) {
+    auto tmp_ext_info_data = PtrAdd(ext_info_data, ext_info_len, offset);
+    auto &aicpu_ext_info = *(PtrToPtr<uint8_t, AicpuExtInfo>(tmp_ext_info_data));
+    switch (aicpu_ext_info.infoType) {
+      case FWK_ADPT_EXT_SHAPE_TYPE: {
+        break;
+      }
+      case FWK_ADPT_EXT_INPUT_SHAPE: {
+        const auto input = PtrToPtr<char, AicpuShapeAndType>(aicpu_ext_info.infoMsg);
+        for (uint32_t index = 0U; index < ) {
+        }
+      }
+    }
+  }
+  const auto aicpu_param_head = PtrToPtr<uint8_t, AicpuParamHead>(args_.data());
+}
+
 )";
   context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   return SUCCESS;
