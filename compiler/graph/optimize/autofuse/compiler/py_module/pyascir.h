@@ -60,7 +60,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Sign)             \
   OP(Tanh)             \
   OP(Sin)              \
-  OP(Acos)             \
   OP(RShift)           \
   OP(Isnan)            \
   OP(Max)              \
