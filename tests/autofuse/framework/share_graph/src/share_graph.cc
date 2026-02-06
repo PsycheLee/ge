@@ -7583,6 +7583,92 @@ static void CreateDivAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
   ConstructVVAscGraphAxisInfo(graph, dims_size);
 }
 
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *       sqrt
+ *         |
+ *       abs
+ *         |
+ *       mul
+ *      /   \
+ *    add   x3
+ *     |
+ *   /   \
+ * load0 load1
+ *  |      |
+ * data0 data1
+ *         |
+ *       load2
+ *         |
+ *       data2
+ */
+static void CreateSkillDemoAscGraph(ge::AscGraph &graph, size_t dims_size, ge::DataType dtype) {
+  // Data 节点 - 3个输入
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = dtype;
+
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = dtype;
+
+  ge::ascir_op::Data x3("data2", graph);
+  x3.ir_attr.SetIndex(2);
+  x3.y.dtype = dtype;
+
+  // Load 节点
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = dtype;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype = dtype;
+
+  ge::ascir_op::Load x3Local("load2");
+  x3Local.x = x3.y;
+  x3Local.y.dtype = dtype;
+
+  // Add 操作
+  ge::ascir_op::Add add("add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.y.dtype = dtype;
+
+  // Mul 操作
+  ge::ascir_op::Mul mul("mul");
+  mul.x1 = add.y;
+  mul.x2 = x3Local.y;
+  mul.y.dtype = dtype;
+
+  // Abs 操作
+  ge::ascir_op::Abs abs("abs");
+  abs.x = mul.y;
+  abs.y.dtype = dtype;
+
+  // Sqrt 操作
+  ge::ascir_op::Sqrt sqrt("sqrt");
+  sqrt.x = abs.y;
+  sqrt.y.dtype = dtype;
+
+  // Store 节点
+  ge::ascir_op::Store x_out("store");
+  x_out.x = sqrt.y;
+  x_out.y.dtype = dtype;
+
+  // Output 节点
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = dtype;
+
+  // 设置维度信息
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
 ge::ComputeGraphPtr ShareGraph::DivAbsFusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("div_abs_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
@@ -7607,6 +7693,47 @@ ge::ComputeGraphPtr ShareGraph::DivAbsFusedGraph(size_t dims_size) {
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+ge::ComputeGraphPtr ShareGraph::SkillDemoFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("skill_demo_test");
+
+  // 创建 data 节点 - 3个输入
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+
+  // 创建 AscGraph 节点
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 3, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  // 连接边
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(data2, 0, ascbc, 2);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+
+  // 获取计算图
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+
+  // 创建并序列化子图
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("skill_demo");
+  CreateSkillDemoAscGraph(sub_graph, dims_size, ge::DT_FLOAT);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+
   return compute_graph;
 }
 }
