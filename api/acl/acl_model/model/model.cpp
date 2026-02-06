@@ -2628,7 +2628,9 @@ aclError aclmdlExecuteV2Impl(uint32_t modelId, const aclmdlDataset *input, aclmd
     }
 
     aclError ret = ACL_SUCCESS;
-    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelId) != nullptr) {
+        ret = acl::Om2ModelExecute(modelId, input, output, false, stream);
+    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         ret = acl::RuntimeV2ModelExecute(modelId, input, output, false, stream);
     } else {
@@ -3378,6 +3380,7 @@ aclError aclmdlCreateAndGetOpDescImpl(uint32_t deviceId, uint32_t streamId, uint
 
 aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *modelId)
 {
+    // 怎么限制om2 的其他配置
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadWithConfig);
     ACL_LOG_INFO("start to execute aclmdlLoadWithConfig");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
@@ -3393,9 +3396,15 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
                      file_constant_mem.file_name.c_str(), file_constant_mem.device_mem, file_constant_mem.mem_size);
     }
     bool isSupportRT2 = false;
+    bool isSupportOm2 = false;
     switch (static_cast<int32_t>(handle->mdlLoadType)) {
         case ACL_MDL_LOAD_FROM_FILE:
         {
+            ACL_REQUIRES_OK(acl::IsSupportOm2Executor(handle->loadPath.c_str(), isSupportOm2));
+            if (isSupportOm2) {
+                aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
+                return acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
+            }
             ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, handle->loadPath.c_str(), nullptr, 0, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, nullptr, 0U,
