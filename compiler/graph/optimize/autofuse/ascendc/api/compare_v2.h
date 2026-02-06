@@ -30,24 +30,74 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
   
   // 由于轴内是连续的， mask直接使用last_axis
   const uint64_t mask = last_axis;
-  // compare mask必须是连续的，所以dst_repeat_stride为8
-  BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-  if (src1.GetSize() * sizeof(T) == 32){
-    repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-  }
+  BinaryRepeatParams repeat_params;
   AscendC::PipeBarrier<PIPE_V>();
-  Compare(compare_out, src0, src1, mode, mask, repeat_times, repeat_params);
-  Duplicate<half, true>(select_out, 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, 1, 8);
+  uint64_t calc_repeat_time = 0;
+  uint64_t offset = calc_repeat_time * mask;
+  if (repeat_times > MAX_REPEAT_TIME) {
+    for (; (calc_repeat_time + MAX_REPEAT_TIME) < repeat_times; calc_repeat_time += MAX_REPEAT_TIME) {
+      offset = calc_repeat_time * mask;
+      if (src1.GetSize() * sizeof(T) == 32) {
+        // compare mask必须是连续的，所以dst_repeat_stride为8
+        repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+        Compare(compare_out[offset], src0[offset], src1, mode, mask, MAX_REPEAT_TIME, repeat_params);
+      } else {
+        // compare mask必须是连续的，所以dst_repeat_stride为8
+        repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+        Compare(compare_out[offset], src0[offset], src1[offset], mode, mask, MAX_REPEAT_TIME, repeat_params);
+      }
+    }
+  }
+  offset = calc_repeat_time * mask;
+  uint64_t remain_repeat_time = repeat_times - calc_repeat_time;
+  if (src1.GetSize() * sizeof(T) == 32) {
+    // compare mask必须是连续的，所以dst_repeat_stride为8
+    repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+    Compare(compare_out[offset], src0[offset], src1, mode, mask, remain_repeat_time, repeat_params);
+  } else {
+    // compare mask必须是连续的，所以dst_repeat_stride为8
+    repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+    Compare(compare_out[offset], src0[offset], src1[offset], mode, mask, remain_repeat_time, repeat_params);
+  }
+  calc_repeat_time = 0;
+  if (select_repeat_times > MAX_REPEAT_TIME) {
+    for (; (calc_repeat_time + MAX_REPEAT_TIME) < select_repeat_times; calc_repeat_time += MAX_REPEAT_TIME) {
+      offset = calc_repeat_time * ONE_REPEAT_BYTE_SIZE / sizeof(half);
+      Duplicate<half, true>(select_out[offset], 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), MAX_REPEAT_TIME, 1, 8);
+    }
+  }
+  offset = calc_repeat_time * ONE_REPEAT_BYTE_SIZE / sizeof(half);
+  remain_repeat_time = select_repeat_times - calc_repeat_time;
+  Duplicate<half, true>(select_out[offset], 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), remain_repeat_time, 1, 8);
   AscendC::PipeBarrier<PIPE_V>();
   repeat_params = {1, 1, 1, 8, 8, 8};
-  Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
-                              ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, repeat_params);
+  calc_repeat_time = 0;
+  if (select_repeat_times > MAX_REPEAT_TIME) {
+    for (; (calc_repeat_time + MAX_REPEAT_TIME) < select_repeat_times; calc_repeat_time += MAX_REPEAT_TIME) {
+      offset = calc_repeat_time * ONE_REPEAT_BYTE_SIZE / sizeof(half);
+      Select<half, uint8_t, true>(select_out[offset], compare_out[offset], select_out[offset], (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
+                                  ONE_REPEAT_BYTE_SIZE / sizeof(half), MAX_REPEAT_TIME, repeat_params);
+    }
+  }
+  offset = calc_repeat_time * ONE_REPEAT_BYTE_SIZE / sizeof(half);
+  remain_repeat_time = select_repeat_times - calc_repeat_time;
+  Select<half, uint8_t, true>(select_out[offset], compare_out[offset], select_out[offset], (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
+                              ONE_REPEAT_BYTE_SIZE / sizeof(half), remain_repeat_time, repeat_params);
   // 为了更高效，select的repeat进行完整的8个block，而与T无关，因为compare out上是连续的
   // 因为可能一次select跨了多个src对应的repeat stride，所以repeat times可以更少
   uint8_t select_out_stride = compare_element_num * sizeof(half) / ONE_BLK_SIZE; // select_out中有效数据的stride由compare的输出决定
   UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, select_out_stride};
   AscendC::PipeBarrier<PIPE_V>();
-  Cast<uint8_t, half, true>(dst, select_out, RoundMode::CAST_NONE, mask, repeat_times, unary_repeat_params);
+  calc_repeat_time = 0;
+  if (repeat_times > MAX_REPEAT_TIME) {
+    for (; (calc_repeat_time + MAX_REPEAT_TIME) < repeat_times; calc_repeat_time += MAX_REPEAT_TIME) {
+      offset = calc_repeat_time * mask;
+      Cast<uint8_t, half, true>(dst[offset], select_out[offset], RoundMode::CAST_NONE, mask, MAX_REPEAT_TIME, unary_repeat_params);
+    }
+  }
+  offset = calc_repeat_time * mask;
+  remain_repeat_time = repeat_times - calc_repeat_time;
+  Cast<uint8_t, half, true>(dst[offset], select_out[offset], RoundMode::CAST_NONE, mask, remain_repeat_time, unary_repeat_params);
 }
 
 

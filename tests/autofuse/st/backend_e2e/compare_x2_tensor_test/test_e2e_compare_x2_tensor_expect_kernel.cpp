@@ -86,5 +86,6 @@ TEST_P(E2E_BackendCompareX2Tensor_Code, CalculateCorrect) {
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCompareX2Tensor_Code,
     ::testing::Values(std::vector<int>{32, 7}, // 用例输入的维度需要与构图接口的dims_size匹配
                       std::vector<int>{32, 144},
-                      std::vector<int>{2, 144}
+                      std::vector<int>{2, 144},
+                      std::vector<int>{381, 144}
                       ));
