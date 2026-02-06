@@ -182,3 +182,37 @@ target_link_libraries(sample_perf PRIVATE
         ${ASCEND_HOME_PATH}/lib64/libfmk_onnx_parser.so
         -Wl,--no-whole-archive
 )
+
+list(APPEND CMAKE_MODULE_PATH "${ASCEND_INSTALL_PATH}/include/ge/cmake")
+find_package(GenerateEsPackage REQUIRED)
+add_library(opgraph_all INTERFACE)
+# 使用run包的so生成es的构图api，因当前版本没有集成es的api，所以需要手动调用cmake函数生成
+set_target_properties(opgraph_all PROPERTIES
+        INTERFACE_LIBRARY_OUTPUT_DIRECTORY  "${ASCEND_INSTALL_PATH}/opp/built-in/op_proto"
+)
+add_es_library(
+        ES_LINKABLE_AND_ALL_TARGET es_all
+        OPP_PROTO_TARGET  opgraph_all
+        OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
+)
+add_executable(sample_by_es sample_by_es.cpp)
+target_include_directories(sample_by_es PRIVATE ${INC_DIR})
+target_compile_options(sample_by_es PRIVATE
+        -O2
+        -std=c++11
+        -ftrapv
+        -fstack-protector-all
+        -fPIC
+)
+target_link_libraries(sample_by_es PRIVATE
+        -Wl,--whole-archive
+        es_all
+        ${ASCEND_HOME_PATH}/lib64/libgraph.so
+        ${ASCEND_HOME_PATH}/lib64/libgraph_base.so
+        ${ASCEND_HOME_PATH}/lib64/libflow_graph.so
+        ${ASCEND_HOME_PATH}/lib64/libdflow_runner.so
+        ${ASCEND_HOME_PATH}/lib64/libge_runner.so
+        ${ASCEND_HOME_PATH}/lib64/libfmk_parser.so
+        ${ASCEND_HOME_PATH}/lib64/libfmk_onnx_parser.so
+        -Wl,--no-whole-archive
+)
