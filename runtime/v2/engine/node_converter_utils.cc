@@ -87,7 +87,7 @@ bg::ValueHolderPtr NodeConverterUtils::CreateOutputShape(const ge::ConstGeTensor
 std::vector<bg::ValueHolderPtr> GetOrCreateInputFeeds(
     LoweringGlobalData *global_data, const ge::ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
-  int32_t data_num = static_cast<int32_t>(ge::GraphUtilsEx::GetUserInputDataNodes(graph).size());
+  int32_t data_num = static_cast<int32_t>(ge::GraphUtilsEx::GetUserInputDataNodes(graph, true).size());
   GE_ASSERT_NOTNULL(global_data);
   const std::string feed_tensors_key = graph->GetName() + "_input_feed_tensors";
   return global_data->GetOrCreateUniqueValueHolder(feed_tensors_key,

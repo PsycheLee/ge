@@ -55,7 +55,7 @@ class GraphUtilsEx {
    * @param graph 图对象
    * @return 用户输入节点集合，失败时返回空集合
    */
-  static std::vector<NodePtr> GetUserInputDataNodes(const ComputeGraphPtr &compute_graph);
+  static std::vector<NodePtr> GetUserInputDataNodes(const ComputeGraphPtr &compute_graph, bool with_aippdata = false);
  private:
   static graphStatus CopyGraphImpl(const Graph &src_graph, Graph &dst_graph,
                                    const std::map<ConstNodePtr, NodePtr> &node_old_2_new,
