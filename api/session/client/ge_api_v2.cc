@@ -50,7 +50,6 @@
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime_utils.h"
-#include "dflow/base/exec_runtime/execution_runtime.h"
 #include "base/err_msg.h"
 #include "common/memory/tensor_trans_utils.h"
 
