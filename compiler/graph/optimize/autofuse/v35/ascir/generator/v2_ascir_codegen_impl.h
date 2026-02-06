@@ -2455,6 +2455,30 @@ class RShiftAscIrCodegenImplV2 : public AscIrCodegenV2 {
     };
   }
 };
+
+class AcosAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiCall";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Acos";
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Acos";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    (void)node;
+    return true;
+  }
+  [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &acos_node) const override {
+    (void) acos_node;
+    return true;
+  }
+};
 }  // namespace ascir
 }  // namespace ge
 
