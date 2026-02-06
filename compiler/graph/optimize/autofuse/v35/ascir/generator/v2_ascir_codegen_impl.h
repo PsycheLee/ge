@@ -2455,6 +2455,19 @@ class RShiftAscIrCodegenImplV2 : public AscIrCodegenV2 {
     };
   }
 };
+
+class AcosAscIrCodegenImplV2 : public AscIrCodegenV2 {
+ public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcPowTmpSizeV2(node);
+  }
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "UnaryApiTmpV2Call";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Acos";
+  }
+};
 }  // namespace ascir
 }  // namespace ge
 
