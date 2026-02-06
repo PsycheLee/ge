@@ -12,8 +12,15 @@
 
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
 #include "rts/rts_kernel.h"
+#include "fwk_adpt_struct.h"
+#include "ge/ge_error_codes.h"
 
 namespace ge {
+using AicpuShapeAndType = aicpu::FWKAdapter::ShapeAndType;
+using AicpuExtInfo = aicpu::FWKAdapter::ExtInfo;
+#define EMIT_CODE(ss, code) (ss << code << '\n')
+constexpr int64_t kDimEndFlag = std::numeric_limits<int64_t>::min();
+
 struct LaunchKernelConfig {
   uint8_t schedule_mode{0U};
   uint32_t local_memory_size{0U};  // ACL接口暂未支持
@@ -33,11 +40,17 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
  public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
+  Status GenArgsCode(TaskArgsContext &context) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
  private:
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
                                   LaunchKernelParam &launch_param);
+  Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc, const domi::TaskDef &task_def, int32_t &session_info_offset);
+  Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
+                                               AicpuShapeAndType &shape_and_type) const;
+  Status UpdateShapeAndType(const GeShape &shape, const DataType data_type,
+                                               AicpuShapeAndType *const shape_and_type);
 };
 }  // namespace ge
 

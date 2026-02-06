@@ -19,7 +19,7 @@
 namespace gert {
 namespace {
 using Om2ModelHandle = void *;
-using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
+using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *, uint64_t *, uint64_t *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
 using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
 using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
@@ -248,8 +248,12 @@ class Om2ModelContainer::Impl {
       bin_data[i] = kernel_bin_info_[i].data.get();
       bin_sizes[i] = kernel_bin_info_[i].data_size;
     }
+    static uint64_t session_id = 0;
+    static uint64_t kernel_id = 0;
+    uint64_t new_session_id = session_id++;
     GE_ASSERT_SUCCESS(run_model_info.create_func(&run_model_info.model_handle, bin_files.data(), bin_data.data(),
-                                                 bin_sizes.data(), bin_data.size(), weight_buf_.get()));
+      bin_sizes.data(), bin_data.size(), weight_buf_.get(), &new_session_id,
+      &kernel_id));
     weight_buf_.release();
     return ge::GRAPH_SUCCESS;
   }
