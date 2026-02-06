@@ -18,7 +18,6 @@
 #include "symbolizer/symbolic_utils.h"
 #include "ascir_codegen_v2.h"
 #include "ascir.h"
-#include "ascir_ops_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -948,7 +947,6 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Compare";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -956,6 +954,9 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
       }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
     }
     return true;
   }
@@ -990,7 +991,6 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Compare";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -998,6 +998,9 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
       }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
     }
     return true;
   }
@@ -1048,7 +1051,6 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Compare";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1056,6 +1058,9 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
       }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
     }
     return true;
   }
@@ -1086,7 +1091,6 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Compare";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1094,6 +1098,9 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
       }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
     }
     return true;
   }
@@ -1125,7 +1132,6 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Compare";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1133,6 +1139,9 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
       }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
     }
     return true;
   }
@@ -1163,7 +1172,6 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Compare";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1171,6 +1179,9 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
       }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
     }
     return true;
   }
@@ -1511,7 +1522,6 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Select";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
@@ -1553,7 +1563,6 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "Select";
   }
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    return true;
     if (!IsAllVecAxisContinuous(node)) {
       return false;
     }
