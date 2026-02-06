@@ -19,8 +19,12 @@
 #include "graph/utils/type_utils.h"
 #include "symbolic_infer_util.h"
 #include "symbolic_shape_symbolizer.h"
+
+#include <node_utils.h>
+
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/symbolizer/guard_dfx_context.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 namespace {
@@ -127,6 +131,45 @@ bool SupportSymbolizeValueSum(const GeTensor &ge_tensor) {
   }
   return true;
 }
+
+bool IsAippInput(const NodePtr &data_node) {
+  auto output_nodes = NodeUtils::GetOutDataNodes(*data_node, nullptr);
+  return output_nodes.size() == 1 && output_nodes[0]->GetType() == AIPP;
+}
+
+bool IsSupportSymbolize(const NodePtr &data_node) {
+  // data是aipp算子的输入不支持泛化
+  GE_WARN_ASSERT(!IsAippInput(data_node), "Data[%s] not support symbolize, output is aipp", data_node->GetNamePtr());
+  return true;
+}
+
+/**
+ * 获取编译期间用户输入的data节点
+ *
+ * 以下几种情况的data由ge构造需要排除：
+ * 1、动态分档的data，由MultiBatchClonePass构造
+ * 2、AippData类型的data，当图中有aipp算子的时候在Prepare阶段构造
+ * 3、带有ref_var_src_var_name标记的RefData，由VariablePrepareOpPass构造
+ *
+ * @param compute_graph 需要泛化的图
+ * @return 成功返回 SUCCESS，失败返回对应错误码
+ */
+std::vector<NodePtr> GetCompileInputDataNodes(const ComputeGraphPtr &compute_graph) {
+  std::vector<NodePtr> user_input_nodes;
+  // GetUserInputDataNodes接口已过滤动态分档插入的data
+  for (const auto &node : GraphUtilsEx::GetUserInputDataNodes(compute_graph)) {
+    if (node->GetType() == AIPPDATA) {
+      GELOGI("Node[%s] is aippdata, skip it.", node->GetNamePtr());
+      continue;
+    }
+    if (AttrUtils::HasAttr(node->GetOpDesc(), REF_VAR_SRC_VAR_NAME)) {
+      GELOGI("Node[%s] is copy refdata, skip it.", node->GetNamePtr());
+      continue;
+    }
+    user_input_nodes.emplace_back(node);
+  }
+  return user_input_nodes;
+}
 }
 
 std::string InputShapeSource::GetSourceStr() const {
@@ -185,7 +228,7 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
   // todoo: 对repeat算子特殊处理，Repeat算子需要对value的sum做symbolize处理，给repeat的data节点打上标签
   GELOGD("Start symbolize graph: %s", graph->GetName().c_str());
   MarkSymbolizeRepeatInputValue(graph);
-  std::vector<NodePtr> data_nodes = GraphUtilsEx::GetUserInputDataNodes(graph);
+  std::vector<NodePtr> data_nodes = GetCompileInputDataNodes(graph);
   GE_ASSERT_TRUE(data_nodes.size() == graph_inputs.size(), "data node number %zu not equal graph_inputs.size() %zu",
     data_nodes.size(), graph_inputs.size());
   if (graph->DeleteAttrsGroup<ShapeEnvAttr>()) {
@@ -195,6 +238,9 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
   GE_ASSERT_NOTNULL(shape_env_attr);
   ShapeEnvGuarder guarder(shape_env_attr);
   for (auto &data_node : data_nodes) {
+    if (!IsSupportSymbolize(data_node)) {
+      continue;
+    }
     auto op_desc = data_node->GetOpDescBarePtr();
     int32_t data_index = -1;
     GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "index", data_index), "get data node %s index failed",
