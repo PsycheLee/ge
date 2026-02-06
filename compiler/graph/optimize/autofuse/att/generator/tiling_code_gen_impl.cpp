@@ -3572,7 +3572,8 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
 ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
     const std::map<string, int32_t> &group_tiling_case_ids) const {
   // 遍历当前传入的 tiling_model_info_，只校验这些 group
-  // 因为 GenTilingBody 每次只传入单个 group，而不是所有 groups
+  // 场景 A: GenTilingBody 每次只传入单个 group，只校验该 group
+  // 场景 B: GenTilingTail 传入所有 groups，校验所有配置的 groups
   for (const auto &model : tiling_model_info_) {
     size_t cur_group_id = model.schedule_group_ident.group_id;
     int64_t cur_result_id = static_cast<int64_t>(model.schedule_group_ident.impl_graph_id);

@@ -777,4 +777,107 @@ TEST_F(TestGenerateTilingExprPenalty, CalcPenaltyCoreNumRatio_MixedValidity) {
   EXPECT_NE(Str(result), "1");
 }
 
+// ========== ApplyOriginalAxisTransform 测试 ==========
+// 测试非常量符号转换为 .value 形式
+TEST_F(TestGenerateTilingExprPenalty, ApplyOriginalAxisTransform_NonConstSymbols) {
+  GenerateTilingExpr generator(tuning_space);
+
+  auto var_s1 = ge::Symbol("s1t_size");
+  auto var_s2 = ge::Symbol("s2t_size");
+  Expr size_expr = var_s1 * var_s2;
+
+  Expr result = generator.ApplyOriginalAxisTransform(size_expr);
+  std::string result_str = Str(result);
+
+  EXPECT_TRUE(result_str.find("s1t_size.value") != std::string::npos);
+  EXPECT_TRUE(result_str.find("s2t_size.value") != std::string::npos);
+}
+
+// 测试常量符号不转换
+TEST_F(TestGenerateTilingExprPenalty, ApplyOriginalAxisTransform_ConstSymbols) {
+  GenerateTilingExpr generator(tuning_space);
+
+  Expr size_expr = ge::Symbol(5) * ge::Symbol(10);
+  Expr result = generator.ApplyOriginalAxisTransform(size_expr);
+
+  EXPECT_EQ(Str(result), "50");
+}
+
+// 测试空表达式
+TEST_F(TestGenerateTilingExprPenalty, ApplyOriginalAxisTransform_EmptyExpr) {
+  GenerateTilingExpr generator(tuning_space);
+
+  Expr empty_expr = ge::Symbol(1);
+  Expr result = generator.ApplyOriginalAxisTransform(empty_expr);
+
+  EXPECT_EQ(Str(result), "1");
+}
+
+// 测试混合常量和非常量符号
+TEST_F(TestGenerateTilingExprPenalty, ApplyOriginalAxisTransform_MixedSymbols) {
+  GenerateTilingExpr generator(tuning_space);
+
+  auto var_s1 = ge::Symbol("s1t_size");
+  Expr size_expr = var_s1 * ge::Symbol(8);
+
+  Expr result = generator.ApplyOriginalAxisTransform(size_expr);
+  std::string result_str = Str(result);
+
+  EXPECT_TRUE(result_str.find("s1t_size.value") != std::string::npos);
+  EXPECT_TRUE(result_str.find("8") != std::string::npos);
+}
+
+// 测试多个符号转换
+TEST_F(TestGenerateTilingExprPenalty, ApplyOriginalAxisTransform_MultipleSymbols) {
+  GenerateTilingExpr generator(tuning_space);
+
+  auto var_s1 = ge::Symbol("s1t_size");
+  auto var_s2 = ge::Symbol("s2t_size");
+  auto var_s3 = ge::Symbol("s3t_size");
+  Expr size_expr = var_s1 * var_s2 * var_s3;
+
+  Expr result = generator.ApplyOriginalAxisTransform(size_expr);
+  std::string result_str = Str(result);
+
+  EXPECT_TRUE(result_str.find("s1t_size.value") != std::string::npos);
+  EXPECT_TRUE(result_str.find("s2t_size.value") != std::string::npos);
+  EXPECT_TRUE(result_str.find("s3t_size.value") != std::string::npos);
+}
+
+// ========== ApplyUpperBoundTransform 补充测试 ==========
+
+// 测试常量符号不转换
+TEST_F(TestGenerateTilingExprPenalty, ApplyUpperBoundTransform_ConstSymbols) {
+  GenerateTilingExpr generator(tuning_space);
+
+  Expr size_expr = ge::Symbol(5) * ge::Symbol(10);
+  Expr result = generator.ApplyUpperBoundTransform(size_expr);
+
+  EXPECT_EQ(Str(result), "50");
+}
+
+// 测试空表达式
+TEST_F(TestGenerateTilingExprPenalty, ApplyUpperBoundTransform_EmptyExpr) {
+  GenerateTilingExpr generator(tuning_space);
+
+  Expr empty_expr = ge::Symbol(1);
+  Expr result = generator.ApplyUpperBoundTransform(empty_expr);
+
+  EXPECT_EQ(Str(result), "1");
+}
+
+// 测试混合常量和非常量符号
+TEST_F(TestGenerateTilingExprPenalty, ApplyUpperBoundTransform_MixedSymbols) {
+  GenerateTilingExpr generator(tuning_space);
+
+  auto var_s1 = ge::Symbol("s1t_size");
+  Expr size_expr = var_s1 * ge::Symbol(8);
+
+  Expr result = generator.ApplyUpperBoundTransform(size_expr);
+  std::string result_str = Str(result);
+
+  EXPECT_TRUE(result_str.find("upper_bound") != std::string::npos);
+  EXPECT_TRUE(result_str.find("8") != std::string::npos);
+}
+
 }  // namespace att
