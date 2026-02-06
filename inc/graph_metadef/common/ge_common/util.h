@@ -17,7 +17,6 @@
 #include <utility>
 #include <vector>
 
-#include "graph/types.h"
 #include "register/register.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/scope_guard.h"

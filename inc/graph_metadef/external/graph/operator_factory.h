@@ -16,11 +16,6 @@
 #include <string>
 #include <vector>
 
-#include "./operator.h"
-#include "./ge_error_codes.h"
-#include "./ascend_string.h"
-#include "./types.h"
-
 namespace ge {
 using OpCreator = std::function<Operator(const std::string &)>;
 using OpCreatorV2 = std::function<Operator(const AscendString &)>;

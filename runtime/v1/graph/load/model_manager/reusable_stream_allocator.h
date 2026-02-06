@@ -14,6 +14,7 @@
 #include <map>
 #include <set>
 
+#include "ge/ge_api_types.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "runtime/base.h"
