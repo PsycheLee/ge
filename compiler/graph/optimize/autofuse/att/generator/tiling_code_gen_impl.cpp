@@ -3077,7 +3077,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    tiling_func_.AddLine(ident + "  }");
  }
 
- void TilingCodeGenImpl::GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map) {
+ ge::Status TilingCodeGenImpl::GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map) {
    std::string chosen_index = (config_.force_schedule_result < 0) ? "max_index" : std::to_string(config_.force_schedule_result);
    if (NeedGenScoreFunc(score_funcs_)) {
      GenScheduleResultGetTilingCalling(chosen_index);
@@ -3085,15 +3085,18 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    if (config_.force_schedule_result >= 0) {
      GELOGI("Force schedule result %ld for op %s", config_.force_schedule_result,
             config_.tiling_data_type_name.c_str());
+     GE_ASSERT_TRUE(config_.force_schedule_result < static_cast<int32_t>(namespace_map.size()), "Force schedule "
+                    "result[%ld] should less than result size[%zu]", config_.force_schedule_result,
+                    namespace_map.size());
      tiling_func_.AddLine("  auto got_result = kScheduleResultFunctions[" + chosen_index +
-                          "](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, "
+       "](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, "
                           "best_perf, cur_block_dim);");
      tiling_func_.AddLine("  if (!got_result) {");
      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"Schedule result" + std::to_string(config_.force_schedule_result) +
                           " can not found for op\");");
      tiling_func_.AddLine("    return false;");
      tiling_func_.AddLine("  }");
-     return;
+     return ge::SUCCESS;
    }
    tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
    if (NeedGenScoreFunc(score_funcs_)) {
@@ -3105,6 +3108,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
        "    (void)kScheduleResultFunctions[index](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, "
        "best_perf, cur_block_dim);");
    tiling_func_.AddLine("  }");
+   return ge::SUCCESS;
  }
 
  ge::Status TilingCodeGenImpl::GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map) {
@@ -3326,7 +3330,7 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      GenGetScoreFuncsCalling(asc_graph_id, asc_graph_map);
      GenGetMaxScoreIndex(asc_graph_map);
    }
-   GenGetAllSchedulesResults(asc_graph_map);
+   GE_ASSERT_SUCCESS(GenGetAllSchedulesResults(asc_graph_map));
    tiling_func_.AddLine("  GetResultSummary(best_perf, tiling_data);");
    GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
                      "Generate end code!");
@@ -3466,10 +3470,49 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
   ge::Status TilingCodeGenImpl::GenGetTilingWithCaseId(bool is_tail) {
     bool use_cache = (!is_tail && with_reuse_info_);
     bool use_workspace = !(is_uniq_group_ || is_tail);
+    int32_t min_tiling_case_size = INT32_MAX;
+    std::map<string, int32_t> group_tiling_case_ids;
+    for (auto &model : tiling_model_info_) {
+      group_tiling_case_ids[model.schedule_group_ident.GetItemPrefix()]++;
+    }
+    for (auto &group_tiling_case : group_tiling_case_ids) {
+      min_tiling_case_size = std::min(group_tiling_case.second, min_tiling_case_size);
+    }
+    GE_ASSERT_TRUE(config_.force_tiling_case.single_case < min_tiling_case_size, "Force tiling "
+                   "case[%d] should be less than[%d]", config_.force_tiling_case.single_case, min_tiling_case_size);
+
+    // 分组模式校验
+    if (!config_.force_tiling_case.is_single_mode) {
+      for (const auto &group_case : config_.force_tiling_case.group_cases) {
+        size_t force_group_id = group_case.first;
+        int32_t force_case_id = group_case.second.first;
+
+        // 查找该 group_id 对应的实际 case 数量
+        size_t group_case_size = 0UL;
+        bool group_found = false;
+        for (const auto &model : tiling_model_info_) {
+          if (model.schedule_group_ident.group_id == force_group_id) {
+            group_case_size = group_tiling_case_ids[model.schedule_group_ident.GetItemPrefix()];
+            group_found = true;
+            break;
+          }
+        }
+
+        // 校验 group_id 是否存在
+        GE_ASSERT_TRUE(group_found, "Force tiling case group_id[%zu] not found in tiling_model_info_", force_group_id);
+
+        // 校验 case_id 是否超出上限
+        GE_ASSERT_TRUE(force_case_id < static_cast<int32_t>(group_case_size),
+                       "Force tiling case[%d] for group[%zu] should be less than[%zu]",
+                       force_case_id, force_group_id, group_case_size);
+      }
+    }
+
     std::string tiling_case = (config_.force_tiling_case.is_single_mode && config_.force_tiling_case.single_case < 0)
-                              ? "tilingCaseId" : std::to_string(config_.force_tiling_case.single_case);
-    const ge::char_t *cache_define_head = use_cache ? (", CacheMap* cache = nullptr") : "";
-    const ge::char_t *cache_define_func = use_cache ? (", CacheMap* cache") : "";
+                                ? "tilingCaseId"
+                                : std::to_string(config_.force_tiling_case.single_case);
+    const ge::char_t *cache_define_head = use_cache ? (", CacheMap *cache = nullptr") : "";
+    const ge::char_t *cache_define_func = use_cache ? (", CacheMap *cache") : "";
     const ge::char_t *cache_used = use_cache ? (", cache") : "";
     const ge::char_t *workspace_define = use_workspace ? (", std::unordered_map<int64_t, uint64_t> &workspace_map") : "";
     const ge::char_t *workspace_used = use_workspace ? (", workspace_map") : "";
