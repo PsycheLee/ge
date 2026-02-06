@@ -190,6 +190,15 @@ bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc) {
     return memory_size_calc_type == static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY);
 }
 
+bool HasNullableOutput(const ge::GeTensorDesc &tensor_desc) {
+  bool is_null_output = false;
+  bool has_null_output_attr = ge::AttrUtils::GetBool(tensor_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, is_null_output);
+  if (!has_null_output_attr) {
+    return false;
+  }
+  return is_null_output;
+}
+
 bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
   if (op_desc_ptr == nullptr || op_desc_ptr->GetType() != DATA) {
     return false;
