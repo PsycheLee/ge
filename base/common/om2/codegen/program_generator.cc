@@ -100,10 +100,10 @@ struct AicoreRegisterInfo {
   std::string file;
 };
 struct AicpuRegisterInfo {
-  const char *op_kernel_lib;
+  const char *op_type;
   const char *so_name;
   const char *kernel_name;
-  const char *op_type;
+  const char *op_kernel_lib;
 };
 struct CustAicpuRegisterInfo {
   const char *kernel_name;
@@ -192,14 +192,19 @@ aclError RegisterAicoreKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_
 
 aclError RegisterAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &func_handle, const AicpuRegisterInfo &register_info) {
   std::string json_path;
-  OM2_CHK_TRUE(GenerateJsonFile(register_info, json_path));
+  OM2_CHK_STATUS(GenerateJsonFile(register_info, json_path));
   OM2_MAKE_GUARD(json_guard, [&json_path]() {
     (void)std::remove(json_path.c_str());
   });
   OM2_CHK_TRUE(!json_path.empty());
   aclrtBinaryLoadOptions load_options;
-  AssembleAicpuLoadOptions(load_options, 0);
+  aclrtBinaryLoadOption option;
+  load_options.numOpt = 1;
+  load_options.options = &option;
+  option.type = ACL_RT_BINARY_LOAD_OPT_CPU_KERNEL_MODE;
+  option.value.cpuKernelMode = 0;
   OM2_CHK_STATUS(aclrtBinaryLoadFromFile(json_path.c_str(), &load_options, &bin_handle));
+  OM2_CHK_STATUS(aclrtBinaryGetFunction(bin_handle, register_info.op_type, &func_handle));
   return ACL_SUCCESS;
 }
 
@@ -238,9 +243,25 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
                 << "\"}, bin_info_map_));";
     func_handle_indices[kernel_name] = func_handle_index;
     GELOGI(
-        "[OM2] Aicore binary kernel registry code is generated, （kernel_name=%s, kernel_file_name=%s, magic=%s, "
+        "[OM2] Aicore binary kernel registry code is generated, (kernel_name=%s, kernel_file_name=%s, magic=%s, "
         "func_handle_index=%d)",
         kernel_name.c_str(), kernel_file_name.c_str(), magic.c_str(), func_handle_index);
+  } else if (kernel_type == ge::ccKernelType::AI_CPU) {
+    // 支持内置Aicpu算子
+    uint32_t func_handle_index = func_handle_indices.size();
+    std::string op_type = op_desc->GetType();
+    std::string so_name = task_def.kernel().so_name();
+    std::string kernel_name = task_def.kernel().kernel_name();
+    std::string op_kernel_lib = "AICPUKernel";
+
+    code_stream << "  OM2_CHK_STATUS(RegisterAicpuKernel(bin_handles_[" << func_handle_index << "], func_handles_["
+                << func_handle_index << "], {" << op_type << ", \"" << so_name << "\", \"" << kernel_name
+                << ", \"" << op_kernel_lib << "\"}));";
+    GELOGI(
+        "[OM2] Aicore binary kernel registry code is generated, (op_type=%s, so_name=%s, kernel_name=%s, "
+        "op_kernel_lib=%s, func_handle_index=%d)",
+        op_type.c_str(), so_name.c_str(), kernel_name.c_str(), op_kernel_lib.c_str(), func_handle_index);
+  } else {
   }
   nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
   return SUCCESS;
@@ -319,6 +340,28 @@ do {                                       \
   WriteInterfaceHeader(program, RAW_CODE_STMT(macros));
 }
 
+void GenInterfaceHeaderCommonFunc(Om2CodegenContext &context, Program &program) {
+  std::string funcs = R"(template<typename T>
+inline T *PtrAdd(T *const ptr, const size_t max_buf_len, const size_t idx) {
+  if ((ptr != nullptr) && (idx < max_buf_len)) {
+    return reinterpret_cast<T *>(ptr + idx);
+  }
+  return nullptr;
+}
+template<typename TI, typename TO>
+inline TO *PtrToPtr(TI *const ptr) {
+  return reinterpret_cast<TO *>(ptr);
+}
+inline uint64_t PtrToValue(const void *const ptr) {
+  return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr));
+}
+inline void *ValueToPtr(const uint64_t value) {
+  return reinterpret_cast<void *>(static_cast<uintptr_t>(value));
+}
+)";
+  WriteInterfaceHeader(program, RAW_CODE_STMT(funcs));
+}
+
 Status GenInterfaceHeaderCommonPart(Om2CodegenContext &context, Program &program) {
   size_t input_num = 0U;
   GE_ASSERT_SUCCESS(GetModelInputNumber(context.ge_model, input_num));
@@ -337,6 +380,29 @@ int32_t MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bo
 struct BinDataInfo {
   const void *data;
   size_t size;
+};
+struct AicpuParamHead {
+  uint32_t length;
+  uint32_t ioAddrNum;
+  uint32_t extInfoLength;
+  uint64_t extInfoAddr;
+};
+struct AicpuExtInfo {
+  int32_t infoType;
+  uint32_t infoLen;
+  char infoMsg[0];
+};
+struct AicpuShapeAndType {
+  int32_t type;
+  int64_t dims[8];
+};
+struct AicpuSessionInfo {
+  uint64_t sessionId;
+  uint64_t kernelId;
+  bool sessFlag;
+};
+enum FWKAdapter {
+  FWK_ADPT_EXT_SHAPE_TYPE = 0,
 };
 
 class ScopeGuard {
@@ -812,6 +878,7 @@ Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
 )";
   WriteInterfaceHeader(program, RAW_CODE_STMT(include_header));
   GenInterfaceHeaderMacros(context, program);
+  GenInterfaceHeaderCommonFunc(context, program);
   WriteInterfaceHeader(program, RAW_CODE_STMT("namespace om2 {"));
   GE_ASSERT_SUCCESS(GenInterfaceHeaderCommonPart(context, program));
   GenInterfaceHeaderOm2ModelClass(context, program);
