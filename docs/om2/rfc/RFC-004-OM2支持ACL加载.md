@@ -38,7 +38,6 @@ ACL 资源管理器新增适配，支持 om2 executor 的新增与删除。
 |aclmdlExecuteAsync|支持|330|
 |aclmdlExecuteV2|部分支持|330|
 |aclmdlExecuteAsyncV2|支持|330|
-|aclmdlQuerySize|支持|330|
 |aclmdlGetDesc|支持|330|
 |aclmdlSetConfigOpt|支持|330|
 |aclmdlSetExecConfigOpt|支持|330|
@@ -94,6 +93,7 @@ aclmdlExecuteV2 支持情况：
 
 |接口名|功能支持情况|交付时间|
 |-|-|-|
+|aclmdlQuerySize|支持|630|
 |aclmdlLoadFromFileWithMem|支持|630|
 |aclmdlQuerySizeFromMem|支持|630|
 |aclmdlGetDescFromMem|支持|630|
