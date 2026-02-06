@@ -203,9 +203,6 @@ Status GEInitialize(const std::map<std::string, std::string> &options) {
 }
 
 Status GEInitialize(const std::map<AscendString, AscendString> &options) {
-  if (IsGEInitialize()) {
-    return SUCCESS;
-  }
   auto ret = GEInitializeV2(options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GEInitializeV2] initial failed.");
