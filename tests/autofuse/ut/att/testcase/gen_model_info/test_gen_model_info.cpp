@@ -1273,3 +1273,60 @@ TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"), std::string::npos);
 }
+
+// force_tiling_case 分组模式校验测试用例
+TEST_F(TestGenModelInfo, force_tiling_case_group_mode_valid) {
+  // 测试场景: 分组模式下，group_id 存在且 case_id 在范围内 - 应该成功
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf;--force_tiling_case=g0_0,g1_0;--force_schedule_result=0", 1);
+  ge::AscGraph graph("graph");
+  FusedParsedScheduleResult all_model_infos;
+  std::map<std::string, std::string> options;
+  options[kTilingDataTypeName] = "graphTilingData";
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph, all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0][0].groups_tiling_model_info.size(), 1);
+  // 创建包含3个组的 schedule_results (group_id: 0, 1, 2)
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({3}, graph);
+  ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
+  // {3} 创建 1 个 schedule result 包含 3 个 groups，所以 [0].size() = 1 (1 个 schedule result)
+  // 实际的 groups 在 schedule_groups 中，可以通过遍历获取
+  EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 1UL);
+  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
+  CombineTilings(tiling_funcs, tiling_func);
+  // 验证生成成功
+  EXPECT_NE(tiling_func.find("GetTiling"), std::string::npos);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
+TEST_F(TestGenModelInfo, force_tiling_case_group_mode_valid_multiple_groups) {
+  // 测试场景: 分组模式下，多个组指定不同的 case_id - 应该成功
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf;--force_tiling_case=g0_0,g1_0,g2_0;--force_schedule_result=0", 1);
+  ge::AscGraph graph("graph");
+  FusedParsedScheduleResult all_model_infos;
+  std::map<std::string, std::string> options;
+  options[kTilingDataTypeName] = "graphTilingData";
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph, all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0][0].groups_tiling_model_info.size(), 1);
+  // 创建包含4个组的 schedule_results (group_id: 0, 1, 2, 3)
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({4}, graph);
+  ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
+  // {4} 创建 1 个 schedule result 包含 4 个 groups，所以 [0].size() = 1 (1 个 schedule result)
+  EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 1UL);
+  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
+  CombineTilings(tiling_funcs, tiling_func);
+  // 验证生成成功
+  EXPECT_NE(tiling_func.find("GetTiling"), std::string::npos);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
+// 注释: 以下测试用例用于验证分组模式下的错误场景
+// 由于 GE_ASSERT_TRUE 失败会终止程序，这些测试需要特殊的环境配置才能运行
+// 可以通过设置无效的 force_tiling_case 值来手动触发断言，验证错误信息
+// 示例错误场景:
+// 1. group_id 不存在: --force_tiling_case=g999_0 (预期: "Force tiling case group_id[999] not found")
+// 2. case_id 超出范围: --force_tiling_case=g0_999999 (预期: "Force tiling case[999999] for group[0] should be less than")
