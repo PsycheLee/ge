@@ -192,9 +192,12 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   GELOGD("Got model infos size %zu of op type = %s.", all_model_infos.size(), op_type.c_str());
   std::unordered_map<std::string, std::string> cache_reuse_info = GetCacheReuseInfo(fused_parsed_schedule_result);
   uint32_t cache_capacity = static_cast<uint32_t>(all_model_infos.size()) * 2;
-  for (auto &asc_graph_models : fused_parsed_schedule_result) {
-    for (auto &graph_groups : asc_graph_models.second) {
-      for (auto &group_graphs : graph_groups.second.groups_tiling_model_info) {
+  GELOGD("schedule_results count: %zu", fused_parsed_schedule_result.size());
+  for (auto &asc_graph : fused_parsed_schedule_result) {
+    GELOGD("asc_graph_id: %zu, results: %zu", asc_graph.first, asc_graph.second.size());
+    for (auto &result : asc_graph.second) {
+      GELOGD("  Got result(impl_graph_id): %zu", result.first);
+      for (auto &group_graphs : result.second.groups_tiling_model_info) {
         cur_config.tiling_data_type_name = group_graphs.second[0].schedule_group_ident.GetGroupPrefix() + kDefaultTilingDataTypeName;
         GenTilingParams params = {op_type, group_graphs.second, cur_config, cache_reuse_info};
         GE_ASSERT_SUCCESS(GenTilingBody(params, tiling_res, is_uniq_group, cache_capacity, enable_group_parallels));
