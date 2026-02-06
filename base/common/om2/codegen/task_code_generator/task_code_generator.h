@@ -35,19 +35,32 @@ struct TaskDistributionImplContext {
   std::vector<AstNode *> &nodes;
 };
 
+struct TaskArgsContext {
+  AstContext &ast_ctx;
+  std::vector<AstNode *> &nodes;
+  const OpDescPtr op_desc;
+  const domi::TaskDef &task_def;
+  uint64_t aicpu_task_index;
+  uint64_t args_offset;
+};
+}  // namespace ge
+
 class TaskCodeGenerator {
- public:
+public:
   TaskCodeGenerator() = default;
 
   virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
 
   virtual Status GenDistributionImplCode(TaskDistributionImplContext &context) = 0;
 
+  virtual Status GenArgsCode(TaskArgsContext &context) {
+    return SUCCESS;
+  }
+
   virtual int64_t ParseOpIndex(const domi::TaskDef &task_def) {
     (void)task_def;
     return -1L;
   }
 };
-}  // namespace ge
 
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_TASK_CODE_GENERATOR_H_
