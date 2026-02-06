@@ -192,11 +192,11 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   GELOGD("Got model infos size %zu of op type = %s.", all_model_infos.size(), op_type.c_str());
   std::unordered_map<std::string, std::string> cache_reuse_info = GetCacheReuseInfo(fused_parsed_schedule_result);
   uint32_t cache_capacity = static_cast<uint32_t>(all_model_infos.size()) * 2;
-  GELOGD("schedule_results count: %zu", fused_parsed_schedule_result.size());
+  GELOGD("[DFX] schedule_results count: %zu, op_type[%s]", fused_parsed_schedule_result.size(), op_type.c_str());
   for (auto &asc_graph : fused_parsed_schedule_result) {
-    GELOGD("asc_graph_id: %zu, results: %zu", asc_graph.first, asc_graph.second.size());
+    GELOGD("[DFX] asc_graph_id: %zu, results: %zu, op_type[%s]", asc_graph.first, asc_graph.second.size(), op_type.c_str());
     for (auto &result : asc_graph.second) {
-      GELOGD("  Got result(impl_graph_id): %zu", result.first);
+      GELOGD("[DFX] got result(impl_graph_id): %zu, op_type[%s]", result.first, op_type.c_str());
       for (auto &group_graphs : result.second.groups_tiling_model_info) {
         cur_config.tiling_data_type_name = group_graphs.second[0].schedule_group_ident.GetGroupPrefix() + kDefaultTilingDataTypeName;
         GenTilingParams params = {op_type, group_graphs.second, cur_config, cache_reuse_info};
