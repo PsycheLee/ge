@@ -3538,6 +3538,23 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
  ge::Status TilingCodeGenImpl::ValidateForceTilingCase(
      const std::map<string, int32_t> &group_tiling_case_ids,
      int32_t min_tiling_case_size) const {
+   // 如果配置了 force_schedule_result，但当前 tiling_model_info_ 不包含该 result，
+   // 说明当前是 GenTilingBody 在处理单个 result，跳过该校验（留给 GenTilingTail 处理）
+   if (config_.force_schedule_result >= 0) {
+     bool has_force_result = false;
+     for (const auto &model : tiling_model_info_) {
+       if (static_cast<int64_t>(model.schedule_group_ident.impl_graph_id) == config_.force_schedule_result) {
+         has_force_result = true;
+         break;
+       }
+     }
+     if (!has_force_result) {
+       GELOGD("Skip force tiling case validation: current model info does not contain result[%ld]",
+              config_.force_schedule_result);
+       return ge::SUCCESS;
+     }
+   }
+
    GE_ASSERT_SUCCESS(ValidateSingleModeForceTilingCase(min_tiling_case_size));
    if (!config_.force_tiling_case.is_single_mode) {
      GE_ASSERT_SUCCESS(ValidateGroupModeForceTilingCase(group_tiling_case_ids));
