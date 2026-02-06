@@ -3413,8 +3413,8 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
         {
             ACL_REQUIRES_OK(acl::IsSupportOm2Executor(handle->loadPath.c_str(), isSupportOm2));
             if (isSupportOm2) {
-                aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
-                return acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
+                aclError ret = acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId);
+                return acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId);
             }
             ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, handle->loadPath.c_str(), nullptr, 0, isSupportRT2));
             if (isSupportRT2) {
