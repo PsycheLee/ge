@@ -601,15 +601,6 @@ REG_ASC_IR(Sin)
                             ge::ascir::AscIrImplCreator<ge::ascir::SinAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16}}}});
 
-REG_ASC_IR(Acos)
-    .Input("x", "T")
-    .Output("y", "T")
-    .ComputeType(ge::ComputeType::kComputeElewise)
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT})
-    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::AcosAscIrAttImplV2>(),
-                            ge::ascir::AscIrImplCreator<ge::ascir::AcosAscIrCodegenImplV2>(),
-                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
-
 REG_ASC_IR(RShift)
     .Input("x1", "T")
     .Input("x2", "T")
