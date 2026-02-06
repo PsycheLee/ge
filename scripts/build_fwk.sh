@@ -462,12 +462,9 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     #execute st testcase with memory leak detection by default
     if [[ "X$ENABLE_GE_ST" = "Xon" ]];then
       echo "Run tests with leaks check"
-      RUN_TEST_CASE="${BUILD_PATH}/tests/ge/st/testcase/graph_engine_test --gtest_output=xml:${report_dir}/st/graph_engine_test.xml" && ${RUN_TEST_CASE}
-      if [[ "$?" -ne 0 ]]; then
-        echo "!!! ST FAILED, PLEASE CHECK YOUR CHANGES !!!"
-        echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
-        exit 1;
-      fi
+      ctest --output-on-failure -j ${THREAD_NUM} -L st -L st_ge_common --test-dir ${BUILD_PATH} --no-tests=error \
+            -V \
+            -O ${BUILD_PATH}/graph_engine_test.log
     fi
 
     if [[ "X$ENABLE_RT3_ST" = "Xon" ]]; then

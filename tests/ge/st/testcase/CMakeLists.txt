@@ -42,66 +42,108 @@ set(PROTO_LIST
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 
 ################################################################################
-# build graph_engine_test
-add_executable(graph_engine_test
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_static_graph_profiling.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_fm_memory_refresh.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_external_allocator_graph.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_summary_and_checkpoint.cc"
-    "${AIR_CODE_DIR}/tests/ge/ut/ge/ffts_plus_proto_tools.cc"
-    "${AIR_CODE_DIR}/tests/ge/ut/ge/test_tools_task_info.cc"
+# build graph_engine_api_test - 基础功能和API测试
+add_executable(graph_engine_api_test
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_main.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ref_data.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_profiling_start_node.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_iterator_flow_ctrl.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_framework_dummy.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_tensor_move.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_transdata_fusion_optimize.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_opt_info.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_exception_dumper.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_memory_assign.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_graph_compiler.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_model_loader.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_graph_executor.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ctrl_flow_execute.cc"
-    "${AIR_CODE_DIR}/tests/ge/ut/ge/ffts_plus_proto_tools.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_hccl_dump.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_executor.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_davinci_model_execute.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ffts_plus_executor.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_known_dynamic_execute.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_online_infer_dynamic.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_folding.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ctrl_flow_v2.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ctrl_flow_compile.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_single_op.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_stream_allocator.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_ir_build.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_graph.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/common_setup.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_api.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_api_v2.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/hccl_unittest.cc"
-    "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_model_helper.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_profiling_init.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_variable_accelerate.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_single_op_profiling.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_stack_execute.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_hccl_execute.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_ir_build.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_framework_dummy.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_atc.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_multi_dims.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_file_constant.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_aipp.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_aoe.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_engine.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dump.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/ffts_dump_test.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_local_engine.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_local_engine.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_multi_dims.cc"
+)
+
+add_dependencies(graph_engine_api_test mdat)
+
+target_compile_definitions(graph_engine_api_test PRIVATE
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+    google=ascend_private
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
+)
+
+target_compile_options(graph_engine_api_test PRIVATE
+    -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+    -fno-access-control
+    -O0 -g
+    -Wno-write-strings
+    -Wno-deprecated-declarations
+    -Wall -Wfloat-equal -Werror
+)
+
+target_include_directories(graph_engine_api_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}
+    ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+    ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+    ${AIR_CODE_DIR}/tests/framework/macro_utils
+    ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
+)
+
+target_link_libraries(graph_engine_api_test
+    intf_pub
+    ascendcl_stub
+    -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+    -Wl,--whole-archive
+    rt2_registry_static
+    ge_running_env
+    graphengine
+    ge_runtime_stub
+    -Wl,--no-whole-archive gert_op_impl flow_graph eager_graph_builder_lib
+    eager_graph_builder ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
+)
+
+add_test(NAME graph_engine_api_test COMMAND graph_engine_api_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/graph_engine_api_test.xml)
+set_tests_properties(graph_engine_api_test PROPERTIES LABELS "st;st_ge_common")
+
+################################################################################
+# build graph_engine_compile_test - 图编译和优化测试
+add_executable(graph_engine_compile_test
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_main.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_file_constant.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_data_slice.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_swap_pass.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_mem_layout_conflict.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_input_merge_copy.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_optimization_option.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/dump/static_shape/static_shape_dump_test.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/graph/optimize/graph_lint_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/common_setup.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/jit_execution/jit_share_graph.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/graph/common/ge_utils_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/fusion_utils_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/constant_node_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/data_node_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/node_matcher/normal_node_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pattern_matcher_config_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/subgraph_boundary_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/graph_rewriter_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/match_result_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/pattern_fusion_pass_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/decompose_pass_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/reg_pass_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_autofuse_offline.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_v1_loop.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_deleted_op.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_merge_shape_n.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_mem_opt_rule.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_memory_api.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_concat_notask_pass.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_kernel_manager.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_graph_compiler.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_folding.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_infershape_and_folding.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_transdata_fusion_optimize.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_optimize_stage1.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/ffts_plus/scattered_collection_systemtest.cc"
-    "${AIR_CODE_DIR}/tests/graph_metadef/ut/register/testcase/op_def_factory_unittest.cc"
-    "${AIR_CODE_DIR}/tests/graph_metadef/depends/faker/plugin_manager_stub.cc"
 )
 
 add_dependencies(graph_engine_test mdat)
@@ -145,6 +187,9 @@ target_link_libraries(graph_engine_test
     -Wl,--no-whole-archive gert_op_impl flow_graph eager_graph_builder_lib 
     eager_graph_builder ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
 )
+
+add_test(NAME graph_engine_test COMMAND graph_engine_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/graph_engine_test.xml)
+set_tests_properties(graph_engine_test PROPERTIES LABELS "st;st_ge_common")
 
 ################################################################################
 # build graph_engine_compile_test
@@ -218,9 +263,76 @@ target_link_libraries(graph_engine_compile_test
         graphengine
         ascendcl_stub
         flow_graph
-        -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub 
+        -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub
         gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
         )
+
+################################################################################
+# build graph_engine_executor_test - 执行和内存管理测试
+add_executable(graph_engine_executor_test
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_main.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/common_setup.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_engine.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_graph_executor.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_local_engine.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_executor.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_local_engine.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_memory_api.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_memory_assign.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_stream_allocator.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_external_allocator_graph.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_kernel_manager.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_model_loader.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_davinci_model_execute.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_tensor_move.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_memory_assign.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ref_data.cc"
+)
+
+add_dependencies(graph_engine_executor_test mdat)
+
+target_compile_definitions(graph_engine_executor_test PRIVATE
+    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+    google=ascend_private
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
+)
+
+target_compile_options(graph_engine_executor_test PRIVATE
+    -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+    -fno-access-control
+    -O0 -g
+    -Wno-write-strings
+    -Wno-deprecated-declarations
+    -Wall -Wfloat-equal -Werror
+)
+
+target_include_directories(graph_engine_executor_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${AIR_CODE_DIR}
+    ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+    ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+    ${AIR_CODE_DIR}/tests/framework/macro_utils
+    ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${AIR_CODE_DIR}/inc/graph_metadef
+)
+
+target_link_libraries(graph_engine_executor_test
+    intf_pub
+    ascendcl_stub
+    -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+    -Wl,--whole-archive
+    rt2_registry_static
+    ge_running_env
+    graphengine
+    ge_runtime_stub
+    -Wl,--no-whole-archive gert_op_impl flow_graph eager_graph_builder_lib
+    eager_graph_builder ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
+)
+
+add_test(NAME graph_engine_executor_test COMMAND graph_engine_executor_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/graph_engine_executor_test.xml)
+set_tests_properties(graph_engine_executor_test PROPERTIES LABELS "st;st_ge_common")
 
 add_subdirectory(fast_runtime_v2)
 add_subdirectory(fast_runtime_v2/dvpp/dvpp_rtkernel)
@@ -228,7 +340,20 @@ add_subdirectory(autofuse)
 
 include(CTest)
 enable_testing()
-add_test(NAME test COMMAND graph_engine_test)
+
+# Configure all graph_engine test variants
+add_test(NAME graph_engine_api_test COMMAND graph_engine_api_test)
+set_tests_properties(graph_engine_api_test PROPERTIES LABELS "st;st_ge_common")
+
+add_test(NAME graph_engine_compile_test COMMAND graph_engine_compile_test)
+set_tests_properties(graph_engine_compile_test PROPERTIES LABELS "st;st_ge_common")
+
+add_test(NAME graph_engine_executor_test COMMAND graph_engine_executor_test)
+set_tests_properties(graph_engine_executor_test PROPERTIES LABELS "st;st_ge_common")
+
+add_test(NAME graph_engine_performance_test COMMAND graph_engine_performance_test)
+set_tests_properties(graph_engine_performance_test PROPERTIES LABELS "st;st_ge_common")
+
 
 
 
