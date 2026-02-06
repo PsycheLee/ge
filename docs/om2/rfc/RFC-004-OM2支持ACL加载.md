@@ -1,7 +1,7 @@
 # RFC-004: OM2 支持 ACL 加载
 
 ## 摘要
-本提案旨对新增的 OM2 格式做 ACL 接口适配，支持 OM2 格式模型的加载与执行。
+本提案旨在对新增的 OM2 格式做 ACL 接口适配，支持 OM2 格式模型的加载与执行。
 
 ## 动机
 
@@ -11,37 +11,46 @@ AscendCL（Ascend Computing Language）是一套用于在昇腾平台上开发�
 当前 ACL 接口支持 OM 格式的加载与执行。OM2 格式的新增，需要 ACL 接口适配以实现新格式的加载。
 
 ### 目标
-1. 评估 ACL 接口适配，在不影响 OM 格式加载的前提下，实现 ACL 接口支持 OM2 格式加载与执行模型。
+1. ACL 接口适配：在不影响 OM 格式加载的前提下，实现 ACL 接口支持 OM2 格式加载与执行模型。
+2. om2 executor资源管理：管控executor资源的创建、执行和销毁。
 
 ## 详细设计
 
 ### ACL 接口兼容性设计
 
-不改变 ACL 接口的现有使用方式，接口内部实现同时支持 OM、OM2 模型打包格式的支持。
+不改变 ACL 接口的现有使用方式，接口内部实现同时支持 OM、OM2 模型打包格式的支持。ACL 接口内部识别 OM2 场景，通过分支代码将 OM 与 OM2 的执行流程分隔开。
+
+### om2 executor 管理
+
+ACL 资源管理器新增适配，支持 om2 executor 的新增与删除。
 
 ## 实现计划
 
 ### 阶段一：ACL 接口支持部分静态 Shape 模型转换为 OM2（2026/02/01~2026/03/30）
-该阶段适配的接口如下：
+该阶段适配的接口：
 
 |接口名| 功能支持情况 |交付时间|
 |-|-|-|
 |aclmdlLoadFromFile|支持|330|
-|aclmdlLoadFromFileWithMem|支持|330|
 |aclmdlLoadWithConfig|部分支持|330|
 |aclmdlUnLoad|支持|330|
 |aclmdlExecute|支持|330|
 |aclmdlExecuteAsync|支持|330|
-|aclmdlExecuteV2|支持|330|
+|aclmdlExecuteV2|部分支持|330|
+<<<<<<< HEAD
 |aclmdlExecuteAsyncV2|支持|330|
-|aclmdlQuerySize|支持|330|
+=======
+>>>>>>> fix atc rfc
 |aclmdlGetDesc|支持|330|
+|aclmdlSetConfigOpt|支持|330|
+|aclmdlSetExecConfigOpt|支持|330|
+|aclmdlDestroyExecConfigHandle|支持|330|
 
 aclmdlLoadWithConfig 支持情况：
 |配置项|是否支持|
 |-|-|
 |ACL_MDL_PRIORITY_INT32|支持|  
-|ACL_MDL_LOAD_TYPE_SIZET|仅支持ACL_MDL_LOAD_FROM_FILE和ACL_MDL_LOAD_FROM_FILE_WITH_MEM|  
+|ACL_MDL_LOAD_TYPE_SIZET|仅支持ACL_MDL_LOAD_FROM_FILE|  
 |ACL_MDL_PATH_PTR|支持|  
 |ACL_MDL_MEM_ADDR_PTR|不支持|  
 |ACL_MDL_MEM_SIZET|不支持|  
@@ -69,11 +78,26 @@ aclmdlLoadWithConfig 支持情况：
 |ACL_MDL_FIFO_PTR|不支持|
 |ACL_MDL_FIFO_SIZET|不支持|
 
+aclmdlExecuteV2 支持情况：
+|配置项|是否支持|
+|-|-|
+|ACL_MDL_STREAM_SYNC_TIMEOUT|支持|
+|ACL_MDL_EVENT_SYNC_TIMEOUT|支持|
+|ACL_MDL_WORK_ADDR_PTR|不支持|
+|ACL_MDL_WORK_SIZET|不支持|
+|ACL_MDL_MPAIMID_SIZET|系统预留|
+|ACL_MDL_AICQOS_SIZET|系统预留|
+|ACL_MDL_AICOST_SIZET|系统预留|
+|ACL_MDL_MEC_TIMETHR_SIZET|系统预留|
+
+
 ### 阶段二：ACL 接口完整支持静态 Shape 模型转换为 OM2（2026/03/30~2026/06/30）
 该阶段适配的接口如下：
 
 |接口名|功能支持情况|交付时间|
 |-|-|-|
+|aclmdlQuerySize|支持|630|
+|aclmdlLoadFromFileWithMem|支持|630|
 |aclmdlQuerySizeFromMem|支持|630|
 |aclmdlGetDescFromMem|支持|630|
 
@@ -90,7 +114,6 @@ aclmdlLoadWithConfig 支持情况：
 |aclmdlExecuteAsync|Execute|异步执行模型推理|是|
 |aclmdlSetExecConfigOpt|Execute|设置模型执行的配置项|否|
 |aclmdlExecuteV2|Execute|根据aclmdlSetExecConfigOpt的配置执行模型推理|是|
-|aclmdlExecuteAsyncV2|Execute|根据aclmdlSetExecConfigOpt的配置异步执行模型推理|是|
 |aclmdlQuerySize|Execute|根据模型文件获取执行时所需的权值内存大小、工作内存大小|是|
 |aclmdlDestroyExecConfigHandle|aclmdlExecConfigHandle|销毁aclmdlExecConfigHandle|否|
 |aclmdlGetDesc|aclmdlDesc|根据模型ID获取模型描述信息|是|
