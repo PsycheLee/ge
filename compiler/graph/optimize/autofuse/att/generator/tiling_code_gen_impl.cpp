@@ -3575,13 +3575,13 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
 
      // 校验 group_id 是否存在
      GE_ASSERT_TRUE(group_found,
-                    "Force tiling case group_id[%zu] not found in tiling_model_info_",
-                    force_group_id);
+                    "Force tiling case group_id[%zu] not found in result[%d]",
+                    force_group_id, config_.force_schedule_result);
 
      // 校验 case_id 是否超出上限
      GE_ASSERT_TRUE(force_case_id < static_cast<int32_t>(group_case_size),
-                    "Force tiling case[%d] for group[%zu] should be less than[%zu]",
-                    force_case_id, force_group_id, group_case_size);
+                    "Force tiling case[%d] for group[%zu] should be less than[%zu] in result[%d]",
+                    force_case_id, force_group_id, group_case_size, config_.force_schedule_result);
    }
    return ge::SUCCESS;
  }
