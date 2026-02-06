@@ -3562,6 +3562,10 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      size_t group_case_size = 0UL;
      bool group_found = false;
      for (const auto &model : tiling_model_info_) {
+       GELOGD("Check config force_schedule_result[%ld], model.impl_graph_id[%ld], model.group_id[%ld], "
+              "force_group_id[%zu]",
+              config_.force_schedule_result, model.schedule_group_ident.impl_graph_id, model.schedule_group_ident
+              .group_id, force_group_id);
        if (config_.force_schedule_result >= 0 &&
            static_cast<int64_t>(model.schedule_group_ident.impl_graph_id) != config_.force_schedule_result) {
          continue;
