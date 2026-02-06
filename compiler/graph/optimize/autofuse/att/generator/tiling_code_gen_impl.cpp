@@ -3563,9 +3563,32 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
  }
 
  ge::Status TilingCodeGenImpl::ValidateSingleModeForceTilingCase(int32_t min_tiling_case_size) const {
-   GE_ASSERT_TRUE(config_.force_tiling_case.single_case < min_tiling_case_size,
-                  "Force tiling case[%d] should be less than[%d]",
-                  config_.force_tiling_case.single_case, min_tiling_case_size);
+   int32_t force_case = config_.force_tiling_case.single_case;
+
+   // 如果 force_case 为默认值 -1，跳过校验
+   if (force_case == -1) {
+     GELOGD("Force tiling case is not set, skip validation");
+     return ge::SUCCESS;
+   }
+
+   // 如果 force_case < min_tiling_case_size，按 case_id 校验
+   if (force_case < min_tiling_case_size) {
+     GE_ASSERT_TRUE(force_case >= 0,
+                    "Force tiling case[%d] should be non-negative", force_case);
+     return ge::SUCCESS;
+   }
+
+   // 否则，检查是否为有效的 tiling_key
+   bool tiling_key_found = false;
+   for (const auto &model : tiling_model_info_) {
+     if (static_cast<int32_t>(model.tiling_case_id) == force_case) {
+       tiling_key_found = true;
+       break;
+     }
+   }
+
+   GE_ASSERT_TRUE(tiling_key_found,
+                  "Force tiling case[%d] not found as tiling_key in model info", force_case);
    return ge::SUCCESS;
  }
 
@@ -3599,10 +3622,26 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
     GELOGD("Validate force tiling case: result[%ld] group[%zu] case[%d] < size[%zu]",
            cur_result_id, cur_group_id, force_case_id, group_case_size);
 
-    // 校验 case_id 是否超出上限
-    GE_ASSERT_TRUE(force_case_id < static_cast<int32_t>(group_case_size),
-                   "Force tiling case[%d] for group[%zu] should be less than[%zu] in result[%ld]",
-                   force_case_id, cur_group_id, group_case_size, cur_result_id);
+    // 校验 case_id 或 tiling_key
+    if (force_case_id < static_cast<int32_t>(group_case_size)) {
+      // case_id 在范围内，校验通过
+      GELOGD("Validate force tiling case by case_id: result[%ld] group[%zu] case[%d]",
+             cur_result_id, cur_group_id, force_case_id);
+    } else {
+      // 检查是否为有效的 tiling_key
+      bool tiling_key_found = false;
+      for (const auto &m : tiling_model_info_) {
+        if (m.schedule_group_ident.group_id == cur_group_id &&
+            static_cast<int64_t>(m.schedule_group_ident.impl_graph_id) == cur_result_id &&
+            static_cast<int32_t>(m.tiling_case_id) == force_case_id) {
+          tiling_key_found = true;
+          break;
+        }
+      }
+      GE_ASSERT_TRUE(tiling_key_found,
+                     "Force tiling case[%d] for group[%zu] result[%ld] not found as tiling_key",
+                     force_case_id, cur_group_id, cur_result_id);
+    }
   }
   return ge::SUCCESS;
 }
