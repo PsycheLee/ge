@@ -25,6 +25,7 @@
 #include "graph/utils/node_utils_ex.h"
 #include "common/util/mem_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/debug/ge_op_types.h"
 
 namespace ge {
 graphStatus GraphUtilsEx::InferOriginFormat(const ComputeGraphPtr &graph) {
@@ -81,9 +82,19 @@ graphStatus GraphUtilsEx::InferShapeInNeed(const ComputeGraphPtr &graph) {
 std::vector<NodePtr> GraphUtilsEx::GetUserInputDataNodes(const ComputeGraphPtr &compute_graph) {
   std::vector<NodePtr> user_input_nodes;
   for (const auto &node : compute_graph->GetInputNodes()) {
-    if (!AttrUtils::HasAttr(node->GetOpDesc(), "_is_multi_batch_shape_data")) {
-      user_input_nodes.emplace_back(node);
+    if (AttrUtils::HasAttr(node->GetOpDesc(), "_is_multi_batch_shape_data")) {
+      GELOGI("Node[%s] is multi batch data, skip it.", node->GetNamePtr());
+      continue;
     }
+    if (node->GetType() == ge::AIPPDATA) {
+      GELOGI("Node[%s] is aipp data, skip it.", node->GetNamePtr());
+      continue;
+    }
+    if (AttrUtils::HasAttr(node->GetOpDesc(), REF_VAR_SRC_VAR_NAME)) {
+      GELOGI("Node[%s] is copy refdata, skip it.", node->GetNamePtr());
+      continue;
+    }
+    user_input_nodes.emplace_back(node);
   }
   return user_input_nodes;
 }
