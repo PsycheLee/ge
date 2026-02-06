@@ -976,7 +976,7 @@ def template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
 
 
 def create_cube_tiling_data(kernel_name, temp_dir, graph_name, tiling_info, cube_info):
-    cube_output_type_size, is_batch, _, _, _ = cube_info[:5]
+    cube_output_type_size, is_batch, _, _, has_relu = cube_info[:5]
 
     # 根据is_batch设置结构体名称和数据访问路径
     struct_name = "BatchMatMulV3BasicTilingData" if is_batch else "MatMulV3BasicTilingData"
@@ -1006,7 +1006,11 @@ GET_TILING_DATA_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     template_decider(kernel_name, temp_dir, graph_name, tiling_info, cube_info)
 
     # 写入device端文件
-    device_tiling_data = "\n#include \"arch35/mat_mul_tiling_data.h\"\n"
+    device_tiling_data = f"""\n#include "arch35/mat_mul_tiling_data.h"
+#define IS_ENABLE_RELU {str(has_relu).lower()}
+#define OP_TYPE_RELU_VALUE {5 if has_relu else 0}UL // 自动融合新增
+"""
+
     tiling_info.file_content += device_tiling_data
     device_tiling_content = tiling_info.file_content
     generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
