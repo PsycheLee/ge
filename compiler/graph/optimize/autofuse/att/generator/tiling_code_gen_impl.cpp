@@ -3470,16 +3470,16 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
   ge::Status TilingCodeGenImpl::GenGetTilingWithCaseId(bool is_tail) {
     bool use_cache = (!is_tail && with_reuse_info_);
     bool use_workspace = !(is_uniq_group_ || is_tail);
-    size_t min_tiling_case_size = 0UL;
+    int32_t min_tiling_case_size = INT32_MAX;
     std::map<string, int32_t> group_tiling_case_ids;
     for (auto &model : tiling_model_info_) {
       group_tiling_case_ids[model.schedule_group_ident.GetItemPrefix()]++;
     }
     for (auto &group_tiling_case : group_tiling_case_ids) {
-      min_tiling_case_size = std::min(static_cast<size_t>(group_tiling_case.second), min_tiling_case_size);
+      min_tiling_case_size = std::min(group_tiling_case.second, min_tiling_case_size);
     }
-    GE_ASSERT_TRUE(config_.force_tiling_case.single_case < static_cast<int32_t>(min_tiling_case_size), "Force tiling "
-                   "case[%d] should be less than[%zu]", config_.force_tiling_case.single_case, min_tiling_case_size);
+    GE_ASSERT_TRUE(config_.force_tiling_case.single_case < min_tiling_case_size, "Force tiling "
+                   "case[%d] should be less than[%d]", config_.force_tiling_case.single_case, min_tiling_case_size);
 
     // 分组模式校验
     if (!config_.force_tiling_case.is_single_mode) {
