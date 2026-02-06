@@ -2378,13 +2378,15 @@ TEST_F(UtestGraphUtils, GetUserInputDatas) {
   const auto &usr_data_node1 = builder.AddNode("node1", DATA, 1, 1);
   const auto &usr_data_node2 = builder.AddNode("node2", REFDATA, 1, 1);
   const auto &usr_data_node3 = builder.AddNode("node3", AIPPDATA, 1, 1);
+  const auto &copy_ref_node = builder.AddNode("copy_ref_node", REFDATA, 1, 1);
+  AttrUtils::SetStr(copy_ref_node->GetOpDesc(), REF_VAR_SRC_VAR_NAME, "node3");
   const auto &multi_batch_data = builder.AddNode("ascend_mbatch_shape_data", DATA, 1, 1);
   ge::AttrUtils::SetBool(multi_batch_data->GetOpDesc(), "_is_multi_batch_shape_data", true);
   const auto &const_node = builder.AddNode("const_node0", CONSTANT, 0, 0);
   NodePtr output_node = builder.AddNode("output", NETOUTPUT, 1, 1);
   auto graph = builder.GetGraph();
   const auto input_nodes = ge::GraphUtilsEx::GetUserInputDataNodes(graph);
-  EXPECT_EQ(input_nodes.size(), 4);
+  EXPECT_EQ(input_nodes.size(), 3);
   for (const auto &node : input_nodes) {
     EXPECT_NE(node->GetName(), "ascend_mbatch_shape_data");
   }
