@@ -3592,10 +3592,8 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
 
     // 获取该 group 的 case 数量
     auto case_it = group_tiling_case_ids.find(model.schedule_group_ident.GetItemPrefix());
-    if (case_it == group_tiling_case_ids.end()) {
-      GELOGE("Group[%zu] in result[%ld] not found in group_tiling_case_ids", cur_group_id, cur_result_id);
-      return ge::FAILED;
-    }
+    GE_ASSERT_TRUE(case_it != group_tiling_case_ids.end(), "Group[%zu] in result[%ld] not found in "
+                                                          "group_tiling_case_ids", cur_group_id, cur_result_id);
     size_t group_case_size = case_it->second;
 
     GELOGD("Validate force tiling case: result[%ld] group[%zu] case[%d] < size[%zu]",
