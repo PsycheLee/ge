@@ -162,6 +162,27 @@ target_link_libraries(sample_exception PRIVATE
         -Wl,--no-whole-archive
 )
 
+add_executable(sample_by_es sample_by_es.cpp)
+target_include_directories(sample_by_es PRIVATE ${INC_DIR})
+target_compile_options(sample_by_es PRIVATE
+        -O2
+        -std=c++11
+        -ftrapv
+        -fstack-protector-all
+        -fPIC
+)
+target_link_libraries(sample_by_es PRIVATE
+        -Wl,--whole-archive
+        ${ASCEND_HOME_PATH}/lib64/libgraph.so
+        ${ASCEND_HOME_PATH}/lib64/libgraph_base.so
+        ${ASCEND_HOME_PATH}/lib64/libflow_graph.so
+        ${ASCEND_HOME_PATH}/lib64/libdflow_runner.so
+        ${ASCEND_HOME_PATH}/lib64/libge_runner.so
+        ${ASCEND_HOME_PATH}/lib64/libfmk_parser.so
+        ${ASCEND_HOME_PATH}/lib64/libfmk_onnx_parser.so
+        -Wl,--no-whole-archive
+)
+
 add_executable(sample_perf sample_perf.cpp)
 target_include_directories(sample_perf PRIVATE ${INC_DIR})
 target_compile_options(sample_perf PRIVATE
