@@ -115,6 +115,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   GE_ASSERT_SUCCESS(GenerateResourcesSource(context, program));
   GE_ASSERT_SUCCESS(GenerateLoadAndRunSource(context, program));
   GE_ASSERT_SUCCESS(GenerateCMakeLists(context, program));
+  GE_ASSERT_SUCCESS(GenerateArgsManagerSource(context, program));
 
   std::vector<std::string> all_file_paths;
   GE_ASSERT_SUCCESS(WriteProgramToFiles(program, context.runtime_ws_dir, ge_model->GetName(), all_file_paths));
