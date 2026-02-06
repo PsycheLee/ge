@@ -21,6 +21,8 @@ Status GenerateResourcesSource(Om2CodegenContext &context, Program &program);
 
 Status GenerateKernelRegSource(Om2CodegenContext &context, Program &program);
 
+Status GenerateArgsManagerSource(Om2CodegenContext &context, Program &program);
+
 Status GenerateLoadAndRunSource(Om2CodegenContext &context, Program &program);
 
 Status GenerateCMakeLists(Om2CodegenContext &context, Program &program);
