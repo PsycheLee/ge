@@ -12,8 +12,10 @@
 
 #include "common/om2/codegen/task_code_generator/task_code_generator.h"
 #include "rts/rts_kernel.h"
+#include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 
 namespace ge {
+
 struct LaunchKernelConfig {
   uint8_t schedule_mode{0U};
   uint32_t local_memory_size{0U};  // ACL接口暂未支持
@@ -33,11 +35,15 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
  public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
+  Status GenArgsCode(TaskArgsContext &context) override;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
  private:
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
                                   LaunchKernelParam &launch_param);
+  Status InitAicpuTaskExtInfo(std::string &ext_info, size_t ext_info_len, const OpDescPtr op_desc, const domi::TaskDef &task_def, int32_t &session_info_offset);
+  Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
+                                               AicpuShapeAndType &shape_and_type) const;
 };
 }  // namespace ge
 

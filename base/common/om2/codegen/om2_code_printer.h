@@ -20,6 +20,7 @@ enum class GeneratedFileIndex {
   kLoadingAndRunningFile,
   kInterfaceHeaderFile,
   kCMakeListsFile,
+  kArgsManagerFile,
   kEnd
 };
 struct GeneratedFileInfo {
