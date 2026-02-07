@@ -20,5 +20,4 @@ OM 是华为昇腾 AI 处理器专用的离线模型格式，它由图编译器�
 
 |类别|用途|备注|
 |-|-|-|
-|aclmdlLoadFromFile|Load/Unload|加载离线模型|
-|aclmdlLoadFromFileWithMem|Load/Unload|加载离线模型，用力自行管理模型运行的内存|
+|权重内存|xxxxxx|xxxxxx|
