@@ -13,7 +13,7 @@
 
 #include <string>
 #include <sstream>
-#include "base/types.h"
+#include "base/base_types.h"
 #include "generator_config.h"
 
 namespace att {
