@@ -54,6 +54,13 @@ class MemLayoutConflictTest : public testing::Test {
 };
 
 namespace ge {
+REG_OP(TensorMove)
+    .INPUT(x, TensorType({DT_DOUBLE, DT_FLOAT16, DT_FLOAT, DT_INT32, DT_UINT32, DT_INT16, DT_UINT16, DT_INT8, DT_UINT8,
+                          DT_UINT64, DT_INT64, DT_BOOL, DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_COMPLEX32, DT_COMPLEX64}))
+    .OUTPUT(y, TensorType({DT_DOUBLE, DT_FLOAT16, DT_FLOAT, DT_INT32, DT_UINT32, DT_INT16, DT_UINT16, DT_INT8, DT_UINT8,
+                           DT_UINT64, DT_INT64, DT_BOOL, DT_BF16, DT_HIFLOAT8, DT_FLOAT8_E5M2, DT_FLOAT8_E4M3FN, DT_COMPLEX32, DT_COMPLEX64}))
+    .OP_END_FACTORY_REG(TensorMove)
+
 /*
  *             data1    data2                                            data11   partitioned_call1 ┌──────────┐
  *                │       │                                                │         │              │constant1 │
@@ -507,6 +514,8 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
     EXPECT_EQ(name_to_node["netoutput3"]->GetInDataAnchor(2)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_NE(name_to_node["netoutput3"]->GetInDataAnchor(3)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
 
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 
@@ -1463,6 +1472,9 @@ TEST_F(MemLayoutConflictTest, UserInOutAndContinuousInOut_InsertIdentity) {
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["hcom2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_NE(name_to_node["assign"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 
@@ -1520,6 +1532,9 @@ TEST_F(MemLayoutConflictTest, UserInOutAndNoPaddingContinuousInOut_InsertIdentit
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["phonysplit"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_NE(name_to_node["assign"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 /*
@@ -1936,6 +1951,9 @@ TEST_F(MemLayoutConflictTest, ContinuousOutAndContinuousOutHcomByRef_InsertIdent
     ASSERT_NE(name_to_node["hcom2"]->GetInDataAnchor(1), nullptr);
     EXPECT_EQ(name_to_node["hcom2"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["hcom2"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 /*
@@ -2182,6 +2200,9 @@ TEST_F(MemLayoutConflictTest, ContinuousInAndRtsSpecailInOut_CheckMemType_SUCCES
     ASSERT_NE(name_to_node["hcom2"]->GetInDataAnchor(0), nullptr);
     EXPECT_EQ(name_to_node["hcom2"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["hcom2"]->GetInDataAnchor(2)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 /*
@@ -2234,6 +2255,9 @@ TEST_F(MemLayoutConflictTest, ContinuousInAndRtsSpecailInOutSameMemType_CheckMem
     ASSERT_NE(name_to_node["hcom1"], nullptr);
     ASSERT_NE(name_to_node["hcom1"]->GetInDataAnchor(0), nullptr);
     EXPECT_EQ(name_to_node["hcom1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 
@@ -2285,6 +2309,9 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndRtsSpecailInByAssign_Insert_SUCCESS
     ASSERT_NE(name_to_node["hcombroadcast"], nullptr);
     ASSERT_NE(name_to_node["hcombroadcast"]->GetInDataAnchor(0), nullptr);
     EXPECT_EQ(name_to_node["hcombroadcast"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 /*
@@ -2423,6 +2450,9 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAnRtsSpecailOutContinuousInOutByAssign
     }
     EXPECT_EQ(identity_cnt, 1U);
     EXPECT_EQ(name_to_node["hcombroadcast"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 /*
@@ -2463,6 +2493,9 @@ TEST_F(MemLayoutConflictTest, UserOutAndRtsSpecialIn_Insert_SUCCESS) {
     EXPECT_EQ(identity_cnt, 2U);
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+
+    auto tensor_move = graph->FindFirstNodeMatchType(TENSORMOVE);
+    EXPECT_EQ(tensor_move, nullptr);
   };
 }
 /*
