@@ -65,8 +65,8 @@ bool IsUnInferedNode(const NodePtr &node) {
 
 Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                           std::vector<NodePtr> &infered_nodes) {
-  PrepareBeforeInferSymbol(graph, inputs);
-  InferGraphAndGetInferredNodes(graph, inputs, infered_nodes);
+  GE_ASSERT_SUCCESS(PrepareBeforeInferSymbol(graph, inputs));
+  GE_ASSERT_SUCCESS(InferGraphAndGetInferredNodes(graph, inputs, infered_nodes));
   return SUCCESS;
 }
 
