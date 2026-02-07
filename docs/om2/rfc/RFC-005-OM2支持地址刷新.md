@@ -56,3 +56,7 @@ OM 是华为昇腾 AI 处理器专用的离线模型格式，它由图编译器�
 |ModelPartition-BUNDLE_MODEL_INFO|BUNDLE_MODEL_INFO = 24|不涉及?|
 |ModelPartition-BUNDLE_MODEL_VAR_INFO|BUNDLE_MODEL_VAR_INFO = 25|不涉及?|
 
+## OM模型下沉
+[CANN模型下沉技术](https://developer.huawei.com/consumer/cn/forum/topic/0201156439927413178)
+
+
