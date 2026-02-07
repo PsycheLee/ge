@@ -21,6 +21,9 @@
 #include "extra_info_gen/extra_info_generator.h"
 #include "util/duration.h"
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
+#include "cache/operator_level_cache_gen.h"
+#include "cache/group_level_cache_gen.h"
+#include "context/tiling_cache_context_gen.h"
 
 namespace att {
 struct GenTilingTailImplExtParams {
@@ -252,6 +255,10 @@ class TilingCodeGenImpl {
   uint32_t cache_capacity_{0};
   bool with_reuse_info_{false};
   std::string arrange_code_;
+
+  // 缓存代码生成器
+  std::unique_ptr<cache::OperatorLevelCacheGen> operator_level_cache_gen_;
+  std::unique_ptr<cache::GroupLevelCacheGen> group_level_cache_gen_;
 
  private:
   ge::Status GenExpressionMacro();
