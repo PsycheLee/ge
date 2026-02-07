@@ -24,3 +24,7 @@ OM 是华为昇腾 AI 处理器专用的离线模型格式，它由图编译器�
 |Feture Map内存|存放算子的iow数据，其中i不分内存，共用前驱动算子的输出内存。每个graph单独分配，不复用||
 |Fixed Feture Map内存|在 Feture Map可刷新场景下，存放不可刷新算子的iow数据||
 |File Constant内存|存放外置权重数据||
+|P2P内存|存放外置权重数据||
+|Session Scope内存|存放外置权重数据||
+|Host 内存|存放外置权重数据||
+|Host SVM内存|存放外置权重数据||
