@@ -34,12 +34,12 @@ OM 是华为昇腾 AI 处理器专用的离线模型格式，它由图编译器�
 以OM分区格式为例（OM2是对OM各分区的拆分，各分区内容无变化），简介如下：
 |分区|说明|备注|
 |-|-|-|
-|ModelFileHeader|xxxxxxxxxxxxxx||
-|ModelPartitionTable|xxxxxxxxxxxxxx||
-|ModelPartition-MODEL_DEF|MODEL_DEF = 0||
-|ModelPartition-WEIGHTS_DATA|WEIGHTS_DATA = 1||
-|ModelPartition-TASK_INFO|TASK_INFO = 2||
-|ModelPartition-TBE_KERNELS|TBE_KERNELS = 3||
+|ModelFileHeader|模型头，定义模型的整体信息||
+|ModelPartitionTable|模型详细组成部分||
+|ModelPartition-MODEL_DEF|记录图结构、属性信息，MODEL_DEF = 0||
+|ModelPartition-WEIGHTS_DATA|模型权重数据，WEIGHTS_DATA = 1||
+|ModelPartition-TASK_INFO|模型task定义，TASK_INFO = 2||
+|ModelPartition-TBE_KERNELS|算子信息，TBE_KERNELS = 3||
 |ModelPartition-CUST_AICPU_KERNELS|CUST_AICPU_KERNELS = 4||
 |ModelPartition-SO_BINS|SO_BINS = 5||
 |ModelPartition-FLOW_MODE|FLOW_MODEL = 6||
