@@ -30,7 +30,8 @@ OM 是华为昇腾 AI 处理器专用的离线模型格式，它由图编译器�
 |Host SVM内存|模型attr属性host_svm_size|不涉及?|
 ## OM模型结构
 [OM格式详情参见RFC-001：GE支持模型编译生成原生可执行代码](https://gitcode.com/ClarkXie/ge/blob/om2_rfc_docs/docs/om2/rfc/RFC-001-GE%E6%94%AF%E6%8C%81%E6%A8%A1%E5%9E%8B%E7%BC%96%E8%AF%91%E7%94%9F%E6%88%90%E5%8E%9F%E7%94%9F%E5%8F%AF%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81.md)
-以OM分区格式为例，简介如下：
+
+以OM分区格式为例（OM2是对OM各分区的拆分，各分区内容无变化），简介如下：
 |分区|说明|备注|
 |-|-|-|
 |权重Weights内存|存放模型的权重数据，每个graph单独分配，不复用|涉及|
