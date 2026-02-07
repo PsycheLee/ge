@@ -34,25 +34,25 @@ OM 是华为昇腾 AI 处理器专用的离线模型格式，它由图编译器�
 以OM分区格式为例（OM2是对OM各分区的拆分，各分区内容无变化），简介如下：
 |分区|说明|备注|
 |-|-|-|
-|ModelFileHeader|模型头，定义模型的整体信息||
-|ModelPartitionTable|模型详细组成部分||
-|ModelPartition-MODEL_DEF|记录图结构、属性信息，MODEL_DEF = 0||
-|ModelPartition-WEIGHTS_DATA|模型权重数据，WEIGHTS_DATA = 1||
-|ModelPartition-TASK_INFO|模型task定义，TASK_INFO = 2||
-|ModelPartition-TBE_KERNELS|算子信息，TBE_KERNELS = 3||
-|ModelPartition-CUST_AICPU_KERNELS|CUST_AICPU_KERNELS = 4||
-|ModelPartition-SO_BINS|SO_BINS = 5||
-|ModelPartition-FLOW_MODE|FLOW_MODEL = 6||
-|ModelPartition-FLOW_SUBMODEL|FLOW_SUBMODEL = 7||
-|ModelPartition-MODEL_INOUT_INFO|MODEL_INOUT_INFO = 8||
-|ModelPartition- STATIC_TASK_DESC|STATIC_TASK_DESC = 9||
-|ModelPartition-DYNAMIC_TASK_DESC|DYNAMIC_TASK_DESC = 10||
-|ModelPartition-TASK_PARAM|TASK_PARAM = 11||
-|ModelPartition- TILING_DATA|TILING_DATA = 12||
-|ModelPartition-PRE_MODEL_DESC|PRE_MODEL_DESC = 20||
-|ModelPartition-PRE_MODEL_SQE|PRE_MODEL_SQE = 21||
-|ModelPartition-PRE_KERNEL_ARGS|PRE_KERNEL_ARGS = 22||
-|ModelPartition-PRE_MODEL_DESC_EXTEND|PRE_MODEL_DESC_EXTEND = 23||
-|ModelPartition-BUNDLE_MODEL_INFO|BUNDLE_MODEL_INFO = 24|
-|ModelPartition-BUNDLE_MODEL_VAR_INFO|BUNDLE_MODEL_VAR_INFO = 25||
+|ModelFileHeader|模型头，定义模型的整体信息|涉及|
+|ModelPartitionTable|模型详细组成部分|涉及|
+|ModelPartition-MODEL_DEF|记录图结构、属性信息，MODEL_DEF = 0|涉及|
+|ModelPartition-WEIGHTS_DATA|模型权重数据，WEIGHTS_DATA = 1|涉及|
+|ModelPartition-TASK_INFO|模型task定义，TASK_INFO = 2|涉及|
+|ModelPartition-TBE_KERNELS|算子信息，TBE_KERNELS = 3|涉及|
+|ModelPartition-CUST_AICPU_KERNELS|CUST_AICPU_KERNELS = 4|不涉及?|
+|ModelPartition-SO_BINS|SO_BINS = 5|不涉及?|
+|ModelPartition-FLOW_MODE|FLOW_MODEL = 6|不涉及?|
+|ModelPartition-FLOW_SUBMODEL|FLOW_SUBMODEL = 7|不涉及?|
+|ModelPartition-MODEL_INOUT_INFO|MODEL_INOUT_INFO = 8|不涉及?|
+|ModelPartition- STATIC_TASK_DESC|STATIC_TASK_DESC = 9|不涉及?|
+|ModelPartition-DYNAMIC_TASK_DESC|DYNAMIC_TASK_DESC = 10|不涉及?|
+|ModelPartition-TASK_PARAM|TASK_PARAM = 11|不涉及?|
+|ModelPartition- TILING_DATA|TILING_DATA = 12|不涉及?|
+|ModelPartition-PRE_MODEL_DESC|PRE_MODEL_DESC = 20|不涉及?|
+|ModelPartition-PRE_MODEL_SQE|PRE_MODEL_SQE = 21|不涉及?|
+|ModelPartition-PRE_KERNEL_ARGS|PRE_KERNEL_ARGS = 22|不涉及?|
+|ModelPartition-PRE_MODEL_DESC_EXTEND|PRE_MODEL_DESC_EXTEND = 23|不涉及?|
+|ModelPartition-BUNDLE_MODEL_INFO|BUNDLE_MODEL_INFO = 24|不涉及?|
+|ModelPartition-BUNDLE_MODEL_VAR_INFO|BUNDLE_MODEL_VAR_INFO = 25|不涉及?|
 
