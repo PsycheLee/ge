@@ -111,11 +111,76 @@ graph TD
 
 ### OM2 Interface
 
-
+```cpp
+aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr);
+aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, om2::GeTensorHandle *input_data, int output_count, om2::GeTensorHandle *output_data);
+aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, om2::GeTensorHandle *input_data, int output_count, om2::GeTensorHandle *output_data);
+aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
+```
 
 ### 模型加载与初始化
 
+```mermaid
+sequenceDiagram
+    participant App as 用户APP
+    participant ACL as AscendCL API
+    participant executor as OM2Executor
+    participant om2_model as om2_model.so
+    participant aclrt as Runtime C API
 
+    App ->> ACL: aclmdlLoadFromFile
+    ACL ->> executor: LoadOm2ExecutorFromData
+    executor ->> executor: 读取OM2文件
+    executor ->> executor: 解析OM2模型
+    executor ->> om2_model: dlopen + dlsym 动态库
+    executor ->> om2_model: Om2ModelCreate: 完成模型初始化及加载
+    
+    Note over om2_model, aclrt: 模型初始化阶段
+    rect rgb(240, 248, 255)
+        om2_model ->> aclrt: aclmdlRIBuildBegin: 创建aclmdlRI
+        om2_model ->> aclrt: aclmdlrtMalloc: 申请模型IOW使用的Device内存
+        om2_model ->> aclrt: aclmdlrtMemcpy: 下沉权重
+        om2_model ->> aclrt: aclrtCreateStreamWithConfig: 申请模型流
+        om2_model ->> aclrt: aclmdlRIBindStream: 绑定模型流到aclmdlRI
+    end
+    
+    Note over om2_model, aclrt: 算子二进制注册阶段
+    rect rgb(255, 245, 240)
+        om2_model ->> aclrt: aclrtBinaryLoadFromData: 注册算子二进制
+        om2_model ->> aclrt: aclrtBinaryGetFunction: 获取句柄
+    end
+    
+    Note over om2_model, aclrt: 算子Task下沉阶段
+    rect rgb(240, 255, 240)
+        om2_model ->> aclrt: aclrtLaunchKernelV2: 算子task下发到模型流
+    end
+    
+    App ->> ACL: aclmdlGetDesc
+    ACL ->> executor: GetModelDesc
+    executor ->> executor: 获取模型ModelDesc信息，包含输入输出shape、dtype、format等
+    
+    App ->> ACL: aclmdlExecuteAsync
+    ACL ->> executor: RunAsync
+    executor ->> om2_model: Om2ModelRunAsync
+    
+    Note over om2_model, aclrt: 模型执行阶段
+    rect rgb(255, 240, 245)
+        om2_model ->> aclrt: aclmdlRIExecuteAsync: 模型执行
+    end
+    
+    App ->> ACL: aclmdlUnload
+    ACL ->> executor: Executor析构
+    executor ->> om2_model: Om2ModelDestroy: Om2Model析构
+    
+    Note over om2_model, aclrt: 模型析构阶段
+    rect rgb(255, 250, 205)
+        om2_model ->> aclrt: aclmdlRIUnbindStream: 模型流与模型解绑
+        om2_model ->> aclrt: aclrtDestroyStream: 模型流销毁
+        om2_model ->> aclrt: aclrtBinaryUnload: 算子二进制资源释放
+        om2_model ->> aclrt: aclmdlRIDestroy: aclmdlRI析构
+        om2_model ->> aclrt: aclrtFree: IOW的Device内存释放
+    end
+```
 
 ## 扩展性与兼容性约束
 
