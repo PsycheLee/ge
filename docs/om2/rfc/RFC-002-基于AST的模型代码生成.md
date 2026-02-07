@@ -210,6 +210,64 @@ RawCodeStmt *RawCodeStmt::Create(AstContext &ctx, const std::map<RawCodeLangType
 
 后续将逐步引入更多语言无关的AST节点类型（如各类表达式、语句节点），逐步替换RawCodeStmt，使AST真正成为与后端语言解耦的中间表示层，从而更优雅、更结构化地支持多语言代码生成。
 
+```mermaid
+---
+title: AST
+---
+classDiagram
+    direction TB
+    
+    %% Base AST
+    class AstNode {
+        <<abstract>>
+    }
+
+    %% Stmt
+    class Stmt {
+        <<abstract>>
+    }
+
+
+
+    %% Expr
+    class Expr {
+        <<abstract>>
+    }
+
+    %% Type
+    class Type {
+
+    }
+
+    %% Decl
+    class Decl {
+
+    }
+
+    class FunctionDecl {
+        +const char *name
+        +const Type* return_type
+        +ParamVarDecl** params
+        +Stmt** body
+    }
+    Decl <|-- FunctionDecl
+
+    %% Relations
+    AstNode <|-- Stmt : Inheritance
+    AstNode <|-- Expr : Inheritance
+
+    Stmt <|.. ExprStmt : Realization
+    Stmt <|.. DeclStmt : Realization
+    Stmt <|.. RawCodeStmt : Realization
+
+
+    Expr <|.. LiteralExpr : Realization
+    Expr <|.. BinaryExpr : Realization
+    Expr <|.. UnaryExpr : Realization
+    Expr <|.. IdExpr : Realization
+    Expr <|.. CallExpr : Realization
+```
+
 ### 基于Task类型的源码生成
 
 生成的代码按功能模块被组织到不同的源码文件中，每个文件负责特定的执行逻辑。这种组织方式通过Program数据结构实现，该数据结构按照前述介绍的几个模块化文件（接口头文件、二进制注册文件、资源管理文件、加载执行文件、构建配置文件）进行分区存储。每个分区存储的是AST Node而非最终代码字符串，这使得代码生成过程分为两个阶段：AST构建阶段和代码输出阶段。
