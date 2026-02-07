@@ -16,6 +16,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
 #include "jit_execution/exe_points/execution_order.h"
+#include "faker/space_registry_faker.h"
 #include <vector>
 using namespace std;
 using namespace testing;
@@ -23,6 +24,11 @@ using namespace ge;
 
 class ExecutionOrderUT : public testing::Test {
  protected:
+  static void SetUpTestSuite() {
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+  }
+  static void TearDownTestSuite() {
+  }
   void SetUp() override {
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
   }
@@ -58,8 +64,8 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
 
   std::vector<GeTensor> input_tensors(1);
   GeTensorDesc td;
-  td.SetShape((GeShape({-1, -1, -1, -1})));
-  td.SetOriginShape((GeShape({-1, -1, -1, -1})));
+  td.SetShape((GeShape({1, 2, 3, 4})));
+  td.SetOriginShape((GeShape({1, 2, 3, 4})));
   td.SetFormat(FORMAT_ND);
   td.SetOriginFormat(FORMAT_ND);
   td.SetPlacement(Placement::kPlacementDevice);
