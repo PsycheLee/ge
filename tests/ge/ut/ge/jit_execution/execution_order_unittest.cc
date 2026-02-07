@@ -16,6 +16,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
 #include "jit_execution/exe_points/execution_order.h"
+#include "faker/space_registry_faker.h"
 #include <vector>
 using namespace std;
 using namespace testing;
@@ -23,6 +24,11 @@ using namespace ge;
 
 class ExecutionOrderUT : public testing::Test {
  protected:
+  static void SetUpTestSuite() {
+    gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
+  }
+  static void TearDownTestSuite() {
+  }
   void SetUp() override {
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("Hi Lowering graph"));
   }
@@ -41,6 +47,8 @@ class ExecutionOrderUT : public testing::Test {
  *    该图没有切分机会，进入EO以后，不发生切分，first ep就是last ep。
  */
 TEST_F(ExecutionOrderUT, no_slice_tests) {
+  const auto stub_func = [](Operator &op) { return GRAPH_SUCCESS; };
+
   [this]() {
     auto data = es_graph_->CreateInput(0, "data", DATA);
     data.SetShape({-1,-1,-1,-1});
@@ -50,6 +58,13 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
   }();
   auto graph = es_graph_->Build();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  auto relu = compute_graph->FindNode("Relu_0");
+  ASSERT_NE(relu, nullptr);
+  relu->GetOpDescBarePtr()->AddInferFunc(stub_func);
+  auto relu1 = compute_graph->FindNode("Relu_1");
+  ASSERT_NE(relu1, nullptr);
+  relu1->GetOpDescBarePtr()->AddInferFunc(stub_func);
+
 
   compute_graph->SetOutputSize(2); // make a wrong output size
 
@@ -58,8 +73,8 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
 
   std::vector<GeTensor> input_tensors(1);
   GeTensorDesc td;
-  td.SetShape((GeShape({-1, -1, -1, -1})));
-  td.SetOriginShape((GeShape({-1, -1, -1, -1})));
+  td.SetShape((GeShape({1, 2, 3, 4})));
+  td.SetOriginShape((GeShape({1, 2, 3, 4})));
   td.SetFormat(FORMAT_ND);
   td.SetOriginFormat(FORMAT_ND);
   td.SetPlacement(Placement::kPlacementDevice);
