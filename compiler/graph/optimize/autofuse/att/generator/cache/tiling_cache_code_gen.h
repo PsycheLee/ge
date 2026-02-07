@@ -3,7 +3,7 @@
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -12,7 +12,7 @@
 #define ATT_TILING_CACHE_CODE_GEN_H_
 
 #include <string>
-#include "base/types.h"
+#include "base/base_types.h"
 #include "generator_config.h"
 #include "external/ge_common/ge_api_types.h"
 
@@ -33,7 +33,7 @@ public:
    * @param code_printer 代码打印器
    * @return ge::Status
    */
-  virtual ge::Status GenFixedSizeHashMapDef(code::CodePrinter& code_printer) = 0;
+  virtual ge::Status GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) = 0;
 
   /**
    * @brief 生成Group级缓存类型定义
@@ -42,7 +42,7 @@ public:
    * @param cache_capacity 缓存容量
    * @return ge::Status
    */
-  virtual ge::Status GenGroupCacheTypes(code::CodePrinter& code_printer,
+  virtual ge::Status GenGroupCacheTypes(ge::CodePrinter& code_printer,
                                        size_t input_vars_size,
                                        size_t cache_capacity) = 0;
 
@@ -52,7 +52,7 @@ public:
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  virtual ge::Status GenGroupCacheFunctions(code::CodePrinter& code_printer,
+  virtual ge::Status GenGroupCacheFunctions(ge::CodePrinter& code_printer,
                                             const std::string& tiling_data_type_name) = 0;
 
   /**
@@ -60,7 +60,7 @@ public:
    * @param code_printer 代码打印器
    * @return ge::Status
    */
-  virtual ge::Status GenCacheSwitchCode(code::CodePrinter& code_printer) = 0;
+  virtual ge::Status GenCacheSwitchCode(ge::CodePrinter& code_printer) = 0;
 
 protected:
   /**
