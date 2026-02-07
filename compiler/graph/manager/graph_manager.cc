@@ -45,6 +45,7 @@
 #include "graph/passes/memory_conflict/atomic_addr_clean_pass.h"
 #include "graph/passes/control_flow_and_stream/attach_stream_label_pass.h"
 #include "graph/passes/feature/attached_resource_pass.h"
+#include "graph/passes/feature/inner_tensor_move_delete_pass.h"
 #include "graph/passes/format_optimize/cast_remove_pass.h"
 #include "graph/passes/standard_optimize/common_subexpression_elimination_pass.h"
 #include "graph/passes/feature/compile_nodes_pass.h"
@@ -1073,6 +1074,8 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
                        session_id, graph_rebuild_state_ctrl_.get(), &resource_context_mgr_);
   // summary 处理放到normalize里
   GM_RUN_AND_DUMP_PERF("HandleSummaryOp", stages.optimizer.HandleSummaryOp, compute_graph);
+  GE_CHK_STATUS_RET(stages.optimizer.IdentifyReference(compute_graph),
+                    "[Identify][Reference] failed, graph:%s.", compute_graph->GetName().c_str());
   GM_RUN_AND_DUMP_PERF("NormalizeGraph", stages.preparer.NormalizeGraph, compute_graph, graph_node->GetOptions(),
                        inputs);
   GM_RUN_AND_DUMP_PERF("OptimizeGraphInit", stages.optimizer.OptimizeGraphInit, compute_graph);
@@ -1102,8 +1105,6 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   if (IsTailingOptimization()) {
     GM_RUN_AND_DUMP_PERF("OptimizeSwitchOp", stages.preparer.SwitchOpOptimize, compute_graph);
   }
-  GE_CHK_STATUS_RET(stages.optimizer.IdentifyReference(compute_graph),
-                    "[Identify][Reference] failed, graph:%s.", compute_graph->GetName().c_str());
   GM_RUN_AND_DUMP_PERF("Optimize1", OptimizeStage1, compute_graph);
   GM_RUN_AND_DUMP_PERF("OptimizeAfterStage1", stages.optimizer.OptimizeAfterStage1, compute_graph);
   GE_ASSERT_SUCCESS(RunCustomPassAfterOriginGraphOptimize(graph_node->GetGraph()),
@@ -3330,6 +3331,8 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GELOGD("Start optimize after merge sub graph.");
 
   PassManager after_merge_passes;
+  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::InnerTensorMoveDeletePass",
+                                               new (std::nothrow) InnerTensorMoveDeletePass));
   GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::AfterMergePasses::LinkGenMaskNodesPass",
                                                new (std::nothrow)
                                                    LinkGenMaskNodesPass(options_.stream_max_parallel_num)));
