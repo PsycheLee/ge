@@ -1,4 +1,4 @@
-# RFC-004: OM2 支持 ACL 加载
+# RFC-005: OM2 支持地址刷新
 
 ## 摘要
 xxxxxx。
