@@ -219,6 +219,7 @@ const char_t *const L1_FUSION = "ge.l1Fusion";
 const char_t *const BUFFER_OPTIMIZE = "ge.bufferOptimize";
 const char_t *const ENABLE_SMALL_CHANNEL = "ge.enableSmallChannel";
 const char_t *const ENABLE_COMPRESS_WEIGHT = "ge.enableCompressWeight";
+const char_t *const ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
 const char_t *const FUSION_SWITCH_FILE = "ge.fusionSwitchFile";
 const char_t *const SAVE_ORIGINAL_MODEL = "ge.saveOriginalModel";
 const char_t *const ORIGINAL_MODEL_FILE = "ge.originalModelFile";
@@ -407,6 +408,9 @@ const std::string ENABLE_SMALL_CHANNEL = "ge.enableSmallChannel";
 
 // Configure Compress Weight flag
 const std::string ENABLE_COMPRESS_WEIGHT = "ge.enableCompressWeight";
+
+// Configure Attribute Compression flag
+const std::string ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
 
 // Configure Sparse Matrix Weight flag
 const std::string ENABLE_SPARSE_MATRIX_WEIGHT = "ge.enableSparseMatrixWeight";
@@ -634,6 +638,7 @@ static const char_t *const OP_SELECT_IMPL_MODE = ge::OP_SELECT_IMPL_MODE.c_str()
 static const char_t *const OUTPUT_TYPE = ge::OUTPUT_DATATYPE.c_str();
 static const char_t *const BUFFER_OPTIMIZE = ge::BUFFER_OPTIMIZE.c_str();
 static const char_t *const ENABLE_COMPRESS_WEIGHT = ge::ENABLE_COMPRESS_WEIGHT.c_str();
+static const char_t *const ENABLE_ATTR_COMPRESSION = ge::ENABLE_ATTR_COMPRESSION.c_str();
 static const char_t *const SPARSITY = ge::ENABLE_SPARSE_MATRIX_WEIGHT.c_str();
 static const char_t *const COMPRESS_WEIGHT_CONF = "compress_weight_conf";
 static const char_t *const OUT_NODES = ge::OUTPUT_NODE_NAME.c_str();
@@ -744,6 +749,7 @@ const std::set<std::string> global_options = {CORE_TYPE,
                                               VIRTUAL_TYPE,
                                               BUFFER_OPTIMIZE,
                                               ENABLE_COMPRESS_WEIGHT,
+                                              ENABLE_ATTR_COMPRESSION,
                                               COMPRESS_WEIGHT_CONF,
                                               SPARSITY,
                                               PRECISION_MODE,
