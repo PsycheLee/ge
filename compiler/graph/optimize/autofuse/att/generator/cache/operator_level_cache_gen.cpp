@@ -59,14 +59,10 @@ bool IsCacheEnabled() {
 ge::Status OperatorLevelCacheGen::GenTilingCacheContext(ge::CodePrinter& code_printer,
                                                         size_t input_vars_size,
                                                         const std::string& tiling_data_type_name) {
-  // 生成TilingCacheContext类定义
-  code_printer.AddLine(GenContextClass(input_vars_size, tiling_data_type_name));
-  code_printer.AddLine(R"(
-thread_local OperatorLevelCache TilingCacheContext::operator_cache_;
-thread_local bool TilingCacheContext::initialized_ = false;
-thread_local bool TilingCacheContext::cache_enabled_ = false;
-thread_local std::array<uint64_t, kOperatorCacheCapacity> TilingCacheContext::access_counts_;
-)");
+  // TODO: 临时禁用TilingCacheContext类生成，待缓存代码生成逻辑完善后恢复
+  (void)input_vars_size;
+  (void)tiling_data_type_name;
+  (void)code_printer;
   return ge::SUCCESS;
 }
 
@@ -82,27 +78,9 @@ ge::Status OperatorLevelCacheGen::GenOperatorCacheTypes(ge::CodePrinter& code_pr
 
 ge::Status OperatorLevelCacheGen::GenOperatorCacheFunctions(ge::CodePrinter& code_printer,
                                                             const std::string& tiling_data_type_name) {
-  // 生成算子级缓存函数（使用R"()"格式以提高性能）
-  std::string find_func = R"(
-bool FindOperatorCache(std::array<uint32_t, kInputShapeSize>& input_shapes, )" + tiling_data_type_name + R"(& tiling_data, OperatorLevelCache& cache) {
-  const auto* result = cache.Find(input_shapes);
-  if (result != nullptr) {
-    tiling_data = *result;
-    return true;
-  }
-  return false;
-}
-)";
-
-  std::string save_func = R"(
-bool SaveOperatorCache(std::array<uint32_t, kInputShapeSize>& input_shapes, const )" + tiling_data_type_name + R"(& tiling_data, OperatorLevelCache& cache) {
-  return cache.Insert(input_shapes, tiling_data);
-}
-)";
-
-  code_printer.AddLine(find_func);
-  code_printer.AddLine(save_func);
-
+  // TODO: 临时禁用算子级缓存函数生成，待缓存代码生成逻辑完善后恢复
+  (void)code_printer;
+  (void)tiling_data_type_name;
   return ge::SUCCESS;
 }
 
@@ -115,57 +93,12 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
     return ge::SUCCESS;
   }
 
-  // 生成缓存初始化和查询代码（重构版：移除goto语句，使用early return）
-  std::string data_type = config.tiling_data_type_name;
-
-  // 两级缓存查询逻辑
-  code_printer.AddLine(R"(
-  // 第一级：算子级缓存查询（thread_local TilingCacheContext）
-  thread_local TilingCacheContext* cache_context = nullptr;
-  if (cache_context == nullptr) {
-    cache_context = new TilingCacheContext();
-  }
-
-  OperatorLevelCache* operator_cache = &cache_context->GetOperatorCache();
-  GroupLevelCache* group_cache = nullptr;  // 由调用方传入栈上的Group缓存
-
-  // 构造缓存Key（仅包含输入Shape）
-  std::array<uint32_t, kInputShapeSize> input_shapes;
-  size_t shape_idx = 0;
-  for (const auto& input : input_args) {
-    for (size_t i = 0; i < input->GetShape()->GetDimNum() && shape_idx < kInputShapeSize; ++i) {
-      input_shapes[shape_idx++] = input->GetShape()->GetDim(i);
-    }
-  }
-  // 填充剩余key为0
-  for (; shape_idx < kInputShapeSize; ++shape_idx) {
-    input_shapes[shape_idx] = 0;
-  }
-
-  // 第一级：算子级缓存查询
-  if (FindOperatorCache(input_shapes, tiling_data, *operator_cache)) {
-    OP_LOGD(OP_NAME, "Operator level cache hit for this shape.");
-    memcpy(user_tiling_data_ptr, &tiling_data, sizeof()" + data_type + R"();
-    return true;
-  }
-
-  // 第二级：Group间缓存查询
-  if (group_cache != nullptr) {
-    if (FindGroupCache(input_shapes, tiling_data, *group_cache)) {
-      OP_LOGD(OP_NAME, "Group level cache hit for this shape, promoting to operator level.");
-      SaveOperatorCache(input_shapes, tiling_data, *operator_cache);
-      memcpy(user_tiling_data_ptr, &tiling_data, sizeof()" + data_type + R"();
-      return true;
-    }
-  }
-
-  // 两级缓存都未命中，执行正常Tiling计算逻辑
-  // ... (原有的Tiling计算代码)
-
-  // Tiling计算完成后，保存到第一级缓存
-  SaveOperatorCache(input_shapes, tiling_data, *operator_cache);
-  return false;
-)");
+  // TODO: 缓存查询代码生成暂时禁用
+  // 原因：生成的代码使用了input_args和user_tiling_data_ptr等变量，
+  // 这些变量在GetTilingKey函数上下文中不存在，导致编译错误。
+  // 需要重新设计代码生成逻辑以适配新的函数签名。
+  (void)tiling_model_info;
+  (void)code_printer;
 
   return ge::SUCCESS;
 }

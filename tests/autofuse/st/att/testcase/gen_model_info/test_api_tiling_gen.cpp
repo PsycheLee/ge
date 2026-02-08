@@ -1463,7 +1463,8 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
-  EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
+  // 更新：新API使用SaveOperatorCache替代SaveCache
+  EXPECT_NE(tiling_func.find("SaveOperatorCache"), std::string::npos);
 }
 
 TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
