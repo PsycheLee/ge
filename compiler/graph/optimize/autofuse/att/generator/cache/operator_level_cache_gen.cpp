@@ -109,7 +109,13 @@ bool SaveOperatorCache(std::array<uint32_t, kInputShapeSize>& input_shapes, cons
 ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code_printer,
                                                            const TilingModelInfo& tiling_model_info,
                                                            const TilingCodeGenConfig& config) {
-  // 生成缓存初始化和查询代码
+  // 根据编译态配置决定是否生成缓存代码
+  if (!config.cache_enabled_at_compile_time) {
+    // 缓存在编译态禁用，不生成任何缓存代码
+    return ge::SUCCESS;
+  }
+
+  // 生成缓存初始化和查询代码（重构版：移除goto语句，使用early return）
   std::string data_type = config.tiling_data_type_name;
 
   // 两级缓存查询逻辑
@@ -122,11 +128,6 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
 
   OperatorLevelCache* operator_cache = &cache_context->GetOperatorCache();
   GroupLevelCache* group_cache = nullptr;  // 由调用方传入栈上的Group缓存
-
-  if (!IsCacheEnabled()) {
-    OP_LOGD(OP_NAME, "Cache is disabled by AUTOFUSE_DFX_FLAGS.");
-    goto cache_miss;
-  }
 
   // 构造缓存Key（仅包含输入Shape）
   std::array<uint32_t, kInputShapeSize> input_shapes;
@@ -144,8 +145,8 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
   // 第一级：算子级缓存查询
   if (FindOperatorCache(input_shapes, tiling_data, *operator_cache)) {
     OP_LOGD(OP_NAME, "Operator level cache hit for this shape.");
-    memcpy(user_tiling_data_ptr, &tiling_data, sizeof()" + data_type + R"());
-    return;
+    memcpy(user_tiling_data_ptr, &tiling_data, sizeof()" + data_type + R"();
+    return true;
   }
 
   // 第二级：Group间缓存查询
@@ -154,18 +155,16 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
       OP_LOGD(OP_NAME, "Group level cache hit for this shape, promoting to operator level.");
       SaveOperatorCache(input_shapes, tiling_data, *operator_cache);
       memcpy(user_tiling_data_ptr, &tiling_data, sizeof()" + data_type + R"();
-      return;
+      return true;
     }
   }
 
-cache_miss:
   // 两级缓存都未命中，执行正常Tiling计算逻辑
   // ... (原有的Tiling计算代码)
 
-  // Tiling计算完成后，仅插入第一级缓存
-  if (IsCacheEnabled()) {
-    SaveOperatorCache(input_shapes, tiling_data, *operator_cache);
-  }
+  // Tiling计算完成后，保存到第一级缓存
+  SaveOperatorCache(input_shapes, tiling_data, *operator_cache);
+  return false;
 )");
 
   return ge::SUCCESS;
@@ -280,7 +279,8 @@ private:
   static size_t Hash(const std::array<uint32_t, kInputShapeSize>& key) {
     size_t hash = 0;
     for (const auto& value : key) {
-      hash ^= value + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+      constexpr uint32_t kHashPrime = 0x9e3779b9;  // 黄金比例的整数表示，用于hash混合
+      hash ^= value + kHashPrime + (hash << 6) + (hash >> 2);
     }
     return hash;
   }

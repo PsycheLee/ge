@@ -15,9 +15,11 @@ namespace att {
 namespace cache {
 
 void TilingCacheCodeGen::GenConstantDefs(ge::CodePrinter& code_printer, size_t input_vars_size) {
+  // 使用公共头文件中的常量定义（通过别名或using引入）
+  code_printer.AddLine("// 使用autofuse_tiling_func_common.h中定义的公共常量");
   code_printer.AddLine("constexpr size_t kInputShapeSize = " + std::to_string(input_vars_size) + ";");
-  code_printer.AddLine("constexpr size_t kOperatorCacheCapacity = 24;");
-  code_printer.AddLine("constexpr double kLoadFactorThreshold = 0.8;");
+  code_printer.AddLine("constexpr size_t kOperatorCacheCapacity = optiling::kAttOperatorCacheCapacity;");
+  code_printer.AddLine("constexpr double kLoadFactorThreshold = optiling::kAttLoadFactorThreshold;");
   code_printer.AddLine("");
 }
 
@@ -30,7 +32,7 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "  using Key = std::array<uint32_t, KEY_SIZE>;\n";
   ss << "  using Value = VALUE_TYPE;\n";
   ss << "\n";
-  ss << "  enum BucketState { EMPTY, OCCUPIED, DELETED };\n";
+  ss << "  enum BucketState { kEmpty, kOccupied, kDeleted };\n";
   ss << "  struct Bucket {\n";
   ss << "    Key key;\n";
   ss << "    Value value;\n";
@@ -54,7 +56,7 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "  }\n";
   ss << "\n";
   ss << "  // Find - 大驼峰命名\n";
-  ss << "  Value* Find(const Key& key) {\n";
+  ss << "  Value* Find(const Key &key) {\n";
   ss << "    size_t index = FindIndex(key);\n";
   ss << "    if (index < CAPACITY && buckets[index].state == OCCUPIED) {\n";
   ss << "      return &buckets[index].value;\n";
@@ -62,12 +64,12 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "    return nullptr;\n";
   ss << "  }\n";
   ss << "\n";
-  ss << "  const Value* Find(const Key& key) const {\n";
+  ss << "  const Value* Find(const Key &key) const {\n";
   ss << "    return const_cast<FixedSizeHashMap*>(this)->Find(key);\n";
   ss << "  }\n";
   ss << "\n";
   ss << "  // Insert - 大驼峰命名\n";
-  ss << "  bool Insert(const Key& key, const Value& value) {\n";
+  ss << "  bool Insert(const Key &key, const Value &value) {\n";
   ss << "    if (size_ >= CAPACITY * kLoadFactorThreshold) {\n";
   ss << "      return false;  // 80%容量阈值\n";
   ss << "    }\n";
@@ -91,7 +93,7 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "  }\n";
   ss << "\n";
   ss << "  // Erase - 大驼峰命名\n";
-  ss << "  bool Erase(const Key& key) {\n";
+  ss << "  bool Erase(const Key &key) {\n";
   ss << "    size_t index = FindIndex(key);\n";
   ss << "    if (index < CAPACITY && buckets[index].state == OCCUPIED) {\n";
   ss << "      buckets[index].state = DELETED;\n";
@@ -119,10 +121,11 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
 std::string TilingCacheCodeGen::GenHashFunction() {
   std::stringstream ss;
 
-  ss << "  size_t Hash(const Key& key) const {\n";
+  ss << "  size_t Hash(const Key &key) const {\n";
   ss << "    size_t hash = 0;\n";
   ss << "    for (const auto& value : key) {\n";
-  ss << "      hash ^= value + 0x9e3779b9 + (hash << 6) + (hash >> 2);\n";
+  ss << "      constexpr uint32_t kHashPrime = 0x9e3779b9;  // 黄金比例的整数表示，用于hash混合\n";
+  ss << "      hash ^= value + kHashPrime + (hash << 6) + (hash >> 2);\n";
   ss << "    }\n";
   ss << "    return hash;\n";
   ss << "  }\n";
@@ -133,7 +136,7 @@ std::string TilingCacheCodeGen::GenHashFunction() {
 std::string TilingCacheCodeGen::GenFindIndexFunction() {
   std::stringstream ss;
 
-  ss << "  size_t FindIndex(const Key& key) const {\n";
+  ss << "  size_t FindIndex(const Key &key) const {\n";
   ss << "    size_t hash = Hash(key) % CAPACITY;\n";
   ss << "    size_t start = hash;\n";
   ss << "    do {\n";
