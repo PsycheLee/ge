@@ -81,6 +81,24 @@ protected:
   std::string GenHashMapTemplate(size_t key_size, size_t capacity, const std::string& value_type);
 
   /**
+   * @brief 生成HashMap类结构（私有部分）
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenHashMapClassStructure();
+
+  /**
+   * @brief 生成HashMap构造函数
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenHashMapConstructor();
+
+  /**
+   * @brief 生成HashMap公共方法（Find/Insert/Erase/Clear等）
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenHashMapPublicMethods();
+
+  /**
    * @brief 生成Hash函数代码
    * @return std::string 生成的代码字符串
    */
