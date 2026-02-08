@@ -25,9 +25,23 @@ void TilingCacheCodeGen::GenConstantDefs(ge::CodePrinter& code_printer, size_t i
 
 std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capacity, const std::string& value_type) {
   std::stringstream ss;
+  (void)key_size;
+  (void)capacity;
+  (void)value_type;
 
   ss << "template <size_t KEY_SIZE, size_t CAPACITY, typename VALUE_TYPE>\n";
   ss << "class FixedSizeHashMap {\n";
+  ss << GenHashMapClassStructure();
+  ss << GenHashMapConstructor();
+  ss << GenHashMapPublicMethods();
+  ss << "};\n";
+
+  return ss.str();
+}
+
+std::string TilingCacheCodeGen::GenHashMapClassStructure() {
+  std::stringstream ss;
+
   ss << "private:\n";
   ss << "  using Key = std::array<uint32_t, KEY_SIZE>;\n";
   ss << "  using Value = VALUE_TYPE;\n";
@@ -48,6 +62,13 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "  // FindIndex - 大驼峰命名\n";
   ss << GenFindIndexFunction();
   ss << "\n";
+
+  return ss.str();
+}
+
+std::string TilingCacheCodeGen::GenHashMapConstructor() {
+  std::stringstream ss;
+
   ss << "public:\n";
   ss << "  FixedSizeHashMap() : size_(0) {\n";
   ss << "    for (size_t i = 0; i < CAPACITY; ++i) {\n";
@@ -55,6 +76,13 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "    }\n";
   ss << "  }\n";
   ss << "\n";
+
+  return ss.str();
+}
+
+std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
+  std::stringstream ss;
+
   ss << "  // Find - 大驼峰命名\n";
   ss << "  Value* Find(const Key &key) {\n";
   ss << "    size_t index = FindIndex(key);\n";
@@ -113,7 +141,6 @@ std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capac
   ss << "\n";
   ss << "  size_t Size() const { return size_; }\n";
   ss << "  bool Empty() const { return size_ == 0; }\n";
-  ss << "};\n";
 
   return ss.str();
 }

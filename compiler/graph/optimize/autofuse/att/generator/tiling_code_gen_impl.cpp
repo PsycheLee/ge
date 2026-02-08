@@ -1895,10 +1895,6 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheFunctions(tiling_func_, config_.tiling_data_type_name),
                    "Generate Operator cache functions failed.");
 
-  // TODO: 临时禁用TilingCacheContext类生成，待缓存代码生成逻辑完善后恢复
-  // GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, input_vars_size, config_.tiling_data_type_name),
-  //                  "Generate TilingCacheContext failed.");
-
   // 生成缓存开关检查代码
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenCacheSwitchCode(tiling_func_),
                    "Generate cache switch code failed.");
@@ -2288,10 +2284,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("  double ub_ratio = -1;");
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
-   // 第一级：算子级缓存查询（暂时禁用）
-   // if (with_reuse_info_) {
-   //   GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen InitAndQueryCacheCode failed.");
-   // }
    GE_ASSERT_SUCCESS(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
    GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;
