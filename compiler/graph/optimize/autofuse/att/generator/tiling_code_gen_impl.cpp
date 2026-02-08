@@ -3435,7 +3435,9 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    GE_ASSERT_SUCCESS(GenOpLog(
        "  ", "Start GetTiling.",
        "Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
-   const ge::char_t *cache_used = with_reuse_info_ ? (", cache") : "";
+   // TODO: 临时禁用缓存参数，待缓存代码生成逻辑完善后恢复
+  const ge::char_t *cache_used = "";
+  (void)with_reuse_info_;
    int32_t force_case_id = config_.force_tiling_case.GetCase(tiling_model_info_[0].schedule_group_ident.group_id).first;
    std::string tiling_case = (force_case_id < 0) ? "tiling_option_used->tiling_case_id" : std::to_string(force_case_id);
    tiling_func_.AddLine(std::string("  if (!GetTilingKey(tiling_data, ") +
@@ -3720,8 +3722,9 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
                             "TilingData>(tiling_data);";
    tiling_func_.AddLine(reuse_tiling_data);
    GE_ASSERT_SUCCESS(GenCastReuseTilingDataCode(reuse_info, iter->second));
-   tiling_func_.AddLine("  auto ret = " + reuse_prefix + "::GetTiling(reuse_tiling_data, " +
-   (is_uniq_group_ ? "" : "workspace_map, ") + "tilingCaseId" + (with_reuse_info_ ? ", cache" : "") + ");");
+   // TODO: 临时禁用缓存参数，待缓存代码生成逻辑完善后恢复
+  tiling_func_.AddLine("  auto ret = " + reuse_prefix + "::GetTiling(reuse_tiling_data, " +
+   (is_uniq_group_ ? "" : "workspace_map, ") + "tilingCaseId);");
    tiling_func_.AddLine("  tiling_data = RefToRef<" + reuse_prefix + "TilingData, " + cur_prefix +
                         "TilingData>(reuse_tiling_data);");
    tiling_func_.AddLine("  return ret;");
