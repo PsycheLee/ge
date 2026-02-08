@@ -1895,7 +1895,7 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
 
 ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   // 使用新的缓存代码生成器生成两级缓存查询逻辑
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_[0], config_),
+  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
                    "Generate init and query cache code failed.");
   return ge::SUCCESS;
 }
@@ -1905,7 +1905,7 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
   std::string function_signature =
       "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
-      config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map";
+      config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map)");
   const char_t *cache_args =
       with_reuse_info_ ? ", std::array<uint32_t, kInputShapeSize> &input_shapes, TilingCacheContext *cache_context = nullptr" : "";
   tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
