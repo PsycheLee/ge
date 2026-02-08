@@ -78,27 +78,9 @@ ge::Status OperatorLevelCacheGen::GenOperatorCacheTypes(ge::CodePrinter& code_pr
 
 ge::Status OperatorLevelCacheGen::GenOperatorCacheFunctions(ge::CodePrinter& code_printer,
                                                             const std::string& tiling_data_type_name) {
-  // 生成算子级缓存函数（使用R"()"格式以提高性能）
-  std::string find_func = R"(
-bool FindOperatorCache(std::array<uint32_t, kInputShapeSize>& input_shapes, )" + tiling_data_type_name + R"(& tiling_data, OperatorLevelCache& cache) {
-  const auto* result = cache.Find(input_shapes);
-  if (result != nullptr) {
-    tiling_data = *result;
-    return true;
-  }
-  return false;
-}
-)";
-
-  std::string save_func = R"(
-bool SaveOperatorCache(std::array<uint32_t, kInputShapeSize>& input_shapes, const )" + tiling_data_type_name + R"(& tiling_data, OperatorLevelCache& cache) {
-  return cache.Insert(input_shapes, tiling_data);
-}
-)";
-
-  code_printer.AddLine(find_func);
-  code_printer.AddLine(save_func);
-
+  // TODO: 临时禁用算子级缓存函数生成，待缓存代码生成逻辑完善后恢复
+  (void)code_printer;
+  (void)tiling_data_type_name;
   return ge::SUCCESS;
 }
 
