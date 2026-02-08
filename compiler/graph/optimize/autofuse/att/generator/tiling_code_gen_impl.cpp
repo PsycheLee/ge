@@ -1895,9 +1895,9 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheFunctions(tiling_func_, config_.tiling_data_type_name),
                    "Generate Operator cache functions failed.");
 
-  // 生成TilingCacheContext类定义
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, input_vars_size, config_.tiling_data_type_name),
-                   "Generate TilingCacheContext failed.");
+  // TODO: 临时禁用TilingCacheContext类生成，待缓存代码生成逻辑完善后恢复
+  // GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, input_vars_size, config_.tiling_data_type_name),
+  //                  "Generate TilingCacheContext failed.");
 
   // 生成缓存开关检查代码
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenCacheSwitchCode(tiling_func_),
@@ -1919,17 +1919,12 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
       "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
       config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map");
-  const char_t *cache_args =
-      with_reuse_info_ ? ", std::array<uint32_t, kInputShapeSize> &input_shapes, TilingCacheContext *cache_context = nullptr" : "";
+  // TODO: 临时禁用缓存参数，待缓存代码生成逻辑完善后恢复
+  const char_t *cache_args = "";
+  (void)with_reuse_info_;
   tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
   tiling_func_.AddLine(GenTilingScoreFuncDefineHead(is_uniq_group_));
   tiling_func_.AddLine("    if (ret) {");
-  if (with_reuse_info_) {
-    // 缓存命中时，仅插入第一级缓存（算子级缓存）
-    tiling_func_.AddLine("      if (cache_context != nullptr && cache_context->IsCacheEnabled()) {");
-    tiling_func_.AddLine("        cache_context->SaveOperatorCache(input_shapes, tiling_data);");
-    tiling_func_.AddLine("      }");
-  }
   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]The score_map[%d] has been processed, tiling case %s%u of " +
                        tiling_model_info_[0].schedule_group_ident.GetItemPrefix() + " is the best choice.\",");
   tiling_func_.AddLine(R"(        s.first, sub_case_flag ? "R" : "", tiling_data.get_tiling_key());
@@ -1979,7 +1974,9 @@ ge::Status TilingCodeGenImpl::GenAllSameScoreTilingCases(
     std::string call_str =
         "    ret |= GetTilingCaseScoreFunc(score_map, obj, ub_ratio, tmp_tiling, sub_case_flag, tiling_data";
     std::string workspace_str = is_uniq_group_ ? "" : ", workspace_map";
-    std::string cache_str = with_reuse_info_ ? ", input_shapes, group_cache, operator_cache" : "";
+    // TODO: 临时禁用cache参数，待缓存代码生成逻辑完善后恢复
+    std::string cache_str = "";
+    (void)with_reuse_info_;
     tiling_func_.AddLine(call_str.append(workspace_str).append(cache_str).append(");"));
   }
   return ge::SUCCESS;
@@ -2280,7 +2277,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    std::string params = config_.tiling_data_type_name + " &tiling_data" +
                         ( is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map") +
                         ", int32_t tilingCaseId = -1";
-   const ge::char_t *cache_str = (with_reuse_info_) ? ", GroupLevelCache *group_cache = nullptr, OperatorLevelCache *operator_cache = nullptr" : "";
+   // TODO: 临时禁用缓存参数，待缓存代码生成逻辑完善后恢复
+   const ge::char_t *cache_str = "";
+   (void)with_reuse_info_;
    GenCalcScoreVarsDefine();
    tiling_func_.AddLine("bool GetTilingKey(" + params + cache_str + ") {");
    tiling_func_.AddLine("  bool ret = false;");
@@ -2289,10 +2288,10 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("  double ub_ratio = -1;");
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
-   // 第一级：算子级缓存查询（移到入口处，优先于其他所有逻辑）
-   if (with_reuse_info_) {
-     GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen InitAndQueryCacheCode failed.");
-   }
+   // 第一级：算子级缓存查询（暂时禁用）
+   // if (with_reuse_info_) {
+   //   GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen InitAndQueryCacheCode failed.");
+   // }
    GE_ASSERT_SUCCESS(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
    GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;
@@ -2542,15 +2541,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
  }
 
  void TilingCodeGenImpl::GenCacheInit() {
-   if (with_reuse_info_) {
-     std::unordered_set<std::string> declared_cache_types_; // 防止重复声明
-     for (const auto& pair : cache_reuse_info_) {
-       if (declared_cache_types_.find(pair.second) == declared_cache_types_.end()) {
-         tiling_func_.AddLine("  " + pair.second + "::CacheMap " + pair.second + "_Cache;");
-         declared_cache_types_.insert(pair.second);
-       }
-     }
-   }
+   // TODO: 临时禁用缓存变量声明
+   (void)cache_reuse_info_;
  }
 
  inline ge::Expression GetInputVarFromSrcVarExpr(const ge::Expression &src_var_expr, const std::string &src_tiling_data_name) {
@@ -2718,14 +2710,11 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
       tiling_hyphens = "";
     }
     std::string first_param = hardware_param + "_tiling_data, ";
+    // TODO: 临时禁用缓存参数
     std::string cache_param;
     const auto &key = schedule_result_prefix;
-    for (const auto& pair : cache_reuse_info_) {
-      if (pair.first == key || pair.second == key) { // 看是否为复用方/被复用方
-        cache_param =  ", &" + pair.second + "_Cache";
-        break;
-      }
-    }
+    (void)key;
+    (void)cache_reuse_info_;
     std::string workspace_param;
     if (!is_uniq_group_) {
       workspace_param = "workspace_map, ";
@@ -3412,9 +3401,10 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
     std::string tiling_case = (config_.force_tiling_case.is_single_mode && config_.force_tiling_case.single_case < 0)
                                 ? "tilingCaseId"
                                 : std::to_string(config_.force_tiling_case.single_case);
-    const ge::char_t *cache_define_head = use_cache ? (", CacheMap *cache = nullptr") : "";
-    const ge::char_t *cache_define_func = use_cache ? (", CacheMap *cache") : "";
-    const ge::char_t *cache_used = use_cache ? (", cache") : "";
+    // TODO: 临时禁用缓存参数，待缓存类型定义完善后恢复
+    const ge::char_t *cache_define_head = "";
+    const ge::char_t *cache_define_func = "";
+    const ge::char_t *cache_used = "";
     const ge::char_t *workspace_define = use_workspace ? (", std::unordered_map<int64_t, uint64_t> &workspace_map") : "";
     const ge::char_t *workspace_used = use_workspace ? (", workspace_map") : "";
     GE_ASSERT_TRUE(!tiling_model_info_.empty());
@@ -3429,7 +3419,8 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
   }
  
  ge::Status TilingCodeGenImpl::GenGetTilingWithOption() {
-   const ge::char_t *cache_define_func = with_reuse_info_ ? (", CacheMap* cache") : "";
+   // TODO: 临时禁用缓存参数，待缓存类型定义完善后恢复
+   const ge::char_t *cache_define_func = "";
    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                         " &tiling_data, " + (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") +
                         "TilingOption *tiling_option" + cache_define_func + ") {");
@@ -3720,19 +3711,11 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
  ge::Status TilingCodeGenImpl::GenReuseGroupTilingWrapperGetTiling(
      const std::string &cur_prefix, const std::string &reuse_prefix, const ReuseScheduleGroupInfo &reuse_info,
      std::map<ScheduleGroupIdent, ReuseScheduleGroupInfo>::const_iterator iter) {
-   if (with_reuse_info_) {
-     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-     " &tiling_data, " + (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") + "int32_t tilingCaseId, " +
-     reuse_prefix + "::CacheMap* cache) {");
-     tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-     " &tiling_data, " + (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") + "int32_t tilingCaseId, " +
-     reuse_prefix + "::CacheMap* cache = nullptr);");
-   } else {
-     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, " +
+   // TODO: 临时禁用缓存参数，待缓存类型定义完善后恢复
+   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, " +
      (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") + "int32_t tilingCaseId) {");
-     tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, " +
+   tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, " +
      (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") + "int32_t tilingCaseId);");
-   }
    auto reuse_tiling_data = "  auto reuse_tiling_data = RefToRef<" + cur_prefix + "TilingData, " + reuse_prefix +
                             "TilingData>(tiling_data);";
    tiling_func_.AddLine(reuse_tiling_data);
