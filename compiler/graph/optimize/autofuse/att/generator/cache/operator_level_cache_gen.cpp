@@ -10,6 +10,8 @@
 
 #include "operator_level_cache_gen.h"
 #include "../../common/code_printer.h"
+#include "../preprocess/args_manager.h"
+#include "../../util/base_types_printer.h"
 
 namespace att {
 namespace cache {
@@ -111,12 +113,39 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
     return ge::SUCCESS;
   }
 
-  // TODO: 缓存查询代码生成暂时禁用
-  // 原因：生成的代码使用了input_args和user_tiling_data_ptr等变量，
-  // 这些变量在GetTilingKey函数上下文中不存在，导致编译错误。
-  // 需要重新设计代码生成逻辑以适配新的函数签名。
-  (void)tiling_model_info;
-  (void)code_printer;
+  // 使用ArgsManager获取输入变量列表
+  ArgsManager args_manager(tiling_model_info[0]);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  auto input_vars = args_manager.GetInputVars();
+
+  if (input_vars.empty()) {
+    // 没有输入变量，无法生成缓存key
+    return ge::SUCCESS;
+  }
+
+  // 生成缓存查询代码
+  code_printer.AddLine("  // 第一级：算子级缓存查询");
+  code_printer.AddLine("  if (IsCacheEnabled()) {");
+
+  // 生成input_shapes数组初始化代码
+  std::string array_init = "  std::array<uint32_t, kInputShapeSize> input_shapes = {";
+  for (size_t i = 0; i < input_vars.size(); ++i) {
+    if (i > 0) {
+      array_init += ", ";
+    }
+    // 使用Str函数获取变量名
+    array_init += "tiling_data.get_" + Str(input_vars[i]) + "()";
+  }
+  array_init += "};";
+  code_printer.AddLine(array_init);
+
+  // 生成缓存查询调用
+  code_printer.AddLine("    if (FindOperatorCache(input_shapes, tiling_data, operator_cache)) {");
+  code_printer.AddLine("      OP_LOGI(OP_NAME, \"Operator level cache hit\");");
+  code_printer.AddLine("      return true;");
+  code_printer.AddLine("    }");
+  code_printer.AddLine("  }");
+  code_printer.AddLine("");
 
   return ge::SUCCESS;
 }
