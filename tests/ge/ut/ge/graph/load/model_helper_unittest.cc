@@ -1226,4 +1226,120 @@ TEST_F(UtestModelHelper, SaveToOm_for_SubPkg_Opp) {
     ge::PathUtils::RemoveDirectories(path);
   }
 }
+
+// Testable ModelHelper subclass to expose private methods for testing
+class TestableModelHelper : public ModelHelper {
+ public:
+  // Expose ShouldCompress method for testing
+  bool TestShouldCompress() const {
+    return ShouldCompress();
+  }
+
+  // Expose GetCompressionModeString method for testing
+  const char* TestGetCompressionModeString() const {
+    return GetCompressionModeString();
+  }
+
+  // Set is_need_compress_ for testing (via public interface)
+  void SetNeedCompressForTest(bool val) {
+    // Use SetSaveMode to set is_offline_, compression is controlled via SetAttrCompressionMode
+    (void)val;  // Compression mode now controlled via attr_compression_mode_
+  }
+};
+
+// Test 1: Auto mode + Offline=true → compress (same as original behavior)
+TEST_F(UtestModelHelper, AttrCompression_AutoMode_Offline_ShouldCompress) {
+  TestableModelHelper helper;
+  helper.SetSaveMode(true);  // is_offline_ = true
+  helper.SetAttrCompressionMode(AttrCompressionMode::kAuto);
+
+  EXPECT_TRUE(helper.TestShouldCompress());
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "auto");
+}
+
+// Test 2: Auto mode + Offline=false → no compress
+TEST_F(UtestModelHelper, AttrCompression_AutoMode_Online_ShouldNotCompress) {
+  TestableModelHelper helper;
+  helper.SetSaveMode(false);  // is_offline_ = false
+  helper.SetAttrCompressionMode(AttrCompressionMode::kAuto);
+
+  EXPECT_FALSE(helper.TestShouldCompress());
+}
+
+// Test 3: Disable mode overrides Auto logic
+TEST_F(UtestModelHelper, AttrCompression_DisableMode_OverridesAuto) {
+  TestableModelHelper helper;
+  helper.SetSaveMode(true);   // Original condition satisfied
+  helper.SetAttrCompressionMode(AttrCompressionMode::kDisable);
+
+  EXPECT_FALSE(helper.TestShouldCompress());
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
+}
+
+// Test 4: Enable mode overrides Offline=false
+TEST_F(UtestModelHelper, AttrCompression_EnableMode_OverridesOfflineFalse) {
+  TestableModelHelper helper;
+  helper.SetSaveMode(false);  // Original condition not satisfied
+  helper.SetAttrCompressionMode(AttrCompressionMode::kEnable);
+
+  EXPECT_TRUE(helper.TestShouldCompress());
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
+}
+
+// Test 5: ConfigureFromOptions with valid values
+TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_ValidValues) {
+  TestableModelHelper helper;
+
+  // Test "auto"
+  std::map<std::string, std::string> options1 = {{"ge.enableAttrCompression", "auto"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options1), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "auto");
+
+  // Test "enable"
+  std::map<std::string, std::string> options2 = {{"ge.enableAttrCompression", "enable"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options2), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
+
+  // Test "disable"
+  std::map<std::string, std::string> options3 = {{"ge.enableAttrCompression", "disable"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options3), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
+
+  // Test "true"
+  std::map<std::string, std::string> options4 = {{"ge.enableAttrCompression", "true"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options4), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
+
+  // Test "false"
+  std::map<std::string, std::string> options5 = {{"ge.enableAttrCompression", "false"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options5), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
+
+  // Test "1"
+  std::map<std::string, std::string> options6 = {{"ge.enableAttrCompression", "1"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options6), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
+
+  // Test "0"
+  std::map<std::string, std::string> options7 = {{"ge.enableAttrCompression", "0"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options7), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
+}
+
+// Test 6: ConfigureFromOptions with invalid value
+TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_InvalidValue) {
+  TestableModelHelper helper;
+
+  std::map<std::string, std::string> options = {{"ge.enableAttrCompression", "invalid"}};
+  EXPECT_EQ(helper.ConfigureFromOptions(options), PARAM_INVALID);
+}
+
+// Test 7: ConfigureFromOptions with empty options (use default)
+TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_EmptyOptions) {
+  TestableModelHelper helper;
+
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(helper.ConfigureFromOptions(options), SUCCESS);
+  EXPECT_STREQ(helper.TestGetCompressionModeString(), "auto");  // Default value
+}
 }  // namespace ge
