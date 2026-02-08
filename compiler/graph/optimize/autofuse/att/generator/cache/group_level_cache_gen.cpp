@@ -10,6 +10,7 @@
 
 #include "group_level_cache_gen.h"
 #include "../../common/code_printer.h"
+#include "cache_utils.h"
 
 namespace att {
 namespace cache {
@@ -45,16 +46,9 @@ ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_prin
 }
 
 ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter& code_printer) {
-  // 生成缓存开关检查代码
-  code_printer.AddLine(R"(
-bool IsCacheEnabled() {
-  const char* disable_cache_str = std::getenv("AUTOFUSE_DFX_FLAGS");
-  if (disable_cache_str != nullptr && std::string(disable_cache_str).find("--disable_cache=true") != std::string::npos) {
-    return false;
-  }
-  return true;  // 默认开启缓存
-}
-)");
+  // 使用公共的缓存工具函数，不生成重复的IsCacheEnabled函数
+  // code_printer.AddLine("using att::cache::IsCacheEnabled;");
+  (void)code_printer;
   return ge::SUCCESS;
 }
 

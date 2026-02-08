@@ -12,6 +12,7 @@
 #include "../../common/code_printer.h"
 #include "../preprocess/args_manager.h"
 #include "../../util/base_types_printer.h"
+#include "cache_utils.h"
 
 namespace att {
 namespace cache {
@@ -152,7 +153,6 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
 
 std::string OperatorLevelCacheGen::GenContextClass(size_t input_vars_size,
                                                     const std::string& tiling_data_type_name) {
-  (void)input_vars_size;
   std::stringstream ss;
 
   ss << R"(
@@ -161,6 +161,18 @@ std::string OperatorLevelCacheGen::GenContextClass(size_t input_vars_size,
  * 线程级别的缓存上下文，使用thread_local存储，无需线程ID
  */
 class TilingCacheContext {
+)" << GenContextClassStructure() << GenContextClassPublicMethods(tiling_data_type_name)
+   << GenContextCacheOperations(tiling_data_type_name) << GenContextHashFunction() << R"(
+};
+)";
+
+  return ss.str();
+}
+
+std::string OperatorLevelCacheGen::GenContextClassStructure() {
+  std::stringstream ss;
+
+  ss << R"(
 private:
   // 第一级：算子级缓存（thread_local，不需要线程ID）
   static thread_local OperatorLevelCache operator_cache_;
@@ -169,7 +181,15 @@ private:
 
   // 访问计数（用于LRU老化）
   static thread_local std::array<uint64_t, kOperatorCacheCapacity> access_counts_;
+)";
 
+  return ss.str();
+}
+
+std::string OperatorLevelCacheGen::GenContextClassPublicMethods(const std::string& tiling_data_type_name) {
+  std::stringstream ss;
+
+  ss << R"(
 public:
   // 检查缓存是否启用
   static bool IsCacheEnabled() {
@@ -193,6 +213,20 @@ public:
     return operator_cache_;
   }
 
+  // 清除算子级缓存
+  static void ClearOperatorCache() {
+    operator_cache_ = OperatorLevelCache();
+    initialized_ = false;
+  }
+)";
+
+  return ss.str();
+}
+
+std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& tiling_data_type_name) {
+  std::stringstream ss;
+
+  ss << R"(
   // 查询算子级缓存（更新访问计数）
   static )" << tiling_data_type_name << R"(* FindOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key) {
     if (!IsCacheEnabled()) {
@@ -247,13 +281,15 @@ public:
 
     return false;
   }
+)";
 
-  // 清除算子级缓存
-  static void ClearOperatorCache() {
-    operator_cache_ = OperatorLevelCache();
-    initialized_ = false;
-  }
+  return ss.str();
+}
 
+std::string OperatorLevelCacheGen::GenContextHashFunction() {
+  std::stringstream ss;
+
+  ss << R"(
 private:
   // Hash函数
   static size_t Hash(const std::array<uint32_t, kInputShapeSize>& key) {
@@ -264,7 +300,6 @@ private:
     }
     return hash;
   }
-};
 )";
 
   return ss.str();
@@ -276,11 +311,6 @@ std::string OperatorLevelCacheGen::GenFindOperatorCache() {
 }
 
 std::string OperatorLevelCacheGen::GenSaveOperatorCache() {
-  // 此函数不再使用，已集成到GenContextClass中
-  return "";
-}
-
-std::string OperatorLevelCacheGen::GenIsCacheEnabled() {
   // 此函数不再使用，已集成到GenContextClass中
   return "";
 }

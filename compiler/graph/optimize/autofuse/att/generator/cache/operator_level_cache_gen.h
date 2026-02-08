@@ -111,6 +111,32 @@ private:
   std::string GenContextClass(size_t input_vars_size, const std::string& tiling_data_type_name);
 
   /**
+   * @brief 生成Context类结构（私有成员）
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenContextClassStructure();
+
+  /**
+   * @brief 生成Context类公共方法（IsCacheEnabled/GetOperatorCache）
+   * @param tiling_data_type_name TilingData类型名称
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenContextClassPublicMethods(const std::string& tiling_data_type_name);
+
+  /**
+   * @brief 生成Context类缓存操作方法（FindOperatorCache/SaveOperatorCache）
+   * @param tiling_data_type_name TilingData类型名称
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
+
+  /**
+   * @brief 生成Context类私有Hash函数
+   * @return std::string 生成的代码字符串
+   */
+  std::string GenContextHashFunction();
+
+  /**
    * @brief 生成FindOperatorCache函数代码
    * @return std::string 生成的代码字符串
    */
