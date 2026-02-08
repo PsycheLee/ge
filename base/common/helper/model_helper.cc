@@ -9,6 +9,9 @@
  */
 
 #include <base/err_msg.h>
+#include <algorithm>
+#include <chrono>
+#include <set>
 #include "framework/common/helper/model_helper.h"
 #include "common/checker.h"
 #include "common/helper/model_parser_base.h"
@@ -44,6 +47,39 @@
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
 constexpr int32_t kSocVersionLen = 50;
+
+// Valid compression mode values for validation
+static const std::set<std::string> kValidCompressionModes = {
+    "auto", "true", "false", "1", "0", "enable", "disable"
+};
+
+// Validate compression option value
+Status ValidateCompressionOption(const std::string &value) {
+  std::string lower_value = value;
+  std::transform(lower_value.begin(), lower_value.end(), lower_value.begin(), ::tolower);
+
+  if (kValidCompressionModes.find(lower_value) == kValidCompressionModes.end()) {
+    GELOGE(PARAM_INVALID, "[Validate][CompressionOption] Invalid value '%s'. "
+           "Valid values: auto/enable/disable/true/false/1/0", value.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Invalid compression mode: %s", value.c_str());
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
+// Parse string to compression mode enum
+AttrCompressionMode ParseCompressionMode(const std::string &value) {
+  std::string lower = value;
+  std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+
+  if (lower == "true" || lower == "1" || lower == "enable") {
+    return AttrCompressionMode::kEnable;
+  }
+  if (lower == "false" || lower == "0" || lower == "disable") {
+    return AttrCompressionMode::kDisable;
+  }
+  return AttrCompressionMode::kAuto;
+}
 constexpr int32_t kModuleTypeAicore = 4;
 constexpr int32_t kModuleTypeVectorCore = 7;
 constexpr int32_t kInfoTypeCoreNum = 3;
@@ -200,13 +236,43 @@ Status ModelHelper::SaveSizeToModelDef(const GeModelPtr &ge_model, const size_t 
   return SUCCESS;
 }
 
+Status ModelHelper::ConfigureFromOptions(const std::map<std::string, std::string> &options) {
+  const auto it = options.find("ge.enableAttrCompression");
+  if (it != options.end()) {
+    GE_CHK_STATUS_RET(ValidateCompressionOption(it->second),
+                      "Invalid compression option value: %s", it->second.c_str());
+    attr_compression_mode_ = ParseCompressionMode(it->second);
+    GELOGI("[AttrCompression] Configured from options: mode=%s", GetCompressionModeString());
+  }
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
                                  ge::Buffer &model_buffer, const size_t model_index) const {
-  if (is_offline_ && is_need_compress_) {
-    (void)ModelCompressManager::Compress(ge_model);
+  // Calculate final compression decision based on mode
+  const bool should_compress = ShouldCompress();
+
+  // Detailed logging for debugging
+  GELOGI("[AttrCompression] mode=%s, is_offline=%d, is_need_compress=%d, decision=%s",
+         GetCompressionModeString(),
+         static_cast<int32_t>(is_offline_),
+         static_cast<int32_t>(is_need_compress_),
+         should_compress ? "COMPRESS" : "SKIP");
+
+  if (should_compress) {
+    const auto start_time = std::chrono::steady_clock::now();
+    const Status compress_status = ModelCompressManager::Compress(ge_model);
+    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start_time).count();
+
+    if (compress_status == SUCCESS) {
+      GELOGI("[AttrCompression] Compression completed in %ld ms", elapsed_ms);
+    } else {
+      // Compression failure doesn't block the flow, continue with uncompressed model
+      GELOGW("[AttrCompression] Compression failed (status=%d), continuing with uncompressed model",
+             static_cast<int32_t>(compress_status));
+    }
   }
-  GELOGD("is_offline_ is %d, is_need_compress_ is %d", static_cast<int32_t>(is_offline_),
-         static_cast<int32_t>(is_need_compress_));
   const ModelPtr model_tmp = ge::MakeShared<ge::Model>(ge_model->GetName(), ge_model->GetPlatformVersion());
   if (model_tmp == nullptr) {
     GELOGE(FAILED, "[Creat][Model]Failed, Model %s Ptr", ge_model->GetName().c_str());

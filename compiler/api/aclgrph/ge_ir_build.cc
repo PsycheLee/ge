@@ -212,6 +212,16 @@ static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global
   global_options[ge::ir_option::ENABLE_COMPRESS_WEIGHT] = (enable_compress_weight == "true") ?
                                                      ge::kEnableCompressWeightTrue :
                                                      ge::kEnableCompressWeightFalse;
+
+  // check enable_attr_compression
+  std::string enable_attr_compression = global_options.find(ge::ir_option::ENABLE_ATTR_COMPRESSION) ==
+                                         global_options.end()
+                                         ? "auto"  // default value
+                                         : global_options[ge::ir_option::ENABLE_ATTR_COMPRESSION];
+  GE_CHK_BOOL_EXEC(ge::CheckAttrCompressionParamValid(enable_attr_compression) == ge::SUCCESS,
+      return ge::GRAPH_PARAM_INVALID, "[Check][AttrCompression] failed!");
+  // Keep original value for passing to ModelHelper
+
   // check sparsity option
   if (global_options.find(ir_option::SPARSITY) == global_options.end()) {
     global_options[ir_option::SPARSITY] = IR_OPTION_SPARSITY_DEFAULT;
