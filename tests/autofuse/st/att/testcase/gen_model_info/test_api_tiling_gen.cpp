@@ -1679,3 +1679,87 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   // 校验生成的TilingApi是否可以正常执行
   ret = std::system("./tiling_func_main_mat_mul");
 }
+
+// 算子级缓存功能测试
+TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
+
+  // 验证缓存类型定义生成
+  EXPECT_NE(tiling_func.find("using OperatorLevelCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("constexpr size_t kInputShapeSize"), std::string::npos);
+  EXPECT_NE(tiling_func.find("constexpr size_t kOperatorCacheCapacity"), std::string::npos);
+
+  // 验证缓存函数生成
+  EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
+
+  // 验证缓存查询代码生成
+  EXPECT_NE(tiling_func.find("std::array<uint32_t, kInputShapeSize> input_shapes"), std::string::npos);
+  EXPECT_NE(tiling_func.find("FindOperatorCache(input_shapes, tiling_data, operator_cache)"), std::string::npos);
+}
+
+TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
+  // 设置环境变量禁用缓存
+  setenv("AUTOFUSE_DFX_FLAGS", "--disable_cache=true", 1);
+
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
+
+  // 即使禁用缓存，函数定义仍然生成，但查询代码不会执行
+  EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("IsCacheEnabled()"), std::string::npos);
+
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
