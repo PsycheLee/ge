@@ -37,23 +37,9 @@ ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
 
 ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_printer,
                                                       const std::string& tiling_data_type_name) {
-  // 第二级：Group间缓存函数（FindGroupCache/SaveGroupCache）
-  code_printer.AddLine(R"(
-bool FindGroupCache(std::array<uint32_t, kInputShapeSize>& input_shapes, )" + tiling_data_type_name + R"(& tiling_data, GroupLevelCache& cache) {
-  const auto* result = cache.Find(input_shapes);
-  if (result != nullptr) {
-    GetTilingData(*result, tiling_data);
-    OP_LOGD(OP_NAME, "Group level cache hit for this shape.");
-    return true;
-  }
-  return false;
-}
-
-bool SaveGroupCache(std::array<uint32_t, kInputShapeSize>& input_shapes, TilingDataCopy& tiling_data_copy, GroupLevelCache& cache) {
-  return cache.Insert(input_shapes, tiling_data_copy);
-}
-)");
-
+  // TODO: 临时禁用Group缓存函数生成，待缓存代码生成逻辑完善后恢复
+  (void)code_printer;
+  (void)tiling_data_type_name;
   return ge::SUCCESS;
 }
 
