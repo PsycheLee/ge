@@ -15,6 +15,7 @@
 #include "base/base_types.h"
 #include "generator_config.h"
 #include "external/ge_common/ge_api_types.h"
+#include "../../common/code_printer.h"
 
 namespace att {
 namespace cache {
