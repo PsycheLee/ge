@@ -469,6 +469,11 @@ struct ScoreTilingCase {
      extra_info_config_.do_axes_calc = true;
      extra_info_config_.do_api_tiling = true;
    }
+
+   // 读取编译态缓存配置
+   const auto &att_config = att::AutoFuseConfig::GetAttStrategyConfig();
+   config_.cache_enabled_at_compile_time = (att_config.enable_tiling_cache == "true");
+
    for (const auto &model_info : tiling_model_info) {
      const auto &hardware_cons = model_info.hardware_cons;
      if (hardware_cons.find(HardwareDef::UB) != hardware_cons.cend()) {
@@ -750,7 +755,15 @@ struct ScoreTilingCase {
  }
 
 ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
-  // 使用新的缓存代码生成器生成FixedSizeHashMap模板类
+  // 先生成常量定义，然后生成FixedSizeHashMap模板类
+  ArgsManager args_manager(tiling_model_info_[0]);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  size_t input_vars_size = args_manager.GetInputVars().size();
+
+  // 生成常量定义（kInputShapeSize, kOperatorCacheCapacity, kLoadFactorThreshold）
+  operator_level_cache_gen_->GenConstantDefs(tiling_head_, input_vars_size);
+
+  // 生成FixedSizeHashMap模板类
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenFixedSizeHashMapDef(tiling_head_),
                    "Generate FixedSizeHashMap definition failed.");
   return ge::SUCCESS;
@@ -1905,7 +1918,7 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
   std::string function_signature =
       "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
-      config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map)");
+      config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map");
   const char_t *cache_args =
       with_reuse_info_ ? ", std::array<uint32_t, kInputShapeSize> &input_shapes, TilingCacheContext *cache_context = nullptr" : "";
   tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
@@ -1976,9 +1989,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
-  if (with_reuse_info_) {
-    GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen QueryCacheCode failed.");
-  }
+  // 缓存查询已移至GenGetTilingKey入口处（行2296-2298），不再在此处调用
   // 1.对所有model info内的切分轴按照字符顺序进行排序
   std::map<std::string, std::vector<std::string>> graph_name_to_arg_list;
   for (const auto &i : tiling_model_info_) {
@@ -2278,6 +2289,10 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("  double ub_ratio = -1;");
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
+   // 第一级：算子级缓存查询（移到入口处，优先于其他所有逻辑）
+   if (with_reuse_info_) {
+     GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Gen InitAndQueryCacheCode failed.");
+   }
    GE_ASSERT_SUCCESS(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
    GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;

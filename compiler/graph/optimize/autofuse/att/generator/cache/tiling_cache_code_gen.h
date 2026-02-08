@@ -63,6 +63,13 @@ public:
    */
   virtual ge::Status GenCacheSwitchCode(ge::CodePrinter& code_printer) = 0;
 
+  /**
+   * @brief 生成常量定义代码
+   * @param code_printer 代码打印器
+   * @param input_vars_size 输入变量大小
+   */
+  void GenConstantDefs(ge::CodePrinter& code_printer, size_t input_vars_size);
+
 protected:
   /**
    * @brief 生成HashMap模板代码
@@ -84,13 +91,6 @@ protected:
    * @return std::string 生成的代码字符串
    */
   std::string GenFindIndexFunction();
-
-  /**
-   * @brief 生成常量定义代码
-   * @param code_printer 代码打印器
-   * @param input_vars_size 输入变量大小
-   */
-  void GenConstantDefs(ge::CodePrinter& code_printer, size_t input_vars_size);
 };
 
 } // namespace cache

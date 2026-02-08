@@ -1056,6 +1056,11 @@ TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
   CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
   EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
+  std::ofstream oss;
+  oss.open("cache_tiling_func.cpp", std::ios::out);
+  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
 }
 
 TEST_F(TestGenModelInfo, gen_workspace_with_tensor_id) {
