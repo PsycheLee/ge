@@ -24,6 +24,14 @@
 
 namespace ge {
 using NodeRefreshInfo = std::map<NodePtr, std::map<NodePtr, std::vector<std::pair<size_t, int64_t>>>>;
+
+// Attribute compression mode for model saving
+enum class AttrCompressionMode {
+  kAuto,      // Auto mode: use original logic (is_offline_ && is_need_compress_)
+  kEnable,    // Force enable compression
+  kDisable    // Force disable compression
+};
+
 class GeModel;
 class GeRootModel;
 class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
@@ -116,6 +124,14 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   bool IsSoStore() const {
     return is_so_store_;
   }
+
+  // Configure attribute compression mode (default kAuto for backward compatibility)
+  void SetAttrCompressionMode(AttrCompressionMode mode) {
+    attr_compression_mode_ = mode;
+  }
+
+  // Parse configuration from options map (for ACL Graph API)
+  Status ConfigureFromOptions(const std::map<std::string, std::string> &options);
   static Status UpdateGeRootModelTaskAddr(const GeRootModelPtr &ge_root_model,
                                           const ComputeGraphPtr &root_graph,
                                           std::set<ComputeGraph *> &refreshed_graphs,
@@ -175,6 +191,36 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   static std::string output_file_name_;
   std::unordered_set<std::string> custom_compiler_versions_{};
   HostResourceSerializer host_serializer_;
+
+  // Attribute compression configuration
+  AttrCompressionMode attr_compression_mode_ = AttrCompressionMode::kAuto;
+
+  // Calculate final compression decision based on mode
+  bool ShouldCompress() const {
+    switch (attr_compression_mode_) {
+      case AttrCompressionMode::kEnable:
+        return true;
+      case AttrCompressionMode::kDisable:
+        return false;
+      case AttrCompressionMode::kAuto:
+      default:
+        return is_offline_ && is_need_compress_;
+    }
+  }
+
+  // Get mode string for logging
+  const char *GetCompressionModeString() const {
+    switch (attr_compression_mode_) {
+      case AttrCompressionMode::kEnable:
+        return "enable";
+      case AttrCompressionMode::kDisable:
+        return "disable";
+      case AttrCompressionMode::kAuto:
+        return "auto";
+      default:
+        return "unknown";
+    }
+  }
 
   bool IsPartitionedGraph(const GeModelPtr &cur_model) const;
 

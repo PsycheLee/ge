@@ -41,6 +41,12 @@ class GE_FUNC_VISIBILITY ModelSaveHelper {
                                const GeRootModelPtr &ge_root_model = nullptr) = 0;
 
   virtual void SetSaveMode(const bool val) = 0;
+
+  // Configure from options - for attribute compression mode
+  virtual Status ConfigureFromOptions(const std::map<std::string, std::string> &options) {
+    (void)options;
+    return SUCCESS;
+  }
  protected:
   ModelSaveHelper(const ModelSaveHelper &) = default;
   ModelSaveHelper &operator=(const ModelSaveHelper &) & = default;
