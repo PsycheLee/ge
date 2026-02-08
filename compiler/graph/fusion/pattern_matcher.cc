@@ -102,18 +102,21 @@ struct MatchCoordinate {
   bool IsValid() const {
     return node->GetOwnerComputeGraph() != nullptr;
   }
+  MatchCoordinate(const NodePtr &target_node, size_t pattern_output_index)
+      : node(target_node), pattern_output_idx(pattern_output_index) {}
   NodePtr node;
   size_t pattern_output_idx; // 对应在pattern中的第几个输出
 };
+using MatchCoordinatePtr = std::shared_ptr<MatchCoordinate>;
 
 struct MatchCoordinateSeq {
  public:
   explicit MatchCoordinateSeq() : coordinates_sets_(), coordinates_(), sliding_cursor_(0U) {}
 
-  explicit MatchCoordinateSeq(const std::vector<MatchCoordinate> &coordinates)
+  explicit MatchCoordinateSeq(const std::vector<MatchCoordinatePtr> &coordinates)
       : coordinates_(coordinates), sliding_cursor_(0U) {
     for (const auto &cor : coordinates) {
-      coordinates_sets_.emplace(cor.node);
+      coordinates_sets_.emplace(cor->node);
     }
   }
   bool HasNext() const {
@@ -132,23 +135,23 @@ struct MatchCoordinateSeq {
     sliding_cursor_ = 0U;
   }
 
-  MatchCoordinate CurrentMatchCoordinate() const {
-    return coordinates_[sliding_cursor_];
+  MatchCoordinatePtr CurrentMatchCoordinate() const {
+    return sliding_cursor_ < coordinates_.size() ? coordinates_[sliding_cursor_] : nullptr;
   }
   // should check whether has_next outside
-  MatchCoordinate NextMatchCoordinate() {
-    return coordinates_[++sliding_cursor_];
+  MatchCoordinatePtr NextMatchCoordinate() {
+    return HasNext() ? coordinates_[++sliding_cursor_] : nullptr;
   }
 
-  void AppendCoordinate(MatchCoordinate &cor) {
-    if (coordinates_sets_.emplace(cor.node).second) {
+  void AppendCoordinate(const MatchCoordinatePtr &cor) {
+    if (coordinates_sets_.emplace(cor->node).second) {
       coordinates_.emplace_back(cor);
     }
   }
 
  private:
   std::unordered_set<NodePtr> coordinates_sets_;
-  std::vector<MatchCoordinate> coordinates_;
+  std::vector<MatchCoordinatePtr> coordinates_;
   size_t sliding_cursor_;
 };
 
@@ -266,9 +269,12 @@ class PatternMatcherImpl {
 
     std::stack<MatchCoordinate> candidates;
     const auto &cur_main_coordinate = main_coordinate_seq.CurrentMatchCoordinate();
+    if (cur_main_coordinate == nullptr) {
+      return nullptr;
+    }
     candidates.emplace(cur_main_coordinate);
-    GELOGD("[MATCH]Start match main coordinate [%s][%s]", cur_main_coordinate.node->GetNamePtr(),
-           cur_main_coordinate.node->GetTypePtr());
+    GELOGD("[MATCH]Start match main coordinate [%s][%s]", cur_main_coordinate->node->GetNamePtr(),
+           cur_main_coordinate->node->GetTypePtr());
     while (!candidates.empty()) {
       const auto &match_coordinate = candidates.top();
       const auto curr_out_idx = match_coordinate.pattern_output_idx;  // 当前pattern图的图输出id
@@ -277,11 +283,12 @@ class PatternMatcherImpl {
         if (static_cast<size_t>(curr_out_idx + 1) < p_output_count) {
           // has next output anchor
           const size_t next_out_idx = curr_out_idx + 1;
-          if (!idx_2_coordinate_seqs_[next_out_idx].OutOfEnd()) {
-              candidates.emplace(idx_2_coordinate_seqs_[next_out_idx].CurrentMatchCoordinate());
-          } else {
-              candidates.pop();  // 当前图输出的coordinate出栈，下一个coordinate候选者入栈
+          const auto next_out_coordinate = idx_2_coordinate_seqs_[next_out_idx].CurrentMatchCoordinate();
+          if (next_out_coordinate == nullptr) {
+            candidates.pop();  // 当前图输出的coordinate出栈，下一个coordinate候选者入栈
+            continue;
           }
+          candidates.emplace(next_out_coordinate);
         } else {
           // found match， 非main_coordinate_seq的cursor置0，准备进入下一个图实例匹配
           // 校验stack里node个数符合pattern中输出个数
@@ -298,9 +305,10 @@ class PatternMatcherImpl {
         }
       } else {
         candidates.pop();  // 当前图输出的coordinate出栈，下一个coordinate候选者入栈
-        if (idx_2_coordinate_seqs_[curr_out_idx].HasNext()) {
+        auto next_coordinate = idx_2_coordinate_seqs_[curr_out_idx].NextMatchCoordinate();
+        if (next_coordinate != nullptr) {
           // 若当前match idx没匹配上，需要继续向下匹配
-          candidates.emplace(idx_2_coordinate_seqs_[curr_out_idx].NextMatchCoordinate());
+          candidates.emplace(next_coordinate);
         } else {
           // todo 当前的branch实例，所有候选者都匹配不到，此时要结束匹配吗？剪枝
           // clear all
@@ -374,9 +382,9 @@ Status PatternMatcherImpl::GetMatchCoordinatesByIdx(const ge::ComputeGraphPtr &t
   //std::vector<MatchCoordinate> match_coordinates;
   for (const auto &node : iter->second) {
     if (IsNodeMatchWith(p_output_node, node->shared_from_this())) {
-      MatchCoordinate coordinate = {node->shared_from_this(), p_output_idx};
+      MatchCoordinatePtr coordinate = std::make_shared<MatchCoordinate>(node->shared_from_this(), p_output_idx);
+      GE_ASSERT_NOTNULL(coordinate);
       cor_seq.AppendCoordinate(coordinate);
-      //match_coordinates.emplace_back(coordinate);
       GELOGD("Got coordinate [%zu][%s][%s]", p_output_idx, node->GetTypePtr(), node->GetNamePtr());
     }
   }
