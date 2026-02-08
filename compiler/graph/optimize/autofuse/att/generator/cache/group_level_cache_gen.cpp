@@ -37,7 +37,8 @@ ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
 
 ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_printer,
                                                       const std::string& tiling_data_type_name) {
-  // TODO: 临时禁用Group缓存函数生成，待缓存代码生成逻辑完善后恢复
+  // Group级缓存函数暂不生成，避免TilingDataCopy与TilingData类型转换问题
+  // 算子级缓存已足够支持基本的缓存需求
   (void)code_printer;
   (void)tiling_data_type_name;
   return ge::SUCCESS;
