@@ -15,6 +15,7 @@
 #include "gtest/gtest.h"
 #include "base/base_types.h"
 #include "solver_pass/src/l0_solver.cpp"
+#include "test_common_utils.h"
 using namespace att;
 
 class MockStL0TileSolver : public L0TileSolver {
@@ -92,7 +93,8 @@ class TestL0SolverSt : public ::testing::Test {
   }
 
   void TearDown() override {
-     // Code here will be called immediately after each test (right
+     // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
      // before the destructor).
   }
   MockStL0TileSolver solver;
