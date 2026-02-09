@@ -17,6 +17,7 @@
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
+#include "common/test_common_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
