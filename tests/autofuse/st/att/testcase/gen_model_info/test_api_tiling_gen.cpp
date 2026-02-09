@@ -22,7 +22,7 @@
 #include "ascendc_ir_dump_utils.h"
 #include "common_utils.h"
 #include "graph_construct_utils.h"
-#include "common/test_common_utils.h"
+#include "test_common_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -48,7 +48,7 @@ class TestApiTilingGen : public ::testing::Test {
 
   void TearDown() override {
     // 清理测试生成的临时文件
-    att::test_common::CleanupTestArtifacts();
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");
   }
