@@ -44,8 +44,6 @@ set(GRAPHENGINE_PROTO_LIST
     "${METADEF_PROTO_DIR}/tensorflow/types.proto"
     "${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto"
     "${METADEF_PROTO_DIR}/var_manager.proto"
-    "${AIR_CODE_DIR}/dflow/proto/dflow.proto"
-    "${METADEF_PROTO_DIR}/flow_model.proto"
     "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
     "${METADEF_PROTO_DIR}/task_mobile.proto"
 )
