@@ -237,7 +237,7 @@ Status ModelHelper::SaveSizeToModelDef(const GeModelPtr &ge_model, const size_t 
 }
 
 Status ModelHelper::ConfigureFromOptions(const std::map<std::string, std::string> &options) {
-  const auto it = options.find("ge.attr_compression_mode");
+  const auto it = options.find("ge.enableAttrCompression");
   if (it != options.end()) {
     // Validate that the value is either "true" or "false"
     if (it->second != "true" && it->second != "false") {

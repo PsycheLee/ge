@@ -139,7 +139,7 @@ void SetOptionNameMap(std::map<std::string, std::string> &options) {
   option_name_map.emplace(ge::COMPRESSION_OPTIMIZE_CONF, "--compression_optimize_conf");
   option_name_map.emplace(ge::OP_DEBUG_CONFIG, "--op_debug_config");
   option_name_map.emplace(ge::ENABLE_COMPRESS_WEIGHT, "--enable_compress_weight");
-  option_name_map.emplace(ge::ATTR_COMPRESSION_MODE, "--attr_compression_mode");
+  option_name_map.emplace(ge::ENABLE_ATTR_COMPRESSION, "--enable_attr_compression");
   option_name_map.emplace(ge::ENABLE_SINGLE_STREAM, "--enable_single_stream");
   option_name_map.emplace(ge::AC_PARALLEL_ENABLE, "--ac_parallel_enable");
   option_name_map.emplace(ge::TILING_SCHEDULE_OPTIMIZE, "--tiling_schedule_optimize");
@@ -291,7 +291,7 @@ DEFINE_string(enable_small_channel, "0", "Optional; If set to 1, small channel i
 DEFINE_string(enable_compress_weight, "false",
 "Optional; enable compress weight. true: enable; false(default): disable");
 
-DEFINE_string(attr_compression_mode, "true",
+DEFINE_string(enable_attr_compression, "true",
            "Optional; Enable or disable attribute compression in model saving. "
            "Values: true (default, enabled) or false (disabled).");
 
@@ -839,7 +839,7 @@ class GFlagUtils {
 
     GE_ASSERT_SUCCESS(CheckAllowHF32ParamValid(FLAGS_allow_hf32), "[Check][AllowHF32]failed!");
     GE_ASSERT_SUCCESS(CheckQuantDumpableParamValid(FLAGS_quant_dumpable), "[Check][QuantDumpable] failed!");
-    GE_CHK_BOOL_EXEC(CheckAttrCompressionParamValid(FLAGS_attr_compression_mode) == SUCCESS,
+    GE_CHK_BOOL_EXEC(CheckAttrCompressionParamValid(FLAGS_enable_attr_compression) == SUCCESS,
                      return FAILED, "[Check][AttrCompression]failed!");
     return SUCCESS;
   }
@@ -1712,8 +1712,8 @@ Status GenerateOmModel() {
 
   options.insert(std::pair<std::string, std::string>(std::string(QUANT_DUMPABLE), FLAGS_quant_dumpable));
 
-  options.insert(std::pair<std::string, std::string>(std::string(ATTR_COMPRESSION_MODE),
-                                                     FLAGS_attr_compression_mode));
+  options.insert(std::pair<std::string, std::string>(std::string(ENABLE_ATTR_COMPRESSION),
+                                                     FLAGS_enable_attr_compression));
 
   options.insert(std::pair<std::string, std::string>(std::string(DEBUG_DIR), FLAGS_debug_dir));
 
