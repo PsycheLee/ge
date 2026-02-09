@@ -18,6 +18,7 @@
 #include "gen_tiling_impl.h"
 #include "graph_construct_utils.h"
 #include "result_checker_utils.h"
+#include "common/test_common_utils.h"
 #include "test_common_utils.h"
 
 using namespace ge::ascir_op;

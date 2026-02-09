@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include "base/base_types.h"
+#include "base/att_const_values.h"
 #include "gen_model_info.h"
 #include "gen_tiling_impl.h"
 #include "autofuse_config/auto_fuse_config.h"
