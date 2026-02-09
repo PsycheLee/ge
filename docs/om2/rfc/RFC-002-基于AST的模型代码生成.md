@@ -194,7 +194,7 @@ class Om2Model {
 };
 ```
 
-| 接口名 | 阶段 | 接口具体做的事情 |
+| 接口名 | 阶段 | 接口详情 |
 |--------|------|-----------------|
 | **InitResources** | 资源初始化 | • 申请Device内存（Feature Map、权重内存）<br>• 创建模型流、Label、Event等执行时资源<br>• 模型初始化及模型流绑定 |
 | **RegisterKernels** | 资源初始化 | • 加载算子二进制文件<br>• 将算子kernel注册到Runtime<br> |
