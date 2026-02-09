@@ -1535,6 +1535,12 @@ gert::KernelContextHolder BuildTilingContext(ContextComponent &context_com, gert
       reinterpret_cast<void *>(deterministic);
   int32_t deterministic_level = 0;
  	(void)ge::AttrUtils::GetInt(context_com.op_desc, "deterministic_level", deterministic_level);
+  if(deterministic_level < 0 || deterministic_level > 2) {
+    GELOGE(ge::FAILED, "Valid values for ge.deterministicLevel are {0,1,2}");
+    REPORT_INNER_ERR_MSG("E10001", "Valid values for ge.deterministicLevel are {0,1,2}, given value is %d",
+                         deterministic_level);
+    return gert::KernelContextHolder();
+  }
   GELOGI("Get deterministic level: %d from node: %s", deterministic_level, context_com.op_desc->GetName().c_str());
   tiling_context_inputs[context_com.storage_shapes.size() + kDeterministicLevelOffset] =
       reinterpret_cast<void *>(deterministic_level);
