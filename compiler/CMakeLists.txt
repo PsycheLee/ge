@@ -381,6 +381,7 @@ set(COMPILER_SRC_LIST
     "engines/custom_engine/custom_ops_kernel_info_store.cc"
     "engines/custom_engine/custom_ops_kernel_builder.cc"
     "graph/build/model_data_info.cc"
+        ../examples/custom_op/ascendc_add_custom/add_custom_kernel/add_kernel.cpp
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
