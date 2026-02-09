@@ -1491,7 +1491,7 @@ class GatherAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "GatherExtend";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"gather_reg_base.h"};
+     return {"gather_reg_base.h"};
   }
 };
 /*********************************************************************************/
