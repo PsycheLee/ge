@@ -131,7 +131,7 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
     if (x1_axis_size == 1) {
       ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
          << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf
-         << "_" << std::to_string(tmp_buf_id) << ");" << std::endl;
+         << "_" << std::to_string(tmp_buf_id) << ", " << (this->negative_index_support ? "true" : "false") << ");" << std::endl;
     } else {
       string first_merge_axis = "0";
       string block_inner_axis;
@@ -146,7 +146,8 @@ Status GatherRegApiCall::GenerateComputeTypeGather(const TPipe &tpipe, const std
       std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1_axis_size - 1], true);
       x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
-         << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << "_" << std::to_string(tmp_buf_id) << ");" << std::endl;
+         << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << "_" << std::to_string(tmp_buf_id)
+         << ", " << (this->negative_index_support ? "true" : "false") << ");" << std::endl;
     }
   }
   result = ss.str();
@@ -237,7 +238,9 @@ Status GatherRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
 Status GatherRegApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
                           "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
-  GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
+  GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("negative_index_support", this->negative_index_support),
+                          "Failed to get Gather negative_index_support attr, node = %s", node->GetNamePtr());
+  GELOGI("name:%s, axis:%lld, negative_index_support:%d", node->GetNamePtr(), this->axis, this->negative_index_support);
   this->compute_type = node->attr.api.compute_type;
   return ge::SUCCESS;
 }

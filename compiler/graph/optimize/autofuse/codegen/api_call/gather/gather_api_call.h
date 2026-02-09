@@ -24,6 +24,7 @@ public:
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
  private:
   int64_t axis = 0;
+  bool negative_index_support = false;
 };
 }
 #endif // __AUTOFUSE_GATHER_API_CALL_H__
