@@ -28,7 +28,6 @@ set(METADEF_PROTO_LIST
         "${METADEF_PROTO_DIR}/tensorflow/types.proto"
         "${METADEF_PROTO_DIR}/tensorflow/versions.proto"
         "${METADEF_PROTO_DIR}/var_manager.proto"
-        "${METADEF_PROTO_DIR}/flow_model.proto"
         "${METADEF_PROTO_DIR}/aicpu/cpu_attr.proto"
         "${METADEF_PROTO_DIR}/aicpu/cpu_node_def.proto"
         "${METADEF_PROTO_DIR}/aicpu/cpu_tensor_shape.proto"
@@ -53,7 +52,6 @@ set(METADEF_GRAPH_PROTO_SRCS
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/fwk_adapter.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/onnx/ge_onnx.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/var_manager.pb.cc"
-        "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/flow_model.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/ge_ir_mobile.pb.cc"
         "${CMAKE_BINARY_DIR}/proto/metadef_protos/proto/task_mobile.pb.cc"
         )
