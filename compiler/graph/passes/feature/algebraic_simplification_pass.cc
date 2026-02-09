@@ -22,6 +22,8 @@
 #include "node_utils.h"
 #include "op_desc_utils.h"
 #include "operator_factory.h"
+#include "graph/passes/base_pass.h"
+#include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
 #include "register/custom_pass_context_impl.h"
 #include "util/mem_utils.h"
 
@@ -277,16 +279,78 @@ NodePtr UselessBinaryOpRemovePass::GetTargetNode(const fusion::MatchResult &matc
   }
   return nullptr;
 }
+
+class ZerosLikeFoldingPass {
+ public:
+  static Status Run(const ComputeGraphPtr &graph) {
+    Status ret = NOT_CHANGED;
+    for (auto &node : graph->GetAllNodes()) {
+      if (node->GetType() != ZEROSLIKE) {
+        continue;
+      }
+
+      const auto owner_graph = node->GetOwnerComputeGraph();
+      const auto &output_desc = node->GetOpDesc()->GetOutputDesc(0);
+      const auto &output_shape = output_desc.GetShape();
+      const auto elt_num = output_shape.IsScalar() ? 1 : output_shape.GetShapeSize();
+      const auto dtype_size = GetSizeByDataType(output_desc.GetDataType());
+      if (dtype_size <= 0) {
+        GELOGI("data_type: %s is not supported", TypeUtils::DataTypeToSerialString(output_desc.GetDataType()).c_str());
+        continue;
+      }
+      std::vector<uint8_t> buffer(elt_num * dtype_size, 0);
+      const auto new_const_tensor = MakeShared<GeTensor>(output_desc);
+      GE_ASSERT_NOTNULL(new_const_tensor);
+      new_const_tensor->SetData(buffer);
+      const auto op_desc = OpDescUtils::CreateConstOpZeroCopy(new_const_tensor);
+      GE_ASSERT_NOTNULL(op_desc);
+      op_desc->SetName(node->GetName() + "_" + op_desc->GetName());
+      auto new_const_node = owner_graph->AddNode(op_desc);
+      const auto &in_data_nodes = node->GetInDataNodes();
+      GE_ASSERT_TRUE(!in_data_nodes.empty());
+      const auto &src_node = in_data_nodes.at(0);
+      GE_CHK_GRAPH_STATUS_RET(GraphUtils::MoveInCtrlEdges(node, new_const_node));
+      GE_CHK_GRAPH_STATUS_RET(GraphUtils::MoveOutCtrlEdges(node, new_const_node));
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeAnchors(node, node, {}, {0}));
+      if (!src_node->GetOutControlAnchor()->IsLinkedWith(new_const_node->GetInControlAnchor())) {
+        GE_ASSERT_GRAPH_SUCCESS(
+            GraphUtils::AddEdge(src_node->GetOutControlAnchor(), new_const_node->GetInControlAnchor()));
+      }
+      GELOGI("replace %s by %s", node->GetNamePtr(), new_const_node->GetNamePtr());
+      GE_ASSERT_GRAPH_SUCCESS(owner_graph->RemoveNode(node));
+      ret = SUCCESS;
+    }
+    if (ret == SUCCESS) {
+      GE_ASSERT_SUCCESS(GraphConstFolding(graph), "constant folding failed");
+    }
+    return ret;
+  }
+
+ private:
+  static Status GraphConstFolding(const ComputeGraphPtr &graph) {
+    NamesToPass names_to_passes;
+    ConstantFoldingPass constant_folding_pass;
+    names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
+    const auto ret = GEPass(graph).Run(names_to_passes);
+    return ret;
+  }
+};
+
 }  // namespace
+
 graphStatus AlgebraicSimplificationPass::Run(const ComputeGraphPtr &compute_graph) {
   GELOGD("Run UselessBinaryOpRemovePass start");
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto graph_ptr = std::shared_ptr<Graph>(&graph, [](Graph *) -> void {});
   UselessBinaryOpRemovePass used_binary_op_remove_pass;
   CustomPassContext context;
-  const auto ret = used_binary_op_remove_pass.Run(graph_ptr, context);
+  auto ret = used_binary_op_remove_pass.Run(graph_ptr, context);
   GE_WARN_ASSERT(ret == SUCCESS || ret == NOT_CHANGED, "Failed to run UselessBinaryOpRemovePass");
-  if (ret == SUCCESS) {
+  bool changed = (ret == SUCCESS);
+  ret = ZerosLikeFoldingPass::Run(compute_graph);
+  GE_WARN_ASSERT(ret == SUCCESS || ret == NOT_CHANGED, "Failed to run ZerosLikeFoldingPass");
+  changed = (changed || (ret == SUCCESS));
+  if (changed) {
     (void) PrunePass().Run(compute_graph);
   }
   GELOGD("Run UselessBinaryOpRemovePass end");
