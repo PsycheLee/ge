@@ -604,3 +604,6 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
         include(cmake/package.cmake)
     endif()
 endif()
+
+include(version.cmake)
+add_version_info_targets()
