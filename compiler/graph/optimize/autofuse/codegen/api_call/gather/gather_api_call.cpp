@@ -134,7 +134,9 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
 Status GatherApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
                           "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
-  GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
+  GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("negative_index_support", this->negative_index_support),
+                          "Failed to get Gather negative_index_support attr, node = %s", node->GetNamePtr());
+  GELOGI("name:%s, axis:%lld, negative_index_support:%d", node->GetNamePtr(), this->axis, this->negative_index_support);
   return ge::SUCCESS;
 }
 
