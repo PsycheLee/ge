@@ -1028,6 +1028,8 @@ TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
 
 TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
 {
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_profiling=true", 1);
+  setenv("ASCEND_GLOBAL_EVENT_ENABLE", "1", 1);
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1054,8 +1056,11 @@ TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
   std::map<std::string, std::string> tiling_funcs;
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   CombineTilings(tiling_funcs, tiling_func);
+  std::cout<<tiling_func<<std::endl;
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
   EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  unsetenv("ASCEND_GLOBAL_EVENT_ENABLE");
 }
 
 TEST_F(TestGenModelInfo, gen_workspace_with_tensor_id) {

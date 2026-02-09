@@ -97,11 +97,12 @@ namespace att {
  void GenLogDefine(ge::CodePrinter &print) {
    const auto &slog_extend = AddSlogExtend();
    const auto &extend_define = slog_extend.empty() ? "\n" : slog_extend + "\n";
-   std::string debug_log_define = std::string("#define OP_LOGD(name, fmt, ...)").append(GetGeLogDefine(DLOG_DEBUG));
-   std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(GetGeLogDefine(DLOG_INFO));
+   const bool event_enabled = IsEventEnable();
+   std::string debug_log_define = std::string("#define OP_LOGD(name, fmt, ...)").append(event_enabled ? "" : GetGeLogDefine(DLOG_DEBUG));
+   std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(event_enabled ? "" : GetGeLogDefine(DLOG_INFO));
    std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(GetGeLogDefine(DLOG_WARN));
    std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(GetGeLogDefine(DLOG_ERROR));
-   std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(GetGeLogDefine(DLOG_INFO));
+   std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(event_enabled ? GetGeLogDefine(DLOG_INFO) : "");
    print.AddLine(extend_define);
    print.AddLine(debug_log_define);
    print.AddLine(info_log_define);
