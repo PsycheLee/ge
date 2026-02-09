@@ -9,8 +9,8 @@
  */
 
 #include <gtest/gtest.h>
-#include "graph/load/model_manager/kernel/model_kernel_handles_manager.h"
-#include "common/kernel_handles_manager/kernel_handle_utils.h"
+#include "graph/load/model_manager/model_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/kernel_handle_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/op_kernel_bin.h"
 #include "framework/common/types.h"
@@ -18,9 +18,9 @@
 #include "graph/load/model_manager/model_manager.h"
 
 #define private public
-#include "common/kernel_handles_manager/aicore_kernel_handles_manager.h"
-#include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
-#include "common/kernel_handles_manager/cust_aicpu_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/aicore_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/aicpu_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/cust_aicpu_kernel_handles_manager.h"
 #undef private
 
 namespace ge {

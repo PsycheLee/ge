@@ -8,14 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MODEL_KERBEL_HANDLES_MANAGER_H
-#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MODEL_KERBEL_HANDLES_MANAGER_H
+#ifndef EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_MODEL_KERBEL_HANDLES_MANAGER_H
+#define EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_MODEL_KERBEL_HANDLES_MANAGER_H
 
 #include <memory>
 #include <unordered_map>
-#include "common/kernel_handles_manager/aicpu_kernel_handles_manager.h"
-#include "common/kernel_handles_manager/aicore_kernel_handles_manager.h"
-#include "common/kernel_handles_manager/cust_aicpu_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/aicpu_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/aicore_kernel_handles_manager.h"
+#include "graph/load/model_manager/kernel_handles_manager/cust_aicpu_kernel_handles_manager.h"
 #include "common/util/mem_utils.h"
 
 namespace ge {
@@ -30,7 +30,7 @@ class ModelKernelHandlesManager {
  public:
  ModelKernelHandlesManager() = default;
   ~ModelKernelHandlesManager() = default;
-  KernelHandlesManagerPtr GetKernelHandle(KernelHandleType kernel_type) const;
+  KernelHandlesManagerPtr GetKernelHandle(KernelHandleType kernel_type);
   graphStatus ClearAllHandle();
  private:
   std::unordered_map<KernelHandleType, KernelHandlesManagerPtr> kernel_handles_{
@@ -40,4 +40,4 @@ class ModelKernelHandlesManager {
 };
 }
 
-#endif // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_KERNEL_MODEL_KERBEL_HANDLES_MANAGER_H
+#endif // EXECUTOR_GRAPH_LOAD_MODEL_MANAGER_MODEL_KERBEL_HANDLES_MANAGER_H

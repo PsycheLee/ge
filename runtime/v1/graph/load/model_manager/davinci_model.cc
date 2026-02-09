@@ -830,8 +830,10 @@ Status DavinciModel::DoTaskSink() {
 
   GE_CHK_STATUS_RET(LoadWithQueue(), "[Init][LoadWithQueue] failed, model_id: %u.", model_id_);
 
-  GE_CHK_STATUS_RET(LaunchCustPlatformInfos(), "[Launch][CustPlatform] failed, model_id: %u.", model_id_);
   auto &model_mgr = ModelManager::GetInstance();
+  GE_CHK_STATUS_RET(model_mgr.LaunchCustAicpuSo(), "[Launch][CustAicpuSo] failed, model_id: %u.", model_id_);
+
+  GE_CHK_STATUS_RET(LaunchCustPlatformInfos(), "[Launch][CustPlatform] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(model_mgr.LaunchBuiltinAicpuSo(device_id_),
                     "[Launch][BuiltinAicpuSo] failed, model_id: %u.", model_id_);
   GE_CHK_STATUS_RET(model_mgr.CheckAicpuOpList(ge_model_), "[Check][AicpuOpList] failed, model_id: %u.", model_id_);
@@ -1109,6 +1111,7 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   const ComputeGraphPtr compute_graph = ge_model_->GetGraph();
   GE_CHK_BOOL_RET_STATUS(compute_graph != nullptr, INTERNAL_ERROR, "[Get][ComputeGraph] failed, ret is nullptr.");
   isGraphLevelSat_ = GetContext().IsGraphLevelSat();
+
   // Initializing runtime_param_
   runtime_param_.fixed_mem_base = param.fixed_mem_base; // memory type hbm
   runtime_param_.fixed_mem_size = param.fixed_mem_size; // memory type hbm
@@ -1958,8 +1961,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
-    ge_model_->GetCustAICPUKernelStore().LoadCustAICPUKernelBinToOpDesc(op_desc);
-    ge_model_->GetTBEKernelStore().LoadTBEKernelBinToOpDesc(op_desc);
+
     if (op_desc->GetOpKernelLibName() == ge::kEngineNameHccl) {
       has_hccl_task_ = true;
       hccl_ops.emplace_back(std::make_pair(op_desc->GetName(), op_desc->GetType()));
@@ -2033,27 +2035,8 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     GE_CHK_STATUS_RET(InitNoTaskAndDumpNeededNode(op_desc), "Init no task and dump needed node: %s failed.",
                       op_desc->GetName().c_str());
     GE_TIMESTAMP_RESTART(InitTbeHandle);
-    // 临时修改 ffts+ 是日落特性，走老的注册流程，特性下线后删除
-    bool is_ffts = false;
-    (void)AttrUtils::GetBool(op_desc, "_mix_with_enhanced_kernel", is_ffts);
-    if (is_ffts) {
-      GE_CHK_STATUS_RET(InitTbeHandle(op_desc), "[Init][TbeHandle] failed. op: %s", op_desc->GetName().c_str());
-    }
+    GE_CHK_STATUS_RET(InitTbeHandle(op_desc), "[Init][TbeHandle] failed. op: %s", op_desc->GetName().c_str());
     GE_TIMESTAMP_ADD(InitTbeHandle);
-  }
-
-  // 临时修改 由于fusionTask暂时不支持aclrtlaunch接口需要使用InitTbeHandle做初始化，aclrtlaunch接口支持后删除
-  const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
-  if (model_task_def != nullptr) {
-    for (int32_t task_index = 0; task_index < model_task_def->task_size(); ++task_index) {
-      const auto &task_def = model_task_def->task(task_index);
-      if (task_def.type() == static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_KERNEL)) {
-        auto op_desc = GetOpByIndex(task_def.fusion_task().op_index());
-        GE_CHECK_NOTNULL(op_desc);
-        GE_CHK_STATUS_RET(InitTbeHandle(op_desc), "[Init][TbeFusionTaskHandle] failed. op: %s",
-                          op_desc->GetName().c_str());
-      }
-    }
   }
 
   if (!nodes_init_by_thread.empty()) {
@@ -8916,7 +8899,6 @@ Status DavinciModel::LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_
       return SUCCESS;
     }
   }
-
   const std::string serialized_str = platform_infos_to_load.SaveToBuffer();
   const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
   copy_size = sizeof(fe::PlatFormInfos) + serialized_size;
@@ -9013,11 +8995,10 @@ Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
 
 Status DavinciModel::LaunchFromOpMasterSo() {
   GELOGI("Launch cust platform infos from op master so.");
-  rtBinHandle platform_bin_handle = ModelManager::GetInstance().GetPlatformBinHandle();
-  GE_ASSERT_NOTNULL(platform_bin_handle, "Failed to get platform infos bin handle");
-  rtFuncHandle platform_func_handle = KernelHandleUtils::GetCustAicpuFuncHandle(platform_bin_handle,
-      "CustPlatformInfo", kAicpuCustLoadPlatformInfo);
-  GE_ASSERT_NOTNULL(platform_func_handle);
+  std::string so_name;
+  auto &model_mgr = ModelManager::GetInstance();
+  GE_CHK_STATUS_RET(model_mgr.GetPlatformInfosSoName(so_name), "Failed to get platform infos so");
+  GE_ASSERT_TRUE(!so_name.empty(), "do not find so for launching custom platform infos.");
   for (const auto &it : cust_platform_infos_addr_to_launch_) {
     const std::string &addr_key = it.first;
     auto cust_platform_infos_addr = it.second.first;
@@ -9034,16 +9015,16 @@ Status DavinciModel::LaunchFromOpMasterSo() {
     load_args.args = PtrToValue(cust_platform_infos_addr) + it.second.second;
     load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
     GELOGD("Load cust platform infos args is %lu, args size is %lu", load_args.args, load_args.args_size);
-    LaunchKernelParam launch_kernel_param;
-    launch_kernel_param.args = static_cast<void *>(&load_args);
-    launch_kernel_param.args_size = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
-    launch_kernel_param.block_dim = 1U;
-    launch_kernel_param.stream = stream;
-    launch_kernel_param.is_host_args = true;
-    GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(platform_func_handle, launch_kernel_param));
+
+    rtArgsEx_t args_info = {};
+    args_info.args = static_cast<void *>(&load_args);
+    args_info.argsSize = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
+    args_info.isNoNeedH2DCopy = 0U;
+    GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name.c_str(), kAicpuCustLoadPlatformInfo.c_str(), 1U, &args_info, nullptr,
+        stream, RT_KERNEL_CUSTOM_AICPU));
+    GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
+    kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
     cust_platform_infos_addr_[addr_key] = cust_platform_infos_addr;
-    GELOGI("Launch custom platform infos: kernel_name[%s], stream[%" PRIu64 "].",
-        kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
     GELOGI("Succeed to launch custom platform infos task.");
   }
