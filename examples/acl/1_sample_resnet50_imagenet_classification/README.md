@@ -102,7 +102,11 @@
     -   配置示例如下所示：
 
         ```
-        export DDK_PATH=$HOME/Ascend/cann
+        # toolkit默认路径安装，以root用户为例（非root用户，将/usr/local替换为${HOME}）
+        export DDK_PATH=/usr/local/Ascend/cann
+        export NPU_HOST_LIB=$DDK_PATH/devlib
+        # toolkit指定路径安装，${install_path}为toolkit的安装目录。
+        export DDK_PATH=${install_path}/cann
         export NPU_HOST_LIB=$DDK_PATH/devlib
         ```
 
