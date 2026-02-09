@@ -182,6 +182,10 @@ set(INSTALL_CONFIG_DIR cmake)
 include(CMakePackageConfigHelpers)
 include(cmake/build_type.cmake)
 
+if (ENABLE_DFLOW_UT OR ENABLE_DFLOW_ST)
+    set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -DUDF_TEST)
+endif()
+
 set(AIR_CODE_DIR ${CMAKE_CURRENT_LIST_DIR})
 set(DFLOW_CODE_DIR ${CMAKE_CURRENT_LIST_DIR}/dflow)
 set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
@@ -272,6 +276,7 @@ if(DEFINED BUILD_COMPONENT)
 endif()
 
 if (GE_DT)
+    add_subdirectory(${GE_METADEF_DIR})
     add_subdirectory(tests)
 endif ()
 if (GE_C_DT)
@@ -371,8 +376,6 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                     ut_libge_multiparts_utest
                     ut_libge_symbol_infer_utest
                     ut_libge_others_utest
-                    ut_libge_distinct_load_utest
-                    ut_libge_kernel_utest
                     ut_libge_label_maker_utest
                     ut_libge_common_utest
                     ut_jit_execution
@@ -394,6 +397,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_PYTHON_UT)
             add_dependencies(select_targets ut_libgraph
+                    llm_engine
                     llm_wrapper
                     install_ge_py_for_tests)
         endif ()
@@ -404,8 +408,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_DFLOW_UT)
             add_dependencies(select_targets ut_libgraph
-            ge_single_op ge_davinci_model ge_build_common ge_prepare_common
-            ge_pass_common ge_ut_common ge_ut_common_format
+            ge_ut_common
             ut_built_in_flow_func ut_flow_func_executor
             ut_libge_helper_utest
             ut_flow_graph)

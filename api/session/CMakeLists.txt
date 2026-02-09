@@ -71,6 +71,7 @@ target_link_libraries(ge_runner_v2
         -Wl,--as-needed
         graph
         graph_base
+        metadef
         ge_common
         ge_common_base
         register
@@ -174,7 +175,7 @@ target_link_libraries(ge_runner
         ascend_protobuf
         json
         jit_exe
-	ge_runner_v2
+        ge_runner_v2
         -Wl,--no-as-needed
         -lrt
         -ldl

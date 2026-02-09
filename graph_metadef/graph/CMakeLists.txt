@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${GE_METADEF_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
 
 ######### for base #############
 set(GRAPH_BASE_SOURCE_LIST
@@ -175,7 +175,7 @@ target_link_libraries(graph_base
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         metadef
         -Wl,--as-needed
@@ -245,7 +245,7 @@ target_link_libraries(graph
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         platform
         metadef
@@ -303,7 +303,7 @@ else()
             static_mmpa
             -Wl,--no-as-needed
             c_sec
-            slog
+            unified_dlog
             json
             platform
             metadef
