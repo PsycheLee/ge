@@ -46,9 +46,12 @@ ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_prin
 }
 
 ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter& code_printer) {
-  // 使用公共的缓存工具函数，不生成重复的IsCacheEnabled函数
-  // code_printer.AddLine("using att::cache::IsCacheEnabled;");
-  (void)code_printer;
+  // 缓存仅在编译时控制，运行时始终启用（如果生成了缓存代码）
+  code_printer.AddLine(R"(
+bool IsCacheEnabled() {
+  return true;  // 缓存开关在编译时确定，运行时始终启用
+}
+)");
   return ge::SUCCESS;
 }
 
