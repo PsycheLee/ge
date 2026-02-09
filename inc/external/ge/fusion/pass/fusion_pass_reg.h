@@ -74,6 +74,7 @@ class PassRegistrar {
    * @param fusion_pass_reg_data
    */
   PassRegistrar(FusionPassRegistrationData &fusion_pass_reg_data);
+  static std::map<std::string,CreateFusionPassFn> GetPassFnOfCompatibleInheritedStage();
   ~PassRegistrar() = default;
 };
 }  // namespace fusion
