@@ -22,7 +22,7 @@
 
 using namespace ge;
 using namespace ge::es;
-
+   
 namespace {
 // Core graph building function
 std::vector<es::EsTensorHolder> MakePfaHcomGraph(
