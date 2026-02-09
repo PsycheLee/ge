@@ -16,6 +16,7 @@
 #include <symengine/simplify.h>
 #include <symengine/integer.h>
 #include <symengine/real_double.h>
+#include "test_common_utils.h"
 using namespace att;
 
 class TestL2SolverGen : public ::testing::Test {
@@ -34,7 +35,8 @@ class TestL2SolverGen : public ::testing::Test {
   }
 
   void TearDown() override {
-     // Code here will be called immediately after each test (right
+     // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
      // before the destructor).
   }
 };

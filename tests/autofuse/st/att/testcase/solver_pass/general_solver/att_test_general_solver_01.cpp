@@ -10,6 +10,7 @@
 
 #include <iostream>
 #include "solver.h"
+#include "test_common_utils.h"
 
 const int32_t all = -1;
 const int32_t x = 0;
@@ -152,10 +153,9 @@ public:
         // before each test).
     }
 
-    void TearDown() override
-    {
-        // Code here will be called immediately after each test (right
-        // before the destructor).
+    void TearDown() override {
+        // 清理测试生成的临时文件
+        autofuse::test::CleanupTestArtifacts();
     }
 };
 
