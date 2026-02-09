@@ -220,6 +220,7 @@ const char_t *const BUFFER_OPTIMIZE = "ge.bufferOptimize";
 const char_t *const ENABLE_SMALL_CHANNEL = "ge.enableSmallChannel";
 const char_t *const ENABLE_COMPRESS_WEIGHT = "ge.enableCompressWeight";
 const char_t *const ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
+const char_t *const ATTR_COMPRESSION_MODE = "ge.attrCompressionMode";
 const char_t *const FUSION_SWITCH_FILE = "ge.fusionSwitchFile";
 const char_t *const SAVE_ORIGINAL_MODEL = "ge.saveOriginalModel";
 const char_t *const ORIGINAL_MODEL_FILE = "ge.originalModelFile";
