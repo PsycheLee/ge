@@ -105,5 +105,17 @@ AscendString FusionPassRegistrationData::ToString() const {
 PassRegistrar::PassRegistrar(FusionPassRegistrationData &fusion_pass_reg_data) {
   PassRegistry::GetInstance().RegisterFusionPass(fusion_pass_reg_data);
 }
+
+std::map<std::string,CreateFusionPassFn> PassRegistrar::GetPassFnOfCompatibleInheritedStage() {
+  std::map<std::string,CreateFusionPassFn> pass_name2fn;
+  auto pass_reg_list = PassRegistry::GetInstance().GetFusionPassRegDataByStage(CustomPassStage::kCompatibleInheritedStage);
+  for (const auto &pass_reg : pass_reg_list) {
+    auto pass_creator = pass_reg.GetCreatePassFn();
+    GE_ASSERT_NOTNULL(pass_creator);
+    const std::string pass_name = pass_reg.GetPassName().GetString();
+    pass_name2fn.emplace(pass_name,pass_creator);
+  }
+  return pass_name2fn;
+}
 } // namespace fusion
 }  // namespace ge

@@ -28,6 +28,7 @@ const std::map<CustomPassStage, std::string> kCustomPassStageToStringMap = {
     {CustomPassStage::kAfterAssignLogicStream, "AfterAssignLogicStream"},
     {CustomPassStage::kAfterBuiltinFusionPass, "AfterBuiltinFusionPass"},
     {CustomPassStage::kAfterOriginGraphOptimize, "AfterOriginGraphOptimize"},
+    {CustomPassStage::kCompatibleInheritedStage, "CompatibleInheritedStage"},
     {CustomPassStage::kInvalid, "InvalidStage"}
 };
 
