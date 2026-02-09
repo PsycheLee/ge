@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -15,6 +15,48 @@
 #include "common/preload/task_info/pre_generate_task_registry.h"
 
 namespace ge {
+namespace {
+int64_t GetOpIndexKernel(const domi::TaskDef &task_def) {
+  return task_def.kernel().context().op_index();
+}
+
+int64_t GetOpIndexDefault(const domi::TaskDef &task_def) {
+  (void)task_def;
+  return -1;
+}
+
+uint32_t GetOpIndexSwitchByIndex(const domi::TaskDef &task_def) {
+  return task_def.label_switch_by_index().op_index();
+}
+
+uint32_t GetOpIndexLabelGoto(const domi::TaskDef &task_def) {
+  return task_def.label_goto_ex().op_index();
+}
+
+const TypeToEngineNameToGetOpIndexFunc kKernelTypeToEngineNameToGetOpIndexFunc = {
+    {static_cast<uint32_t>(ccKernelType::TE), {kPreEngineAiCore, &GetOpIndexKernel}},
+    {static_cast<uint32_t>(ccKernelType::AI_CPU), {kPreEngineAiCpu, &GetOpIndexKernel}},
+    {static_cast<uint32_t>(ccKernelType::CUST_AI_CPU), {kPreEngineAiCpu, &GetOpIndexKernel}}};
+const TypeToEngineNameToGetOpIndexFunc kKernelTypeToNanoEngineNameToGetOpIndexFunc = {
+    {static_cast<uint32_t>(ccKernelType::TE), {kPreEngineNanoAiCore, &GetOpIndexKernel}},
+    {static_cast<uint32_t>(ccKernelType::AI_CPU), {kPreEngineNanoAiCpu, &GetOpIndexKernel}}};
+const TypeToEngineNameToGetOpIndexFunc kTaskTypeToEngineNameToGetOpIndexFunc = {
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_RECORD), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_WAIT), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_SWITCH), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX),
+     {kPreEngineNanoAiCore, &GetOpIndexSwitchByIndex}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO), {kPreEngineNanoAiCore, GetOpIndexLabelGoto}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SWITCH), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_GOTO), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_START), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_END), {kPreEngineDefault, &GetOpIndexDefault}},
+    {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH), {kPreEngineDefault, &GetOpIndexDefault}}};
+}  // namespace
 void PreDavinciModel::Assign(const GeModelPtr &ge_model) {
   ge_model_ = ge_model;
 }
@@ -43,6 +85,22 @@ Status PreDavinciModel::Init() {
   GELOGI("success init pre davinci model.");
   return SUCCESS;
 }
+
+std::string PreDavinciModel::PrintTaskDef(const domi::TaskDef &task_def) const {
+  std::string task_def_str = task_def.DebugString();
+  const size_t max_log_string_len = 800U;
+  std::stringstream ss;
+  size_t index = 0U;
+  while (index < task_def_str.length()) {
+    ss << task_def_str.substr(index, max_log_string_len);
+    index += max_log_string_len;
+    if (index < task_def_str.length()) {
+      ss << "\n";  // 添加换行符以便分割
+    }
+  }
+  return ss.str();
+}
+
 Status PreDavinciModel::DoTaskSink(const EngineType engine_type) {
   // task sink is supported as model_task_def is set
   const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
@@ -52,13 +110,13 @@ Status PreDavinciModel::DoTaskSink(const EngineType engine_type) {
   for (int32_t i = 0; i < static_cast<int32_t>(task_num_); ++i) {
     // dynamic shape will create task_list_ before
     const auto &task_def = model_task_def->task(i);
-    const domi::KernelDef &kernel_def = task_def.kernel();
-    const domi::KernelContext &context = kernel_def.context();
+    // const domi::KernelDef &kernel_def = task_def.kernel();
+    // const domi::KernelContext &context = kernel_def.context();
     string engine_name;
-    const auto op_desc = GetOpByIndex(context.op_index());
-    GE_ASSERT_NOTNULL(op_desc, "[Call][GetOpByIndex] get op fail, op index is %u", context.op_index());
-    GE_CHK_STATUS_RET(GetEngineName(engine_type, task_def.type(), context.kernel_type(), engine_name),
-                      "[Call][GetEngineName] op[%s] failed.", op_desc->GetName().c_str());
+    OpDescPtr op_desc = nullptr;
+    // GE_CHK_STATUS_RET(GetEngineNameAndOpDesc(engine_type, task_def, engine_name, op_desc),
+    //                   "[Call][GetEngineName] taskdef[%s] failed.", PrintTaskDef(task_def).c_str());
+
     PreTaskInput pre_task_input;
     pre_task_input.rts_param = runtime_param_;
     pre_task_input.names_to_bin_offset = names_to_bin_offset_;
@@ -111,10 +169,16 @@ OpDescPtr PreDavinciModel::GetOpByIndex(const uint32_t op_index) const {
   return it->second;
 }
 
-Status PreDavinciModel::GetEngineName(const EngineType engine_type, const uint32_t task_type,
-                                      const uint32_t kernel_type, std::string &engine_name) const {
-  GELOGD("GetEngineName engine_type:%u, task_type:%u, kernel_type:%u.", engine_type, task_type, kernel_type);
+Status PreDavinciModel::GetEngineNameAndOpDesc(const EngineType engine_type, const domi::TaskDef &task_def,
+                                               std::string &engine_name, [[maybe_unused]]OpDescPtr &op_desc) const {
+  const auto task_type = task_def.type();
+  uint32_t kernel_type = static_cast<uint32_t>(ccKernelType::INVALID);
+  // Status ret = FAILED;
   if (task_type == static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL)) {
+    const domi::KernelDef &kernel_def = task_def.kernel();
+    const domi::KernelContext &context = kernel_def.context();
+    kernel_type = context.kernel_type();
+    GELOGD("GetEngineName engine_type:%u, task_type:%u, kernel_type:%u.", engine_type, task_type, kernel_type);
     switch (engine_type) {
       case EngineType::kDefaultEngine:
         engine_name = GetEngineNameByType(kernel_type, kKernelTypeToEngineName);
@@ -123,19 +187,20 @@ Status PreDavinciModel::GetEngineName(const EngineType engine_type, const uint32
         engine_name = GetEngineNameByType(kernel_type, kKernelTypeToNanoEngineName);
         break;
       default:
-        engine_name = "";
+      engine_name = "";
         GELOGE(FAILED, "there are unsupported engine_type in the model, engine_type:%u, kernel_type:%u.", engine_type,
                kernel_type);
         break;
     }
   } else {
+    GELOGD("GetEngineName engine_type:%u, task_type:%u.", engine_type, task_type);
     switch (engine_type) {
       case EngineType::kDefaultEngine:
       case EngineType::kNanoEngine:
         engine_name = GetEngineNameByType(task_type, kTaskTypeToEngineName);
         break;
       default:
-        engine_name = "";
+      engine_name = "";
         GELOGE(FAILED, "there are unsupported engine_type in the model, engine_type:%u, task_type:%u.", engine_type,
                task_type);
         break;
