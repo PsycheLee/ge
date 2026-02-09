@@ -74,7 +74,7 @@ std::vector<ValueHolderPtr> CreateLaunchKernelCommonInputs(const vector<ValueHol
   return common_inputs;
 }
 
-std::vector<ValueHolderPtr> CreateLaunchKernelV2CommonInputs() {
+std::vector<ValueHolderPtr> CreateLaunchKernelV2CommonInputs_1() {
   auto tiling_out = CreateTiling();
   auto inputs = CreateLaunchKernelCommonInputs(tiling_out);
   inputs.emplace_back(ValueHolder::CreateSingleDataOutput("InnerData", {}));
@@ -197,7 +197,7 @@ ValueHolderPtr CreateCopyH2D() {
 
 TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_MakeSureTensorAtDevice) {
   auto make_sure_tensor_at_device = CreateMakeSureTensorAtDevice();
-  auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs();
+  auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs_1();
   launch_kernel_inputs.emplace_back(make_sure_tensor_at_device);
   launch_kernel_inputs.emplace_back(CreateAllocBatchHbm());
   auto launch_kernel = ValueHolder::CreateSingleDataOutput("LaunchKernelV2", launch_kernel_inputs);
@@ -280,7 +280,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_MakeSureTensorAtDevice) {
  *
  */
 TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D) {
-  auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs();
+  auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs_1();
   launch_kernel_inputs.emplace_back(CreateMakeSureTensorAtDevice());
   launch_kernel_inputs.emplace_back(CreateAllocBatchHbm());
   launch_kernel_inputs.emplace_back(CreateMakeSureTensorAtDevice());
@@ -448,7 +448,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D) {
  *
  *
  */
-TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D) {
+TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D_1) {
   auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs();
   launch_kernel_inputs.emplace_back(CreateMakeSureTensorAtDevice());
   launch_kernel_inputs.emplace_back(CreateMakeSureTensorAtDevice());
@@ -913,7 +913,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_2H1D_2) {
  */
 TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_H2D) {
   auto copy_h2d = CreateCopyH2D();
-  auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs();
+  auto launch_kernel_inputs = CreateLaunchKernelV2CommonInputs_1();
   launch_kernel_inputs.emplace_back(copy_h2d);
   launch_kernel_inputs.emplace_back(CreateAllocBatchHbm());
   auto launch_kernel = ValueHolder::CreateSingleDataOutput("LaunchKernelV2", launch_kernel_inputs);
