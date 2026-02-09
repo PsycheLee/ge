@@ -11,6 +11,7 @@
 #include <iostream>
 #include <chrono>
 #include "solver.h"
+#include "test_common_utils.h"
 
 const int32_t all = -1;
 const int32_t x = 0;
@@ -145,7 +146,8 @@ public:
 
     void TearDown() override
     {
-        // Code here will be called immediately after each test (right
+        // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
         // before the destructor).
     }
 };
