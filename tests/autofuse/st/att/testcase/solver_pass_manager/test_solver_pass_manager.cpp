@@ -16,6 +16,7 @@
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
+#include "test_common_utils.h"
 using namespace att;
 
 class TestSolverPassManager : public ::testing::Test {
@@ -34,7 +35,8 @@ class TestSolverPassManager : public ::testing::Test {
   }
 
   void TearDown() override {
-     // Code here will be called immediately after each test (right
+     // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
      // before the destructor).
   }
 };
