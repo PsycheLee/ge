@@ -179,9 +179,6 @@ size_t SessionUtils::NumSessions() {
 
 // Initialize GE, prepare for execution, call GELib::Initialize
 Status GEInitialize(const std::map<std::string, std::string> &options) {
-  if (IsGEInitialize()) {
-    return SUCCESS;
-  }
   std::map<AscendString, AscendString> str_options;
   for (const auto &option_item : options) {
     if (option_item.first.length() == 0) {
@@ -215,7 +212,9 @@ Status GEInitialize(const std::map<AscendString, AscendString> &options) {
   }
   GELOGI("sessionManager initial.");
   GE_TIMESTAMP_START(SessionManagerInitialize);
-  g_session_manager = MakeShared<ge::SessionManager>();
+  if (g_session_manager == nullptr) {
+    g_session_manager = MakeShared<ge::SessionManager>();
+  }
   if (g_session_manager == nullptr) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][Create]GeSessionManager failed");
     return FAILED;
