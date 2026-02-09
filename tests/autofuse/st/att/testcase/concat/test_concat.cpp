@@ -82,8 +82,8 @@ class STestGenConcat : public ::testing::Test {
   }
 
   void TearDown() override {
-    // Code here will be called immediately after each test (right
-    // before the destructor).
+    // 清理测试生成的临时文件
+    att::test_common::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");
   }

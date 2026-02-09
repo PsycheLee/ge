@@ -18,6 +18,7 @@
 #include "gen_tiling_impl.h"
 #include "graph_construct_utils.h"
 #include "result_checker_utils.h"
+#include "common/test_common_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -66,8 +67,9 @@ class TestGenAddLayerNormalModelInfo : public ::testing::Test {
   void TearDown() override {
     // Code here will be called immediately after each test (right
     // before the destructor).
+    // 清理测试生成的临时文件
+    att::test_common::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
-    (void)system("rm -rf ./info.log");
   }
 };
 
