@@ -108,7 +108,7 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     if (x1.axis_size.size() == 1) {
       ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
          << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf
-         << "_" << std::to_string(id) << ");" << std::endl;
+         << "_" << std::to_string(id) << ", " << (this->negative_index_support ? "true" : "false") << ");" << std::endl;
     } else {
       string first_merge_axis = "0";
       string block_inner_axis;
@@ -124,7 +124,7 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
          << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << "_" << std::to_string(id)
-         << ");" << std::endl;
+         << ", " << (this->negative_index_support ? "true" : "false") << ");" << std::endl;
     }
   }
   result = ss.str();
@@ -134,7 +134,9 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
 Status GatherApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
                           "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
-  GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
+  GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("negative_index_support", this->negative_index_support),
+                          "Failed to get Gather negative_index_support attr, node = %s", node->GetNamePtr());
+  GELOGI("name:%s, axis:%lld, negative_index_support:%d", node->GetNamePtr(), this->axis, this->negative_index_support);
   return ge::SUCCESS;
 }
 
