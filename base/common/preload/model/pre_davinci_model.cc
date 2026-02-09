@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -15,6 +15,47 @@
 #include "common/preload/task_info/pre_generate_task_registry.h"
 
 namespace ge {
+ namespace {
+ 	 int64_t GetOpIndexKernel(const domi::TaskDef &task_def) {
+ 	   return task_def.kernel().context().op_index();
+ 	 }
+
+ 	 int64_t GetOpIndexDefault(const domi::TaskDef &task_def) {
+ 	   (void) task_def;
+ 	   return -1;
+ 	 }
+
+ 	 uint32_t GetOpIndexSwitchByIndex(const domi::TaskDef &task_def) {
+ 	   return task_def.label_switch_by_index().op_index();
+ 	 }
+
+ 	 uint32_t GetOpIndexLabelGoto(const domi::TaskDef &task_def) {
+ 	   return task_def.label_goto_ex().op_index();
+ 	 }
+
+ 	 const TypeToEngineNameToGetOpIndexFunc kKernelTypeToEngineNameToGetOpIndexFunc = {
+ 	     {static_cast<uint32_t>(ccKernelType::TE), {kPreEngineAiCore, &GetOpIndexKernel}},
+ 	     {static_cast<uint32_t>(ccKernelType::AI_CPU), {kPreEngineAiCpu, &GetOpIndexKernel}},
+ 	     {static_cast<uint32_t>(ccKernelType::CUST_AI_CPU), {kPreEngineAiCpu, &GetOpIndexKernel}}};
+ 	 const TypeToEngineNameToGetOpIndexFunc kKernelTypeToNanoEngineNameToGetOpIndexFunc = {
+ 	     {static_cast<uint32_t>(ccKernelType::TE), {kPreEngineNanoAiCore, &GetOpIndexKernel}},
+ 	     {static_cast<uint32_t>(ccKernelType::AI_CPU), {kPreEngineNanoAiCpu, &GetOpIndexKernel}}};
+ 	 const TypeToEngineNameToGetOpIndexFunc kTaskTypeToEngineNameToGetOpIndexFunc = {
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_RECORD), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_EVENT_WAIT), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_SWITCH), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_ACTIVE), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_SWITCH_BY_INDEX), {kPreEngineNanoAiCore, &GetOpIndexSwitchByIndex}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_STREAM_LABEL_GOTO), {kPreEngineNanoAiCore, GetOpIndexLabelGoto}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SET), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_SWITCH), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_LABEL_GOTO), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ADDR_ASYNC), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_START), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_FUSION_END), {kPreEngineDefault, &GetOpIndexDefault}},
+ 	     {static_cast<uint32_t>(ModelTaskType::MODEL_TASK_END_GRAPH), {kPreEngineDefault, &GetOpIndexDefault}}};
+ 	 }
 void PreDavinciModel::Assign(const GeModelPtr &ge_model) {
   ge_model_ = ge_model;
 }
