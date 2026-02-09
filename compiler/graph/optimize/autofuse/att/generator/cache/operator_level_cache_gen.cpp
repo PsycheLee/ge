@@ -46,14 +46,10 @@ ge::Status OperatorLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_p
 }
 
 ge::Status OperatorLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter& code_printer) {
-  // 生成缓存开关检查代码
+  // 缓存仅在编译时控制，运行时始终启用（如果生成了缓存代码）
   code_printer.AddLine(R"(
 bool IsCacheEnabled() {
-  const char* disable_cache_str = std::getenv("AUTOFUSE_DFX_FLAGS");
-  if (disable_cache_str != nullptr && std::string(disable_cache_str).find("--disable_cache=true") != std::string::npos) {
-    return false;
-  }
-  return true;  // 默认开启缓存
+  return true;  // 缓存开关在编译时确定，运行时始终启用
 }
 )");
   return ge::SUCCESS;
