@@ -316,6 +316,9 @@ std::vector<ValueHolderPtr> InferUbGraphShape(const ge::ComputeGraphPtr &compute
       ret_val_nodes.emplace_back(node);
       continue;
     }
+    if (type == ge::NETOUTPUT) {
+      continue;
+    }
     // lowering normal node
     auto ret = LoweringNormalNode(node, node_2_shapes, global_data);
     if (ret != ge::SUCCESS) {
