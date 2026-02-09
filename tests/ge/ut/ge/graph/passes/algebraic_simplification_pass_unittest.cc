@@ -92,6 +92,25 @@ class AlgebraicSimplificationPassTest : public testing::Test {
     }
     return graph;
   }
+
+  static ComputeGraphPtr BuildZerosLikeGraph(const std::vector<int64_t> &shape = {8, 16}) {
+    ::es::Graph es_graph("graph");
+    {
+      auto data_0 = es_graph.CreateInput(0, "data_0", nullptr);
+      data_0.SetShape({shape});
+      auto zeros_like = es::ZerosLike(data_0);
+      es_graph.SetOutput(zeros_like, 0);
+    }
+    const auto test_graph = es_graph.Build();
+    const auto graph = GraphUtilsEx::GetComputeGraph(*test_graph);
+    for (const auto &node : graph->GetAllNodes()) {
+      if (node->GetType() == ZEROSLIKE) {
+        node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape(shape));
+        node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape(shape));
+      }
+    }
+    return graph;
+  }
 };
 
 namespace {
@@ -268,5 +287,17 @@ TEST_F(AlgebraicSimplificationPassTest, HandleAdd_ConstOutputMultiRef) {
   const auto graph = BuildGraph(ADD, DT_INT32, 0, true, true);
   EXPECT_EQ(AlgebraicSimplificationPass::Run(graph), SUCCESS);
   EXPECT_EQ(graph->GetAllNodesSize(), 4);
+}
+
+TEST_F(AlgebraicSimplificationPassTest, HandleZeroLike) {
+  auto graph = BuildZerosLikeGraph();
+  EXPECT_EQ(AlgebraicSimplificationPass::Run(graph), SUCCESS);
+  EXPECT_TRUE(graph->FindFirstNodeMatchType(ZEROSLIKE) == nullptr);
+}
+
+TEST_F(AlgebraicSimplificationPassTest, HandleZeroLike_Skip) {
+  auto graph = BuildZerosLikeGraph(std::vector<int64_t>{8192});
+  EXPECT_EQ(AlgebraicSimplificationPass::Run(graph), SUCCESS);
+  EXPECT_TRUE(graph->FindFirstNodeMatchType(ZEROSLIKE) != nullptr);
 }
 }  // namespace ge
