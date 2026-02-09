@@ -14,6 +14,7 @@
 #include "tiling_code_generator.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph_construct_utils.h"
+#include "common/test_common_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;

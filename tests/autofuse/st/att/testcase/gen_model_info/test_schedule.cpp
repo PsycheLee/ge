@@ -17,6 +17,7 @@
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
 #include "tests/autofuse/ut/att/utils/graph_construct_utils.h"
+#include "common/test_common_utils.h"
 #include "test_common_utils.h"
 
 using namespace att;
