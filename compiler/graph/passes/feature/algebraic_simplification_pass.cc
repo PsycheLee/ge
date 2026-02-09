@@ -22,6 +22,8 @@
 #include "node_utils.h"
 #include "op_desc_utils.h"
 #include "operator_factory.h"
+#include "graph/passes/base_pass.h"
+#include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
 #include "register/custom_pass_context_impl.h"
 #include "util/mem_utils.h"
 
@@ -277,16 +279,87 @@ NodePtr UselessBinaryOpRemovePass::GetTargetNode(const fusion::MatchResult &matc
   }
   return nullptr;
 }
+
+class ZerosLikeFoldingPass {
+ public:
+  static Status Run(const ComputeGraphPtr &graph) {
+    size_t count = 0;
+    for (auto &node : graph->GetAllNodes()) {
+      if (node->GetType() == ZEROSLIKE) {
+        GE_ASSERT_SUCCESS(ReplaceByConst(node, count));
+      }
+    }
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(count == 0, NOT_CHANGED, "not changed");
+    GE_ASSERT_GRAPH_SUCCESS(graph->TopologicalSorting());
+    GE_ASSERT_SUCCESS(GraphConstFolding(graph), "constant folding failed");
+    return SUCCESS;
+  }
+
+ private:
+  static Status GraphConstFolding(const ComputeGraphPtr &graph) {
+    NamesToPass names_to_passes;
+    ConstantFoldingPass constant_folding_pass;
+    names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
+    const auto ret = GEPass(graph).Run(names_to_passes);
+    return ret;
+  }
+
+  static Status ReplaceByConst(NodePtr &node, size_t &count) {
+    constexpr int64_t kSizeLimit = 8192;
+    const auto &output_desc = node->GetOpDesc()->GetOutputDesc(0);
+    const auto &output_shape = output_desc.GetShape();
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(output_shape.IsUnknownShape(), SUCCESS, "node: %s's shape is dynamic",
+                                   node->GetNamePtr());
+    const auto dtype_size = GetSizeByDataType(output_desc.GetDataType());
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(dtype_size <= 0, SUCCESS, "node: %s data_type: %s is not supported",
+                                   node->GetNamePtr(),
+                                   TypeUtils::DataTypeToSerialString(output_desc.GetDataType()).c_str());
+    const auto elt_num = output_shape.IsScalar() ? 1 : output_shape.GetShapeSize();
+    const auto buffer_size = elt_num * dtype_size;
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(buffer_size > kSizeLimit, SUCCESS,
+                                   "node: %s size over limit(8192 Byte), shape = %s, dtype = %s", node->GetNamePtr(),
+                                   output_shape.ToString().c_str(),
+                                   TypeUtils::DataTypeToSerialString(output_desc.GetDataType()).c_str());
+    const auto new_const_tensor = MakeShared<GeTensor>(output_desc);
+    GE_ASSERT_NOTNULL(new_const_tensor);
+    new_const_tensor->SetData(std::vector<uint8_t>(buffer_size, 0));
+    const auto op_desc = OpDescUtils::CreateConstOpZeroCopy(new_const_tensor);
+    GE_ASSERT_NOTNULL(op_desc);
+    op_desc->SetName(node->GetName() + "_" + op_desc->GetName());
+    const auto owner_graph = node->GetOwnerComputeGraph();
+    GE_ASSERT_NOTNULL(owner_graph);
+    auto new_const_node = owner_graph->AddNode(op_desc);
+    const auto &in_data_nodes = node->GetInDataNodes();
+    GE_ASSERT_TRUE(!in_data_nodes.empty());
+    const auto &src_node = in_data_nodes.at(0);
+    GE_CHK_GRAPH_STATUS_RET(GraphUtils::MoveInCtrlEdges(node, new_const_node));
+    GE_CHK_GRAPH_STATUS_RET(GraphUtils::MoveOutCtrlEdges(node, new_const_node));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeAnchors(new_const_node, node, {}, {0}));
+    if (!src_node->GetOutControlAnchor()->IsLinkedWith(new_const_node->GetInControlAnchor())) {
+      GE_ASSERT_GRAPH_SUCCESS(
+          GraphUtils::AddEdge(src_node->GetOutControlAnchor(), new_const_node->GetInControlAnchor()));
+    }
+    GELOGI("replace %s by %s", node->GetNamePtr(), new_const_node->GetNamePtr());
+    GE_ASSERT_GRAPH_SUCCESS(owner_graph->RemoveNode(node));
+    ++count;
+    return SUCCESS;
+  }
+};
 }  // namespace
+
 graphStatus AlgebraicSimplificationPass::Run(const ComputeGraphPtr &compute_graph) {
   GELOGD("Run UselessBinaryOpRemovePass start");
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto graph_ptr = std::shared_ptr<Graph>(&graph, [](Graph *) -> void {});
   UselessBinaryOpRemovePass used_binary_op_remove_pass;
   CustomPassContext context;
-  const auto ret = used_binary_op_remove_pass.Run(graph_ptr, context);
+  auto ret = used_binary_op_remove_pass.Run(graph_ptr, context);
   GE_WARN_ASSERT(ret == SUCCESS || ret == NOT_CHANGED, "Failed to run UselessBinaryOpRemovePass");
-  if (ret == SUCCESS) {
+  bool changed = (ret == SUCCESS);
+  ret = ZerosLikeFoldingPass::Run(compute_graph);
+  GE_WARN_ASSERT(ret == SUCCESS || ret == NOT_CHANGED, "Failed to run ZerosLikeFoldingPass");
+  changed = (changed || (ret == SUCCESS));
+  if (changed) {
     (void) PrunePass().Run(compute_graph);
   }
   GELOGD("Run UselessBinaryOpRemovePass end");
