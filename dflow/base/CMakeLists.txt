@@ -11,9 +11,11 @@
 set(proto_src_files
         proto/udf_attr.proto
         proto/udf_def.proto
+        "${AIR_CODE_DIR}/dflow/proto/dflow.proto"
+        "${METADEF_PROTO_DIR}/flow_model.proto"
 )
 
-protobuf_generate(data_flow_base_proto PROTO_SRCS PROTO_HDRS ${proto_src_files} TARGET)
+protobuf_generate(data_flow_base_proto PROTO_SRCS PROTO_HDRS ${proto_src_files} "--proto_path=${METADEF_PROTO_DIR}" TARGET)
 
 set(DATA_FLOW_BASE_SRC_LIST
     ${PROTO_SRCS}
@@ -55,6 +57,7 @@ target_include_directories(data_flow_base SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
     ${AIR_CODE_DIR}/
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external

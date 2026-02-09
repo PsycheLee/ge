@@ -71,6 +71,8 @@ target_compile_options(dflow_runner PRIVATE
     -fvisibility=default
 )
 
+add_dependencies(dflow_runner data_flow_base_proto graphengine_protos)
+
 target_include_directories(dflow_runner SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/base
@@ -84,8 +86,9 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}/api/session
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
-    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+#    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
     ${METADEF_DIR}/pkg_inc
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl/error_codes
