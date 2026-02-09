@@ -16,6 +16,7 @@
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "result_checker_utils.h"
+#include "common/test_common_utils.h"
 
 using namespace att;
 
@@ -63,6 +64,8 @@ class TestAttLog : public ::testing::Test {
   }
 
   void TearDown() override {
+    // 清理测试生成的临时文件
+    att::test_common::CleanupTestArtifacts();
   }
  ModelInfo model_info_;
 };
