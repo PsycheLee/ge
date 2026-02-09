@@ -927,7 +927,7 @@ Status CheckAttrCompressionParamValid(const std::string &enable_attr_compression
   }
 
   static const std::set<std::string> kValidValues = {
-      "auto", "true", "false", "1", "0", "enable", "disable"
+      "true", "false"
   };
 
   std::string lower_value = enable_attr_compression;
@@ -939,7 +939,7 @@ Status CheckAttrCompressionParamValid(const std::string &enable_attr_compression
         std::vector<const char *>({"enable_attr_compression", enable_attr_compression.c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param:enable_attr_compression]"
            "Input parameter[--enable_attr_compression]'s value:%s must be one of: "
-           "auto/enable/disable/true/false/1/0.",
+           "true/false.",
            enable_attr_compression.c_str());
     return PARAM_INVALID;
   }

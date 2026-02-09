@@ -237,24 +237,30 @@ Status ModelHelper::SaveSizeToModelDef(const GeModelPtr &ge_model, const size_t 
 }
 
 Status ModelHelper::ConfigureFromOptions(const std::map<std::string, std::string> &options) {
-  const auto it = options.find("ge.enableAttrCompression");
+  const auto it = options.find("ge.attr_compression_mode");
   if (it != options.end()) {
-    GE_CHK_STATUS_RET(ValidateCompressionOption(it->second),
-                      "Invalid compression option value: %s", it->second.c_str());
-    attr_compression_mode_ = ParseCompressionMode(it->second);
-    GELOGI("[AttrCompression] Configured from options: mode=%s", GetCompressionModeString());
+    // Validate that the value is either "true" or "false"
+    if (it->second != "true" && it->second != "false") {
+      GELOGE(PARAM_INVALID, "[Validate][AttrCompressionMode] Invalid value '%s'. "
+             "Only 'true' or 'false' are allowed.", it->second.c_str());
+      return PARAM_INVALID;
+    }
+
+    attr_compression_enabled_ = (it->second == "true");
+    GELOGI("[AttrCompression] Configured from options: enabled=%s",
+           attr_compression_enabled_ ? "true" : "false");
   }
   return SUCCESS;
 }
 
 Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper, const GeModelPtr &ge_model,
                                  ge::Buffer &model_buffer, const size_t model_index) const {
-  // Calculate final compression decision based on mode
+  // Calculate final compression decision based on enabled flag
   const bool should_compress = ShouldCompress();
 
   // Detailed logging for debugging
-  GELOGI("[AttrCompression] mode=%s, is_offline=%d, is_need_compress=%d, decision=%s",
-         GetCompressionModeString(),
+  GELOGI("[AttrCompression] enabled=%s, is_offline=%d, is_need_compress=%d, decision=%s",
+         attr_compression_enabled_ ? "true" : "false",
          static_cast<int32_t>(is_offline_),
          static_cast<int32_t>(is_need_compress_),
          should_compress ? "COMPRESS" : "SKIP");
@@ -268,7 +274,7 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
     if (compress_status == SUCCESS) {
       GELOGI("[AttrCompression] Compression completed in %ld ms", elapsed_ms);
     } else {
-      // Compression failure doesn't block the flow, continue with uncompressed model
+      // Compression failure does not block the process, continue with uncompressed model
       GELOGW("[AttrCompression] Compression failed (status=%d), continuing with uncompressed model",
              static_cast<int32_t>(compress_status));
     }
