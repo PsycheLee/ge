@@ -1,8 +1,56 @@
-diff --git a/symengine/CMakeLists.txt b/symengine/CMakeLists.txt
+diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 2ae82f971bd1b49eb0cd8a726af7fc06eb698b68..51d421d8ea2d7c66688c36307b77a1bfe2a94903 100644
---- a/symengine/CMakeLists.txt
-+++ b/symengine/CMakeLists.txt
-@@ -77,6 +77,7 @@ set(SRC
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -34,15 +34,15 @@
+ set(BUILD_FOR_DISTRIBUTION no
+     CACHE BOOL "Building SymEngine for a distribution")
+ 
+-# Enable C++11 support in all compilers. SymEngine will not compile unless
+-# the C++11 support is enabled.
+-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|Intel|SunPRO")
+-    set(CXX11_OPTIONS "-std=c++11")
+-elseif (CMAKE_CXX_COMPILER_ID STREQUAL "PGI")
+-    # pgcpp
+-    set(CXX11_OPTIONS "--gnu --c++11 -D__GXX_EXPERIMENTAL_CXX0X__")
+-endif ()
+-set(CMAKE_CXX_FLAGS "${CXX11_OPTIONS} ${CMAKE_CXX_FLAGS}")
++## Enable C++11 support in all compilers. SymEngine will not compile unless
++## the C++11 support is enabled.
++#if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|Intel|SunPRO")
++#    set(CXX11_OPTIONS "-std=c++11")
++#elseif (CMAKE_CXX_COMPILER_ID STREQUAL "PGI")
++#    # pgcpp
++#    set(CXX11_OPTIONS "--gnu --c++11 -D__GXX_EXPERIMENTAL_CXX0X__")
++#endif ()
++#set(CMAKE_CXX_FLAGS "${CXX11_OPTIONS} ${CMAKE_CXX_FLAGS}")
+ 
+ # Add proper -fPIC and MINGW handling
+ if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+@@ -61,13 +61,13 @@
+     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${common}")
+ endif ()
+ 
+-# Check c++11 support
+-try_compile(CXX11 "${CMAKE_CURRENT_BINARY_DIR}/cxx" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/checkcxx11.cpp"
+-	CMAKE_FLAGS "-DCOMPILE_DEFINITIONS=${CMAKE_CXX_FLAGS}" OUTPUT_VARIABLE CXX11_ERROR_LOG)
+-if (NOT ${CXX11})
+-	message(FATAL_ERROR "Compiler does not support C++11 constructs. \n"
+-		"CXX11 Error Log : \n${CXX11_ERROR_LOG}")
+-endif()
++## Check c++11 support
++#try_compile(CXX11 "${CMAKE_CURRENT_BINARY_DIR}/cxx" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/checkcxx11.cpp"
++#	CMAKE_FLAGS "-DCOMPILE_DEFINITIONS=${CMAKE_CXX_FLAGS}" OUTPUT_VARIABLE CXX11_ERROR_LOG)
++#if (NOT ${CXX11})
++#	message(FATAL_ERROR "Compiler does not support C++11 constructs. \n"
++#		"CXX11 Error Log : \n${CXX11_ERROR_LOG}")
++#endif()
+ 
+ if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+     CHECK_CXX_COMPILER_FLAG("-Wno-implicit-fallthrough" NO_WARN_IMPLICIT_FALL_THROUGH_FLAG)
+--- orig/symengine/CMakeLists.txt	2024-05-24 03:21:17.000000000 +0800
++++ modified/symengine/CMakeLists.txt	2026-02-09 19:32:43.282953981 +0800
+@@ -77,6 +77,7 @@
      polys/uintpoly.cpp
      polys/uratpoly.cpp
      pow.cpp
@@ -10,7 +58,7 @@ index 2ae82f971bd1b49eb0cd8a726af7fc06eb698b68..51d421d8ea2d7c66688c36307b77a1bf
      prime_sieve.cpp
      printers/codegen.cpp
      printers/mathml.cpp
-@@ -213,6 +214,7 @@ set(HEADERS
+@@ -213,6 +214,7 @@
      polys/usymenginepoly.h
      polys/msymenginepoly.h
      pow.h
