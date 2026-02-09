@@ -109,21 +109,6 @@ OM2 在编译阶段即生成可直接执行的模型源代码，并将模型加�
 
 #### 生成代码预览
 
-生成的源代码将按照以下结构组织（当前阶段以C++源码为例），将模型加载与执行流程拆分为多个模块化文件，并配套提供CMake编译文件，便于用户手动编译生成动态库：
-
-```text
-<model_name>.om2
-+-- data
-| +-- model_0
-| +-- runtime
-| +-- <model_name>_args_manager.cpp # 算子任务下发参数管理 
-| +-- <model_name>_kernel_reg.cpp   # 算子二进制注册
-| +-- <model_name>_load_and_run.cpp # 加载执行
-| +-- <model_name>_resources.cpp    # 资源管理
-| +-- <model_name>_interface.h      # 类、C接口、公共宏定义
-| +-- CMakeLists.txt                # 项目编译配置文件
-| +-- lib<model_name>.so            # 编译生成的动态库
-```
 以如下包含Add和MatMul两个算子的简单计算图为例：
 
 ```mermaid
@@ -134,7 +119,7 @@ graph TD
     matmul_input1 --> MatMul
 ```
 
-以静态shape入图场景为例，在模型加载阶段，算子任务下发的核心代码将生成如下形式。这段代码清晰展示了算子的计算逻辑、输入输出关系以及具体执行配置，使用户能够直观理解模型的加载和执行流程：
+以静态shape入图场景为例，在模型加载阶段，算子Task下发的核心代码将按照如下形式生成。这段代码清晰展示了算子的输入输出内存复用关系、流分配、任务下发的配置信息，使用户能够直观理解模型的加载和执行流程：
 
 ```cpp
 // Add
@@ -191,6 +176,75 @@ OM2_CHK_STATUS(om2::PrintTensorData(add_output0_host_));
 ```
 ## 详细设计
 
+### OM2Model
+
+为清晰管理模型生成的源代码，我们使用 Om2Model 类来封装模型加载和执行的完整流程。该类将流程划分为多个明确的阶段，每个阶段都有对应的对外接口，包括资源初始化、算子二进制注册、任务下发、同步/异步执行以及资源释放。
+
+```cpp
+class Om2Model {
+ public:
+  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr);
+  ~Om2Model();
+  aclError InitResources(); // 模型资源初始化
+  aclError RegisterKernels(); // 算子Task二进制注册
+  aclError Load(); // 模型中的算子Task下发
+  aclError Run(size_t input_count, void **input_data, size_t output_count, void **output_data); // 同步模型执行
+  aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data); // 异步模型执行
+  aclError ReleaseResources(); // 资源释放
+};
+```
+
+第一阶段的计划包含C++的源码生成，考虑到实际使用场景，我们将 Om2Model 的实现拆分为多个模块化文件。这样做主要有两个优势：
+
+1. 提升代码可读性：对于大型模型，生成的源代码可能长达数万行，拆分后便于开发者快速定位和理解特定功能的实现
+
+2. 优化编译效率：拆分后可通过 CMake 并行编译各模块，显著缩短大型模型的编译时间
+
+生成代码如下组织结构，每个模块实现特定功能，并配套 CMake 编译文件，用户可手动编译生成动态库：
+
+```text
+<model_name>.om2
++-- data
+| +-- model_0
+| +-- runtime
+| +-- <model_name>_kernel_reg.cpp   # 算子二进制注册
+| +-- <model_name>_load_and_run.cpp # 加载执行
+| +-- <model_name>_resources.cpp    # 资源管理
+| +-- <model_name>_interface.h      # 类、C接口、公共宏定义
+| +-- CMakeLists.txt                # 项目编译配置文件
+| +-- lib<model_name>.so            # 编译生成的动态库
+```
+
+各源文件负责实现 Om2Model 的特定对外接口，对应关系如下：
+
+```mermaid
+graph TD
+    A[Om2Model 类接口实现] --> B[&lt;model_name&gt;_interface.h]
+    A --> C[&lt;model_name&gt;_resources.cpp]
+    A --> D[&lt;model_name&gt;_kernel_reg.cpp]
+    A --> E[&lt;model_name&gt;_load_and_run.cpp]
+    
+    B --> B1[类定义]
+    B --> B2[C接口声明]
+    B --> B3[公共宏定义]
+    
+    C --> C1[Om2Model::InitResources]
+    C --> C2[Om2Model::ReleaseResources]
+    
+    D --> D1[Om2Model::RegisterKernels]
+    
+    E --> E1[Om2Model::Load]
+    
+    E --> E2[Om2Model::Run]
+    E --> E3[Om2Model::RunAsync]
+    
+    style A fill:#f9f,stroke:#333,stroke-width:2px
+    style B fill:#ccf,stroke:#333,stroke-width:1px
+    style C fill:#cfc,stroke:#333,stroke-width:1px
+    style D fill:#fcc,stroke:#333,stroke-width:1px
+    style E fill:#ffc,stroke:#333,stroke-width:1px
+```
+
 ### AST
 
 我们采取AST（抽象语法树）的方式来实现源码生成，核心是构建一套统一的中间表示层，以支持“一树多码，语异行同”的目标。具体来说，我们先将模型需要生成的源码翻译为与具体语言无关的AST。在此基础之上，我们可以分别为C++和Python（后续支持）实现各自的后端代码生成器（Emitter）。这样做的主要优势是：
@@ -200,15 +254,6 @@ OM2_CHK_STATUS(om2::PrintTensorData(add_output0_host_));
 **提高扩展灵活性**：当前我们首先生成C++代码，后续扩展Python支持时，只需新增针对Python的代码生成器，AST前端的构造和优化逻辑可以完全复用。
 
 当前实现的AST设计参考了业界成熟的方案（如LLVM IR、ESTree），采用Visitor模式组织节点遍历，并定义了基础的Ast Node抽象。对于代码生成，设计了专门的CppEmitter，为每一种Ast Node类型实现对应的生成逻辑。
-
-在第一阶段，暂时使用RawCodeStmt节点来生成所有代码。该节点直接接受一个原始字符串作为内容，并在生成时原样输出，因此目前这部分实现仍是与具体语言（C++）强相关的。这样做是为了尽快实现端到端的代码生成能力，验证整体流程。
-
-```cpp
-// ctx用于Ast Node的统一内存管理，codes用于传入不同类型语言的字符串
-RawCodeStmt *RawCodeStmt::Create(AstContext &ctx, const std::map<RawCodeLangType, std::string> &codes);
-```
-
-后续将逐步引入更多语言无关的AST节点类型（如各类表达式、语句节点），逐步替换RawCodeStmt，使AST真正成为与后端语言解耦的中间表示层，从而更优雅、更结构化地支持多语言代码生成。
 
 ```mermaid
 ---
@@ -268,6 +313,15 @@ classDiagram
     Expr <|.. CallExpr : Realization
 ```
 
+在第一阶段，暂时使用RawCodeStmt节点来生成所有代码。该节点直接接受一个原始字符串作为内容，并在生成时原样输出，因此目前这部分实现仍是与具体语言（C++）强相关的。这样做是为了尽快实现端到端的代码生成能力，验证整体流程。
+
+```cpp
+// ctx用于Ast Node的统一内存管理，codes用于传入不同类型语言的字符串
+RawCodeStmt *RawCodeStmt::Create(AstContext &ctx, const std::map<RawCodeLangType, std::string> &codes);
+```
+
+后续将逐步引入更多语言无关的AST节点类型（如各类表达式、语句节点），逐步替换RawCodeStmt，使AST真正成为与后端语言解耦的中间表示层，从而更优雅、更结构化地支持多语言代码生成。
+
 ### 基于Task类型的源码生成
 
 生成的代码按功能模块被组织到不同的源码文件中，每个文件负责特定的执行逻辑。这种组织方式通过Program数据结构实现，该数据结构按照前述介绍的几个模块化文件（接口头文件、二进制注册文件、资源管理文件、加载执行文件、构建配置文件）进行分区存储。每个分区存储的是AST Node而非最终代码字符串，这使得代码生成过程分为两个阶段：AST构建阶段和代码输出阶段。
@@ -276,7 +330,7 @@ classDiagram
 
 - 公共逻辑：与具体语言无关的基础设施代码，如资源管理、算子二进制注册、内存分配等。
 
-- Task特有逻辑：与具体任务类型相关的执行代码，如特定算子的下发配置、下发时时使用到的args拼接、下沉流分配等。这些逻辑因Task类型（如AICore、AICPU等）的不同而异。
+- Task特有逻辑：与具体Task类型相关的执行代码，比如，不同类型的Task需要调用不同的runtime接口完成下发，其相关的args拼接、流分配等逻辑是不一样的，需要区分处理。
 
 为处理任务特有逻辑，我们设计了TaskCodeGenerator抽象基类及其工厂机制，每个任务类型对应一个具体的生成器实现。这样不同任务类型的代码生成逻辑相互独立，方便后续新增任务类型。
 
@@ -291,8 +345,8 @@ classDiagram
 
     class ProgramGenerator {
         生成各个源码文件的内容
-        管理AstNode到Program的映射
-        协调各子生成器的调用
+        包含所有公共逻辑代码的生成
+        调用TaskCodeGenerator生成Task特有逻辑
     }
 
     %% AST相关模块
@@ -337,18 +391,22 @@ classDiagram
     class Program {
         按文件索引组织的AstNode数组
         存储各个文件的代码内容
+        存储的代码内容为AstNode
     }
 
     %% 关系定义
     Om2Codegen --> Om2CodegenContext : 使用
+    Om2Codegen --> TaskCodeGeneratorFactory : 调用
     Om2Codegen --> ProgramGenerator : 调用
     Om2Codegen --> Om2CodePrinter : 调用
+    Om2Codegen --> CppEmitter : 使用
     
-    ProgramGenerator --> TaskCodeGeneratorFactory : 调用
-    ProgramGenerator --> CppEmitter : 使用
     ProgramGenerator ..> Program : 填充
+    ProgramGenerator --> TaskCodeGenerator: 调用
     
     TaskCodeGeneratorFactory --> TaskCodeGenerator : 创建
+
+    TaskCodeGenerator ..> Program: 填充
     
     Program o-- AstNode : 包含
     
@@ -400,19 +458,66 @@ sequenceDiagram
 #### Task Codegen交付件
 
 如果开发者需要新增一种Task类型的代码生成支持，需要完成以下交付件：
-- TaskCodeGenerator派生类实现：继承自TaskCodeGenerator基类，实现以下三个关键函数：
+- TaskCodeGenerator派生类实现：继承自TaskCodeGenerator基类，当前基类中定义了以下关键函数需要派生类实现：
+```cpp
+// 生成该Task类型特有的任务下发代码。该函数会根据具体算子信息，生成任务下发的具体调用，包括输入输出张量地址获取、配置参数组装等。
+virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
 
-  - GenTaskDistributionCode()：生成该Task类型特有的任务下发代码。该函数会根据具体算子信息，生成任务下发的具体调用，包括输入输出张量地址获取、配置参数组装等。
+// 生成该Task类型的辅助函数和数据结构定义。这些实现代码主要是GenTaskDistributionCode中会调用的运行时接口封装或辅助函数，如配置组装函数、任务分发函数等。
+virtual Status GenDistributionImplCode(TaskDistributionImplContext &context) = 0;
 
-  - GenDistributionImplCode()：生成该Task类型的辅助函数和数据结构定义。这些实现代码主要是GenTaskDistributionCode()中会调用的运行时接口封装或辅助函数，如配置组装函数、任务分发函数等。
-
-  - ParseOpIndex()：从TaskDef中解析对应的算子索引（如有）
+// 从TaskDef中解析对应的算子索引
+virtual int64_t ParseOpIndex(const domi::TaskDef &task_def);
+```
 
 - 注册宏调用：在实现文件中使用REGISTER_TASK_CODE_GENERATOR宏，将Task类型与对应的生成器类进行注册绑定。
 ```cpp
 // MODEL_TASK_KERNEL为task type枚举，KernelTaskCodeGenerator为实现的TaskCodeGenerator派生类
 REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_KERNEL, KernelTaskCodeGenerator);
 ```
+
+#### Codegen数据结构 - Context
+
+为提升代码生成的可维护性与规范性，我们采用了结构化的上下文参数封装设计。该设计将所有代码生成过程所需的参数和状态集中管理，既避免了参数在函数间的散落传递，又确保了不同层次的代码生成任务能够仅访问其必需的最小信息集。
+
+对于公共逻辑部分的代码，将整个模型代码生成所需的全部参数和资源封装到统一的上下文结构中：
+```cpp
+struct Om2CodegenContext {
+  ge::GeModelPtr ge_model; // 模型编译后的产物
+  Om2RuntimeParam runtime_param; // 执行时使用参数，包含流数量、二进制数量等 
+  std::vector<TaskCodeGeneratorPtr> task_code_generator_list; // Task特有逻辑
+  std::unordered_map<std::string, uint32_t> func_handle_indices; // 用于算子task下发时找到对应二进制句柄使用
+  AstContext ast_ctx; // 用于创建AstNode
+};
+```
+
+针对Task特有的代码生成，我们遵循"最小信息原则"进行二次封装。每个代码生成函数仅能访问其必需的信息，避免无关参数的干扰：
+
+```cpp
+// GenTaskDistributionCode使用
+struct TaskDistributionContext {
+  AstContext &ast_ctx; // 用于创建AstNode
+  std::vector<AstNode *> &nodes; // 输出，返回生成的AstNode
+  const OpDescPtr op_desc; // OpDesc，包含输入输出等图的相关信息
+  const domi::TaskDef &task_def; // Task的编译产物
+  int64_t op_index; // 算子索引
+  std::unordered_map<int64_t, std::string> &data_offset_to_varname; // Data的偏移到变量名映射
+  std::unordered_map<int64_t, std::string> &weight_offset_to_varname; // 权重的偏移到变量名映射
+  std::unordered_map<std::string, uint32_t> &func_handle_indices; // 用于算子task下发时找到对应二进制句柄使用
+};
+
+// GenDistributionImplCode使用
+struct TaskDistributionImplContext {
+  AstContext &ast_ctx; 
+  std::vector<AstNode *> &nodes; 
+};
+```
+
+### Codegen代码开发原则
+
+1. 对于可以在编译结束后直接获取到的信息，需要将该信息直接在codegen时获取到并生成的代码中，不建议将获取的逻辑生成出来。比如，Aicore/Aicpu算子task下发时用到的block_dim入参，是从编译生成的结构ModelTaskDef中获取的，则应该直接将block_dim的实际数值在codegen时生成出来。
+
+2. 原则上，codegen时如果需要使用task type判断的逻辑，都应该考虑收编到TaskCodeGenerator中。
 
 ## 实现计划
 ### 阶段一：支持基于RawCodeStmt实现生成cpp源码能力（2026/02/01~2026/03/30）

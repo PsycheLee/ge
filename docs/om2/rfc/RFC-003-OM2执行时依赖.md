@@ -138,27 +138,41 @@ sequenceDiagram
     Note over om2_model, aclrt: 模型初始化阶段
     rect rgb(240, 248, 255)
         om2_model ->> aclrt: aclmdlRIBuildBegin: 创建aclmdlRI
+        aclrt ->> om2_model: 
         om2_model ->> aclrt: aclmdlrtMalloc: 申请模型IOW使用的Device内存
+        aclrt ->> om2_model: 
         om2_model ->> aclrt: aclmdlrtMemcpy: 下沉权重
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclrtCreateStreamWithConfig: 申请模型流
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclmdlRIBindStream: 绑定模型流到aclmdlRI
+        aclrt ->> om2_model:
     end
     
     Note over om2_model, aclrt: 算子二进制注册阶段
     rect rgb(255, 245, 240)
         om2_model ->> aclrt: aclrtBinaryLoadFromData: 注册算子二进制
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclrtBinaryGetFunction: 获取句柄
+        aclrt ->> om2_model:
     end
     
     Note over om2_model, aclrt: 算子Task下沉阶段
     rect rgb(240, 255, 240)
         om2_model ->> aclrt: aclrtLaunchKernelV2: 算子task下发到模型流
+        aclrt ->> om2_model:
     end
+
+    om2_model ->> executor: ret status
+    executor ->> ACL: ret status
+    ACL ->> App: ret status
     
     App ->> ACL: aclmdlGetDesc
     ACL ->> executor: GetModelDesc
     executor ->> executor: 获取模型ModelDesc信息，包含输入输出shape、dtype、format等
-    
+    executor ->> ACL: ret status
+    ACL ->> App: ret status
+
     App ->> ACL: aclmdlExecuteAsync
     ACL ->> executor: RunAsync
     executor ->> om2_model: Om2ModelRunAsync
@@ -166,7 +180,12 @@ sequenceDiagram
     Note over om2_model, aclrt: 模型执行阶段
     rect rgb(255, 240, 245)
         om2_model ->> aclrt: aclmdlRIExecuteAsync: 模型执行
+        aclrt ->> om2_model:
     end
+
+    om2_model ->> executor: ret status
+    executor ->> ACL: ret status
+    ACL ->> App: ret status
     
     App ->> ACL: aclmdlUnload
     ACL ->> executor: Executor析构
@@ -175,11 +194,20 @@ sequenceDiagram
     Note over om2_model, aclrt: 模型析构阶段
     rect rgb(255, 250, 205)
         om2_model ->> aclrt: aclmdlRIUnbindStream: 模型流与模型解绑
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclrtDestroyStream: 模型流销毁
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclrtBinaryUnload: 算子二进制资源释放
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclmdlRIDestroy: aclmdlRI析构
+        aclrt ->> om2_model:
         om2_model ->> aclrt: aclrtFree: IOW的Device内存释放
+        aclrt ->> om2_model:
     end
+
+    om2_model ->> executor: ret status
+    executor ->> ACL: ret status
+    ACL ->> App: ret status
 ```
 
 ## 扩展性与兼容性约束
