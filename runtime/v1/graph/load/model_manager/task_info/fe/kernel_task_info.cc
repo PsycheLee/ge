@@ -1856,13 +1856,15 @@ Status KernelTaskInfo::InitArgsAddr(const std::vector<uint64_t> &tensor_device_a
       op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), static_cast<int32_t>(is_addrs_folded_),
       tensor_device_addrs.size(), static_cast<int32_t>(has_overflow_addr),
       static_cast<int32_t>(is_separately_clean_task_));
-  if (!is_addrs_folded_) {
+  if (is_addrs_folded_) {
+    GELOGI("Hys test < 192");
     // unfolded mode(clear addr size < 192):
     // ----------------------------------
     // | wsl addr list | over flow addr |
     // ----------------------------------
     sec_ret = memcpy_s(&io_addr[io_addr_offset_], args_size_max, tensor_device_addrs.data(), addr_size_max);
   } else {
+    GELOGI("Hys test > 192");
     // folded mode(clear addr size >= 192):
     // --------------------------------------------------------------------------------------------------
     // | point to wsl addr list | tiling data addr(optional) | over flow addr(optional) | wsl addr list |
