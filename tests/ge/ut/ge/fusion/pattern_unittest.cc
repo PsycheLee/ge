@@ -12,7 +12,8 @@
 #include <gmock/gmock.h>
 #include <memory>
 
-#include "eager_style_graph_builder/esb_funcs_cpp.h"
+#include "eager_style_graph_builder/esb_funcs.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
 #include "ge/fusion/pattern.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
@@ -28,12 +29,12 @@ class UtestPatternGraph : public testing::Test {
   }
 };
 TEST_F(UtestPatternGraph, CreatePattern) {
-  es::Graph graph_builder("pattern");
+  es::EsGraphBuilder graph_builder("pattern");
   auto input0 = graph_builder.CreateInput(0);
   auto input1 = graph_builder.CreateInput(1);
   auto y = input0 + input1;
-  graph_builder.SetOutput(y, 0);
-  auto graph = graph_builder.Build();
+  es::EsGraphBuilder::SetOutput(y, 0);
+  auto graph = graph_builder.BuildAndReset();
 
   auto pattern = std::make_shared<Pattern>(std::move(*graph));
   auto pattern_graph = pattern->GetGraph();
@@ -42,13 +43,13 @@ TEST_F(UtestPatternGraph, CreatePattern) {
 }
 
 TEST_F(UtestPatternGraph, CaptrueTensor) {
-  es::Graph graph_builder("pattern");
+  es::EsGraphBuilder graph_builder("pattern");
   auto input0 = graph_builder.CreateInput(0);
   auto input1 = graph_builder.CreateInput(1);
   auto y = input0 + input1;
   auto x = y - input1;
-  graph_builder.SetOutput(x, 0);
-  auto graph = graph_builder.Build();
+  es::EsGraphBuilder::SetOutput(x, 0);
+  auto graph = graph_builder.BuildAndReset();
   auto pattern_compute_graph = GraphUtilsEx::GetComputeGraph(*graph);
 
   auto y_producer = pattern_compute_graph->FindFirstNodeMatchType("Add");
