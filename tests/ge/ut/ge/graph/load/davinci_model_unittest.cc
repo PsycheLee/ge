@@ -459,12 +459,6 @@ void BuildDavinciModel(DavinciModel &model){
   op_kernel->AddOutputDesc(tensor);
   op_kernel->SetInputOffset({1024});
   op_kernel->SetOutputOffset({1024});
-  std::vector<char> kernel_bin(64, '\0');
-  TBEKernelPtr kernel_handle = MakeShared<OpKernelBin>(op_kernel->GetName(), std::move(kernel_bin));
-  EXPECT_TRUE(op_kernel->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
-  EXPECT_TRUE(AttrUtils::SetStr(op_kernel, op_kernel->GetName() + "_kernelname", op_kernel->GetName()));
-  AttrUtils::SetStr(op_kernel, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-  AttrUtils::SetStr(op_kernel, ATTR_NAME_KERNEL_BIN_ID, "te_square_123");
   NodePtr node_kernel = graph->AddNode(op_kernel);  // op_index = 1
 
   OpDescPtr op_memcpy = CreateOpDesc("memcpy", MEMCPYASYNC);
@@ -843,7 +837,6 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, kernel_handle));
     EXPECT_TRUE(AttrUtils::SetStr(op_desc, op_desc->GetName() + "_kernelname", op_desc->GetName()));
     AttrUtils::SetStr(op_desc, TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "te_add_n_123");
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::vector<std::string>{"dump"}));
 
     auto &task_def = *model_def->add_task();
@@ -874,16 +867,17 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     task_def.set_stream_id(op_desc->GetStreamId());
 
     auto &kernel_def = *task_def.mutable_kernel();
-    kernel_def.set_stub_func("stub_func");
-    kernel_def.set_args_size(64);
-    string args(64, '1');
-    kernel_def.set_args(args.data(), 64);
-
     auto &context = *kernel_def.mutable_context();
+
+    const std::vector<uint64_t> args_info(5, 0);
+    kernel_def.set_args(args_info.data(), args_info.size() * sizeof(uint64_t));
+    kernel_def.set_args_size(args_info.size() * sizeof(uint64_t));
+
     context.set_op_index(op_desc->GetId());
-    context.set_kernel_type(static_cast<uint32_t>(ccKernelType::AI_CPU));
-    uint16_t args_offset[9] = {0};
-    context.set_args_offset(args_offset, 9 * sizeof(uint16_t));
+    context.set_kernel_type(static_cast<uint32_t>(ccKernelType::CUSTOMIZED));
+    const std::vector<uint16_t> args_offset{0 * 8, 1 * 8, 2 * 8, 3 * 8, 4 * 8};
+    context.set_args_count(args_offset.size());
+    context.set_args_offset(args_offset.data(), args_offset.size() * sizeof(uint16_t));
   }
 
   {
@@ -1554,7 +1548,6 @@ TEST_F(UtestDavinciModel, Init_hcom_op) {
   DavinciModel model(0, nullptr);
   model.runtime_param_.mem_base = 0x08000000;
   model.runtime_param_.mem_size = 5120000;
-
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
 
   ge::GeTensorDesc tensor_desc(ge::GeShape({1, 3, 2, 2}), FORMAT_NCHW, ge::DT_FLOAT);
@@ -1562,10 +1555,6 @@ TEST_F(UtestDavinciModel, Init_hcom_op) {
   op_desc->AddInputDesc(tensor_desc);
   op_desc->SetOpKernelLibName(ge::kEngineNameHccl);
   graph->AddNode(op_desc);
-
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  model.Assign(ge_model);
 
   EXPECT_EQ(model.InitNodes(graph), SUCCESS);
   EXPECT_EQ(model.HasHcclTask(), true);
@@ -3806,10 +3795,12 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   EXPECT_EQ(model.Init(), SUCCESS);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
 
-  std::string bin_handle_key = "UpdateModelParam_AicoreKernel";
-  auto kernel_handles_manager = model.GetKernelHandlesManager(KernelHandleType::kAicore);
-  EXPECT_NE(kernel_handles_manager->FindKernel(bin_handle_key), nullptr);
-  kernel_handles_manager->ClearKernel();
+  model.bin_kernel_handle_.CleanTbeHandle();
+  TBEHandleStore &kernel_store_cann = TBEHandleStore::GetInstance();
+  std::string bin_handle_key_cann = "UpdateModelParam_static_bin";
+  void *bin_handle_cann = nullptr;
+  EXPECT_TRUE(kernel_store_cann.FindTBEHandle(bin_handle_key_cann, bin_handle_cann));
+  TBEHandleStore::GetInstance().bin_key_to_handle_.clear();
 
   setenv("LD_LIBRARY_PATH", path, 1);
   std::string save_path = lib_path + "/UpdateModelParam_dav_2201.o";
@@ -3820,8 +3811,12 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   graph_to_file.SaveToFile(save_path.c_str());
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
 
-  EXPECT_NE(kernel_handles_manager->FindKernel(bin_handle_key), nullptr);
-  kernel_handles_manager->ClearKernel();
+  model.bin_kernel_handle_.CleanTbeHandle();
+  TBEHandleStore &kernel_store = TBEHandleStore::GetInstance();
+  std::string bin_handle_key = "UpdateModelParam_static_bin";
+  void *bin_handle = nullptr;
+  EXPECT_TRUE(kernel_store.FindTBEHandle(bin_handle_key, bin_handle));
+  TBEHandleStore::GetInstance().bin_key_to_handle_.clear();
   dlog_setlevel(0, 3, 0);
 }
 
@@ -3899,7 +3894,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
   gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kOverflowDump}));
   EXPECT_EQ(model.Init(), SUCCESS);
   //EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
-  EXPECT_EQ(model.args_manager_.func_handle_, nullptr);
+  EXPECT_EQ(model.args_manager_.stub_func_, nullptr);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   dlog_setlevel(0, 3, 0);
 }
@@ -4045,6 +4040,31 @@ TEST_F(UtestDavinciModel, get_total_memsize_exclude_zero_copy) {
   model.runtime_param_.zero_copy_size = 512;
   EXPECT_EQ(model.GetTotalMemSizeExcludeZeroCopy(total_useful_size), SUCCESS);
   EXPECT_EQ(total_useful_size, 512);
+}
+
+// test InitTbeHandle
+TEST_F(UtestDavinciModel, init_tbe_handle) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();
+  OpDescPtr op_desc = CreateOpDesc("data", DATA);
+  // !IsTbeTask, success.
+  EXPECT_EQ(model.InitTbeHandle(op_desc), SUCCESS);
+
+  // without kernel
+  AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, static_cast<uint32_t>(domi::ImplyType::TVM));
+  EXPECT_NE(model.InitTbeHandle(op_desc), SUCCESS);
+
+  std::vector<char> buffer;
+  string key = op_desc->GetName();
+  TBEKernelPtr tbe_kernel_ptr = MakeShared<OpKernelBin>(key, std::move(buffer));
+  op_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel_ptr);
+  string attr_kernel_name = op_desc->GetName() + "_kernelname";
+  string kernel_name = "kernel_name";
+  AttrUtils::SetStr(op_desc, attr_kernel_name, kernel_name);
+  EXPECT_EQ(model.InitTbeHandle(op_desc), SUCCESS);
+  // all kernel
+  AttrUtils::SetBool(op_desc, "_kernel_list_first_name", true);
+  EXPECT_EQ(model.InitTbeHandle(op_desc), SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, init_tbe_handle_offline) {
@@ -4541,6 +4561,34 @@ TEST_F(UtestDavinciModel, test_task_distribute_ffts_plus) {
   model.mdl_prof_.task_type_to_distribute_num[0] = 1;
   EXPECT_EQ(model.DistributeTask(*model_task_def), SUCCESS);
   model.PrintfModelProfOfModelLoad();
+}
+// test InitTbeHandle
+TEST_F(UtestDavinciModel, init_mix_tbe_handle) {
+  DavinciModel model(0, nullptr);
+  model.ge_model_ = MakeShared<GeModel>();
+  OpDescPtr op_desc = CreateOpDesc("data", DATA);
+  // !IsTbeTask, success.
+  AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, static_cast<uint32_t>(domi::ImplyType::TVM));
+  // without kernel
+  (void) AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, std::string("MIX_AIC"));
+  AttrUtils::SetStr(op_desc, std::string("_mix_aic") + ATTR_NAME_TBE_KERNEL_NAME, "Conv2d");
+
+  std::vector<std::string> name_prefix = {"_mix_aic"};
+  AttrUtils::SetListStr(op_desc, ATTR_NAME_KERNEL_NAMES_PREFIX, name_prefix);
+
+  std::vector<char> test_bin(64, '\0');
+  ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("_mix_aictbeKernel", std::move(test_bin));
+  model.ge_model_->GetTBEKernelStore().AddTBEKernel(test_kernel);
+
+  std::string atomic_kernel_name;
+  (void)AttrUtils::SetStr(op_desc, ATOMIC_ATTR_TBE_KERNEL_NAME, "mix_atomic");
+  std::vector<char> atomic_bin(64, '\0');
+  ge::TBEKernelPtr atomic_kernel = MakeShared<ge::OpKernelBin>("_mix_aictbeKernel", std::move(atomic_bin));
+  model.ge_model_->GetTBEKernelStore().AddTBEKernel(atomic_kernel);
+
+  EXPECT_NE(model.InitTbeHandle(op_desc), SUCCESS);
+  AttrUtils::SetStr(op_desc, "_mix_aic_kernel_list_first_name", "aic");
+  EXPECT_NE(model.InitTbeHandle(op_desc), SUCCESS);
 }
 
 TEST_F(UtestDavinciModel, TestAllocateResources) {
@@ -9361,7 +9409,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
 
   DavinciModel model(0, nullptr);
   model.Assign(ge_model);
-  model.args_manager_.SetFuncHandle((void*)100);
+  model.args_manager_.SetStubFunc((void*)100);
   EXPECT_EQ(model.Init(), SUCCESS);
 
 
@@ -9519,7 +9567,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
 
   DavinciModel model(0, nullptr);
   model.Assign(ge_model);
-  model.args_manager_.SetFuncHandle((void*)100);
+  model.args_manager_.SetStubFunc((void*)100);
   EXPECT_EQ(model.Init(), SUCCESS);
 
   // 获取model args manager 地址

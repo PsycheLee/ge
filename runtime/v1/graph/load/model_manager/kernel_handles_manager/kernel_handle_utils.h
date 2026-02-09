@@ -19,14 +19,11 @@ namespace ge {
 struct LaunchKernelConfig {
   uint8_t schedule_mode{0U};
   uint32_t local_memory_size{0U};
-  rtEngineType engine_type{RT_ENGINE_TYPE_AIC};
   uint32_t block_dim_offset{0U};
-  bool is_block_task_prefetch{false};
+  bool is_block_taks_prefetch{false};
   bool is_data_dump{false};
   uint16_t time_out{0U};
 };
-
-using RefreshAddrInfo = rtPlaceHolderInfo_t;
 
 struct LaunchKernelParam {
   uint32_t block_dim{0U};
@@ -34,7 +31,6 @@ struct LaunchKernelParam {
   void *args{nullptr};
   uint32_t args_size{0U};
   LaunchKernelConfig launch_config;
-  std::vector<RefreshAddrInfo> refresh_add_infos;
   bool is_host_args{false};
 };
 

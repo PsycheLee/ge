@@ -57,17 +57,6 @@ class MockRuntime : public RuntimeStub {
     return -1;
   }
 
-  rtError_t rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, uint32_t blockDim, rtStream_t stm,
-    rtKernelLaunchCfg_t *cfg, const void *args, uint32_t argsSize, void *reserve) {
-    return -1;
-  }
-
-  rtError_t rtsLaunchKernelWithHostArgs(rtFuncHandle funcHandle, uint32_t blockDim,
-      rtStream_t stm, rtKernelLaunchCfg_t * cfg, void * hostArgs, uint32_t argsSize,
-      rtPlaceHolderInfo_t * placeHolderArray, uint32_t placeHolderNum) {
-    return -1;
-  }
-
   MOCK_METHOD3(rtStreamCreateWithFlags, rtError_t(rtStream_t *, int32_t, uint32_t));
 };
 
@@ -602,8 +591,6 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos_fr
   OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
   mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
   EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
-  rtBinHandle bin_handle = (void *)0x12000;
-  mm.SetPlatformBinHandle(bin_handle);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
 
   // ===launch过再申请内存，相同核数配置根据cust_platform_infos_addr_to_launch_复用缓存===
@@ -721,8 +708,6 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos_fr
   OpSoBinPtr op_so_bin = std::make_shared<OpSoBin>(so_name, "", std::move(so_bin), so_name.length());
   mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
   EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
-  rtBinHandle bin_handle = (void *)0x12000;
-  mm.SetPlatformBinHandle(bin_handle);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
 
   // ===launch过再申请内存，相同核数配置根据cust_platform_infos_addr_to_launch_复用缓存===
