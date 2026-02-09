@@ -206,13 +206,13 @@ class Om2Model {
 <model_name>.om2
 +-- data
 | +-- model_0
-| +-- runtime
-| +-- <model_name>_kernel_reg.cpp   # 算子二进制注册
-| +-- <model_name>_load_and_run.cpp # 加载执行
-| +-- <model_name>_resources.cpp    # 资源管理
-| +-- <model_name>_interface.h      # 类、C接口、公共宏定义
-| +-- CMakeLists.txt                # 项目编译配置文件
-| +-- lib<model_name>.so            # 编译生成的动态库
+|     +-- runtime
+|         +-- <model_name>_kernel_reg.cpp   # 算子二进制注册
+|         +-- <model_name>_load_and_run.cpp # 加载执行
+|         +-- <model_name>_resources.cpp    # 资源管理
+|         +-- <model_name>_interface.h      # 类、C接口、公共宏定义
+|         +-- CMakeLists.txt                # 项目编译配置文件
+|         +-- lib<model_name>.so            # 编译生成的动态库
 ```
 
 各源文件负责实现 Om2Model 的特定对外接口，对应关系如下：
@@ -326,13 +326,13 @@ RawCodeStmt *RawCodeStmt::Create(AstContext &ctx, const std::map<RawCodeLangType
 
 生成的代码按功能模块被组织到不同的源码文件中，每个文件负责特定的执行逻辑。这种组织方式通过Program数据结构实现，该数据结构按照前述介绍的几个模块化文件（接口头文件、二进制注册文件、资源管理文件、加载执行文件、构建配置文件）进行分区存储。每个分区存储的是AST Node而非最终代码字符串，这使得代码生成过程分为两个阶段：AST构建阶段和代码输出阶段。
 
-在生成的源码中，存在两类不同性质的代码：
+在生成的源码中，存在两类代码：
 
-- 公共逻辑：与具体语言无关的基础设施代码，如资源管理、算子二进制注册、内存分配等。
+- Task下沉逻辑：不同类型的Task需要调用不同的runtime接口完成下发，其相关的args拼接、流分配等逻辑是不一样的，需要区分处理。这部分逻辑对应OM2Model::Load的实现。
 
-- Task特有逻辑：与具体Task类型相关的执行代码，比如，不同类型的Task需要调用不同的runtime接口完成下发，其相关的args拼接、流分配等逻辑是不一样的，需要区分处理。
+- 公共逻辑：与具体语言无关的基础设施代码，如资源管理、算子二进制注册、内存分配等。公共部分包含Om2Model中除了OM2Model::Load以外的其他实现。
 
-为处理任务特有逻辑，我们设计了TaskCodeGenerator抽象基类及其工厂机制，每个任务类型对应一个具体的生成器实现。这样不同任务类型的代码生成逻辑相互独立，方便后续新增任务类型。
+为处理Task下沉逻辑和其他每种task需要单独处理的逻辑，我们设计了TaskCodeGenerator抽象基类及其工厂机制，每个任务类型对应一个具体的生成器实现。这样不同任务类型的代码生成逻辑相互独立，方便后续新增任务类型。
 
 ```mermaid
 classDiagram
@@ -346,7 +346,7 @@ classDiagram
     class ProgramGenerator {
         生成各个源码文件的内容
         包含所有公共逻辑代码的生成
-        调用TaskCodeGenerator生成Task特有逻辑
+        调用TaskCodeGenerator生成Task下沉逻辑
     }
 
     %% AST相关模块
@@ -372,7 +372,7 @@ classDiagram
     class TaskCodeGenerator {
         <<抽象基类>>
         特定任务类型的代码生成器基类
-        生成算子Task特有逻辑的代码
+        生成算子Task下沉逻辑的代码
     }
 
     %% 文件输出模块
@@ -460,7 +460,7 @@ sequenceDiagram
 如果开发者需要新增一种Task类型的代码生成支持，需要完成以下交付件：
 - TaskCodeGenerator派生类实现：继承自TaskCodeGenerator基类，当前基类中定义了以下关键函数需要派生类实现：
 ```cpp
-// 生成该Task类型特有的任务下发代码。该函数会根据具体算子信息，生成任务下发的具体调用，包括输入输出张量地址获取、配置参数组装等。
+// 生成该Task类型单独的任务下发代码。该函数会根据具体算子信息，生成任务下发的具体调用，包括输入输出张量地址获取、配置参数组装等。
 virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
 
 // 生成该Task类型的辅助函数和数据结构定义。这些实现代码主要是GenTaskDistributionCode中会调用的运行时接口封装或辅助函数，如配置组装函数、任务分发函数等。
@@ -485,13 +485,13 @@ REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_KERNEL, KernelTaskCodeGenerator);
 struct Om2CodegenContext {
   ge::GeModelPtr ge_model; // 模型编译后的产物
   Om2RuntimeParam runtime_param; // 执行时使用参数，包含流数量、二进制数量等 
-  std::vector<TaskCodeGeneratorPtr> task_code_generator_list; // Task特有逻辑
+  std::vector<TaskCodeGeneratorPtr> task_code_generator_list; // 用于生成Task下沉逻辑
   std::unordered_map<std::string, uint32_t> func_handle_indices; // 用于算子task下发时找到对应二进制句柄使用
   AstContext ast_ctx; // 用于创建AstNode
 };
 ```
 
-针对Task特有的代码生成，我们遵循"最小信息原则"进行二次封装。每个代码生成函数仅能访问其必需的信息，避免无关参数的干扰：
+针对Task下沉的代码生成，我们遵循"最小信息原则"进行二次封装。每个代码生成函数仅能访问其必需的信息，避免无关参数的干扰：
 
 ```cpp
 // GenTaskDistributionCode使用
@@ -512,12 +512,6 @@ struct TaskDistributionImplContext {
   std::vector<AstNode *> &nodes; 
 };
 ```
-
-### Codegen代码开发原则
-
-1. 对于可以在编译结束后直接获取到的信息，需要将该信息直接在codegen时获取到并生成的代码中，不建议将获取的逻辑生成出来。比如，Aicore/Aicpu算子task下发时用到的block_dim入参，是从编译生成的结构ModelTaskDef中获取的，则应该直接将block_dim的实际数值在codegen时生成出来。
-
-2. 原则上，codegen时如果需要使用task type判断的逻辑，都应该考虑收编到TaskCodeGenerator中。
 
 ## 实现计划
 ### 阶段一：支持基于RawCodeStmt实现生成cpp源码能力（2026/02/01~2026/03/30）
