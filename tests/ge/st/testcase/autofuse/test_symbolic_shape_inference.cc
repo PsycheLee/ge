@@ -12,9 +12,9 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_util.h"
-#include "eager_style_graph_builder/esb_graph.h"
-#include "eager_style_graph_builder/all_ops.h"
-#include "eager_style_graph_builder/all_ops_cpp.h"
+#include "eager_style_graph_builder/es_graph_builder.h"
+#include "es_ge_test_ops_c.h"
+#include "es_ge_test_ops.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
@@ -22,8 +22,10 @@
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
+#include "graph/utils/node_adapter.h"
 #include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
 #include "ge_running_env/op_reg.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "faker/space_registry_faker.h"
@@ -62,7 +64,7 @@ class SymbolicShapeInferenceST : public testing::Test {
     ge::GetThreadLocalContext().SetGlobalOption(tmp_global_option);
     GetThreadLocalContext().GetOo().Initialize(GetThreadLocalContext().GetAllOptions(),
                                                OptionRegistry::GetInstance().GetRegisteredOptTable());
-    graph_ = EsCreateGraph("Hello");
+    graph_ = EsCreateGraphBuilder("Hello");
   }
   void TearDown() override {
     ge::GetThreadLocalContext().SetGlobalOption(global_options_);
@@ -70,10 +72,10 @@ class SymbolicShapeInferenceST : public testing::Test {
     ge::GetThreadLocalContext().SetSessionOption(session_options_);
     GetThreadLocalContext().GetOo().Initialize(GetThreadLocalContext().GetAllOptions(),
                                                OptionRegistry::GetInstance().GetRegisteredOptTable());
-    EsDestroyGraph(graph_);
+    EsDestroyGraphBuilder(graph_);
     graph_ = nullptr;
   }
-  EsbGraph *graph_{nullptr};
+  EsCGraphBuilder *graph_{nullptr};
  private:
   std::map<std::string, std::string> global_options_;
   std::map<std::string, std::string> graph_options_;
@@ -93,10 +95,10 @@ class SymbolicShapeInferenceST : public testing::Test {
  */
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleGraph) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -109,7 +111,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleGraph) {
   auto mul = EsMul(data0, add);
   auto relu = EsRelu(mul);
   ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -141,17 +143,15 @@ IMPL_OP(Cast).InferShape(InferShapeDoNothing).InferOutDataTypeSameWithFirstInput
 IMPL_OP(Data).InferShape(InferShapeDoNothing).InferOutDataTypeSameWithFirstInput();
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForVariable) {
-  auto es_graph = std::unique_ptr<es::Graph>(new es::Graph("cpp_graph"));
-  std::vector<int64_t> dims{4, 5, 6};
-  auto var = ge::ComGraphMakeUnique<int64_t[]>(4 * 5 * 6);
-  auto variable = es_graph->CreateVariable(0, var.get(), dims);
+  auto es_graph = std::unique_ptr<es::EsGraphBuilder>(new es::EsGraphBuilder("cpp_graph"));
+  auto variable = es_graph->CreateVariable(0, "Variable0");
   auto relu = es::Relu(variable);
-  ASSERT_EQ(es_graph->SetOutput(relu, 0), 0);
-  auto graph = es_graph->Build();
-  ASSERT_NE(variable.GetEsbTensor()->GetProducer()->GetOpDesc(), nullptr);
-  ASSERT_NE(variable.GetEsbTensor()->GetProducer()->GetOpDesc()->MutableInputDesc(0), nullptr);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(relu, 0), 0);
+  auto graph = es_graph->BuildAndReset();
+  ASSERT_NE(NodeAdapter::GNode2Node(*variable.GetProducer())->GetOpDesc(), nullptr);
+  ASSERT_NE(NodeAdapter::GNode2Node(*variable.GetProducer())->GetOpDesc()->MutableInputDesc(0), nullptr);
   // variable类节点存在输入的tensor_desc，但是输入上没有symbol_desc_attr
-  //  variable.GetEsbTensor()->GetProducer()->GetOpDesc()->MutableInputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  //  NodeAdapter::GNode2Node(*variable.GetProducer())->GetOpDesc()->MutableInputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -284,10 +284,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForConstantWithRecoverIrAttr) {
  *        NetOutput
  */
 TEST_F(SymbolicShapeInferenceST, InferShapeForDecomposedGraph) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -302,7 +302,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForDecomposedGraph) {
   auto neg = EsNeg(squaredD);
 
   ASSERT_EQ(EsSetGraphOutput(neg, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -343,9 +343,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForDecomposedGraph) {
 //  │   (0,1)                                        ∧
 //  └────────────────────────────────────────────────┘
 TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto const1 = EsCreateScalarInt32(graph_, 0);
 
   auto shape_1 = EsShape(data0, 3); // DT_INT32
@@ -354,14 +354,14 @@ TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
   auto shape_2 = EsShape(data1, 3); // DT_INT32
   auto gather_2 = EsGatherV2(shape_2, const1, const1, 0, false, false);
 
-  std::vector<EsbTensor *> esb;
+  std::vector<EsCTensorHolder *> esb;
   esb.push_back(gather_1);
   esb.push_back(gather_2);
   auto pack1 = EsPack(esb.data(), 2, 0, 2);
 
   auto reshape = EsReshape(data2, pack1, 0, -1);
   ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -474,8 +474,8 @@ TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
 // │const_0 │ ───────————
 // └────────┘
 TEST_F(SymbolicShapeInferenceST, test_pad_with_symbols_value_but_error_shape) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   std::vector<int32_t> const_data0 = {1, 2, 2, 1, 1, 1, 1, 1};
   std::vector<int64_t> const_dim = {2, 4}; // // paddings.size != data0.dims * 2 校验报错
@@ -484,7 +484,7 @@ TEST_F(SymbolicShapeInferenceST, test_pad_with_symbols_value_but_error_shape) {
   const auto pad = EsPad(data0, const0);
 
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -493,8 +493,8 @@ TEST_F(SymbolicShapeInferenceST, test_pad_with_symbols_value_but_error_shape) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_pad_with_vector) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   std::vector<int32_t> const_data0 = {1, 2, 2, 1, 1, 1};
   std::vector<int64_t> const_dim = {6};
@@ -503,7 +503,7 @@ TEST_F(SymbolicShapeInferenceST, test_pad_with_vector) {
   const auto pad = EsPad(data0, const0);
 
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -516,16 +516,16 @@ TEST_F(SymbolicShapeInferenceST, GatherV2_get_input_failed) {
   std::vector<int64_t> const_dim = {2, 3}; // error shape， paddings 的shape应该是{3, 2} 对应 {inputDimNum ,2}
   auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
 
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 0, "data_1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 0, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
 
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"(s3 * s4)", "s5"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "(s1 * s3 * s4)"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"(s3 * s4)", "s5"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "(s1 * s3 * s4)"}).data(), 2), 0);
 
   auto gather_1 = EsGatherV2(const0, data1, data2, 0, false, false);
 
   ASSERT_EQ(EsSetGraphOutput(gather_1, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   const SymbolicShapeInference ssi;
@@ -533,15 +533,15 @@ TEST_F(SymbolicShapeInferenceST, GatherV2_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, ExpandDims_get_input_failed) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  const auto data01 = EsCreateGraphInputWithDetails(graph_, 1, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data01, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data01 = EsCreateGraphInputWithDetails(graph_, 1, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data01, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   const auto expandDims = EsExpandDims(data0, data01);
-  expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
+  NodeAdapter::GNode2Node(expandDims->GetProducer())->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -550,15 +550,15 @@ TEST_F(SymbolicShapeInferenceST, ExpandDims_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_expanddims_with_dtint32_symbolvalue) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   auto const0 = EsCreateScalarInt32(graph_, 1);
   ASSERT_NE(const0, nullptr);
 
   const auto expandDims = EsExpandDims(data0, const0);
-  expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
+  NodeAdapter::GNode2Node(expandDims->GetProducer())->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -575,15 +575,15 @@ TEST_F(SymbolicShapeInferenceST, test_expanddims_with_dtint32_symbolvalue) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_expanddims_with_dtint64_symbolvalue) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   auto const0 = EsCreateScalarInt32(graph_, 1);
   ASSERT_NE(const0, nullptr);
 
   const auto expandDims = EsExpandDims(data0, const0);
-  expandDims->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT64);
+  NodeAdapter::GNode2Node(expandDims->GetProducer())->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT64);
   ASSERT_EQ(EsSetGraphOutput(expandDims, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -600,18 +600,18 @@ TEST_F(SymbolicShapeInferenceST, test_expanddims_with_dtint64_symbolvalue) {
 }
 
 TEST_F(SymbolicShapeInferenceST, ConcatV2_get_input_failed) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"128", "32"}).data(), 2), 0);
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"128", "32"}).data(), 2), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"128", "32"}).data(), 2), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"128", "32"}).data(), 2), 0);
 
-  const auto concat_dim = EsCreateGraphInputWithDetails(graph_, 2, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(concat_dim, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  std::vector<EsbTensor *> inputs = {data0, data1};
+  const auto concat_dim = EsCreateGraphInputWithDetails(graph_, 2, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(concat_dim, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  std::vector<EsCTensorHolder *> inputs = {data0, data1};
 
   auto concatv2 = EsConcatV2(inputs.data(), 2, concat_dim, 1);
   ASSERT_EQ(EsSetGraphOutput(concatv2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -620,12 +620,12 @@ TEST_F(SymbolicShapeInferenceST, ConcatV2_get_input_failed) {
 
 TEST_F(SymbolicShapeInferenceST, Fill_get_input_failed) {
   std::vector<int64_t> const_data = {2, 4, 2};
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
   auto shape1 = EsShape(data0, 3);  // DT_INT32
   auto fill = EsFill(data0, shape1);
   ASSERT_EQ(EsSetGraphOutput(fill, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -640,12 +640,12 @@ TEST_F(SymbolicShapeInferenceST, Fill_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, ReduceSum_get_input_failed) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
-  auto reduce_sum = EsReduceSum(data0, data0, true);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  auto reduce_sum = EsReduceSum(data0, data0, true, true);
   ASSERT_EQ(EsSetGraphOutput(reduce_sum, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -653,12 +653,12 @@ TEST_F(SymbolicShapeInferenceST, ReduceSum_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, Pad_get_input_failed) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
   auto pad = EsPad(data0, data0);
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -666,13 +666,13 @@ TEST_F(SymbolicShapeInferenceST, Pad_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, Tile_get_input_failed) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
   std::vector<int64_t> dims{0, 1, 2};
   auto pad = EsTile(data0, data0);
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -680,13 +680,13 @@ TEST_F(SymbolicShapeInferenceST, Tile_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, Transpose_get_input_failed) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
   std::vector<int64_t> dims{0, 1, 2};
   auto pad = EsTranspose(data0, data0);
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -694,13 +694,13 @@ TEST_F(SymbolicShapeInferenceST, Transpose_get_input_failed) {
 }
 
 TEST_F(SymbolicShapeInferenceST, Slice_get_input_failed_offsets) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
   std::vector<int64_t> dims{0, 1, 2};
   auto pad = EsSlice(data0, data0, data0);
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -708,16 +708,16 @@ TEST_F(SymbolicShapeInferenceST, Slice_get_input_failed_offsets) {
 }
 
 TEST_F(SymbolicShapeInferenceST, Slice_get_input_failed_size) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
   std::vector<int64_t> dims{0, 1, 2};
   int64_t dims_size = 3;
   auto offsets = EsCreateConstInt64(graph_, dims.data(), &dims_size, 1);
   ASSERT_NE(offsets, nullptr);
   auto pad = EsSlice(data0, offsets, data0);
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -725,13 +725,13 @@ TEST_F(SymbolicShapeInferenceST, Slice_get_input_failed_size) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_reshape_no_symbolicvalue) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
   auto reshape = EsReshape(data0, data1, 0, -1);
   ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -739,13 +739,13 @@ TEST_F(SymbolicShapeInferenceST, test_reshape_no_symbolicvalue) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_reshape_have_not_constvalue) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
 
-  ASSERT_EQ(EsSetSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol("s0");
   auto sym1 = Symbol("s1");
   auto sym2 = Symbol("s2");
@@ -763,7 +763,7 @@ TEST_F(SymbolicShapeInferenceST, test_reshape_have_not_constvalue) {
 
   auto reshape = EsReshape(data0, data1, 0, -1);
   ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -785,13 +785,13 @@ TEST_F(SymbolicShapeInferenceST, test_reshape_have_not_constvalue) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_reshape_constvalue_not_valid) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
 
-  ASSERT_EQ(EsSetSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"4"}).data(), 1), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"4"}).data(), 1), 0);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol(1.1);
   auto sym1 = Symbol(0);
   auto sym2 = Symbol(-1);
@@ -811,11 +811,11 @@ TEST_F(SymbolicShapeInferenceST, test_reshape_constvalue_not_valid) {
 
   auto reshape = EsReshape(data0, data1, 2, 4);
   ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
-  auto reshape_node = reshape->GetProducer();
+  auto reshape_node = NodeAdapter::GNode2Node(reshape->GetProducer());
   ASSERT_NE(reshape_node, nullptr);
   auto op_desc = reshape_node->GetOpDesc();
   ASSERT_NE(op_desc, nullptr);
@@ -841,10 +841,10 @@ TEST_F(SymbolicShapeInferenceST, test_reshape_constvalue_not_valid) {
  *        NetOutput
  */
 TEST_F(SymbolicShapeInferenceST, InferShapeForGraphWithNodeNotSupportSymbolInfer) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -859,7 +859,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGraphWithNodeNotSupportSymbolInfer
   auto neg = EsNeg(squaredD);
 
   ASSERT_EQ(EsSetGraphOutput(neg, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -907,16 +907,16 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGraphWithNodeNotSupportSymbolInfer
 // │ data_1 │ ───────> │BatchMatMulV2│ ───────> │ Node_Output │
 // └────────┘          └─────────────┘          └─────────────┘
 TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_infershape) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}).data(), 5), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}).data(), 5), 0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({ "s2", "s4", "s3"}).data(), 3), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({ "s2", "s4", "s3"}).data(), 3), 0);
 
   auto bmmv2 = EsBatchMatMulV2(data0, data1, nullptr, nullptr, false, false, 0);
   ASSERT_EQ(EsSetGraphOutput(bmmv2, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto bmmv2_node = cg->FindFirstNodeMatchType("BatchMatMulV2");
@@ -943,16 +943,16 @@ TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_infershape) {
 // │ data_1 │ ───────> │     Mul     │ ───────>  │ Node_Output │
 // └────────┘          └─────────────┘           └─────────────┘
 TEST_F(SymbolicShapeInferenceST, test_mul_input_tensor_scalar_infershape) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({}).data(), 0), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({}).data(), 0), 0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({ "s0", "s1", "s2"}).data(), 3), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({ "s0", "s1", "s2"}).data(), 3), 0);
 
   auto mul = EsMul(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(mul, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto mul_node = cg->FindFirstNodeMatchType("Mul");
@@ -970,16 +970,16 @@ TEST_F(SymbolicShapeInferenceST, test_mul_input_tensor_scalar_infershape) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_2) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0"}).data(), 1), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0"}).data(), 1), 0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0"}).data(), 1), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0"}).data(), 1), 0);
 
   auto bmmv2 = EsBatchMatMulV2(data0, data1, nullptr, nullptr, false, false, 0);
   ASSERT_EQ(EsSetGraphOutput(bmmv2, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto bmmv2_node = cg->FindFirstNodeMatchType("BatchMatMulV2");
@@ -996,8 +996,8 @@ TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_unsupport_subgraph) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   std::vector<int32_t> const_data0 = {1, 2, 2, 1, 1, 1};
   std::vector<int64_t> const_dim = {2, 3};  // error shape， paddings 的shape应该是{3, 2} 对应 {inputDimNum ,2}
@@ -1006,7 +1006,7 @@ TEST_F(SymbolicShapeInferenceST, test_unsupport_subgraph) {
   const auto pad = EsPad(data0, const0);
 
   ASSERT_EQ(EsSetGraphOutput(pad, 0), 0);
-  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto reshape_node = cg->FindFirstNodeMatchType(PAD);
@@ -1017,24 +1017,24 @@ TEST_F(SymbolicShapeInferenceST, test_unsupport_subgraph) {
 
 TEST_F(SymbolicShapeInferenceST, test_concatv2) {
   dlog_setlevel(0, 0, 0);
-  std::vector<EsbTensor *> data_nodes;
+  std::vector<EsCTensorHolder *> data_nodes;
 
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data1);
 
-  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data2);
 
-  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"1"}).data(), 1), 0);
+  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data3, std::vector<const char *>({"1"}).data(), 1), 0);
 
-  auto data_node = data3->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data3->GetProducer());
   auto sym0 = Symbol(1);
   auto ptr = std::make_unique<std::vector<ge::Expression>>();
   ASSERT_NE(ptr, nullptr);
@@ -1047,10 +1047,10 @@ TEST_F(SymbolicShapeInferenceST, test_concatv2) {
   output_desc->SetDataType(DT_INT32);
   auto concatv2 = EsConcatV2(data_nodes.data(), 3, data3, 3);
   ASSERT_EQ(EsSetGraphOutput(concatv2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
-  concatv2->GetProducer()->GetOpDesc()->MutableInputDesc(3)->SetDataType(DT_INT32);
+  NodeAdapter::GNode2Node(concatv2->GetProducer())->GetOpDesc()->MutableInputDesc(3)->SetDataType(DT_INT32);
   auto concat_node = cg->FindFirstNodeMatchType("ConcatV2");
   ASSERT_NE(concat_node, nullptr);
   auto op_desc = concat_node->GetOpDesc();
@@ -1080,24 +1080,24 @@ TEST_F(SymbolicShapeInferenceST, test_concat) {
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry(true);
   auto funcs = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->CreateOrGetOpImpl("Concat");
   funcs->IsInputDataDependency({0});
-  std::vector<EsbTensor *> data_nodes;
+  std::vector<EsCTensorHolder *> data_nodes;
 
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data1);
 
-  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data2);
 
-  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"1"}).data(), 1), 0);
+  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data3, std::vector<const char *>({"1"}).data(), 1), 0);
 
-  auto data_node = data3->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data3->GetProducer());
   auto sym0 = Symbol(1);
   auto ptr = std::make_unique<std::vector<ge::Expression>>();
   ASSERT_NE(ptr, nullptr);
@@ -1111,10 +1111,10 @@ TEST_F(SymbolicShapeInferenceST, test_concat) {
 
   auto concat = EsConcat(data3, data_nodes.data(), 3, 3);
   ASSERT_EQ(EsSetGraphOutput(concat, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
-  concat->GetProducer()->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_INT32);
+  NodeAdapter::GNode2Node(concat->GetProducer())->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_INT32);
   auto concat_node = cg->FindFirstNodeMatchType("Concat");
   ASSERT_NE(concat_node, nullptr);
   auto op_desc = concat_node->GetOpDesc();
@@ -1131,24 +1131,24 @@ TEST_F(SymbolicShapeInferenceST, test_concat) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_concat_dim_failed) {
-  std::vector<EsbTensor *> data_nodes;
+  std::vector<EsCTensorHolder *> data_nodes;
 
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data1);
 
-  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
   data_nodes.emplace_back(data2);
 
-  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"1.1"}).data(), 1), 0);
+  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data3, std::vector<const char *>({"1.1"}).data(), 1), 0);
 
-  auto data_node = data3->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data3->GetProducer());
   auto sym0 = Symbol(1.1);
   auto ptr = std::make_unique<std::vector<ge::Expression>>();
   ASSERT_NE(ptr, nullptr);
@@ -1162,10 +1162,10 @@ TEST_F(SymbolicShapeInferenceST, test_concat_dim_failed) {
 
   auto concat = EsConcat(data3, data_nodes.data(), 3, 3);
   ASSERT_EQ(EsSetGraphOutput(concat, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
-  concat->GetProducer()->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_INT32);
+  NodeAdapter::GNode2Node(concat->GetProducer())->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_INT32);
   auto concat_node = cg->FindFirstNodeMatchType("Concat");
   ASSERT_NE(concat_node, nullptr);
   SymbolicShapeInference ssi;
@@ -1326,21 +1326,21 @@ TEST_F(SymbolicShapeInferenceST, test_layernorm) {
   // attr begin_norm_axis
   // attr begin_params_axis
   // attr epsilon
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s5", "s3"}).data(), 2), 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s5", "s3"}).data(), 2), 0);
 
-  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"1", "s3"}).data(), 2), 0);
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"1", "s3"}).data(), 2), 0);
 
   auto layer0 = EsLayerNorm(data0,data1,data2,-1,0,0.000001);
   ASSERT_EQ(EsSetGraphOutput(layer0.y, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(layer0.mean, 1), 0);
   ASSERT_EQ(EsSetGraphOutput(layer0.variance, 2), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto layer_node = cg->FindFirstNodeMatchType("LayerNorm");
@@ -1365,10 +1365,10 @@ TEST_F(SymbolicShapeInferenceST, test_layernorm) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_AddN) {
-  std::vector<EsbTensor *> data_nodes;
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
+  std::vector<EsCTensorHolder *> data_nodes;
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -1377,7 +1377,7 @@ TEST_F(SymbolicShapeInferenceST, test_AddN) {
   data_nodes.emplace_back(data2);
   auto addn0 = EsAddN(data_nodes.data(), 3, 3);
   ASSERT_EQ(EsSetGraphOutput(addn0, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -1453,15 +1453,15 @@ TEST_F(SymbolicShapeInferenceST, test_AddN) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_clipbyvalue) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
-  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
   auto clipbyvalue0 = EsClipByValue(data0, data1, data2);
   ASSERT_EQ(EsSetGraphOutput(clipbyvalue0, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
@@ -1538,10 +1538,10 @@ TEST_F(SymbolicShapeInferenceST, test_clipbyvalue) {
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAdd) {
   dlog_setlevel(0, 0, 0);
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -1552,7 +1552,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAdd) {
 
   auto biasadd = EsBiasAdd(data0, data1, "NHWC");
   ASSERT_EQ(EsSetGraphOutput(biasadd, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1572,14 +1572,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAdd) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNHWC) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
 
   auto tensor = EsBiasAddGrad(data0, "NHWC");
   ASSERT_EQ(EsSetGraphOutput(tensor, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1598,14 +1598,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNHWC) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNCHW) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s2 = ge::Symbol("s2");
 
   auto tensor = EsBiasAddGrad(data0, "NCHW");
   ASSERT_EQ(EsSetGraphOutput(tensor, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1624,14 +1624,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNCHW) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradFailure) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s2 = ge::Symbol("s2");
 
   auto biasaddgrad = EsBiasAddGrad(data0, "TEST");
   ASSERT_EQ(EsSetGraphOutput(biasaddgrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1641,15 +1641,15 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradFailure) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_broadcastto_no_symbolicvalue) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto broadcastto = EsBroadcastTo(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -1658,14 +1658,14 @@ TEST_F(SymbolicShapeInferenceST, test_broadcastto_no_symbolicvalue) {
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo) {
   gert::SpaceRegistryFaker::CreateDefaultSpaceRegistry();
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s0"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s1", "s0"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol("s0");
   auto sym1 = Symbol("s1");
   auto sym2 = Symbol("s2");
@@ -1684,7 +1684,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo) {
 
   auto broadcastto = EsBroadcastTo(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1704,14 +1704,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_shape_size_ge_input_szie) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol("s0");
   auto sym1 = Symbol("s1");
   auto sym2 = Symbol("s2");
@@ -1731,7 +1731,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_shape_size_ge_input_sz
 
   auto broadcastto = EsBroadcastTo(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1751,14 +1751,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_shape_size_ge_input_sz
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_shape_size_lt_input_size) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol("s0");
   auto sym1 = Symbol("s1");
   auto sym2 = Symbol("s2");
@@ -1776,7 +1776,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_shape_size_lt_input_si
 
   auto broadcastto = EsBroadcastTo(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1786,14 +1786,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_shape_size_lt_input_si
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_input_to_shape_unsupport) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol("s0");
   auto sym1 = Symbol("s1");
   auto sym2 = Symbol("s2");
@@ -1812,7 +1812,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_input_to_shape_unsuppo
 
   auto broadcastto = EsBroadcastTo(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1822,14 +1822,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_input_to_shape_unsuppo
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_with_negone_shape) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"3"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"3"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
-  auto data_node = data1->GetProducer();
+  auto data_node = NodeAdapter::GNode2Node(data1->GetProducer());
   auto sym0 = Symbol("s0");
   auto sym1 = Symbol("s1");
   auto neg_one = Symbol(-1);
@@ -1847,7 +1847,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_with_negone_shape) {
 
   auto broadcastto = EsBroadcastTo(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1867,10 +1867,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_with_negone_shape) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2Neg) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s1 = ge::Symbol("s1");
@@ -1880,7 +1880,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2Neg) {
   auto biasaddgrad = EsLayerNormBetaGammaBackpropV2(data0, data1, gamma_shape.data(), static_cast<size_t>(gamma_shape.size()));
   ASSERT_EQ(EsSetGraphOutput(biasaddgrad.pd_gamma, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(biasaddgrad.pd_beta, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1902,10 +1902,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2Neg) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto ktwo = ge::Symbol(2);
@@ -1914,7 +1914,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2) {
   auto biasaddgrad = EsLayerNormBetaGammaBackpropV2(data0, data1, gamma_shape.data(), static_cast<size_t>(gamma_shape.size()));
   ASSERT_EQ(EsSetGraphOutput(biasaddgrad.pd_beta, 1), 0);
   ASSERT_EQ(EsSetGraphOutput(biasaddgrad.pd_gamma, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1935,12 +1935,12 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV3) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -1953,7 +1953,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV3) {
   ASSERT_EQ(EsSetGraphOutput(layernormv3.y, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(layernormv3.mean, 1), 0);
   ASSERT_EQ(EsSetGraphOutput(layernormv3.rstd, 2), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -1977,16 +1977,16 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormV3) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV3) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
-  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr);
-  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data4, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data3, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data4, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -1999,7 +1999,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV3) {
   auto layernormxbackparopv3 = EsLayerNormXBackpropV3(data0, data1, data2, data3, data4);
   ASSERT_EQ(EsSetGraphOutput(layernormxbackparopv3.pd_x, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(layernormxbackparopv3.res_for_gamma, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2020,7 +2020,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV3) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3};
   // end
@@ -2036,7 +2036,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
                                         static_cast<int64_t>(0b0111));
   ASSERT_EQ(EsSetGraphOutput(strided_sliced, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto strided_sliced_node = cg->FindFirstNodeMatchType("StridedSliceD");
@@ -2077,10 +2077,10 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"3", "2"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2", "4"}).data(), 2), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"3", "2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2", "4"}).data(), 2), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s2 = ge::Symbol(2);
@@ -2089,7 +2089,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2) {
   auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2111,10 +2111,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2big) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"2", "4"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"3", "2"}).data(), 2), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"2", "4"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"3", "2"}).data(), 2), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s2 = ge::Symbol(2);
@@ -2123,7 +2123,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2big)
   auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2145,10 +2145,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2big)
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"2", "3", "4", "5"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"3", "4", "5", "6"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"2", "3", "4", "5"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"3", "4", "5", "6"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s2 = ge::Symbol(2);
@@ -2159,7 +2159,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits) {
   auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2181,10 +2181,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogitsbig) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"3", "4", "5", "6"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2", "3", "4", "5"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"3", "4", "5", "6"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"2", "3", "4", "5"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s2 = ge::Symbol(2);
@@ -2195,7 +2195,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogitsbig) 
   auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2217,7 +2217,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogitsbig) 
 }
 
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3, 4};
   // end
@@ -2233,7 +2233,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
                                         static_cast<int64_t>(0));
   ASSERT_EQ(EsSetGraphOutput(strided_sliced, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto strided_sliced_node = cg->FindFirstNodeMatchType("StridedSliceD");
@@ -2288,9 +2288,9 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
                     Squeeze
 */
 TEST_F(SymbolicShapeInferenceST, test_guard_check_graph1) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -2304,7 +2304,7 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph1) {
   std::vector<int64_t> axis;
   auto squeeze_0 = EsSqueeze(batch_matmul, axis.data(), axis.size());
   ASSERT_EQ(EsSetGraphOutput(squeeze_0, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -2485,13 +2485,13 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph1) {
                               Output
 */
 TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
-  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr);
-  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr);
-  auto data5 = EsCreateGraphInputWithDetails(graph_, 5, "data5", nullptr);
-  auto data6 = EsCreateGraphInputWithDetails(graph_, 6, "data6", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data5 = EsCreateGraphInputWithDetails(graph_, 5, "data5", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data6 = EsCreateGraphInputWithDetails(graph_, 6, "data6", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -2502,17 +2502,17 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
   auto shape_0 = EsShape(data0, 3);
   auto shape_1 = EsShape(data2, 3);
   auto slice_0 = EsSlice(data1, shape_0, shape_1);
-  std::vector<EsbTensor *> concat_input;
+  std::vector<EsCTensorHolder *> concat_input;
   concat_input.push_back(slice_0);
   concat_input.push_back(data3);
   auto concat0 = EsConcatV2D(concat_input.data(), 2, 0, 2);
-  std::vector<EsbTensor *> pack_input;
+  std::vector<EsCTensorHolder *> pack_input;
   pack_input.push_back(concat0);
   pack_input.push_back(data4);
   auto pack_0 = EsPack(pack_input.data(), 2, 0, 2);
   auto select_0 = EsSelect(data6, pack_0, data5);
   ASSERT_EQ(EsSetGraphOutput(select_0, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -2764,21 +2764,21 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
                  Output
 */
 TEST_F(SymbolicShapeInferenceST, test_ConcatV2_const_shape_replace) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
 
-  std::vector<EsbTensor *> inputs = {data0, data1};
+  std::vector<EsCTensorHolder *> inputs = {data0, data1};
   auto concat = EsConcatV2D(inputs.data(), 2, 0, 1);
   auto sigmod = EsSigmoid(concat);
-  std::vector<EsbTensor *> inputs2 = {concat, sigmod, data2};
+  std::vector<EsCTensorHolder *> inputs2 = {concat, sigmod, data2};
   auto concat2 = EsConcatV2D(inputs2.data(), 3, 1, 1);
 
   ASSERT_EQ(EsSetGraphOutput(concat2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -2874,10 +2874,10 @@ TEST_F(SymbolicShapeInferenceST, test_ConcatV2_const_shape_replace) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForElu) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -2890,7 +2890,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForElu) {
   auto mul = EsMul(data0, add);
   auto elu = EsElu(mul, 0, 0, 0);
   ASSERT_EQ(EsSetGraphOutput(elu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2909,8 +2909,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForElu) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForFourSquareErfReciprocalLeakyRelu) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
 
   auto s0 = ge::Symbol("s0");
@@ -2923,7 +2923,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFourSquareErfReciprocalLeakyRelu) 
   auto Reciprocal = EsReciprocal(Erf);
   auto LeakyRelu = EsLeakyRelu(Reciprocal,0.01);
   ASSERT_EQ(EsSetGraphOutput(LeakyRelu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2942,10 +2942,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFourSquareErfReciprocalLeakyRelu) 
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleBro) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -2956,7 +2956,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleBro) {
 
   auto relugrad = EsReluGrad(data0,data1);
   ASSERT_EQ(EsSetGraphOutput(relugrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -2975,10 +2975,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleBro) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleEle) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "s1", "s0","s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "s1", "s0","s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -2990,7 +2990,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleEle) {
   auto rsqrtgrad = EsRsqrtGrad(data0,data1);
   auto muls = EsMuls(rsqrtgrad,0.01);
   ASSERT_EQ(EsSetGraphOutput(muls, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3009,8 +3009,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleEle) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTanh) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
 
   auto s0 = ge::Symbol("s0");
@@ -3020,7 +3020,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTanh) {
 
   auto tanh = EsTanh(data0);
   ASSERT_EQ(EsSetGraphOutput(tanh, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3039,10 +3039,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTanh) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForGreaterequalDivnonanLeakyrelugrad) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -3055,7 +3055,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGreaterequalDivnonanLeakyrelugrad)
   auto divnonan = EsDivNoNan(data0,data1);
   auto leakyrelugrad = EsLeakyReluGrad(greaterequal,divnonan,0.01);
   ASSERT_EQ(EsSetGraphOutput(leakyrelugrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3074,10 +3074,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGreaterequalDivnonanLeakyrelugrad)
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropInputD) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0", "1"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0", "1"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -3095,7 +3095,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropInputD) {
                                            data4_value.data(), 4, 1, "NHWC");
 
   ASSERT_EQ(EsSetGraphOutput(conv2dback, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -3110,10 +3110,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropInputD) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForAddV2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -3122,7 +3122,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAddV2) {
   auto addv2 = EsAddV2(data0, data1);
 
   ASSERT_EQ(EsSetGraphOutput(addv2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -3137,8 +3137,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAddV2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxV2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -3148,7 +3148,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxV2) {
   auto softmaxV2 = EsSoftmaxV2(data0, data1_value, 1, false);
 
   ASSERT_EQ(EsSetGraphOutput(softmaxV2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -3163,10 +3163,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxV2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSigmoidGrad) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -3175,7 +3175,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSigmoidGrad) {
   auto sigmoidgrad = EsSigmoidGrad(data0, data1, false);
 
   ASSERT_EQ(EsSetGraphOutput(sigmoidgrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -3190,8 +3190,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSigmoidGrad) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForHcomAllReduce) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -3201,7 +3201,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForHcomAllReduce) {
   auto hcomAllReduce = EsHcomAllReduce(data0, data1_value, data2_value, 1, 1);
 
   ASSERT_EQ(EsSetGraphOutput(hcomAllReduce, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   SymbolicShapeInference ssi;
   ASSERT_NE(cg, nullptr);
@@ -3216,10 +3216,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForHcomAllReduce) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropFilterD) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0", "1"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0", "1"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -3237,7 +3237,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropFilterD) {
                                            data4_value.data(), 4, 1, "NHWC");
 
   ASSERT_EQ(EsSetGraphOutput(conv2dback, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -3252,8 +3252,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropFilterD) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLog) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s1"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s1"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
 
   auto s0 = ge::Symbol("s0");
@@ -3263,7 +3263,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLog) {
   auto log = EsLog(data0,-1,1,0);
   auto log1p = EsLog1p(log);
   ASSERT_EQ(EsSetGraphOutput(log1p, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3282,12 +3282,12 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLog) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxGradExt) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, nullptr, 0), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, nullptr, 0), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -3297,7 +3297,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxGradExt) {
 
   auto softmaxGradExt = EsSoftmaxGradExt(data0, data1, data2, 1, true);
   ASSERT_EQ(EsSetGraphOutput(softmaxGradExt, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3374,14 +3374,14 @@ TEST_F(SymbolicShapeInferenceST, test_multisliceconcat) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_sliced_infer_shape) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   std::vector<int64_t> offset = {0, 0, 0};
   std::vector<int64_t> size = {3, 3, 3};
 
   auto sliceD = EsSliceD(data0, offset.data(), offset.size(), size.data(), size.size());
   ASSERT_EQ(EsSetGraphOutput(sliceD, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -3431,8 +3431,8 @@ TEST_F(SymbolicShapeInferenceST, test_sliced_infer_shape) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForIsFinite) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -3440,7 +3440,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIsFinite) {
 
   auto isfinite = EsIsFinite(data0);
   ASSERT_EQ(EsSetGraphOutput(isfinite, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3457,8 +3457,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForIsFinite) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForStopGradient) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -3466,7 +3466,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForStopGradient) {
 
   auto stopgradient = EsStopGradient(data0);
   ASSERT_EQ(EsSetGraphOutput(stopgradient, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3483,8 +3483,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForStopGradient) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSquareSumV1) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -3494,7 +3494,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSquareSumV1) {
 
   auto squaresumv1 = EsSquareSumV1(data0, reduce_axis.data(), 2, true);
   ASSERT_EQ(EsSetGraphOutput(squaresumv1, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -3601,13 +3601,13 @@ TEST_F(SymbolicShapeInferenceST, test_repeat_infer) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_1) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape1 = EsShape(data0, 3); // DT_INT32
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto range = EsRange(es_shape1, data1, data2, false);
   ASSERT_EQ(EsSetGraphOutput(range, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto range_node = cg->FindFirstNodeMatchType(RANGE);
@@ -3686,14 +3686,14 @@ TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_1) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape1 = EsShape(data0, 3); // DT_INT32
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape2 = EsShape(data1, 3); // DT_INT32
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto range = EsRange(es_shape1, es_shape2, data2, false);
   ASSERT_EQ(EsSetGraphOutput(range, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto range_node = cg->FindFirstNodeMatchType(RANGE);
@@ -3772,9 +3772,9 @@ TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_3) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape1 = EsShape(data0, 3); // DT_INT32
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape2 = EsShape(data1, 3); // DT_INT32
   std::vector<int32_t> const0 = {-1};
   std::vector<int64_t> data_dims = {};
@@ -3782,7 +3782,7 @@ TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_3) {
   auto range = EsRange(es_shape1, es_shape2, delta, false);
   ASSERT_EQ(EsSetGraphOutput(range, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto range_node = cg->FindFirstNodeMatchType(RANGE);
@@ -3851,17 +3851,17 @@ TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_3) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_4) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape1 = EsShape(data0, 3); // DT_INT32
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape2 = EsShape(data1, 3); // DT_INT32
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   auto es_shape3 = EsShape(data2, 3); // DT_INT32
 
   auto range = EsRange(es_shape1, es_shape2, es_shape3, false);
   ASSERT_EQ(EsSetGraphOutput(range, 0), 0);
 
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto range_node = cg->FindFirstNodeMatchType(RANGE);
@@ -3963,7 +3963,7 @@ TEST_F(SymbolicShapeInferenceST, test_select_host_compute) {
 
   auto select = EsSelect(cond, data0, data1);
   ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto select_node = cg->FindFirstNodeMatchType(SELECT);
@@ -3992,14 +3992,14 @@ TEST_F(SymbolicShapeInferenceST, test_select_host_compute) {
  */
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastGraphWithGuard) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
   auto add = EsBitwiseAnd(data0, data1);
   ASSERT_EQ(EsSetGraphOutput(add, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -4088,9 +4088,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastGraphWithGuard) {
 
 IMPL_OP(Conv2D).PrivateAttr("padding", "");
 TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> strides = {1, 1, 1, 1};
   std::vector<int64_t> pads = {0, 0, 0, 0};
@@ -4099,7 +4099,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
                          dilations.data(), dilations.size(), 1, "NHWC", 0);
   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -4187,9 +4187,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> strides = {1, 1, 1, 1};
   std::vector<int64_t> pads = {0, 0, 0, 0};
@@ -4198,7 +4198,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
                          dilations.data(), dilations.size(), 1, "NCHW", 0);
   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -4284,9 +4284,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> strides = {1, 1, 1, 1};
   std::vector<int64_t> pads = {0, 0, 0, 0};
@@ -4295,7 +4295,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
                          dilations.data(), dilations.size(), 1, "NHWC", 0);
   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -4388,9 +4388,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_same) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> strides = {1, 2, 2, 1};
   std::vector<int64_t> pads = {-1, -1, -1, -1};
@@ -4399,7 +4399,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_same) {
   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
                          dilations.data(), dilations.size(), 1, "NHWC", 0);
   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -4504,9 +4504,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_same) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_valid) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> strides = {1, 2, 2, 1};
   std::vector<int64_t> pads = {-1, -1, -1, -1};
@@ -4515,7 +4515,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_valid) {
   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
                          dilations.data(), dilations.size(), 1, "NHWC", 0);
   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -4606,9 +4606,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_valid) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_invalid) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> strides = {1, 2, 2, 1};
   std::vector<int64_t> pads = {-1, -1, -1, -1};
@@ -4617,7 +4617,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_invalid) {
   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
                          dilations.data(), dilations.size(), 1, "NHWC", 0);
   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("data0");
@@ -5151,14 +5151,14 @@ TEST_F(SymbolicShapeInferenceST, test_splitv_with_wrong_size_splits) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForAddLayerNorm) {
-  auto x1 = EsCreateGraphInputWithDetails(graph_, 0, "x1", nullptr);
-  auto x2 = EsCreateGraphInputWithDetails(graph_, 1, "x2", nullptr);
-  auto gamma = EsCreateGraphInputWithDetails(graph_, 2, "gamma", nullptr);
-  auto beta = EsCreateGraphInputWithDetails(graph_, 3, "beta", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(x1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(x2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(gamma, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(beta, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto x1 = EsCreateGraphInputWithDetails(graph_, 0, "x1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto x2 = EsCreateGraphInputWithDetails(graph_, 1, "x2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto gamma = EsCreateGraphInputWithDetails(graph_, 2, "gamma", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto beta = EsCreateGraphInputWithDetails(graph_, 3, "beta", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(gamma, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(beta, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(x1, nullptr);
   ASSERT_NE(x2, nullptr);
   ASSERT_NE(gamma, nullptr);
@@ -5173,7 +5173,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAddLayerNorm) {
   ASSERT_EQ(EsSetGraphOutput(addlayernorm.mean, 1), 0);
   ASSERT_EQ(EsSetGraphOutput(addlayernorm.rstd, 2), 0);
   ASSERT_EQ(EsSetGraphOutput(addlayernorm.x, 3), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5200,10 +5200,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAddLayerNorm) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForAddLayerNormWithGuard) {
-  auto x1 = EsCreateGraphInputWithDetails(graph_, 0, "x1", nullptr);
-  auto x2 = EsCreateGraphInputWithDetails(graph_, 1, "x2", nullptr);
-  auto gamma = EsCreateGraphInputWithDetails(graph_, 2, "gamma", nullptr);
-  auto beta = EsCreateGraphInputWithDetails(graph_, 3, "beta", nullptr);
+  auto x1 = EsCreateGraphInputWithDetails(graph_, 0, "x1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto x2 = EsCreateGraphInputWithDetails(graph_, 1, "x2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto gamma = EsCreateGraphInputWithDetails(graph_, 2, "gamma", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto beta = EsCreateGraphInputWithDetails(graph_, 3, "beta", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x1, nullptr);
   ASSERT_NE(x2, nullptr);
   ASSERT_NE(gamma, nullptr);
@@ -5214,7 +5214,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAddLayerNormWithGuard) {
   ASSERT_EQ(EsSetGraphOutput(addlayernorm.mean, 1), 0);
   ASSERT_EQ(EsSetGraphOutput(addlayernorm.rstd, 2), 0);
   ASSERT_EQ(EsSetGraphOutput(addlayernorm.x, 3), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5350,14 +5350,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAddLayerNormWithGuard) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForApplyAdagradD) {
-  auto var = EsCreateGraphInputWithDetails(graph_, 0, "var", nullptr);
-  auto accum = EsCreateGraphInputWithDetails(graph_, 1, "accum", nullptr);
-  auto lr = EsCreateGraphInputWithDetails(graph_, 2, "lr", nullptr);
-  auto grad = EsCreateGraphInputWithDetails(graph_, 3, "grad", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(var, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(accum, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(lr, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(grad, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto var = EsCreateGraphInputWithDetails(graph_, 0, "var", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto accum = EsCreateGraphInputWithDetails(graph_, 1, "accum", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto lr = EsCreateGraphInputWithDetails(graph_, 2, "lr", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto grad = EsCreateGraphInputWithDetails(graph_, 3, "grad", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(var, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(accum, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(lr, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(grad, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(var, nullptr);
   ASSERT_NE(accum, nullptr);
   ASSERT_NE(lr, nullptr);
@@ -5367,9 +5367,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForApplyAdagradD) {
   auto s2 = ge::Symbol("s2");
 
   auto applyadagradd = EsApplyAdagradD(var, accum, lr, grad, true, false);
-  ASSERT_EQ(EsSetGraphOutput(applyadagradd.var, 0), 0);
-  ASSERT_EQ(EsSetGraphOutput(applyadagradd.accum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  ASSERT_EQ(EsSetGraphOutput(applyadagradd.ref_var, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(applyadagradd.ref_accum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5390,26 +5390,26 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForApplyAdagradD) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForApplyAdamD) {
-  auto var = EsCreateGraphInputWithDetails(graph_, 0, "var", nullptr);
-  auto m = EsCreateGraphInputWithDetails(graph_, 1, "m", nullptr);
-  auto v = EsCreateGraphInputWithDetails(graph_, 2, "v", nullptr);
-  auto beta1_power = EsCreateGraphInputWithDetails(graph_, 3, "beta1_power", nullptr);
-  auto beta2_power = EsCreateGraphInputWithDetails(graph_, 4, "beta2_power", nullptr);
-  auto lr = EsCreateGraphInputWithDetails(graph_, 5, "lr", nullptr);
-  auto beta1 = EsCreateGraphInputWithDetails(graph_, 6, "beta1", nullptr);
-  auto beta2 = EsCreateGraphInputWithDetails(graph_, 7, "beta2", nullptr);
-  auto epsilon = EsCreateGraphInputWithDetails(graph_, 8, "epsilon", nullptr);
-  auto grad = EsCreateGraphInputWithDetails(graph_, 9, "beta1_power", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(var, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(m, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(v, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(beta1_power, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(beta2_power, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(lr, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(beta1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(beta2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(epsilon, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(grad, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto var = EsCreateGraphInputWithDetails(graph_, 0, "var", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto m = EsCreateGraphInputWithDetails(graph_, 1, "m", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto v = EsCreateGraphInputWithDetails(graph_, 2, "v", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto beta1_power = EsCreateGraphInputWithDetails(graph_, 3, "beta1_power", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto beta2_power = EsCreateGraphInputWithDetails(graph_, 4, "beta2_power", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto lr = EsCreateGraphInputWithDetails(graph_, 5, "lr", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto beta1 = EsCreateGraphInputWithDetails(graph_, 6, "beta1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto beta2 = EsCreateGraphInputWithDetails(graph_, 7, "beta2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto epsilon = EsCreateGraphInputWithDetails(graph_, 8, "epsilon", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto grad = EsCreateGraphInputWithDetails(graph_, 9, "beta1_power", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(var, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(m, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(v, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(beta1_power, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(beta2_power, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(lr, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(beta1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(beta2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(epsilon, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(grad, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(var, nullptr);
   ASSERT_NE(m, nullptr);
   ASSERT_NE(v, nullptr);
@@ -5425,10 +5425,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForApplyAdamD) {
   auto s2 = ge::Symbol("s2");
 
   auto applyadamd = EsApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, false, false);
-  ASSERT_EQ(EsSetGraphOutput(applyadamd.var, 0), 0);
-  ASSERT_EQ(EsSetGraphOutput(applyadamd.m, 1), 0);
-  ASSERT_EQ(EsSetGraphOutput(applyadamd.v, 2), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  ASSERT_EQ(EsSetGraphOutput(applyadamd.ref_var, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(applyadamd.ref_m, 1), 0);
+  ASSERT_EQ(EsSetGraphOutput(applyadamd.ref_v, 2), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5452,20 +5452,20 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForApplyAdamD) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdate) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
-  auto sum = EsCreateGraphInputWithDetails(graph_, 1, "sum", nullptr);
-  auto square_sum = EsCreateGraphInputWithDetails(graph_, 2, "square_sum", nullptr);
-  auto scale = EsCreateGraphInputWithDetails(graph_, 3, "scale", nullptr);
-  auto offset = EsCreateGraphInputWithDetails(graph_, 4, "offset", nullptr);
-  auto mean = EsCreateGraphInputWithDetails(graph_, 5, "mean", nullptr);
-  auto variance = EsCreateGraphInputWithDetails(graph_, 6, "variance", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(sum, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(square_sum, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(scale, std::vector<const char *>({"s0", "s1", "s3"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(offset, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(mean, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(variance, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto sum = EsCreateGraphInputWithDetails(graph_, 1, "sum", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto square_sum = EsCreateGraphInputWithDetails(graph_, 2, "square_sum", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto scale = EsCreateGraphInputWithDetails(graph_, 3, "scale", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto offset = EsCreateGraphInputWithDetails(graph_, 4, "offset", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto mean = EsCreateGraphInputWithDetails(graph_, 5, "mean", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto variance = EsCreateGraphInputWithDetails(graph_, 6, "variance", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(sum, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(square_sum, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(scale, std::vector<const char *>({"s0", "s1", "s3"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(offset, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(mean, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(variance, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(sum, nullptr);
   ASSERT_NE(square_sum, nullptr);
@@ -5480,11 +5480,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdate) {
 
   auto bntrainingupdate = EsBNTrainingUpdate(x, sum, square_sum, scale, offset, mean, variance, 1, 1);
   ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.y, 0), 0);
-  ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.mean, 1), 0);
-  ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.variance, 2), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.ref_mean, 1), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.ref_variance, 2), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.batch_mean, 3), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingupdate.batch_variance, 4), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5514,13 +5514,13 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdate) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NHWC) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x, nullptr);
   auto s3 = ge::Symbol("s3");
   auto bntrainingreduce = EsBNTrainingReduce(x);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("x");
@@ -5561,13 +5561,13 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NHWC) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NCHW) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x, nullptr);
   auto s1 = ge::Symbol("s1");
   auto bntrainingreduce = EsBNTrainingReduce(x);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("x");
@@ -5608,13 +5608,13 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NCHW) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NDHWC) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x, nullptr);
   auto s4 = ge::Symbol("s4");
   auto bntrainingreduce = EsBNTrainingReduce(x);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("x");
@@ -5655,7 +5655,7 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NDHWC) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NDC1HWC0) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x, nullptr);
   auto k1 = ge::Symbol(1);
   auto s2 = ge::Symbol("s2");
@@ -5663,7 +5663,7 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NDC1HWC0) {
   auto bntrainingreduce = EsBNTrainingReduce(x);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("x");
@@ -5704,13 +5704,13 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NDC1HWC0) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NCDHW) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x, nullptr);
   auto s1 = ge::Symbol("s1");
   auto bntrainingreduce = EsBNTrainingReduce(x);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("x");
@@ -5751,12 +5751,12 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_NCDHW) {
 }
 
 TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_ND) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(x, nullptr);
   auto bntrainingreduce = EsBNTrainingReduce(x);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto data_node0 = cg->FindNode("x");
@@ -5790,8 +5790,8 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_ND) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForGelu) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -5799,7 +5799,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGelu) {
 
   auto gelu = EsGelu(data0);
   ASSERT_EQ(EsSetGraphOutput(gelu, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5816,12 +5816,12 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGelu) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForFusedMulAddN) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -5831,7 +5831,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFusedMulAddN) {
 
   auto fusedMulAddN = EsFusedMulAddN(data0, data1, data2);
   ASSERT_EQ(EsSetGraphOutput(fusedMulAddN, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5848,10 +5848,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFusedMulAddN) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForFloorDiv) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -5860,7 +5860,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFloorDiv) {
   auto floorDiv = EsFloorDiv(data0, data1);
 
   ASSERT_EQ(EsSetGraphOutput(floorDiv, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -5875,10 +5875,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFloorDiv) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForFloorMod) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -5887,7 +5887,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFloorMod) {
   auto floorMod = EsFloorMod(data0, data1);
 
   ASSERT_EQ(EsSetGraphOutput(floorMod, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -5902,16 +5902,16 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForFloorMod) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
-  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr);
-  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data4, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data3, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data4, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
@@ -5924,7 +5924,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV2) {
   auto layernormxbackparopv2 = EsLayerNormXBackpropV2(data0, data1, data2, data3, data4);
   ASSERT_EQ(EsSetGraphOutput(layernormxbackparopv2.pd_x, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(layernormxbackparopv2.res_for_gamma, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5945,8 +5945,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV2) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForL2Loss) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -5954,7 +5954,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForL2Loss) {
 
   auto l2Loss = EsL2Loss(data0);
   ASSERT_EQ(EsSetGraphOutput(l2Loss, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -5983,16 +5983,16 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForL2Loss) {
  *                 NetOutput
  */
 TEST_F(SymbolicShapeInferenceST, InferShapeForSelectV2Success) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
 
   const auto selectv2 = EsSelectV2(data0, data1, data2);
   ASSERT_EQ(EsSetGraphOutput(selectv2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6099,12 +6099,12 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSelectV2Success) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSelectV2Fail) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s3", "s2"}).data(), 2), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s3", "s2"}).data(), 2), 0);
 
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
@@ -6117,7 +6117,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSelectV2Fail) {
 
   auto selectv2 = EsSelectV2(data0, data1, data2);
   ASSERT_EQ(EsSetGraphOutput(selectv2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6127,14 +6127,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSelectV2Fail) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdateGrad) {
-  auto grads = EsCreateGraphInputWithDetails(graph_, 0, "grads", nullptr);
-  auto x = EsCreateGraphInputWithDetails(graph_, 1, "x", nullptr);
-  auto batch_mean = EsCreateGraphInputWithDetails(graph_, 2, "batch_mean", nullptr);
-  auto batch_variance = EsCreateGraphInputWithDetails(graph_, 3, "batch_variance", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(grads, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(batch_mean, std::vector<const char *>({"s3"}).data(), 1), 0);
-  ASSERT_EQ(EsSetSymbolShape(batch_variance, std::vector<const char *>({"s3"}).data(), 1), 0);
+  auto grads = EsCreateGraphInputWithDetails(graph_, 0, "grads", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto x = EsCreateGraphInputWithDetails(graph_, 1, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto batch_mean = EsCreateGraphInputWithDetails(graph_, 2, "batch_mean", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto batch_variance = EsCreateGraphInputWithDetails(graph_, 3, "batch_variance", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(grads, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(batch_mean, std::vector<const char *>({"s3"}).data(), 1), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(batch_variance, std::vector<const char *>({"s3"}).data(), 1), 0);
 
   ASSERT_NE(grads, nullptr);
   ASSERT_NE(x, nullptr);
@@ -6148,7 +6148,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdateGrad) {
   auto bn_training_update_grad_output = EsBNTrainingUpdateGrad(grads, x, batch_mean, batch_variance, 0.0001);
   ASSERT_EQ(EsSetGraphOutput(bn_training_update_grad_output.diff_scale, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(bn_training_update_grad_output.diff_offset, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6169,10 +6169,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdateGrad) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDSuccess) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
-  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(assist, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(assist, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(assist, nullptr);
 
@@ -6183,7 +6183,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDSuccess) {
 
   auto diag_partd = EsDiagPartD(x, assist);
   ASSERT_EQ(EsSetGraphOutput(diag_partd, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6201,10 +6201,10 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDSuccess) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_num_ne_assist_dims_num) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
-  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(assist, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(assist, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(assist, nullptr);
 
@@ -6215,7 +6215,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_n
 
   auto diag_partd = EsDiagPartD(x, assist);
   ASSERT_EQ(EsSetGraphOutput(diag_partd, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6225,10 +6225,10 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_n
 }
 
 TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_ne_assist_dims) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
-  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(assist, std::vector<const char *>({"s1", "s2", "s3", "s0"}).data(), 4), 0);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(assist, std::vector<const char *>({"s1", "s2", "s3", "s0"}).data(), 4), 0);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(assist, nullptr);
 
@@ -6239,7 +6239,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_n
 
   auto diag_partd = EsDiagPartD(x, assist);
   ASSERT_EQ(EsSetGraphOutput(diag_partd, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6249,10 +6249,10 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_n
 }
 
 TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_is_not_even) {
-  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
-  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(assist, std::vector<const char *>({"s1", "s2", "s3", "s0"}).data(), 3), 0);
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto assist = EsCreateGraphInputWithDetails(graph_, 1, "assist", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(x, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(assist, std::vector<const char *>({"s1", "s2", "s3", "s0"}).data(), 3), 0);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(assist, nullptr);
 
@@ -6262,7 +6262,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_i
 
   auto diag_partd = EsDiagPartD(x, assist);
   ASSERT_EQ(EsSetGraphOutput(diag_partd, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6272,10 +6272,10 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDFail_input_dims_i
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForEluGrad) {
-  auto grads = EsCreateGraphInputWithDetails(graph_, 0, "grads", nullptr);
-  auto activations = EsCreateGraphInputWithDetails(graph_, 1, "activations", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(grads, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(activations, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto grads = EsCreateGraphInputWithDetails(graph_, 0, "grads", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto activations = EsCreateGraphInputWithDetails(graph_, 1, "activations", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(grads, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(activations, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(grads, nullptr);
   ASSERT_NE(activations, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6284,7 +6284,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEluGrad) {
   auto eluGrad = EsEluGrad(grads, activations);
 
   ASSERT_EQ(EsSetGraphOutput(eluGrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -6299,10 +6299,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForEluGrad) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxGrad) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6312,7 +6312,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxGrad) {
   auto softmaxGrad = EsSoftmaxGrad(data0, data1, axes.data(), axes.size());
 
   ASSERT_EQ(EsSetGraphOutput(softmaxGrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -6327,10 +6327,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxGrad) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSoftplus) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -6343,7 +6343,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftplus) {
   auto mul = EsMul(data0, add);
   auto softplus = EsSoftplus(mul);
   ASSERT_EQ(EsSetGraphOutput(softplus, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6362,10 +6362,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSoftplus) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTanhGrad) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6374,7 +6374,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTanhGrad) {
   auto tanhGrad = EsTanhGrad(data0, data1, false);
 
   ASSERT_EQ(EsSetGraphOutput(tanhGrad, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -6389,8 +6389,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTanhGrad) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Success) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6401,7 +6401,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Success) {
   auto padv3 = EsPadV3(data0, const0, {}, "edge",true);
 
   ASSERT_EQ(EsSetGraphOutput(padv3, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("PadV3");
@@ -6419,8 +6419,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Success) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_type_err) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6431,7 +6431,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_type_err) {
   auto padv3 = EsPadV3(data0, const0, {}, "edge",true);
 
   ASSERT_EQ(EsSetGraphOutput(padv3, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("PadV3");
@@ -6444,8 +6444,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_type_err) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error1) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6456,7 +6456,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error1
   auto padv3 = EsPadV3(data0, const0, {}, "edge",true);
 
   ASSERT_EQ(EsSetGraphOutput(padv3, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("PadV3");
@@ -6469,8 +6469,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error1
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6481,7 +6481,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error2
   auto padv3 = EsPadV3(data0, const0, {}, "edge",true);
 
   ASSERT_EQ(EsSetGraphOutput(padv3, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("PadV3");
@@ -6534,10 +6534,10 @@ ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinSuccess) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6549,7 +6549,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinSuccess) {
   auto unsortedsegmentmin = EsUnsortedSegmentMin(data0, data1, const0);
 
   ASSERT_EQ(EsSetGraphOutput(unsortedsegmentmin, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("UnsortedSegmentMin");
@@ -6566,10 +6566,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinSuccess) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segments_shape_ne_1) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6581,7 +6581,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segment
   auto unsortedsegmentmin = EsUnsortedSegmentMin(data0, data1, const0);
 
   ASSERT_EQ(EsSetGraphOutput(unsortedsegmentmin, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("UnsortedSegmentMin");
@@ -6594,10 +6594,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segment
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segments_value_size_ne_1) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6609,7 +6609,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segment
   auto unsortedsegmentmin = EsUnsortedSegmentMin(data0, data1, const0);
 
   ASSERT_EQ(EsSetGraphOutput(unsortedsegmentmin, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("UnsortedSegmentMin");
@@ -6622,10 +6622,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segment
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segments_dtype_error) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6637,7 +6637,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segment
   auto unsortedsegmentmin = EsUnsortedSegmentMin(data0, data1, const0);
 
   ASSERT_EQ(EsSetGraphOutput(unsortedsegmentmin, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   auto node = cg->FindFirstNodeMatchType("UnsortedSegmentMin");
@@ -6650,10 +6650,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinFail_num_segment
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSparseSoftmaxCrossEntropyWithLogits) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1"}).data(), 2), 0);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0"}).data(), 1), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1"}).data(), 2), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0"}).data(), 1), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   auto s0 = ge::Symbol("s0");
@@ -6662,7 +6662,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSparseSoftmaxCrossEntropyWithLogit
 
   ASSERT_EQ(EsSetGraphOutput(res.loss, 0), 0);
   ASSERT_EQ(EsSetGraphOutput(res.backprop, 1), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
   SymbolicShapeInference ssi;
@@ -6681,10 +6681,10 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSparseSoftmaxCrossEntropyWithLogit
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForAssign) {
 
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
 
@@ -6696,7 +6696,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAssign) {
   auto assign = EsAssign(data0, data1, false, false);
   // auto assign = EsAbs(data0);
   ASSERT_EQ(EsSetGraphOutput(assign, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6715,8 +6715,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForAssign) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForGatherV2) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
   std::vector<int64_t> const_data = {2, 3};
   auto const0 = EsCreateVectorInt64(graph_, const_data.data(), 2);
@@ -6731,7 +6731,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGatherV2) {
 
   auto gatherv2 = EsGatherV2(data0, const0, const1, 0,true, true);
   ASSERT_EQ(EsSetGraphOutput(gatherv2, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6759,15 +6759,15 @@ REG_OP(MatMul)
     .OP_END_FACTORY_REG(MatMul)
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForMatMul) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
   ASSERT_NE(data1, nullptr);
   ASSERT_NE(data2, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s0"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s2"}).data(), 1), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s1", "s0"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s2", "s1"}).data(), 2), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data2, std::vector<const char *>({"s2"}).data(), 1), 0);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6775,7 +6775,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForMatMul) {
 
   auto matmul = EsMatMul(data0, data1, data2, true, true);
   ASSERT_EQ(EsSetGraphOutput(matmul, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6792,9 +6792,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForMatMul) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForSqueeze) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "1", "s2", "1"}).data(), 5), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "1", "s2", "1"}).data(), 5), 0);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6802,7 +6802,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSqueeze) {
   const vector<int64_t> axis = {2, 4};
   auto squeeze = EsSqueeze(data0, axis.data(), static_cast<int64_t>(axis.size()));
   ASSERT_EQ(EsSetGraphOutput(squeeze, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6819,9 +6819,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSqueeze) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsGtMultiSize) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6831,7 +6831,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsGtMultiSize) {
   const vector<int64_t> multiples = {2, 4};
   auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
   ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6848,9 +6848,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsGtMultiSize) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsLtMultiSize) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6862,7 +6862,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsLtMultiSize) {
   const vector<int64_t> multiples = {1, 2, 3, 4};
   auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
   ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6879,9 +6879,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsLtMultiSize) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsEqMultiSize) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
@@ -6892,7 +6892,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsEqMultiSize) {
   const vector<int64_t> multiples = {1, 2, 3};
   auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
   ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6909,14 +6909,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsEqMultiSize) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTileDMultiSizeGt8) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   const vector<int64_t> multiples = {1, 2, 3, 4, 5, 6, 7, 8, 9};
   auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
   ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6929,9 +6929,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTileDMultiSizeGt8) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTranspose) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   std::vector<int32_t> perm = {1, 0, 2};
   int64_t perm_dim = 3;
   auto perm_tensor = EsCreateConstInt32(graph_, perm.data(), &perm_dim, 1);
@@ -6942,7 +6942,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTranspose) {
 
   auto transpose = EsTranspose(data0, perm_tensor);
   ASSERT_EQ(EsSetGraphOutput(transpose, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -6976,9 +6976,9 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTranspose) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForTransposeD) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
   std::vector<int64_t> perm = {1, 0, 2};
 
   auto s0 = ge::Symbol("s0");
@@ -6987,7 +6987,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForTransposeD) {
 
   auto transpose = EsTransposeD(data0, perm.data(), perm.size());
   ASSERT_EQ(EsSetGraphOutput(transpose, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -7010,14 +7010,14 @@ REG_OP(Unpack)
     .ATTR(axis, Int, 0)
     .OP_END_FACTORY_REG(Unpack)
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnpack) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   ASSERT_NE(data0, nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -7051,11 +7051,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForUnpack) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForGather) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
   ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "s2", "s3"}).data(), 3), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
+  ASSERT_EQ(EsSetOriginSymbolShape(data1, std::vector<const char *>({"s1", "s2", "s3"}).data(), 3), 0);
   ASSERT_NE(data1, nullptr);
   std::vector<int64_t> const_data = {2, 3};
   auto const0 = EsCreateVectorInt64(graph_, const_data.data(), 2);
@@ -7069,7 +7069,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGather) {
   auto mul = EsMul(data0, add);
   auto gather = EsGather(mul, const0, false, 0,true, true);
   ASSERT_EQ(EsSetGraphOutput(gather, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -7087,14 +7087,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGather) {
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastToGraphWithGuard) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_UNDEFINED, C_Format::C_FORMAT_RESERVED, nullptr, 0);
   std::vector<int32_t> const_data0 = {3, 2, 3, 4};
   std::vector<int64_t> const_dim = {4};
   auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
   ASSERT_NE(data0, nullptr);
   auto broadcast_to = EsBroadcastTo(data0, const0);
   ASSERT_EQ(EsSetGraphOutput(broadcast_to, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraphAndReset(graph_))));
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
