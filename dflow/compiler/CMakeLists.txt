@@ -71,7 +71,16 @@ target_compile_options(dflow_runner PRIVATE
     -fvisibility=default
 )
 
-target_include_directories(dflow_runner SYSTEM PRIVATE
+add_dependencies(dflow_runner data_flow_base_proto graphengine_protos data_flow_protos)
+
+target_include_directories(dflow_runner SYSTEM PUBLIC
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
+    ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
+)
+
+target_include_directories(dflow_runner PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/inc
@@ -84,13 +93,11 @@ target_include_directories(dflow_runner SYSTEM PRIVATE
     ${AIR_CODE_DIR}/api/session
     ${AIR_CODE_DIR}
     ${CMAKE_BINARY_DIR}
-    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
-    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}/pkg_inc
     ${TOP_DIR}/runtime/include/external
     ${TOP_DIR}/runtime/include/external/acl/error_codes
     ${AIR_CODE_DIR}/dflow/inc/data_flow
-    )
+)
 
 target_link_options(dflow_runner PRIVATE
     -Wl,-Bsymbolic
