@@ -414,6 +414,7 @@ target_link_libraries(npu_executor_static PRIVATE
         -Wl,--no-as-needed
         unified_dlog
         ascend_protobuf
+        data_flow_base
         json
         runtime
         adump_server
