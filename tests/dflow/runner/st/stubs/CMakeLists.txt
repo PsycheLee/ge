@@ -30,7 +30,7 @@ target_compile_definitions(df_st_stubs PRIVATE
 )
 
 target_compile_options(df_st_stubs PRIVATE
-    ${AIR_COMMON_COMPILE_OPTION}
+    -fno-access-control
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
 )

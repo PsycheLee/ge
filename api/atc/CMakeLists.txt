@@ -127,7 +127,7 @@ target_link_libraries(atc_static PRIVATE
         json
         runtime
         slog
-	mmpa
+        mmpa
         -lrt
         -ldl
         )

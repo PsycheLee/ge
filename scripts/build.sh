@@ -70,6 +70,7 @@ checkopts()
   ENABLE_ST="off"
   ENABLE_ST_WHOLE_PROCESS="off"
   ENABLE_ASAN="false"
+  ENABLE_GCOV="false"
   ENABLE_RUN_LLT="on"
   CMAKE_BUILD_TYPE="Release"
 
@@ -115,6 +116,8 @@ checkopts()
       c)
         ENABLE_LLT_COV="on"
         CMAKE_BUILD_TYPE="GCOV"
+        ENABLE_ASAN="true"
+        ENABLE_GCOV="true"
         ;;
       h)
         usage
@@ -289,6 +292,8 @@ build_air()
   cmake -D BUILD_OPEN_PROJECT=True \
         -D ENABLE_OPEN_SRC=True \
         -D ENABLE_LLT_COV=${ENABLE_LLT_COV} \
+        -D ENABLE_ASAN=${ENABLE_ASAN} \
+        -D ENABLE_GCOV=${ENABLE_GCOV} \
         -D ENGINE_DT=${ENGINE_DT} \
         -D ENABLE_FE_LLT=${ENABLE_FE_LLT} \
         -D ENABLE_FFTS_LLT=${ENABLE_FFTS_LLT} \
