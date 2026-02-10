@@ -70,7 +70,7 @@ Status Om2Utils::GetOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_
 
 Status Om2Utils::CreateOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_dir) {
   GE_ASSERT_SUCCESS(GetOm2WorkspaceDir(ws_dir, sub_dir));
-  GE_ASSERT_TRUE(mmAccess2(ws_dir.c_str(), M_F_OK) != EN_OK);
+  GE_ASSERT_TRUE(mmAccess2(ws_dir.c_str(), M_F_OK) != EN_OK, "[OM2] Temporary workspace dir ");
   GE_ASSERT_TRUE(ge::CreateDir(ws_dir) == 0);
   return ge::GRAPH_SUCCESS;
 }

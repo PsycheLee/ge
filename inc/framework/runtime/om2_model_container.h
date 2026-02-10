@@ -14,6 +14,11 @@
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
 #include "runtime/rts/rts_stream.h"
+#include <memory>
+
+namespace ge {
+class JsonFile;
+}
 
 namespace gert {
 using Om2ModelHandle = void *;
@@ -25,7 +30,7 @@ using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, gert
 struct RunModelInfo {
   std::string so_file;
   std::vector<std::string> source_code_files;
-  std::string model_meta_json_file;
+  std::unique_ptr<ge::JsonFile> model_meta_json;
   void *so_handle;
   Om2ModelHandle model_handle;
   CreateFunc create_func;
