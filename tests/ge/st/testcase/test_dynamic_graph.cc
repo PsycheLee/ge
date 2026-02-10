@@ -3425,7 +3425,7 @@ TEST_F(DynamicGraphTest, TestNotSupportDynamicShape) {
 UINT32 StubTiling4ST(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   auto tiling_context = reinterpret_cast<gert::TilingContext *>(context);
   auto tiling_data = tiling_context->GetTilingData<uint64_t>();
   *tiling_data = 100;

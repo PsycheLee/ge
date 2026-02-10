@@ -35,7 +35,7 @@ UINT32 FakeTiling(gert::KernelContext *context) {
   auto tiling_data = tiling_context->GetTilingData<uint64_t>();
   GE_ASSERT_NOTNULL(tiling_data);
   tiling_context->SetTilingKey(0);
-  tiling_context->SetBlockDim(32);
+  tiling_context->SetSimdNumBlocks(32);
   auto workspaces = tiling_context->GetWorkspaceSizes(1);
   workspaces[0] = 4096;
   *tiling_data = 100;

@@ -140,7 +140,7 @@ inline ge::graphStatus BuildTilingOutputs(const ge::FastNode *node, KernelContex
   auto workspace_av = context->GetOutput(TilingContext::kOutputWorkspace);
   auto tiling_key = context->GetOutputPointer<uint64_t>(TilingContext::kOutputTilingKey);
   auto atomic_clean_flag = context->GetOutputPointer<bool>(TilingContext::kOutputAtomicCleanFlag);
-  auto block_dim = context->GetOutputPointer<uint64_t>(TilingContext::kOutputBlockDim);
+  auto block_dim = context->GetOutputPointer<uint64_t>(TilingContext::kOutputSimdNumBlocks);
   auto tiling_cond = context->GetOutputPointer<int32_t>(TilingContext::kOutputTilingCond);
   if ((node_type == nullptr) || (tiling_data_av == nullptr) || (workspace_av == nullptr) || (tiling_key == nullptr) ||
       (atomic_clean_flag == nullptr) || (block_dim == nullptr) || (tiling_cond == nullptr)) {
