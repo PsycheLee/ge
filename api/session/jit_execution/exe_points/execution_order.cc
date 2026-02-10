@@ -71,7 +71,7 @@ Status ExecutionOrder::NextPoint(const ExecutionPoint &ep, const std::vector<GeT
 Status ExecutionOrder::AddNewSlice(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                    ExecutionPoint *&new_ep) {
   std::vector<NodePtr> infered_nodes;
-  GE_ASSERT_SUCCESS(JitInferUtils::InferSymbolForGraph(graph, inputs, infered_nodes));
+  GE_ASSERT_SUCCESS(JitInferUtils::InferSymbolForGraph(graph, inputs, graph_manager_, infered_nodes));
   PartionResult partition_result;
   if (!infered_nodes.empty()) {
     GE_ASSERT_SUCCESS(BinaryPartitioner::Partition(graph, infered_nodes, partition_result));

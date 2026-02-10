@@ -15,6 +15,7 @@
 #include "graph/compute_graph.h"
 #include "execution_point.h"
 #include "exe_graph/runtime/tensor.h"
+#include "graph/manager/graph_manager.h"
 
 namespace ge {
 struct UserGraph {
@@ -28,7 +29,8 @@ struct UserGraph {
 class ExecutionOrder {
  public:
   ExecutionOrder() = delete;
-  explicit ExecutionOrder(const UserGraph &user_graph) : user_graph_(user_graph), is_unknown_input_shape_(false) {}
+  explicit ExecutionOrder(const UserGraph &user_graph, GraphManager &graph_manager) :
+    user_graph_(user_graph), graph_manager_(graph_manager) , is_unknown_input_shape_(false) {}
 
   // Retrieves the first slice graph to execute.
   // Returns nullptr when failed.
@@ -57,6 +59,7 @@ class ExecutionOrder {
   // todo add io relation between slicing graph later
   std::vector<gert::Tensor> graph_inputs_;
   bool is_unknown_input_shape_;
+  GraphManager &graph_manager_;
   friend class ExecutionOrderUtil;
 };
 }  // namespace ge

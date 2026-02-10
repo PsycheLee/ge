@@ -50,7 +50,7 @@ class UserGraphControl {
   UserGraphControl(uint32_t user_graph_id, const ComputeGraphPtr &graph, CompileContext &compile_context,
                    GraphManager &graph_manager)
       : user_graph_id_(user_graph_id),
-        order_(UserGraph({user_graph_id, graph})),
+        order_(UserGraph({user_graph_id, graph}), graph_manager),
         compile_context_(compile_context),
         graph_manager_(graph_manager),
         jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true),

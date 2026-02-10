@@ -15,6 +15,7 @@
 #include "graph/compute_graph.h"
 #include "graph/preprocess/graph_prepare.h"
 #include "graph/optimize/graph_optimize.h"
+#include "graph/manager/graph_manager.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "exe_graph/runtime/tensor.h"
 
@@ -22,7 +23,7 @@ namespace ge {
 class JitInferUtils {
  public:
   static Status InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
-                                    std::vector<NodePtr> &infered_nodes);
+                                    const GraphManager &graph_manager, std::vector<NodePtr> &infered_nodes);
 
   static Status PrepareBeforeInferSymbol(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs);
 
