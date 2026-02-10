@@ -313,7 +313,7 @@ TEST_F(UtestGeLocalNodeExecutor, test_DependInputShapeTask) {
   ge_root_model->SetSubgraphInstanceNameToModel("sub", ge_sub_model);
   HybridModel hybrid_model(ge_root_model);
 
-  NodePtr node = CreateNode(*graph, "shape", SHAPE, 2, 1);
+  NodePtr node = CreateNode(*graph, "shape", SHAPE, 1, 1);
 
   std::unique_ptr<NodeItem> new_node;
   ASSERT_EQ(NodeItem::Create(node, new_node), SUCCESS);
