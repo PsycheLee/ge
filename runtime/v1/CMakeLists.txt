@@ -53,11 +53,13 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/model_args_manager.cc
     graph/load/model_manager/aicpu_resources.cc
     graph/load/model_manager/model_utils.cc
+    graph/load/model_manager/sink_only_allocator.cc
     graph/load/model_manager/task_info/args_format/args_format_utils.cc
     graph/load/model_manager/kernel/kernel_register_info_builder.cc
     graph/load/model_manager/kernel/model_kernel_handles_manager.cc
     graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc
     graph/load/model_manager/task_info/fe/cmo_task_info.cc
+    graph/load/model_manager/task_info/fe/custom_task_info.cc
     graph/load/model_manager/task_info/rts/cmo_addr_task_info.cc
     graph/load/model_manager/task_info/fe/dsa_task_info.cc
     graph/load/model_manager/task_info/dvpp/dvpp_task_info.cc
@@ -77,7 +79,6 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/fe/fusion_start_task_info.cc
     graph/load/model_manager/task_info/fe/fusion_stop_task_info.cc
     graph/load/model_manager/task_info/fe/fusion_task_info.cc
-    graph/load/model_manager/task_info/fe/custom_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_task_info.cc
     graph/load/model_manager/task_info/hccl/hccl_util.cc
     graph/load/model_manager/task_info/aicpu/kernel_ex_task_info.cc
@@ -359,6 +360,7 @@ target_compile_definitions(davinci_executor PRIVATE
 
 target_include_directories(davinci_executor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${ASCEND_INSTALL_PATH}/pkg_inc
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
