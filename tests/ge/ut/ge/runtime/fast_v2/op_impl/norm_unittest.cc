@@ -22,7 +22,7 @@ class NormUT : public testing::Test {};
 
 enum TilingOutputIndex {
   kOutputTilingKey,
-  kOutputBlockDim,
+  kOutputSimdNumBlocks,
   kOutputAtomicCleanFlag,
   kOutputTilingData,
   kOutputWorkspace,

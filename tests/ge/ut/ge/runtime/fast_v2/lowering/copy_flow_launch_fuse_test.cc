@@ -61,7 +61,7 @@ std::vector<ValueHolderPtr> CreateLaunchKernelCommonInputs(const vector<ValueHol
   std::vector<ValueHolderPtr> common_inputs = {
       ValueHolder::CreateFeed(0),
       ValueHolder::CreateSingleDataOutput("InnerData", {}),
-      tiling_out[TilingContext::kOutputBlockDim],
+      tiling_out[TilingContext::kOutputSimdNumBlocks],
       ValueHolder::CreateSingleDataOutput("InnerData", {}),
       ValueHolder::CreateSingleDataOutput("InnerData", {}),
       ValueHolder::CreateSingleDataOutput("InnerData", {}),
@@ -610,7 +610,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel) {
   EXPECT_EQ(topo_checker1.StrictConnectFrom({
                 {"Data", 0},
                 {"InnerData", 0},
-                {"Tiling", TilingContext::kOutputBlockDim},
+                {"Tiling", TilingContext::kOutputSimdNumBlocks},
                 {"InnerData", 0},
                 {"InnerData", 0},
                 {"InnerData", 0},
@@ -631,7 +631,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel) {
   EXPECT_EQ(topo_checker2.StrictConnectFrom({
                 {"Data", 0},
                 {"InnerData", 0},
-                {"Tiling", TilingContext::kOutputBlockDim},
+                {"Tiling", TilingContext::kOutputSimdNumBlocks},
                 {"InnerData", 0},
                 {"InnerData", 0},
                 {"InnerData", 0},
@@ -760,7 +760,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_3LaunchKernel) {
   EXPECT_EQ(topo_checker1.StrictConnectFrom({
                 {"Data", 0},
                 {"InnerData", 0},
-                {"Tiling", TilingContext::kOutputBlockDim},
+                {"Tiling", TilingContext::kOutputSimdNumBlocks},
                 {"InnerData", 0},
                 {"InnerData", 0},
                 {"InnerData", 0},
@@ -780,7 +780,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_3LaunchKernel) {
   FastNodeTopoChecker topo_checker2(launch_kernel2);
   EXPECT_EQ(topo_checker2.StrictConnectFrom({{"Data", 0},
                                              {"InnerData", 0},
-                                             {"Tiling", TilingContext::kOutputBlockDim},
+                                             {"Tiling", TilingContext::kOutputSimdNumBlocks},
                                              {"InnerData", 0},
                                              {"InnerData", 0},
                                              {"InnerData", 0},
@@ -1074,7 +1074,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel_H2D) {
   EXPECT_EQ(topo_checker1.StrictConnectFrom({
                 {"Data", 0},
                 {"InnerData", 0},
-                {"Tiling", TilingContext::kOutputBlockDim},
+                {"Tiling", TilingContext::kOutputSimdNumBlocks},
                 {"InnerData", 0},
                 {"InnerData", 0},
                 {"InnerData", 0},
@@ -1095,7 +1095,7 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelWithHandle_2LaunchKernel_H2D) {
   EXPECT_EQ(topo_checker2.StrictConnectFrom({
                 {"Data", 0},
                 {"InnerData", 0},
-                {"Tiling", TilingContext::kOutputBlockDim},
+                {"Tiling", TilingContext::kOutputSimdNumBlocks},
                 {"InnerData", 0},
                 {"InnerData", 0},
                 {"InnerData", 0},

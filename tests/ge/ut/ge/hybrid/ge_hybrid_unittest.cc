@@ -201,7 +201,7 @@ TEST_F(UtestGeHybrid, task_update_tiling_info) {
   gert::OpImplKernelRegistry::TilingKernelFunc op_tiling_func = [](gert::TilingContext *tiling_context) -> graphStatus {
     // simulate op write tiling info
     tiling_context->SetTilingKey(1);
-    tiling_context->SetBlockDim(2);
+    tiling_context->SetSimdNumBlocks(2);
     tiling_context->SetNeedAtomic(true);
     tiling_context->SetTilingCond(3);
     return ge::GRAPH_SUCCESS;

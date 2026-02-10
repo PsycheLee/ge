@@ -1589,7 +1589,7 @@ bool Norm::ConstPostWriteTilingData() {
     if (status == ge::GRAPH_FAILED) {
       return false;
     }
-    status = context->SetBlockDim(compileInfo->const_block_dims.at(tiling_key));
+    status = context->SetSimdNumBlocks(compileInfo->const_block_dims.at(tiling_key));
     if (status == ge::GRAPH_FAILED) {
       return false;
     }
@@ -1631,7 +1631,7 @@ bool Norm::WriteTilingData() {
       tiling_data->Append(static_cast<int32_t>(tilingInfo.ub_tiling_axis));
       tiling_data->Append(static_cast<int32_t>(tilingInfo.ub_tiling_factor));
     }
-    auto status = context->SetBlockDim(tilingInfo.block_dim);
+    auto status = context->SetSimdNumBlocks(tilingInfo.block_dim);
     if (status == ge::GRAPH_FAILED) {
       return false;
     }
@@ -1643,7 +1643,7 @@ bool Norm::WriteTilingData() {
     return false;
   }
 
-  status = context->SetBlockDim(tilingInfo.block_dim);
+  status = context->SetSimdNumBlocks(tilingInfo.block_dim);
   if (status == ge::GRAPH_FAILED) {
     return false;
   }

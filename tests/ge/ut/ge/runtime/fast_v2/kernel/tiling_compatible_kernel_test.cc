@@ -372,7 +372,7 @@ TEST_F(TilingCompatibleKernelTest, test_tiling_func_v4_success) {
   auto tiling_key =
       run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputTilingKey)->GetValue<uint64_t>();
   auto block_dims =
-      run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputBlockDim)->GetValue<uint64_t>();
+      run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputSimdNumBlocks)->GetValue<uint64_t>();
   auto clear_atomic_flag =
       run_context.GetContext<KernelContext>()->GetOutput(TilingContext::kOutputAtomicCleanFlag)->GetValue<bool>();
   auto tiling_data_ret =

@@ -164,7 +164,7 @@ TEST_F(TilingContextBuilderUT, BuildTilingContextHolderSuccess) {
 
   // simulate op write tiling info
   tiling_context->SetTilingKey(123);
-  tiling_context->SetBlockDim(456);
+  tiling_context->SetSimdNumBlocks(456);
   tiling_context->SetNeedAtomic(true);
   // write tiling data
   DummyTilingParams *tiling_data_ptr = tiling_context->GetTilingData<DummyTilingParams>();
@@ -181,7 +181,7 @@ TEST_F(TilingContextBuilderUT, BuildTilingContextHolderSuccess) {
 
   // get from context
   EXPECT_EQ(tiling_context->GetTilingKey(), 123);
-  EXPECT_EQ(tiling_context->GetBlockDim(), 456);
+  EXPECT_EQ(tiling_context->GetSimdNumBlocks(), 456);
   EXPECT_EQ(tiling_context->NeedAtomic(), true);
   EXPECT_EQ(tiling_context->GetTilingCond(), 789);
 

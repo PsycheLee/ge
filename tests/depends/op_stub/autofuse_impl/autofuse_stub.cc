@@ -59,7 +59,7 @@ uint32_t TilingFunc(TilingSymbolEvalContext *context) {
   auto tiling_parser = kernel_context->GetInputValue<AfTilingParseData *>(input_data_num + 1);
   auto block_dim = tiling_parser->aiv_num;
 
-  context->SetBlockDim(block_dim);
+  context->SetSimdNumBlocks(block_dim);
   *context->GetWorkspaceSizes(1) = 1024;
   return 0;
 }

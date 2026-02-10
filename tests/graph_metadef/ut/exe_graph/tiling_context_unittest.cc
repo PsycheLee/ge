@@ -429,10 +429,10 @@ TEST_F(TilingContextUT, SetBlockDimOk) {
 
   auto context = holder.GetContext<TilingContext>();
 
-  context->SetBlockDim(10);
-  EXPECT_EQ(context->GetBlockDim(), 10);
+  context->SetSimdNumBlocks(10);
+  EXPECT_EQ(context->GetSimdNumBlocks(), 10);
   EXPECT_EQ(*reinterpret_cast<uint32_t *>(&(
-                holder.holder.value_holder_[holder.kernel_input_num + TilingContext::kOutputBlockDim].any_value_.data)),
+                holder.holder.value_holder_[holder.kernel_input_num + TilingContext::kOutputSimdNumBlocks].any_value_.data)),
             10);
   EXPECT_EQ(context->SetAicpuBlockDim(4U), ge::GRAPH_SUCCESS);
   EXPECT_EQ(context->GetAicpuBlockDim(), 4U);

@@ -528,7 +528,7 @@ ge::Status LoweringMixL2PreProc(const ge::NodePtr &node, const LowerInput &lower
     proc_args.tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
         proc_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTilingDataBase)]);
     proc_args.workspaces = proc_args.tiling_ret[TilingContext::kOutputWorkspace];
-    proc_args.block_dim = proc_args.tiling_ret[TilingContext::kOutputBlockDim];
+    proc_args.block_dim = proc_args.tiling_ret[TilingContext::kOutputSimdNumBlocks];
     proc_args.schedule_mode = proc_args.tiling_ret[TilingContext::kOutputScheduleMode];
     proc_args.tiling_key = proc_args.tiling_ret[TilingContext::kOutputTilingKey];
   } else if (!is_unknown && tiling_info != nullptr) {
