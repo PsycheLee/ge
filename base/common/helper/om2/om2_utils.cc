@@ -70,7 +70,10 @@ Status Om2Utils::GetOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_
 
 Status Om2Utils::CreateOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_dir) {
   GE_ASSERT_SUCCESS(GetOm2WorkspaceDir(ws_dir, sub_dir));
-  GE_ASSERT_TRUE(mmAccess2(ws_dir.c_str(), M_F_OK) != EN_OK);
+  if (mmAccess2(ws_dir.c_str(), M_F_OK) == EN_OK) {
+    GELOGI("[OM2] Temporary workspace %s is not empty, will be cleared.", ws_dir.c_str());
+    GE_ASSERT_TRUE(mmRmdir(ws_dir.c_str()) == 0, "[OM2] Failed to remove dir:%s.", ws_dir.c_str());
+  }
   GE_ASSERT_TRUE(ge::CreateDir(ws_dir) == 0);
   return ge::GRAPH_SUCCESS;
 }
