@@ -73,7 +73,7 @@ else()
                             -DOPENSSL_ROOT_DIR=${CMAKE_THIRD_PARTY_LIB_DIR}/openssl
                             -DOPENSSL_USE_STATIC_LIBS=TRUE
                             # grpc option
-                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_STANDARD=17
                             -DCMAKE_CXX_FLAGS=${GRPC_CXX_FLAGS}
                             -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                             -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
