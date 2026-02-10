@@ -7777,6 +7777,15 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   return SUCCESS;
 }
 
+std::shared_ptr<MemoryBlockManager> DavinciModel::GetAllocator() {
+  auto &allocator = mem_type_to_allocator_[RT_MEMORY_HBM];
+  if (allocator == nullptr) {
+    allocator = ge::MakeShared<MemoryBlockManager>(RT_MEMORY_HBM, kHugePagesize);
+    GE_ASSERT_NOTNULL(allocator);
+  }
+  return allocator;
+}
+
 // Add active entry stream for special env.
 Status DavinciModel::AddHeadStream() {
   if (active_stream_list_.empty()) {
