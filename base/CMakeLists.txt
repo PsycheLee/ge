@@ -346,6 +346,7 @@ target_include_directories(ge_common_static PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
     ${METADEF_DIR}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/include/acl
 )
 
 target_link_libraries(ge_common_static PRIVATE
