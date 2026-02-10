@@ -106,7 +106,7 @@ ge::graphStatus FindImplFuncs(const char * const op_type, const gert::OpImplKern
 ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context, OpRunInfoV2 &run_info) {
   auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
   run_info.SetTilingKey(tiling_context->GetTilingKey());
-  run_info.SetBlockDim(tiling_context->GetBlockDim());
+  run_info.SetBlockDim(tiling_context->GetSimdNumBlocks());
   run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
   run_info.SetClearAtomic(tiling_context->NeedAtomic());
   auto tiling_data = tiling_context->GetRawTilingData();
@@ -724,7 +724,7 @@ static ge::graphStatus HandleMatmulTilingCallback(gert::KernelContext *kernel_co
   GE_ASSERT_NOTNULL(workspaces_size);
   wk_size = *(workspaces_size);
   run_info.SetTilingKey(tiling_context->GetTilingKey());
-  aic_num = tiling_context->GetBlockDim();
+  aic_num = tiling_context->GetSimdNumBlocks();
   run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
   run_info.SetClearAtomic(tiling_context->NeedAtomic());
   auto tiling_data = tiling_context->GetRawTilingData();
@@ -751,7 +751,7 @@ static ge::graphStatus HandleAutofuseTilingCallback(gert::KernelContext *kernel_
   run_info.SetTilingCond(tiling_context->GetTilingCond());
   run_info.SetScheduleMode(tiling_context->GetScheduleMode());
   run_info.SetLocalMemorySize(tiling_context->GetLocalMemorySize());
-  aiv_num = tiling_context->GetBlockDim();
+  aiv_num = tiling_context->GetSimdNumBlocks();
   return ge::GRAPH_SUCCESS;
 }
 

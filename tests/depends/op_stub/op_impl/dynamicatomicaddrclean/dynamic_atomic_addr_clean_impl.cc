@@ -148,7 +148,7 @@ ge::graphStatus WriteAtomicTilingData(TilingContext *context, DynamicAtomicAddrC
                          params.burst_len_last_part_last_core_input_scalar,
                          params.repeat_time_last_part_last_core_input_scalar);
   }
-  context->SetBlockDim(params.need_core_num_input_scalar);
+  context->SetSimdNumBlocks(params.need_core_num_input_scalar);
   return ge::GRAPH_SUCCESS;
 }
 

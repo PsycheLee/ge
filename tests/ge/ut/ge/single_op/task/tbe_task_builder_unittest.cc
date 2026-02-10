@@ -152,7 +152,7 @@ TEST_F(UtestTbeTaskBuilder, test_TbeTaskBuilder) {
 UINT32 StubTilingSingleopMix(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   auto tiling_data = context->GetTilingData<uint64_t>();
   *tiling_data = 100;
   return ge::GRAPH_SUCCESS;

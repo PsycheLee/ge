@@ -511,11 +511,11 @@ TEST_F(TilingContextBuilderUT, BuildDeviceTilingContextSuccess) {
   EXPECT_EQ(*tiling_key_ptr, 0x123UL);
 
   // block_dim addr
-  const auto block_dim_ptr = device_context->GetOutputPointer<uint32_t>(TilingContext::kOutputBlockDim);
+  const auto block_dim_ptr = device_context->GetOutputPointer<uint32_t>(TilingContext::kOutputSimdNumBlocks);
   EXPECT_EQ(reinterpret_cast<uint64_t>(block_dim_ptr) % 128U, 0U);
   EXPECT_EQ(ge::PtrToValue(block_dim_ptr),
-            tiling_context_holder.output_addrs_[gert::TilingContext::TilingOutputIndex::kOutputBlockDim]);
-  device_context->SetBlockDim(40U);
+            tiling_context_holder.output_addrs_[gert::TilingContext::TilingOutputIndex::kOutputSimdNumBlocks]);
+  device_context->SetSimdNumBlocks(40U);
   EXPECT_EQ(*block_dim_ptr, 40U);
 
   // op type
