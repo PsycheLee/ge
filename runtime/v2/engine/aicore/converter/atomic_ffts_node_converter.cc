@@ -158,8 +158,8 @@ ge::graphStatus AtomicNodeTiling(const ge::NodePtr &node, const FFTSLowerInput &
       auto tiling_ret = FFTSAtomicTiling(node, clean_node, lower_input, lower_args);
       CHECK_HOLDERS_ALL_OK_RET(tiling_ret, (static_cast<size_t>(TilingContext::kOutputNum) << 1U),
                                return ge::GRAPH_FAILED);
-      pro_arg.blk_dim = tiling_ret[TilingContext::kOutputBlockDim];
-      pro_arg.tail_blk_dim = tiling_ret[TilingContext::kOutputNum + TilingContext::kOutputBlockDim];
+      pro_arg.blk_dim = tiling_ret[TilingContext::kOutputSimdNumBlocks];
+      pro_arg.tail_blk_dim = tiling_ret[TilingContext::kOutputNum + TilingContext::kOutputSimdNumBlocks];
       pro_arg.need_ctr_edge.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
       pro_arg.need_ctr_edge.emplace_back(tiling_ret[TilingContext::kOutputNum + TilingContext::kOutputTilingData]);
     } else if (lower_args.tiling_ret.size() == static_cast<size_t>(TilingContext::kOutputNum)) {
@@ -169,7 +169,7 @@ ge::graphStatus AtomicNodeTiling(const ge::NodePtr &node, const FFTSLowerInput &
       CHECK_HOLDERS_ALL_OK_RET(tiling_ret, static_cast<size_t>(TilingContext::kOutputNum), return ge::GRAPH_FAILED);
       tiling_ret[TilingContext::kOutputTilingData]->RefFrom(
           lower_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kAtomTilingDataBase)]);
-      pro_arg.blk_dim = tiling_ret[TilingContext::kOutputBlockDim];
+      pro_arg.blk_dim = tiling_ret[TilingContext::kOutputSimdNumBlocks];
       pro_arg.tail_blk_dim = pro_arg.blk_dim;
       pro_arg.need_ctr_edge.emplace_back(tiling_ret[TilingContext::kOutputTilingData]);
       pro_arg.proc_type = static_cast<uint32_t>(kernel::AtomProcType::DY_OP);

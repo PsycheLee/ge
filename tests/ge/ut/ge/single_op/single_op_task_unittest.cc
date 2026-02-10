@@ -268,7 +268,7 @@ TEST_F(UtestSingleOpTask, test_atomic_init) {
 UINT32 StubTilingNeedAtomic(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   size_t *workspace_size = context->GetWorkspaceSizes(2);
   *workspace_size = 66U;
   *(workspace_size + 1) = 88U;
