@@ -38,6 +38,21 @@ class JsonFile {
     }
   }
 
+  JsonFile(const uint8_t *data, size_t data_size) noexcept : valid_(false) {
+    if (data == nullptr || data_size == 0) {
+      GELOGW("Cannot create json from empty memory buffer");
+      return;
+    }
+
+    try {
+      std::string json_str(reinterpret_cast<const char *>(data), data_size);
+      data_ = json::parse(json_str);
+      valid_ = true;
+    } catch (const std::exception &e) {
+      GELOGW("Cannot create json from memory buffer, msg: %s", e.what());
+    }
+  }
+
   explicit JsonFile(json j) noexcept : data_(std::move(j)), valid_(true) {}
 
   bool IsValid() const {
