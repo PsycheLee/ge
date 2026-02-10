@@ -67,8 +67,11 @@ TEST_F(TestGenModelInfo, case0)
 
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  (void)std::system("mkdir -p ./tiling ./register");
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
@@ -96,8 +99,11 @@ TEST_F(TestGenModelInfo, case0_gen_tiling_impl)
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system("sed -i 's/TilingData/graphTilingData/g' tiling_func_main_fa.cpp");
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  (void)std::system("mkdir -p ./tiling ./register");
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
@@ -529,8 +535,11 @@ TEST_F(TestGenModelInfo, OptionTest05)
 
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  (void)std::system("mkdir -p ./tiling ./register");
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
@@ -630,8 +639,11 @@ TEST_F(TestGenModelInfo, case_axes_reorder)
 
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  (void)std::system("mkdir -p ./tiling ./register");
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main_fa.cpp FA_tiling_func.cpp -I ./ -o tiling_func_main_fa");
