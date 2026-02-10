@@ -59,7 +59,7 @@ class CustomTaskInfo : public TaskInfo {
   std::vector<uint64_t> input_mem_types_;
   std::vector<uint64_t> output_mem_types_;
   std::vector<uint64_t> workspace_mem_types_;
-
+  int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
   gert::KernelContextHolder eager_context_holder_;
 };
 }  // namespace ge
