@@ -25,6 +25,7 @@ namespace gert::memory {
     }
 
     void Free(int64_t stream_id) override {
+      (void)stream_id;
       free(addr_);
       addr_ = nullptr;
     }
