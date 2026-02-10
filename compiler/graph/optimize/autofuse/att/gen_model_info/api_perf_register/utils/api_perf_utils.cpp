@@ -185,6 +185,33 @@ void RemoveIndicesFromRepeats(std::vector<Expr> &repeats, const std::vector<size
     }
   }
 }
+
+// 创建动态shape的StrideResult，处理非连续分支选择
+StrideResult CreateDynamicStrideResult(const Expr &last_stride,
+                                       const Expr &normal_stride,
+                                       int32_t block_count_idx,
+                                       bool is_ub_stride) {
+  const char *var_prefix = is_ub_stride ? "ub_stride_select" : "gm_stride_select";
+  Expr res = CreateExpr(var_prefix);
+
+  auto normal_case = std::make_shared<IfCase>(normal_stride);
+  auto non_continuous_case = std::make_shared<IfCase>(last_stride);
+
+  constexpr int64_t kContinueLastStrideVal = 1L;
+  TenaryOp tenary_op = TenaryOp(CondType::K_GT, last_stride, CreateExpr(kContinueLastStrideVal),
+                                std::move(non_continuous_case), std::move(normal_case));
+  tenary_op.SetVariable(res);
+
+  StrideResult result(res, block_count_idx);
+  result.tenary_ops[res] = tenary_op;
+  return result;
+}
+
+// 计算 block_count_idx：用于性能模型计算
+int32_t CalculateBlockCountIdx(int32_t filtered_dim_size, bool actually_swap) {
+  constexpr int32_t kBlockLenCountDim = 2;
+  return actually_swap ? (filtered_dim_size - kBlockLenCountDim - 1) : (filtered_dim_size - kBlockLenCountDim);
+}
 }  // namespace
 
 // 为性能模型参数添加额外参数（从 node_perf_info 中获取）
@@ -618,9 +645,7 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     return StrideResult(stride, 0);
   }
   const bool actually_swap = need_swap && (filtered_dim_size > supported_max_dma_len);
-  constexpr int32_t kBlockLenCountDim = 2;
-  const int32_t block_count_idx =
-      actually_swap ? (filtered_dim_size - kBlockLenCountDim - 1) : (filtered_dim_size - kBlockLenCountDim);
+  const int32_t block_count_idx = CalculateBlockCountIdx(filtered_dim_size, actually_swap);
   // 一般而言不应该出现下面异常分支
   GE_WARN_ASSERT((block_count_idx < static_cast<int32_t>(filtered_strides.size())) && (block_count_idx >= 0),
                  "%s, block_count_idx is %d over size(%zu).", node_info.ToString().c_str(), block_count_idx,
@@ -639,20 +664,9 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     }
   } else {
     // 动态shape：使用TenaryOp
-    const char *var_prefix = is_ub_stride ? "ub_stride_select" : "gm_stride_select";
-    Expr res = CreateExpr(var_prefix);
     auto normal_stride = ge::sym::Sub(filtered_strides[block_count_idx],
                                       filtered_repeats[filtered_dim_size - 1]);
-
-    auto normal_case = std::make_shared<IfCase>(normal_stride);
-    auto non_continuous_case = std::make_shared<IfCase>(last_stride);
-
-    TenaryOp tenary_op = TenaryOp(CondType::K_GT, last_stride, CreateExpr(kContinueLastStrideVal),
-                                  std::move(non_continuous_case), std::move(normal_case));
-    tenary_op.SetVariable(res);
-
-    StrideResult result(res, block_count_idx);
-    result.tenary_ops[res] = tenary_op;
+    auto result = CreateDynamicStrideResult(last_stride, normal_stride, block_count_idx, is_ub_stride);
     GELOGD("%s, dynamic stride select, last_stride=%s", node_info.ToString().c_str(),
            last_stride.Str().get());
     return result;
