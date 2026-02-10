@@ -761,7 +761,7 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
   size_t input_vars_size = args_manager.GetInputVars().size();
 
   // 生成常量定义（kInputShapeSize, kOperatorCacheCapacity, kLoadFactorThreshold）
-  operator_level_cache_gen_->GenConstantDefs(tiling_head_, input_vars_size);
+  att::cache::OperatorLevelCacheGen::GenConstantDefs(tiling_head_, input_vars_size);
 
   // 生成FixedSizeHashMap模板类
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenFixedSizeHashMapDef(tiling_head_),

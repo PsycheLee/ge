@@ -68,9 +68,9 @@ public:
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  ge::Status GenTilingCacheContext(ge::CodePrinter& code_printer,
+  ge::Status GenTilingCacheContext(ge::CodePrinter &code_printer,
                                    size_t input_vars_size,
-                                   const std::string& tiling_data_type_name);
+                                   const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成算子级缓存类型定义
@@ -78,8 +78,8 @@ public:
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  ge::Status GenOperatorCacheTypes(ge::CodePrinter& code_printer,
-                                    const std::string& tiling_data_type_name);
+  static ge::Status GenOperatorCacheTypes(ge::CodePrinter &code_printer,
+                                          const std::string& tiling_data_type_name);
 
   /**
    * @brief 生成算子级缓存函数定义
@@ -87,8 +87,8 @@ public:
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  ge::Status GenOperatorCacheFunctions(ge::CodePrinter& code_printer,
-                                      const std::string& tiling_data_type_name);
+  static ge::Status GenOperatorCacheFunctions(ge::CodePrinter &code_printer,
+                                              const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成缓存初始化和查询代码
@@ -97,9 +97,9 @@ public:
    * @param config 生成器配置
    * @return ge::Status
    */
-  ge::Status GenInitAndQueryCacheCode(ge::CodePrinter& code_printer,
-                                      const TilingModelInfo& tiling_model_info,
-                                      const TilingCodeGenConfig& config);
+  static ge::Status GenInitAndQueryCacheCode(ge::CodePrinter &code_printer,
+                                             const TilingModelInfo &tiling_model_info,
+                                             const TilingCodeGenConfig& config);
 
 private:
   /**

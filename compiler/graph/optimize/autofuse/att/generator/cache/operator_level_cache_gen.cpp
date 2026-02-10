@@ -12,7 +12,6 @@
 #include "../../common/code_printer.h"
 #include "../preprocess/args_manager.h"
 #include "../../util/base_types_printer.h"
-#include "cache_utils.h"
 
 namespace att {
 namespace cache {
@@ -57,11 +56,11 @@ bool IsCacheEnabled() {
 
 ge::Status OperatorLevelCacheGen::GenTilingCacheContext(ge::CodePrinter& code_printer,
                                                         size_t input_vars_size,
-                                                        const std::string& tiling_data_type_name) {
-  // TODO: 临时禁用TilingCacheContext类生成，待缓存代码生成逻辑完善后恢复
-  (void)input_vars_size;
-  (void)tiling_data_type_name;
-  (void)code_printer;
+                                                        const std::string &tiling_data_type_name) {
+  // 生成TilingCacheContext类
+  std::string context_class = GenContextClass(input_vars_size, tiling_data_type_name);
+  code_printer.AddLine(context_class);
+  code_printer.AddLine("");
   return ge::SUCCESS;
 }
 
@@ -148,7 +147,7 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
 }
 
 std::string OperatorLevelCacheGen::GenContextClass(size_t input_vars_size,
-                                                    const std::string& tiling_data_type_name) {
+                                                   const std::string& tiling_data_type_name) {
   std::stringstream ss;
 
   ss << R"(
@@ -173,7 +172,6 @@ private:
   // 第一级：算子级缓存（thread_local，不需要线程ID）
   static thread_local OperatorLevelCache operator_cache_;
   static thread_local bool initialized_;
-  static thread_local bool cache_enabled_;
 
   // 访问计数（用于LRU老化）
   static thread_local std::array<uint64_t, kOperatorCacheCapacity> access_counts_;
@@ -187,14 +185,9 @@ std::string OperatorLevelCacheGen::GenContextClassPublicMethods(const std::strin
 
   ss << R"(
 public:
-  // 检查缓存是否启用
+  // 检查缓存是否启用（缓存开关在编译时确定，运行时始终启用）
   static bool IsCacheEnabled() {
-    if (!cache_enabled_) {
-      const char* autofuse_dfx_flags = std::getenv("AUTOFUSE_DFX_FLAGS");
-      cache_enabled_ = (autofuse_dfx_flags == nullptr) ||
-                       (std::string(autofuse_dfx_flags).find("--disable_cache=true") == std::string::npos);
-    }
-    return cache_enabled_;
+    return true;
   }
 
   // 获取算子级缓存实例
@@ -225,10 +218,6 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
   ss << R"(
   // 查询算子级缓存（更新访问计数）
   static )" << tiling_data_type_name << R"(* FindOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key) {
-    if (!IsCacheEnabled()) {
-      return nullptr;  // 缓存关闭
-    }
-
     )" << tiling_data_type_name << R"(* result = GetOperatorCache().Find(shape_key);
     if (result != nullptr) {
       // 更新访问计数
@@ -242,10 +231,6 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
   // 插入算子级缓存（带LRU老化）
   static bool SaveOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key,
                                 const )" << tiling_data_type_name << R"(& tiling_data) {
-    if (!IsCacheEnabled()) {
-      return false;  // 缓存关闭
-    }
-
     auto& cache = GetOperatorCache();
 
     // 1. 尝试直接插入
