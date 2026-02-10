@@ -193,6 +193,10 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
+  GELOGD("chenxifang check if node %s(%s) has fuse type slice and ascgraph of this node contains broadcast.",
+        node1->GetName().c_str(), node1->GetType().c_str());
+  GELOGD("chenxifang check if node %s(%s) has fuse type slice and ascgraph of this node contains broadcast.",
+        node2->GetName().c_str(), node2->GetType().c_str());    
   // 同一个AscBackend内同时含slice与broadcast时，如果CanFuse进行了融合，会产生反推导致错误
   if ((attr1->HasFuseType(loop::FuseType::kSliceSplit) && CheckIfSliceNodeContainsBroadcast(node1)) ||
       (attr2->HasFuseType(loop::FuseType::kSliceSplit) && CheckIfSliceNodeContainsBroadcast(node2))) {
