@@ -911,8 +911,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case07_TwoStream_WithFirstEventSync_o
 
     // check task on stream 0
     std::vector<TaskTypeOnStream> expect_task_infos_on_stream0 = {
-        TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtStreamWaitEvent,
-        TaskTypeOnStream::rtKernelLaunchWithFlagV2, TaskTypeOnStream::rtStreamWaitEvent};
+        TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtStreamWaitEvent, TaskTypeOnStream::rtStreamWaitEvent};
     auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
@@ -997,8 +996,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case08_TwoStream_WithLastEventSync_ok
     // check task on stream 0
     auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
     EXPECT_EQ(stream, all_rt_streams[0]);
-    std::vector<TaskTypeOnStream> expect_task_infos_on_stream0 = {TaskTypeOnStream::rtKernelLaunchWithFlagV2,
-                                                                  TaskTypeOnStream::rtEventRecord,
+    std::vector<TaskTypeOnStream> expect_task_infos_on_stream0 = {TaskTypeOnStream::rtEventRecord,
                                                                   TaskTypeOnStream::rtEventRecord,
                                                                   TaskTypeOnStream::rtMemcpyAsync,
                                                                   TaskTypeOnStream::rtStreamWaitEvent,

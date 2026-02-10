@@ -63,6 +63,7 @@ ExeGraph2Model GenerateLstmpExeGraph() {
 int64_t GetPriority(const ge::ExecuteGraph *main_graph, const std::string &key_name) {
   int64_t priority = -1;
   for (const auto &node : main_graph->GetAllNodes()) {
+    std::cout << "GetPriority Node Name: " << node->GetName() << std::endl;
     if (node->GetName().find(key_name, 0) == 0) {
       (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "priority", priority);
       break;

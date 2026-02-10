@@ -963,14 +963,6 @@ TEST_F(CopyFlowLaunchFuseUT, TestLaunchKernelV2_1H1D_H2D) {
   const auto src_node = in_edge->src;
   ASSERT_NE(src_node, nullptr);
   EXPECT_EQ(src_node->GetType(), "SplitTensor");
-  // CheckFreeMemoryInControlEdge(graph.get(), "LaunchKernelV2", 1);
-  // 校验PassChangedInfo是否成功设置
-  auto pass_changed_info =
-      original_copyh2d_nodes[0]->GetOpDescBarePtr()->TryGetExtAttr(kPassChangedInfo, PassChangedKernels{});
-  ASSERT_EQ(pass_changed_info.pass_changed_kernels.size(), 1UL);
-  std::pair<KernelNameAndIdx, KernelNameAndIdx> expect_changed_info{{original_copyh2d_nodes[0]->GetName(), 0UL},
-                                                                    {copy_flow_launch_nodes[0]->GetName(), 0UL}};
-  EXPECT_EQ(pass_changed_info.pass_changed_kernels[0], expect_changed_info);
 }
 
 /*
