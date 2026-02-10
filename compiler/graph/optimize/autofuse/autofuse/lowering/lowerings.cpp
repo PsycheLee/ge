@@ -34,7 +34,8 @@ namespace ge {
 using namespace autofuse;
 const std::string aiv_cnt_key = "_op_vectorcore_num";
 namespace {
-
+const std::vector<std::string> all_reduce_types = {"ReduceMean", "ReduceMax", "ReduceMin", "ReduceSum", "ReduceProd",
+                                               "ReduceMeanD", "ReduceMaxD", "ReduceMinD", "ReduceSumD", "ReduceProdD"};
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
@@ -67,6 +68,39 @@ bool IsNodeHasControlEdges(const NodePtr &node) {
   return true;
 }
 
+std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
+  std::vector<loop::KernelBox> kernel_boxes;
+  for (auto &anchor : node->GetAllOutDataAnchors()) {
+    kernel_boxes.push_back(loop::GetKernelBox(anchor));
+  }
+  return kernel_boxes;
+}
+
+bool KernelBoxHasSliceAndReduce(const NodePtr &node) {
+  bool kernelbox_has_slice_ops = false;
+  std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
+  for (auto &kernel_box : kernel_boxes) { 
+    if (kernel_box.NumSlices() != 0) {
+      kernelbox_has_slice_ops = true;
+      GELOGI("kernelbox has slice node: %s", kernel_box.DebugString().c_str());      
+      break;
+    }
+  }
+  if (kernelbox_has_slice_ops == false) {
+    return false;
+  }  
+  bool out_node_is_reduce = false;
+  for (auto out_node : node->GetOutNodes()) {  
+    GE_ASSERT_NOTNULL(out_node);
+    if (find(all_reduce_types.begin(), all_reduce_types.end(), out_node->GetType()) != all_reduce_types.end()) {
+      out_node_is_reduce = true;
+      GELOGI("output nodes is reduce type: %s", node->GetName().c_str());
+      break;
+    }
+  }
+  return out_node_is_reduce;
+}
+
 std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   if (IsNodeHasControlEdges(node)) {
     return "has control edges";
@@ -74,6 +108,9 @@ std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   const static std::set<std::string> kHeavyOps = {"Exp"};
   if (kHeavyOps.count(node->GetType()) > 0U) {
     return "is heavy op";
+  }
+  if (KernelBoxHasSliceAndReduce(node)) {
+    return "slice can not fuse reduce at lowering";
   }
   return "";
 }
@@ -447,14 +484,6 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
         Anchor::DynamicAnchorCast<OutDataAnchor>(const_cast<OutDataAnchor *>(buffer)->shared_from_this()))
         .Realize();
   }
-}
-
-std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
-  std::vector<loop::KernelBox> kernel_boxes;
-  for (auto &anchor : node->GetAllOutDataAnchors()) {
-    kernel_boxes.push_back(loop::GetKernelBox(anchor));
-  }
-  return kernel_boxes;
 }
 
 bool IsNodeShouldLowering(const NodePtr &node) {
