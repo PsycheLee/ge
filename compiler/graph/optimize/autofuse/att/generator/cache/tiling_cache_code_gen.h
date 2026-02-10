@@ -68,7 +68,7 @@ public:
    * @param code_printer 代码打印器
    * @param input_vars_size 输入变量大小
    */
-  void GenConstantDefs(ge::CodePrinter& code_printer, size_t input_vars_size);
+  static void GenConstantDefs(ge::CodePrinter& code_printer, size_t input_vars_size);
 
 protected:
   /**
@@ -90,25 +90,25 @@ protected:
    * @brief 生成HashMap构造函数
    * @return std::string 生成的代码字符串
    */
-  std::string GenHashMapConstructor();
+  static std::string GenHashMapConstructor();
 
   /**
    * @brief 生成HashMap公共方法（Find/Insert/Erase/Clear等）
    * @return std::string 生成的代码字符串
    */
-  std::string GenHashMapPublicMethods();
+  static std::string GenHashMapPublicMethods();
 
   /**
    * @brief 生成Hash函数代码
    * @return std::string 生成的代码字符串
    */
-  std::string GenHashFunction();
+  static std::string GenHashFunction();
 
   /**
    * @brief 生成FindIndex函数代码
    * @return std::string 生成的代码字符串
    */
-  std::string GenFindIndexFunction();
+  static std::string GenFindIndexFunction();
 };
 
 } // namespace cache
