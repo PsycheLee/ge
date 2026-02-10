@@ -330,10 +330,6 @@ constexpr int32_t OUTPUT_NUM = )" +
 typedef void *Om2ModelHandle;
 typedef void *GeTensorHandle;
 
-// TODO: Remove - legacy async interface for tensor data transfer. Originally defined in libom2_executor.so.
-ge::Status MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
-ge::Status MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm, bool is_copied_to_tensor_data = false);
-
 struct BinDataInfo {
   const void *data;
   size_t size;
@@ -375,8 +371,8 @@ class Om2Model {
   aclError InitResources();
   aclError RegisterKernels();
   aclError Load();
-  aclError Run(size_t input_count, void **input_data, size_t output_count, void **output_data);
-  aclError RunAsync(aclrtStream &exe_stream, size_t input_count, void **input_data, size_t output_count, void **output_data);
+  aclError Run(size_t input_count, gert::Tensor **input_data, size_t output_count, gert::Tensor **output_data);
+  aclError RunAsync(aclrtStream &exe_stream, size_t input_count, gert::Tensor **input_data, size_t output_count, gert::Tensor **output_data);
   aclError ReleaseResources();
  private:
   void *host_weight_mem_ptr_;
@@ -413,9 +409,9 @@ extern "C" {
 #endif
 
 aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr);
-aclError Om2ModelRunAsync(om2::Om2ModelHandle* h, aclrtStream stream, int input_count, om2::GeTensorHandle *input_data, int output_count, om2::GeTensorHandle *output_data);
-aclError Om2ModelRun(om2::Om2ModelHandle* h, int input_count, om2::GeTensorHandle *input_data, int output_count, om2::GeTensorHandle *output_data);
-aclError Om2ModelDestroy(om2::Om2ModelHandle* h);
+aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, gert::Tensor **input_data, int output_count, gert::Tensor **output_data);
+aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, gert::Tensor **input_data, int output_count, gert::Tensor **output_data);
+aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
 
 #ifdef __cplusplus
 }
@@ -683,12 +679,18 @@ Status GenRunImpl(Om2CodegenContext &context, Program &program) {
       const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
       input_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, "
                                        << output_offsets[0] << ");" << std::endl;
-      input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(gert::MemcpyTensorData(input_data[" << tmp_index
-                                       << "], " << addr_var_name << "));" << std::endl;
+      input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(aclrtMemcpy(" << addr_var_name << ", input_data["
+                                       << tmp_index
+                                       << "]->GetSize(), input_data[" << tmp_index << "]->GetAddr(), input_data["
+                                       << tmp_index << "]->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));"
+                                       << std::endl;
       input_memcpy_tensor_data_async_content << "  auto " << addr_var_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, "
                                              << output_offsets[0] << ");" << std::endl;
-      input_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(gert::MemcpyTensorDataAsync(input_data["
-                                             << tmp_index << "], " << addr_var_name << ", exe_stream));" << std::endl;
+      input_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(aclrtMemcpyAsync(" << addr_var_name << ", input_data["
+                                             << tmp_index
+                                             << "]->GetSize(), input_data[" << tmp_index << "]->GetAddr(), input_data["
+                                             << tmp_index << "]->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));"
+                                             << std::endl;
       input_data_index++;
     } else if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       auto input_offsets = op_desc->GetInputOffset();
@@ -700,14 +702,20 @@ Status GenRunImpl(Om2CodegenContext &context, Program &program) {
         const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
         output_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, "
                                           << input_offsets[i] << ");" << std::endl;
-        output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(ge::GeOm2Utils::MemcpyTensorData(output_data["
-                                          << output_data_index << "], " << addr_var_name << ", true));" << std::endl;
+        output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(aclrtMemcpy(output_data["
+                                          << output_data_index << "]->GetAddr(), output_data[" << output_data_index
+                                          << "]->GetSize(), " << addr_var_name << ", output_data[" << output_data_index
+                                          << "]->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));" << std::endl;
         output_memcpy_tensor_data_async_content << "  auto " << addr_var_name
                                                 << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << input_offsets[i] << ");"
                                                 << std::endl;
-        output_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(ge::GeOm2Utils::MemcpyTensorDataAsync(output_data["
-                                                << output_data_index << "], " << addr_var_name
-                                                << ", exe_stream, true));" << std::endl;
+        output_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(aclrtMemcpyAsync(output_data["
+                                                << output_data_index << "]->GetAddr(), output_data["
+                                                << output_data_index
+                                                << "]->GetSize(), " << addr_var_name << ", output_data["
+                                                << output_data_index
+                                                << "]->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));"
+                                                << std::endl;
         output_data_index++;
       }
     }
@@ -716,9 +724,9 @@ Status GenRunImpl(Om2CodegenContext &context, Program &program) {
   std::string content = R"(aclError Om2Model::RunAsync(
   aclrtStream &exe_stream,
   size_t input_count,
-  void **input_data,
+  gert::Tensor **input_data,
   size_t output_count,
-  void **output_data) {
+  gert::Tensor **output_data) {
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
@@ -732,9 +740,9 @@ Status GenRunImpl(Om2CodegenContext &context, Program &program) {
 
 aclError Om2Model::Run(
   size_t input_count,
-  void **input_data,
+  gert::Tensor **input_data,
   size_t output_count,
-  void **output_data) {
+  gert::Tensor **output_data) {
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
@@ -781,11 +789,11 @@ void GenExternalApiImpl(Om2CodegenContext &context, Program &program) {
   return ACL_SUCCESS;
 }
 
-aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, om2::GeTensorHandle *input_data, int output_count, om2::GeTensorHandle *output_data) {
+aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, gert::Tensor **input_data, int output_count, gert::Tensor **output_data) {
   return static_cast<om2::Om2Model*>(*model_handle)->RunAsync(stream, input_count, input_data, output_count, output_data);
 }
 
-aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, om2::GeTensorHandle *input_data, int output_count, om2::GeTensorHandle *output_data) {
+aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, gert::Tensor **input_data, int output_count, gert::Tensor **output_data) {
   return static_cast<om2::Om2Model*>(*model_handle)->Run(input_count, input_data, output_count, output_data);
 }
 
@@ -809,6 +817,7 @@ Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
 #include "securec.h"
 #include "acl/acl.h"
 #include "acl/acl_base.h"
+#include "exe_graph/runtime/tensor.h"
 )";
   WriteInterfaceHeader(program, RAW_CODE_STMT(include_header));
   GenInterfaceHeaderMacros(context, program);

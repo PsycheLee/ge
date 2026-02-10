@@ -21,8 +21,8 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   Om2ModelExecutor &operator=(const Om2ModelExecutor &) = delete;
   Om2ModelExecutor &operator=(Om2ModelExecutor &&) = delete;
   ge::graphStatus Load(ge::ModelData &model_data);
-  ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
-  ge::graphStatus RunAsync(void *stream, std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
+  ge::graphStatus Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs);
+  ge::graphStatus RunAsync(void *stream, std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs);
   ge::graphStatus GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
                                    bool new_model_desc = false);
   ge::graphStatus GetModelAttrs(std::vector<std::string> &dynamic_output_shape);

@@ -31,12 +31,12 @@ ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) {
   return ge::SUCCESS;
 }
 
-ge::Status Om2ModelExecutor::Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs) {
+ge::Status Om2ModelExecutor::Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
   return container_.Run(inputs, outputs);
 }
 
-ge::Status Om2ModelExecutor::RunAsync(void *const stream, std::vector<ge::DataBuffer *> &inputs,
-                                      std::vector<ge::DataBuffer *> &outputs) {
+ge::Status Om2ModelExecutor::RunAsync(void *const stream, std::vector<gert::Tensor *> &inputs,
+                                      std::vector<gert::Tensor *> &outputs) {
   return container_.RunAsync(stream, inputs, outputs);
 }
 
@@ -111,32 +111,5 @@ std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_d
   error_code = executor->Load(model_data);
   GE_ASSERT_SUCCESS(error_code);
   return executor;
-}
-
-ge::graphStatus MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data) {
-  auto data_buffer = reinterpret_cast<ge::DataBuffer *>(tensor_data);
-  GE_ASSERT_NOTNULL(data_buffer->data);
-  if (is_copied_to_tensor_data) {
-    GE_CHK_RT_RET(
-        rtMemcpy(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE));
-  } else {
-    GE_CHK_RT_RET(
-        rtMemcpy(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE));
-  }
-  return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm,
-                                         bool is_copied_to_tensor_data) {
-  auto data_buffer = reinterpret_cast<ge::DataBuffer *>(tensor_data);
-  GE_ASSERT_NOTNULL(data_buffer->data);
-  if (is_copied_to_tensor_data) {
-    GE_CHK_RT_RET(
-        rtMemcpyAsync(data_buffer->data, data_buffer->length, dev_io_ptr, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
-  } else {
-    GE_CHK_RT_RET(
-        rtMemcpyAsync(dev_io_ptr, data_buffer->length, data_buffer->data, data_buffer->length, RT_MEMCPY_DEVICE_TO_DEVICE, stm));
-  }
-  return ge::GRAPH_SUCCESS;
 }
 }  // namespace gert
