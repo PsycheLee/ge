@@ -34,7 +34,8 @@ namespace ge {
 using namespace autofuse;
 const std::string aiv_cnt_key = "_op_vectorcore_num";
 namespace {
-
+const std::vector<std::string> all_reduce_types = {"ReduceMean", "ReduceMax", "ReduceMin", "ReduceSum", "ReduceProd",
+                                               "ReduceMeanD", "ReduceMaxD", "ReduceMinD", "ReduceSumD", "ReduceProdD"};
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
@@ -67,6 +68,47 @@ bool IsNodeHasControlEdges(const NodePtr &node) {
   return true;
 }
 
+std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
+  std::vector<loop::KernelBox> kernel_boxes;
+  for (auto &anchor : node->GetAllOutDataAnchors()) {
+    kernel_boxes.push_back(loop::GetKernelBox(anchor));
+  }
+  return kernel_boxes;
+}
+
+bool KernelBoxHasSliceAndReduce(const NodePtr &node) {
+  bool kernelbox_has_slice_ops = false;
+  std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
+  GELOGI("chenxifang for node step4_1 %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());
+  for (auto &kernel_box : kernel_boxes) {
+    GELOGI("chenxifang for node step4_2 %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());    
+    if (kernel_box.NumSlices() != 0) {
+      kernelbox_has_slice_ops = true;
+      GELOGI("kernelbox has slice node: %s", kernel_box.DebugString().c_str());      
+      break;
+    }
+  }
+  if (kernelbox_has_slice_ops == false) {
+    return false;
+  }
+  GELOGI("chenxifang for node step4_3 %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());  
+  bool out_node_is_reduce = false;
+  for (auto out_node : node->GetOutNodes()) {
+  GELOGI("chenxifang for node step4_4 %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());    
+    GE_ASSERT_NOTNULL(out_node);
+    if (find(all_reduce_types.begin(), all_reduce_types.end(), out_node->GetType()) != all_reduce_types.end()) {
+      out_node_is_reduce = true;
+      GELOGI("output nodes is reduce type: %s", node->GetName().c_str());
+      break;
+    }
+  }
+  return out_node_is_reduce;
+}
+
 std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   if (IsNodeHasControlEdges(node)) {
     return "has control edges";
@@ -74,6 +116,11 @@ std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   const static std::set<std::string> kHeavyOps = {"Exp"};
   if (kHeavyOps.count(node->GetType()) > 0U) {
     return "is heavy op";
+  }
+  GELOGI("chenxifang for node step3 %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());
+  if (KernelBoxHasSliceAndReduce(node)) {
+    return "slice can not fuse reduce at lowering";
   }
   return "";
 }
@@ -449,14 +496,6 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
   }
 }
 
-std::vector<loop::KernelBox> GetNodeKernelBoxes(const NodePtr &node) {
-  std::vector<loop::KernelBox> kernel_boxes;
-  for (auto &anchor : node->GetAllOutDataAnchors()) {
-    kernel_boxes.push_back(loop::GetKernelBox(anchor));
-  }
-  return kernel_boxes;
-}
-
 bool IsNodeShouldLowering(const NodePtr &node) {
   std::string super_kernel_scope;
   if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
@@ -519,6 +558,8 @@ bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const Lo
 
 void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelBox> &kernel_boxes,
                                   const LoweringConfig &config) {
+  GELOGI("chenxifang for node step1 %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());
   auto node_realize_reason = WhyRealizeByNodeCategory(node);
   if (!node_realize_reason.empty()) {
     for (auto &kernel_box : kernel_boxes) {
@@ -666,6 +707,8 @@ graphStatus PostPrecessAfterLoweringNode(const NodePtr &node, const LoweringConf
   for (auto &kernel_box : kernel_boxes) {
     RealizeUnusedBuffers(kernel_box);  // Realize unused buffers, such as input buffer of zero_like
   }
+  GELOGI("chenxifang for node %s, type %s",
+             node->GetName().c_str(), node->GetType().c_str());
   RealizeKernelBoxesByCategory(node, kernel_boxes, config);
   return GRAPH_SUCCESS;
 }
