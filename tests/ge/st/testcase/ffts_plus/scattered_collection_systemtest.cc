@@ -826,7 +826,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
 UINT32 StubTilingMC2(gert::TilingContext *context) {
     context->SetNeedAtomic(false);
     context->SetTilingKey(666U);
-    context->SetBlockDim(666U);
+    context->SetSimdNumBlocks(666U);
     size_t *workspace_size = context->GetWorkspaceSizes(1);
     *workspace_size = 66U;
     return ge::GRAPH_SUCCESS;

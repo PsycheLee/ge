@@ -268,7 +268,7 @@ ge::graphStatus TilingV3(const KernelContext *const context, const ge::Operator 
 ge::graphStatus UpdateTilingOutputsToContext(const optiling::OpRunInfoV2 &op_run_info, KernelContext *context) {
   auto tiling_context = reinterpret_cast<TilingContext *>(context);
   GE_CHK_STATUS_RET(tiling_context->SetTilingKey(op_run_info.GetTilingKey()), "Para check failed, tiling key null.");
-  GE_CHK_STATUS_RET(tiling_context->SetBlockDim(op_run_info.GetBlockDim()), "Para check failed, block_dim null.");
+  GE_CHK_STATUS_RET(tiling_context->SetSimdNumBlocks(op_run_info.GetBlockDim()), "Para check failed, block_dim null.");
   GE_CHK_STATUS_RET(tiling_context->SetNeedAtomic(op_run_info.GetClearAtomic()),
                     "Para check failed, atomic flag null.");
   GE_CHK_STATUS_RET(tiling_context->SetTilingCond(op_run_info.GetTilingCond()),

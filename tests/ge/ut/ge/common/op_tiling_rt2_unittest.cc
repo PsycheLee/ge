@@ -91,7 +91,7 @@ ge::graphStatus DummyTiling(TilingContext *tiling_context) {
   auto compile_info = reinterpret_cast<const DummyCompileInfo *>(tiling_context->GetCompileInfo());
   // simulate op write tiling info
   tiling_context->SetTilingKey(compile_info->tiling_key);
-  tiling_context->SetBlockDim(compile_info->block_dim);
+  tiling_context->SetSimdNumBlocks(compile_info->block_dim);
   tiling_context->SetNeedAtomic(compile_info->is_need_atomic);
   tiling_context->SetTilingCond(compile_info->tiling_cond);
   // write tiling data

@@ -170,7 +170,7 @@ ge::graphStatus TilingForTransData(TilingContext *context) {
 
   int64_t block_elem_cnt = BLOCK_BYTE_SIZE / GetSizeByDataType(data_type);
 
-  context->SetBlockDim(compile_info->block_dim);
+  context->SetSimdNumBlocks(compile_info->block_dim);
 
   if (real_formats->src == transdata::RF_HNC && real_formats->dst == transdata::RF_HCNT) {
     return transdata::TillingPositiveMode1010(context, real_in_shape, real_out_shape, real_formats->src,

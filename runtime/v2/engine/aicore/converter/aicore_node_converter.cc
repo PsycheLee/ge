@@ -129,9 +129,9 @@ RunCfg CollectRunConfig(const ge::NodePtr &node, const LowerInput &lower_input, 
         node, lower_input.input_shapes, output_shapes,
         {platform_info, *(lower_input.global_data), launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
     run_cfg.tiling_input_launch_arg = tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)];
-    run_cfg.block_dim = tiling_ret[TilingContext::kOutputBlockDim];
+    run_cfg.block_dim = tiling_ret[TilingContext::kOutputSimdNumBlocks];
     run_cfg.schedule_mode = tiling_ret[TilingContext::kOutputScheduleMode];
-    run_cfg.local_mem_size = tiling_ret[TilingContext::kOutputLocalMemorySize];
+    run_cfg.local_mem_size = tiling_ret[TilingContext::kOutputDynUBufSize];
     run_cfg.workspaces_size = tiling_ret[TilingContext::kOutputWorkspace];
   } else {
     auto block_dim_value = task_def->kernel().block_dim();
@@ -574,9 +574,9 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
     launch_arg = bg::AtomicLaunchKernelWithFlag(
       {lower_input.global_data->GetStream(),
        atomic_bin,
-       atomic_tiling_ret[TilingContext::kOutputBlockDim],
+       atomic_tiling_ret[TilingContext::kOutputSimdNumBlocks],
        atomic_tiling_ret[TilingContext::kOutputScheduleMode],
-       atomic_tiling_ret[TilingContext::kOutputLocalMemorySize],
+       atomic_tiling_ret[TilingContext::kOutputDynUBufSize],
        atomic_workspaces_addr,
        shapebuffer_addr,
        qos,
@@ -756,9 +756,9 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::Node
       {
           lower_input.global_data->GetStream(),
           node_bin,
-          proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
+          proc_arg.tiling_ret[TilingContext::kOutputSimdNumBlocks],
           proc_arg.tiling_ret[TilingContext::kOutputScheduleMode],
-          proc_arg.tiling_ret[TilingContext::kOutputLocalMemorySize],
+          proc_arg.tiling_ret[TilingContext::kOutputDynUBufSize],
           workspaces_addr,
           shapebuffer_addr,
           qos,
@@ -918,9 +918,9 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
   auto dfx_holder = bg::ValueHolder::CreateConst(&dfx_exe_arg, sizeof(dfx_exe_arg));
   // 7. launch
   auto launch_holder = bg::LaunchKernelWithFlag(
-      {lower_input.global_data->GetStream(), bin, proc_arg.tiling_ret[TilingContext::kOutputBlockDim],
+      {lower_input.global_data->GetStream(), bin, proc_arg.tiling_ret[TilingContext::kOutputSimdNumBlocks],
        proc_arg.tiling_ret[TilingContext::kOutputScheduleMode],
-       proc_arg.tiling_ret[TilingContext::kOutputLocalMemorySize], workspaces_addr, shapebuffer_addr, qos,
+       proc_arg.tiling_ret[TilingContext::kOutputDynUBufSize], workspaces_addr, shapebuffer_addr, qos,
        lower_input.input_shapes, output_shapes, node, lower_input.global_data, dfx_holder,
        proc_arg.tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)]},
       lower_input.input_addrs, output_addrs);
@@ -958,7 +958,7 @@ static std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &nod
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
     auto block_dim_holder = bg::ValueHolder::CreateConst(&block_dim, sizeof(block_dim));
     FE_ASSERT_NOTNULL(block_dim_holder);
-    ret_v[TilingContext::kOutputBlockDim] = block_dim_holder;
+    ret_v[TilingContext::kOutputSimdNumBlocks] = block_dim_holder;
     uint32_t schedule_mode = 0;
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), "_soft_sync_schedule_mode", schedule_mode);
     auto sche_holder = bg::ValueHolder::CreateConst(&schedule_mode, sizeof(schedule_mode));
@@ -970,7 +970,7 @@ static std::vector<bg::ValueHolderPtr> WithFlagTilingProc(const ge::NodePtr &nod
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), kLocalMemorySize, local_mem);
     auto local_mem_size = bg::ValueHolder::CreateConst(&local_mem, sizeof(local_mem));
     FE_ASSERT_NOTNULL(local_mem_size);
-    ret_v[TilingContext::kOutputLocalMemorySize] = local_mem_size;
+    ret_v[TilingContext::kOutputDynUBufSize] = local_mem_size;
     return ret_v;
   }
   return bg::Tiling(node, lower_input.input_shapes, output_shapes,
