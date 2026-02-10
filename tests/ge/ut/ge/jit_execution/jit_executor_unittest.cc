@@ -363,6 +363,7 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
  *    netoutput
  **/
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
+  dlog_setlevel(0, 0, 0);
   // 1 准备构造jit executor的入参
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
@@ -415,6 +416,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
   // 4 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node_with_host_cpu) {

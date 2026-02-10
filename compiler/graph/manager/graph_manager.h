@@ -251,6 +251,7 @@ class GraphManager {
   bool GetBuildFlag(uint32_t graph_id) const;
   Status GetCompiledFlag(uint32_t graph_id, bool &flag) const;
   Status SetCompiledFlag(uint32_t graph_id, bool flag);
+  std::string GetOptDynamicDims() const {return options_.dynamic_dims;}
  private:
   struct CompilerStages {
     GraphPrepare preparer;
