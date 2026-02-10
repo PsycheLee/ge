@@ -241,8 +241,11 @@ TEST_F(TestSchedule, case0) {
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_special.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  (void)std::system("mkdir -p ./tiling ./register");
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main_special.cpp OpTest5_*tiling_func.cpp -I ./ -o tiling_func_main_special -g");
