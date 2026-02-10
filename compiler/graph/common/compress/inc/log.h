@@ -42,7 +42,7 @@ static std::string PrettyTime()
     }
     char buffer[128];
 
-    strftime(buffer, sizeof(buffer),
+    (void)strftime(buffer, sizeof(buffer),
              LOGGER_PRETTY_TIME_FORMAT,
              timeInfo);
 
