@@ -207,28 +207,26 @@ ge::graphStatus Om2ModelContainer::CreateModel() {
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus Om2ModelContainer::Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs) {
+ge::graphStatus Om2ModelContainer::Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
   // only support static model for now, containing only one model
   GE_ASSERT_TRUE(!model_info_list_.empty());
   auto &run_model_info = model_info_list_[0];
   GE_ASSERT_NOTNULL(run_model_info.run_func);
   GE_ASSERT_NOTNULL(run_model_info.model_handle);
   GE_ASSERT_SUCCESS(run_model_info.run_func(&run_model_info.model_handle, inputs.size(),
-                                            reinterpret_cast<GeTensorHandle *>(inputs.data()), outputs.size(),
-                                            reinterpret_cast<GeTensorHandle *>(outputs.data())));
+                                            inputs.data(), outputs.size(), outputs.data()));
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus Om2ModelContainer::RunAsync(void *const stream, std::vector<ge::DataBuffer *> &inputs,
-                                            std::vector<ge::DataBuffer *> &outputs) {
+ge::graphStatus Om2ModelContainer::RunAsync(void *const stream, std::vector<gert::Tensor *> &inputs,
+                                            std::vector<gert::Tensor *> &outputs) {
   // only support static model for now, containing only one model
   GE_ASSERT_TRUE(!model_info_list_.empty());
   auto &run_model_info = model_info_list_[0];
   GE_ASSERT_NOTNULL(run_model_info.run_async_func);
   GE_ASSERT_NOTNULL(run_model_info.model_handle);
   GE_ASSERT_SUCCESS(run_model_info.run_async_func(&run_model_info.model_handle, stream, inputs.size(),
-                                                  reinterpret_cast<GeTensorHandle *>(inputs.data()), outputs.size(),
-                                                  reinterpret_cast<GeTensorHandle *>(outputs.data())));
+                                                  inputs.data(), outputs.size(), outputs.data()));
   return ge::GRAPH_SUCCESS;
 }
 
