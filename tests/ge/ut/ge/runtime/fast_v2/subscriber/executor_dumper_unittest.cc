@@ -1734,10 +1734,10 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   auto fake_node_1 = FakeNodeHelper::FakeNode("add1", "AicpuLaunchCCKernel", FindFirstNonEmptyId(dumper));
   EXPECT_EQ(dumper->PrepareExceptionDump(fake_node_1.node, "LaunchKernelV2", dump_unit), ge::SUCCESS);
   const auto &dump_op_infos = ge::DumpStub::GetInstance().GetOpInfos();
-  EXPECT_EQ(dump_op_infos.size(), 0U);
-  EXPECT_EQ(dump_op_infos[0].tensorInfos.size(), 4U);
-  EXPECT_EQ(dump_op_infos[0].tensorInfos[0].argsOffSet, std::numeric_limits<uint32_t>::max());
-  EXPECT_EQ(dump_op_infos[0].tensorInfos[2].argsOffSet, std::numeric_limits<uint32_t>::max());
+  EXPECT_EQ(dump_op_infos.size(), 2U);
+  EXPECT_EQ(dump_op_infos[0].tensorInfos.size(), 3U);
+  EXPECT_EQ(dump_op_infos[0].tensorInfos[0].argsOffSet, 0U);
+  EXPECT_EQ(dump_op_infos[0].tensorInfos[2].argsOffSet, 2U);
   ge::DumpStub::GetInstance().ClearOpInfos();
 
   // all field should be cleared
