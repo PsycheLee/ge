@@ -1668,7 +1668,46 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   ret = std::system("./tiling_func_main_mat_mul");
 }
 
-// 算子级缓存功能测试
+// ============================================================================
+// ATT Tiling缓存功能系统测试
+// ============================================================================
+
+/**
+ * @brief ST测试用例1：算子级缓存启用测试
+ *
+ * 测试项：ATT算子级缓存代码生成（启用状态）
+ * 重要级别：高 (P0)
+ *
+ * 预置条件：
+ * - 设置环境变量 AUTOFUSE_FLAGS="--autofuse_enable_tiling_cache=true"
+ * - 编译环境正常
+ * - FlashSoftmax图构建正常
+ *
+ * 操作步骤：
+ * 1. 设置环境变量启用缓存
+ * 2. 创建FlashSoftmax图结构
+ * 3. 调用GenTilingImplAutoFuseV3生成Tiling代码
+ * 4. 合并Tiling函数
+ * 5. 验证生成代码中的缓存相关内容
+ * 6. 清理环境变量
+ *
+ * 输入：
+ * - 环境变量: AUTOFUSE_FLAGS="--autofuse_enable_tiling_cache=true"
+ * - TilingKey: 1101u
+ * - 图名: FlashSoftmax
+ * - 求解器类型: AxesReorder
+ *
+ * 预期结果：
+ * 生成的代码包含：
+ * - `using OperatorLevelCache`
+ * - `constexpr size_t kInputShapeSize`
+ * - `constexpr size_t kOperatorCacheCapacity`
+ * - `bool FindOperatorCache`
+ * - `bool SaveOperatorCache`
+ * - `bool IsCacheEnabled`
+ *
+ * 备注：验证编译时缓存开关功能正常
+ */
 TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   // 设置环境变量启用缓存
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
@@ -1717,6 +1756,36 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   unsetenv("AUTOFUSE_FLAGS");
 }
 
+/**
+ * @brief ST测试用例2：算子级缓存禁用测试
+ *
+ * 测试项：ATT算子级缓存代码生成（禁用状态）
+ * 重要级别：高 (P0)
+ *
+ * 预置条件：
+ * - 设置环境变量 AUTOFUSE_DFX_FLAGS="--disable_cache=true"
+ * - 编译环境正常
+ *
+ * 操作步骤：
+ * 1. 设置环境变量禁用缓存
+ * 2. 创建FlashSoftmax图结构
+ * 3. 调用GenTilingImplAutoFuseV3生成Tiling代码
+ * 4. 合并Tiling函数
+ * 5. 验证生成代码（函数定义仍存在，但IsCacheEnabled控制执行）
+ * 6. 清理环境变量
+ *
+ * 输入：
+ * - 环境变量: AUTOFUSE_DFX_FLAGS="--disable_cache=true"
+ * - TilingKey: 1101u
+ * - 图名: FlashSoftmax
+ *
+ * 预期结果：
+ * 生成的代码包含：
+ * - `bool FindOperatorCache`（函数定义存在）
+ * - `IsCacheEnabled()`（函数定义存在）
+ *
+ * 备注：根据最新修改，IsCacheEnabled()直接返回true，缓存开关在编译时确定
+ */
 TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
   // 设置环境变量禁用缓存
   setenv("AUTOFUSE_DFX_FLAGS", "--disable_cache=true", 1);
@@ -1754,4 +1823,64 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
   EXPECT_NE(tiling_func.find("IsCacheEnabled()"), std::string::npos);
 
   unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
+/**
+ * @brief 两级缓存完整功能测试
+ *
+ * 验证：
+ * 1. 两级缓存类型正确生成
+ * 2. 两级缓存函数正确生成
+ * 3. TilingCacheContext类正确生成
+ *
+ * 备注：验证两级缓存完整功能
+ */
+TEST_F(TestApiTilingGen, two_level_cache_full_test) {
+  // 设置环境变量启用缓存
+  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_tiling_cache=true", 1);
+
+  std::vector<ascir::AscGraph> graphs;
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
+
+  // 验证两级缓存类型定义生成
+  EXPECT_NE(tiling_func.find("using OperatorLevelCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("using GroupLevelCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("constexpr size_t kInputShapeSize"), std::string::npos);
+  EXPECT_NE(tiling_func.find("constexpr size_t kOperatorCacheCapacity"), std::string::npos);
+
+  // 验证两级缓存函数生成
+  EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
+
+  // 验证TilingCacheContext类生成
+  EXPECT_NE(tiling_func.find("class TilingCacheContext"), std::string::npos);
+  EXPECT_NE(tiling_func.find("thread_local OperatorLevelCache operator_cache_"), std::string::npos);
+
+  unsetenv("AUTOFUSE_FLAGS");
 }
