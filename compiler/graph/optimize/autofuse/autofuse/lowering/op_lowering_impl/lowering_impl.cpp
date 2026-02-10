@@ -462,7 +462,7 @@ graphStatus LowerSplitToStridedSlices(const NodePtr &node, const vector<Expressi
       loop::StoreExtern(out_anchor);
       continue;
     }
-    loop::Store(out_anchor, split_lowering);
+    // loop::Store(out_anchor, split_lowering);
     offset = offset + size_splits[index++];
   }
   return GRAPH_SUCCESS;
@@ -656,7 +656,7 @@ graphStatus LowerSlice(const NodePtr &node) {
     loop::StoreExtern(node->GetOutDataAnchor(0));
     return GRAPH_SUCCESS;
   }
-  loop::Store(node->GetOutDataAnchor(0), slice);
+  // loop::Store(node->GetOutDataAnchor(0), slice);
   return GRAPH_SUCCESS;
 }
 
@@ -705,7 +705,7 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
     loop::StoreExtern(node->GetOutDataAnchor(0));
     return GRAPH_SUCCESS;
   }
-  loop::Store(node->GetOutDataAnchor(0), stride_slice);
+  // loop::Store(node->GetOutDataAnchor(0), stride_slice);
   return GRAPH_SUCCESS;
 }
 

@@ -741,7 +741,8 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
   }
 
   const auto config = StrideSliceParam(start, stride);
-  return LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
+  auto loop_var = LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
+  return SetLoopKernel(dst, loop_var).Realize();  
 }
 
 std::vector<LoopVar> StoreSplit(const std::vector<OutDataAnchorPtr> &outputs, const InDataAnchorPtr &src, size_t split_dim, string &not_lowering_reason) {
