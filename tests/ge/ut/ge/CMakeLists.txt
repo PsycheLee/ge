@@ -858,6 +858,7 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/graph_loader_unittest.cc"
     "graph/load/stream_switch_task_info_unittest.cc"
     "graph/load/scattered_collection_unittest.cc"
+    "graph/load/sink_only_allocator_unittest.cc"
     "graph/load/memory_app_type_classifier_unittest.cc"
     "graph/load/task_args_refresh_type_classifier_unittest.cc"
     "graph/load/task_node_map_unittest.cc"
@@ -1947,6 +1948,7 @@ target_link_libraries(ut_libge_distinct_load_utest
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     ge_common_base
+    davinci_executor
     ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
     profiler_stub es_ge_test gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
