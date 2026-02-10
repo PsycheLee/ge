@@ -9,19 +9,18 @@
  */
 
 #include "group_level_cache_gen.h"
-#include "../../common/code_printer.h"
+#include "common/code_printer.h"
 
 namespace att {
 namespace cache {
-
-ge::Status GroupLevelCacheGen::GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) {
+ge::Status GroupLevelCacheGen::GenFixedSizeHashMapDef(ge::CodePrinter &code_printer) {
   // 生成FixedSizeHashMap模板类定义
-  std::string hashmap_code = GenHashMapTemplate(0, 0, "VALUE_TYPE");
+  std::string hashmap_code = GenHashMapTemplate();
   code_printer.AddLine(hashmap_code);
   return ge::SUCCESS;
 }
 
-ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
+ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter &code_printer,
                                                   size_t input_vars_size,
                                                   size_t cache_capacity) {
   // 生成常量定义
@@ -35,16 +34,61 @@ ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
   return ge::SUCCESS;
 }
 
-ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_printer,
-                                                      const std::string& tiling_data_type_name) {
-  // Group级缓存函数暂不生成，避免TilingDataCopy与TilingData类型转换问题
-  // 算子级缓存已足够支持基本的缓存需求
-  (void)code_printer;
-  (void)tiling_data_type_name;
+ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter &code_printer,
+                                                      const std::string &tiling_data_type_name) {
+  // 生成Group级缓存查找和保存函数
+  // 改为参数传递方式，不使用全局静态变量
+  // 生成缓存函数
+  std::string cache_decl = R"(
+// 第二级：Group间缓存（通过参数传递）
+static inline bool FindGroupCache(const std::array<uint32_t, kInputShapeSize> &key,
+                                   )" + tiling_data_type_name + R"(& tiling_data,
+                                   GroupLevelCache &group_level_cache) {
+  auto *result = group_level_cache.Find(key);
+  if (result != nullptr) {
+    OP_LOGI(OP_NAME, "[Group Cache] HIT!key[%s]", [&key]()->std::string {
+      std::string out;
+      for (auto axis : key) {
+        out.append(std::to_string(axis));
+      }
+      return out;
+    }.operator()().c_str());
+    GetScheduleGroupTilingData(*result, tiling_data);
+    return true;
+  }
+  OP_LOGI(OP_NAME, "[Group Cache] MISS! key=[%s]", [&key]()->std::string {
+    std::string out;
+    for (auto axis : key) {
+      out.append(std::to_string(axis));
+    }
+    return out;
+  }.operator()().c_str());
+  return false;
+}
+
+// 保存到Group级缓存
+static inline bool SaveGroupCache(const std::array<uint32_t, kInputShapeSize>& key,
+                                   const TilingDataCopy& data,
+                                   GroupLevelCache &group_level_cache) {
+  bool success = group_level_cache.Insert(key, data);
+  OP_LOGI(OP_NAME, "[Group Cache] SAVE %s: key=[%s], tiling_key=%u\n",
+         success ? "SUCCESS" : "FAILED", [&key]()->std::string {
+           std::string out;
+           for (auto axis : key) {
+             out.append(std::to_string(axis));
+           }
+           return out;
+         }.operator()().c_str(), data.tiling_key);
+  return success;
+}
+
+)";
+  code_printer.AddLine(cache_decl);
+
   return ge::SUCCESS;
 }
 
-ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter& code_printer) {
+ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter &code_printer) {
   // 缓存仅在编译时控制，运行时始终启用（如果生成了缓存代码）
   code_printer.AddLine(R"(
 bool IsCacheEnabled() {
@@ -53,6 +97,5 @@ bool IsCacheEnabled() {
 )");
   return ge::SUCCESS;
 }
-
 } // namespace cache
 } // namespace att

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,11 +19,11 @@ namespace att {
 namespace cache {
 
 /**
- * @brief 算子级缓存代码生成器
- * 负责生成TilingCacheContext和算子级缓存相关代码
+ * @brief 殗子级缓存代码生成器
+ * 派责生成TilingCacheContext和算子级缓存相关代码
  */
 class OperatorLevelCacheGen : public TilingCacheCodeGen {
-public:
+ public:
   OperatorLevelCacheGen() = default;
   ~OperatorLevelCacheGen() override = default;
 
@@ -35,51 +35,10 @@ public:
   ge::Status GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) override;
 
   /**
-   * @brief 生成Group级缓存类型定义
-   * @param code_printer 代码打印器
-   * @param input_vars_size 输入变量大小
-   * @param cache_capacity 缓存容量
+   * @brief 生成Context类私有Hash函数
    * @return ge::Status
    */
-  ge::Status GenGroupCacheTypes(ge::CodePrinter& code_printer,
-                               size_t input_vars_size,
-                               size_t cache_capacity) override;
-
-  /**
-   * @brief 生成Group级缓存函数定义
-   * @param code_printer 代码打印器
-   * @param tiling_data_type_name TilingData类型名称
-   * @return ge::Status
-   */
-  ge::Status GenGroupCacheFunctions(ge::CodePrinter& code_printer,
-                                    const std::string& tiling_data_type_name) override;
-
-  /**
-   * @brief 生成缓存开关检查代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  ge::Status GenCacheSwitchCode(ge::CodePrinter& code_printer) override;
-
-  /**
-   * @brief 生成TilingCacheContext类定义
-   * @param code_printer 代码打印器
-   * @param input_vars_size 输入变量大小
-   * @param tiling_data_type_name TilingData类型名称
-   * @return ge::Status
-   */
-  ge::Status GenTilingCacheContext(ge::CodePrinter &code_printer,
-                                   size_t input_vars_size,
-                                   const std::string &tiling_data_type_name);
-
-  /**
-   * @brief 生成算子级缓存类型定义
-   * @param code_printer 代码打印器
-   * @param tiling_data_type_name TilingData类型名称
-   * @return ge::Status
-   */
-  static ge::Status GenOperatorCacheTypes(ge::CodePrinter &code_printer,
-                                          const std::string& tiling_data_type_name);
+  static std::string GenContextHashFunction();
 
   /**
    * @brief 生成算子级缓存函数定义
@@ -91,6 +50,48 @@ public:
                                               const std::string &tiling_data_type_name);
 
   /**
+   * @brief 生成缓存开关检查代码
+   * @param code_printer 代码打印器
+   * @return ge::Status
+   */
+  ge::Status GenCacheSwitchCode(ge::CodePrinter &code_printer) override;
+
+  /**
+   * @brief 生成TilingCacheContext类定义
+   * @param code_printer 代码打印器
+   * @param tiling_data_type_name TilingData类型名称
+   * @return ge::Status
+   */
+  static ge::Status GenTilingCacheContext(ge::CodePrinter &code_printer,
+                                          const std::string& tiling_data_type_name);
+
+  /**
+   * @brief 生成TilingCacheContext静态成员定义（必须在cpp文件中）
+   * @param code_printer 代码打印器
+   * @return ge::Status
+   */
+  static ge::Status GenTilingCacheContextStaticDefs(ge::CodePrinter& code_printer);
+
+  /**
+   * @brief 生成算子级缓存类型定义
+   * @param code_printer 代码打印器
+   * @param tiling_data_type_name TilingData类型名称
+   * @return ge::Status
+   */
+  static ge::Status GenOperatorCacheTypes(ge::CodePrinter &code_printer,
+                                          const std::string &tiling_data_type_name);
+  /**
+   *
+   * @param code_printer 代码打印器（函数体）
+   * @param tiling_model_info Tiling模型信息
+   * @param config 生成器配置
+   * @return ge::Status
+   */
+  static ge::Status GenSaveCacheCalls(ge::CodePrinter &code_printer,
+                                      const TilingModelInfo &tiling_model_info,
+                                      const TilingCodeGenConfig &config);
+
+  /**
    * @brief 生成缓存初始化和查询代码
    * @param code_printer 代码打印器（函数体）
    * @param tiling_model_info Tiling模型信息
@@ -99,63 +100,51 @@ public:
    */
   static ge::Status GenInitAndQueryCacheCode(ge::CodePrinter &code_printer,
                                              const TilingModelInfo &tiling_model_info,
-                                             const TilingCodeGenConfig& config);
+                                             const TilingCodeGenConfig &config);
 
-private:
   /**
    * @brief 生成Context类代码
-   * @param input_vars_size 输入变量大小
    * @param tiling_data_type_name TilingData类型名称
-   * @return std::string 生成的代码字符串
+   * @return ge::Status
    */
-  std::string GenContextClass(size_t input_vars_size, const std::string& tiling_data_type_name);
+  static std::string GenContextClass(const std::string& tiling_data_type_name);
 
   /**
-   * @brief 生成Context类结构（私有成员）
-   * @return std::string 生成的代码字符串
+   * @brief 生成Context类结构体
+   * @return Context类结构体字符串
    */
-  std::string GenContextClassStructure();
+  static std::string GenContextClassStructure();
 
   /**
-   * @brief 生成Context类公共方法（IsCacheEnabled/GetOperatorCache）
+   * @brief 生成Context类公共方法
+   * @return ge::Status
+   */
+  static std::string GenContextClassPublicMethods();
+
+  /**
+   * @brief 生成Context类缓存操作方法
    * @param tiling_data_type_name TilingData类型名称
-   * @return std::string 生成的代码字符串
+   * @return ge::Status
    */
-  std::string GenContextClassPublicMethods(const std::string& tiling_data_type_name);
+  static std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
 
   /**
-   * @brief 生成Context类缓存操作方法（FindOperatorCache/SaveOperatorCache）
+   * @brief 生成FindOperatorCache实现代码
    * @param tiling_data_type_name TilingData类型名称
-   * @return std::string 生成的代码字符串
+   * @return 生成的代码字符串
    */
-  std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
+  static std::string GenFindOperatorCacheImpl(const std::string& tiling_data_type_name);
 
   /**
-   * @brief 生成Context类私有Hash函数
-   * @return std::string 生成的代码字符串
+   * @brief 生成SaveOperatorCache实现代码
+   * @param tiling_data_type_name TilingData类型名称
+   * @return 生成的代码字符串
    */
-  std::string GenContextHashFunction();
+  static std::string GenSaveOperatorCacheImpl(const std::string& tiling_data_type_name);
 
-  /**
-   * @brief 生成FindOperatorCache函数代码
-   * @return std::string 生成的代码字符串
-   */
-  std::string GenFindOperatorCache();
-
-  /**
-   * @brief 生成SaveOperatorCache函数代码
-   * @return std::string 生成的代码字符串
-   */
-  std::string GenSaveOperatorCache();
-
-  /**
-   * @brief 生成IsCacheEnabled函数代码
-   * @return std::string 生成的代码字符串
-   */
-  std::string GenIsCacheEnabled();
 };
-
 } // namespace cache
+
 } // namespace att
 
 #endif // ATT_OPERATOR_LEVEL_CACHE_GEN_H_
