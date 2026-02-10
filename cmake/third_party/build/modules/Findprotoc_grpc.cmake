@@ -68,7 +68,7 @@ else()
                             # ssl
                             -DgRPC_SSL_PROVIDER=none
                             # grpc option
-                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_STANDARD=17
                             -DCMAKE_CXX_FLAGS=${GRPC_CXX_FLAGS}
                             -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
                             -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}

@@ -68,7 +68,7 @@ else()
                             -DCMAKE_SKIP_RPATH=TRUE
                             -Dprotobuf_BUILD_TESTS=OFF
                             -DBUILD_SHARED_LIBS=ON
-                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_STANDARD=17
                             -DCMAKE_CXX_FLAGS=${protobuf_CXXFLAGS}
                             -DCMAKE_CXX_LDFLAGS=${protobuf_LDFLAGS}
                             -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}

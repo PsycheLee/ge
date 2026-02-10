@@ -61,7 +61,7 @@ else()
                             -Dprotobuf_WITH_ZLIB=OFF
                             -Dprotobuf_BUILD_TESTS=OFF
                             -DBUILD_SHARED_LIBS=OFF
-                            -DCMAKE_CXX_STANDARD=14
+                            -DCMAKE_CXX_STANDARD=17
                             -DCMAKE_CXX_FLAGS=${protoc_CXXFLAGS}
                             -DCMAKE_CXX_LDFLAGS=${protoc_LDFLAGS}
                             -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}

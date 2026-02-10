@@ -37,7 +37,7 @@ target_compile_options(hcom_graph_adaptor  PRIVATE
     -fno-strict-aliasing
     -pipe
     -fstack-protector-strong
-    -std=c++14
+    -std=c++17
     -Wno-error=comment
 )
 target_compile_definitions(hcom_graph_adaptor  PRIVATE
@@ -58,7 +58,7 @@ target_compile_options(hcom_executor  PRIVATE
     -fno-strict-aliasing
     -pipe
     -fstack-protector-strong
-    -std=c++14
+    -std=c++17
     -Wno-error=comment
 )
 target_compile_definitions(hcom_executor  PRIVATE
@@ -80,7 +80,7 @@ target_compile_options(hcom_opskernel_builder  PRIVATE
     -fno-strict-aliasing
     -pipe
     -fstack-protector-strong
-    -std=c++14
+    -std=c++17
     -Wno-error=comment
 )
 target_compile_definitions(hcom_opskernel_builder  PRIVATE
@@ -101,7 +101,7 @@ target_compile_options(hcom_gradtune_opskernel_builder  PRIVATE
     -fno-strict-aliasing
     -pipe
     -fstack-protector-strong
-    -std=c++14
+    -std=c++17
     -Wno-error=comment
 )
 target_compile_definitions(hcom_gradtune_opskernel_builder  PRIVATE
@@ -445,7 +445,7 @@ else()
  
     #hcom_graph_adaptor依赖的so,链接选项
     target_link_libraries(hcom_graph_adaptor PRIVATE
-        $<BUILD_INTERFACE:intf_pub_cxx14>
+        $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:msprof_headers>
         $<BUILD_INTERFACE:mmpa_headers>
@@ -473,7 +473,7 @@ else()
  
     #hcom_executor依赖的so,链接选项
     target_link_libraries(hcom_executor PRIVATE
-        $<BUILD_INTERFACE:intf_pub_cxx14>
+        $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:msprof_headers>
         $<BUILD_INTERFACE:mmpa_headers>
@@ -499,7 +499,7 @@ else()
  
     #hcom_opskernel_builder依赖的so,链接选项
     target_link_libraries(hcom_opskernel_builder PRIVATE
-        $<BUILD_INTERFACE:intf_pub_cxx14>
+        $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:msprof_headers>
         $<BUILD_INTERFACE:mmpa_headers>
@@ -524,7 +524,7 @@ else()
  
     #hcom_gradtune_opskernel_builder依赖的so,链接选项
     target_link_libraries(hcom_gradtune_opskernel_builder PRIVATE
-        $<BUILD_INTERFACE:intf_pub_cxx14>
+        $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:msprof_headers>
         $<BUILD_INTERFACE:mmpa_headers>
