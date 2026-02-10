@@ -39,7 +39,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   const auto op_index = context.op_index;
   const auto &kernel_name = context.task_def.kernel().kernel_name();
   GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
-  code_stream << "  // " << Om2CodegenUtils::GetOpName(context.op_desc) << "\n";
+  code_stream << "  // " << context.op_desc->GetName() << "\n";
 
   // gen inputs code
   std::vector<std::string> input_var_names;
