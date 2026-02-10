@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -2292,8 +2292,13 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc_, kAllShapeInAicpu, all_shape);
   if (all_shape) {
-    for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetInputsSize()); i++) {
+    for (uint32_t i = 0U; i < static_cast<uint32_t>(op_desc_->GetAllInputsSize()); i++) {
       const auto input_desc = op_desc_->MutableInputDesc(i);
+      if (input_desc == nullptr) {
+        GELOGD("Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+        continue;
+      }
+
       GE_CHECK_NOTNULL(input_desc);
       GE_CHK_STATUS_RET(ex_handle->UpdateInputShapeAndType(i, *input_desc),
                         "[Call][UpdateInputShapeAndType] Input[%u] update input shape failed, op:%s.",
