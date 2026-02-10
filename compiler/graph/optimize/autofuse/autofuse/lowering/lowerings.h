@@ -20,6 +20,7 @@
 #include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
+extern const std::vector<std::string> reduce_types;
 struct LoweringConfig {
   size_t max_loop_ops = 64U;
   size_t max_loop_loads = 4U;
