@@ -17,11 +17,10 @@
 
 namespace gert {
 using Om2ModelHandle = void *;
-using GeTensorHandle = void *;
 using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
-using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, GeTensorHandle *, int, GeTensorHandle *);
-using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, GeTensorHandle *, int, GeTensorHandle *);
+using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, gert::Tensor **, int, gert::Tensor **);
+using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, gert::Tensor **, int, gert::Tensor **);
 
 struct RunModelInfo {
   std::string so_file;
@@ -48,9 +47,9 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   ge::Status LoadSharedObject();
   ge::Status ResolveSymbols();
   ge::graphStatus CreateModel();
-  ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
-  ge::graphStatus RunAsync(void *stream, std::vector<ge::DataBuffer *> &inputs,
-                           std::vector<ge::DataBuffer *> &outputs);
+  ge::graphStatus Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs);
+  ge::graphStatus RunAsync(void *stream, std::vector<gert::Tensor *> &inputs,
+                           std::vector<gert::Tensor *> &outputs);
   ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
                                    bool new_model_desc = false) const;
   ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const;
