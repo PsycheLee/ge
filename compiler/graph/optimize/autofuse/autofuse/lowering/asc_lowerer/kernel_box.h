@@ -52,7 +52,7 @@ struct KernelBoxMeta {
       type = FuseType::kExtern;
     } else {
       if (var.Op()->Type() == "ops.StoreReduction") {
-        type = FuseType::kReduction;
+        type = FuseType::kReduction;       
       } else if (var.Op()->Type() == "ops.StoreConcat") {
         type = FuseType::kConcat;
       } else if (var.Op()->Type() == "ops.StoreSplit") {

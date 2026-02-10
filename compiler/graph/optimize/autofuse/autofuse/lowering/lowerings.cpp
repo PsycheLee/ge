@@ -67,6 +67,39 @@ bool IsNodeHasControlEdges(const NodePtr &node) {
   return true;
 }
 
+bool KernelBoxHasSliceAndReduce(const NodePtr &node,) {
+  bool kernelbox_has_slice_ops = false;
+  std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
+  for (auto &kernel_box : kernel_boxes) {
+    if (kernel_box.IsExternKernel()) {
+      continue;
+    }
+    auto root_op = kernel_box.Var().Op();
+    ge::loop::LoopOp::StrictTopoExecute(root_op.get(), [](const ge::loop::LoopOp* op) {
+        if (Op()->Type() == "ops.StoreStridedSlice") {
+          kernelbox_has_slice_ops = true;
+          GELOGI("kernelbox has slice node: %s", kernel_box.DebugString().c_str());
+          break;
+        }
+    });    
+  }
+  if (kernelbox_has_slice_ops == false) {
+    return false;
+  }
+  bool out_node_is_reduce = false;
+  for (auto out_node : node->GetOutNodes()) {
+    GE_ASSERT_NOTNULL(out_node);
+    if (find(reduce_types.begin(), reduce_types.end(), out_node->GetType()) != reduce_types.end()) {
+      out_node_is_reduce = true;
+      GELOGI("output nodes is reduce type: %s", node->GetName().c_str());
+      break;
+    }
+  }
+  return out_node_is_reduce;
+
+  
+}
+
 std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   if (IsNodeHasControlEdges(node)) {
     return "has control edges";
@@ -74,6 +107,9 @@ std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   const static std::set<std::string> kHeavyOps = {"Exp"};
   if (kHeavyOps.count(node->GetType()) > 0U) {
     return "is heavy op";
+  }
+  if (KernelBoxHasSliceAndReduce(node)) {
+    return "slice can not fuse reduce at lowering"
   }
   return "";
 }
