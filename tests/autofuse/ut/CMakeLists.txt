@@ -33,7 +33,7 @@ target_link_libraries(test_main PRIVATE
     test_codegen
     test_py_module
     test_e2e
-    runtime
+    autofuse_runtime_stub
     metadef
     GTest::gtest
 )
