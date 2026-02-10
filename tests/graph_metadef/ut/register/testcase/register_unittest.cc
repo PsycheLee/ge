@@ -141,7 +141,7 @@ UINT32 OpTilingStubNew(gert::TilingContext *kernel_context) {
                   kernel_context->GetAttrs()->GetAttrPointer<gert::ContinuousVector>(3)->GetData())[i],
               expect_attr3[i]);
   }
-  kernel_context->SetBlockDim(2);
+  kernel_context->SetSimdNumBlocks(2);
   kernel_context->SetAicpuBlockDim(4);
   kernel_context->SetNeedAtomic(true);
   kernel_context->SetTilingKey(78);
@@ -353,7 +353,7 @@ UINT32 OpTilingStubNewWithNullDesc(gert::TilingContext *kernel_context) {
               expect_attr[i]);
   }
   EXPECT_EQ(*kernel_context->GetAttrs()->GetAttrPointer<float>(1), std::numeric_limits<float>::infinity());
-  kernel_context->SetBlockDim(2);
+  kernel_context->SetSimdNumBlocks(2);
   kernel_context->SetAicpuBlockDim(4);
   kernel_context->SetNeedAtomic(true);
   kernel_context->SetTilingKey(78);

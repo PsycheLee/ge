@@ -439,7 +439,7 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
   }
   const auto tiling_key = context->GetOutputPointer<uint64_t>(TilingContext::kOutputTilingKey);
   const auto atomic_clean_flag = context->GetOutputPointer<bool>(TilingContext::kOutputAtomicCleanFlag);
-  const auto block_dim = context->GetOutputPointer<uint64_t>(TilingContext::kOutputBlockDim);
+  const auto block_dim = context->GetOutputPointer<uint64_t>(TilingContext::kOutputSimdNumBlocks);
   const auto tiling_cond = context->GetOutputPointer<int32_t>(TilingContext::kOutputTilingCond);
   const auto launch_args =
       context->GetOutputPointer<RtKernelLaunchArgsEx *>(static_cast<size_t>(TilingExOutputIndex::kRtArg));
@@ -497,8 +497,8 @@ REGISTER_KERNEL(Tiling)
 
 ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue &buffer) {
   const auto tiling_context = reinterpret_cast<gert::TilingContext *>(context);
-  GE_ASSERT_SUCCESS(tiling_context->SetBlockDim(buffer.block_dim));
-  GE_ASSERT_SUCCESS(tiling_context->SetLocalMemorySize(buffer.local_mem_size));
+  GE_ASSERT_SUCCESS(tiling_context->SetSimdNumBlocks(buffer.block_dim));
+  GE_ASSERT_SUCCESS(tiling_context->SetDynUBufSize(buffer.local_mem_size));
   GE_ASSERT_SUCCESS(tiling_context->SetTilingKey(buffer.tiling_key));
   GE_ASSERT_SUCCESS(tiling_context->SetNeedAtomic(buffer.atomic_clean_flag));
   GE_ASSERT_SUCCESS(tiling_context->SetTilingCond(buffer.tiling_cond));
@@ -532,7 +532,7 @@ ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key
   new_cache.atomic_clean_flag = tiling_context->NeedAtomic();
   new_cache.tiling_cond = tiling_context->GetTilingCond();
   new_cache.local_mem_size = tiling_context->GetLocalMemorySize();
-  new_cache.block_dim = tiling_context->GetBlockDim();
+  new_cache.block_dim = tiling_context->GetSimdNumBlocks();
   new_cache.tiling_key = tiling_context->GetTilingKey();
   new_cache.ori_tiling_data_size = launch_arg->GetTilingData().GetDataSize();
 

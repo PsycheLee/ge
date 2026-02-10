@@ -172,7 +172,7 @@ Status ArgsFormatUtils::SinkTilingContext(const NodePtr &node, DavinciModel &dav
   tiling_context_addr->tiling_key_addr =
       tiling_context_holder.output_addrs_[gert::TilingContext::TilingOutputIndex::kOutputTilingKey];
   tiling_context_addr->block_dim_addr =
-      tiling_context_holder.output_addrs_[gert::TilingContext::TilingOutputIndex::kOutputBlockDim];
+      tiling_context_holder.output_addrs_[gert::TilingContext::TilingOutputIndex::kOutputSimdNumBlocks];
   tiling_context_addr->tiling_data_addr = PtrToValue(device_addr) + sizeof(gert::TilingData);
   GE_ASSERT_TRUE(node->GetOpDescBarePtr()->SetExtAttr(kTilingContextAddrs, tiling_context_addr));
   return SUCCESS;

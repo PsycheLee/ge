@@ -368,11 +368,11 @@ void SetRunInfo(const bool &isBatchMatmulMode, uint64_t tiling_id, const map<uin
   bool is_cache_tiling = tiling_id >= kMinCacheTilingId && tiling_id <= kMaxCacheTilingId;
   if (is_cache_tiling) {
     int32_t block_dim = runinfoparas.batch_dim * runinfoparas.n_dim * runinfoparas.m_dim * runinfoparas.k_dim;
-    context->SetBlockDim(static_cast<uint32_t>(block_dim));
+    context->SetSimdNumBlocks(static_cast<uint32_t>(block_dim));
   } else {
     auto block_dim_value = block_dim_info.find(tiling_id);
     if (block_dim_value != block_dim_info.end()) {
-      context->SetBlockDim(block_dim_value->second);
+      context->SetSimdNumBlocks(block_dim_value->second);
     }
   }
 

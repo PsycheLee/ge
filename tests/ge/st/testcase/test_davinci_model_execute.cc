@@ -280,7 +280,7 @@ Status BuildGraphNode(GraphId graph_id, GraphNodePtr &graph_node, GeRootModelPtr
 UINT32 StubTiling(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   size_t *workspace_size = context->GetWorkspaceSizes(1);
   *workspace_size = 64U;
   return ge::GRAPH_SUCCESS;
@@ -1828,7 +1828,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_control_output) {
 UINT32 StubTiling1(gert::TilingContext *context) {
   context->SetNeedAtomic(false);
   context->SetTilingKey(666U);
-  context->SetBlockDim(666U);
+  context->SetSimdNumBlocks(666U);
   size_t *workspace_size = context->GetWorkspaceSizes(1);
   *workspace_size = 66U;
   return ge::GRAPH_SUCCESS;
