@@ -79,19 +79,6 @@ bool case1L0TileSolver::CheckBufferUseValid() {
 
 class TestL0SolverSt : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
-    std::cout << "Test end." << std::endl;
-  }
-  static void SetUpTestCase()
-  {
-    std::cout << "Test begin." << std::endl;
-  }
-  void SetUp() override {
-     // Code here will be called immediately after the constructor (right
-     // before each test).
-  }
-
   void TearDown() override {
      // 清理测试生成的临时文件
     autofuse::test::CleanupTestArtifacts();
