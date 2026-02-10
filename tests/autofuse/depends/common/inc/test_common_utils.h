@@ -35,6 +35,26 @@ inline void CleanupTestArtifacts() {
   system("rm -rf ../../tiling ../../register 2>/dev/null");
 }
 
+// 拷贝stub文件到tiling和register目录
+// base_dir: 基础目录（如 ST_DIR, UT_DIR, TOP_DIR）
+// stub_path_prefix: stub文件的相对路径前缀
+//   - ST测试: "testcase/stub/"
+//   - UT测试: "testcase/stub/"
+//   - TOP_DIR: "tests/autofuse/st/att/testcase/stub/"
+inline int CopyStubFiles(const std::string& base_dir, const std::string& stub_path_prefix) {
+  // 创建目录
+  (void)std::system("mkdir -p ./tiling ./register");
+
+  // 拷贝4个stub文件
+  int ret = 0;
+  ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("platform_ascendc.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tilingdata_base.h ./register/ -f").c_str());
+
+  return ret;
+}
+
 }  // namespace test
 }  // namespace autofuse
 

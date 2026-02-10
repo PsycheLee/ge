@@ -546,11 +546,7 @@ TEST_F(TestBrcBuf, case_01) {
   AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/tiling_func_main_brc.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
-  (void)std::system("mkdir -p ./tiling ./register");
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_main_brc.cpp BrcBuf_*_tiling_func.cpp -o tiling_func_main_brc -I ./ -DSTUB_LOG");

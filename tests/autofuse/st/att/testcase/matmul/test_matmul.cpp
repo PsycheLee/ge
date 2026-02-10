@@ -80,11 +80,7 @@ TEST_F(TestGenMatmulModelInfoE2E, case1) {
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_matmul_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  (void)std::system("mkdir -p ./tiling ./register");
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_*tiling_func.cpp -I ./ -o tiling_func_main -Werror");
@@ -110,11 +106,7 @@ TEST_F(TestGenMatmulModelInfoE2E, axes_reorder) {
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_matmul_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  (void)std::system("mkdir -p ./tiling ./register");
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_*tiling_func.cpp -I ./ -o tiling_func_main -Werror -DSTUB_LOG");
