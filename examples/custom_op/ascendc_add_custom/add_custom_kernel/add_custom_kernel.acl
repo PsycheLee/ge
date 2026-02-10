@@ -1,0 +1,38 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ */
+
+#include "aicpu_kernel.h"
+#include "register/op_def_registry.h"
+
+// AscendC加法算子Kernel实现（Eager模式直调）
+__aicpu_kernel__ void AddCustomKernel(
+    const float *x,  // 输入张量x
+    const float *y,  // 输入张量y
+    float *z,        // 输出张量z
+    int64_t n_elements) {  // 元素总数
+    // 按block分块处理（适配昇腾芯片核数）
+    int32_t block_id = aicpu::GetBlockId();
+    int32_t block_num = aicpu::GetBlockNum();
+    int64_t elem_per_block = (n_elements + block_num - 1) / block_num;
+    int64_t start = block_id * elem_per_block;
+    int64_t end = (block_id + 1) * elem_per_block;
+    end = end > n_elements ? n_elements : end;
+
+    // 逐元素加法计算
+    for (int64_t i = start; i < end; ++i) {
+        z[i] = x[i] + y[i];
+    }
+}
+
+// 算子注册（适配GE Eager模式）
+REG_OP(AddCustom)
+    .INPUT(x, DT_FLOAT)
+    .INPUT(y, DT_FLOAT)
+    .OUTPUT(z, DT_FLOAT)
+    .ATTR(n_elements, INT64, 0)
+    .KERNEL(AddCustomKernel)
+    .TARGET(AICPU)
+    .REGISTER();
