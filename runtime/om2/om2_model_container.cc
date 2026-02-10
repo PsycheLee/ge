@@ -202,7 +202,6 @@ ge::graphStatus Om2ModelContainer::CreateModel() {
   }
   GE_ASSERT_SUCCESS(run_model_info.create_func(&run_model_info.model_handle, bin_files.data(), bin_data.data(),
                                                bin_sizes.data(), bin_data.size(), weight_buf_.get()));
-  // 后续不release了
   weight_buf_.release();
   return ge::GRAPH_SUCCESS;
 }

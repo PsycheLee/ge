@@ -890,6 +890,10 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
 static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *const input,
                                 aclmdlDataset *const output, const bool isAsync, const aclrtStream stream)
 {
+    ACL_LOG_INFO("start to execute ModelExecute, modelId[%u]", modelId);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(input);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(output);
+
     auto const executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
     if (executor == nullptr) {
         ACL_LOG_ERROR("input modelId[%u] is invalid, please make sure model has been loaed", modelId);
@@ -926,6 +930,9 @@ static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *con
         input_tensor[i].MutableTensorData().SetSize(dataBuffer->length);
         input_tensor[i].MutableOriginShape() = ContructRtShapeFromShape(input_desc[i].GetOriginShape());
         input_tensor[i].MutableStorageShape() = ContructRtShapeFromShape(input_desc[i].GetShape());
+        input_tensor[i].SetStorageFormat(input_desc[i].GetFormat());
+        input_tensor[i].SetOriginFormat(input_desc[i].GetOriginFormat());
+        input_tensor[i].SetDataType(input_desc[i].GetDataType());
         input_vec[i] = &(input_tensor[i]);
     }
 
@@ -943,6 +950,9 @@ static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *con
         output_tensor[i].MutableTensorData().SetSize(dataBuffer->length);
         output_tensor[i].MutableOriginShape() = ContructRtShapeFromShape(output_desc[i].GetOriginShape());
         output_tensor[i].MutableStorageShape() = ContructRtShapeFromShape(output_desc[i].GetShape());
+        input_tensor[i].SetStorageFormat(output_desc[i].GetFormat());
+        input_tensor[i].SetOriginFormat(output_desc[i].GetOriginFormat());
+        input_tensor[i].SetDataType(output_desc[i].GetDataType());
         output_vec[i] = &(output_tensor[i]);
     }
 
@@ -957,6 +967,45 @@ static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *con
         ACL_LOG_CALL_ERROR("[Exec][Model]Execute model failed, ge result[%u], modelId[%u]", ret, modelId);
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
     }
+    for (size_t i = 0UL; i < output->blobs.size(); ++i) {
+        if (output->blobs[i].tensorDesc != nullptr) {
+            aclDestroyTensorDescImpl(output->blobs[i].tensorDesc);
+        }
+        output->blobs[i].tensorDesc = aclCreateTensorDescImpl(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+    }
+
+    for (size_t i = 0UL; i < output_tensor.size(); ++i) {
+        if (output->blobs[i].tensorDesc != nullptr) {
+            output->blobs[i].tensorDesc->dims.clear();
+            const ge::Format format = output_tensor[i].GetFormat().GetStorageFormat();
+            const ge::DataType dataType = output_tensor[i].GetDataType();
+            for (size_t idx = 0U; idx < output_tensor[i].MutableStorageShape().GetDimNum(); ++idx) {
+                output->blobs[i].tensorDesc->dims.push_back(output_tensor[i].MutableStorageShape().GetDim(idx));
+            }
+            if (format != ge::FORMAT_RESERVED) {
+                output->blobs[i].tensorDesc->format = static_cast<aclFormat>(format);
+            }
+            if (dataType != ge::DT_UNDEFINED) {
+                output->blobs[i].tensorDesc->dataType = static_cast<aclDataType>(dataType);
+            }
+        }
+
+        auto &dataBuffer = output->blobs[i].dataBuf;
+        if ((dataBuffer->data == nullptr) && (!isAsync)) {
+            ACL_REQUIRES_NOT_NULL(output_tensor[i].MutableTensorData().GetAddr());
+            const auto outputSize = output_tensor[i].MutableTensorData().GetSize();
+            ACL_REQUIRES_CALL_RTS_OK(aclrtMalloc(reinterpret_cast<void **>(&dataBuffer->data), outputSize,
+                                                 ACL_MEM_TYPE_HIGH_BAND_WIDTH), aclrtMalloc);
+            ACL_REQUIRES_CALL_RTS_OK(aclrtMemcpy(dataBuffer->data, outputSize,
+                                                 output_tensor[i].MutableTensorData().GetAddr(), outputSize,
+                                                 ACL_MEMCPY_DEVICE_TO_DEVICE),
+                                     aclrtMemcpy);
+            dataBuffer->length = outputSize;
+            ACL_LOG_DEBUG("ModelExecute, assign acl-malloced output addr to user-defined buffer, addr:[%p], len:[%lu]",
+                          dataBuffer->data, dataBuffer->length);
+        }
+    }
+
     ACL_LOG_INFO("successfully execute Om2ModelExecute, modelId[%u]", modelId);
     return ACL_SUCCESS;
 }
