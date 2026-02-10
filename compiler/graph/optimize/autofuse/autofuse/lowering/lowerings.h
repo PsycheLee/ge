@@ -20,6 +20,8 @@
 #include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
+const std::vector<std::string> reduce_types = {"ReduceMean", "ReduceMax", "ReduceMin", "ReduceSum", "ReduceProd",
+                                               "ReduceMeanD", "ReduceMaxD", "ReduceMinD", "ReduceSumD", "ReduceProdD"};
 struct LoweringConfig {
   size_t max_loop_ops = 64U;
   size_t max_loop_loads = 4U;
