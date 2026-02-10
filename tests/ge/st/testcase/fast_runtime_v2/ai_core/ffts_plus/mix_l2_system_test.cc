@@ -75,7 +75,7 @@ const std::string kAtomicCtxIdList = "_atomic_context_id_list";
 namespace {
 ge::graphStatus TilingTestSuccess(TilingContext *tiling_context) {
   tiling_context->SetTilingKey(0);
-  tiling_context->SetBlockDim(32);
+  tiling_context->SetSimdNumBlocks(32);
   TilingData *tiling_data = tiling_context->GetRawTilingData();
   GELOGD("TilingTestSuccess tiling_data:%p.", tiling_data);
   if (tiling_data == nullptr) {
