@@ -10,7 +10,6 @@
 
 #include "group_level_cache_gen.h"
 #include "../../common/code_printer.h"
-#include "cache_utils.h"
 
 namespace att {
 namespace cache {
