@@ -3855,7 +3855,7 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
 
   // all sub graph list of root graph and sub graph
   GE_TRACE_START(EnginePlacer1);
-  TraceOwnerGuard guard2("GE", "DynamicShapePartitioner", compute_graph->GetName());
+  TraceOwnerGuard guard2("GE", "EnginePlacer1", compute_graph->GetName());
   auto &engine_placer = GetCompilerStages(graph_node->GetGraphId()).partitioner.GetEnginePlacer();
   engine_placer.SetComputeGraph(compute_graph);
   if (engine_placer.RunAllSubgraphs() != SUCCESS) {
@@ -3868,7 +3868,10 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   // 提前执行HostcpuEngineUpdatePass，在动态图划分前标记host CPU引擎
   GE_TRACE_START(HostcpuEngineUpdatePass);
   TraceOwnerGuard guard_hostcpu("GE", "HostcpuEngineUpdatePass", compute_graph->GetName());
-  GE_ASSERT_SUCCESS(engine_placer.RunHostcpuEngineUpdatePass());
+  if (engine_placer.RunHostcpuEngineUpdatePass() != SUCCESS) {
+    GELOGE(FAILED, "[Call][Run] HostcpuEngineUpdatePass failed, graph:%s.", compute_graph->GetName().c_str());
+    return FAILED;
+  }
   GE_COMPILE_TRACE_TIMESTAMP_END(HostcpuEngineUpdatePass, "OptimizeSubgraph::HostcpuEngineUpdatePass");
   GE_DUMP(compute_graph, "AfterHostcpuEngineUpdatePass");
 
@@ -3877,11 +3880,54 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
 
   // SubgraphPartitionAndOptimization for CompositeEngine and AtomicEngine
   GE_ASSERT_SUCCESS(DoSubgraphPartitionWithMode(graph_node, compute_graph, session_id,
-                    EnginePartitioner::Mode::kCompositeEnginePartitioning, "CompositeEngine"));
+                   EnginePartitioner::Mode::kCompositeEnginePartitioning, "CompositeEngine"));
   GE_ASSERT_SUCCESS(DoSubgraphPartitionWithMode(graph_node, compute_graph, session_id,
-                    EnginePartitioner::Mode::kAtomicEnginePartitioning, "AtomicEngine"));
+                   EnginePartitioner::Mode::kAtomicEnginePartitioning, "AtomicEngine"));
 
   GE_ASSERT_SUCCESS(VerifyCommNodesOrderAfterEngineAssigned(compute_graph));
+  return SUCCESS;
+}
+
+Status GraphManager::DoDynamicShapePartition(const GraphNodePtr &graph_node,
+                                              const ComputeGraphPtr &compute_graph) {
+  // ffts+场景采用优先merge静态子图的策略
+  GE_TRACE_START(GraphPartitionDynamicShape);
+  bool ffts_flag = OpsKernelManager::GetInstance().GetEnableFftsFlag();
+  DynamicShapePartitioner dynamic_shape_partitioner(compute_graph, ffts_flag);
+  auto ret = dynamic_shape_partitioner.Partition();
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Call][Partition] for Graph:%s by dynamic shape Failed", compute_graph->GetName().c_str());
+    return ret;
+  }
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphPartitionDynamicShape, "OptimizeSubgraph::GraphPartitionDynamicShape");
+
+  GE_TRACE_START(EnginePlacer2);
+  auto &engine_placer = GetCompilerStages(graph_node->GetGraphId()).partitioner.GetEnginePlacer();
+  if (engine_placer.ReAssignEngine() != SUCCESS) {
+    GELOGE(FAILED, "[Call][Run] Engine placer reassign failed, graph:%s.", compute_graph->GetName().c_str());
+    return FAILED;
+  }
+  GE_COMPILE_TRACE_TIMESTAMP_END(EnginePlacer2, "OptimizeSubgraph::EnginePlacer2");
+  GE_DUMP(compute_graph, "AfterDynamicShapePartition");
+  return SUCCESS;
+}
+
+Status GraphManager::DoSubgraphPartitionWithMode(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
+                                                  uint64_t session_id, EnginePartitioner::Mode mode,
+                                                  const char *mode_name) {
+  GE_TRACE_START(SubgraphPartitionAndOptimization_Mode);
+  std::string trace_name = std::string("SubgraphPartitionAndOptimization_") + mode_name;
+  TraceOwnerGuard guard("GE", trace_name, compute_graph->GetName());
+  auto ret = SubgraphPartitionAndOptimization(graph_node, compute_graph, session_id, mode);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[SubgraphPartitionAndOptimization][%s] for graph:%s failed", mode_name,
+           compute_graph->GetName().c_str());
+    return ret;
+  }
+  std::string timestamp_name = std::string("OptimizeSubgraph::SubgraphPartitionAndOptimization::") + mode_name;
+  GE_COMPILE_TRACE_TIMESTAMP_END(SubgraphPartitionAndOptimization_Mode, timestamp_name.c_str());
+  std::string dump_name = std::string("MergedComputeGraphAfter") + mode_name + "Partition";
+  GE_DUMP(compute_graph, dump_name.c_str());
   return SUCCESS;
 }
 
@@ -4883,22 +4929,17 @@ Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph,
 
 Status GraphManager::UpdateInputWithHintShape(const std::vector<GeShape> &hint_shape, std::vector<GeTensor> &inputs) const {
   if (hint_shape.empty()) {
-    return SUCCESS;
+      return SUCCESS;
   }
   for (size_t i = 0; i < inputs.size(); ++i) {
-    GE_ASSERT_TRUE(i < hint_shape.size(), "Option ge.inputHintShape is invalid, hint shape num: %zu is"
-      " less than inputs num: %zu", hint_shape.size(), inputs.size());
-    const auto &shape = hint_shape[i];
-    if (shape.GetDims() == DUMMY_SHAPE) {
-      GELOGW("InputHintShape[%u] is dummy shape, not update.", i);
-      continue;
-    }
-    auto tensor_desc = inputs[i].GetTensorDesc();
-    GELOGD("Before update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
-    tensor_desc.SetShape(hint_shape[i]);
-    tensor_desc.SetOriginShape(hint_shape[i]);
-    inputs[i].SetTensorDesc(tensor_desc);
-    GELOGD("After update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
+      auto tensor_desc = inputs[i].GetTensorDesc();
+      GE_ASSERT_TRUE(i < hint_shape.size(), "Option ge.inputHintShape is invalid, hint shape num: %zu is" 
+                     " less than inputs num: %zu", hint_shape.size(), inputs.size());
+      GELOGD("Before update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
+      tensor_desc.SetShape(hint_shape[i]);
+      tensor_desc.SetOriginShape(hint_shape[i]);
+      inputs[i].SetTensorDesc(tensor_desc);
+      GELOGD("After update input %zu is %s.", i, tensor_desc.GetShape().ToString().c_str());
   }
   return SUCCESS;
 }
@@ -5076,49 +5117,6 @@ Status GraphManager::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_i
   GE_ASSERT_TRUE(graph_ids_to_forked_ids_[origin_graph_id].emplace(forked_graph_id).second,
                  "Forked graph id %u already exists", forked_graph_id);
   GELOGI("Fork graph %u success from graph %u", forked_graph_id, origin_graph_id);
-  return SUCCESS;
-}
-
-Status GraphManager::DoDynamicShapePartition(const GraphNodePtr &graph_node,
-                                              const ComputeGraphPtr &compute_graph) {
-  // ffts+场景采用优先merge静态子图的策略
-  GE_TRACE_START(GraphPartitionDynamicShape);
-  bool ffts_flag = OpsKernelManager::GetInstance().GetEnableFftsFlag();
-  DynamicShapePartitioner dynamic_shape_partitioner(compute_graph, ffts_flag);
-  auto ret = dynamic_shape_partitioner.Partition();
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Call][Partition] for Graph:%s by dynamic shape Failed", compute_graph->GetName().c_str());
-    return ret;
-  }
-  GE_COMPILE_TRACE_TIMESTAMP_END(GraphPartitionDynamicShape, "OptimizeSubgraph::GraphPartitionDynamicShape");
-
-  GE_TRACE_START(EnginePlacer2);
-  auto &engine_placer = GetCompilerStages(graph_node->GetGraphId()).partitioner.GetEnginePlacer();
-  if (engine_placer.ReAssignEngine() != SUCCESS) {
-    GELOGE(FAILED, "[Call][Run] Engine placer reassign failed, graph:%s.", compute_graph->GetName().c_str());
-    return FAILED;
-  }
-  GE_COMPILE_TRACE_TIMESTAMP_END(EnginePlacer2, "OptimizeSubgraph::EnginePlacer2");
-  GE_DUMP(compute_graph, "AfterDynamicShapePartition");
-  return SUCCESS;
-}
-
-Status GraphManager::DoSubgraphPartitionWithMode(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
-                                                  uint64_t session_id, EnginePartitioner::Mode mode,
-                                                  const char *mode_name) {
-  GE_TRACE_START(SubgraphPartitionAndOptimization_Mode);
-  std::string trace_name = std::string("SubgraphPartitionAndOptimization_") + mode_name;
-  TraceOwnerGuard guard("GE", trace_name, compute_graph->GetName());
-  auto ret = SubgraphPartitionAndOptimization(graph_node, compute_graph, session_id, mode);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[SubgraphPartitionAndOptimization][%s] for graph:%s failed", mode_name,
-           compute_graph->GetName().c_str());
-    return ret;
-  }
-  std::string timestamp_name = std::string("OptimizeSubgraph::SubgraphPartitionAndOptimization::") + mode_name;
-  GE_COMPILE_TRACE_TIMESTAMP_END(SubgraphPartitionAndOptimization_Mode, timestamp_name.c_str());
-  std::string dump_name = std::string("MergedComputeGraphAfter") + mode_name + "Partition";
-  GE_DUMP(compute_graph, dump_name.c_str());
   return SUCCESS;
 }
 }  // namespace ge

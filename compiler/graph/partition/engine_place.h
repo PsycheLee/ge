@@ -20,6 +20,14 @@
 
 namespace ge {
 using NodeEngineMap = std::unordered_map<ConstNodePtr, std::string>;
+class EngineReAssignPass {
+ public:
+  EngineReAssignPass() = default;
+  virtual ~EngineReAssignPass() = default;
+  virtual Status Run(const ComputeGraphPtr &graph,
+                     NodeEngineMap &node_atomic_engine_map,
+                     NodeEngineMap &node_composite_engine_map) = 0;
+};
 
 class EngineReAssignPass;
 
@@ -62,6 +70,10 @@ class EnginePlacer {
   void SetComputeGraph(const ComputeGraphPtr &compute_graph) { compute_graph_ = compute_graph; }
 
  private:
+  // Execute single EngineReAssignPass and handle return value
+  Status RunSinglePass(const std::string &pass_name,
+                       const std::shared_ptr<EngineReAssignPass> &pass);
+
   Status Check() const;
   Status RunSinglePass(const std::string &pass_name, const std::shared_ptr<EngineReAssignPass> &pass);
   static void GetOpInfoByOpDesc(const OpDescPtr &op_desc, const std::string &attr_engine_name,
@@ -75,14 +87,6 @@ class EnginePlacer {
   mutable std::mutex mutex_;
 };
 
-class EngineReAssignPass {
- public:
-  EngineReAssignPass() = default;
-  virtual ~EngineReAssignPass() = default;
-  virtual Status Run(const ComputeGraphPtr &graph,
-                     NodeEngineMap &node_atomic_engine_map,
-                     NodeEngineMap &node_composite_engine_map) = 0;
-};
 }  // namespace ge
 
 #endif  // GE_GRAPH_PARTITION_ENGINE_PLACE_H_
