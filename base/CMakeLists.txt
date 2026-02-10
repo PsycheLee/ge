@@ -262,6 +262,7 @@ target_include_directories(ge_common_base PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCEND_INSTALL_PATH}/include/graph
+    ${ASCEND_INSTALL_PATH}/include/acl
 )
 
 target_link_options(ge_common_base PRIVATE
@@ -336,6 +337,7 @@ target_include_directories(ge_common_static PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
     ${METADEF_DIR}/pkg_inc
+    ${ASCEND_INSTALL_PATH}/include/acl
 )
 
 target_link_libraries(ge_common_static PRIVATE
@@ -451,6 +453,7 @@ target_include_directories(ge_common_base PRIVATE
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime
     ${ASCEND_INSTALL_PATH}/pkg_inc
     ${ASCEND_INSTALL_PATH}/include/graph
+    ${ASCEND_INSTALL_PATH}/include/acl
 )
 
 target_link_options(ge_common_base PRIVATE
