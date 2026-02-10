@@ -4499,6 +4499,17 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
 Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
   const std::vector<DataBuffer> &blobs = input_data.blobs;
   std::vector<size_t> non_merge_copy_indexs;
+  std::vector<void *> batch_h2d_host_buffers;
+  GE_MAKE_GUARD(free_batch_h2d_host_buffers, [&batch_h2d_host_buffers]() {
+    for (const auto host_addr : batch_h2d_host_buffers) {
+      if (host_addr != nullptr) {
+        const rtError_t rt_ret = rtFreeHost(host_addr);
+        if (rt_ret != RT_ERROR_NONE) {
+          GELOGW("[Call][RtFreeHost] failed, ret:%d", rt_ret);
+        }
+      }
+    }
+  });
   void *input_merge_copy_device_addr = nullptr;
 
   for (const auto &data_info : input_data_info_) {
@@ -4585,8 +4596,26 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
       GELOGD("Call rtMemcpy for non_merge_copy_indexs");
       GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
-      MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
+      void *batch_h2d_host_addr = nullptr;
+      GE_CHK_RT_RET(rtMallocHost(&batch_h2d_host_addr, data_buf.length, GE_MODULE_NAME_U16));
+      GE_CHECK_NOTNULL(batch_h2d_host_addr, "batch_h2d_host_addr malloc failed");
+      batch_h2d_host_buffers.emplace_back(batch_h2d_host_addr);
+      GELOGD("[InputBatchCopy] rtMallocHost success, index[%zu] host_stage_addr[%p] size[%" PRIu64 "]",
+             data_idx, batch_h2d_host_addr, data_buf.length);
+      const auto mem_ret = GeMemcpy(reinterpret_cast<uint8_t *>(batch_h2d_host_addr),
+                                    data_buf.length,
+                                    reinterpret_cast<uint8_t *>(data_buf.data),
+                                    data_buf.length);
+      GE_CHK_BOOL_RET_STATUS(mem_ret == SUCCESS, FAILED,
+                             "memcpy fail, graph %u, index %zu, data len:%" PRIu64,
+                             runtime_param_.graph_id, data_idx, data_buf.length);
+      GELOGD("[InputBatchCopy] zczczc Host-to-host staging copy success, index[%zu] src[%p] staged[%p] size[%" PRIu64 "]",
+             data_idx, data_buf.data, batch_h2d_host_addr, data_buf.length);
+      MemcpyParam memcpy_param {mem_addr, data_size, batch_h2d_host_addr, data_buf.length, idx++};
       TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
+      GELOGI("[InputBatchCopy] Add batch memcpy param with staged host addr, graph_%u index[%zu] staged_src[%p] "
+             "dst[%p] size[%" PRIu64 "]",
+             runtime_param_.graph_id, data_idx, batch_h2d_host_addr, mem_addr, data_buf.length);
     }
   }
 
