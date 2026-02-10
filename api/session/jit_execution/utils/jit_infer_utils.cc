@@ -8,6 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "jit_infer_utils.h"
+
+#include <enum_attr_utils.h>
+#include <ge_context.h>
+
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
@@ -16,11 +20,28 @@
 #include "graph/debug/ge_attr_define.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "opt_info/ge_opt_info.h"
+#include "graph/tuning_utils.h"
 
 #include <stdbool.h>
+#include <omg/parser/parser_types.h>
 
 namespace ge {
 namespace {
+const std::set<std::string> kControlOpV1{
+  "Switch",
+  "RefSwitch",
+  "StreamSwitch",
+  "Merge",
+  "RefMerge",
+  "StreamMerge",
+  "Enter",
+  "RefEnter",
+  "Exit",
+  "RefExit",
+  "LoopCond",
+  "NextIteration",
+  "RefNextIteration"};
+
 /**
  * 判断node是否为uninfered node, uninfered node会被切到下一张图
  *
@@ -61,12 +82,65 @@ bool IsUnInferedNode(const NodePtr &node) {
   }
   return false;
 }
+
+bool IsContainOp(const ComputeGraphPtr &graph, const std::set<std::string> &ops) {
+  const auto &all_nodes = graph->GetAllNodes();
+  return std::any_of(all_nodes.begin(), all_nodes.end(), [&ops](const NodePtr &node) {
+    return ops.count(node->GetType()) > 0;
+  });
+}
+
+bool IsContainResourceOp(const ComputeGraphPtr &graph) {
+  const auto &all_nodes = graph->GetAllNodes();
+  return std::any_of(all_nodes.begin(), all_nodes.end(), [](const NodePtr &node) {
+    const auto &op_desc = node->GetOpDesc();
+    const auto &all_input_desc = op_desc->GetAllInputsDescPtr();
+    const auto &all_output_desc = op_desc->GetAllOutputsDescPtr();
+
+    return std::any_of(all_input_desc.begin(), all_input_desc.end(), [](const GeTensorDescPtr &input_desc) {
+      return input_desc->GetOriginDataType() == DT_RESOURCE;
+    }) || std::any_of(all_output_desc.begin(), all_output_desc.end(), [](const GeTensorDescPtr &input_desc) {
+      return input_desc->GetOriginDataType() == DT_RESOURCE;
+    });
+  });
+}
+
+bool IsAoeMode() {
+  std::string aoe_mode;
+  (void) GetContext().GetOption(BUILD_MODE, aoe_mode);
+  return !aoe_mode.empty();
+}
+
+Status IsGraphSupportSliceSchedule(const ComputeGraphPtr &graph) {
+  /*
+   * 以下场景暂不支持断图
+   * 1、动态分档
+   * 2、包含资源类算子
+   * 3、包含v1版本控制算子
+   * 4、数据预处理下沉
+   * 5、aoe场景
+   */
+  // 动态分档场景
+  GE_ASSERT_TRUE(!GetLocalOmgContext().need_multi_batch,
+    "Graph[%s] is multi_batch, not support slice schedule.", graph->GetName().c_str());
+  // 包含V1类控制算子
+  GE_ASSERT_TRUE(!IsContainOp(graph, kControlOpV1),
+    "Graph[%s] contains control_op_v1, not support slice schedule.", graph->GetName().c_str());
+  // 包含资源类算子
+  GE_ASSERT_TRUE(!IsContainResourceOp(graph),
+    "Graph[%s] contains resource_op, not support slice schedule.", graph->GetName().c_str());
+  // aoe场景
+  GE_ASSERT_TRUE(!IsAoeMode(), "Graph[%s] is aoe mode, not support slice schedule.", graph->GetName().c_str());
+  return SUCCESS;
+}
 }
 
 Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                           std::vector<NodePtr> &infered_nodes) {
-  PrepareBeforeInferSymbol(graph, inputs);
-  InferGraphAndGetInferredNodes(graph, inputs, infered_nodes);
+  // 不支持断图调度的情况
+  GE_ASSERT_SUCCESS(IsGraphSupportSliceSchedule(graph));
+  GE_ASSERT_SUCCESS(PrepareBeforeInferSymbol(graph, inputs));
+  GE_ASSERT_SUCCESS(InferGraphAndGetInferredNodes(graph, inputs, infered_nodes));
   return SUCCESS;
 }
 

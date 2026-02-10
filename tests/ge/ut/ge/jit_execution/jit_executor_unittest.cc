@@ -363,6 +363,7 @@ TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
  *    netoutput
  **/
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
+  GetLocalOmgContext().need_multi_batch = false;
   // 1 准备构造jit executor的入参
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
