@@ -197,13 +197,14 @@ TEST_F(UtestHybridModelBuilder, normal_hybrid_model_build) {
   engine_mapping.emplace("DNN_VM_RTS_OP_STORE", NodeExecutorManager::ExecutorType::RTS);
   engine_mapping.emplace("DNN_VM_HOST_CPU_OP_STORE", NodeExecutorManager::ExecutorType::HOST_CPU);
 
-  auto &task_executor = NodeExecutorManager::GetInstance().executors_;
-  task_executor.emplace(NodeExecutorManager::ExecutorType::AICORE, std::unique_ptr<NodeExecutor>(new NodeExecutor()));
-  task_executor.emplace(NodeExecutorManager::ExecutorType::GE_LOCAL, std::unique_ptr<NodeExecutor>(new NodeExecutor()));
-  task_executor.emplace(NodeExecutorManager::ExecutorType::AICPU_TF, std::unique_ptr<NodeExecutor>(new NodeExecutor()));
-  task_executor.emplace(NodeExecutorManager::ExecutorType::HCCL, std::unique_ptr<NodeExecutor>(new NodeExecutor()));
-  task_executor.emplace(NodeExecutorManager::ExecutorType::RTS, std::unique_ptr<NodeExecutor>(new NodeExecutor()));
-  task_executor.emplace(NodeExecutorManager::ExecutorType::HOST_CPU, std::unique_ptr<NodeExecutor>(new NodeExecutor()));
+  auto &manager = NodeExecutorManager::GetInstance();
+  const NodeExecutor *executor = nullptr;
+  manager.GetOrCreateExecutor(NodeExecutorManager::ExecutorType::AICORE, executor);
+  manager.GetOrCreateExecutor(NodeExecutorManager::ExecutorType::GE_LOCAL, executor);
+  manager.GetOrCreateExecutor(NodeExecutorManager::ExecutorType::AICPU_TF, executor);
+  manager.GetOrCreateExecutor(NodeExecutorManager::ExecutorType::HCCL, executor);
+  manager.GetOrCreateExecutor(NodeExecutorManager::ExecutorType::RTS, executor);
+  manager.GetOrCreateExecutor(NodeExecutorManager::ExecutorType::HOST_CPU, executor);
 
   const auto control_group_index = loop1->GetOpDesc()->GetId();
   HybridModel hybrid_model(ge_root_model);
@@ -254,7 +255,7 @@ TEST_F(UtestHybridModelBuilder, normal_hybrid_model_build) {
   hybrid_model.root_graph_item_->GetOutputNode()->op_desc->SetSrcName({"test"});
   ASSERT_EQ(hybrid_model.GetInputOutputDescInfo(inputs, outputs, input_formats, output_formats), SUCCESS);
   engine_mapping.clear();
-  task_executor.clear();
+  NodeExecutorManager::GetInstance().executors_.clear();
 }
 
 TEST_F(UtestHybridModelBuilder, create_called_invalid) {

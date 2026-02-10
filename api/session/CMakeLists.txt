@@ -179,6 +179,7 @@ target_link_libraries(ge_runner
         -Wl,--no-as-needed
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
 )

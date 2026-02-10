@@ -225,6 +225,7 @@ target_link_libraries(ge_common
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         $<BUILD_INTERFACE:air_headers>
         $<BUILD_INTERFACE:metadef_headers>
@@ -291,6 +292,7 @@ target_link_libraries(ge_common_base
         json
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
         metadef_headers
@@ -410,6 +412,7 @@ target_link_libraries(ge_common
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
 )
@@ -476,6 +479,7 @@ target_link_libraries(ge_common_base
         json
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         air_headers
         metadef_headers
