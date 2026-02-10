@@ -65,7 +65,8 @@ class TaskInfoFactory {
       GELOGD("TaskManagerFactory::RegisterCreator: %d creator already exist", static_cast<int32_t>(type));
       return;
     }
-
+    GELOGD("[TaskManagerFactory::RegisterCreator] Register creator success, ModelTaskType: %d, current creator_map_ size: %zu",
+            static_cast<int32_t>(type), creator_map_.size());
     creator_map_[type] = func;
   }
 
