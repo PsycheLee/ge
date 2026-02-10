@@ -33,6 +33,7 @@ protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
 add_executable(ut_built_in_flow_func
         ${PROTO_SRCS}
         ${BUILT_IN_LOCAL_STUB_FILES}
+        ${LOCAL_STUB_FILES}
         ${LOCAL_BUILT_IN_FLOW_FUNC_TEST_CASE_FILES}
 )
 
@@ -54,13 +55,12 @@ target_include_directories(ut_built_in_flow_func PRIVATE
 target_link_libraries(ut_built_in_flow_func PRIVATE
         c_sec
         ascend_protobuf
-        built_in_flowfunc
         udf_dump
-        -Wl,--whole-archive
         udf_static
-        -Wl,--no-whole-archive
+        mmpa
         -rdynamic
-        $<BUILD_INTERFACE:intf_llt_pub>
+        built_in_flowfunc
+        intf_llt_pub
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:ascend_hal_headers>
@@ -79,6 +79,7 @@ target_compile_options(ut_built_in_flow_func PRIVATE
 target_compile_definitions(ut_built_in_flow_func PRIVATE
         STATISTIC
         google=ascend_private
+        PUBLIC
         UDF_TEST
 )
 

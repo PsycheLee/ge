@@ -105,6 +105,7 @@ target_link_libraries(ut_llm_engine_utest
         intf_pub
         ascendcl_stub
         llm_engine_base
+        llm_engine
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         -Wl,--no-whole-archive

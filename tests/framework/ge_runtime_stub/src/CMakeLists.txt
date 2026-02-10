@@ -13,6 +13,7 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cc" "*.CC" "*.cpp" "*.CPP" "*.c++
 add_library(ge_runtime_stub STATIC ${SOURCES})
 
 target_compile_definitions(ge_runtime_stub PRIVATE
+        google=ascend_private
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
         AIR_CODE_DIR=\"${AIR_CODE_DIR}\"
         ASCEND_INSTALL_PATH=\"${ASCEND_INSTALL_PATH}\")
@@ -30,7 +31,6 @@ target_include_directories(ge_runtime_stub PUBLIC
 )
 
 target_link_libraries(ge_runtime_stub PRIVATE
-        google=ascend_private
         intf_pub
         msprof_headers
         runtime_headers
@@ -46,4 +46,7 @@ target_link_libraries(ge_runtime_stub PRIVATE
         ge_common
         ge_common_base
         eager_graph_builder_lib
+        symengine
+        Boost::boost
+        built_in_flowfunc
         )

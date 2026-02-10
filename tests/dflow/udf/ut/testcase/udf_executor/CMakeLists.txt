@@ -93,6 +93,7 @@ target_compile_options(ut_flow_func_executor PRIVATE
 target_compile_definitions(ut_flow_func_executor PRIVATE
         STATISTIC
         google=ascend_private
+        PUBLIC
         UDF_TEST
 )
 
