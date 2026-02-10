@@ -17,7 +17,6 @@ namespace gert::memory {
     : GertAllocator(-1, kTensorPlacementEnd) {}
   SinkOnlyAllocator::~SinkOnlyAllocator() noexcept = default;
 
-
   GertTensorData SinkOnlyAllocator::MallocTensorData(size_t size) {
     if (static_cast<size_t>(index_) > addr_.size()) {
       GELOGE(ge::FAILED, "SinkOnlyAllocator index_ out of range! index_: %" PRId64 ", addr_ size: %zu",
@@ -50,10 +49,13 @@ namespace gert::memory {
   }
 
   void SinkOnlyAllocator::Free(GertMemBlock *block) {
+    (void)block;
     GELOGW("SinkOnlyAllocator Free: empty implementation, block ptr: %p", block);
   }
 
   ge::graphStatus SinkOnlyAllocator::FreeAt(int64_t stream_id, GertMemBlock *block) {
+    (void)stream_id;
+    (void)block;
     GELOGW("SinkOnlyAllocator FreeAt: empty implementation, stream_id: %" PRId64 ", block ptr: %p", stream_id, block);
     return ge::SUCCESS;
   }
@@ -64,18 +66,21 @@ namespace gert::memory {
   }
 
   ge::graphStatus SinkOnlyAllocator::SetL1Allocator(ge::Allocator *allocator) {
+    (void)allocator;
     GELOGW("SinkOnlyAllocator SetL1Allocator: empty implementation, allocator ptr: %p", allocator);
     return ge::SUCCESS; // 若框架要求GRAPH_SUCCESS，需改为ge::GRAPH_SUCCESS
   }
 
   TensorData SinkOnlyAllocator::MallocTensorDataFromL1(size_t size) {
-
+    (void)size;
     GELOGW("SinkOnlyAllocator::MallocTensorDataFromL1: empty implementation (not supported), size: %zu",
            size);
     return TensorData();
   }
 
   ge::graphStatus SinkOnlyAllocator::ShareFromTensorData(const TensorData &td, GertTensorData &gtd) {
+    (void)td;
+    (void)gtd;
     GELOGE(ge::FAILED,
            "SinkOnlyAllocator::ShareFromTensorData: empty implementation (not supported), "
            "td addr: %p, td size: %zu, gtd addr: %p, gtd size: %zu",
