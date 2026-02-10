@@ -71,6 +71,7 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
 Status CustomTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                  const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
                                  const IowAddrs &iow_addrs) {
+  (void)iow_addrs;
   GE_CHECK_NOTNULL(davinci_model);
   (void)args;
   GE_CHECK_NOTNULL(op_desc_);
