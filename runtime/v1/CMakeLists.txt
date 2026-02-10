@@ -44,6 +44,7 @@ set(DAVINCI_SRC_LIST
     hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc
     graph/load/model_manager/cpu_queue_schedule.cc
     graph/load/model_manager/davinci_model.cc
+    graph/load/model_manager/sink_only_allocator.cc
     graph/load/model_manager/memory_block_manager.cc
     graph/load/model_manager/reusable_stream_allocator.cc
     graph/load/model_manager/memory_app_type_classifier.cc
@@ -353,6 +354,7 @@ target_include_directories(davinci_executor PRIVATE
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runtime/v1
+    ${AIR_CODE_DIR}/base/metadef/pkg_inc/exe_graph/runtime
     ${AIR_CODE_DIR}/runtime/v2
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
