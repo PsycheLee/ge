@@ -48,38 +48,6 @@ namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
 constexpr int32_t kSocVersionLen = 50;
 
-// Valid compression mode values for validation
-static const std::set<std::string> kValidCompressionModes = {
-    "auto", "true", "false", "1", "0", "enable", "disable"
-};
-
-// Validate compression option value
-Status ValidateCompressionOption(const std::string &value) {
-  std::string lower_value = value;
-  std::transform(lower_value.begin(), lower_value.end(), lower_value.begin(), ::tolower);
-
-  if (kValidCompressionModes.find(lower_value) == kValidCompressionModes.end()) {
-    GELOGE(PARAM_INVALID, "[Validate][CompressionOption] Invalid value '%s'. "
-           "Valid values: auto/enable/disable/true/false/1/0", value.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid compression mode: %s", value.c_str());
-    return PARAM_INVALID;
-  }
-  return SUCCESS;
-}
-
-// Parse string to compression mode enum
-AttrCompressionMode ParseCompressionMode(const std::string &value) {
-  std::string lower = value;
-  std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
-
-  if (lower == "true" || lower == "1" || lower == "enable") {
-    return AttrCompressionMode::kEnable;
-  }
-  if (lower == "false" || lower == "0" || lower == "disable") {
-    return AttrCompressionMode::kDisable;
-  }
-  return AttrCompressionMode::kAuto;
-}
 constexpr int32_t kModuleTypeAicore = 4;
 constexpr int32_t kModuleTypeVectorCore = 7;
 constexpr int32_t kInfoTypeCoreNum = 3;
