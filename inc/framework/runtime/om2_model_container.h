@@ -14,6 +14,7 @@
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
 #include "runtime/rts/rts_stream.h"
+#include "common/helper/om2/json_file.h"
 
 namespace gert {
 using Om2ModelHandle = void *;
@@ -25,7 +26,7 @@ using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, gert
 struct RunModelInfo {
   std::string so_file;
   std::vector<std::string> source_code_files;
-  std::string model_meta_json_file;
+  ge::JsonFile model_meta_json;
   void *so_handle;
   Om2ModelHandle model_handle;
   CreateFunc create_func;
@@ -61,6 +62,8 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   std::vector<RunModelInfo> model_info_list_;
   ge::UniqueByteBuffer weight_buf_;
   std::vector<KernelBinInfo> kernel_bin_info_;
+  ge::JsonFile manifest_json_;
+  ge::JsonFile constants_config_json_;
 };
 } // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
