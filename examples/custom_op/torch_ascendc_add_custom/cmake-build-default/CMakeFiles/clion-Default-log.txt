@@ -1,0 +1,8 @@
+/bin/cmake -DCMAKE_BUILD_TYPE=GCOV -DENABLE_OPEN_SRC=True -DENABLE_GE_BENCHMARK=False -DENABLE_GE_UT=ON -DENABLE_GE_ST=OFF -DENABLE_TEST=True -DENABLE_METADEF_UT=ON -DASCEND_INSTALL_PATH=/home/hugo/ascend_pkg/toolkit/cann-9.0.0 -DASCEND_3RD_LIB_PATH=/home/hugo/ascend_pkg/3rd_pkg_new -G "CodeBlocks - Unix Makefiles" -S /home/hugo/code/ge_open/examples/custom_op/torch_ascendc_add_custom -B /home/hugo/code/ge_open/examples/custom_op/torch_ascendc_add_custom/cmake-build-default
+-- Determined _GLIBCXX_USE_CXX11_ABI=
+-- Configuring done
+CMake Error at CMakeLists.txt:55 (add_library):
+  No SOURCES given to target: op_extension
+
+
+CMake Generate step failed.  Build files cannot be regenerated correctly.
