@@ -111,7 +111,7 @@ UINT32 StubTilingFuncSucc(KernelContext *context) {
   const auto &expect_tiling_value = GetExpectTilingValue();
   auto tiling_context = reinterpret_cast<TilingContext *>(context);
   tiling_context->SetNeedAtomic(expect_tiling_value.atomic_clean_flag);
-  tiling_context->SetBlockDim(expect_tiling_value.block_dim);
+  tiling_context->SetSimdNumBlocks(expect_tiling_value.block_dim);
   tiling_context->SetTilingCond(expect_tiling_value.tiling_cond);
   tiling_context->SetLocalMemorySize(expect_tiling_value.local_mem_size);
   tiling_context->SetTilingKey(expect_tiling_value.tiling_key);

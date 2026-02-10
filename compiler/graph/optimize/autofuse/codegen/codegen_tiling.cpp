@@ -2457,7 +2457,7 @@ std::string TilingLib::GenExternTilingFuncBody(const ascir::FusedScheduledResult
   ss << "  auto ret = AutofuseTilingWithConfig(config_file, ";
   ss << shape_dim_param.str();
   ss << "tiling_data, &workspace_size, &block_dim, &limit);" << std::endl;
-  ss << "  context->SetBlockDim(block_dim);" << std::endl;
+  ss << "  context->SetSimdNumBlocks(block_dim);" << std::endl;
 
   if (ascgen_utils::IsCubeFusedScheduled(fused_schedule_result) &&
       !ascgen_utils::IsJustCubeFixpip(fused_schedule_result) &&

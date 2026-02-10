@@ -297,7 +297,7 @@ TEST_F(AutofuseNodeUT, symtiling_kernel_test) {
   auto workspace_size = *(tiling_context->GetWorkspaceSizes(1));
   ASSERT_EQ(workspace_size, 1024);
   auto block_dim =
-      *(autofuse_tiling_context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputBlockDim)));
+      *(autofuse_tiling_context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputSimdNumBlocks)));
   ASSERT_EQ(block_dim, 8);
   auto tiling_data =
       autofuse_tiling_context->GetOutput(static_cast<size_t>(TilingContext::kOutputTilingData))->GetValue<void *>();

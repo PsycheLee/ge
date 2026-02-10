@@ -917,7 +917,7 @@ static void BuildMixL2NodeGraph(ge::ComputeGraphPtr &root_graph, ge::NodePtr &no
 
 static ge::graphStatus TilingTestSuccess(TilingContext *tiling_context) {
   tiling_context->SetTilingKey(0);
-  tiling_context->SetBlockDim(32);
+  tiling_context->SetSimdNumBlocks(32);
   TilingData *tiling_data = tiling_context->GetRawTilingData();
   if (tiling_data == nullptr) {
     GELOGE(ge::GRAPH_FAILED, "Tiling data is nullptr");

@@ -127,7 +127,7 @@ ge::graphStatus TilingForDynamicRNNV3(TilingContext *context) {
   }
 
   // todo set blockdim and workspace when loading
-  context->SetBlockDim(32);
+  context->SetSimdNumBlocks(32);
   auto workspaces = context->GetWorkspaceSizes(1);
   workspaces[0] = 4096;
 
