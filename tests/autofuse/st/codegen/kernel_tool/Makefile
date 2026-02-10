@@ -6,7 +6,8 @@ CXXFLAGS = -fstack-protector-all -Wl,-z,now -g -D_GLIBCXX_USE_CXX11_ABI=0 -std=c
 		   -L$(CANN_INSTALL_PATH)/tools/tikicpulib/lib/Ascend910B1 \
 		   -L$(CANN_INSTALL_PATH)/tools/tikicpulib/../simulator/Ascend910B1/lib \
 		   -L$(CANN_INSTALL_PATH)/tools/tikicpulib/../../lib64 \
-		   -Wl,-rpath,$(CANN_INSTALL_PATH)/lib64:$(CANN_INSTALL_PATH)/tools/tikicpulib/lib:$(CANN_INSTALL_PATH)/tools/tikicpulib/lib/Ascend910B1:$(CANN_INSTALL_PATH)/tools/tikicpulib/../simulator/Ascend910B1/lib:$(CANN_INSTALL_PATH)/tools/tikicpulib/../../lib64: -Wl,--no-as-needed $(CANN_INSTALL_PATH)/tools/tikicpulib/lib/libtikicpulib_cceprint.so $(CANN_INSTALL_PATH)/tools/tikicpulib/lib/libtikicpulib_npuchk.so $(CANN_INSTALL_PATH)/tools/tikicpulib/lib/libtikicpulib_stubreg.so -lc_sec -lpem_davinci -ltikcpp_debug -lpthread \
+		   -L$(CANN_INSTALL_PATH)/tools/tikicpulib/../simulator/dav_2201/lib \
+		   -Wl,-rpath,$(CANN_INSTALL_PATH)/lib64:$(CANN_INSTALL_PATH)/tools/tikicpulib/lib:$(CANN_INSTALL_PATH)/tools/tikicpulib/lib/Ascend910B1:$(CANN_INSTALL_PATH)/tools/tikicpulib/../simulator/dav_2201/lib:$(CANN_INSTALL_PATH)/tools/tikicpulib/../simulator/Ascend910B1/lib:$(CANN_INSTALL_PATH)/tools/tikicpulib/../../lib64: -Wl,--no-as-needed $(CANN_INSTALL_PATH)/tools/tikicpulib/lib/libtikicpulib_cceprint.so $(CANN_INSTALL_PATH)/tools/tikicpulib/lib/libtikicpulib_npuchk.so $(CANN_INSTALL_PATH)/tools/tikicpulib/lib/libtikicpulib_stubreg.so -lc_sec -lpem_davinci -ltikcpp_debug -lpthread \
 		   -DASCENDC_CPU_DEBUG=1 -DASCENDC_DEBUG=1 -DGTEST_LINKED_AS_SHARED_LIBRARY=1 -D_GLIBCXX_USE_CXX11_ABI=0 -D__CCE_AICORE__=220 -D__CCE_KT_TEST__=1 -D__DAV_C220__ \
            -D__NPU_ARCH__=2201 \
            -I$(CANN_INSTALL_PATH)/compiler/tikcpp/tikcfw/  \
