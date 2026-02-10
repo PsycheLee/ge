@@ -243,6 +243,7 @@ build_test() {
   echo "$(date '+%F %T') run test_main success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${ASCEND_INSTALL_PATH}/x86_64-linux/devlib:${LD_LIBRARY_PATH}
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
