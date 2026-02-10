@@ -21,8 +21,8 @@ class VISIBILITY_EXPORT Om2ModelExecutor {
   Om2ModelExecutor &operator=(const Om2ModelExecutor &) = delete;
   Om2ModelExecutor &operator=(Om2ModelExecutor &&) = delete;
   ge::graphStatus Load(ge::ModelData &model_data);
-  ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
-  ge::graphStatus RunAsync(void *stream, std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
+  ge::graphStatus Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs);
+  ge::graphStatus RunAsync(void *stream, std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs);
   ge::graphStatus GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
                                    bool new_model_desc = false);
   ge::graphStatus GetModelAttrs(std::vector<std::string> &dynamic_output_shape);
@@ -37,11 +37,5 @@ VISIBILITY_EXPORT ge::Status LoadOm2DataFromFile(const std::string &model_path, 
 VISIBILITY_EXPORT std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_data,
                                                                             ge::graphStatus &error_code);
 }  // namespace gert
-
-namespace om2 {
-VISIBILITY_EXPORT int32_t MemcpyTensorData(void *tensor_data, void *dev_io_ptr, bool is_copied_to_tensor_data = false);
-VISIBILITY_EXPORT int32_t MemcpyTensorDataAsync(void *tensor_data, void *dev_io_ptr, void *stm,
-                                                bool is_copied_to_tensor_data = false);
-}  // namespace om2
 
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_EXECUTOR_H_
