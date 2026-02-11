@@ -14,8 +14,8 @@
 #include "graph/utils/node_adapter.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "proto/ge_ir.pb.h"
-#include "es_graph_builder.h"
-#include "compliant_node_builder.h"
+#include "ge/es_graph_builder.h"
+#include "ge/compliant_node_builder.h"
 
 using namespace ge;
 using namespace ge::es;
