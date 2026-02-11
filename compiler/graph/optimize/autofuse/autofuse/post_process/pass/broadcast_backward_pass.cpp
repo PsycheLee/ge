@@ -761,7 +761,7 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
 }
 }  // namespace
 
-Status BroadcastBackwardPass::Run(const ComputeGraphPtr &graph) {
+Status BroadcastBackwardPass::Run([[maybe_unused]] const ComputeGraphPtr &graph) {
   GE_ASSERT_SUCCESS(asc_adapt::ProcessAscBackendNodes(graph, BroadcastBackward, "broadcast_backward_pass"));
   GELOGI("Graph %s completed BroadcastBackward successfully.", graph->GetName().c_str());
   return SUCCESS;
