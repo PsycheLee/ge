@@ -52,9 +52,14 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
 std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
   // 1、创建图构建器
   auto builder = std::make_unique<EsGraphBuilder>("MakeTransformerSubGraph");
+ builder->GetGraphDesc().SetAttr("sparse_compute", ge::AttrValue::CreateBool(true));
+  builder->GetGraphDesc().SetAttr("default_data_format", ge::AttrValue::CreateString("NZ"));
 
   // 2、创建依赖源节点
   auto [input1, input2, input3] = builder->CreateInputs<3>();
+  input1.GetOpDesc()->SetOutputDesc(0, input1.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_NZ));
+  input2.GetOpDesc()->SetOutputDesc(0, input2.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_NZ));
+  input3.GetOpDesc()->SetOutputDesc(0, input3.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_NZ));
 
   auto reshape_result1 = Reshape(input1, std::vector<int64_t>{-1, 7168});
   auto matmul_result1 = MatMul(
@@ -94,6 +99,17 @@ void MakeTransformerGraphByEsAndDump() {
   graph->DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString("make_transformer_nz_graph"));
 }
 
+std::shared_ptr<ge::Tensor> CreateNzTensor(const std::vector<float> &data, const std::vector<int64_t> &shape) {
+  auto tensor = ge::Utils::StubTensor<float>(data, shape);
+  if (tensor == nullptr) {
+    return nullptr;
+  }
+  ge::TensorDesc tensor_desc = tensor->GetDesc();
+  tensor_desc.SetFormat(FORMAT_NZ);
+  tensor->SetDesc(tensor_desc);
+  return tensor;
+}
+
 int MakeTransformerGraphByEsAndRun() {
   std::unique_ptr<ge::Graph> graph = MakeTransformerGraphByEs();
   std::vector<ge::Tensor> inputs;
@@ -112,9 +128,9 @@ int MakeTransformerGraphByEsAndRun() {
   for (auto &val : input3_data) {
     val = dist(gen);
   }
-  inputs.push_back(*ge::Utils::StubTensor<float>(input1_data, {32, 8, 7168}));
-  inputs.push_back(*ge::Utils::StubTensor<float>(input2_data, {256, 7168}));
-  inputs.push_back(*ge::Utils::StubTensor<float>(input3_data, {256}));
+  inputs.push_back(*CreateNzTensor(input1_data, {32, 8, 7168}));
+  inputs.push_back(*CreateNzTensor(input2_data, {256, 7168}));
+  inputs.push_back(*CreateNzTensor(input3_data, {256}));
   return RunGraph(*graph, inputs, "Transformer_nz");
 }
 }
