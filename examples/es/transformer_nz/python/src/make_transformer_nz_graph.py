@@ -18,6 +18,25 @@ from ge.ge_global import GeApi
 from ge.session import Session
 from ge.es.all import *
 
+def create_nz_tensor(data: np.ndarray, dtype: DataType, shape: list) -> Tensor:
+    """
+    创建NZ格式的张量（适配昇腾稀疏计算）
+    Args:
+        data: 原始数据
+        dtype: 数据类型
+        shape: 张量形状
+    Returns:
+        Tensor: NZ格式的张量
+    """
+    tensor = Tensor(
+        data.flatten().tolist(),
+        None,
+        dtype,
+        Format.FORMAT_FRACTAL_NZ,  # 核心：设置为NZ格式
+        shape
+    )
+    return tensor
+
 def build_transformer_graph():
 
     # 1、创建图构建器
@@ -111,27 +130,9 @@ def run_graph(graph) -> int:
         input3_data = np.random.randn(256).astype(np.float32)
 
         # 创建Tensor对象
-        tensor1 = Tensor(
-            input1_data.flatten().tolist(),
-            None,
-            DataType.DT_FLOAT,
-            Format.FORMAT_ND,
-            [32, 8, 7168]
-        )
-        tensor2 = Tensor(
-            input2_data.flatten().tolist(),
-            None,
-            DataType.DT_FLOAT,
-            Format.FORMAT_ND,
-            [256, 7168]
-        )
-        tensor3 = Tensor(
-            input3_data.flatten().tolist(),
-            None,
-            DataType.DT_FLOAT,
-            Format.FORMAT_ND,
-            [256]
-        )
+        tensor1 = create_nz_tensor(input1_data, DataType.DT_FLOAT, [32, 8, 7168])
+        tensor2 = create_nz_tensor(input2_data, DataType.DT_FLOAT, [256, 7168])
+        tensor3 = create_nz_tensor(input3_data, DataType.DT_FLOAT, [256])
 
         inputs = [tensor1, tensor2, tensor3]
         # 5. 运行图

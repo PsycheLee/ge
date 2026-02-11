@@ -13,8 +13,8 @@
 #include <memory>
 #include "ge/ge_api.h"
 #include <random>
+#include "graph/tensor.h"
 
-#include "../../../../../inc/graph_metadef/external/graph/tensor.h"
 using namespace ge;
 using namespace ge::es;
 namespace es_showcase {
@@ -94,6 +94,17 @@ void MakeTransformerGraphByEsAndDump() {
   graph->DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString("make_transformer_nz_graph"));
 }
 
+std::shared_ptr<ge::Tensor> CreateNzTensor(const std::vector<float> &data, const std::vector<int64_t> &shape) {
+  auto tensor = ge::Utils::StubTensor<float>(data, shape);
+  if (tensor == nullptr) {
+    return nullptr;
+  }
+  ge::TensorDesc tensor_desc = tensor->GetTensorDesc();
+  tensor_desc.SetFormat(FORMAT_FRACTAL_NZ);
+  tensor->SetTensorDesc(tensor_desc);
+  return tensor;
+}
+
 int MakeTransformerGraphByEsAndRun() {
   std::unique_ptr<ge::Graph> graph = MakeTransformerGraphByEs();
   std::vector<ge::Tensor> inputs;
@@ -112,9 +123,9 @@ int MakeTransformerGraphByEsAndRun() {
   for (auto &val : input3_data) {
     val = dist(gen);
   }
-  inputs.push_back(*ge::Utils::StubTensor<float>(input1_data, {32, 8, 7168}));
-  inputs.push_back(*ge::Utils::StubTensor<float>(input2_data, {256, 7168}));
-  inputs.push_back(*ge::Utils::StubTensor<float>(input3_data, {256}));
+  inputs.push_back(*CreateNzTensor(input1_data, {32, 8, 7168}));
+  inputs.push_back(*CreateNzTensor(input2_data, {256, 7168}));
+  inputs.push_back(*CreateNzTensor(input3_data, {256}));
   return RunGraph(*graph, inputs, "Transformer_nz");
 }
 }
