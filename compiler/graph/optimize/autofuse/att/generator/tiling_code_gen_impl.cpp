@@ -3425,6 +3425,9 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
                        "Generate duration begin code failed.");
    }
    GE_ASSERT_SUCCESS(GenUsedTilingOption());
+   // 第一级：算子级缓存查询（在GetTilingKey之前）
+   GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Generate init and query cache code failed.");
+
    GE_ASSERT_SUCCESS(GenOpLog(
        "  ", "Start GetTiling.",
        "Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
@@ -3595,6 +3598,12 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    tiling_func_.AddLine("#include \"" + kDefaultTilingHeadFileName + "\"");
    tiling_func_.AddLine("namespace optiling {");
    GE_ASSERT_SUCCESS(GenScheduleGroupTilingTail(), "Generate tiling data tail inner failed.");
+
+  // 生成TilingCacheContext静态成员变量定义（必须在cpp文件中，否则会链接错误）
+  if (config_.cache_enabled_at_compile_time) {
+    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContextStaticDefs(tiling_func_),
+                     "Generate TilingCacheContext static defs failed.");
+  }
    tiling_head_.AddLine("} // namespace optiling");
    tiling_func_.AddLine("} // namespace optiling");
    tiling_res[kTilingScheduleGroupTailIdentify] += tiling_func_.GetOutputStr();
