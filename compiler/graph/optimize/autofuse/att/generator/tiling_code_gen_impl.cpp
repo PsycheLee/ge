@@ -1895,6 +1895,10 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheFunctions(tiling_func_, config_.tiling_data_type_name),
                    "Generate Operator cache functions failed.");
 
+  // 生成TilingCacheContext类定义（算子级缓存的thread_local上下文）
+  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_func_, input_vars_size, config_.tiling_data_type_name),
+                   "Generate TilingCacheContext failed.");
+
   // 生成缓存开关检查代码
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenCacheSwitchCode(tiling_func_),
                    "Generate cache switch code failed.");
@@ -1903,7 +1907,16 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
 }
 
 ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
-  // 使用新的缓存代码生成器生成两级缓存查询逻辑
+  // 获取输入变量数量（用于生成TilingCacheContext）
+  ArgsManager args_manager(tiling_model_info_[0]);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  size_t input_vars_size = args_manager.GetInputVars().size();
+
+  // 生成TilingCacheContext类定义（算子级缓存的thread_local上下文）
+  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_func_, input_vars_size, config_.tiling_data_type_name),
+                   "Generate TilingCacheContext failed.");
+
+  // 生成算子级缓存查询代码
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
                    "Generate init and query cache code failed.");
   return ge::SUCCESS;
@@ -3427,6 +3440,8 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    GE_ASSERT_SUCCESS(GenOpLog(
        "  ", "Start GetTiling.",
        "Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
+   // 第一级：算子级缓存查询（在GetTilingKey之前）
+   GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Generate init and query cache code failed.");
    // TODO: 临时禁用缓存参数，待缓存代码生成逻辑完善后恢复
   const ge::char_t *cache_used = "";
   (void)with_reuse_info_;
