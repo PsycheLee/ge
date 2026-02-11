@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <gtest/gtest.h>
-#include "es_tensor_like.h"
-#include "es_graph_builder.h"
+#include "ge/es_tensor_like.h"
+#include "ge/es_graph_builder.h"
 
 using namespace ge::es;
 class EsTensorLikeUT : public ::testing::Test {
