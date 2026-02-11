@@ -176,8 +176,8 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_utils.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/llm_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/llm_engine_types.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/graph_rewriter.h

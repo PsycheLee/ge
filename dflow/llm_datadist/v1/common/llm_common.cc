@@ -10,7 +10,7 @@
 
 #include "common/llm_common.h"
 #include <set>
-#include "llm_datadist/llm_error_codes.h"
+#include "ge/llm_error_codes.h"
 #include "common/llm_log.h"
 
 namespace llm {
