@@ -44,6 +44,19 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
   ge::Status GenGroupCacheTypes(ge::CodePrinter& code_printer,
                                size_t input_vars_size,
                                size_t cache_capacity) override;
+  /**
+   * @brief 生成Context类私有Hash函数
+   * @return ge::Status
+   */
+  static std::string GenContextHashFunction();
+  /**
+   * @brief 生成Group级缓存函数定义
+   * @param code_printer 代码打印器
+   * @param tiling_data_type_name TilingData类型名称
+   * @return ge::Status
+   */
+  ge::Status GenGroupCacheFunctions(ge::CodePrinter& code_printer,
+                                   const std::string& tiling_data_type_name) override;
 
   /**
    * @brief 生成算子级缓存函数定义
@@ -52,7 +65,7 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @return ge::Status
    */
   ge::Status GenOperatorCacheFunctions(ge::CodePrinter& code_printer,
-                                                            const std::string& tiling_data_type_name);
+                                    const std::string& tiling_data_type_name);
 
   /**
    * @brief 生成缓存开关检查代码
@@ -75,9 +88,11 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
   /**
    * @brief 生成TilingCacheContext静态成员定义（必须在cpp文件中）
    * @param code_printer 代码打印器
+   * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  static ge::Status GenTilingCacheContextStaticDefs(ge::CodePrinter& code_printer);
+  static ge::Status GenTilingCacheContextStaticDefs(ge::CodePrinter& code_printer,
+                                                     const std::string& tiling_data_type_name);
 
   /**
    * @brief 生成算子级缓存类型定义
@@ -108,7 +123,13 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  std::string GenContextClass(size_t input_vars_size, const std::string& tiling_data_type_name);
+  static std::string GenContextClass(size_t input_vars_size, const std::string& tiling_data_type_name);
+
+  /**
+   * @brief 生成Context类结构体
+   * @return Context类结构体字符串
+   */
+  static std::string GenContextClassStructure();
 
   /**
    * @brief 生成Context类公共方法
@@ -116,7 +137,7 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  std::string GenContextClassPublicMethods(const std::string& tiling_data_type_name);
+  static std::string GenContextClassPublicMethods();
 
   /**
    * @brief 生成Context类缓存操作方法
@@ -124,36 +145,14 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
+  static std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
 
   /**
    * @brief 生成Context类私有Hash函数
-   * @param input_vars_size 输入变量大小
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  std::string GenContextHashFunction();
-
-  /**
-   * @brief生成FindOperatorCache函数代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  std::string GenFindOperatorCache();
-
-  /**
-   * @brief 生成SaveOperatorCache函数代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  std::string GenSaveOperatorCache();
-
-  /**
-   * @brief 生成IsCacheEnabled函数代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  std::string GenIsCacheEnabled();
+  static std::string GenContextClassStructure(const std::string& tiling_data_type_name);
 
 };
 } // namespace cache

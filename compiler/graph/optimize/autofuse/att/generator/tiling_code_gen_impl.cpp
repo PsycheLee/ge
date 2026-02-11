@@ -3601,7 +3601,7 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
 
   // 生成TilingCacheContext静态成员变量定义（必须在cpp文件中，否则会链接错误）
   if (config_.cache_enabled_at_compile_time) {
-    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContextStaticDefs(tiling_func_),
+    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContextStaticDefs(tiling_func_, config_.tiling_data_type_name),
                      "Generate TilingCacheContext static defs failed.");
   }
    tiling_head_.AddLine("} // namespace optiling");
