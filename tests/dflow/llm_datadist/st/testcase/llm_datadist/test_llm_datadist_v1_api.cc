@@ -14,7 +14,7 @@
 #include <gmock/gmock.h>
 
 #include "llm_datadist/llm_datadist.h"
-#include "llm_datadist/llm_error_codes.h"
+#include "ge/llm_error_codes.h"
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
 

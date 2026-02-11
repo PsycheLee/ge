@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#include "compliant_node_builder.h"
+#include "ge/compliant_node_builder.h"
 #include "graph/graph.h"
 #include "common/checker.h"
 namespace ge {

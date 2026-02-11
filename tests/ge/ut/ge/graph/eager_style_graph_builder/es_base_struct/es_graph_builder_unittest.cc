@@ -12,13 +12,13 @@
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
 #include "utils/graph_utils_ex.h"
-#include "es_graph_builder.h"
-#include "es_c_graph_builder.h"
-#include "esb_funcs.h"
+#include "ge/es_graph_builder.h"
+#include "ge/es_c_graph_builder.h"
+#include "ge/esb_funcs.h"
 #include "c_types.h"
 #include "common/fp16_t.h"
 #include "graph/operator_factory.h"
-#include "compliant_node_builder.h"
+#include "ge/compliant_node_builder.h"
 
 using namespace ge::es;
 
