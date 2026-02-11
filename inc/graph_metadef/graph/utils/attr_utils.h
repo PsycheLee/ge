@@ -15,6 +15,7 @@
 #include "graph/attr_store.h"
 #include "graph/ge_attr_value.h"
 #include "graph/op_desc.h"
+#include "external/ge_common/ge_api_types.h"
 
 /*lint -e148*/
 namespace ge {
