@@ -107,12 +107,15 @@ ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_pa
   }
   GE_ASSERT_NOTNULL(buffer->second.get());
   uint32_t bin_len = buffer->second.get()->GetBinDataSize();
+  GELOGD("DEBUG_ZJ, CreateSoPathHolder, so_path = %s.", so_path.c_str());
   if (mmAccess(so_path.c_str()) != EN_OK) {
+    GELOGD("DEBUG_ZJ, mmAccess failed, so_path = %s.", so_path.c_str());
     // AutofuseSo存在则不重复创建
     std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new(std::nothrow) char[bin_len]);
     GE_ASSERT_EOK(memcpy_s(so_bin.get(), bin_len, buffer->second->GetBinData(), bin_len));
     GE_ASSERT_GRAPH_SUCCESS(ge::SaveBinToFile(so_bin.get(), bin_len, so_path.c_str()),
                             "Failed to save bin to file, so_path %s.", so_path.c_str());
+    GELOGD("DEBUG_ZJ, mmAccess failed222, so_path = %s.", so_path.c_str());
   }
   return ge::SUCCESS;
 }
