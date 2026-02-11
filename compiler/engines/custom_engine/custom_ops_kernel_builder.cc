@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -14,6 +14,11 @@
 #include "framework/common/debug/ge_log.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "common/ge_common/ge_types.h"
+#include "common/checker.h"
+#include "graph/utils/tensor_utils.h"
+#include "graph/utils/type_utils.h"
+#include "graph/utils/node_utils.h"
+#include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
 namespace custom {
@@ -33,6 +38,13 @@ Status CustomOpsKernelBuilder::Finalize() {
 }
 
 Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
+  auto op_desc = node.GetOpDesc();
+  for (size_t i = 0; i < op_desc->GetOutputsSize(); i++) {
+    int64_t tensor_size = 0;
+    // 动态场景待验证
+    GE_ASSERT_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
+    GE_ASSERT_SUCCESS(TensorUtils::GetSize(*op_desc->MutableOutputDesc(i), tensor_size));
+  }
   (void)node;
   return SUCCESS;
 }
@@ -42,6 +54,14 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   (void)node;
   (void)context;
   (void)tasks;
+  domi::TaskDef task_def = {};
+  task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
+  task_def.set_sqe_num(5);
+  // 复用aicore?
+  domi::KernelDef *kernel_def = task_def.mutable_kernel();
+  kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+  tasks.push_back(task_def);
   return SUCCESS;
 }
 }  // namespace ge_local
