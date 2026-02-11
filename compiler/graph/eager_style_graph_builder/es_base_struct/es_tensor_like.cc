@@ -8,10 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "es_tensor_like.h"
+#include "ge/es_tensor_like.h"
 #include <memory>
-#include "es_c_tensor_holder.h"
-#include "esb_funcs.h"
+#include "ge/es_c_tensor_holder.h"
+#include "ge/esb_funcs.h"
 
 namespace ge {
 namespace es {

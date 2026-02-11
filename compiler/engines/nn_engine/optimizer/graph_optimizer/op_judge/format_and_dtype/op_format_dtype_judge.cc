@@ -32,7 +32,7 @@
 #include "framework/common/ge_types.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "graph/ge_local_context.h"
-#include "external/op_common/data_type_utils.h"
+#include "op_common/data_type_utils.h"
 #include "adapter/common/op_store_adapter_manager.h"
 
 namespace fe {

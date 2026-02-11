@@ -16,7 +16,7 @@
 #include <iostream>
 #include <regex>
 #include "mmpa/mmpa_api.h"
-#include "llm_datadist/llm_engine_types.h"
+#include "ge/llm_engine_types.h"
 #include "common/llm_inner_types.h"
 #include "llm_datadist/llm_datadist.h"
 #include "graph/tensor.h"
