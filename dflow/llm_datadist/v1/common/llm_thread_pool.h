@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-#include "llm_datadist/llm_error_codes.h"
+#include "ge/llm_error_codes.h"
 #include "common/llm_log.h"
 #include "mem_utils.h"
 
