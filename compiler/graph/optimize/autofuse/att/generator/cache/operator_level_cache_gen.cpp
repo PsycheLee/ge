@@ -121,7 +121,7 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
 
   // 生成缓存查询代码
   code_printer.AddLine("  // 第一级：算子级缓存查询");
-  code_printer.AddLine("  if (IsCacheEnabled()) {");
+  code_printer.AddLine("  if (TilingCacheContext::IsCacheEnabled()) {");
 
   // 生成input_shapes数组初始化代码
   std::string array_init = "  std::array<uint32_t, kInputShapeSize> input_shapes = {";
@@ -135,9 +135,9 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
   array_init += "};";
   code_printer.AddLine(array_init);
 
-  // 生成缓存查询调用（使用TilingCacheContext静态方法）
-  code_printer.AddLine("    if (TilingCacheContext::FindOperatorCache(input_shapes, tiling_data) != nullptr) {");
-  code_printer.AddLine("      memcpy(&tiling_data, TilingCacheContext::FindOperatorCache(input_shapes, tiling_data), sizeof(tiling_data));");
+  // 生成缓存查询调用（使用TilingCacheContext静态方法，只传shape_key参数）
+  code_printer.AddLine("    if (TilingCacheContext::FindOperatorCache(input_shapes) != nullptr) {");
+  code_printer.AddLine("      memcpy(&tiling_data, TilingCacheContext::FindOperatorCache(input_shapes), sizeof(tiling_data));");
   code_printer.AddLine("      OP_LOGI(OP_NAME, \"Operator level cache hit\");");
   code_printer.AddLine("      return true;");
   code_printer.AddLine("    }");
