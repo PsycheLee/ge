@@ -269,7 +269,7 @@ ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<C
     for (size_t i = group.start; i < group.end; ++i) {
       GELOGD("input[%zu] check recompute start", i);
       auto const in_anchor = concat_node_->GetInDataAnchor(static_cast<int32_t>(i));
-      int32_t depth = 64;
+      int32_t depth = 128;
       while (--depth >= 0) {
         ge::InDataAnchorPtr to_split;
         GE_ASSERT_SUCCESS(FindFirstMultiOutputAnchors(in_anchor, group.end, to_split));
@@ -277,6 +277,7 @@ ge::Status ConcatGroupPartitioner::RecomputeNodesCrossGroups(const std::vector<C
           break;
         }
         GE_ASSERT_SUCCESS(RecomputeInNodes(to_split, i, name_to_new_node));
+        GE_DUMP(concat_node_->GetOwnerComputeGraph(), "AfterRecompute_" + std::to_string(i) + "_" + std::to_string(128 - depth));
         has_recompute = true;
       }
       GE_ASSERT_TRUE(depth >= 0);
