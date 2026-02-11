@@ -13,7 +13,7 @@
 
 #include <map>
 #include <mutex>
-#include "llm_datadist/llm_error_codes.h"
+#include "ge/llm_error_codes.h"
 #include "acl/acl.h"
 // for using rtMemcpyEx with mbuf
 #include "runtime/rt_external.h"

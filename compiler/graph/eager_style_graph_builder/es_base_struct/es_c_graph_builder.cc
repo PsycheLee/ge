@@ -8,16 +8,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <unordered_set>
-#include "es_c_graph_builder.h"
+#include "ge/es_c_graph_builder.h"
 
 #include <utility>
 #include "utils/extern_math_util.h"
-#include "es_c_tensor_holder.h"
+#include "ge/es_c_tensor_holder.h"
 #include "graph/operator_factory.h"
 #include "graph/operator_reg.h"
 #include "common/checker.h"
 #include "graph_metadef/graph/debug/ge_util.h"
-#include "compliant_node_builder.h"
+#include "ge/compliant_node_builder.h"
 
 namespace ge {
 namespace {
