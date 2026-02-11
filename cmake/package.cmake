@@ -297,6 +297,11 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_external_weight_desc.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
+
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/ge_common/ge_api_types.h
+            DESTINATION ${BUILD_COMPONENT}/include/external/ge_common
+    )
+
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_mdl.h
                   ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_base_mdl.h
                   ${CMAKE_SOURCE_DIR}/inc/external/acl/acl_op.h
@@ -319,8 +324,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/attr_value.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/operator_factory.h
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h 
-        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/tensor.h 
+        ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/resource_context.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/kernel_launch_info.h 
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/arg_desc_info.h
         ${CMAKE_SOURCE_DIR}/inc/graph_metadef/external/graph/custom_op.h
