@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#include "es_c_tensor_holder.h"
+#include "ge/es_c_tensor_holder.h"
 #include "common/checker.h"
 /****************************************************/
 // 这部分头文件是符号化能力引入的对内头文件，符号化能力暂时无法对外

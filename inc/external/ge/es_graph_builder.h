@@ -12,7 +12,7 @@
 
 #include <memory>
 #include <vector>
-#include "es_tensor_holder.h"
+#include "ge/es_tensor_holder.h"
 #include "graph/graph.h"
 #include "graph/attr_value.h"
 #include "compliant_node_builder.h"

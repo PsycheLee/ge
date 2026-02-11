@@ -14,7 +14,7 @@
 #include <string>
 #include "graph/graph.h"
 #include "graph/c_types.h"
-#include "es_c_tensor_holder.h"
+#include "ge/es_c_tensor_holder.h"
 
 struct EsCGraphBuilder {
  public:

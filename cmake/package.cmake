@@ -176,8 +176,8 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_utils.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
-    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_error_codes.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/llm_datadist/llm_engine_types.h
+    install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/llm_error_codes.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/llm_engine_types.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/inc/external/ge/fusion/graph_rewriter.h
@@ -208,13 +208,13 @@ if("${BUILD_COMPONENT}" STREQUAL "ge-compiler")
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_feature_memory.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_data_flow_api.h
                   ${CMAKE_SOURCE_DIR}/inc/external/ge/ge_graph_compile_summary.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/c/esb_funcs.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/compliant_node_builder.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_c_graph_builder.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_c_tensor_holder.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_graph_builder.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_holder.h
-                  ${CMAKE_SOURCE_DIR}/inc/external/ge/eager_style_graph_builder/cpp/es_tensor_like.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/esb_funcs.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/compliant_node_builder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/es_c_graph_builder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/es_c_tensor_holder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/es_graph_builder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/es_tensor_holder.h
+                  ${CMAKE_SOURCE_DIR}/inc/external/ge/es_tensor_like.h
         DESTINATION ${BUILD_COMPONENT}/include/ge
     )
     install(FILES ${CMAKE_SOURCE_DIR}/compiler/graph/optimize/autofuse/compiler/python/ascbc_kernel_compile.py

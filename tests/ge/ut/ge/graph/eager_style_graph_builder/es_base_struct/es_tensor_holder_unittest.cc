@@ -8,10 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <gtest/gtest.h>
-#include "es_graph_builder.h"
-#include "es_tensor_holder.h"
-#include "es_c_graph_builder.h"
-#include "es_c_tensor_holder.h"
+#include "ge/es_graph_builder.h"
+#include "ge/es_tensor_holder.h"
+#include "ge/es_c_graph_builder.h"
+#include "ge/es_c_tensor_holder.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/symbolizer/symbolic.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
