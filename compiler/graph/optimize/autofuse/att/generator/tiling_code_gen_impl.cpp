@@ -766,6 +766,17 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
   // 生成FixedSizeHashMap模板类
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenFixedSizeHashMapDef(tiling_head_),
                    "Generate FixedSizeHashMap definition failed.");
+
+  // 生成算子级缓存类型定义（所有场景都需要，不依赖group级缓存）
+  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheTypes(tiling_head_, config_.tiling_data_type_name),
+                   "Generate Operator cache types failed.");
+
+  // 生成TilingCacheContext类定义到头文件（避免成为局部类，且防止重复定义）
+  if (config_.cache_enabled_at_compile_time) {
+    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, input_vars_size, config_.tiling_data_type_name),
+                     "Generate TilingCacheContext failed.");
+  }
+
   return ge::SUCCESS;
 }
 
@@ -1879,43 +1890,20 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   size_t input_vars_size = args_manager.GetInputVars().size();
 
-  // 生成常量定义和Group级缓存类型
+  // 生成Group级缓存类型（算子级缓存类型已在GenCacheHashMapDef中无条件生成）
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheTypes(tiling_head_, input_vars_size, cache_capacity_),
                    "Generate Group cache types failed.");
-
-  // 生成算子级缓存类型（使用AutofuseTilingData，不需要线程ID）
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheTypes(tiling_head_, config_.tiling_data_type_name),
-                   "Generate Operator cache types failed.");
 
   // 生成Group级缓存函数
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheFunctions(tiling_func_, config_.tiling_data_type_name),
                    "Generate Group cache functions failed.");
 
-  // 生成算子级缓存函数
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheFunctions(tiling_func_, config_.tiling_data_type_name),
-                   "Generate Operator cache functions failed.");
-
-  // 生成TilingCacheContext类定义（算子级缓存的thread_local上下文）
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_func_, input_vars_size, config_.tiling_data_type_name),
-                   "Generate TilingCacheContext failed.");
-
-  // 生成缓存开关检查代码
-  GE_ASSERT_SUCCESS(group_level_cache_gen_->GenCacheSwitchCode(tiling_func_),
-                   "Generate cache switch code failed.");
+  // 算子级缓存函数已包含在TilingCacheContext类中，不再单独生成
 
   return ge::SUCCESS;
 }
 
 ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
-  // 获取输入变量数量（用于生成TilingCacheContext）
-  ArgsManager args_manager(tiling_model_info_[0]);
-  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  size_t input_vars_size = args_manager.GetInputVars().size();
-
-  // 生成TilingCacheContext类定义（算子级缓存的thread_local上下文）
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_func_, input_vars_size, config_.tiling_data_type_name),
-                   "Generate TilingCacheContext failed.");
-
   // 生成算子级缓存查询代码
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
                    "Generate init and query cache code failed.");
