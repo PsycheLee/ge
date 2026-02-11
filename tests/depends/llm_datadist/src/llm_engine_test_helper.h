@@ -13,7 +13,7 @@
 
 #include <vector>
 #include <cstdlib>
-#include "llm_datadist/llm_error_codes.h"
+#include "ge/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
