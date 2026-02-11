@@ -290,6 +290,8 @@ class ComputeGraphImpl {
   graphStatus RemoveUnusedRetvalNode(const ComputeGraphPtr &compute_graph);
   graphStatus UpdateNetOutput(const ComputeGraphPtr &compute_graph, const ge::NodePtr &output_node, bool update_data_edge);
   graphStatus UpdateNetOutputDesc(const ge::NodePtr &net_output) const;
+  graphStatus UpdateNetOutputParentNodeIndex(const ge::NodePtr &net_output, const std::vector<RetvalInfo> &output_nodes_info) const;
+  graphStatus UpdateNetOutputFormat(const ge::NodePtr &net_output) const;
   graphStatus UnLinkAnchorsOfNetoutput(const ge::NodePtr &net_out_node);
   graphStatus UnLinkDataAnchorOfNetoutput(const ge::NodePtr &net_out_node);
   graphStatus UnLinkControlAnchorOfNetoutput(const ge::NodePtr &net_out_node);
