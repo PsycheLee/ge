@@ -405,7 +405,7 @@ target_link_libraries(davinci_executor
     c_sec
     unified_dlog
     json
-    gert
+    gert_static
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
