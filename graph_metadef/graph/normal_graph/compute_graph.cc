@@ -1572,9 +1572,7 @@ void ComputeGraphImpl::SetGraphTargetNodesInfo(const std::vector<ge::NodePtr> &t
 }
 
 graphStatus ComputeGraphImpl::CreateNetOutputNode(ge::OpDescPtr &net_output_desc) {
-  // Only flush subgraph name
-  std::string node_name =
-      (GetParentGraph() != nullptr) ? (GetName() + "_" + NODE_NAME_NET_OUTPUT) : NODE_NAME_NET_OUTPUT;
+  std::string node_name = GetName() + "_" + NODE_NAME_NET_OUTPUT;
   net_output_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
   GE_ASSERT_NOTNULL(net_output_desc, "New OpDesc failed");
   (void)AttrUtils::SetListStr(net_output_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
@@ -1920,23 +1918,43 @@ graphStatus ComputeGraphImpl::UpdateNetOutput(const ComputeGraphPtr &compute_gra
                     "[UnLink][Connection] between netoutput node:%s and user set target node",
                     output_node->GetName().c_str());
 
+  std::vector<RetvalInfo> output_nodes_info;
+  GE_ASSERT_SUCCESS(CollectOutputNode(compute_graph, output_nodes_info), "[Get][OutputNode] in graph:%s failed.",
+                    GetName().c_str());
   if (update_data_edge) {
-    std::vector<RetvalInfo> output_nodes_info;
-    GE_ASSERT_SUCCESS(CollectOutputNode(compute_graph, output_nodes_info), "[Get][OutputNode] in graph:%s failed.",
-                      GetName().c_str());
     GE_ASSERT_SUCCESS(AddDataEdgesForNetOutput(compute_graph, output_node, output_nodes_info),
                       "[Add][Edges] for net output node in graph:%s failed.", GetName().c_str());
   }
   GE_ASSERT_SUCCESS(AddCtrlEdgeForTargets(output_node), "[Add][CtrlEdge] for targets failed, net_out_node:%s.",
                     output_node->GetName().c_str());
-  GE_ASSERT_SUCCESS(UpdateNetOutputDesc(output_node), "[Update][NetOutputDesc] for node:%s failed.",
+  GE_ASSERT_SUCCESS(UpdateNetOutputDesc(output_node, output_nodes_info), "[Update][NetOutputDesc] for node:%s failed.",
                     output_node->GetName().c_str());
   return GRAPH_SUCCESS;
 }
 
-graphStatus ComputeGraphImpl::UpdateNetOutputDesc(const ge::NodePtr &net_output) const {
+graphStatus ComputeGraphImpl::UpdateNetOutputDesc(const ge::NodePtr &net_output,
+                                                  const std::vector<RetvalInfo> &output_nodes_info) const {
   OpDescPtr net_output_desc = net_output->GetOpDesc();
   GE_ASSERT_NOTNULL(net_output_desc, "OpDesc in Param net_output is nullptr, check invalid");
+  int32_t net_input_index = 0;
+  for (auto &item : output_nodes_info) {
+    NodePtr src_node = item.output_node;
+    auto src_output_index = item.node_output_index;
+    GE_CHECK_NOTNULL(src_node);
+
+    if (item.parent_node_index >= 0) {
+      GELOGI("Add parent node index %d for the netoutput input %d on graph %s", item.parent_node_index, net_input_index,
+             GetName().c_str());
+      auto input_desc = net_output_desc->MutableInputDesc(net_input_index);
+      GE_ASSERT_NOTNULL(input_desc, "Node:%s(%s) has no input desc index is %d, check invalid",
+                        net_output->GetName().c_str(), net_output->GetType().c_str(), net_input_index);
+      GE_ASSERT_TRUE(AttrUtils::SetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, item.parent_node_index),
+                     "Set Attr:%s to input:%d tensor of op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+                     net_input_index, net_output->GetName().c_str(), net_output->GetType().c_str());
+    }
+    net_input_index++;
+  }
+
   std::vector<bool> is_input_const;
   for (const auto &in_anchor : net_output->GetAllInDataAnchors()) {
     auto index = static_cast<uint32_t>(in_anchor->GetIdx());
