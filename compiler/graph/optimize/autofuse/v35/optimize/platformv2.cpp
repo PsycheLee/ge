@@ -35,6 +35,7 @@ ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
   VectorFuncPartitioner partitioner(impl_graph);
   GE_ASSERT_SUCCESS(partitioner.Partition(), "Failed to partition sub funcs for graph [%s].",
                     impl_graph.GetName().c_str());
+                    
   return ge::SUCCESS;
 }
 
