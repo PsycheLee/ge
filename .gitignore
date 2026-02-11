@@ -2,6 +2,7 @@
 /build_ut
 /build_st
 /output
+/build_out
 /cov
 /cov_fe_ut
 /cov_fe_st
@@ -24,3 +25,5 @@ deps
 cmake-build-debugindocker/
 .DS_Store
 __pycache__
+
+*.log
