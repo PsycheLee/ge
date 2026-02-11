@@ -22,8 +22,8 @@
 #include "common/util/mem_utils.h"
 #include "external/graph/types.h"
 #include "ops_kernel_builder_registry.h"
-#include "external/hcom/hcom_topo_info.h"
-#include "external/register/hidden_inputs_func_registry.h"
+#include "hcom/hcom_topo_info.h"
+#include "register/hidden_inputs_func_registry.h"
 #include "external/graph/operator_factory.h"
 
 #include "hccl_stub.h"

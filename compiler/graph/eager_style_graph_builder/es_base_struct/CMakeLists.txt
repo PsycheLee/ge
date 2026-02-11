@@ -10,8 +10,7 @@
 
 add_library(eager_style_graph_builder_base_headers INTERFACE)
 target_include_directories(eager_style_graph_builder_base_headers INTERFACE
-        ${AIR_CODE_DIR}/inc/external/ge/eager_style_graph_builder/c
-        ${AIR_CODE_DIR}/inc/external/ge/eager_style_graph_builder/cpp
+        ${AIR_CODE_DIR}/inc/external/ge
         )
 
 add_library(eager_style_graph_builder_base_inner_headers INTERFACE)
