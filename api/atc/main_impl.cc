@@ -516,6 +516,7 @@ class GFlagUtils {
         "  --enable_compress_weight  Enable compress weight. true: enable; false(default): disable\n"
         "  --compress_weight_conf    Config file to compress weight\n"
         "  --compression_optimize_conf    Config file to compress optimize\n"
+        "  --enable_attr_compression  Enable attribute compression. true(default): enable; false: disable\n"
         "  --sparsity                Optional; enable structured sparse. 0(default): disable; 1: enable\n"
         "  --buffer_optimize         Set buffer optimize. Support \"l2_optimize\" (default), "
         "\"l1_optimize\", \"off_optimize\"\n"
