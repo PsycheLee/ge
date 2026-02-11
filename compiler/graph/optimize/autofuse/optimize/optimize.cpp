@@ -65,6 +65,13 @@ Status FinalizeIndexedGraphs(std::vector<ascir::ScheduledResult> &scheduled_resu
       auto &schedule_group = scheduled_result.schedule_groups[group_idx];
       for (size_t impl_idx = 0UL; impl_idx < schedule_group.impl_graphs.size(); ++impl_idx) {
         auto &impl_graph = schedule_group.impl_graphs[impl_idx];
+        // 图上全部原子符号加到size var上用于生成tiling data
+        GE_ASSERT_SUCCESS(ScheduleUtils::ClearAllSizeVar(impl_graph));
+        SizeVarSet original_var_set;
+        AscGraphInfoComplete::AppendOriginalSizeVar(impl_graph, original_var_set);
+        for (const auto &exp: original_var_set) {
+          GE_ASSERT_GRAPH_SUCCESS(impl_graph.CreateSizeVar(exp));
+        }
         std::string old_name = impl_graph.GetName();
         std::string new_name = GenerateIndexedGraphName(old_name, result_idx, group_idx, impl_idx);
         // 修改 impl_graph 的 name
@@ -409,11 +416,6 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
   auto owner_graph = ge::AscGraphUtils::GetComputeGraph(hint_graph);
   GE_ASSERT_NOTNULL(owner_graph);
   owner_graph->SetName(ascgen_utils::GenValidName(fused_graph->GetName()));
-
-  // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
-  for (const auto &exp : original_var_set) {
-    GE_ASSERT_GRAPH_SUCCESS(hint_graph.CreateSizeVar(exp));
-  }
   GE_ASSERT_SUCCESS(Optimize(hint_graph, fused_scheduled_result), "optimize failed, graph:[%s].",
                     hint_graph.GetName().c_str());
   // modify origin var and fused_graph
