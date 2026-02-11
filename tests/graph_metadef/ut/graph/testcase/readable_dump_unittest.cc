@@ -26,7 +26,7 @@
 #include "graph/utils/file_utils.h"
 #include "graph/utils/readable_dump.h"
 #include "graph/operator_reg.h"
-#include "es_graph_builder.h"
+#include "ge/es_graph_builder.h"
 #include "normal_graph/operator_impl.h"
 #include "default_attr_utils.h"
 #include "graph_dump_utils.h"
