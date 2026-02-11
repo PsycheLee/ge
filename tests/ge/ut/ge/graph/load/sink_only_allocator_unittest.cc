@@ -23,6 +23,7 @@
    sink_alloc_->SetAllocator(caching_mem_allocator);
    auto malloc = sink_alloc_->Malloc(1024);
    ASSERT_NE(malloc, nullptr);
+   delete malloc;
    delete sink_alloc_;
    sink_alloc_ = nullptr;
  }
@@ -33,6 +34,7 @@
    sink_alloc_->SetAllocator(caching_mem_allocator);
    auto malloc = sink_alloc_->Malloc(0);
    ASSERT_EQ(malloc, nullptr);
+   delete malloc;
    delete sink_alloc_;
    sink_alloc_ = nullptr;
  }
