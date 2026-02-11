@@ -640,6 +640,12 @@ TEST_F(UtestGraph, SetTargetsAndSetOutputs) {
   ASSERT_EQ(net_output->GetInDataNodes().size(), 1U);
   ASSERT_EQ(net_output->GetInDataNodes().at(0)->GetName(), "Transdata2");
   ASSERT_EQ(net_output->GetInControlNodes().size(), 1U);
+  EXPECT_EQ(transdata1->GetOpDesc()->GetOutputDesc(0).GetFormat(), FORMAT_NCHW);
+  EXPECT_EQ(transdata1->GetOpDesc()->GetOutputDesc(0).GetOriginFormat(), FORMAT_NCHW);
+  for (const auto &input_desc : net_output->GetOpDesc()->GetAllInputsDescPtr()) {
+    EXPECT_EQ(input_desc->GetFormat(), FORMAT_ND);
+    EXPECT_EQ(input_desc->GetOriginFormat(), FORMAT_ND);
+  }
 }
 
 TEST_F(UtestGraph, SetOutputs_string) {
