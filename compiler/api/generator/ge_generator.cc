@@ -1501,7 +1501,7 @@ Status GeGenerator::Impl::SaveModel(const std::string &file_name_prefix, GeModel
   std::map<std::string, std::string> options;
   std::string attr_compression_value;
   if (ge::GetContext().GetOption(ge::ENABLE_ATTR_COMPRESSION, attr_compression_value) == SUCCESS) {
-    options["ge.enableAttrCompression"] = attr_compression_value;
+    options[ge::ENABLE_ATTR_COMPRESSION] = attr_compression_value;
     (void)model_helper.ConfigureFromOptions(options);
   }
 
@@ -1551,7 +1551,7 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   std::map<std::string, std::string> options;
   std::string attr_compression_value;
   if (ge::GetContext().GetOption(ge::ENABLE_ATTR_COMPRESSION, attr_compression_value) == SUCCESS) {
-    options["ge.enableAttrCompression"] = attr_compression_value;
+    options[ge::ENABLE_ATTR_COMPRESSION] = attr_compression_value;
     (void)model_save_helper->ConfigureFromOptions(options);
   }
 
