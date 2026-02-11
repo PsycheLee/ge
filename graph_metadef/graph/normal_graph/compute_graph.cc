@@ -1572,9 +1572,7 @@ void ComputeGraphImpl::SetGraphTargetNodesInfo(const std::vector<ge::NodePtr> &t
 }
 
 graphStatus ComputeGraphImpl::CreateNetOutputNode(ge::OpDescPtr &net_output_desc) {
-  // Only flush subgraph name
-  std::string node_name =
-      (GetParentGraph() != nullptr) ? (GetName() + "_" + NODE_NAME_NET_OUTPUT) : NODE_NAME_NET_OUTPUT;
+  std::string node_name = GetName() + "_" + NODE_NAME_NET_OUTPUT;
   net_output_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
   GE_ASSERT_NOTNULL(net_output_desc, "New OpDesc failed");
   (void)AttrUtils::SetListStr(net_output_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
@@ -1763,6 +1761,17 @@ graphStatus ComputeGraphImpl::AddDataEdgesForNetOutput(
     auto src_output_index = item.node_output_index;
     GE_CHECK_NOTNULL(src_node);
 
+    if (item.parent_node_index >= 0) {
+      GELOGI("Add parent node index %d for the netoutput input %d on graph %s", item.parent_node_index, net_input_index,
+             GetName().c_str());
+      auto input_desc = net_out_node->GetOpDesc()->MutableInputDesc(net_input_index);
+      GE_ASSERT_NOTNULL(input_desc, "Node:%s(%s) has no input desc index is %d, check invalid",
+                        net_out_node->GetName().c_str(), net_out_node->GetType().c_str(), net_input_index);
+      GE_ASSERT_TRUE(AttrUtils::SetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, item.parent_node_index),
+                     "Set Attr:%s to input:%d tensor of op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+                     net_input_index, net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
+    }
+
     auto net_in_data_anchor = net_out_node->GetInDataAnchor(net_input_index);
     // 判断是否已经连过边，防止重复连边
     if ((net_in_data_anchor != nullptr) &&
@@ -1795,16 +1804,6 @@ graphStatus ComputeGraphImpl::AddDataEdgesForNetOutput(
 
     GELOGD("AddEdge to output node, src name:%s, src index:%d, dst index:%d.", src_node->GetName().c_str(),
            item.node_output_index, net_input_index);
-    if (item.parent_node_index >= 0) {
-      GELOGI("Add parent node index %d for the netoutput input %d on graph %s", item.parent_node_index, net_input_index,
-             GetName().c_str());
-      auto input_desc = net_out_node->GetOpDesc()->MutableInputDesc(net_input_index);
-      GE_ASSERT_NOTNULL(input_desc, "Node:%s(%s) has no input desc index is %d, check invalid",
-                        net_out_node->GetName().c_str(), net_out_node->GetType().c_str(), net_input_index);
-      GE_ASSERT_TRUE(AttrUtils::SetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, item.parent_node_index),
-                     "Set Attr:%s to input:%d tensor of op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
-                     net_input_index, net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
-    }
     net_input_index++;
   }
 
