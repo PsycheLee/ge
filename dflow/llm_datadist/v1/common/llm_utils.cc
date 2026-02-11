@@ -12,7 +12,7 @@
 #include <iostream>
 #include <regex>
 #include "mmpa/mmpa_api.h"
-#include "llm_datadist/llm_engine_types.h"
+#include "ge/llm_engine_types.h"
 #include "common/llm_inner_types.h"
 #include "common/llm_checker.h"
 #include "common/llm_string_util.h"
