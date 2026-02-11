@@ -1,11 +1,12 @@
-/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #ifndef INC_EXTERNAL_GE_COMMON_GE_API_TYPES_H_
 #define INC_EXTERNAL_GE_COMMON_GE_API_TYPES_H_
@@ -521,11 +522,6 @@ const char_t *const FILE_CONSTANT_PATH = "ge.exec.value_bins";
 // Configure whether convert const to fileconstant and save weight to file.
 // Its value should be "0" or "1", default value is "0".
 const std::string EXTERNAL_WEIGHT = "ge.externalWeight";
-
-// Configure the prefix of model file name when saving model.
-// Its value should be a string, default value is empty string.
-// The prefix should not contain path traversal characters (e.g., '../').
-const std::string ATTR_MODEL_FILE_NAME_PREFIX = "ge.modelFileNamePrefix";
 
 const std::string DETERMINISTIC = "ge.deterministic";
 const std::string DETERMINISTIC_LEVEL = "ge.deterministicLevel";
