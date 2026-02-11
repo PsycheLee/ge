@@ -1431,6 +1431,8 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
             std::string so_path = op_so_bin_ptr->GetVendorName() + "/" + op_so_bin_ptr->GetSoName();
             bin_file_buffer[so_path] = op_so_bin_ptr;
             GELOGD("Added autofuse so_path:%s", so_path.c_str());
+            GELOGI("DEBUG_ZJ, LoadOpSoBin root_graph = %p, bin_file_buffer = %zu, so_name = %s, vender_name = %s", root_graph.get(),
+                   op_so_bin_ptr->GetBinDataSize(), op_so_bin_ptr->GetSoName().c_str(), op_so_bin_ptr->GetVendorName().c_str());
             root_graph->SetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer", bin_file_buffer);
             return true;
           }
