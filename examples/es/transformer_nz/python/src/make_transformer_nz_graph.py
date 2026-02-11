@@ -18,6 +18,25 @@ from ge.ge_global import GeApi
 from ge.session import Session
 from ge.es.all import *
 
+def create_nz_tensor(data: np.ndarray, dtype: DataType, shape: list) -> Tensor:
+    """
+    创建NZ格式的张量（适配昇腾稀疏计算）
+    Args:
+        data: 原始数据
+        dtype: 数据类型
+        shape: 张量形状
+    Returns:
+        Tensor: NZ格式的张量
+    """
+    tensor = Tensor(
+        data.flatten().tolist(),
+        None,
+        dtype,
+        Format.FORMAT_FRACTAL_NZ,  # 核心修改：将tensor设置为NZ格式
+        shape
+    )
+    return tensor
+
 def build_transformer_graph():
 
     # 1、创建图构建器
@@ -25,16 +44,18 @@ def build_transformer_graph():
 
     # 2、创建图输入节点
     input1, input2, input3 = builder.create_inputs(3)
+    input1.set_format(Format.FORMAT_FRACTAL_NZ)
+    input2.set_format(Format.FORMAT_FRACTAL_NZ)
+    input3.set_format(Format.FORMAT_FRACTAL_NZ)
 
-    reshape_result1 = Reshape(input1, [-1, 7168])
     matmul_result1 = MatMul(
-        Cast(reshape_result1, dst_type=DataType.DT_FLOAT),
+        Cast(input1, dst_type=DataType.DT_FLOAT),
         Transpose(Cast(input2, dst_type=DataType.DT_FLOAT), builder.create_vector_int64([1, 0])),
         transpose_x1=False,
         transpose_x2=False
     )
     sigmoid_result1 = Sigmoid(matmul_result1)
-    add_result1 = Reshape(sigmoid_result1, [-1, 256]) + Cast(Unsqueeze(input3, axes=[0]), dst_type=DataType.DT_FLOAT)
+    add_result1 = Reshape(sigmoid_result1, [-1, 256]) + Cast(input3, dst_type=DataType.DT_FLOAT)
 
     topkv2_result1 = TopKV2(add_result1, 2)
     reducesum_result1 = ReduceSum(topkv2_result1.values, [-1])
@@ -61,10 +82,9 @@ def build_transformer_graph():
     # 3、设置图输出节点
     gatherelements_result1 = GatherElements(sigmoid_result1, cast_result3, dim=1)
     realdiv_result1 = RealDiv(gatherelements_result1, 1e-20)
-    builder.set_graph_output(cast_result3, 0)
-    builder.set_graph_output(Cast(realdiv_result1 + builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT), 1)
+    output = Cast(realdiv_result1 * builder.create_scalar_float(2.5), dst_type=DataType.DT_FLOAT)
     # 4、构建图
-    return builder.build_and_reset()
+    return builder.build_and_reset([cast_result3, output])
 
 
 def build_transformer_graph_and_dump(graph):
@@ -106,32 +126,14 @@ def run_graph(graph) -> int:
         print(f"图已添加到Session (Graph ID: {graph_id})")
 
         # 4. 准备输入数据
-        input1_data = np.random.randn(32, 8, 7168).astype(np.float32)
+        input1_data = np.random.randn(256, 7168).astype(np.float32)
         input2_data = np.random.randn(256, 7168).astype(np.float32)
-        input3_data = np.random.randn(256).astype(np.float32)
+        input3_data = np.random.randn(1, 256).astype(np.float32)
 
         # 创建Tensor对象
-        tensor1 = Tensor(
-            input1_data.flatten().tolist(),
-            None,
-            DataType.DT_FLOAT,
-            Format.FORMAT_ND,
-            [32, 8, 7168]
-        )
-        tensor2 = Tensor(
-            input2_data.flatten().tolist(),
-            None,
-            DataType.DT_FLOAT,
-            Format.FORMAT_ND,
-            [256, 7168]
-        )
-        tensor3 = Tensor(
-            input3_data.flatten().tolist(),
-            None,
-            DataType.DT_FLOAT,
-            Format.FORMAT_ND,
-            [256]
-        )
+        tensor1 = create_nz_tensor(input1_data, DataType.DT_FLOAT, [256, 7168])
+        tensor2 = create_nz_tensor(input2_data, DataType.DT_FLOAT, [256, 7168])
+        tensor3 = create_nz_tensor(input3_data, DataType.DT_FLOAT, [1, 256])
 
         inputs = [tensor1, tensor2, tensor3]
         # 5. 运行图
