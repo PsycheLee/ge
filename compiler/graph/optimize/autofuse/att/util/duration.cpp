@@ -142,6 +142,7 @@ std::string DurationGenCommonCode() {
     "  void End() {\n" \
     "    auto now = Now();\n" \
     "    uint64_t duration = now - call_start_;\n" \
+    "    call_start_ = now;\n" \
     "    total_count_++;\n" \
     "    total_time_ += duration;\n" \
     "    if (duration > max_time_) max_time_ = duration;\n" \
@@ -183,12 +184,6 @@ std::string DurationGenCommonCode() {
     "  std::unique_ptr<Duration> stat;\n" \
     "};\n" \
     "\n" \
-    "constexpr size_t CASE_ID_LENGTH = 20;\n" \
-    "struct IterInfo {\n" \
-    "  std::array<char, CASE_ID_LENGTH> case_id;\n" \
-    "  int iter_count;\n" \
-    "};\n" \
-    "\n" \
     "class DurationManager {\n" \
     "public:\n" \
     "  static DurationManager &GetInstance() {\n" \
@@ -210,27 +205,6 @@ std::string DurationGenCommonCode() {
     "    if (duration_infos_[type].stat == nullptr) {\n" \
     "      OP_LOGW(OP_NAME, \"Create Duration failed.\");\n" \
     "    }\n" \
-    "  }\n" \
-    "\n" \
-    "  void AddIterInfo(const char* case_id, uint32_t iter_count) {\n" \
-    "    if (!duration_open_now_) {\n" \
-    "      return;\n" \
-    "    }\n" \
-    "    IterInfo info;\n" \
-    "    size_t len = Min(strlen(case_id), CASE_ID_LENGTH);\n" \
-    "    std::copy(case_id, case_id + len, info.case_id.begin());\n" \
-    "    if (len < CASE_ID_LENGTH) {\n" \
-    "      info.case_id[len] = '\\0';\n" \
-    "    }\n" \
-    "    info.iter_count = iter_count;\n" \
-    "    iter_infos_.push_back(info);\n" \
-    "  }\n" \
-    "\n" \
-    "  void AddCaseNumInfo(uint32_t num) {\n" \
-    "    if (!duration_open_now_) {\n" \
-    "      return;\n" \
-    "    }\n" \
-    "    case_num_ += num;\n" \
     "  }\n" \
     "\n" \
     "  void Begin(const DurationType type) {\n" \
@@ -264,10 +238,6 @@ std::string DurationGenCommonCode() {
     "        stat->Print();\n" \
     "      }\n" \
     "    }\n" \
-    "    OP_EVENT(OP_NAME, \"Case num is %u.\", case_num_);\n" \
-    "    for (const auto& info : iter_infos_) {\n" \
-    "      OP_EVENT(OP_NAME, \"%s\'s iter is %u.\", info.case_id.data(), info.iter_count);\n" \
-    "    }\n" \
     "  }\n" \
     "  void Clear() {\n" \
     "    if (!duration_open_now_) {\n" \
@@ -279,16 +249,12 @@ std::string DurationGenCommonCode() {
     "        stat->Clear();\n" \
     "      }\n" \
     "    }\n" \
-    "    iter_infos_.clear();\n" \
-    "    case_num_ = 0;\n" \
     "  }\n" \
     "private:\n";
 
     code += "  bool duration_open_now_ = true;\n";
     code +=
     "  DurationInfo duration_infos_[TILING_FUNC_DURATION_MAX];\n" \
-    "  std::vector<IterInfo> iter_infos_;\n" \
-    "  uint32_t case_num_{0};\n" \
     "};\n" \
     "\n" \
     "static inline void DurationBegin(const DurationType type) {\n" \
@@ -297,13 +263,6 @@ std::string DurationGenCommonCode() {
     "\n" \
     "static inline void DurationEnd(const DurationType type) {\n" \
     "  DurationManager::GetInstance().End(type);\n" \
-    "}\n" \
-    "\n" \
-    "static inline void SaveIterInfo(const char* case_id, uint32_t iter_count) {\n" \
-    "  DurationManager::GetInstance().AddIterInfo(case_id, iter_count);\n" \
-    "}\n" \
-    "static inline void SaveCaseNumInfo(uint32_t num) {\n" \
-    "  DurationManager::GetInstance().AddCaseNumInfo(num);\n" \
     "}\n" \
     "\n" \
     "class DurationGuard {\n" \
