@@ -84,6 +84,7 @@ bg::ValueHolderPtr AutofuseLaunch(const ge::NodePtr &node,
 }
 
 ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_path_holder) {
+  GELOGI("DEBUG_ZJ, CreateSoPathHolder start");
   std::string so_path;
   if (!ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path)) {
     GELOGE(ge::FAILED, "Get 'bin_file_path' from node %s failed.", node->GetName().c_str());
@@ -93,6 +94,7 @@ ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_pa
 
   // 从扩展属性获取bin_file_buffer
   auto graph = ge::NodeUtils::FindRootGraph(*node);
+  GELOGI("DEBUG_ZJ, FindRootGraph = %p", graph.get());
   GE_ASSERT_NOTNULL(graph);
   auto bin_file_buffer = graph->GetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer");
   if (bin_file_buffer == nullptr) {
@@ -100,6 +102,8 @@ ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_pa
     GELOGD("Not exist bin_file_buffer.");
     return ge::SUCCESS;
   }
+  GELOGI("DEBUG_ZJ, CreateSoPathHolder, bin_file_buffer = %zu, so_name = %s, vender_name = %s",
+         op_so_bin_ptr->GetBinDataSize(), op_so_bin_ptr->GetSoName().c_str(), op_so_bin_ptr->GetVendorName().c_str());
   auto buffer = bin_file_buffer->find(so_path);
   if (buffer == bin_file_buffer->end()) {
     GELOGE(ge::FAILED, "Not exist autofuse so in bin_file_buffer, key:%s.", so_path.c_str());
@@ -107,12 +111,15 @@ ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_pa
   }
   GE_ASSERT_NOTNULL(buffer->second.get());
   uint32_t bin_len = buffer->second.get()->GetBinDataSize();
+  GELOGD("DEBUG_ZJ, CreateSoPathHolder, so_path = %s.", so_path.c_str());
   if (mmAccess(so_path.c_str()) != EN_OK) {
+    GELOGD("DEBUG_ZJ, mmAccess failed, so_path = %s.", so_path.c_str());
     // AutofuseSo存在则不重复创建
     std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new(std::nothrow) char[bin_len]);
     GE_ASSERT_EOK(memcpy_s(so_bin.get(), bin_len, buffer->second->GetBinData(), bin_len));
     GE_ASSERT_GRAPH_SUCCESS(ge::SaveBinToFile(so_bin.get(), bin_len, so_path.c_str()),
                             "Failed to save bin to file, so_path %s.", so_path.c_str());
+    GELOGD("DEBUG_ZJ, mmAccess failed222, so_path = %s.", so_path.c_str());
   }
   return ge::SUCCESS;
 }

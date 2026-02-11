@@ -71,10 +71,10 @@ ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   auto dfx_input_symbol_info_handle =
       context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kDfxInputSymbolInfo));
   GE_ASSERT_NOTNULL(dfx_input_symbol_info_handle);
-
+  KLOGI("DEBUG_ZJ==========  Get so path: %s", so_path);
   char real_path[MMPA_MAX_PATH] = {};
   GE_ASSERT_TRUE(mmRealPath(so_path, &real_path[0], MMPA_MAX_PATH) == EN_OK);
-  KLOGI("Get so path: %s", real_path);
+
   auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
   GE_ASSERT_NOTNULL(handle);
   so_handle_av->Set(handle, [](void* h) {
