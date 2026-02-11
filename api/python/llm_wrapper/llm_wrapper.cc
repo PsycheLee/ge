@@ -21,7 +21,7 @@
 #include "acl/acl.h"
 #include "ge/ge_api.h"
 #include "graph/types.h"
-#include "llm_datadist/llm_error_codes.h"
+#include "ge/llm_error_codes.h"
 #include "llm_datadist_wrapper.h"
 #include "llm_tensor.h"
 #include "common/mem_utils.h"

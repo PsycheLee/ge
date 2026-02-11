@@ -9,7 +9,7 @@
  */
 
 #include "llm_datadist/llm_datadist.h"
-#include "llm_datadist/llm_engine_types.h"
+#include "ge/llm_engine_types.h"
 #include "common/llm_inner_types.h"
 #include "common/llm_file_saver.h"
 #include "common/llm_utils.h"
