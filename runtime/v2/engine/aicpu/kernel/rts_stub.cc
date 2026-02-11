@@ -44,7 +44,7 @@ rtError_t rtsBinaryLoadFromFile(const char_t * const binPath, const rtLoadBinary
   (void)binPath;
   (void)optionalCfg;
   uint64_t stub_bin_addr = 0x1200;
-  *handle = PtrToPtr<uintptr_t, void>(static_cast<uintptr_t>(stub_bin_addr));
+  *handle = ge::ValueToPtr(stub_bin_addr);
   return RT_ERROR_NONE;
 }
 
@@ -55,7 +55,7 @@ rtError_t rtsBinaryLoadFromData(const void * const data, const uint64_t length,
   (void)length;
   (void)optionalCfg;
   uint64_t stub_bin_addr = 0x1200;
-  *handle = PtrToPtr<uintptr_t, void>(static_cast<uintptr_t>(stub_bin_addr));
+  *handle = ge::ValueToPtr(stub_bin_addr);
   return RT_ERROR_NONE;
 }
 
@@ -64,7 +64,7 @@ rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char_t *kernelName
   (void)binHandle;
   (void)kernelName;
   uint64_t stub_func_addr = 0x1600;
-  *funcHandle = PtrToPtr<uintptr_t, void>(static_cast<uintptr_t>(stub_func_addr));
+  *funcHandle = ge::ValueToPtr(stub_func_addr);
   return RT_ERROR_NONE;
 }
 
@@ -75,7 +75,7 @@ rtError_t rtsRegisterCpuFunc(const rtBinHandle binHandle, const char_t * const f
   (void)funcName;
   (void)kernelName;
   uint64_t stub_func_addr = 0x1600;
-  *funcHandle = PtrToPtr<uintptr_t, void>(static_cast<uintptr_t>(stub_func_addr));
+  *funcHandle = ge::ValueToPtr(stub_func_addr);
   return RT_ERROR_NONE;
 }
 #endif
