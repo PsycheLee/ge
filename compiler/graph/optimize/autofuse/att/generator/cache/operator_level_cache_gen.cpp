@@ -135,8 +135,9 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
   array_init += "};";
   code_printer.AddLine(array_init);
 
-  // 生成缓存查询调用
-  code_printer.AddLine("    if (FindOperatorCache(input_shapes, tiling_data, operator_cache)) {");
+  // 生成缓存查询调用（使用TilingCacheContext静态方法）
+  code_printer.AddLine("    if (TilingCacheContext::FindOperatorCache(input_shapes, tiling_data) != nullptr) {");
+  code_printer.AddLine("      memcpy(&tiling_data, TilingCacheContext::FindOperatorCache(input_shapes, tiling_data), sizeof(tiling_data));");
   code_printer.AddLine("      OP_LOGI(OP_NAME, \"Operator level cache hit\");");
   code_printer.AddLine("      return true;");
   code_printer.AddLine("    }");
