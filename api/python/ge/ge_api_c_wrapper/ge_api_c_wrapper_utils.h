@@ -18,7 +18,7 @@
 #include "graph/utils/math_util.h"
 #include "common/checker.h"
 #include "ge/ge_api.h"
-#include "ge/eager_style_graph_builder/c/esb_funcs.h"
+#include "ge/esb_funcs.h"
 
 namespace ge {
 namespace c_wrapper {
