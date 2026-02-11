@@ -26,7 +26,7 @@
 #include "common/math_util.h"
 #include "adapter/common/op_store_adapter_manager.h"
 #include "graph/ge_tensor.h"
-#include "external/op_common/data_type_utils.h"
+#include "op_common/data_type_utils.h"
 #include "transfer_shape_utils.h"
 #include "graph_optimizer/dynamic_shape_optimizer/fuzzy_compiler/input_node_generalize.h"
 
