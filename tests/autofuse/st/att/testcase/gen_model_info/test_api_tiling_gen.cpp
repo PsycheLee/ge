@@ -1758,7 +1758,7 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   EXPECT_NE(tiling_func.find("constexpr size_t kOperatorCacheCapacity"), std::string::npos);
 
   // 验证缓存函数生成
-  EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("FindOperatorCache(const"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
 
@@ -1831,7 +1831,7 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   // 即使禁用缓存，函数定义仍然生成，但查询代码不会执行
-  EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("FindOperatorCache(const"), std::string::npos);
   EXPECT_NE(tiling_func.find("IsCacheEnabled()"), std::string::npos);
 
   unsetenv("AUTOFUSE_DFX_FLAGS");
@@ -1886,7 +1886,7 @@ TEST_F(TestApiTilingGen, two_level_cache_full_test) {
   EXPECT_NE(tiling_func.find("constexpr size_t kOperatorCacheCapacity"), std::string::npos);
 
   // 验证两级缓存函数生成
-  EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
+  EXPECT_NE(tiling_func.find("FindOperatorCache(const"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
 

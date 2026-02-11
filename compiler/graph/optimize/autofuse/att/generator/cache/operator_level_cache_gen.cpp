@@ -69,7 +69,7 @@ ge::Status OperatorLevelCacheGen::GenTilingCacheContextStaticDefs(ge::CodePrinte
   // 生成TilingCacheContext静态成员变量定义（必须在cpp文件中）
   code_printer.AddLine(R"(
 // TilingCacheContext 静态成员变量定义
-thread_local FixedSizeHashMap<16, kOperatorCacheCapacity, )" + tiling_data_type_name + R"(> TilingCacheContext::operator_cache_;
+thread_local OperatorLevelCache TilingCacheContext::operator_cache_;
 thread_local bool TilingCacheContext::initialized_ = false;
 thread_local std::array<uint64_t, kOperatorCacheCapacity> TilingCacheContext::access_counts_;
 
@@ -194,7 +194,7 @@ std::string OperatorLevelCacheGen::GenContextClassStructure(const std::string& t
 private:
   // 第一级：算子级缓存（thread_local，不需要线程ID）
   // 注意：使用固定大小16的key，以支持不同数量的输入变量
-  static thread_local FixedSizeHashMap<16, kOperatorCacheCapacity, )" + tiling_data_type_name + R"(> operator_cache_;
+  static thread_local OperatorLevelCache operator_cache_;
   static thread_local bool initialized_;
   // 访问计数（用于LRU老化）
   static thread_local std::array<uint64_t, kOperatorCacheCapacity> access_counts_;
