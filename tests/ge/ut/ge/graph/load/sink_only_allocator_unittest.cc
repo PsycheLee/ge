@@ -43,5 +43,5 @@
    auto addr = tensor_data.GetAddr();
    ASSERT_EQ(tensor_data.GetAddr(), addr);
  }
- }  namespace gert::memory
+}  // namespace gert::memory
 
