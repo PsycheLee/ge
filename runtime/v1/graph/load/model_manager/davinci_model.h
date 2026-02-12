@@ -1027,6 +1027,10 @@ class DavinciModel {
 
   Status CopyInputData(const InputData &input_data);
 
+  bool PrepareInputBatchCopyPinnedMem(const uint64_t required_size);
+
+  void ReleaseInputBatchCopyPinnedMem();
+
   void ResetMemcpyBatchParams();
 
   Status CopyOutputDataLegacy(const OutputData &output_data);
@@ -1703,6 +1707,8 @@ class DavinciModel {
   uint64_t input_merge_copy_mem_size_{0UL};
   std::map<uint32_t, uint64_t> input_index_to_merge_copy_offset_;
   uint32_t fisrt_input_index_of_merge_copy_{0U};  // index of input locate at the begin of merge copy buffer
+  uint8_t *input_batch_copy_pinned_mem_base_{nullptr};
+  uint64_t input_batch_copy_pinned_mem_size_{0UL};
   MemcpyBatchParam memcpy_batch_params_;
 
   void InitModelProf();

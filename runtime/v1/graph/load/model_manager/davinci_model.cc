@@ -131,6 +131,7 @@ const uint64_t kStopOnFailure = 1U;
 
 const std::string kPlatformInfoPurpose("platform info memory, used for tiling sink");
 const std::string kPlatformInfoMemoryKey("platform_info_memory");
+constexpr uint64_t kInputBatchPinnedStagingMinSize = 256U * 1024U;
 
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
@@ -361,6 +362,7 @@ DavinciModel::~DavinciModel() noexcept {
 
 void DavinciModel::DestroyResources() {
   GELOGD("Npu model: %u start to destroy resources.", model_id_);
+  ReleaseInputBatchCopyPinnedMem();
   GE_CHK_STATUS(ModelRunStop());
   data_dumper_.UnloadDumpInfo();
 
@@ -4567,6 +4569,24 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
     ResetMemcpyBatchParams();
   }
+  size_t non_merge_h2d_copy_count = 0U;
+  uint64_t non_merge_h2d_copy_size = 0U;
+  if (enable_input_batch_cpy_) {
+    for (const auto &data_idx : non_merge_copy_indexs) {
+      const DataBuffer &data_buf = blobs.at(data_idx);
+      const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
+      if (kind != RT_MEMCPY_HOST_TO_DEVICE) {
+        continue;
+      }
+      non_merge_h2d_copy_count++;
+      non_merge_h2d_copy_size += data_buf.length;
+    }
+  }
+  const bool need_pin_staging =
+      enable_input_batch_cpy_ && (non_merge_h2d_copy_count > 1U) &&
+      (non_merge_h2d_copy_size >= kInputBatchPinnedStagingMinSize) &&
+      PrepareInputBatchCopyPinnedMem(non_merge_h2d_copy_size);
+  uint64_t pin_staging_offset = 0U;
   size_t idx = 0;
 
   for (const auto &data_idx : non_merge_copy_indexs) {
@@ -4585,12 +4605,74 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
       GELOGD("Call rtMemcpy for non_merge_copy_indexs");
       GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
-      MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
+      void *batch_copy_src = data_buf.data;
+      if (need_pin_staging && (input_batch_copy_pinned_mem_base_ != nullptr)) {
+        const uint64_t remain_size =
+            (pin_staging_offset <= input_batch_copy_pinned_mem_size_) ?
+            (input_batch_copy_pinned_mem_size_ - pin_staging_offset) : 0U;
+        if ((data_buf.length <= remain_size) &&
+            (data_buf.data != nullptr)) {
+          auto *const pin_staging_addr = input_batch_copy_pinned_mem_base_ + pin_staging_offset;
+          const auto mem_ret = GeMemcpy(pin_staging_addr, remain_size,
+                                        reinterpret_cast<uint8_t *>(data_buf.data), data_buf.length);
+          if (mem_ret == SUCCESS) {
+            batch_copy_src = pin_staging_addr;
+            GELOGD("[InputMergeCopy]batch h2d staging to pin host memory success, index[%zu], copy_size[%" PRIu64 "]",
+                   data_idx, data_buf.length);
+          } else {
+            GELOGW("[InputMergeCopy]batch h2d staging to pin host memory failed, index[%zu], copy_size[%" PRIu64 "]",
+                   data_idx, data_buf.length);
+          }
+        } else {
+          GELOGW("[InputMergeCopy]batch h2d staging skip, index[%zu], copy_size[%" PRIu64 "], remain_size[%" PRIu64
+                 "], src[%p]",
+                 data_idx, data_buf.length, remain_size, data_buf.data);
+        }
+        pin_staging_offset += data_buf.length;
+      }
+      MemcpyParam memcpy_param {mem_addr, data_size, batch_copy_src, data_buf.length, idx++};
       TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
     }
   }
 
   return TensorTransUtils::TryBatchMemcpy(memcpy_batch_params_);
+}
+
+bool DavinciModel::PrepareInputBatchCopyPinnedMem(const uint64_t required_size) {
+  if (required_size == 0U) {
+    return false;
+  }
+  if ((input_batch_copy_pinned_mem_base_ != nullptr) && (input_batch_copy_pinned_mem_size_ >= required_size)) {
+    return true;
+  }
+  ReleaseInputBatchCopyPinnedMem();
+
+  void *host_addr = nullptr;
+  const rtError_t rt_ret = rtMallocHost(&host_addr, required_size, GE_MODULE_NAME_U16);
+  if ((rt_ret != RT_ERROR_NONE) || (host_addr == nullptr)) {
+    GELOGW("[InputMergeCopy]alloc pin host memory failed, size:%" PRIu64 ", ret:%d", required_size, rt_ret);
+    return false;
+  }
+  input_batch_copy_pinned_mem_base_ = reinterpret_cast<uint8_t *>(host_addr);
+  input_batch_copy_pinned_mem_size_ = required_size;
+  GELOGI("[InputMergeCopy]alloc pin host memory success, addr:%p, size:%" PRIu64,
+         input_batch_copy_pinned_mem_base_, input_batch_copy_pinned_mem_size_);
+  return true;
+}
+
+void DavinciModel::ReleaseInputBatchCopyPinnedMem() {
+  if (input_batch_copy_pinned_mem_base_ == nullptr) {
+    return;
+  }
+  const rtError_t rt_ret = rtFreeHost(input_batch_copy_pinned_mem_base_);
+  if (rt_ret != RT_ERROR_NONE) {
+    GELOGW("[InputMergeCopy]free pin host memory failed, addr:%p, ret:%d", input_batch_copy_pinned_mem_base_, rt_ret);
+  } else {
+    GELOGI("[InputMergeCopy]free pin host memory success, addr:%p, size:%" PRIu64,
+           input_batch_copy_pinned_mem_base_, input_batch_copy_pinned_mem_size_);
+  }
+  input_batch_copy_pinned_mem_base_ = nullptr;
+  input_batch_copy_pinned_mem_size_ = 0U;
 }
 
 void DavinciModel::ResetMemcpyBatchParams() {
