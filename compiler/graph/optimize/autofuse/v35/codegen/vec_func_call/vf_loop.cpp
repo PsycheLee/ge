@@ -219,7 +219,7 @@ Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager &tensor_mgr,
     ss << "  uint32_t sreg_" << current_depth << " = element_count;\n";
     ss << "  AscendC::MicroAPI::MaskReg preg_" << current_depth << ";\n";
   } else {
-    loop_size_ss << "  uint16_t " << axis.loop_size.Str() << " = " << "static_cast<uint16_t>(output_dims_" << current_depth << ");\n";
+    loop_size_ss << "  uint16_t " << axis.loop_size.Str() << " = " << "static_cast<uint16_t>(output_dims_" << current_depth << ")  ;\n";
   }
   current_axis.push_back(this->axis_id_);
   ss << "for (" << "uint16_t " << axis.Variable::name << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
