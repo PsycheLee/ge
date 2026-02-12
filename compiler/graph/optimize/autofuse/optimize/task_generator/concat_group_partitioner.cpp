@@ -294,10 +294,14 @@ ge::Status ConcatGroupPartitioner::FindFirstMultiOutputAnchors(const ge::InDataA
     const auto cur_in_anchor = in_anchors.back();
     in_anchors.pop_back();
     auto out_anchor = cur_in_anchor->GetPeerOutAnchor();
-    if (out_anchor == nullptr) {
+    if (out_anchor == nullptr || out_anchor->GetOwnerNode() == nullptr) {
       continue;
     }
-    if (out_anchor->GetPeerAnchorsSize() > 1UL) {
+    std::set<ge::NodePtr> out_nodes;
+    for (const auto &out_node : out_anchor->GetOwnerNode()->GetOutDataNodes()) {
+      out_nodes.emplace(out_node);
+    }
+    if (out_nodes.size() > 1UL) {
       bool need_split = false;
       GE_ASSERT_SUCCESS(CheckIsAncestorOfConcat(out_anchor, end_index, concat_dim_size, need_split));
       GELOGD("%s has multi-ref output, end_index = %d, need_split = %d", out_anchor->GetOwnerNode()->GetNamePtr(),
