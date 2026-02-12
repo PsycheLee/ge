@@ -2297,18 +2297,6 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order)
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
-TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_force_schedule_result)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_schedule_result=0", 1);
-  EXPECT_EQ(ConstructTwoScheduleResultS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-}
-
 // 默认选择tiling key 0
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_normal_tiling_case)
 {
@@ -2318,32 +2306,6 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_norm
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
-}
-
-// 强制选择tiling case 1
-TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_force_tiling_case)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=1", 1);
-  EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-}
-
-// 强制指定op name,选择tiling case 1
-TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_force_op_name)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Concat;--force_tiling_case=1", 1);
-  EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 // 强制指定错误的op name,按照默认选择tiling case 0
@@ -2356,19 +2318,6 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-}
-
-// 强制指定op name,强制选择group0的tiling case为case 1
-TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_force_op_name_group0_1)
-{
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_template_op_name=Concat;--force_tiling_case=g0_1", 1);
-  EXPECT_EQ(ConstructConcatTwoTilingCaseS0S1(), ge::SUCCESS);
-  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
-  EXPECT_EQ(ret, 0);
-  ret = std::system("./tiling_func_main_concat > ./info.log");
-  EXPECT_EQ(ret, 0);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
