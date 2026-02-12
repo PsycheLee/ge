@@ -99,12 +99,6 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
   GE_ASSERT_TRUE((node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType));
   GE_ASSERT_SUCCESS(BackendUtils::ResetFusedSubgraphOutputsAttr(node1));
   GE_ASSERT_SUCCESS(BackendUtils::ResetFusedSubgraphOutputsAttr(node2));
-  // 使用融合策略判断节点是否能融合
-  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
-  uint32_t max_fusion_node_input_size = config.max_input_nums_after_fuse;
-  if (!BackendUtils::CanFuseByStrategy(node1, node2, max_fusion_node_input_size)) {
-    return false;
-  }
   // 尝试做轴映射，如果无法映射融合失败
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info(false);
