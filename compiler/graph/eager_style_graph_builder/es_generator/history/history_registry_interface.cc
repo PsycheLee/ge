@@ -34,6 +34,14 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir, const std::vector<Ve
   }
   return ctx;
 }
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings) {
+  OverloadPlanner planner;
+  auto plan = planner.Plan(current, history);
+  warnings.insert(warnings.end(), plan.warnings.begin(), plan.warnings.end());
+  return plan;
+}
 }  // namespace history
 }  // namespace es
 }  // namespace ge

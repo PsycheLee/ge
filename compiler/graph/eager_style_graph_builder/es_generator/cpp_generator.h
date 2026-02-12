@@ -15,7 +15,8 @@
 #include "graph/op_desc.h"
 #include "generator_interface.h"
 #include "c_generator.h"
-#include "graph/utils/default_attr_utils.h"
+#include "history_registry_interface.h"
+#include "ir_proto_codec.h"
 
 namespace ge {
 namespace es {
@@ -68,11 +69,17 @@ class CppGenerator : public ICodeGenerator {
   void GenOp(const OpDescPtr &op) override {
     // 只有一个hpp
     std::stringstream h_stream("");
-    GenPerOpHHead(op, h_stream);
+    ge::es::history::HistoryContext history;
+    std::vector<std::string> warnings;
+    const auto ir_proto = ge::es::history::IrProtoCodec::FromOpDesc(op);
+    const auto plan = ge::es::history::PlanCppOverloads(ir_proto, history, warnings);
+    const bool has_tensor_like = HasTensorLikeSignature(plan.signatures);
+    GenPerOpHHead(op, h_stream, has_tensor_like);
     GenOutputStructIfNeeded(op, h_stream);
-    GenCommentsIfNeeded(op, h_stream, SupportTensorLike(op));
-    GenDeclaration(op, h_stream);
-    GenFuncBody(op, h_stream);
+    GenCommentsIfNeeded(op, h_stream, has_tensor_like);
+    for (const auto &sig : plan.signatures) {
+      GenSignature(op, sig, h_stream);
+    }
     GenPerOpHTail(h_stream);
     op_type_to_hss_[op->GetType()] = std::move(h_stream);
   }
@@ -172,7 +179,7 @@ class CppGenerator : public ICodeGenerator {
   std::string MakeGuardFromOp(const std::string &op_type) {
     return ge::es::MakeGuardFromOp(op_type, h_guard_prefix_, "_CPP_H_");
   }
-  void GenPerOpHHead(const OpDescPtr &op, std::stringstream &ss) {
+  void GenPerOpHHead(const OpDescPtr &op, std::stringstream &ss, bool support_tensor_like) {
     GenCopyright(ss);
     std::string op_type = op->GetType();
     ss << "\n#ifndef " << MakeGuardFromOp(op_type) << "\n";
@@ -180,7 +187,7 @@ class CppGenerator : public ICodeGenerator {
     ss << "#include <utility>\n";
     ss << "#include \"es_tensor_holder.h\"\n";
     ss << "#include \"es_graph_builder.h\"\n";
-    if (SupportTensorLike(op)) {
+    if (support_tensor_like) {
       ss << "#include \"es_tensor_like.h\"\n";
       ss << "#include \"es_log.h\"\n";
       ss << "#include <iostream>\n";
@@ -405,7 +412,17 @@ namespace es {
 
     hss << ")";
   }
-  static void GenPassInputs(const OpDescPtr &op, std::stringstream &hss) {
+
+  static void GenSignature(const OpDescPtr &op, const ge::es::history::Signature &sig, std::stringstream &hss) {
+    if (sig.is_deleted) {
+      GenGuardSignature(op, sig, hss);
+      return;
+    }
+    GenReturnType(op, hss);
+    hss << op->GetTypePtr() << "(" << SignatureParamsToString(op, sig) << ")";
+    GenFuncBody(op, sig, hss);
+  }
+  static void GenPassInputs(const OpDescPtr &op, const ge::es::history::Signature &sig, std::stringstream &hss) {
     bool first = true;
     for (const auto &in : op->GetIrInputs()) {
       if (first) {
@@ -414,7 +431,7 @@ namespace es {
         hss << ", ";
       }
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
-        if (SupportTensorLike(op)) {
+        if (UseTensorLikeInSignature(sig, in.first)) {
           hss << InName(in.first) << ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()";
         } else {
           hss << InName(in.first) << ".GetCTensorHolder()";
@@ -467,9 +484,9 @@ namespace es {
     return true;
   }
 
-  static void GenFuncBody(const OpDescPtr &op, std::stringstream &hss) {
+  static void GenFuncBody(const OpDescPtr &op, const ge::es::history::Signature &sig, std::stringstream &hss) {
     hss << " {" << std::endl;
-    GenResolveBuilderForTensorLike(op, hss);
+    GenResolveBuilderForTensorLike(op, sig, hss);
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputDynamic) {
         hss << "  auto esb_" << InName(in.first) << " = TensorsToEsCTensorHolders(" << InName(in.first) << ");"
@@ -478,7 +495,7 @@ namespace es {
     }
     hss << GetSubgraphArgDefIfNeed(op);
     hss << "  auto out = " << CGenerator::FuncName(op->GetType()) << "(";
-    GenPassInputs(op, hss);
+    GenPassInputs(op, sig, hss);
     hss << ");" << std::endl;
 
     switch (GetOutputType(op)) {
@@ -510,20 +527,135 @@ namespace es {
     hss << "}" << std::endl;
   }
 
-  static void GenResolveBuilderForTensorLike(const OpDescPtr &op, std::stringstream &hss) {
-    if (!SupportTensorLike(op)) {
+  static std::string ParamTypeName(const ge::es::history::Param &param) {
+    using ge::es::history::ParamCxxKind;
+    switch (param.kind) {
+      case ParamCxxKind::kEsTensorLikeRef:
+        return "const EsTensorLike &";
+      case ParamCxxKind::kTensorHolderRef:
+        return "const EsTensorHolder &";
+      case ParamCxxKind::kTensorHoldersVecRef:
+        return "const std::vector<EsTensorHolder> &";
+      case ParamCxxKind::kDataType:
+        return "ge::DataType";
+      case ParamCxxKind::kTensorUniquePtr:
+        return "std::unique_ptr<ge::Tensor>";
+      case ParamCxxKind::kListIntRef:
+        return "const std::vector<int64_t> &";
+      case ParamCxxKind::kListFloatRef:
+        return "const std::vector<float> &";
+      case ParamCxxKind::kListBoolRef:
+        return "const std::vector<uint8_t> &";
+      case ParamCxxKind::kListTypeRef:
+        return "const std::vector<ge::DataType> &";
+      case ParamCxxKind::kListListIntRef:
+        return "const std::vector<std::vector<int64_t>> &";
+      case ParamCxxKind::kListStringRef:
+        return "const std::vector<const char *> &";
+      case ParamCxxKind::kGraphUniquePtr:
+        return "std::unique_ptr<ge::Graph>";
+      case ParamCxxKind::kGraphsVec:
+        return "std::vector<std::unique_ptr<ge::Graph>>";
+      case ParamCxxKind::kGraphBuilderRef:
+        return "const EsGraphBuilder &";
+      case ParamCxxKind::kGraphBuilderPtr:
+        return "const EsGraphBuilder *";
+      case ParamCxxKind::kInt64:
+        return "int64_t";
+      case ParamCxxKind::kFloat:
+        return "float";
+      case ParamCxxKind::kBool:
+        return "bool";
+      case ParamCxxKind::kCString:
+        return "const char *";
+      case ParamCxxKind::kNullptrT:
+        return "std::nullptr_t";
+      default:
+        return "std::nullptr_t";
+    }
+  }
+
+  static std::string NormalizeParamName(const OpDescPtr &op, const ge::es::history::Param &param) {
+    using ge::es::history::ParamCxxKind;
+    if (param.kind == ParamCxxKind::kEsTensorLikeRef ||
+        param.kind == ParamCxxKind::kTensorHolderRef ||
+        param.kind == ParamCxxKind::kTensorHoldersVecRef) {
+      return InName(param.name);
+    }
+    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      if (attr.name == param.name) {
+        return AttrName(param.name, op);
+      }
+    }
+    return param.name;
+  }
+
+  static std::string SignatureParamsToString(const OpDescPtr &op, const ge::es::history::Signature &sig) {
+    std::stringstream ss;
+    bool first = true;
+    for (const auto &param : sig.params) {
+      if (first) {
+        first = false;
+      } else {
+        ss << ", ";
+      }
+      ss << ParamTypeName(param) << " " << NormalizeParamName(op, param);
+      if (param.has_default && !param.default_expr.empty()) {
+        ss << param.default_expr;
+      }
+    }
+    return ss.str();
+  }
+
+  static void GenReturnType(const OpDescPtr &op, std::stringstream &hss) {
+    switch (GetOutputType(op)) {
+      case OutputType::kNoOutput:
+      case OutputType::kOneOutput:
+        hss << "inline EsTensorHolder ";
+        break;
+      case OutputType::kDynamicOutput:
+        hss << GetCppDynamicOutputDef(op);
+        break;
+      case OutputType::kMultiOutput:
+        hss << "inline " << CppOutputStructName(op) << " ";
+        break;
+      default:
+        throw std::runtime_error("Invalid output type");
+    }
+  }
+
+  static void GenGuardSignature(const OpDescPtr &op, const ge::es::history::Signature &sig,
+                                std::stringstream &hss) {
+    if (sig.is_deprecated) {
+      if (!sig.deprecate_msg.empty()) {
+        hss << "[[deprecated(\"" << sig.deprecate_msg << "\")]] ";
+      } else {
+        hss << "[[deprecated]] ";
+      }
+    }
+    GenReturnType(op, hss);
+    hss << op->GetTypePtr() << "(" << SignatureParamsToString(op, sig) << ") = delete;" << std::endl;
+  }
+
+  static void GenResolveBuilderForTensorLike(const OpDescPtr &op, const ge::es::history::Signature &sig,
+                                             std::stringstream &hss) {
+    if (!HasTensorLikeParam(sig)) {
       return;
     }
-
     hss << "  auto *owner_graph_builder = ResolveBuilder(";
     bool first = true;
-    for (const auto &in : op->GetIrInputs()) {
+    for (const auto &param : sig.params) {
+      if (param.kind != ge::es::history::ParamCxxKind::kEsTensorLikeRef &&
+          param.kind != ge::es::history::ParamCxxKind::kTensorHolderRef &&
+          param.kind != ge::es::history::ParamCxxKind::kTensorHoldersVecRef) {
+        continue;
+      }
       if (first) {
         first = false;
       } else {
         hss << ", ";
       }
-      hss << InName(in.first);
+      hss << InName(param.name);
     }
     if (IsOpInputsAllOptional(op->GetIrInputs())) {
       hss << ", owner_builder";
@@ -532,6 +664,30 @@ namespace es {
     hss << "  ES_ASSERT_NOTNULL(owner_graph_builder, "
            "\"Failed to resolve owner builder: please ensure at least one input tensor "
            "or an explicit owner_builder is provided when supported.\");" << std::endl;
+  }
+  static bool HasTensorLikeParam(const ge::es::history::Signature &sig) {
+    for (const auto &param : sig.params) {
+      if (param.kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef) {
+        return true;
+      }
+    }
+    return false;
+  }
+  static bool UseTensorLikeInSignature(const ge::es::history::Signature &sig, const std::string &name) {
+    for (const auto &param : sig.params) {
+      if (param.name == name) {
+        return param.kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef;
+      }
+    }
+    return false;
+  }
+  static bool HasTensorLikeSignature(const std::vector<ge::es::history::Signature> &sigs) {
+    for (const auto &sig : sigs) {
+      if (HasTensorLikeParam(sig)) {
+        return true;
+      }
+    }
+    return false;
   }
  private:
   std::stringstream hss_;
