@@ -9,12 +9,43 @@
  */
 
 #include "operator_level_cache_gen.h"
+#include <set>
+#include <utility>
 #include "../../common/code_printer.h"
 #include "../preprocess/args_manager.h"
 #include "../../util/base_types_printer.h"
 
 namespace att {
 namespace cache {
+namespace {
+std::vector<std::pair<std::string, std::string>> GetVarAccessors(const TilingModelInfo &tiling_model_info) {
+  std::vector<std::pair<std::string, std::string>> var_accessors;
+  std::set<std::string> visited_var_names;
+  std::set<std::string> all_groups_prefix;
+  for (const auto &model_info : tiling_model_info) {
+    all_groups_prefix.insert(model_info.schedule_group_ident.GetGroupPrefix());
+  }
+  for (const auto &model_info : tiling_model_info) {
+    ArgsManager args_manager(model_info);
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    auto input_vars = args_manager.GetInputVars();
+    bool is_unique_group = (all_groups_prefix.size() == 1);
+    std::string group_prefix = is_unique_group
+                                 ? ""
+                                 : (model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data.");
+
+    for (const auto &var : input_vars) {
+      std::string var_name = Str(var);
+      if (visited_var_names.find(var_name) == visited_var_names.end()) {
+        visited_var_names.insert(var_name);
+        std::string accessor = "tiling_data." + group_prefix + "get_" + var_name + "()";
+        var_accessors.emplace_back(var_name, accessor);
+      }
+    }
+  }
+  return var_accessors;
+}
+}
 
 
 ge::Status OperatorLevelCacheGen::GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) {
@@ -58,7 +89,7 @@ ge::Status OperatorLevelCacheGen::GenTilingCacheContext(ge::CodePrinter& code_pr
                                                         size_t input_vars_size,
                                                         const std::string &tiling_data_type_name) {
   // 生成TilingCacheContext类
-  std::string context_class = GenContextClass(input_vars_size, tiling_data_type_name);
+  std::string context_class = GenContextClass(tiling_data_type_name);
   code_printer.AddLine(context_class);
   code_printer.AddLine("");
   return ge::SUCCESS;
@@ -77,8 +108,8 @@ thread_local std::array<uint64_t, kOperatorCacheCapacity> TilingCacheContext::ac
   return ge::SUCCESS;
 }
 
-ge::Status OperatorLevelCacheGen::GenOperatorCacheTypes(ge::CodePrinter& code_printer,
-                                                        const std::string& tiling_data_type_name) {
+ge::Status OperatorLevelCacheGen::GenOperatorCacheTypes(ge::CodePrinter &code_printer,
+                                                        const std::string &tiling_data_type_name) {
   // 第一级：算子级缓存（使用kInputShapeSize）
   code_printer.AddLine("using OperatorLevelCache = FixedSizeHashMap<kInputShapeSize, kOperatorCacheCapacity, " +
                        tiling_data_type_name + ">;");
@@ -87,7 +118,7 @@ ge::Status OperatorLevelCacheGen::GenOperatorCacheTypes(ge::CodePrinter& code_pr
   return ge::SUCCESS;
 }
 
-ge::Status OperatorLevelCacheGen::GenOperatorCacheFunctions(ge::CodePrinter& code_printer,
+ge::Status OperatorLevelCacheGen::GenOperatorCacheFunctions(ge::CodePrinter &code_printer,
                                                             const std::string &tiling_data_type_name) {
   // 生成算子级缓存函数（使用R"()"格式以提高性能）
   std::string find_func = R"(
@@ -115,45 +146,56 @@ bool SaveOperatorCache(std::array<uint32_t, kInputShapeSize>& input_shapes, cons
   return ge::SUCCESS;
 }
 
-ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code_printer,
-                                                           const TilingModelInfo& tiling_model_info,
-                                                           const TilingCodeGenConfig& config) {
-  // 根据编译态配置决定是否生成缓存代码
+ge::Status OperatorLevelCacheGen::GenSaveCacheCalls(ge::CodePrinter &code_printer,
+                                                    const TilingModelInfo &tiling_model_info,
+                                                    const TilingCodeGenConfig &config) {
   if (!config.cache_enabled_at_compile_time) {
-    // 缓存在编译态禁用，不生成任何缓存代码
+    return ge::SUCCESS;
+  }
+  const auto var_accessors = GetVarAccessors(tiling_model_info);
+  if (var_accessors.empty()) {
+    // TODO 对于无符号的静态Shape也需要进行缓存
+    GELOGD("No var accessors found for operator level cache, model[%s].", tiling_model_info[0].graph_name.c_str());
+    return ge::SUCCESS;
+  }
+  code_printer.AddLine("  ret |= TilingCacheContext::SaveOperatorCache(input_shapes, tiling_data);");
+  return ge::SUCCESS;
+}
+
+ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter &code_printer,
+                                                           const TilingModelInfo &tiling_model_info,
+                                                           const TilingCodeGenConfig &config) {
+  if (!config.cache_enabled_at_compile_time) {
+    return ge::SUCCESS;
+  }
+  const auto var_accessors = GetVarAccessors(tiling_model_info);
+  if (var_accessors.empty()) {
+    // TODO 对于无符号的静态Shape也需要进行缓存
+    GELOGD("No var accessors found for operator level cache, model[%s].", tiling_model_info[0].graph_name.c_str());
     return ge::SUCCESS;
   }
 
-  // 使用ArgsManager获取输入变量列表
-  ArgsManager args_manager(tiling_model_info[0]);
-  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  auto input_vars = args_manager.GetInputVars();
-
-  if (input_vars.empty()) {
-    // 没有输入变量，无法生成缓存key
-    return ge::SUCCESS;
-  }
-
-  // 生成缓存查询代码
-  code_printer.AddLine("  // 第一级：算子级缓存查询");
-  // 生成input_shapes数组初始化代码
-  // 使用kInputShapeSize，只填充实际使用的输入变量
+  code_printer.AddLine("  // 第一级：算子级缓存查询，收集所有原始轴");
   std::string array_init = "  std::array<uint32_t, kInputShapeSize> input_shapes = {";
-  for (size_t i = 0; i < input_vars.size(); ++i) {
+  for (size_t i = 0; i < var_accessors.size(); ++i) {
     if (i > 0) {
       array_init += ", ";
     }
-    // 使用Str函数获取变量名
-    array_init += "tiling_data.get_" + Str(input_vars[i]) + "()";
+    array_init += var_accessors[i].second;
   }
   array_init += "};";
   code_printer.AddLine(array_init);
 
-  // 生成缓存查询调用（使用TilingCacheContext静态方法，只传shape_key参数）
   code_printer.AddLine("  if (TilingCacheContext::FindOperatorCache(input_shapes) != nullptr) {");
   code_printer.AddLine(
       "      memcpy(&tiling_data, TilingCacheContext::FindOperatorCache(input_shapes), sizeof(tiling_data));");
-  code_printer.AddLine("    OP_LOGI(OP_NAME, \"Operator level cache hit\");");
+  code_printer.AddLine("    OP_LOGI(OP_NAME, \"Operator level cache hit, input_shapes[%s]\", [&input_shapes]()->std::string {");
+  code_printer.AddLine("      std::string out;");
+  code_printer.AddLine("      for (auto axis : input_shapes) {");
+  code_printer.AddLine("        out.append(std::to_string(axis));");
+  code_printer.AddLine("      }");
+  code_printer.AddLine("      return out;");
+  code_printer.AddLine("    }.operator()().c_str());");
   code_printer.AddLine("    return true;");
   code_printer.AddLine("  }");
   code_printer.AddLine("");
@@ -161,8 +203,7 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter& code
   return ge::SUCCESS;
 }
 
-std::string OperatorLevelCacheGen::GenContextClass(size_t input_vars_size,
-                                                   const std::string& tiling_data_type_name) {
+std::string OperatorLevelCacheGen::GenContextClass(const std::string& tiling_data_type_name) {
   std::stringstream ss;
 
   ss << R"(
@@ -171,7 +212,7 @@ std::string OperatorLevelCacheGen::GenContextClass(size_t input_vars_size,
  * 线程级别的缓存上下文，使用thread_local存储，无需线程ID
  */
 class TilingCacheContext {
-)" << GenContextClassStructure(tiling_data_type_name) << GenContextClassPublicMethods()
+)" << GenContextClassStructure() << GenContextClassPublicMethods()
    << GenContextCacheOperations(tiling_data_type_name) << GenContextHashFunction() << R"(
 };
 )";
@@ -179,7 +220,7 @@ class TilingCacheContext {
   return ss.str();
 }
 
-std::string OperatorLevelCacheGen::GenContextClassStructure(const std::string& tiling_data_type_name) {
+std::string OperatorLevelCacheGen::GenContextClassStructure() {
   std::stringstream ss;
 
   ss << R"(
@@ -200,10 +241,6 @@ std::string OperatorLevelCacheGen::GenContextClassPublicMethods() {
 
   ss << R"(
 public:
-  // 检查缓存是否启用（缓存开关在编译时确定，运行时始终启用）
-  static bool IsCacheEnabled() {
-    return true;
-  }
 
   // 获取算子级缓存实例
   static OperatorLevelCache& GetOperatorCache() {
