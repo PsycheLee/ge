@@ -245,14 +245,13 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
+  EXPECT_EQ(graph_manager.Initialize({{"ge.inputHintShape", "0:[1, 4, 4, 2]"}}, &model_executor), SUCCESS);
   UserGraphsManager user_graph_manager(graph_manager);
 
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  const std::map<std::string, std::string> options;
-  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, {}), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   CompiledGraphSummaryPtr summary;
@@ -294,7 +293,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
+  EXPECT_EQ(graph_manager.Initialize({{"ge.inputHintShape", "0:[1, 4, 4, 2];1:[1]"}}, &model_executor), SUCCESS);
   UserGraphsManager user_graph_manager(graph_manager);
 
   uint32_t user_graph_id = 0u;
