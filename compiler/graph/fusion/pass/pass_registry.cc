@@ -11,7 +11,7 @@
 #include "pass_registry.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/option/optimization_option_info.h"
-#include "optimization_option_registry.h"
+#include "register/optimization_option_registry.h"
 
 namespace ge {
 namespace fusion {
