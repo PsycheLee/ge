@@ -817,14 +817,15 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
                                         ScheduleTask &schedule_task) {
   ScheduleGroup schedule_group;
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
+  GELOGI("schedule_task grouped_graphs num [%zu]", schedule_task.grouped_graphs.size());
+  GELOGI("schedule_outputs num [%zu]", schedule_task.grouped_graphs.size());
+  GELOGI("scheduled_results_cur num [%zu]", schedule_task.grouped_graphs.size());
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
     // 目前仅对elewise+brc/单group/单result开放nddma模板打分
     // transpose/split有场景触发转为Load/Store
     bool skip_template_score_func_registry = schedule_task.grouped_graphs.size() > 1UL ||
                                              scheduled_results_cur.size() > 1UL || schedule_task.has_load_store_conversion;
-    GELOGD("schedule_task num = [%zu], scheduled_results_cur num = [%zu], schedule_outputs num = [%zu]",
-           schedule_task.grouped_graphs.size(), scheduled_results_cur.size(), schedule_outputs.size());
     RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
   }
   for (auto &res : scheduled_results_cur) {

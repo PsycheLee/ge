@@ -217,10 +217,6 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return std::all_of(vectorized_strides.begin(), vectorized_strides.end(), [](const Expression &i)
                        { return ge::SymbolicUtils::StaticCheckEq(i, ge::sym::kSymbolZero) == ge::TriBool::kTrue; });
   }
-
-  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
-    return CalcBroadCastTmpSize(node);
-  }
 };
 
 class NopAscIrCodegenImplV2 : public AscIrCodegenV2 {
