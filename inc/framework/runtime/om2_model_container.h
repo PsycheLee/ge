@@ -24,8 +24,8 @@ namespace gert {
 using Om2ModelHandle = void *;
 using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
-using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, gert::Tensor **, int, gert::Tensor **);
-using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, gert::Tensor **, int, gert::Tensor **);
+using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
+using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
 
 struct RunModelInfo {
   std::string so_file;
