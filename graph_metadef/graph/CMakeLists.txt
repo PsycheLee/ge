@@ -210,7 +210,7 @@ add_library(graph SHARED
     ${GRAPH_SOURCE_LIST}
     $<TARGET_OBJECTS:metadef_attr_group_protos_obj>
 )
-target_compile_options(graph PRIVATE -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph PRIVATE -DNO_METADEF_ABI_COMPATIABLE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_compile_options(graph PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
@@ -253,6 +253,7 @@ target_link_libraries(graph
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         metadef_headers
 )

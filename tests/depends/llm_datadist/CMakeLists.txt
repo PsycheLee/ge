@@ -36,7 +36,7 @@ target_link_libraries(llm_mmpa_stub PRIVATE
 )
 
 target_compile_options(llm_mmpa_stub PRIVATE
-        ${AIR_COMMON_COMPILE_OPTION}
+        -g -O0
 )
 
 set(LLM_ENGINE_BASE_SRCS
@@ -77,15 +77,16 @@ target_link_libraries(llm_engine_base PRIVATE
         metadef_headers
         intf_pub
         llm_mmpa_stub
+        mmpa
         slog_stub
         runtime_stub
+        llm_engine
         ascendcl_stub
         -Wl,--no-as-needed
         unified_dlog
         -Wl,-as-needed
-        ${AIR_COMMON_LINK_OPTION}
 )
 
 target_compile_options(llm_engine_base PRIVATE
-        ${AIR_COMMON_COMPILE_OPTION}
+        -g -O0
 )

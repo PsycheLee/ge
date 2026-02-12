@@ -334,7 +334,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     #execute ut testcase with mem leaks by default
     if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
       echo "[TEST GE COMMON] Begin to run tests with leaks check"
-      export LD_PRELOAD=${USE_ASAN} \
+      export LD_PRELOAD=${USE_ASAN}
       ASAN_OPTIONS=detect_container_overflow=0 \
       ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ge_common --test-dir ${BUILD_PATH} --no-tests=error \
             -O ${BUILD_PATH}/ctest_ut_ge_common.log
