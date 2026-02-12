@@ -251,7 +251,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  const std::map<std::string, std::string> options;
+  const std::map<std::string, std::string> options = {{"ge.inputHintShape", "0:[1, 4, 4, 2]"}};
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
@@ -300,7 +300,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::OneReshapeNode();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  const std::map<std::string, std::string> options;
+  const std::map<std::string, std::string> options = {{"ge.inputHintShape", "0:[1, 4, 4, 2];1:[1]"}};
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
