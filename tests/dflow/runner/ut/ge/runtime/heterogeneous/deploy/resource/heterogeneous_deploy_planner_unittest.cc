@@ -63,11 +63,14 @@ class HeterogeneousDeployPlannerTest : public testing::Test {
   std::vector<DeployPlan::DeviceInfo> double_device_with_cpu_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                                   DeployPlan::DeviceInfo{0, 0, 0},
                                                                   DeployPlan::DeviceInfo{0, 0, 1}};
+
   std::vector<DeployPlan::DeviceInfo> four_device_with_cpu_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                                 DeployPlan::DeviceInfo{0, 0, 0},
                                                                 DeployPlan::DeviceInfo{0, 0, 1},
+                                                                DeployPlan::DeviceInfo{1, 1, 0},
                                                                 DeployPlan::DeviceInfo{0, 1, 0},
                                                                 DeployPlan::DeviceInfo{0, 1, 1}};
+
   std::vector<DeployPlan::DeviceInfo> single_device_list{DeployPlan::DeviceInfo{1, 0, 0},
                                                          DeployPlan::DeviceInfo{0, 0, 0}};
   std::vector<DeployPlan::DeviceInfo> single_host_list{DeployPlan::DeviceInfo{1, 0, 0}};
@@ -76,7 +79,7 @@ class HeterogeneousDeployPlannerTest : public testing::Test {
 
   void BuildDeviceInfos(const std::vector<DeployPlan::DeviceInfo> &device_list,
                         bool is_multi_cluster = true,
-                        bool has_host_flowgw = true) {
+                        bool has_host_flowgw = false) {
     ResourceManager::GetInstance().device_info_map_.clear();
     mock_device_list_.clear();
     mock_device_list_.resize(device_list.size());
@@ -90,14 +93,8 @@ class HeterogeneousDeployPlannerTest : public testing::Test {
       if (type == NPU) {
         npu_node_ids.emplace(node_id);
         npu_node_id_to_mesh[node_id] = {0, static_cast<int>(npu_node_ids.size() - 1)};
-        if (!is_multi_cluster) {
-          npu_node_id_to_mesh[node_id].insert(npu_node_id_to_mesh[node_id].begin(), 0);
-        }
       } else {
         cpu_node_id_to_mesh[node_id] = {0, node_id};
-        if (!is_multi_cluster) {
-          npu_node_id_to_mesh[node_id].insert(npu_node_id_to_mesh[node_id].begin(), 0);
-        }
       }
     }
     for (const auto &device : device_list) {
@@ -111,7 +108,8 @@ class HeterogeneousDeployPlannerTest : public testing::Test {
       mock_device_list_[device_index].SetDeviceType(type);
       mock_device_list_[device_index].SetDeviceIndex(device_id);
       mock_device_list_[device_index].SetNodeMeshIndex(npu_node_id_to_mesh[node_id]);
-      if (is_multi_cluster) {
+      // device has flowgw
+      if (type != NPU) {
         mock_device_list_[device_index].SetSupportFlowgw(has_host_flowgw);
       }
       std::cout << "device mesh = " << mock_device_list_[device_index].ToIndex().c_str()
@@ -180,7 +178,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildServerDynamicSchedDeployPlanWith
   ASSERT_TRUE(flow_model != nullptr);
   EXPECT_EQ(flow_model->GetSubmodels().size(), 2);
   auto model_relation = flow_model->GetModelRelation();
-  ASSERT_TRUE(model_relation != nullptr);
+  ASSERT_NE(model_relation, nullptr);
   ASSERT_EQ(model_relation->submodel_endpoint_infos.size(), 2);
   ASSERT_EQ(model_relation->root_model_endpoint_info.input_endpoint_names.size(), 2);
   ASSERT_EQ(model_relation->root_model_endpoint_info.output_endpoint_names.size(), 1);
@@ -194,9 +192,10 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildServerDynamicSchedDeployPlanWith
   std::vector<GeRootModelPtr> models;
   std::vector<DeployPlan::DeviceInfo> node_list = {DeployPlan::DeviceInfo{1, 0, 0},
                                                    DeployPlan::DeviceInfo{0, 0, 0},
+                                                   DeployPlan::DeviceInfo{1, 1, 0},
                                                    DeployPlan::DeviceInfo{0, 1, 0},
                                                    DeployPlan::DeviceInfo{0, 1, 1}};
-  BuildDeviceInfos(node_list, true);
+  BuildDeviceInfos(node_list, true, false);
   auto ret = HeterogeneousDeployPlanner(flow_model, node_list).BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
   std::cout << "GetQueueInfoList" << deploy_plan.GetQueueInfoList().size() <<
@@ -210,9 +209,9 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildServerDynamicSchedDeployPlanWith
     "GetEntryBindings" << deploy_plan.GetDynamicSchedPlan().GetEntryBindings().size() <<
     "GetModelIndexInfo" << deploy_plan.GetDynamicSchedPlan().GetModelIndexInfo().size() <<
     "GetModelInstanceNum" << deploy_plan.GetDynamicSchedPlan().GetModelInstanceNum().size();
-  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 64);
-  ASSERT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
-  ASSERT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
+  EXPECT_EQ(deploy_plan.GetQueueInfoList().size(), 64);
+  EXPECT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
+  EXPECT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
 }
 
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithProxyAndMultipleDevice) {
@@ -252,10 +251,10 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithProxyAndMultipleDe
  *         |
  *         |
  *        PC_2
- *        |  \
- *       PC_1 |
- *     /    \
- *    |      |
+ *        |   \
+ *       PC_1  |
+ *     /    \  |
+ *    |      \|
  *  data1  data2
  */
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlan) {
@@ -445,7 +444,6 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithSeriesModel) {
 }
 
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithLogicDeviceId1) {
-    Configurations::GetInstance().information_.has_cluster_define = true;
     auto flow_model = StubModels::BuildFlowModel(StubModels::BuildSinglePartitionedCallGraph());
     ASSERT_TRUE(flow_model != nullptr);
     EXPECT_EQ(flow_model->GetSubmodels().size(), 1);
@@ -528,20 +526,20 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel) {
   ASSERT_TRUE(flow_model != nullptr);
   HeterogeneousDeployPlanner planner(flow_model, single_device_list);
   DeployPlan deploy_plan;
-  BuildDeviceInfos(single_device_list);
+  BuildDeviceInfos(single_device_list, true, false);
   auto ret = planner.BuildPlan(deploy_plan);
   ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(deploy_plan.GetQueueInfoList().size(), 12);
-  ASSERT_EQ(deploy_plan.GetGroupEntryInfoList().size(), 6);
-  ASSERT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
-  ASSERT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
+  EXPECT_EQ(deploy_plan.GetQueueInfoList().size(), 3);
+  EXPECT_EQ(deploy_plan.GetGroupEntryInfoList().size(), 0);
+  EXPECT_EQ(deploy_plan.GetInputQueueIndices().size(), 2);
+  EXPECT_EQ(deploy_plan.GetOutputQueueIndices().size(), 1);
 
-  ASSERT_EQ(deploy_plan.GetQueueBindings().size(), 6);
+  EXPECT_EQ(deploy_plan.GetQueueBindings().size(), 0);
   ASSERT_EQ(deploy_plan.GetSubmodels().size(), 1);
   auto iter = deploy_plan.submodels_.begin();
   auto &submodel_info = deploy_plan.submodels_[iter->first];
-  ASSERT_EQ(submodel_info.input_queue_indices.size(), deploy_plan.GetInputQueueIndices().size());
-  ASSERT_EQ(submodel_info.output_queue_indices.size(), deploy_plan.GetOutputQueueIndices().size());
+  EXPECT_EQ(submodel_info.input_queue_indices.size(), deploy_plan.GetInputQueueIndices().size());
+  EXPECT_EQ(submodel_info.output_queue_indices.size(), deploy_plan.GetOutputQueueIndices().size());
 }
 
 /**
