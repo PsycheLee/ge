@@ -180,7 +180,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildServerDynamicSchedDeployPlanWith
   ASSERT_TRUE(flow_model != nullptr);
   EXPECT_EQ(flow_model->GetSubmodels().size(), 2);
   auto model_relation = flow_model->GetModelRelation();
-  ASSERT_TRUE(model_relation != nullptr);
+  ASSERT_NE(model_relation, nullptr);
   ASSERT_EQ(model_relation->submodel_endpoint_infos.size(), 2);
   ASSERT_EQ(model_relation->root_model_endpoint_info.input_endpoint_names.size(), 2);
   ASSERT_EQ(model_relation->root_model_endpoint_info.output_endpoint_names.size(), 1);
@@ -445,7 +445,6 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithSeriesModel) {
 }
 
 TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithLogicDeviceId1) {
-    Configurations::GetInstance().information_.has_cluster_define = true;
     auto flow_model = StubModels::BuildFlowModel(StubModels::BuildSinglePartitionedCallGraph());
     ASSERT_TRUE(flow_model != nullptr);
     EXPECT_EQ(flow_model->GetSubmodels().size(), 1);
