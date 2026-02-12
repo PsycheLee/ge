@@ -1,6 +1,6 @@
 set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${ASCEND_ROOT}/tools/tikicpulib/lib)
 find_package(tikicpulib QUIET)
-
+include_directories(${ASCEND_ROOT}/x86_64-linux/asc/include)
 # 要修复的目标列表
 set(TIKICPULIB_TARGETS
         tikicpulib_ascend910B1
