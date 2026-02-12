@@ -4524,7 +4524,11 @@ Status TPipe::ParseTBufReuse(TBuf buf, std::string& reuse_dtype_name, bool& is_b
 
   for (auto tmp_buf_size : buf.tmp_buf_size_list) {
     AddCommaIfNeeded(is_first, tensor_size_max);
-    tensor_size_max << this->tiler.Size(tmp_buf_size);
+    if (this->cv_fusion_type == ascir::CubeTemplateType::kUBFuse) {
+      tensor_size_max << this->tiler.ActualSize(tmp_buf_size);
+    } else {
+      tensor_size_max << this->tiler.Size(tmp_buf_size);
+    }
   }
 
   if (reuse_buf_tensors.size() == 0) {
@@ -4667,6 +4671,27 @@ Status TPipe::BlkTensorAssign(std::string &result) const {
   return ge::SUCCESS;
 }
 
+Status Loop::ActualSizeDefine(const Tiler &tiler, const TPipe &tpipe, std::string &result) {
+  std::stringstream ss;
+  if (this->axis_id == ge::kIdNone) {
+    for (const auto &body : this->bodys) {
+      if (body.type == LoopType::LOOP) {
+        GE_CHK_STATUS_RET(body.loop->ActualSizeDefine(tiler, tpipe, result), "Get axis id failed.");
+      }
+    }
+    return ge::SUCCESS;
+  }
+  const auto &axis = tiler.GetAxis(this->axis_id);
+  if (axis.type == Axis::Type::kAxisTypeTileOuter) {
+    const auto &tile_inner = tiler.GetAxis(axis.split_pair_other_id);
+    ge::Expression actual_size = ge::Symbol(tile_inner.actual_size.name.c_str());
+    tpipe.tiler.actual_sizes.emplace_back(std::make_pair(tile_inner.size_expr, actual_size));
+    ss << tile_inner.actual_size.AsArg() << " = stageSize;" << std::endl;
+  }
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
 Status Kernel::GenerateVecFuncOfCVFusion(std::stringstream &result, bool vector_no_db_flag) {
   std::string tiling_data_type = "AutofuseTilingData";
   if (vector_no_db_flag) {
@@ -4769,6 +4794,10 @@ class AutoFusionVector {
          << ") : basen_basem_align;" << std::endl;
   result << "stage_size_type = static_cast<int64_t>(autofuse_tiling_size.STAGE_SIZE_NAME > 144 ? " << std::endl;
   result << "autofuse_tiling_size.STAGE_SIZE_NAME : basen_basem_align / sizeof(" << dtype_name << "));" << std::endl;
+
+  GE_CHK_STATUS_RET(this->root_loop.ActualSizeDefine(this->tiler, this->tpipe, tmp), "actual size define failed");
+  result << tmp;
+
   result << ub_tensor->Str() << "_actual_size =  stage_size_type;" << std::endl << std::endl;
  
   result << this->tpipe.TensorSizeAssign(dtype_name) << std::endl;
