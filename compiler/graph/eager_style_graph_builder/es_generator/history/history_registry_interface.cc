@@ -14,7 +14,8 @@
 #include <vector>
 
 #include "history_registry_reader.h"
-
+#include "overload_planner.h"
+#include "warning_formatter.h"
 namespace ge {
 namespace es {
 namespace history {
@@ -33,6 +34,32 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir, const std::vector<Ve
     ctx.proto_chain.push_back(std::move(proto));
   }
   return ctx;
+}
+
+HistoryContext LoadHistoryChain(const std::string &pkg_dir,
+                                const std::string &baseline_version,
+                                const std::string &op_type,
+                                std::vector<std::string> &warnings) {
+  std::vector<VersionMeta> all_versions;
+  try {
+    all_versions = HistoryRegistryReader::LoadIndex(pkg_dir);
+  } catch (const std::exception &e) {
+    warnings.push_back("op " + op_type + " skip load history : " + e.what());
+    return {};
+  }
+  auto window_versions = HistoryRegistryReader::SelectWindowVersions(all_versions, baseline_version);
+  return LoadHistoryChain(pkg_dir, window_versions, op_type, warnings);
+}
+
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings) {
+  OverloadPlanner planner;
+  auto plan = planner.Plan(current, history);
+  for (const auto &warning: plan.warnings) {
+    warnings.emplace_back(FormatWarning(warning));
+  }
+  return plan;
 }
 }  // namespace history
 }  // namespace es

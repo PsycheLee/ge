@@ -41,8 +41,100 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir,
                                 const std::vector<VersionMeta> &window_versions,
                                 const std::string &op_type,
                                 std::vector<std::string> &warnings);
-}  // namespace history
-}  // namespace es
-}  // namespace ge
+
+/**
+ * 加载历史原型链
+ *
+ * @param pkg_dir 历史原型库分包目录
+ * @param baseline_version 基线版本, 按照基线版本选取窗口内的历史原型，
+ *                         若为空，则使用当前日期作为锚点选取窗口内的历史原型
+ * @param op_type 算子类型
+ * @param warnings 记录跳过原因或校验失败原因
+ * @return 通过校验的版本及对应 IrOpProto
+ */
+HistoryContext LoadHistoryChain(const std::string &pkg_dir,
+                                const std::string &baseline_version,
+                                const std::string &op_type,
+                                std::vector<std::string> &warnings);
+
+enum class ParamCxxKind {
+  kEsTensorLikeRef,
+  kTensorHolderRef,
+  kTensorHoldersVecRef,
+  kDataType,
+  kTensorUniquePtr,
+  kListIntRef,
+  kListFloatRef,
+  kListBoolRef,
+  kListTypeRef,
+  kListListIntRef,
+  kListStringRef,
+  kGraphUniquePtr,
+  kGraphsVec,
+  kGraphBuilderRef,
+  kGraphBuilderPtr,
+  kInt64,
+  kFloat,
+  kBool,
+  kCString,
+  kNullptrT
+};
+
+
+enum class ParamRole {
+  kUnknown,
+  kInput,
+  kDynamicOutputNum,
+  kSubgraph,
+  kOwnerBuilder,
+  kAttr
+};
+
+struct Param {
+  ParamCxxKind kind;
+  std::string name;
+  bool has_default = false;
+  std::string default_expr;
+  ParamRole role = ParamRole::kUnknown;
+  std::string ir_name;
+};
+
+struct Signature {
+  std::vector<Param> params;
+  bool is_deleted = false;
+  bool is_deprecated = false;
+  std::string deprecate_msg;
+};
+
+enum class WarningCode {
+  kFallbackToA0,
+  kUpgradeToA1,
+  kUpgradeToA2,
+  kUnsupportedAttrType
+};
+
+struct Warning {
+  WarningCode code = WarningCode::kFallbackToA0;
+  std::string detail;
+};
+
+struct OverloadPlan {
+  std::vector<Signature> signatures;
+  std::vector<Warning> warnings;
+};
+
+/**
+ * 计划 C++ 算子重载
+ * @param current 当前算子原型
+ * @param history 历史算子原型链
+ * @param warnings 记录计划失败原因
+ * @return 重载计划
+ */
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings);
+} // namespace history
+} // namespace es
+} // namespace ge
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ES_GENERATOR_HISTORY_REGISTRY_INTERFACE_H_
