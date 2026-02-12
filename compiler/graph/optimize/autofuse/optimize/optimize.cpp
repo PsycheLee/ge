@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -823,6 +823,8 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
     // transpose/split有场景触发转为Load/Store
     bool skip_template_score_func_registry = schedule_task.grouped_graphs.size() > 1UL ||
                                              scheduled_results_cur.size() > 1UL || schedule_task.has_load_store_conversion;
+    GELOGD("schedule_task num = [%d], scheduled_results_cur num = [%d], schedule_outputs num = [%d]",
+           schedule_task.grouped_graphs.size(), scheduled_results_cur.size(), schedule_outputs.size());
     RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
   }
   for (auto &res : scheduled_results_cur) {
