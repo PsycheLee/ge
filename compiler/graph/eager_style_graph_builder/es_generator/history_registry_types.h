@@ -58,6 +58,53 @@ struct VersionMeta {
   std::string branch_name;
 };
 
+enum class ParamCxxKind {
+  kEsTensorLikeRef,
+  kTensorHolderRef,
+  kTensorHoldersVecRef,
+  kDataType,
+  kTensorUniquePtr,
+  kListIntRef,
+  kListFloatRef,
+  kListBoolRef,
+  kListTypeRef,
+  kListListIntRef,
+  kListStringRef,
+  kGraphUniquePtr,
+  kGraphsVec,
+  kGraphBuilderRef,
+  kGraphBuilderPtr,
+  kInt64,
+  kFloat,
+  kBool,
+  kCString,
+  kNullptrT
+};
+
+struct Param {
+  ParamCxxKind kind;
+  std::string name;
+  bool has_default = false;
+  std::string default_expr;
+};
+
+struct Signature {
+  std::vector<Param> params;
+  bool is_deleted = false;
+  bool is_deprecated = false;
+  std::string deprecate_msg;
+};
+
+struct OverloadPlan {
+  std::vector<Signature> signatures;
+  std::vector<std::string> warnings;
+};
+
+struct HistoryContext {
+  std::vector<VersionMeta> versions;
+  std::vector<IrOpProto> proto_chain;
+};
+
 }  // namespace history
 }  // namespace es
 }  // namespace ge

@@ -33,7 +33,10 @@ target_link_libraries(geir_collector PRIVATE
 
 add_library(gen_esb_impl STATIC
         gen_esb.cc
+        ambiguity_checker.cc
+        history_registry_interface.cc
         ir_proto_codec.cc
+        overload_planner.cc
         utils.cc
         generator_manager.cc
         )
