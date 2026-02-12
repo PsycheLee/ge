@@ -399,7 +399,6 @@ file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_styl
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ge/ut/ge/test_tools_task_info.cc"
     "${AIR_CODE_DIR}/tests/ge/ut/ge/ffts_plus_proto_tools.cc"
-    "${AIR_CODE_DIR}/tests/ge/st/stubs/src/mock_ops_kernel_builder.cc"
     "graph/common/trans_op_creator_unittest.cc"
     "graph/common/ge_utils_unittest.cc"
     "graph/build/test_memory_shared_graph.cc"
@@ -629,7 +628,6 @@ target_link_libraries(ge_ut_common PRIVATE
     flow_graph
     c_sec
     ascend_protobuf
-    ge_ut_parser
     json
     Boost::boost
     runtime_stub
@@ -649,7 +647,7 @@ file(GLOB_RECURSE JIT_EXECUTION_SRC_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/api
 add_executable(ut_libge_multiparts_utest
     ${COMMON_TEST_FILES}
     ${MULTI_PARTS_TEST_FILES}
-    ${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/ops_kernel_builder_manager.cc
+    ${AIR_CODE_DIR}/tests/ge/st/stubs/src/mock_ops_kernel_builder.cc
 )
 
 target_compile_options(ut_libge_multiparts_utest PRIVATE
@@ -658,11 +656,11 @@ target_compile_options(ut_libge_multiparts_utest PRIVATE
     -Wall -Wfloat-equal -Werror
     -Wno-write-strings
     -fno-access-control
-    ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
 )
 
 target_compile_definitions(ut_libge_multiparts_utest PRIVATE
     google=ascend_private
+    FUNC_VISIBILITY
 )
 
 target_include_directories(ut_libge_multiparts_utest PRIVATE
@@ -672,6 +670,7 @@ target_include_directories(ut_libge_multiparts_utest PRIVATE
     ${ASCGEN_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${AIR_CODE_DIR}/inc/graph_metadef
+    ${AIR_CODE_DIR}/tests/ge/st/stubs/
 )
 
 target_link_options(ut_libge_multiparts_utest PRIVATE
@@ -705,10 +704,13 @@ target_link_libraries(ut_libge_multiparts_utest
     ascend_protobuf
     ge_graph_dsl
     ge_compiler
+    data_flow_base
+    ascendcl_stub
     -Wl,--whole-archive
     atc_static gert gert_op_impl eager_graph_builder
     -Wl,--no-whole-archive
-    ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl
+    ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt
+    -ldl
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
@@ -760,6 +762,7 @@ target_link_libraries(ut_libge_symbol_infer_utest
         graph_base
         ge_compiler
         gert
+        ascendcl
         ge_executor_shared
         hybrid_executor
         davinci_executor
@@ -963,6 +966,7 @@ add_executable(ut_libge_kernel_utest
 
 target_compile_definitions(ut_libge_kernel_utest PRIVATE
     google=ascend_private
+    FUNC_VISIBILITY
 )
 
 target_compile_options(ut_libge_kernel_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION}
@@ -1116,6 +1120,7 @@ add_executable(ut_jit_execution
         ${JIT_EXECUTION_TEST_FILES}
         ${JIT_EXECUTION_UTIL_SRC_FILES}
         "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
+        "${AIR_CODE_DIR}/tests/ge/ut/ge/test.cc"
         "${AIR_CODE_DIR}/tests/graph_metadef/depends/checker/tensor_check_utils.cc"
         )
 
@@ -1155,6 +1160,8 @@ target_link_libraries(ut_jit_execution
         ge_runner
         ge_runner_v2
         dflow_runner
+        symengine
+        aihacb_autofusion_stub
         gert
         rt2_registry_static
         eager_graph_builder
@@ -1195,6 +1202,7 @@ target_link_options(ut_eager_style_builder PRIVATE
 
 target_link_libraries(ut_eager_style_builder
         intf_pub
+        -Wl,-z,muldefs
         metadef_headers
         es_generator_inner_headers
         json
@@ -1206,7 +1214,8 @@ target_link_libraries(ut_eager_style_builder
         eager_style_graph_builder_base
         aihac_symbolizer
         ge_running_env
-        GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl
+        ge_compiler
+        GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl ${AIR_COMMON_LINK_OPTION}
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
         )
 

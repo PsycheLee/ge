@@ -77,7 +77,7 @@ target_link_libraries(gert_op_impl2
         rt2_registry_static
         -Wl,--no-whole-archive
         )
-target_compile_options(gert_op_impl2 PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+target_compile_options(gert_op_impl2 PRIVATE -g -O0)
 
 file(GLOB_RECURSE AUTOFUSE_SRC CONFIGURE_DEPENDS "autofuse_impl/*.cc")
 add_library(autofuse_stub SHARED ${AUTOFUSE_SRC})
