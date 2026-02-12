@@ -33,6 +33,9 @@ target_link_libraries(geir_collector PRIVATE
 
 add_library(gen_esb_impl STATIC
         gen_esb.cc
+        history_registry_reader.cc
+        history_registry_writer.cc
+        history_registry_utils.cc
         ir_proto_codec.cc
         utils.cc
         generator_manager.cc
