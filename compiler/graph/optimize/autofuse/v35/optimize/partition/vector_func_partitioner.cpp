@@ -810,15 +810,15 @@ ge::Status VectorFuncPartitioner::MergeContinuousVectorAxis(ge::AscGraph &vf_gra
     }
   }
   // step2 进行轴合并
-  for (auto it = potential_axis_ids.rbegin(); it != potential_axis_ids.rend();) {
-    if (!IsVectorizedAxisContinuous(vf_graph, it->first, it->second)) {
-      auto normal_it = it.base();
-      ++it;
-      potential_axis_ids.erase(normal_it - 1);
-    } else {
-      ++it;
-    }
-  }
+  // for (auto it = potential_axis_ids.rbegin(); it != potential_axis_ids.rend();) {
+  //   if (!IsVectorizedAxisContinuous(vf_graph, it->first, it->second)) {
+  //     auto normal_it = it.base();
+  //     ++it;
+  //     potential_axis_ids.erase(normal_it - 1);
+  //   } else {
+  //     ++it;
+  //   }
+  // }
   std::vector<std::vector<int64_t>> merged_axis_ids = MergeContinuousPairs(potential_axis_ids);
   // step3 剩下的进行合轴
   for (const auto &from_ids : merged_axis_ids) {
