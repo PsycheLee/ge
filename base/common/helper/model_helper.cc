@@ -203,7 +203,7 @@ Status ModelHelper::SaveSizeToModelDef(const GeModelPtr &ge_model, const size_t 
   return SUCCESS;
 }
 
-Status ModelHelper::ConfigureAttrCompressionMode(const string mode) {
+Status ModelHelper::ConfigureAttrCompressionMode(const string &mode) {
   if (mode != "true" && mode != "false") {
     GELOGE(PARAM_INVALID, "[Validate][AttrCompressionMode] Invalid value '%s'. "
            "Only 'true' or 'false' are allowed.", mode.c_str());

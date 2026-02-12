@@ -123,7 +123,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   }
 
   // configuration attr compression mode
-  Status ConfigureAttrCompressionMode(string mode) override;
+  Status ConfigureAttrCompressionMode(const string &mode) override;
   static Status UpdateGeRootModelTaskAddr(const GeRootModelPtr &ge_root_model,
                                           const ComputeGraphPtr &root_graph,
                                           std::set<ComputeGraph *> &refreshed_graphs,
