@@ -226,7 +226,7 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
   const bool should_compress = ShouldCompress();
 
   // Detailed logging for debugging
-  GELOGI("[AttrCompression] enabled=%s, is_offline=%d, is_need_compress=%d, decision=%s",
+  GELOGD("[AttrCompression] enabled=%s, is_offline=%d, is_need_compress=%d, decision=%s",
          attr_compression_enabled_ ? "true" : "false",
          static_cast<int32_t>(is_offline_),
          static_cast<int32_t>(is_need_compress_),
