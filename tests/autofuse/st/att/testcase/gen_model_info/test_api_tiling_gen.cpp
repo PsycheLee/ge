@@ -1471,16 +1471,6 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
   EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_tiling_key = 0"), true);
 }
 
-TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
-  setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=1101_R", 1);
-  EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
-  // 若优先切R则A为100，R为216，否则切A的话，at为16， rt为1024
-  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_at_size = 100"), true);
-  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_rt_size = 205"), true);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-}
-
-
 TEST_F(TestApiTilingGen, gen_schedule_pgo_env) {
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_pgo_algo=pgo_algo_invalid;--autofuse_pgo_step_max=32", 1);

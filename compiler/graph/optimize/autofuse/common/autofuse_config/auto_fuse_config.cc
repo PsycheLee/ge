@@ -128,13 +128,9 @@ Status AttStrategyConfig::Init() {
                                             {kExperimentalAutofusionAttTilingAlgorithm,
                                              kExperimentalAutofusionAttUbThreshold,
                                              kExperimentalAutofusionAttCorenumThreshold,
-                                             kExperimentalAutofusionAttEnableSmallShapeStrategy,
                                              kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
                                              kExperimentalAutofusionAttSolutionAccuracyLevel,
                                              kExperimentalAutofusionAttProfiling,
-                                             kExperimentalAutofusionAttScheduleResult, // 用于强制模板选择，不对外开放
-                                             kExperimentalAutofusionAttTilingCase,     // 用于强制模板选择，不对外开放
-                                             kExperimentalAutofusionAttForceOpName    // 用于强制模板选择，不对外开放
                                              });
   if (initialized_) {
     return ge::SUCCESS;
