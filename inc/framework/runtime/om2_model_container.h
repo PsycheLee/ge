@@ -14,25 +14,36 @@
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
 #include "runtime/rts/rts_stream.h"
+#include <memory>
+
+namespace ge {
+class JsonFile;
+}
 
 namespace gert {
 using Om2ModelHandle = void *;
-using GeTensorHandle = void *;
 using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
 using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
-using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, GeTensorHandle *, int, GeTensorHandle *);
-using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, GeTensorHandle *, int, GeTensorHandle *);
+using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, gert::Tensor **, int, gert::Tensor **);
+using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, gert::Tensor **, int, gert::Tensor **);
 
 struct RunModelInfo {
   std::string so_file;
-  std::vector<std::string> source_code_files;
-  std::string model_meta_json_file;
+  std::unique_ptr<ge::JsonFile> model_meta_json;
   void *so_handle;
+  std::string model_name;
   Om2ModelHandle model_handle;
   CreateFunc create_func;
   DestroyFunc destroy_func;
   RunFunc run_func;
   RunAsyncFunc run_async_func;
+
+  ~RunModelInfo();
+  RunModelInfo() = default;
+  RunModelInfo(const RunModelInfo&) = delete;
+  RunModelInfo& operator=(const RunModelInfo&) = delete;
+  RunModelInfo(RunModelInfo&&) noexcept = default;
+  RunModelInfo& operator=(RunModelInfo&&) noexcept = default;
 };
 
 struct KernelBinInfo {
@@ -48,9 +59,9 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   ge::Status LoadSharedObject();
   ge::Status ResolveSymbols();
   ge::graphStatus CreateModel();
-  ge::graphStatus Run(std::vector<ge::DataBuffer *> &inputs, std::vector<ge::DataBuffer *> &outputs);
-  ge::graphStatus RunAsync(void *stream, std::vector<ge::DataBuffer *> &inputs,
-                           std::vector<ge::DataBuffer *> &outputs);
+  ge::graphStatus Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs);
+  ge::graphStatus RunAsync(void *stream, std::vector<gert::Tensor *> &inputs,
+                           std::vector<gert::Tensor *> &outputs);
   ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
                                    bool new_model_desc = false) const;
   ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const;
