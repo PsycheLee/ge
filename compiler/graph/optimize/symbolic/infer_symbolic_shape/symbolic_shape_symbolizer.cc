@@ -21,6 +21,7 @@
 #include "symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/symbolizer/guard_dfx_context.h"
+#include "graph/ge_context.h"
 
 namespace ge {
 namespace {
@@ -225,7 +226,7 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
 2. Atc option --input_hint_shape may set wrong, for example: Data0 is unknown shape node, but set --input_hint_shape
    as 1:[2,3], lost set hint shape for Data0, this will cause error.
 3. Ir build option ge.inputHintShape may not set, failure reason is as same as atc option --input_hint_shape.
-)"
+)";
       REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
           std::vector<const char *>({"--input_hint_shape or ge.inputHintShape",
           input_option.c_str(), hint_shape_failed_reason.c_str()}));
