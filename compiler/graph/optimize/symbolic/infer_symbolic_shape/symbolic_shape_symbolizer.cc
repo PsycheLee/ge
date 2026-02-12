@@ -263,24 +263,13 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
     const auto &tensor = graph_inputs.at(data_index);
     const auto &ge_tensor_desc = tensor.GetTensorDesc();
     auto input_origin_shape = ge_tensor_desc.GetShape();
-    if (ge_tensor_desc.IsOriginShapeInitialized()) 
+    if (ge_tensor_desc.IsOriginShapeInitialized()) {
       input_origin_shape = tensor.GetTensorDesc().GetOriginShape();
-    
+    }
     const std::vector<int64_t> kDummyShape = {-3};
     if (input_origin_shape.GetDims() == kDummyShape && shape.IsUnknownShape()) {
-      GELOGE(PARAM_INVALID, "[%s][%s] Data which index: %zu has no hint shape.",
-          op_desc->GetNamePtr(), op_desc->GetTypePtr(), data_index);
-      std::string input_option;
-      (void)ge::GetContext().GetOption(INPUT_HINT_SHAPE, input_option);
-      const std::string hint_shape_failed_reason = R"(
-1. Atc option --input_hint_shape may not set, when use autofuse feature.
-2. Atc option --input_hint_shape may set wrong, for example: Data0 is unknown shape node, but set --input_hint_shape
-   as 1:[2,3], lost set hint shape for Data0, this will cause error.
-3. Ir build option ge.inputHintShape may not set, failure reason is as same as atc option --input_hint_shape.
-)"
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-          std::vector<const char *>({"--input_hint_shape or ge.inputHintShape",
-          input_option.c_str(), hint_shape_failed_reason.c_str()}));
+      GELOGW("Invalid shape unable to symbolize this node %s.", op_desc->GetName().c_str());
+      continue;
     }
     GeShape ge_shape;
     if (shape.IsUnknownDimNum()) {

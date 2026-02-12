@@ -29,6 +29,7 @@
 #include "graph/execute/model_executor.h"
 #include "graph_metadef/depends/checker/tensor_check_utils.h"
 #include "common/platform_context.h"
+
 using namespace testing;
 
 namespace ge {
@@ -251,8 +252,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  const std::map<std::string, std::string> options;
-  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, {}), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   CompiledGraphSummaryPtr summary;
