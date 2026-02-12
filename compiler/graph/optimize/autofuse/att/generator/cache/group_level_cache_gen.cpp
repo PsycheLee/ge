@@ -37,36 +37,26 @@ ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
 
 ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_printer,
                                                       const std::string& tiling_data_type_name) {
-  (void)tiling_data_type_name;  // 未使用，保留参数以保持接口一致
   // 生成Group级缓存查找和保存函数
-  // 使用全局缓存实例（在多线程环境下需要注意同步）
-
-  // 生成缓存实例、IsCacheEnabled声明和缓存函数
+  // 改为参数传递方式，不使用全局静态变量
+  // 生成缓存函数
   std::string cache_decl = R"(
-// 第二级：Group间缓存（全局静态，用于跨Group复用）
-static GroupLevelCache group_level_cache;
-static bool group_cache_initialized = false;
-
-// 查找Group级缓存
-static inline bool FindGroupCache(const std::array<uint32_t, kInputShapeSize>& key, TilingDataCopy& cached_data) {
-  if (!IsCacheEnabledForGroup()) {
-    return false;
-  }
-  InitGroupCache();
-  const TilingDataCopy* result = group_level_cache.Find(key);
+// 第二级：Group间缓存（通过参数传递）
+static inline bool FindGroupCache(const std::array<uint32_t, kInputShapeSize>& key,
+                                   )" + tiling_data_type_name + R"(& tiling_data,
+                                   GroupLevelCache &group_level_cache) {
+  auto *result = group_level_cache.Find(key);
   if (result != nullptr) {
-    cached_data = *result;
+    GetScheduleGroupTilingData(*result, tiling_data);
     return true;
   }
   return false;
 }
 
 // 保存到Group级缓存
-static inline bool SaveGroupCache(const std::array<uint32_t, kInputShapeSize>& key, const TilingDataCopy& data) {
-  if (!IsCacheEnabledForGroup()) {
-    return false;
-  }
-  InitGroupCache();
+static inline bool SaveGroupCache(const std::array<uint32_t, kInputShapeSize>& key,
+                                   const TilingDataCopy& data,
+                                   GroupLevelCache &group_level_cache) {
   return group_level_cache.Insert(key, data);
 }
 
