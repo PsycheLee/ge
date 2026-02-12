@@ -21,6 +21,7 @@
 #include "symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/symbolizer/guard_dfx_context.h"
+#include "graph/ge_context.h"
 
 namespace ge {
 namespace {
