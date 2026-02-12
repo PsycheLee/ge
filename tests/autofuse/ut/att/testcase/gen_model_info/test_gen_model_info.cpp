@@ -1313,7 +1313,6 @@ TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)
  * - `FixedSizeHashMap<kInputShapeSize, kOperatorCacheCapacity`
  * - `bool FindOperatorCache`
  * - `bool SaveOperatorCache`
- * - `bool IsCacheEnabled`
  *
  * 备注：验证缓存类型定义和函数声明正确生成
  */
@@ -1352,7 +1351,6 @@ TEST_F(TestGenModelInfo, op_level_cache_basic) {
   // 验证缓存函数定义
   EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
-  EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
 
   // 注意：缓存查询代码(input_shapes数组构建)只在有缓存复用信息时生成
   // 这是当前设计的限制，算子级缓存类型和函数已正确生成
@@ -1402,7 +1400,6 @@ TEST_F(TestGenModelInfo, two_level_cache_generation) {
   // 验证两级缓存函数
   EXPECT_NE(tiling_func.find("bool FindOperatorCache"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
-  EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
 
   // 验证TilingCacheContext类生成
   EXPECT_NE(tiling_func.find("class TilingCacheContext"), std::string::npos);

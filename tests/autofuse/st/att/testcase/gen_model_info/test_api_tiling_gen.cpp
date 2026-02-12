@@ -1748,7 +1748,6 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
   // 验证缓存函数生成
   EXPECT_NE(tiling_func.find("FindOperatorCache(const"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
-  EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
 
   // 注意：缓存查询代码(input_shapes数组构建)只在有缓存复用信息时生成
   // 这是当前设计的限制，算子级缓存类型和函数已正确生成
@@ -1771,7 +1770,6 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
  * 2. 创建FlashSoftmax图结构
  * 3. 调用GenTilingImplAutoFuseV3生成Tiling代码
  * 4. 合并Tiling函数
- * 5. 验证生成代码（函数定义仍存在，但IsCacheEnabled控制执行）
  * 6. 清理环境变量
  *
  * 输入：
@@ -1782,7 +1780,6 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_basic) {
  * 预期结果：
  * 生成的代码包含：
  * - `bool FindOperatorCache`（函数定义存在）
- * - `IsCacheEnabled()`（函数定义存在）
  *
  * 备注：根据最新修改，IsCacheEnabled()直接返回true，缓存开关在编译时确定
  */
@@ -1820,7 +1817,6 @@ TEST_F(TestApiTilingGen, gen_op_level_cache_disabled) {
 
   // 即使禁用缓存，函数定义仍然生成，但查询代码不会执行
   EXPECT_NE(tiling_func.find("FindOperatorCache(const"), std::string::npos);
-  EXPECT_NE(tiling_func.find("IsCacheEnabled()"), std::string::npos);
 
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
@@ -1876,7 +1872,6 @@ TEST_F(TestApiTilingGen, two_level_cache_full_test) {
   // 验证两级缓存函数生成
   EXPECT_NE(tiling_func.find("FindOperatorCache(const"), std::string::npos);
   EXPECT_NE(tiling_func.find("bool SaveOperatorCache"), std::string::npos);
-  EXPECT_NE(tiling_func.find("bool IsCacheEnabled"), std::string::npos);
 
   // 验证TilingCacheContext类生成
   EXPECT_NE(tiling_func.find("class TilingCacheContext"), std::string::npos);

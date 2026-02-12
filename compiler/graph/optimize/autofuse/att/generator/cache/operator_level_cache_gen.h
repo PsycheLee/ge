@@ -64,15 +64,15 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  ge::Status GenOperatorCacheFunctions(ge::CodePrinter& code_printer,
-                                    const std::string& tiling_data_type_name);
+  static ge::Status GenOperatorCacheFunctions(ge::CodePrinter &code_printer,
+                                              const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成缓存开关检查代码
    * @param code_printer 代码打印器
    * @return ge::Status
    */
-  ge::Status GenCacheSwitchCode(ge::CodePrinter& code_printer) override;
+  ge::Status GenCacheSwitchCode(ge::CodePrinter &code_printer) override;
 
   /**
    * @brief 生成TilingCacheContext类定义
@@ -103,8 +103,17 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @param cache_capacity 缓存容量
    * @return ge::Status
    */
-  static ge::Status GenOperatorCacheTypes(ge::CodePrinter& code_printer,
-                                          const std::string& tiling_data_type_name);
+  static ge::Status GenOperatorCacheTypes(ge::CodePrinter &code_printer,
+                                          const std::string &tiling_data_type_name);
+  /**
+   *
+   * @param code_printer 代码打印器（函数体）
+   * @param config 生成器配置
+   * @return ge::Status
+   */
+  static ge::Status GenSaveCacheCalls(ge::CodePrinter &code_printer,
+                                      const TilingModelInfo &tiling_model_info,
+                                      const TilingCodeGenConfig &config);
 
   /**
    * @brief 生成缓存初始化和查询代码
@@ -115,15 +124,14 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    */
   static ge::Status GenInitAndQueryCacheCode(ge::CodePrinter &code_printer,
                                              const TilingModelInfo &tiling_model_info,
-                                             const TilingCodeGenConfig& config);
+                                             const TilingCodeGenConfig &config);
 
   /**
    * @brief 生成Context类代码
-   * @param input_vars_size 输入变量大小
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  static std::string GenContextClass(size_t input_vars_size, const std::string& tiling_data_type_name);
+  static std::string GenContextClass(const std::string& tiling_data_type_name);
 
   /**
    * @brief 生成Context类结构体
@@ -146,13 +154,6 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @return ge::Status
    */
   static std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
-
-  /**
-   * @brief 生成Context类私有Hash函数
-   * @param tiling_data_type_name TilingData类型名称
-   * @return ge::Status
-   */
-  static std::string GenContextClassStructure(const std::string& tiling_data_type_name);
 
 };
 } // namespace cache
