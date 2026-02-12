@@ -15,8 +15,18 @@
 namespace codegen {
 Status MicroCompareApiCall::Generate(const codegen::TensorManager &tensor_mng, [[maybe_unused]] const TPipe &tpipe,
                                      CallParam &param, string &result) {
+  GE_ASSERT_TRUE(this->inputs_.size() == 2, "Compare api call must have 2 inputs");
+  GE_ASSERT_TRUE(this->outputs_.size() == 1, "Compare api call must have 1 output");
+  for (auto input : this->inputs_) {
+    GE_ASSERT_NOTNULL(tensor_mng.GetTensor(input.second));
+  }
+  GE_ASSERT_NOTNULL(tensor_mng.GetTensor(this->outputs_[0].second));
   std::stringstream ss;
-  ss << "AscendC::MicroAPI::" << this->api_name_ << (this->second_input_scalar_ ? "s" : "") << "(";
+  auto dtype = tensor_mng.GetTensor(this->inputs_[0].second)->dtype_;
+  string dtype_name;
+  Tensor::DtypeName(dtype, dtype_name);
+  ss << "AscendC::MicroAPI::" << "Compare" << (this->second_input_scalar_ ? "s" : "");
+  ss << "<" << dtype_name << ", CMPMODE::" << this->api_name_ << ">(";
   for (auto out_arg : this->outputs_) {
     ss << *(tensor_mng.GetTensor(out_arg.second)) << ", ";
   }
@@ -33,15 +43,8 @@ Status MicroCompareApiCall::Generate(const codegen::TensorManager &tensor_mng, [
 
 Status MicroCompareApiCall::Init(const ascir::NodeView &node) {
   // 判断第二个输入是否是scalar
-  ge::AscNodeInputs node_inputs = node->inputs;
-  auto &attr = node_inputs[1].attr;
-  for (size_t i = 0; i < attr.vectorized_axis.size(); i++) {
-    auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[i]);
-    GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in vectorized_axis");
-    auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
-    if (ge::SymbolicUtils::StaticCheckEq(attr.repeats[axis_id], ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
-      this->second_input_scalar_ = false;
-    }
+  if (node->GetInDataNodes().at(1)->GetType() == "Scalar") {
+    this->second_input_scalar_ = true;
   }
   GELOGI("name:%s, second input scalar:%d", node->GetNamePtr(), this->second_input_scalar_);
   return ge::SUCCESS;
