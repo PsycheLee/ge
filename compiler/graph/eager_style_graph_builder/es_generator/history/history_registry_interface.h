@@ -41,8 +41,61 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir,
                                 const std::vector<VersionMeta> &window_versions,
                                 const std::string &op_type,
                                 std::vector<std::string> &warnings);
-}  // namespace history
-}  // namespace es
-}  // namespace ge
+
+enum class ParamCxxKind {
+  kEsTensorLikeRef,
+  kTensorHolderRef,
+  kTensorHoldersVecRef,
+  kDataType,
+  kTensorUniquePtr,
+  kListIntRef,
+  kListFloatRef,
+  kListBoolRef,
+  kListTypeRef,
+  kListListIntRef,
+  kListStringRef,
+  kGraphUniquePtr,
+  kGraphsVec,
+  kGraphBuilderRef,
+  kGraphBuilderPtr,
+  kInt64,
+  kFloat,
+  kBool,
+  kCString,
+  kNullptrT
+};
+
+struct Param {
+  ParamCxxKind kind;
+  std::string name;
+  bool has_default = false;
+  std::string default_expr;
+};
+
+struct Signature {
+  std::vector<Param> params;
+  bool is_deleted = false;
+  bool is_deprecated = false;
+  std::string deprecate_msg;
+};
+
+struct OverloadPlan {
+  std::vector<Signature> signatures;
+  std::vector<std::string> warnings;
+};
+
+/**
+ * 计划 C++ 算子重载
+ * @param current 当前算子原型
+ * @param history 历史算子原型链
+ * @param warnings 记录计划失败原因
+ * @return 重载计划
+ */
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings);
+} // namespace history
+} // namespace es
+} // namespace ge
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ES_GENERATOR_HISTORY_REGISTRY_INTERFACE_H_
