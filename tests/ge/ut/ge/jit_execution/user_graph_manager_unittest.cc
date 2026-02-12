@@ -29,6 +29,8 @@
 #include "graph/execute/model_executor.h"
 #include "graph_metadef/depends/checker/tensor_check_utils.h"
 #include "common/platform_context.h"
+#include "graph/ge_local_context.h"
+
 using namespace testing;
 
 namespace ge {
@@ -244,6 +246,7 @@ TEST_F(UserGraphsManagerlUT, ExecuteGraphWithStreamAsync_Success) {
 TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_success_when_input_dynamic_graph_not_partition) {
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
+  GetThreadLocalContext().SetOption({{"ge.inputHintShape", "0:[1, 4, 4, 2];1:[1]"}});
   GraphManager graph_manager;
   EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphsManager user_graph_manager(graph_manager);
@@ -251,8 +254,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
-  const std::map<std::string, std::string> options;
-  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, {}), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   CompiledGraphSummaryPtr summary;
@@ -293,6 +295,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
 TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_success_when_input_dynamic_graph_contain_partition) {
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
+  GetThreadLocalContext().SetOption({{"ge.inputHintShape", "0:[1, 4, 4, 2];1:[1]"}});
   GraphManager graph_manager;
   EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
   UserGraphsManager user_graph_manager(graph_manager);
