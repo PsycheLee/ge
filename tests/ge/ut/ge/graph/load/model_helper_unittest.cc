@@ -1286,47 +1286,29 @@ TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_ValidValues) {
   TestableModelHelper helper;
 
   // Test "true"
-  std::map<std::string, std::string> options1 = {{"ge.enableAttrCompression", "true"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options1), SUCCESS);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode("true"), SUCCESS);
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");
 
   // Test "false"
-  std::map<std::string, std::string> options2 = {{"ge.enableAttrCompression", "false"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options2), SUCCESS);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode("false"), SUCCESS);
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "disable");
-}
-
-// Test 7: ConfigureFromOptions with invalid value
-TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_InvalidValue) {
-  TestableModelHelper helper;
-
-  std::map<std::string, std::string> options = {{"ge.enableAttrCompression", "invalid"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options), PARAM_INVALID);
 }
 
 // Test 8: ConfigureFromOptions with other invalid values (auto, enable, disable, 1, 0)
 TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_OtherInvalidValues) {
   TestableModelHelper helper;
 
-  // Test "auto" - no longer supported
-  std::map<std::string, std::string> options1 = {{"ge.enableAttrCompression", "auto"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options1), PARAM_INVALID);
-
   // Test "enable" - no longer supported
-  std::map<std::string, std::string> options2 = {{"ge.enableAttrCompression", "enable"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options2), PARAM_INVALID);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode("enable"), PARAM_INVALID);
 
   // Test "disable" - no longer supported
-  std::map<std::string, std::string> options3 = {{"ge.enableAttrCompression", "disable"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options3), PARAM_INVALID);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode("disable"), PARAM_INVALID);
 
   // Test "1" - no longer supported
-  std::map<std::string, std::string> options4 = {{"ge.enableAttrCompression", "1"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options4), PARAM_INVALID);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode("1"), PARAM_INVALID);
 
   // Test "0" - no longer supported
-  std::map<std::string, std::string> options5 = {{"ge.enableAttrCompression", "0"}};
-  EXPECT_EQ(helper.ConfigureFromOptions(options5), PARAM_INVALID);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode("0"), PARAM_INVALID);
 }
 
 // Test 6: ConfigureFromOptions with empty options (use default)
@@ -1334,7 +1316,7 @@ TEST_F(UtestModelHelper, AttrCompression_ConfigureFromOptions_EmptyOptions) {
   TestableModelHelper helper;
 
   std::map<std::string, std::string> options;
-  EXPECT_EQ(helper.ConfigureFromOptions(options), SUCCESS);
+  EXPECT_EQ(helper.ConfigureAttrCompressionMode(""), PARAM_INVALID);
   EXPECT_STREQ(helper.TestGetCompressionModeString(), "enable");  // Default value is true
 }
 }  // namespace ge

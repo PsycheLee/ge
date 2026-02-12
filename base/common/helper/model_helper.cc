@@ -210,7 +210,7 @@ Status ModelHelper::ConfigureAttrCompressionMode(const string mode) {
     return PARAM_INVALID;
   }
 
-  attr_compression_enabled_ = (mode== "true");
+  attr_compression_enabled_ = (mode == "true");
   GELOGI("[AttrCompression] Configured from options: enabled=%s",
          attr_compression_enabled_ ? "true" : "false");
   return SUCCESS;
