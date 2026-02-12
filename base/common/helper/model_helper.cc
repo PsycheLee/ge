@@ -47,7 +47,6 @@
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
 constexpr int32_t kSocVersionLen = 50;
-
 constexpr int32_t kModuleTypeAicore = 4;
 constexpr int32_t kModuleTypeVectorCore = 7;
 constexpr int32_t kInfoTypeCoreNum = 3;
@@ -234,18 +233,7 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
          should_compress ? "COMPRESS" : "SKIP");
 
   if (should_compress) {
-    const auto start_time = std::chrono::steady_clock::now();
-    const Status compress_status = ModelCompressManager::Compress(ge_model);
-    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - start_time).count();
-
-    if (compress_status == SUCCESS) {
-      GELOGI("[AttrCompression] Compression completed in %ld ms", elapsed_ms);
-    } else {
-      // Compression failure does not block the process, continue with uncompressed model
-      GELOGW("[AttrCompression] Compression failed (status=%d), continuing with uncompressed model",
-             static_cast<int32_t>(compress_status));
-    }
+    (void)ModelCompressManager::Compress(ge_model);
   }
   const ModelPtr model_tmp = ge::MakeShared<ge::Model>(ge_model->GetName(), ge_model->GetPlatformVersion());
   if (model_tmp == nullptr) {

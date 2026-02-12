@@ -212,7 +212,6 @@ static graphStatus CheckGlobalOptions(std::map<std::string, std::string> &global
   global_options[ge::ir_option::ENABLE_COMPRESS_WEIGHT] = (enable_compress_weight == "true") ?
                                                      ge::kEnableCompressWeightTrue :
                                                      ge::kEnableCompressWeightFalse;
-
   // check sparsity option
   if (global_options.find(ir_option::SPARSITY) == global_options.end()) {
     global_options[ir_option::SPARSITY] = IR_OPTION_SPARSITY_DEFAULT;

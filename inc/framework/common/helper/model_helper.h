@@ -24,10 +24,6 @@
 
 namespace ge {
 using NodeRefreshInfo = std::map<NodePtr, std::map<NodePtr, std::vector<std::pair<size_t, int64_t>>>>;
-
-// Attribute compression flag for model saving
-// Only supports ATC command line scenario
-
 class GeModel;
 class GeRootModel;
 class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
