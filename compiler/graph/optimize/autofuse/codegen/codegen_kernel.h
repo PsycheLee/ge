@@ -256,6 +256,7 @@ class Tiler : public Code {
   std::string Str() const override;
   std::string Size(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
   std::string ActualSize(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
+  std::string CVActualSize(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
   std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis,
                      const std::vector<ascir::SizeExpr> &strides) const;
   std::string TensorVectorizedOffset(const std::vector<ascir::AxisId> &current_axis, const Tensor &tensor) const;
@@ -495,6 +496,7 @@ struct Loop {
   bool IsReduceAxisNeedDivideSum(const TPipe &tpipe) const;
   const Tensor& GetReduceApiTensor(const TPipe &tpipe, bool is_input = false) const;
   void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
+  Status ActualSizeDefine(const Tiler &tiler, const TPipe &tpipe, std::string &result);
 
  private:
   Status GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss);
