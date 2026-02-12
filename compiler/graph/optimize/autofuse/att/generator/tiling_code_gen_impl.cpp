@@ -755,23 +755,25 @@ struct ScoreTilingCase {
  }
 
 ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
-  // 先生成常量定义，然后生成FixedSizeHashMap模板类
-  ArgsManager args_manager(tiling_model_info_[0]);
-  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  size_t input_vars_size = args_manager.GetInputVars().size();
+  std::set<std::string> visited_var_names;
+  for (const auto &model_info : tiling_model_info_) {
+    ArgsManager args_manager(model_info);
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    auto input_vars = args_manager.GetInputVars();
+    for (const auto &var : input_vars) {
+      visited_var_names.insert(Str(var));
+    }
+  }
+  size_t input_vars_size = visited_var_names.size();
 
-  // 生成常量定义（kInputShapeSize, kOperatorCacheCapacity, kLoadFactorThreshold）
   att::cache::OperatorLevelCacheGen::GenConstantDefs(tiling_head_, input_vars_size);
 
-  // 生成FixedSizeHashMap模板类
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenFixedSizeHashMapDef(tiling_head_),
                    "Generate FixedSizeHashMap definition failed.");
 
-  // 生成算子级缓存类型定义（所有场景都需要，不依赖group级缓存）
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheTypes(tiling_head_, config_.tiling_data_type_name),
                    "Generate Operator cache types failed.");
 
-  // 生成TilingCacheContext类定义到头文件（避免成为局部类，且防止重复定义）
   if (config_.cache_enabled_at_compile_time) {
     GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, input_vars_size, config_.tiling_data_type_name),
                      "Generate TilingCacheContext failed.");
@@ -1886,27 +1888,23 @@ static TilingOption tiling_option_default{};
 }
 
 ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
-  ArgsManager args_manager(tiling_model_info_[0]);
-  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  size_t input_vars_size = args_manager.GetInputVars().size();
+  std::set<std::string> visited_var_names;
+  for (const auto &model_info : tiling_model_info_) {
+    ArgsManager args_manager(model_info);
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    auto input_vars = args_manager.GetInputVars();
+    for (const auto &var : input_vars) {
+      visited_var_names.insert(Str(var));
+    }
+  }
+  size_t input_vars_size = visited_var_names.size();
 
-  // 生成Group级缓存类型（算子级缓存类型已在GenCacheHashMapDef中无条件生成）
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheTypes(tiling_head_, input_vars_size, cache_capacity_),
                    "Generate Group cache types failed.");
 
-  // 生成Group级缓存函数
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheFunctions(tiling_func_, config_.tiling_data_type_name),
                    "Generate Group cache functions failed.");
 
-  // 算子级缓存函数已包含在TilingCacheContext类中，不再单独生成
-
-  return ge::SUCCESS;
-}
-
-ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
-  // 生成算子级缓存查询代码
-  GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
-                   "Generate init and query cache code failed.");
   return ge::SUCCESS;
 }
 
@@ -3414,37 +3412,53 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
    return ge::SUCCESS;
  }
 
-  ge::Status TilingCodeGenImpl::GenGetTilingWithCaseId(bool is_tail) {
-    bool use_cache = (!is_tail && with_reuse_info_);
-    bool use_workspace = !(is_uniq_group_ || is_tail);
-    int32_t min_tiling_case_size = INT32_MAX;
-    std::map<string, int32_t> group_tiling_case_ids;
-    for (auto &model : tiling_model_info_) {
-      group_tiling_case_ids[model.schedule_group_ident.GetItemPrefix()]++;
-    }
-    for (auto &group_tiling_case : group_tiling_case_ids) {
-      min_tiling_case_size = std::min(group_tiling_case.second, min_tiling_case_size);
-    }
-    GE_ASSERT_SUCCESS(ValidateForceTilingCase(group_tiling_case_ids, min_tiling_case_size));
-
-    std::string tiling_case = (config_.force_tiling_case.is_single_mode && config_.force_tiling_case.single_case < 0)
-                                ? "tilingCaseId"
-                                : std::to_string(config_.force_tiling_case.single_case);
-    const ge::char_t *cache_define_head = use_cache ? (", GroupLevelCache *cache = nullptr") : "";
-    const ge::char_t *cache_define_func = use_cache ? (", GroupLevelCache *cache") : "";
-    const ge::char_t *cache_used = use_cache ? (", cache") : "";
-    const ge::char_t *workspace_define = use_workspace ? (", std::unordered_map<int64_t, uint64_t> &workspace_map") : "";
-    const ge::char_t *workspace_used = use_workspace ? (", workspace_map") : "";
-    GE_ASSERT_TRUE(!tiling_model_info_.empty());
-    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-        " &tiling_data" + workspace_define + ", int32_t tilingCaseId" + cache_define_func + ") {");
-    tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-        " &tiling_data" + workspace_define + ", int32_t tilingCaseId" + cache_define_head + ");");
-    tiling_func_.AddLine("  tiling_option_default.tiling_case_id = " + tiling_case + ";");
-    tiling_func_.AddLine(std::string("  return GetTiling(tiling_data") + workspace_used + ", &tiling_option_default" + cache_used + ");");
-    tiling_func_.AddLine("}");
-    return ge::SUCCESS;
+ge::Status TilingCodeGenImpl::GenGetTilingWithCaseId(bool is_tail) {
+  bool use_cache = (!is_tail && with_reuse_info_);
+  bool use_workspace = !(is_uniq_group_ || is_tail);
+  int32_t min_tiling_case_size = INT32_MAX;
+  std::map<string, int32_t> group_tiling_case_ids;
+  for (auto &model : tiling_model_info_) {
+    group_tiling_case_ids[model.schedule_group_ident.GetItemPrefix()]++;
   }
+  for (auto &group_tiling_case : group_tiling_case_ids) {
+    min_tiling_case_size = std::min(group_tiling_case.second, min_tiling_case_size);
+  }
+  GE_ASSERT_SUCCESS(ValidateForceTilingCase(group_tiling_case_ids, min_tiling_case_size));
+
+  std::string tiling_case = (config_.force_tiling_case.is_single_mode && config_.force_tiling_case.single_case < 0)
+                              ? "tilingCaseId"
+                              : std::to_string(config_.force_tiling_case.single_case);
+  const ge::char_t *cache_define_head = use_cache ? (", GroupLevelCache *cache = nullptr") : "";
+  const ge::char_t *cache_define_func = use_cache ? (", GroupLevelCache *cache") : "";
+  const ge::char_t *cache_used = use_cache ? (", cache") : "";
+  const ge::char_t *workspace_define = use_workspace
+                                         ? (", std::unordered_map<int64_t, uint64_t> &workspace_map")
+                                         : "";
+  const ge::char_t *workspace_used = use_workspace ? (", workspace_map") : "";
+  GE_ASSERT_TRUE(!tiling_model_info_.empty());
+  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                       " &tiling_data" + workspace_define + ", int32_t tilingCaseId" + cache_define_func + ") {");
+  tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                       " &tiling_data" + workspace_define + ", int32_t tilingCaseId" + cache_define_head + ");");
+  bool need_operator_cache = is_tail || (!is_tail && is_uniq_group_);
+  // 第一级：算子级缓存查询（在GetTilingKey之前）
+   if (need_operator_cache) {
+     GE_ASSERT_SUCCESS(
+         cache::OperatorLevelCacheGen::GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
+         "Generate init and query cache code failed.");
+   }
+  tiling_func_.AddLine("  tiling_option_default.tiling_case_id = " + tiling_case + ";");
+  tiling_func_.AddLine(
+      std::string("  auto ret = GetTiling(tiling_data") + workspace_used + ", &tiling_option_default" + cache_used +
+      ");");
+  if (need_operator_cache) {
+    GE_ASSERT_SUCCESS(cache::OperatorLevelCacheGen::GenSaveCacheCalls(tiling_func_, tiling_model_info_, config_),
+                      "Generate save cache calls failed.");
+  }
+  tiling_func_.AddLine("  return ret;");
+  tiling_func_.AddLine("}");
+  return ge::SUCCESS;
+}
  
  ge::Status TilingCodeGenImpl::GenGetTilingWithOption() {
    const ge::char_t *cache_define_func = with_reuse_info_ ? (", GroupLevelCache* cache") : "";
@@ -3459,9 +3473,6 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
                        "Generate duration begin code failed.");
    }
    GE_ASSERT_SUCCESS(GenUsedTilingOption());
-   // 第一级：算子级缓存查询（在GetTilingKey之前）
-   GE_ASSERT_SUCCESS(GenInitAndQueryCacheCode(), "Generate init and query cache code failed.");
-
    GE_ASSERT_SUCCESS(GenOpLog(
        "  ", "Start GetTiling.",
        "Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
