@@ -660,14 +660,6 @@ INT32 mmDup2(INT32 oldFd, INT32 newFd) {
   return 0;
 }
 
-mmSockHandle mmSocket(INT32 sockFamily, INT32 type, INT32 protocol) {
-  return 0;
-}
-
-INT32 mmIoctl(mmProcess fd, INT32 ioctlCode, mmIoctlBuf *bufPtr) {
-  return 0;
-}
-
 INT32 mmDup(INT32 fd) {
   return 0;
 }

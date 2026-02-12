@@ -123,6 +123,7 @@ target_link_libraries(aihacb_autofusion_stub PRIVATE
         graph_base
         ge_running_env
         aihac_ir
+        aihac_ir_register
         )
 
 #stub_module(aihacb_autofusion aihacb_autofusion_stub)

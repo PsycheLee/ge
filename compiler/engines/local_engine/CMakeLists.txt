@@ -35,11 +35,7 @@ add_dependencies(ge_local_engine
 )
 
 target_compile_options(ge_local_engine PRIVATE
-    -Werror
-    -fno-common
-    -Wextra
-    -Wfloat-equal
-    -fvisibility=hidden
+    ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_compile_definitions(ge_local_engine PRIVATE
@@ -73,6 +69,8 @@ target_link_libraries(ge_local_engine PRIVATE
     ascend_protobuf
     c_sec
     unified_dlog
+    -ldl
+    ${AIR_COMMON_LINK_OPTION}
     -Wl,--as-needed
 )
 

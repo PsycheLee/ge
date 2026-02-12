@@ -16,6 +16,7 @@
 #include "graph/ge_local_context.h"
 #include "register/optimization_option_registry.h"
 #include "ge_running_env/dir_env.h"
+#include "register/ops_kernel_builder_registry.h"
 
 using namespace std;
 using namespace ge;
@@ -28,7 +29,7 @@ int main(int argc, char **argv) {
   DirEnv::GetInstance().InitDir();
   CheckUtils::init();
   int ret = RUN_ALL_TESTS();
-
+  OpsKernelBuilderRegistry::GetInstance().UnregisterAll();
   printf("finish ge ut\n");
 
   return ret;
