@@ -39,6 +39,7 @@ enum class CustomPassStage : uint32_t {
   kAfterAssignLogicStream = 2, // only support CustomAllocateStreamPassFunc in this stage
   kAfterBuiltinFusionPass = 3,
   kAfterOriginGraphOptimize = 4,
+  kCompatibleInherited = 5,
   kInvalid
 };
 
