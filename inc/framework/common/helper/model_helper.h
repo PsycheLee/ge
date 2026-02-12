@@ -122,8 +122,8 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
     attr_compression_enabled_ = enabled;
   }
 
-  // Parse configuration from options map (for ATC command line)
-  Status ConfigureFromOptions(const std::map<std::string, std::string> &options);
+  // configuration attr compression mode
+  Status ConfigureAttrCompressionMode(string mode) override;
   static Status UpdateGeRootModelTaskAddr(const GeRootModelPtr &ge_root_model,
                                           const ComputeGraphPtr &root_graph,
                                           std::set<ComputeGraph *> &refreshed_graphs,

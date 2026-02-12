@@ -203,20 +203,16 @@ Status ModelHelper::SaveSizeToModelDef(const GeModelPtr &ge_model, const size_t 
   return SUCCESS;
 }
 
-Status ModelHelper::ConfigureFromOptions(const std::map<std::string, std::string> &options) {
-  const auto it = options.find("ge.enableAttrCompression");
-  if (it != options.end()) {
-    // Validate that the value is either "true" or "false"
-    if (it->second != "true" && it->second != "false") {
-      GELOGE(PARAM_INVALID, "[Validate][AttrCompressionMode] Invalid value '%s'. "
-             "Only 'true' or 'false' are allowed.", it->second.c_str());
-      return PARAM_INVALID;
-    }
-
-    attr_compression_enabled_ = (it->second == "true");
-    GELOGI("[AttrCompression] Configured from options: enabled=%s",
-           attr_compression_enabled_ ? "true" : "false");
+Status ModelHelper::ConfigureAttrCompressionMode(const string mode) {
+  if (mode != "true" && mode != "false") {
+    GELOGE(PARAM_INVALID, "[Validate][AttrCompressionMode] Invalid value '%s'. "
+           "Only 'true' or 'false' are allowed.", mode.c_str());
+    return PARAM_INVALID;
   }
+
+  attr_compression_enabled_ = (mode== "true");
+  GELOGI("[AttrCompression] Configured from options: enabled=%s",
+         attr_compression_enabled_ ? "true" : "false");
   return SUCCESS;
 }
 

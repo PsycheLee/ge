@@ -408,9 +408,6 @@ const std::string ENABLE_SMALL_CHANNEL = "ge.enableSmallChannel";
 // Configure Compress Weight flag
 const std::string ENABLE_COMPRESS_WEIGHT = "ge.enableCompressWeight";
 
-// Configure Attribute Compression flag
-const std::string ENABLE_ATTR_COMPRESSION = "ge.enableAttrCompression";
-
 // Configure Sparse Matrix Weight flag
 const std::string ENABLE_SPARSE_MATRIX_WEIGHT = "ge.enableSparseMatrixWeight";
 

@@ -1500,9 +1500,8 @@ Status GeGenerator::Impl::SaveModel(const std::string &file_name_prefix, GeModel
   // Configure attribute compression mode from options
   std::map<std::string, std::string> options;
   std::string attr_compression_value;
-  if (ge::GetContext().GetOption(ge::ENABLE_ATTR_COMPRESSION, attr_compression_value) == SUCCESS) {
-    options[ge::ENABLE_ATTR_COMPRESSION] = attr_compression_value;
-    (void)model_helper.ConfigureFromOptions(options);
+  if (GetContext().GetOption(ENABLE_ATTR_COMPRESSION, attr_compression_value) == SUCCESS) {
+    (void)model_helper.ConfigureAttrCompressionMode(attr_compression_value);
   }
 
   Status ret = model_helper.SaveToOmModel(model, file_name_prefix, model_buff);
@@ -1550,9 +1549,8 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
   // Configure attribute compression mode from options
   std::map<std::string, std::string> options;
   std::string attr_compression_value;
-  if (ge::GetContext().GetOption(ge::ENABLE_ATTR_COMPRESSION, attr_compression_value) == SUCCESS) {
-    options[ge::ENABLE_ATTR_COMPRESSION] = attr_compression_value;
-    (void)model_save_helper->ConfigureFromOptions(options);
+  if (GetContext().GetOption(ENABLE_ATTR_COMPRESSION, attr_compression_value) == SUCCESS) {
+    (void)model_save_helper->ConfigureAttrCompressionMode(attr_compression_value);
   }
 
   GE_ASSERT_SUCCESS(model_save_helper->SaveToOmRootModel(ge_root_model, file_name_prefix, model_buff, is_unknown_shape),

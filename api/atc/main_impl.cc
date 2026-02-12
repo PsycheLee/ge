@@ -139,7 +139,7 @@ void SetOptionNameMap(std::map<std::string, std::string> &options) {
   option_name_map.emplace(ge::COMPRESSION_OPTIMIZE_CONF, "--compression_optimize_conf");
   option_name_map.emplace(ge::OP_DEBUG_CONFIG, "--op_debug_config");
   option_name_map.emplace(ge::ENABLE_COMPRESS_WEIGHT, "--enable_compress_weight");
-  option_name_map.emplace("ge.enableAttrCompression", "--enable_attr_compression");
+  option_name_map.emplace(ge::ENABLE_ATTR_COMPRESSION, "--enable_attr_compression");
   option_name_map.emplace(ge::ENABLE_SINGLE_STREAM, "--enable_single_stream");
   option_name_map.emplace(ge::AC_PARALLEL_ENABLE, "--ac_parallel_enable");
   option_name_map.emplace(ge::TILING_SCHEDULE_OPTIMIZE, "--tiling_schedule_optimize");
@@ -1713,7 +1713,7 @@ Status GenerateOmModel() {
 
   options.insert(std::pair<std::string, std::string>(std::string(QUANT_DUMPABLE), FLAGS_quant_dumpable));
 
-  options.insert(std::pair<std::string, std::string>(std::string("ge.enableAttrCompression"),
+  options.insert(std::pair<std::string, std::string>(std::string(ENABLE_ATTR_COMPRESSION),
                                                      FLAGS_enable_attr_compression));
 
   options.insert(std::pair<std::string, std::string>(std::string(DEBUG_DIR), FLAGS_debug_dir));
