@@ -1917,13 +1917,13 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
       config_.tiling_data_type_name + " &tiling_data" + (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map");
   const char_t *cache_args =
-      with_reuse_info_ ? ", std::array<uint32_t, INPUT_VARS_SIZE> &input_shapes, GroupLevelCache *cache = nullptr" : "";
+      with_reuse_info_ ? ", std::array<uint32_t, kInputShapeSize> &input_shapes, GroupLevelCache *cache = nullptr" : "";
   tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
   tiling_func_.AddLine(GenTilingScoreFuncDefineHead(is_uniq_group_));
   tiling_func_.AddLine("    if (ret) {");
   if (with_reuse_info_) {
     tiling_func_.AddLine("      if (cache != nullptr) {");
-    tiling_func_.AddLine("        SaveCache(input_shapes, tmp_tiling, *cache);");
+    tiling_func_.AddLine("        SaveGroupCache(input_shapes, tmp_tiling, *cache);");
     tiling_func_.AddLine("      }");
   }
   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]The score_map[%d] has been processed, tiling case %s%u of " +
@@ -1983,6 +1983,31 @@ ge::Status TilingCodeGenImpl::GenAllSameScoreTilingCases(
 
 ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
+  // 新增：Group级缓存查询
+  if (with_reuse_info_) {
+    ArgsManager args_manager(tiling_model_info_[0]);
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    auto input_vars = args_manager.GetInputVars();
+
+    std::string input_shapes_init = "  std::array<uint32_t, kInputShapeSize> input_shapes = {";
+    for (size_t i = 0; i < input_vars.size(); ++i) {
+      if (i > 0) input_shapes_init += ", ";
+      input_shapes_init += "tiling_data.get_" + Str(input_vars[i]) + "()";
+    }
+    input_shapes_init += "};";
+    tiling_func_.AddLine(input_shapes_init);
+
+    tiling_func_.AddLine("  if (cache != nullptr) {");
+    tiling_func_.AddLine("    if (FindGroupCache(input_shapes, tiling_data, *cache)) {");
+    tiling_func_.AddLine(
+        "      OP_LOGD(OP_NAME, \"" + config_.tiling_data_type_name + " find cache for this shape.\");");
+    tiling_func_.AddLine("      return true;");
+    tiling_func_.AddLine("    }");
+    tiling_func_.AddLine("  }");
+    tiling_func_.AddLine(
+        "  OP_LOGD(OP_NAME, \"" + config_.tiling_data_type_name + " find no cache, turn to main tiling procedure.\");");
+    tiling_func_.AddLine("");
+  }
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
   // 缓存查询已移至GenGetTilingKey入口处（行2296-2298），不再在此处调用
