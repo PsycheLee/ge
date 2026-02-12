@@ -1237,7 +1237,7 @@ class TestableModelHelper : public ModelHelper {
 
   // Expose GetCompressionModeString method for testing
   const char* TestGetCompressionModeString() const {
-    return GetCompressionModeString();
+    return attr_compression_enabled_ ? "enable" : "disable";
   }
 };
 

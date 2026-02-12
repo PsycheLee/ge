@@ -192,11 +192,6 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
     return attr_compression_enabled_ && is_offline_ && is_need_compress_;
   }
 
-  // Get mode string for logging
-  const char *GetCompressionModeString() const {
-    return attr_compression_enabled_ ? "enable" : "disable";
-  }
-
   bool IsPartitionedGraph(const GeModelPtr &cur_model) const;
 
   Status GenerateGeRootModel(const OmFileLoadHelper &om_load_helper, const ModelData &model_data);
