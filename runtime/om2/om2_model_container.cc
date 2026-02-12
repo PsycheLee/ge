@@ -227,7 +227,8 @@ ge::graphStatus Om2ModelContainer::Run(std::vector<gert::Tensor *> &inputs, std:
   GE_ASSERT_NOTNULL(run_model_info.run_func);
   GE_ASSERT_NOTNULL(run_model_info.model_handle);
   GE_ASSERT_SUCCESS(run_model_info.run_func(&run_model_info.model_handle, inputs.size(),
-                                            inputs.data(), outputs.size(), outputs.data()));
+                                            reinterpret_cast<void **>(inputs.data()), outputs.size(),
+                                            reinterpret_cast<void **>(outputs.data())));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -239,7 +240,8 @@ ge::graphStatus Om2ModelContainer::RunAsync(void *const stream, std::vector<gert
   GE_ASSERT_NOTNULL(run_model_info.run_async_func);
   GE_ASSERT_NOTNULL(run_model_info.model_handle);
   GE_ASSERT_SUCCESS(run_model_info.run_async_func(&run_model_info.model_handle, stream, inputs.size(),
-                                                  inputs.data(), outputs.size(), outputs.data()));
+                                                  reinterpret_cast<void **>(inputs.data()), outputs.size(),
+                                                  reinterpret_cast<void **>(outputs.data())));
   return ge::GRAPH_SUCCESS;
 }
 
