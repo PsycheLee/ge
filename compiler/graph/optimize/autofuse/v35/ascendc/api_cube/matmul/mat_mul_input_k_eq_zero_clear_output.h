@@ -17,7 +17,6 @@
 
 // 和act差异保持差异
 #include "kernel_tiling/kernel_tiling.h"
-#include "kernel_operator.h"
 #include "lib/matmul_intf.h"
 
 namespace MatmulV3Advanced{

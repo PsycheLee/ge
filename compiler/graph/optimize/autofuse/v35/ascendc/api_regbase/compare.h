@@ -11,7 +11,6 @@
 #ifndef __ASCENDC_API_REGBASE_COMPARE_H__
 #define __ASCENDC_API_REGBASE_COMPARE_H__
 
-#include "kernel_operator.h"
 using namespace AscendC;
 template <typename InT, CMPMODE mode, uint16_t vlSize, bool isScalar = false>
 __simd_vf__ inline void CompareNormal2DVecImpl(__ubuf__ uint8_t* dst, __ubuf__ InT* src0,
