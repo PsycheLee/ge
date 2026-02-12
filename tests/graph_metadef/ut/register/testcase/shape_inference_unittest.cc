@@ -1326,7 +1326,6 @@ REG_OP(CustomAdd)
     .OUTPUT(output, "T")
     .OP_END_FACTORY_REG(CustomAdd);
 TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_With_InferShape_Success) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   auto op = OperatorFactory::CreateOperator("test1", "CustomAdd");
   auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
   ASSERT_NE(op_desc, nullptr);
@@ -1374,6 +1373,35 @@ TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_With_InferShape_Success) {
     return std::make_unique<MyCustomOp>();
   });
 
+  auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
+  ASSERT_EQ(status, GRAPH_SUCCESS);
+  ASSERT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_FLOAT16);
+  ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDimNum(), 4);
+  ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(0), 1);
+}
+
+TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_Without_InferShape_Success) {
+  auto op = OperatorFactory::CreateOperator("test1", "CustomAdd");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  ASSERT_NE(op_desc, nullptr);
+  GeShape shape({1, 1, 1, 1});
+  GeTensorDesc tensor_desc(shape, Format::FORMAT_NCHW, DT_FLOAT16);
+  tensor_desc.SetOriginShape(shape);
+  tensor_desc.SetOriginDataType(DT_FLOAT16);
+  std::vector<std::pair<int64_t, int64_t>> range = {{0, 10000}};
+  tensor_desc.SetOriginShapeRange(range);
+  op_desc->UpdateInputDesc(0, tensor_desc);
+  op_desc->UpdateInputDesc(1, tensor_desc);
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("CustomAdd");
+  (void) op_impl_func;
+  CustomOpFactory::RegisterCustomOpCreator("CustomAdd", []()->std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<MyCustomOp>();
+  });
+
   const auto call_infer_data_type = OperatorFactoryImpl::GetInferDataTypeFunc();
   const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
 
@@ -1384,11 +1412,48 @@ TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_With_InferShape_Success) {
 
   auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
   ASSERT_EQ(status, GRAPH_SUCCESS);
+  // 走shape为-2
+  ASSERT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_UNDEFINED);
+  ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDimNum(), 0);
+  ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(0), -2);
+}
+
+TEST_F(ShapeInferenceUT, CallInferFunc_CustomOp_Without_InferShape_with_origin_shape_Success) {
+  auto op = OperatorFactory::CreateOperator("test1", "CustomAdd");
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
+  ASSERT_NE(op_desc, nullptr);
+  GeShape shape({1, 1, 1, 1});
+  GeTensorDesc tensor_desc(shape, Format::FORMAT_NCHW, DT_FLOAT16);
+  tensor_desc.SetOriginShape(shape);
+  tensor_desc.SetOriginDataType(DT_FLOAT16);
+  std::vector<std::pair<int64_t, int64_t>> range = {{0, 10000}};
+  tensor_desc.SetOriginShapeRange(range);
+  op_desc->UpdateInputDesc(0, tensor_desc);
+  op_desc->UpdateInputDesc(1, tensor_desc);
+  op_desc->UpdateOutputDesc(0, tensor_desc);
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("CustomAdd");
+  (void) op_impl_func;
+  CustomOpFactory::RegisterCustomOpCreator("CustomAdd", []()->std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<MyCustomOp>();
+  });
+
+  const auto call_infer_data_type = OperatorFactoryImpl::GetInferDataTypeFunc();
+  const auto call_infer_shape_v2 = OperatorFactoryImpl::GetInferShapeV2Func();
+
+  const auto call_infer_shape_range = OperatorFactoryImpl::GetInferShapeRangeFunc();
+  ASSERT_NE(call_infer_data_type, nullptr);
+  ASSERT_NE(call_infer_shape_v2, nullptr);
+  ASSERT_NE(call_infer_shape_range, nullptr);
+
+  auto status = OpDescUtilsEx::CallInferFunc(op_desc, op);
+  ASSERT_EQ(status, GRAPH_SUCCESS);
+  // 走shape为-2
   ASSERT_EQ(op_desc->GetOutputDesc(0U).GetDataType(), DT_FLOAT16);
   ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDimNum(), 4);
   ASSERT_EQ(op_desc->GetOutputDesc(0U).GetShape().GetDim(0), 1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
-
-
 }  // namespace gert
