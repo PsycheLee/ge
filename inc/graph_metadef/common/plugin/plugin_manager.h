@@ -279,7 +279,11 @@ class PluginManager {
                                        std::string &compiler_version);
   std::vector<std::string> so_list_;
   std::map<std::string, void *> handles_;
+#if __cplusplus >= 201703L
+  inline static std::string custom_op_lib_path_ = {};
+#else
   static std::string custom_op_lib_path_;
+#endif
 };
 
 inline std::string GetModelPathByAddr(void *func_ptr) {
