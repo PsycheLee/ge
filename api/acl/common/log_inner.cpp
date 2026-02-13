@@ -13,7 +13,10 @@
 #include "base/err_msg.h"
 
 namespace acl {
+#if __cplusplus >= 201703L
+#else
 bool AclLog::isEnableEvent_ = false;
+#endif
 constexpr size_t const ACL_LIMIT_PER_MESSAGE = 1024U;
 
 std::string AclGetErrorFormatMessage(const mmErrorMsg errnum)
