@@ -1644,9 +1644,6 @@ graphStatus ComputeGraphImpl::CollectOutputNode(const ComputeGraphPtr &compute_g
 
     auto op_desc = ele.first->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
-    if (op_desc->HasAttr(ATTR_ATC_USER_DEFINE_OUTPUT_NODES)) {
-      is_user_define_output_nodes_ = true;
-    }
     int32_t parent_index = -1;
     auto output_desc = op_desc->MutableOutputDesc(ele.second);
     GE_ASSERT_NOTNULL(output_desc, "[Get][OutputDesc]Can not find output tensor desc from node:%s, index %d",
@@ -1677,31 +1674,6 @@ graphStatus ComputeGraphImpl::CheckOutputNodeInfo(const std::vector<ge::ComputeG
     GE_ASSERT_TRUE((index >= 0) && (index < out_size),
                    "Index:%d in param outputs item, < 0 or > output size:%d of node:%s(%s)", index, out_size,
                    node->GetName().c_str(), node->GetType().c_str());
-  }
-  return GRAPH_SUCCESS;
-}
-
-graphStatus ComputeGraphImpl::AddCtrlEdgesBetweenLeafAndNetOutput(const ComputeGraphPtr &compute_graph,
-                                                                  const ge::NodePtr &net_out_node) const {
-  GE_CHECK_NOTNULL(net_out_node);
-  if (is_user_define_output_nodes_) {
-    GELOGI("No need to add ctrl edge to netoutput because user out nodes have been set.");
-    return SUCCESS;
-  }
-  bool graph_has_only_one_node_except_netoutput = (GetDirectNodesSize() == kNodesCount);
-  for (const auto &node : GetDirectNode(compute_graph)) {
-    if (node->GetOpDesc() == nullptr || node->GetOpDesc()->GetType() == NETOUTPUT) {
-      continue;
-    }
-    if ((node->GetInControlNodesSize() != 0 || node->GetInDataNodesSize() != 0 ||
-         graph_has_only_one_node_except_netoutput) &&
-        node->GetOutDataNodesSize() == 0 && node->GetOutControlNodesSize() == 0) {
-      GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(node->GetOutControlAnchor(), net_out_node->GetInControlAnchor()),
-                              "[Add][ControlEdge] between %s and %s failed", node->GetName().c_str(),
-                              net_out_node->GetName().c_str());
-      GELOGD("Add ctrl edge success. src name: %s, dst name: %s", node->GetName().c_str(),
-             net_out_node->GetName().c_str());
-    }
   }
   return GRAPH_SUCCESS;
 }
@@ -1856,8 +1828,6 @@ graphStatus ComputeGraphImpl::AddNetOutputNodeToGraph(const ComputeGraphPtr &com
     GELOGI("Both output, target and special nodes are empty! add net output node");
     output_node = AddNode(net_output_desc, compute_graph);
     GE_CHECK_NOTNULL(output_node);
-    GE_CHK_STATUS_RET(AddCtrlEdgesBetweenLeafAndNetOutput(compute_graph, output_node),
-                      "[Add][CtrlEdges] between leaf and netoutput in graph:%s failed", GetName().c_str());
     GE_ASSERT_TRUE(ge::AttrUtils::SetInt(output_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0),
                    "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
                    output_node->GetName().c_str(), output_node->GetType().c_str());
@@ -2091,9 +2061,8 @@ graphStatus ComputeGraphImpl::UnLinkControlAnchorOfNetoutput(const ge::NodePtr &
       auto node = peer_out_control_anchor->GetOwnerNode();
       const auto iter = targets_.find(node);
       if (iter != targets_.end()) {
-        // parser阶段先创建的NetOutput，再设置的ATTR_ATC_USER_DEFINE_OUTPUT_NODES属性，导致图上叶子节点也向NetOutput连了控制边，实际不需要连
         // 如果是Target又是Output，则不需要控制边，因为后续会连数据边
-        if (is_user_define_output_nodes_ || CheckNodeIsInOutputNodes(node)) {
+        if (CheckNodeIsInOutputNodes(node)) {
           GE_ASSERT_SUCCESS(in_control_anchor->Unlink(peer_out_control_anchor),
                             "Op:%s(%s) unlink control edge from op:%s(%s) failed", net_out_node->GetName().c_str(),
                             net_out_node->GetType().c_str(), node->GetName().c_str(), node->GetType().c_str());
