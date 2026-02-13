@@ -236,7 +236,7 @@ class FakeAiCoreOpsKernelBuilder : public FakeOpsKernelBuilder {
 };
 } // namespace
 struct CommonSetupUtil {
-  static void inline CommonSetup() {
+  static void inline CommonSetup(bool enable_autofuse = true) {
     backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
     backup_operator_creators_ = ge::OperatorFactoryImpl::operator_creators_;
 
@@ -284,7 +284,9 @@ struct CommonSetupUtil {
     auto work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
 
-    mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1); // 开启自动融合
+    if (enable_autofuse) {
+      mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1); // 开启自动融合
+    }
   }
   static void inline CommonTearDown() {
     GEFinalize();

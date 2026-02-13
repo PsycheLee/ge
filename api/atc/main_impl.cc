@@ -1996,6 +1996,14 @@ int32_t main_impl(int32_t argc, char* argv[]) {
       ret = FAILED;
       break;
     }
+    if (!FLAGS_input_hint_shape.empty()) {
+      std::string reason("The option[--input_hint_shape] is not support, please do not set it.");
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"--input_hint_shape", FLAGS_input_hint_shape.c_str(), reason.c_str()}));
+      GELOGE(FAILED, "[Check][Parameter]%s", reason.c_str());
+      ret = FAILED;
+      break;
+    }
     if (!FLAGS_singleop.empty()) {
       ret = CheckAndRunSingleOp();
       break;
