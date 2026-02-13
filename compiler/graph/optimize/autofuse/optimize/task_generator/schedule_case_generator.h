@@ -39,7 +39,7 @@ class FusionCaseGenerator {
       task.has_load_store_conversion = HasLoadStoreConversion();
       GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
                         "Failed to partition graph");
-      if (need_update_axis && task.grouped_graphs.size() > 1) {
+      if (need_update_axis) {
         GE_ASSERT_SUCCESS(UpdateAxisSizes(task.grouped_graphs));
       }
       tasks.emplace_back(std::move(task));
