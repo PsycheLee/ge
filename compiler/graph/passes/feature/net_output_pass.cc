@@ -289,6 +289,16 @@ Status NetOutputPass::AddCtrlEdgesBetweenLeafAndNetOutput(const ComputeGraphPtr 
   return SUCCESS;
 }
 
+Status NetOutputPass::UpdateNetOutputFormat(const ge::NodePtr &net_output) const {
+  auto op_desc = net_output->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  for (size_t i = 0U; i < op_desc->GetAllInputsDesc().size(); i++) {
+    auto input_desc = op_desc->MutableInputDesc(i);
+    input_desc->SetFormat(FORMAT_ND);
+    input_desc->SetOriginFormat(FORMAT_ND);
+  }
+  return GRAPH_SUCCESS;
+}
 
 REG_PASS_OPTION("NetOutputPass").LEVELS(OoLevel::kO0);
 }  // namespace ge
