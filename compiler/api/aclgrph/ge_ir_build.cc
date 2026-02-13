@@ -105,6 +105,19 @@ void SetBuildGraphModeOffline(std::map<std::string, std::string> &options) {
   GELOGI("build graph mode option set value to offset");
   options[OPTION_BUILD_GRAPH_MODE] = kOffline;
 }
+
+// input_hint_shape暂不支持
+Status CheckInputHintShape(const std::map<std::string, std::string> &global_options) {
+  auto iter = global_options.find(INPUT_HINT_SHAPE);
+  if (iter != global_options.end() && !iter->second.empty()) {
+    const std::string reason = "input_hint_shape option is not supported. Please do not set it.";
+    REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
+                              std::vector<const char_t *>({reason.c_str()}));
+    GELOGE(GRAPH_FAILED, "[Check][Param] %s", reason.c_str());
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
 }  // namespace
 
 Status VerifyVarOffset(const ComputeGraphPtr &root_graph,
@@ -313,6 +326,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
            "tuning.");
     return GRAPH_FAILED;
   }
+  GE_ASSERT_GRAPH_SUCCESS(CheckInputHintShape(global_options));
   // print global option map
   ge::PrintOptionMap(global_options, "global option");
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());

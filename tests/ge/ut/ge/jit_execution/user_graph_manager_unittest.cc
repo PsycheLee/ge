@@ -242,6 +242,7 @@ TEST_F(UserGraphsManagerlUT, ExecuteGraphWithStreamAsync_Success) {
 }
 
 TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_success_when_input_dynamic_graph_not_partition) {
+  unsetenv("AUTOFUSE_FLAGS");
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
@@ -716,6 +717,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
 }
 
 TEST_F(UserGraphsManagerlUT, return_compile_summary_execute_success_when_input_static_graph_not_partition_extern_stream) {
+  unsetenv("AUTOFUSE_FLAGS");
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
