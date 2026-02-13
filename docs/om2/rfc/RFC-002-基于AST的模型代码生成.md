@@ -83,8 +83,8 @@ OM2 在编译阶段即生成可直接执行的模型源代码，并将模型加�
       <td><strong>164.98</strong></td>
       <td>72.31</td>
       <td>31.98</td>
-      <td><strong>49.21</strong></td>
-      <td><strong>43.41</strong></td>
+      <td><strong>115.20</strong></td>
+      <td><strong>81.77</strong></td>
     </tr>
     <tr>
       <td>deberta_Opset16</td>
