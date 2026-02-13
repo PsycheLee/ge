@@ -70,7 +70,7 @@ TEST_F(BroadcastMultiAxesST, BroadcastMultiAxesCodegen) {
     InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, fused_schedule_result);
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
-    kernel_file << tilig_stub << result.kernel;
+    kernel_file << tilig_stub << ReplaceIncludeLines(result.kernel);
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
   }
