@@ -21,6 +21,7 @@
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "ascir_utils.h"
+#include "e2e_common.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
@@ -369,7 +370,7 @@ TEST_F(ScheduleMultiGoupWsReuseOutputTest, ScheduleMultiGoupWsReuseOutputCodegen
 
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(fused_schedule_result, result),0);
-    kernel_file << tilig_stub << result.kernel;
+    kernel_file << tilig_stub << ReplaceIncludeLines(result.kernel);
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
   }
