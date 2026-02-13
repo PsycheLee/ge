@@ -51,6 +51,7 @@ class ConcatGroupPartitioner {
                           std::vector<ConcatGroup>::value_type &rhs_group);
   ge::Status RecomputeNodesCrossGroups(const std::vector<ConcatGroup> &groups, bool &has_recompute) const;
   ge::Status FindFirstMultiOutputAnchors(const ge::InDataAnchorPtr &in_anchor, int32_t end_index,
+                                         std::set<ge::InDataAnchorPtr> &visited_in_anchors,
                                          ge::InDataAnchorPtr &to_split) const;
   ge::Status CheckIsAncestorOfConcat(const ge::OutDataAnchorPtr &out_anchor, int32_t start_index,
                                      const ge::Expression &concat_dim_size, bool &need_split) const;

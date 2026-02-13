@@ -82,7 +82,7 @@ Status ScheduleGroupGraphPartitioner::NeedRefreshAxisSize(const ::ascir::ImplGra
   for (const auto &node : optimize_graph.GetAllNodes()) {
     ++all_node_num;
   }
-  need_refresh = (all_node_num == asc_nodes.size());
+  need_refresh = (all_node_num != asc_nodes.size());
   GELOGD("all node num = %zu, connected node num = %zu, need_refresh = %d", all_node_num, asc_nodes.size(),
          static_cast<int32_t>(need_refresh));
   return ge::SUCCESS;
