@@ -96,7 +96,7 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     // cpu编译不支持多进程并法编译，修改kernel为单kernel编译的方式
     std::stringstream ss_in;
     std::stringstream ss_out;
-    ss_in << result.kernel;
+    ss_in << ReplaceIncludeLines(result.kernel);
     std::string line;
     while (std::getline(ss_in, line)) {
       if (line.find("#if TILING") != std::string::npos) {
@@ -105,7 +105,7 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
         ss_out << line << std::endl;
       }
     }
-    kernel_file << tiling_stub << ss_out.str();
+    kernel_file << tiling_stub << "#include \"kernel_operator_list_tensor_intf.h\"" << ss_out.str();
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
 
