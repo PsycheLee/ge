@@ -20,6 +20,7 @@ class ResultCheckerUtils {
   static std::string DefineCheckerFunction();
   static bool IsFileContainsString(const std::string &filename, const std::string &search_sub_string);
   static bool ReplaceLogMacros(const std::string& filename = "autofuse_tiling_func_common.h");
+  static bool ReplaceLogMacrosGeneric(const std::string& filename = "autofuse_tiling_func_common.h");
   static std::string GetDependAscendIncPath();
 };
 }  // namespace att

@@ -59,29 +59,281 @@ int main() {
 }
 )";
 
+// TODO 后续该函数提供Utils方法单独生成
+std::string kConcatTilingTestHead = R"(
+#ifndef ATT_TILING_TEST_CONCAT_H_
+#define ATT_TILING_TEST_CONCAT_H_
+#include <cstdint>
+#include <array>
+#include <iostream>
+#include <unordered_map>
+
+// 包含主头文件，获取 TilingData 类型定义
+#include "Concat_tiling_data.h"
+
+namespace optiling {
+
+// ATT缓存相关常量
+constexpr size_t kInputShapeSize = 1;
+constexpr size_t kOperatorCacheCapacity = 24;  // 算子级缓存容量
+constexpr double kLoadFactorThreshold = 0.8;   // 负载因子阈值
+
+// TilingDataCopy 结构体 - 用于 Group 级别缓存存储
+struct TilingDataCopy {
+  uint32_t ND;
+  void set_ND(uint32_t val) { ND = val; }
+  inline uint32_t get_ND() { return ND; }
+  uint32_t block_dim;
+  void set_block_dim(uint32_t val) { block_dim = val; }
+  inline uint32_t get_block_dim() { return block_dim; }
+  uint32_t ndb_size;
+  void set_ndb_size(uint32_t val) { ndb_size = val; }
+  inline uint32_t get_ndb_size() { return ndb_size; }
+  uint32_t ndbt_size;
+  void set_ndbt_size(uint32_t val) { ndbt_size = val; }
+  inline uint32_t get_ndbt_size() { return ndbt_size; }
+  uint32_t q0_size;
+  void set_q0_size(uint32_t val) { q0_size = val; }
+  inline uint32_t get_q0_size() { return q0_size; }
+  uint32_t q1_size;
+  void set_q1_size(uint32_t val) { q1_size = val; }
+  inline uint32_t get_q1_size() { return q1_size; }
+  uint32_t tiling_key;
+  void set_tiling_key(uint32_t val) { tiling_key = val; }
+  inline uint32_t get_tiling_key() { return tiling_key; }
+  uint32_t ub_size;
+  void set_ub_size(uint32_t val) { ub_size = val; }
+  inline uint32_t get_ub_size() { return ub_size; }
+};
+// FixedSizeHashMap 模板类 - 固定大小的哈希表，用于缓存
+template <size_t KEY_SIZE, size_t CAPACITY, typename VALUE_TYPE>
+class FixedSizeHashMap {
+private:
+  using Key = std::array<uint32_t, KEY_SIZE>;
+  using Value = VALUE_TYPE;
+
+  enum BucketState { kEmpty, kOccupied, kDeleted };
+  struct Bucket {
+    Key key;
+    Value value;
+    BucketState state;
+  };
+
+  std::array<Bucket, CAPACITY> buckets;
+  size_t size_ = 0;
+
+  // Hash - 大驼峰命名
+  size_t Hash(const Key &key) const {
+    size_t hash = 0;
+    for (const auto& value : key) {
+      constexpr uint32_t kHashPrime = 0x9e3779b9;  // 黄金比例的整数表示，用于hash混合
+      hash ^= value + kHashPrime + (hash << 6) + (hash >> 2);
+    }
+    return hash;
+  }
+
+  // FindIndex - 大驼峰命名
+  size_t FindIndex(const Key &key) const {
+    size_t hash = Hash(key) % CAPACITY;
+    size_t start = hash;
+    do {
+      if (buckets[hash].state == kEmpty) {
+        return CAPACITY;
+      } else if (buckets[hash].state == kOccupied && buckets[hash].key == key) {
+        return hash;
+      }
+      hash = (hash + 1) % CAPACITY;
+    } while (hash != start);
+    return CAPACITY;
+  }
+
+public:
+  FixedSizeHashMap() : size_(0) {
+    for (size_t i = 0; i < CAPACITY; ++i) {
+      buckets[i].state = kEmpty;
+    }
+  }
+
+  // Find - 大驼峰命名
+  Value* Find(const Key &key) {
+    size_t index = FindIndex(key);
+    if (index < CAPACITY && buckets[index].state == kOccupied) {
+      return &buckets[index].value;
+    }
+    return nullptr;
+  }
+const Value* Find(const Key &key) const {
+    return const_cast<FixedSizeHashMap*>(this)->Find(key);
+  }
+
+  // Insert - 大驼峰命名
+  bool Insert(const Key &key, const Value &value) {
+    if (size_ >= CAPACITY * kLoadFactorThreshold) {
+      return false;  // 80%容量阈值
+    }
+    size_t index = FindIndex(key);
+    if (index >= CAPACITY) {
+      size_t hash = Hash(key) % CAPACITY;
+      for (size_t i = 0; i < CAPACITY; ++i) {
+        index = (hash + i) % CAPACITY;
+        if (buckets[index].state == kEmpty) {
+          buckets[index].key = key;
+          buckets[index].value = value;
+          buckets[index].state = kOccupied;
+          size_++;
+          return true;
+        }
+      }
+      return false;
+    }
+    buckets[index].value = value;
+    return true;
+  }
+
+  // Erase - 大驼峰命名
+  bool Erase(const Key &key) {
+    size_t index = FindIndex(key);
+    if (index < CAPACITY && buckets[index].state == kOccupied) {
+      buckets[index].state = kDeleted;
+      size_--;
+      return true;
+    }
+    return false;
+  }
+// Clear - 大驼峰命名
+  void Clear() {
+    for (auto& bucket : buckets) {
+      bucket.state = kEmpty;
+    }
+    size_ = 0;
+  }
+
+  size_t Size() const { return size_; }
+  bool Empty() const { return size_ == 0; }
+};
+
+namespace AscGraph0ScheduleResult0G0 {
+
+// GroupLevelCache 类型别名 - Group 级别缓存
+using GroupLevelCache = FixedSizeHashMap<kInputShapeSize, 4, TilingDataCopy>;
+
+// 前向声明 - GetTiling 函数将在 Concat_tiling_func.cpp 中实现
+bool GetTiling(AscGraph0ScheduleResult0G0TilingData &tiling_data,
+               std::unordered_map<int64_t, uint64_t> &workspace_map,
+               int32_t tilingCaseId,
+               GroupLevelCache *cache = nullptr);
+
+} // namespace AscGraph0ScheduleResult0G0
+
+} // namespace optiling
+
+#endif
+)";
+
 std::string kRunTilingFuncMainSameND = R"(
 #include <iostream>
+#include <unordered_map>
 #include "Concat_tiling_data.h"
+#include "Concat_tiling_test.h"
+
 using namespace optiling;
 
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_graph0_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
 int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+  // ========== Group 级别缓存测试 ==========
+  std::cout << "\n========== Group 级别缓存测试 ==========" << std::endl;
+  AscGraph0ScheduleResult0G0::GroupLevelCache group_cache;
+  // Test 1: ND = 1024，首次执行（不命中）
+  std::cout << "\n--- Test 1: ND = 1024 (首次执行) ---" << std::endl;
+  AscGraph0ScheduleResult0G0TilingData tilingData1;
+  tilingData1.set_ND(1024);
+  tilingData1.set_block_dim(64);
+  tilingData1.set_ub_size(245760);
+  std::unordered_map<int64_t, uint64_t> workspace_map1;
+  if (!AscGraph0ScheduleResult0G0::GetTiling(
+        tilingData1, workspace_map1, -1, &group_cache)) {
+    std::cout << "Test 1 failed" << std::endl;
     return -1;
   }
+  std::cout << "get_tiling_key = " << tilingData1.get_tiling_key() << std::endl;
+  std::cout << "ND = " << tilingData1.get_ND() << std::endl;
+  // Test 2: ND = 1024，再次执行（应命中 Group 缓存）
+  std::cout << "\n--- Test 2: ND = 1024 (应命中 Group 缓存) ---" << std::endl;
+  AscGraph0ScheduleResult0G0TilingData tilingData2;
+  tilingData2.set_ND(1024);
+  tilingData2.set_block_dim(64);
+  tilingData2.set_ub_size(245760);
+
+  std::unordered_map<int64_t, uint64_t> workspace_map2;
+  if (!AscGraph0ScheduleResult0G0::GetTiling(
+        tilingData2, workspace_map2, -1, &group_cache)) {
+    std::cout << "Test 2 failed" << std::endl;
+    return -1;
+  }
+  std::cout << "get_tiling_key = " << tilingData2.get_tiling_key() << std::endl;
+  std::cout << "ND = " << tilingData2.get_ND() << std::endl;
+  // Test 3: ND = 2048，首次执行（不命中）
+  std::cout << "\n--- Test 3: ND = 2048 (首次执行) ---" << std::endl;
+  AscGraph0ScheduleResult0G0TilingData tilingData3;
+  tilingData3.set_ND(2048);
+  tilingData3.set_block_dim(64);
+  tilingData3.set_ub_size(245760);
+
+  std::unordered_map<int64_t, uint64_t> workspace_map3;
+  if (!AscGraph0ScheduleResult0G0::GetTiling(
+        tilingData3, workspace_map3, -1, &group_cache)) {
+    std::cout << "Test 3 failed" << std::endl;
+    return -1;
+  }
+  std::cout << "get_tiling_key = " << tilingData3.get_tiling_key() << std::endl;
+  std::cout << "ND = " << tilingData3.get_ND() << std::endl;
+
+  // Test 4: ND = 2048，再次执行（应命中 Group 缓存）
+  std::cout << "\n--- Test 4: ND = 2048 (应命中 Group 缓存) ---" << std::endl;
+  AscGraph0ScheduleResult0G0TilingData tilingData4;
+  tilingData4.set_ND(2048);
+  tilingData4.set_block_dim(64);
+  tilingData4.set_ub_size(245760);
+
+  std::unordered_map<int64_t, uint64_t> workspace_map4;
+  if (!AscGraph0ScheduleResult0G0::GetTiling(
+        tilingData4, workspace_map4, -1, &group_cache)) {
+    std::cout << "Test 4 failed" << std::endl;
+    return -1;
+  }
+  std::cout << "get_tiling_key = " << tilingData4.get_tiling_key() << std::endl;
+  std::cout << "ND = " << tilingData4.get_ND() << std::endl;
+
+  // ========== Operator 级别缓存测试 ==========
+  std::cout << "\n========== Operator 级别缓存测试 ==========" << std::endl;
+
+  // Test 5: ND = 4096，首次执行（不命中）
+  std::cout << "\n--- Test 5: ND = 4096 (首次执行) ---" << std::endl;
+  graph_ndTilingData tilingData5;
+  tilingData5.set_block_dim(64);
+  tilingData5.set_ub_size(245760);
+  tilingData5.graph0_result0_g0_tiling_data.set_ND(4096);
+
+  if (!GetTiling(tilingData5)) {
+    std::cout << "Test 5 failed" << std::endl;
+    return -1;
+  }
+  std::cout << "get_tiling_key = " << tilingData5.get_graph0_tiling_key() << std::endl;
+  std::cout << "ND = " << tilingData5.graph0_result0_g0_tiling_data.get_ND() << std::endl;
+
+  // Test 6: ND = 4096，再次执行（应命中 Operator 缓存）
+  std::cout << "\n--- Test 6: ND = 4096 (应命中 Operator 缓存) ---" << std::endl;
+  graph_ndTilingData tilingData6;
+  tilingData6.set_block_dim(64);
+  tilingData6.set_ub_size(245760);
+  tilingData6.graph0_result0_g0_tiling_data.set_ND(4096);
+
+  if (!GetTiling(tilingData6)) {
+    std::cout << "Test 6 failed" << std::endl;
+    return -1;
+  }
+  std::cout << "get_tiling_key = " << tilingData6.get_graph0_tiling_key() << std::endl;
+  std::cout << "ND = " << tilingData6.graph0_result0_g0_tiling_data.get_ND() << std::endl;
+  std::cout << "\n========== All tests passed ==========" << std::endl;
   return 0;
 }
 )";
@@ -101,7 +353,7 @@ class STestGenConcat : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
-//     dlog_setlevel(GE, 0, 1);
+     dlog_setlevel(GE, 0, 1);
     att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
     att::AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
@@ -2193,6 +2445,10 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   oss << kRunTilingFuncMainSameND;
+  oss.close();
+  EXPECT_EQ(ResultCheckerUtils::ReplaceLogMacrosGeneric("Concat_tiling_func.cpp"), true);
+  oss.open("Concat_tiling_test.h", std::ios::out);
+  oss << kConcatTilingTestHead;
   oss.close();
   ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
