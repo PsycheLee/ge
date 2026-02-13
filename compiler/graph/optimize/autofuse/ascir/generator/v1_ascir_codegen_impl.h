@@ -1167,6 +1167,7 @@ class WhereAscIrCodegenImpl : public AscIrCodegen {
       "basic_api/kernel_operator_vec_vconv_intf.h",
       "basic_api/kernel_operator_vec_cmpsel_intf.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
       "basic_api/kernel_operator_vec_transpose_intf.h",
     };
   }
@@ -1196,6 +1197,7 @@ class SelectAscIrCodegenImpl : public AscIrCodegen {
       "basic_api/kernel_operator_vec_vconv_intf.h",
       "basic_api/kernel_operator_vec_cmpsel_intf.h",
       "basic_api/kernel_operator_vec_binary_intf.h",
+      "basic_api/kernel_operator_vec_binary_scalar_intf.h",
       "basic_api/kernel_operator_vec_transpose_intf.h",
     };
   }
