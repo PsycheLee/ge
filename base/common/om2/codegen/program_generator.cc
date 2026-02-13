@@ -374,14 +374,18 @@ Status GenArgsTableImpl(Om2CodegenContext &context, Program &program) {
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
+    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
+      GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
+      continue;
+    }
     auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? task_def->kernel_with_handle().context().kernel_type()
                                                       : task_def->kernel().context().kernel_type();
-    auto &task_code_generator = context.task_code_generator_list.at(i);
-    const auto op_index = task_code_generator->ParseOpIndex(*task_def);
-    const OpDescPtr op_desc = op_list.at(op_index);
-    size_t input_size = op_desc->GetAllInputsSize();
-    size_t output_size = op_desc->GetAllOutputsDescSize();
     if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
+      auto &task_code_generator = context.task_code_generator_list.at(i);
+      const auto op_index = task_code_generator->ParseOpIndex(*task_def);
+      const OpDescPtr op_desc = op_list.at(op_index);
+      size_t input_size = op_desc->GetAllInputsSize();
+      size_t output_size = op_desc->GetAllOutputsDescSize();
       uint64_t args_size = sizeof(uint64_t) * (input_size + output_size);
       argsSize.push_back(args_size);
       argsOffset.push_back(host_args_len);
@@ -411,6 +415,11 @@ Status GenArgsTableImpl(Om2CodegenContext &context, Program &program) {
   uint64_t aicpu_task_index = 0;
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
+    auto task_type = static_cast<ModelTaskType>(task_def->type());
+    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
+      GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
+      continue;
+    }
     auto &task_code_generator = context.task_code_generator_list.at(i);
     const auto op_index = task_code_generator->ParseOpIndex(*task_def);
     if (op_index == kInvalidOpIndex) {
