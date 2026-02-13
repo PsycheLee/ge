@@ -42,14 +42,28 @@ ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_prin
   // 生成缓存函数
   std::string cache_decl = R"(
 // 第二级：Group间缓存（通过参数传递）
-static inline bool FindGroupCache(const std::array<uint32_t, kInputShapeSize>& key,
+static inline bool FindGroupCache(const std::array<uint32_t, kInputShapeSize> &key,
                                    )" + tiling_data_type_name + R"(& tiling_data,
                                    GroupLevelCache &group_level_cache) {
   auto *result = group_level_cache.Find(key);
   if (result != nullptr) {
+    OP_LOGI(OP_NAME, "[Group Cache] HIT!key[%s]", [&key]()->std::string {
+      std::string out;
+      for (auto axis : key) {
+        out.append(std::to_string(axis));
+      }
+      return out;
+    }.operator()().c_str());
     GetScheduleGroupTilingData(*result, tiling_data);
     return true;
   }
+  OP_LOGI(OP_NAME, "[Group Cache] MISS! key=[%s]", [&key]()->std::string {
+    std::string out;
+    for (auto axis : key) {
+      out.append(std::to_string(axis));
+    }
+    return out;
+  }.operator()().c_str());
   return false;
 }
 
@@ -57,7 +71,16 @@ static inline bool FindGroupCache(const std::array<uint32_t, kInputShapeSize>& k
 static inline bool SaveGroupCache(const std::array<uint32_t, kInputShapeSize>& key,
                                    const TilingDataCopy& data,
                                    GroupLevelCache &group_level_cache) {
-  return group_level_cache.Insert(key, data);
+  bool success = group_level_cache.Insert(key, data);
+  OP_LOGI(OP_NAME, "[Group Cache] SAVE %s: key=[%s], tiling_key=%u\n",
+         success ? "SUCCESS" : "FAILED", [&key]()->std::string {
+           std::string out;
+           for (auto axis : key) {
+             out.append(std::to_string(axis));
+           }
+           return out;
+         }.operator()().c_str(), data.tiling_key);
+  return success;
 }
 
 )";

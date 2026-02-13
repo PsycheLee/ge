@@ -272,10 +272,25 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
   static )" << tiling_data_type_name << R"(* FindOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key) {
     )" << tiling_data_type_name << R"(* result = GetOperatorCache().Find(shape_key);
     if (result != nullptr) {
+      OP_LOGI(OP_NAME, "[Operator Cache] HIT! key=[%s]", [&shape_key]()->std::string {
+        std::string out;
+        for (auto axis : shape_key) {
+          out.append(std::to_string(axis));
+        }
+        return out;
+      }.operator()().c_str());
       // 更新访问计数
       size_t hash = Hash(shape_key);
       size_t index = hash % kOperatorCacheCapacity;
       access_counts_[index]++;
+    } else {
+      OP_LOGI(OP_NAME, "[Operator Cache] MISS! key=[%s]", [&shape_key]()->std::string {
+        std::string out;
+        for (auto axis : shape_key) {
+          out.append(std::to_string(axis));
+        }
+        return out;
+      }.operator()().c_str());
     }
     return result;
   }
@@ -287,8 +302,22 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
 
     // 1. 尝试直接插入
     if (cache.Insert(shape_key, tiling_data)) {
+      OP_LOGI(OP_NAME, "[Operator Cache] SAVE SUCCESS: key=[%s]", [&shape_key]()->std::string {
+        std::string out;
+        for (auto axis : shape_key) {
+          out.append(std::to_string(axis));
+        }
+        return out;
+      }.operator()().c_str());
       return true;
     }
+    OP_LOGI(OP_NAME, "[Operator Cache] SAVE FAILED (cache full), key=[%s]", [&shape_key]()->std::string {
+      std::string out;
+      for (auto axis : shape_key) {
+        out.append(std::to_string(axis));
+      }
+      return out;
+    }.operator()().c_str());
 
     // 2. 缓存满，执行LRU老化
     if (cache.Size() >= kOperatorCacheCapacity) {
@@ -302,6 +331,7 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
         }
       }
 
+      OP_LOGI(OP_NAME, "[Operator Cache] Clearing cache (LRU), min_count=%lu", min_count);
       // 淘汰最少使用的条目（简化处理：清空后重新插入）
       cache.Clear();
       for (size_t i = 0; i < kOperatorCacheCapacity; ++i) {
