@@ -23,11 +23,16 @@ AscendCL（Ascend Computing Language）是一套用于在昇腾平台上开发�
 在离线场景下，调用 aclmdlLoad 系列接口加载 OM2 模型，调用 aclmdlExecute 系列接口执行推理。ACL 接口内部区分 OM2 和 OM，从用户视角看，OM2 接口原型与调用流程均与 OM 模型一致。
 
 - 如何区分 OM2 和 OM 模型
-OM2 是 ZIP 文件，首部字符固定为[0x504B0304];OM 文件是私有格式，首部字符固定为[0x494D4F44]。可通过首部字符来区分模型文件。
+
+  OM2 是 ZIP 文件，首部字符固定为[0x504B0304];OM 文件是私有格式，首部字符固定为[0x494D4F44]。可通过首部字符来区分模型文件。
+
 - 如何管理模型 model_id
-GE成功加载模型后返回 model_id 作为后续识别模型的标志。
+
+  GE成功加载模型后返回 model_id 作为后续识别模型的标志。
+
 - 模型管理与执行
-OM2ModelExecutor 用于支持 OM2 模型的加载与执行。加载模型时由 ACL 创建和缓存该执行器，执行时通过 model_id 获取对应的执行器并调用执行接口。
+
+  OM2ModelExecutor 用于支持 OM2 模型的加载与执行。加载模型时由 ACL 创建和缓存该执行器，执行时通过 model_id 获取对应的执行器并调用执行接口。
 
 
 ### om2 executor 管理
