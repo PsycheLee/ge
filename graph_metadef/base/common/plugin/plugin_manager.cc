@@ -243,7 +243,10 @@ Status PluginManager::ReversePathString(std::string &path_str) {
 // 才可以由对外接口aclGetCustomOpLibPath获取。
 // 而aclGetCustomOpLibPath当前是编译在libregister.so中，plugin_manager.cc则在更基础的libgraph_base.so中，
 // 所以此处采用一个static string保存，避免反向依赖。
+#if __cplusplus >= 201703L
+#else
 std::string PluginManager::custom_op_lib_path_ = {};
+#endif
 void PluginManager::SetCustomOpLibPath(const std::string &custom_op_Lib_path) {
   custom_op_lib_path_ = custom_op_Lib_path;
 }
