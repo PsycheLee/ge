@@ -728,6 +728,7 @@ TEST_F(UtestGraphPassesNetOutputPass, check_order_and_const_flag_success) {
 
   ge::OpDescPtr const_node_desc = std::make_shared<ge::OpDesc>("const_output", CONSTANT);
   const_node_desc->AddOutputDesc(ge::GeTensorDesc());
+  const_node_desc->MutableOutputDesc(0)->SetFormat(FORMAT_NCHW);
   ge::NodePtr const_node = compute_graph->AddNode(const_node_desc);
   EXPECT_NE(const_node, nullptr);
   NodePtr mul1 = compute_graph->FindNode("Mul1");
@@ -760,8 +761,14 @@ TEST_F(UtestGraphPassesNetOutputPass, check_order_and_const_flag_success) {
   string str;
   for (ge::NodePtr input_data_node : net_out_node->GetInDataNodes()) {
     str += input_data_node->GetName() + ";";
+    EXPECT_EQ(input_data_node->GetOpDesc()->GetOutputDesc(0).GetFormat(), FORMAT_NCHW);
   }
   EXPECT_EQ(str, "const_output;Mul2;");
+
+  for (const auto &input_desc : net_out_node->GetOpDesc()->GetAllInputsDescPtr()) {
+    EXPECT_EQ(input_desc->GetFormat(), FORMAT_ND);
+    EXPECT_EQ(input_desc->GetOriginFormat(), FORMAT_ND);
+  }
 
   // Check control input
   int control_node_num = net_out_node->GetInControlNodes().size();
