@@ -1,23 +1,10 @@
 #!/usr/bin/python3
 # coding=utf-8
-
-# ----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
-# CANN Open Software License Agreement Version 2.0 (the "License").
-# Please refer to the License for details. You may not use this file except in compliance with the License.
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-# See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------------------------------------
-
-
+# 遵循CANN Open Software License Agreement Version 2.0协议
 import sys
 import os
 import torch
 import torch_npu
-from torch_npu.testing.testcase import TestCase, run_tests
-torch.ops.load_library("libascendc_ops.so")
 
 # 环境校验
 assert torch.npu.is_available(), "NPU is not available!"
@@ -67,4 +54,5 @@ class TestCustomAdd(TestCase):
         print("Invalid input shape test passed!")
 
 if __name__ == "__main__":
+    # 运行测试
     run_tests()

@@ -1,74 +1,77 @@
-cmake_minimum_required(VERSION 3.5.1)
-set(ASCEND_PATH $ENV{ASCEND_HOME_PATH})
-set(INCLUDE_DIR ${ASCEND_PATH}/include)
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# 遵循CANN Open Software License Agreement Version 2.0协议
+# ----------------------------------------------------------------------------------------------------------
+cmake_minimum_required(VERSION 3.16)
+find_package(ASC REQUIRED)
+project(kernel_samples LANGUAGES ASC CXX)
+find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 
-FILE(GLOB SRC_LIST
-        csrc/ge_adapt/*.cpp)
-set(common_compile_options
+# 校验ASCEND_HOME_PATH环境变量
+if(NOT DEFINED ENV{ASCEND_HOME_PATH})
+    set(ENV{ASCEND_HOME_PATH} /usr/local/Ascend)
+    message(WARNING "ASCEND_HOME_PATH not set, use default: $ENV{ASCEND_HOME_PATH}")
+endif()
+
+# 获取PyTorch的CMake路径
+execute_process(
+        COMMAND ${Python3_EXECUTABLE} -c "import torch; print(torch.utils.cmake_prefix_path)"
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        OUTPUT_VARIABLE TORCH_CMAKE_PREFIX_PATH
+)
+find_package(Torch REQUIRED HINTS ${TORCH_CMAKE_PREFIX_PATH})
+
+# 获取torch-npu的安装路径
+execute_process(
+        COMMAND ${Python3_EXECUTABLE} -c "import os, torch_npu; print(os.path.dirname(torch_npu.__file__))"
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        OUTPUT_VARIABLE TORCH_NPU_PATH
+)
+set(TORCH_NPU_INCLUDE_DIRS ${TORCH_NPU_PATH}/include)
+set(TORCH_NPU_LIBRARIES ${TORCH_NPU_PATH}/lib)
+
+# 编译自定义算子库（动态库）
+add_library(ascendc_ops SHARED
+        add_custom.asc
+)
+
+# 头文件依赖
+target_include_directories(ascendc_ops PRIVATE
+        ${TORCH_INCLUDE_DIRS}
+        ${TORCH_NPU_INCLUDE_DIRS}
+        $ENV{ASCEND_HOME_PATH}/include
+        $ENV{ASCEND_HOME_PATH}/include/ascendc
+)
+
+# 链接依赖库
+target_link_libraries(ascendc_ops PRIVATE
+        torch_npu
+        ${TORCH_LIBRARIES}
+        Python3::Python
+        $ENV{ASCEND_HOME_PATH}/lib64/libascendcl.so
+)
+
+# 链接路径
+target_link_directories(ascendc_ops PRIVATE
+        ${TORCH_NPU_LIBRARIES}
+        $ENV{ASCEND_HOME_PATH}/lib64
+)
+
+# 编译选项：适配Ascend 950PR/DT（dav-2201架构）
+target_compile_options(ascendc_ops PRIVATE
+        ${TORCH_CXX_FLAGS}
         -std=c++17
-        -Wall
-)
-set(common_compile_definitions
-        _GLIBCXX_USE_CXX11_ABI=0
-)
-message(STATUS "ASCEND_PATH: ${ASCEND_PATH}")
-set(MY_PROJECT_NAME "cust_opapi")
-############ libcust_opapi.so ############
-add_library(${MY_PROJECT_NAME} SHARED ${SRC_LIST})
-
-# 固定.so名字
-set_target_properties(${MY_PROJECT_NAME} PROPERTIES
-        OUTPUT_NAME cust_opapi
-)
-target_compile_options(${MY_PROJECT_NAME} PRIVATE
-        ${common_compile_options}
+        -D_GLIBCXX_USE_CXX11_ABI=0
+        $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
+        $<$<COMPILE_LANGUAGE:ASC>:--aicore-compile-only>
 )
 
-target_compile_definitions(${MY_PROJECT_NAME} PRIVATE
-        ${common_compile_definitions}
+# 输出库命名固定
+set_target_properties(ascendc_ops PROPERTIES
+        OUTPUT_NAME "ascendc_ops"
+        PREFIX "lib"
+        SUFFIX ".so"
 )
 
-
-target_include_directories(${MY_PROJECT_NAME} PRIVATE
-        ${INCLUDE_DIR}
-        ${INCLUDE_DIR}/graph
-        ${INCLUDE_DIR}/register
-        ${INCLUDE_DIR}/external
-)
-
-target_link_options(${MY_PROJECT_NAME} PRIVATE
-)
-
-target_link_directories(${MY_PROJECT_NAME} PRIVATE
-        ${ASCEND_PATH}/lib64/
-)
-
-target_link_libraries(${MY_PROJECT_NAME} PRIVATE
-        -Wl,--no-as-needed
-        ascendcl
-        lowering
-        -Wl,--as-needed
-)
-
-set(CUSTOM_INSTALL_PATH ${CMAKE_SOURCE_DIR}/build_out)
-set(OPS_INFO_PATH ${CMAKE_SOURCE_DIR}/src)
-
-
-message(STATUS "CUSTOM_INSTALL_PATH: ${CUSTOM_INSTALL_PATH}")
-message(STATUS "OPS_INFO_PATH: ${OPS_INFO_PATH}")
-install(
-        TARGETS ${MY_PROJECT_NAME}
-        DESTINATION ${CUSTOM_INSTALL_PATH}
-)
-
-set(MY_CUSTOM_INSTALL_PATH ${CUSTOM_INSTALL_PATH})
-
-install(CODE "
-    message(STATUS \"\")
-    message(STATUS \"===================================================\")
-    message(STATUS \"Installation of ${MY_PROJECT_NAME} completed!\")
-    message(STATUS \"Generated files are:\")
-    message(STATUS \"  ${MY_CUSTOM_INSTALL_PATH}/libcust_opapi.so\")
-    message(STATUS \"Please set environment variables:\")
-    message(STATUS \"  export ASCEND_CUSTOM_OPP_PATH=${MY_CUSTOM_INSTALL_PATH}:\$ASCEND_CUSTOM_OPP_PATH\")
-") 
+# 安装路径
+install(TARGETS ascendc_ops DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
