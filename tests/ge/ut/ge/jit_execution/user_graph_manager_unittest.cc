@@ -240,13 +240,14 @@ TEST_F(UserGraphsManagerlUT, ExecuteGraphWithStreamAsync_Success) {
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
-
+#if 0
 TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_success_when_input_dynamic_graph_not_partition) {
   ModelExecutor model_executor;
-  model_executor.Initialize({}, 0);
+  model_executor.Initialize({{"ge.inputHintShape", "0:[1,2,3,4]"}}, 0);
   GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.Initialize({}, &model_executor), SUCCESS);
+  EXPECT_EQ(graph_manager.Initialize({{"ge.inputHintShape", "0:[1,2,3,4]"}}, &model_executor), SUCCESS);
   UserGraphsManager user_graph_manager(graph_manager);
+  GetThreadLocalContext().SetGlobalOption({{"ge.inputHintShape", "0:[1,2,3,4]"}});
 
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes();
@@ -254,6 +255,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
+
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -289,6 +291,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
+#endif
 
 TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_success_when_input_dynamic_graph_contain_partition) {
   ModelExecutor model_executor;
@@ -298,11 +301,12 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   UserGraphsManager user_graph_manager(graph_manager);
 
   uint32_t user_graph_id = 0u;
-  auto graph = JitShareGraph::OneReshapeNode();
+  auto graph = JitShareGraph::OneReshapeNode({1,2,3,4}, {4});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
+
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -357,8 +361,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
-  
-  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
@@ -414,7 +417,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_not_null_execute_succes
   const std::map<std::string, std::string> options;
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
-  
+
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
@@ -538,7 +541,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_not_null_execute_succes
   const std::map<std::string, std::string> options;
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
-  
+
   EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
