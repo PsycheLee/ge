@@ -53,6 +53,9 @@ class NetOutputPass : public GraphPass {
 
   Status TryToSetOutputMaxSize(const NodePtr &output_node) const;
 
+  Status AddCtrlEdgesBetweenLeafAndNetOutput(const ComputeGraphPtr &compute_graph,
+                                             const ge::NodePtr &net_out_node) const;
+
   friend class ReUpdateNetOutputPass;
 };
 }  // namespace ge
