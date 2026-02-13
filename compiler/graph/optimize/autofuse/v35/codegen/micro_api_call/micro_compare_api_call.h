@@ -21,7 +21,7 @@ class MicroCompareApiCall final : public MicroApiCall {
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
 
  private:
-  bool second_input_scalar_ = true;
+  bool second_input_scalar_ = false;
 };
 }  // namespace codegen
 
