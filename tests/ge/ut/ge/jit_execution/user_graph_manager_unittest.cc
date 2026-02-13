@@ -249,12 +249,17 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   UserGraphsManager user_graph_manager(graph_manager);
 
   uint32_t user_graph_id = 0u;
-  auto graph = JitShareGraph::AllNormalNodes();
+  auto graph = JitShareGraph::AllNormalNodes({1, 2, 3, 4});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+
+  Shape input_shape({1, 2, 3, 4});
+  ge::TensorDesc td{input_shape, ge::FORMAT_ND, DT_INT32};
+  td.SetOriginShape(input_shape);
+  ge::Tensor tensor{td};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor}), SUCCESS);
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
   EXPECT_NE(summary, nullptr);
@@ -298,12 +303,22 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_not_null_execute_s
   UserGraphsManager user_graph_manager(graph_manager);
 
   uint32_t user_graph_id = 0u;
-  auto graph = JitShareGraph::OneReshapeNode();
+  auto graph = JitShareGraph::OneReshapeNode({1,2,3,4}, {4});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+
+  Shape input_shape0({1, 2, 3, 4});
+  ge::TensorDesc td0{input_shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(input_shape0);
+  ge::Tensor tensor0{td0};
+
+  Shape input_shape1({4});
+  ge::TensorDesc td1{input_shape1, ge::FORMAT_ND, DT_INT32};
+  td1.SetOriginShape(input_shape1);
+  ge::Tensor tensor1{td1};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor0, tensor1}), SUCCESS);
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
   EXPECT_NE(summary, nullptr);
@@ -359,7 +374,11 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  Shape input_shape({1, 2, 3, 4});
+  ge::TensorDesc td{input_shape, ge::FORMAT_ND, DT_INT32};
+  td.SetOriginShape(input_shape);
+  ge::Tensor tensor{td};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -414,8 +433,16 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_not_null_execute_succes
   const std::map<std::string, std::string> options;
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
-  
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+
+  Shape input_shape0({1, 2, 3, 4});
+  ge::TensorDesc td0{input_shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(input_shape0);
+  ge::Tensor tensor0{td0};
+  Shape input_shape1({4});
+  ge::TensorDesc td1{input_shape1, ge::FORMAT_ND, DT_INT32};
+  td1.SetOriginShape(input_shape1);
+  ge::Tensor tensor1{td1};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor0, tensor1}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -538,8 +565,12 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_not_null_execute_succes
   const std::map<std::string, std::string> options;
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
-  
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+
+  Shape input_shape0({1, 2, 3, 4});
+  ge::TensorDesc td0{input_shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(input_shape0);
+  ge::Tensor tensor0{td0};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor0}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -605,7 +636,11 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  Shape input_shape0({1, 2, 3, 4});
+  ge::TensorDesc td0{input_shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(input_shape0);
+  ge::Tensor tensor0{td0};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor0}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -666,7 +701,11 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  Shape input_shape0({1, 2, 3, 4});
+  ge::TensorDesc td0{input_shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(input_shape0);
+  ge::Tensor tensor0{td0};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor0}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
@@ -716,6 +755,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
 }
 
 TEST_F(UserGraphsManagerlUT, return_compile_summary_execute_success_when_input_static_graph_not_partition_extern_stream) {
+  unsetenv("AUTOFUSE_FLAGS");
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
@@ -731,7 +771,11 @@ TEST_F(UserGraphsManagerlUT, return_compile_summary_execute_success_when_input_s
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
   dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {}), SUCCESS);
+  Shape input_shape0({1, 2, 3, 4});
+  ge::TensorDesc td0{input_shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(input_shape0);
+  ge::Tensor tensor0{td0};
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id, 0, {tensor0}), SUCCESS);
   
   CompiledGraphSummaryPtr summary;
   EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
