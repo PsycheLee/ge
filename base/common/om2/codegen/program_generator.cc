@@ -387,7 +387,7 @@ Status GenArgsTableImpl(Om2CodegenContext &context, Program &program) {
       argsOffset.push_back(host_args_len);
       ioAddrOffset.push_back(host_args_len);
       host_args_len += args_size;
-    } else {
+    } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
       uint64_t args_size = task_def->kernel().args_size();
       argsSize.push_back(args_size);
       argsOffset.push_back(host_args_len);
