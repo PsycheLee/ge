@@ -79,7 +79,11 @@ public:
     static bool IsEventLogOutputEnable();
 private:
     static aclLogLevel GetCurLogLevel();
+#if __cplusplus >= 201703L
+    inline static bool isEnableEvent_ = false;
+#else
     static bool isEnableEvent_;
+#endif
 };
 
 class AclErrorLogManager {
