@@ -123,3 +123,18 @@ namespace {
 
 	return ss.str();
 }
+
+std::string ReplaceIncludeLines(const std::string& inputStr) {
+	std::string result = R"(
+#include "kernel_operator.h"
+#include "autofuse_tiling_data.h"
+)";
+	std::stringstream ss(inputStr);
+	std::string line;
+	while (std::getline(ss, line)) {
+		if (line.substr(0, 8) != "#include") {
+			result += line + "\n";
+		}
+	}
+	return result;
+}
