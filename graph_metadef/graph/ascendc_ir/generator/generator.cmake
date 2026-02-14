@@ -34,6 +34,7 @@ function(ascir_generate depend_so_target bin_dir so_var h_var)
             OUTPUT ${h_var}
             DEPENDS ${depend_so_target} ascir_ops_header_generator
             COMMAND ${CMAKE_COMMAND} -E echo "Raw Library Paths: $<JOIN:${lib_dirs_genex},:>"
+            COMMAND echo "ENABLE_ASAN: ${ENABLE_ASAN} "
             COMMAND bash -c " \
             IFS=: read -ra paths <<< '$<JOIN:${lib_dirs_genex},:>'; \
             non_ascend=(); \
@@ -60,7 +61,11 @@ function(ascir_generate depend_so_target bin_dir so_var h_var)
             final_paths=(\"\${non_ascend[@]}\" \"\${ascend[@]}\"); \
             lib_path_str=\$(IFS=:; echo \"\${final_paths[*]}\"); \
             echo \"Adjusted LD_LIBRARY_PATH: \${lib_path_str}:\$LD_LIBRARY_PATH\"; \
-            export LD_LIBRARY_PATH=\"\${lib_path_str}:\$LD_LIBRARY_PATH\"; \
+            if [[ \${ENABLE_ASAN} == \"true\" ]]; then \
+                USE_ASAN=\$(gcc -print-file-name=libasan.so); \
+                export LD_PRELOAD=\${USE_ASAN}; \
+                export LD_LIBRARY_PATH=\"\${lib_path_str}:\$LD_LIBRARY_PATH\"; \
+            fi; \
             '${bin_dir}/ascir_ops_header_generator' '${so_var}' '${h_var}' \
         "
             VERBATIM

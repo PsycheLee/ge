@@ -10,7 +10,6 @@
 
 set(PARSER_PROTO_LIST
     "${METADEF_PROTO_DIR}/om.proto"
-    "${METADEF_PROTO_DIR}/ge_ir.proto"
     "${METADEF_PROTO_DIR}/task.proto"
     "${METADEF_PROTO_DIR}/tensorflow/attr_value.proto"
     "${METADEF_PROTO_DIR}/tensorflow/function.proto"

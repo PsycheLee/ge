@@ -54,11 +54,7 @@ add_library(fmk_parser SHARED
 )
 
 target_compile_options(fmk_parser PRIVATE
-    -Werror
-    -fno-common
-    -fvisibility=hidden
-    -Wextra
-    -Wfloat-equal
+    ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_compile_definitions(fmk_parser PRIVATE
@@ -102,6 +98,7 @@ target_link_libraries(fmk_parser
         -Wl,--as-needed
         -lrt
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
         parser_headers
 )
 
