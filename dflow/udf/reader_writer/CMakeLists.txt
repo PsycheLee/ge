@@ -39,8 +39,6 @@ target_link_libraries(reader_writer PRIVATE
     $<BUILD_INTERFACE:intf_pub>
     $<BUILD_INTERFACE:slog_headers>
     $<BUILD_INTERFACE:ascend_hal_headers>
-    -ldl
-    ${AIR_COMMON_LINK_OPTION}
     PUBLIC c_sec
     ascend_hal_stub
     $<IF:$<STREQUAL:${PRODUCT_SIDE},device>,alog,unified_dlog>

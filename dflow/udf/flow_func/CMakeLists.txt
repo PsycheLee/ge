@@ -63,8 +63,6 @@ target_link_libraries(flow_func PRIVATE
     $<BUILD_INTERFACE:mmpa_headers>
     $<BUILD_INTERFACE:ascend_hal_headers>
     mmpa
-    -ldl
-    ${AIR_COMMON_LINK_OPTION}
     PUBLIC c_sec
     reader_writer
     ascend_hal_stub

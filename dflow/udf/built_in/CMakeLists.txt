@@ -41,8 +41,6 @@ target_link_libraries(built_in_flowfunc PRIVATE
     $<BUILD_INTERFACE:mmpa_headers>
     $<BUILD_INTERFACE:ascend_hal_headers>
     $<BUILD_INTERFACE:hccl_headers>
-    -ldl
-    ${AIR_COMMON_LINK_OPTION}
     PUBLIC c_sec
     flow_func
     ascend_hal_stub

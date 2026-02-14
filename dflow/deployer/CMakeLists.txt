@@ -413,7 +413,6 @@ target_link_libraries(npu_executor_static PRIVATE
         adump_server
         rt
         dl
-        ${AIR_COMMON_LINK_OPTION}
         )
 
 add_executable(npu_executor_main
