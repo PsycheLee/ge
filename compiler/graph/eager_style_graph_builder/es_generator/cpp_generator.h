@@ -20,50 +20,6 @@
 
 namespace ge {
 namespace es {
-class DefaultValueHelper {
- public:
-  explicit DefaultValueHelper(const OpDescPtr &op) {
-    bool has_required_attr = false;
-    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
-      if (attr.is_required) {
-        has_required_attr = true;
-        attr_names_to_default_.clear();
-      } else {
-        attr_names_to_default_[attr.name] = true;
-      }
-    }
-    if (has_required_attr) {
-      return;
-    }
-    for (const auto& ir_out: op->GetIrOutputs()) {
-      if (ir_out.second == kIrOutputDynamic) {
-        return ;
-      }
-    }
-    for (const auto &ir_in : op->GetIrInputs()) {
-      if (ir_in.second == kIrInputOptional) {
-        input_names_to_default_[ir_in.first] = true;
-      } else {
-        input_names_to_default_.clear();
-      }
-    }
-  }
-
-  bool IsInputHasDefault(const std::string &name) const {
-    return input_names_to_default_.count(name) > 0;
-  }
-  bool IsAttrHasDefault(const std::string &name) const {
-    return attr_names_to_default_.count(name) > 0;
-  }
-  bool IsAnyInputHasDefault() const {
-    return !input_names_to_default_.empty();
-  }
-
- private:
-  std::unordered_map<std::string, bool> input_names_to_default_;
-  std::unordered_map<std::string, bool> attr_names_to_default_;
-};
-
 class CppGenerator : public ICodeGenerator {
  public:
   void GenOp(const OpDescPtr &op) override {
@@ -198,23 +154,6 @@ namespace es {
 )" << std::endl;
   }
 
-  // 支持input类型为TensorLike场景: 1、IrInputs都是可选 2、IrInputs个数大于1且不都是向量
-  static bool SupportTensorLike(const OpDescPtr &op) {
-    if (IsOpInputsAllOptional(op->GetIrInputs())) {
-      return true;
-    }
-
-    if (op->GetIrInputs().size() <= 1) {
-      return false;
-    }
-    for (const auto &in : op->GetIrInputs()) {
-      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   static void GenPerOpHTail(std::stringstream &ss) {
     ss << R"(}  // namespace es
 }  // namespace ge)"
@@ -246,62 +185,6 @@ namespace es {
       ss << "inline " << CppOutputStructName(op) << " ";
       return ss.str();
     }
-  }
-  static std::string GetAttrDeclaration(const OpDescPtr &op, const IrAttrInfo &attr) {
-    return attr.type_info.cpp_api_type + AttrName(attr.name, op);
-  }
-  static std::string GetInputDeclaration(const OpDescPtr &op, const DefaultValueHelper &dv) {
-    std::stringstream ss;
-    const std::string tensor_type_name = SupportTensorLike(op) ? "EsTensorLike" : "EsTensorHolder";
-    bool first = true;
-    for (const auto &in : op->GetIrInputs()) {
-      if (first) {
-        first = false;
-      } else {
-        ss << ", ";
-      }
-      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
-        ss << "const " << tensor_type_name << " &" << InName(in.first);
-        if (dv.IsInputHasDefault(in.first)) {
-          ss << "=nullptr";
-        }
-      } else {
-        ss << "const std::vector<EsTensorHolder> &" << InName(in.first);
-      }
-    }
-
-    if (first) {  // no inputs
-      ss << "const EsGraphBuilder &owner_builder";
-    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {
-      if (dv.IsAnyInputHasDefault()) {
-        ss << ", const EsGraphBuilder *owner_builder = nullptr";
-      } else {
-        ss << ", const EsGraphBuilder *owner_builder";
-      }
-    }
-    return ss.str();
-  }
-
-  static std::vector<std::string> GetDynamicOutputSizeParam(const OpDescPtr &op) {
-    std::vector<std::string> dynamic_output_sizes;
-    for (const auto &ir_out : op->GetIrOutputs()) {
-      if (ir_out.second == kIrOutputDynamic) {
-        dynamic_output_sizes.emplace_back("int64_t " + OutName(ir_out.first, op) + "_num");
-      }
-    }
-    return dynamic_output_sizes;
-  }
-  static std::string GenSubgraphDeclaration(const OpDescPtr &op) {
-    std::stringstream ss;
-    for (const auto& ir_subgraph: op->GetOrderedSubgraphIrNames()) {
-      ss << ", ";
-      if (ir_subgraph.second == kStatic) {
-        ss << "std::unique_ptr<ge::Graph> " << SubgraphName(ir_subgraph.first);
-      } else {
-        ss << "std::vector<std::unique_ptr<ge::Graph>> " << SubgraphName(ir_subgraph.first);
-      }
-    }
-    return ss.str();
   }
   static std::string GenSubgraphPassIn(const OpDescPtr &op) {
     std::stringstream ss;
@@ -377,41 +260,6 @@ namespace es {
     }
   }
 
-  static void GenDeclaration(const OpDescPtr &op, std::stringstream &hss) {
-    switch (GetOutputType(op)) {
-      case OutputType::kNoOutput:
-      case OutputType::kOneOutput:
-        hss << "inline EsTensorHolder ";
-        break;
-      case OutputType::kDynamicOutput:
-        hss << GetCppDynamicOutputDef(op);
-        break;
-      case OutputType::kMultiOutput:
-        hss << "inline " << CppOutputStructName(op) << " ";
-        break;
-      default:
-        throw std::runtime_error("Invalid output type");
-    }
-    hss << op->GetTypePtr() << "(";
-    const auto dv = DefaultValueHelper(op);
-    hss << GetInputDeclaration(op, dv);
-
-    for (const auto& dynamic_output_size: GetDynamicOutputSizeParam(op)) {
-      hss << ", " << dynamic_output_size;
-    }
-
-    hss << GenSubgraphDeclaration(op);
-
-    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
-      hss << ", ";
-      hss << GetAttrDeclaration(op, attr);
-      if (dv.IsAttrHasDefault(attr.name)) {
-        hss << "=" << GetDefaultValueString(op, attr.name, attr.type_info.av_type);
-      }
-    }
-
-    hss << ")";
-  }
 
   static void GenSignature(const OpDescPtr &op, const ge::es::history::Signature &sig, std::stringstream &hss) {
     if (sig.is_deleted) {
