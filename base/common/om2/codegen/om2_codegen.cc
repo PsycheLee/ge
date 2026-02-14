@@ -42,9 +42,11 @@ Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
-    // TODO: 适配所有task类型后去除
+    // TODO: 适配所有task类型后去除，当前校验报错
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      continue;
+      GELOGE(FAILED, "[OM2] Unsupported task type %s, task def %s", static_cast<int32_t>(task_type),
+             task_def->DebugString().c_str());
+      return FAILED;
     }
     auto &task_code_generator = task_code_generator_list.at(i);
     task_code_generator = TaskCodeGeneratorFactory::Instance().Create(task_type);
