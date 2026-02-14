@@ -268,6 +268,8 @@ add_executable(ut_libge_helper_utest
     ${DFLOW_EXECUTOR_TEST_FILES}
     ${DFLOW_SESSION_TEST_FILES}
     ${DATA_FLOW_GRAPH_TEST_FILES}
+    "${AIR_CODE_DIR}/dflow/deployer/executor/engine_thread.cc"
+    "${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc"
 )
 
 target_include_directories(ut_libge_helper_utest PRIVATE
