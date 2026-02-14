@@ -464,7 +464,6 @@ target_link_libraries(ge_compiler
         json
         -lrt
         -ldl
-        ${AIR_COMMON_LINK_OPTION}
         crypto_static
     PUBLIC
         air_headers

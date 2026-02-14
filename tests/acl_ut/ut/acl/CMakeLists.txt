@@ -295,6 +295,7 @@ target_link_libraries(ut_acl_op_compiler_src PRIVATE
     $<BUILD_INTERFACE:intf_pub>
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     ut_acl_op_exec_src
+    ge_common_base
     c_sec
     json
     -lgcov

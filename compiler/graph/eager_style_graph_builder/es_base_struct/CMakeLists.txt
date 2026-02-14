@@ -39,8 +39,6 @@ target_link_libraries(eager_style_graph_builder_base
         PUBLIC
         eager_style_graph_builder_base_headers
         eager_style_graph_builder_base_inner_headers
-        -ldl
-        ${AIR_COMMON_LINK_OPTION}
         )
 
 add_library(eager_style_graph_builder_base_static STATIC ${EAGER_STYLE_GRAPH_BUILDER})

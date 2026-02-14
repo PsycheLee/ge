@@ -15,7 +15,7 @@ include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/tests/framework)
 
 include_directories(${CMAKE_BINARY_DIR})
-include_directories(${CMAKE_BINARY_DIR}/proto/ge)
+include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 
 set(UT_FILES
     "testcase/ge_graph/ge_anchor_utils_unittest.cc"
