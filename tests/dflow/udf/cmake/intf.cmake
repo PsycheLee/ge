@@ -21,13 +21,13 @@ target_compile_options(intf_llt_pub INTERFACE
         -g
         -w
         $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
-        $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fno-omit-frame-pointer -static-libasan -fsanitize=undefined -static-libubsan -fsanitize=leak -static-libtsan>
+        $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fno-omit-frame-pointer -fsanitize=undefined -fsanitize=leak>
         -fPIC
         -pipe
 )
 
 target_link_options(intf_llt_pub INTERFACE
-        $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -static-libasan -fsanitize=undefined -static-libubsan -fsanitize=leak -static-libtsan>
+        $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fsanitize=undefined -fsanitize=leak>
 )
 
 target_link_directories(intf_llt_pub INTERFACE
