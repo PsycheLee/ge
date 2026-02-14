@@ -82,7 +82,7 @@ TEST_F(TestBackendMatmulEqScalar, MatmulEqScalarCodegen) {
 
     // 分别生成ub和common模板的kernel和tiling
     EXPECT_EQ(codegen.Generate(shape_info, ub_schedule_result, result),0);
-    kernel_file << result.kernel;
+    kernel_file << RemoveSubDirInclude(result.kernel);
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
 
