@@ -153,7 +153,7 @@ endif ()
 cmake_print_variables(ENABLE_OPEN_SRC ENABLE_TEST ENABLE_GE_BENCHMARK ENABLE_GE_ST ENABLE_GE_UT MINDSPORE_MODE PLATFORM
         BUILD_METADEF ENABLE_GE_DT ENABLE_RT2_UT ENABLE_PYTHON_UT ENABLE_PARSER_UT ENABLE_DFLOW_UT)
 cmake_print_variables(BUILD_OPEN_PROJECT ENABLE_LLT_COV ENABLE_FE_LLT ENABLE_FFTS_LLT ENABLE_AICPU_LLT ENABLE_DVPP_LLT
-        ENABLE_HCCE_LLT ENABLE_RTS_LLT ENABLE_UT ENABLE_ST, HI_PYTHON)
+        ENABLE_HCCE_LLT ENABLE_RTS_LLT ENABLE_UT ENABLE_ST, HI_PYTHON ENABLE_ASAN)
 
 # 针对 Clang 编译器，关闭特定警告（避免 -Werror 触发编译错误）
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -180,6 +180,10 @@ set(INSTALL_CONFIG_DIR cmake)
 
 include(CMakePackageConfigHelpers)
 include(cmake/build_type.cmake)
+
+if (ENABLE_DFLOW_UT OR ENABLE_DFLOW_ST)
+    set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -DUDF_TEST)
+endif()
 
 set(AIR_CODE_DIR ${CMAKE_CURRENT_LIST_DIR})
 set(DFLOW_CODE_DIR ${CMAKE_CURRENT_LIST_DIR}/dflow)
@@ -271,6 +275,7 @@ if(DEFINED BUILD_COMPONENT)
 endif()
 
 if (GE_DT)
+    add_subdirectory(${GE_METADEF_DIR})
     add_subdirectory(tests)
 endif ()
 if (GE_C_DT)
@@ -370,8 +375,6 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                     ut_libge_multiparts_utest
                     ut_libge_symbol_infer_utest
                     ut_libge_others_utest
-                    ut_libge_distinct_load_utest
-                    ut_libge_kernel_utest
                     ut_libge_label_maker_utest
                     ut_libge_common_utest
                     ut_jit_execution
@@ -393,6 +396,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_PYTHON_UT)
             add_dependencies(select_targets ut_libgraph
+                    llm_engine
                     llm_wrapper
                     install_ge_py_for_tests)
         endif ()
@@ -403,8 +407,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
 
         if (ENABLE_DFLOW_UT)
             add_dependencies(select_targets ut_libgraph
-            ge_single_op ge_davinci_model ge_build_common ge_prepare_common
-            ge_pass_common ge_ut_common ge_ut_common_format
+            ge_ut_common
             ut_built_in_flow_func ut_flow_func_executor
             ut_libge_helper_utest
             ut_flow_graph)

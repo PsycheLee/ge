@@ -28,9 +28,10 @@ target_compile_definitions(st_stubs PRIVATE
 )
 
 target_compile_options(st_stubs PRIVATE
-    ${AIR_COMMON_COMPILE_OPTION}
+    -g
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
+    -fno-access-control
 )
 
 target_link_libraries(st_stubs PUBLIC intf_pub ge_graph_dsl ge_running_env GTest::gtest GTest::gmock GTest::gmock_main datagw_headers)
