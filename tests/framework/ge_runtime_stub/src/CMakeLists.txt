@@ -28,6 +28,7 @@ target_include_directories(ge_runtime_stub PUBLIC
         ${OP_PROTO_DIR}
         ${AIR_CODE_DIR}/tests/depends/runtime/src
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${CMAKE_BINARY_DIR}/proto/metadef_protos
 )
 
 target_link_libraries(ge_runtime_stub PRIVATE

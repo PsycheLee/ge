@@ -98,7 +98,6 @@ target_link_libraries(fmk_parser
         -Wl,--as-needed
         -lrt
         -ldl
-        ${AIR_COMMON_LINK_OPTION}
         parser_headers
 )
 

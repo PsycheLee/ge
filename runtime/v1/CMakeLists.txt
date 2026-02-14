@@ -504,7 +504,6 @@ target_link_libraries(hybrid_executor
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl
-    ${AIR_COMMON_LINK_OPTION}
   PUBLIC
     air_headers
 )
