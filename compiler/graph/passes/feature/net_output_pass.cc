@@ -57,6 +57,7 @@ Status NetOutputPass::Run(ge::ComputeGraphPtr graph) {
   GELOGI("[NETOUTPUT PASS] Run.graph is [%s]", graph->GetName().c_str());
   GE_ASSERT_SUCCESS(graph->CreateOrUpdateNetoutput());
   NodePtr output_node = graph->FindFirstNodeMatchType(NETOUTPUT);
+  GE_ASSERT_NOTNULL(output_node);
   GE_ASSERT_SUCCESS(AddCtrlEdgesBetweenLeafAndNetOutput(graph, output_node));
   (void)TryToSetOutputNodeName(output_node);
   GE_CHK_STATUS_RET(TryToSetOutputMaxSize(output_node), "Failed to set output max size");

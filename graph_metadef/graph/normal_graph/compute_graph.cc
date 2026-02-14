@@ -1857,7 +1857,7 @@ graphStatus ComputeGraphImpl::AddNetOutputNodeToGraph(const ComputeGraphPtr &com
                     net_output_desc->GetType().c_str(), GetName().c_str());
   GE_ASSERT_SUCCESS(AddDataEdgesForNetOutput(compute_graph, output_node, output_nodes_info),
                     "[Add][Edges] for net output node in graph:%s failed.", GetName().c_str());
-  GE_ASSERT_SUCCESS(UpdateNetOutputFormat(output_node));
+  GE_ASSERT_SUCCESS(SetNetOutputFormat(output_node));
   GE_ASSERT_SUCCESS(UpdateNetOutputParentNodeIndex(output_node, output_nodes_info),
                     "[Update][NetOutputInputDesc] for node %s failed", output_node->GetNamePtr());
   GE_ASSERT_SUCCESS(AddCtrlEdgeForTargets(output_node), "[Add][CtrlEdge] for targets failed, net_out_node:%s.",
@@ -1888,7 +1888,7 @@ graphStatus ComputeGraphImpl::UpdateNetOutput(const ComputeGraphPtr &compute_gra
   }
   GE_ASSERT_SUCCESS(AddCtrlEdgeForTargets(output_node), "[Add][CtrlEdge] for targets failed, net_out_node:%s.",
                     output_node->GetName().c_str());
-  GE_ASSERT_SUCCESS(UpdateNetOutputFormat(output_node));
+  GE_ASSERT_SUCCESS(UpdateNetOutputStorageFormat(output_node));
   GE_ASSERT_SUCCESS(UpdateNetOutputParentNodeIndex(output_node, output_nodes_info),
                     "[Update][NetOutputInputDesc] for node %s failed", output_node->GetNamePtr());
   GE_ASSERT_SUCCESS(UpdateNetOutputDesc(output_node), "[Update][NetOutputDesc] for node:%s failed.",
@@ -1896,14 +1896,11 @@ graphStatus ComputeGraphImpl::UpdateNetOutput(const ComputeGraphPtr &compute_gra
   return GRAPH_SUCCESS;
 }
 
-graphStatus ComputeGraphImpl::UpdateNetOutputFormat(const ge::NodePtr &net_output) const {
+graphStatus ComputeGraphImpl::UpdateNetOutputStorageFormat(const ge::NodePtr &net_output) const {
   auto op_desc = net_output->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   for (size_t i = 0U; i < op_desc->GetAllInputsDesc().size(); i++) {
     auto input_desc = op_desc->MutableInputDesc(i);
-    input_desc->SetFormat(FORMAT_ND);
-    input_desc->SetOriginFormat(FORMAT_ND);
-
     // 由于现在GE的图在生成时就有NetOutput，所以NetOutput的StorageFormat在NormalizeGeTensorOnComputeGraph时会被刷成初始的Format，
     // 会出现与对端输出output desc的StorageFormat不一致的情况，这里将其刷成一致。
     auto in_data_anchor = net_output->GetInDataAnchor(i);
@@ -1925,6 +1922,18 @@ graphStatus ComputeGraphImpl::UpdateNetOutputFormat(const ge::NodePtr &net_outpu
 }
 
 
+graphStatus ComputeGraphImpl::SetNetOutputFormat(const ge::NodePtr &net_output) const {
+  auto op_desc = net_output->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  for (size_t i = 0U; i < op_desc->GetAllInputsDesc().size(); i++) {
+    auto input_desc = op_desc->MutableInputDesc(i);
+    input_desc->SetFormat(FORMAT_ND);
+    input_desc->SetOriginFormat(FORMAT_ND);
+  }
+  return GRAPH_SUCCESS;
+}
+
+
 graphStatus ComputeGraphImpl::UpdateNetOutputParentNodeIndex(const ge::NodePtr &net_output, const std::vector<RetvalInfo> &output_nodes_info) const {
   int32_t net_input_index = 0;
   for (auto &item : output_nodes_info) {
@@ -1937,6 +1946,7 @@ graphStatus ComputeGraphImpl::UpdateNetOutputParentNodeIndex(const ge::NodePtr &
                         net_output->GetName().c_str(), net_output->GetType().c_str(), net_input_index);
       int32_t parent_node_index = -1;
       if (AttrUtils::GetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index) && (parent_node_index >= 0)) {
+        net_input_index++;
         continue;
       }
       GE_ASSERT_TRUE(AttrUtils::SetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, item.parent_node_index),
