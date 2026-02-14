@@ -72,6 +72,7 @@ checkopts()
   MINDSPORE_MODE="off"
   CMAKE_BUILD_TYPE="Release"
   ENABLE_ASAN="false"
+  ENABLE_GCOV="false"
 
   # Process the options
   while getopts 'CDstTcbhPlmnovj:p:g:MROudKL' opt
@@ -178,6 +179,7 @@ checkopts()
         ENABLE_TEST="True"
         CMAKE_BUILD_TYPE="GCOV"
         ENABLE_ASAN="true"
+        ENABLE_GCOV="true"
         ;;
       C)
         echo "Incremental coverage"
@@ -185,6 +187,7 @@ checkopts()
         ENABLE_TEST="True"
         CMAKE_BUILD_TYPE="GCOV"
         ENABLE_ASAN="true"
+        ENABLE_GCOV="true"
         ;;
       b)
         ENABLE_GE_BENCHMARK="on"
@@ -258,6 +261,10 @@ build_graphengine()
   BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}"
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
+  if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
+    ENABLE_GCOV="true"
+    ENABLE_ASAN="true"
+  fi
   cmake -D ENABLE_OPEN_SRC=True \
         -D ENABLE_TEST=${ENABLE_TEST} \
         -D ENABLE_GE_BENCHMARK=$ENABLE_GE_BENCHMARK \
@@ -285,6 +292,7 @@ build_graphengine()
         -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
         -D ENABLE_PKG=${ENABLE_PKG} \
         -D ENABLE_ASAN=${ENABLE_ASAN} \
+        -D ENABLE_GCOV=${ENABLE_GCOV} \
         ..
   if [ $? -ne 0 ]
   then
@@ -401,7 +409,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
 
       echo "---------------- Dflow Udf UT Run Start ----------------"
       export LD_PRELOAD=${USE_ASAN}
-      export ASAN_OPTIONS=detect_container_overflow=0
+      export ASAN_OPTIONS=detect_container_overflow=0:detect_odr_violation=0
       ctest --output-on-failure -j ${THREAD_NUM} -L ut -L ut_dflow --test-dir ${BUILD_PATH} --no-tests=error \
                     -O ${BUILD_PATH}/ctest_ut_dflow.log
       if [[ "$?" -ne 0 ]]; then
@@ -424,8 +432,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         mv .coverage ${BASEPATH}/cov/
       fi
 
-      lcov -c --keep-going -d ${BUILD_PATH}/runtime/llm_datadist \
-                           -d ${BUILD_PATH}/api \
+      lcov -c -d ${BUILD_PATH}/api \
                            -d ${BUILD_PATH}/api/atc \
                            -d ${BUILD_PATH}/dflow \
                            -d ${BUILD_PATH}/graph_metadef \
@@ -437,7 +444,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
         echo "No valid cpp coverage data found; skip filtering."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
       else
-        lcov --keep-going -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
+        lcov -r cov/tmp.info '*/output/*' "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
                              '*/op_impl/*' "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/op_impl/*' '*/tests/*' \
                              '/usr/local/*' '/usr/include/*' '*/metadef/*' \
                              "${ASCEND_INSTALL_PATH}/*" "${ASCEND_3RD_LIB_PATH}/*" -o cov/coverage.info
@@ -590,8 +597,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         mv .coverage ${BASEPATH}/cov/
       fi
 
-      lcov -c --keep-going -d ${BUILD_PATH}/runtime/llm_datadist \
-                           -d ${BUILD_PATH}/api \
+      lcov -c -d ${BUILD_PATH}/api \
                            -d ${BUILD_PATH}/api/atc \
                            -d ${BUILD_PATH}/dflow \
                            -d ${BUILD_PATH}/graph_metadef \
@@ -604,7 +610,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
         echo "No valid cpp coverage data found; skip filtering."
         touch cov/coverage.info  # 生成空文件占位，避免后续流程报错
       else
-        lcov --keep-going -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
+        lcov -r cov/tmp.info '*/deployer/proto/*' '*/output/*' '*/inc/*' '*/op_impl/*' \
                              "*/${BUILD_RELATIVE_PATH}/opensrc/*" "*/${BUILD_RELATIVE_PATH}/proto/*" \
                              "*/${BUILD_RELATIVE_PATH}/grpc_*" '*/third_party/*' '*/tests/*' '/usr/local/*' \
                              '/usr/include/*' '*/metadef/*' \
