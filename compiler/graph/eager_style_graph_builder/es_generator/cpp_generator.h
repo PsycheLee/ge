@@ -278,14 +278,23 @@ namespace es {
       } else {
         hss << ", ";
       }
+      const bool has_input_param = HasInputInSignature(sig, in.first);
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
+        if (!has_input_param) {
+          hss << "nullptr";
+          continue;
+        }
         if (UseTensorLikeInSignature(sig, in.first)) {
           hss << InName(in.first) << ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()";
         } else {
           hss << InName(in.first) << ".GetCTensorHolder()";
         }
       } else {
-        hss << "esb_" + InName(in.first) << ".data(), static_cast<int64_t>(esb_" + InName(in.first) << ".size())";
+        if (!has_input_param) {
+          hss << "nullptr, 0";
+        } else {
+          hss << "esb_" + InName(in.first) << ".data(), static_cast<int64_t>(esb_" + InName(in.first) << ".size())";
+        }
       }
     }
     if (first) {  // no inputs
@@ -525,6 +534,20 @@ namespace es {
     for (const auto &param : sig.params) {
       if (param.name == name) {
         return param.kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef;
+      }
+    }
+    return false;
+  }
+  static bool HasInputInSignature(const ge::es::history::Signature &sig, const std::string &name) {
+    for (const auto &param : sig.params) {
+      if (param.name != name) {
+        continue;
+      }
+      if (param.kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef ||
+          param.kind == ge::es::history::ParamCxxKind::kTensorHolderRef ||
+          param.kind == ge::es::history::ParamCxxKind::kTensorHoldersVecRef ||
+          param.kind == ge::es::history::ParamCxxKind::kNullptrT) {
+        return true;
       }
     }
     return false;
