@@ -69,8 +69,6 @@ target_link_libraries(ge_local_engine PRIVATE
     ascend_protobuf
     c_sec
     unified_dlog
-    -ldl
-    ${AIR_COMMON_LINK_OPTION}
     -Wl,--as-needed
 )
 

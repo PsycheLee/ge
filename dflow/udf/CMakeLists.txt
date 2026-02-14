@@ -91,6 +91,8 @@ target_include_directories(udf_static PUBLIC
         )
 
 target_link_libraries(udf_static PRIVATE
+        -ldl
+        ${AIR_COMMON_LINK_OPTION}
         $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:mmpa_headers>
@@ -102,8 +104,6 @@ target_link_libraries(udf_static PRIVATE
         mmpa
         ascend_hal_stub
         $<$<STREQUAL:${PRODUCT_SIDE},device>:stackcore>
-        -ldl
-        ${AIR_COMMON_LINK_OPTION}
         $<$<STREQUAL:${PRODUCT_SIDE},device>:seccomp_stub>
         )
 
