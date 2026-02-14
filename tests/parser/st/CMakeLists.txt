@@ -64,7 +64,7 @@ target_link_libraries(st_parser PRIVATE
     parser_mmpa_stub
     json -lstdc++fs
     -Wl,--whole-archive -Wl,--no-whole-archive register error_manager parser_mmpa_stub attr_util_stub
-    st_parser_graph st_parser_register error_manager parser_mmpa_stub attr_util_stub
+    error_manager parser_mmpa_stub attr_util_stub
     GTest::gtest GTest::gtest_main parser_slog_stub ascend_protobuf c_sec  -lrt -ldl -lgcov
     -Wl,--no-as-needed unified_dlog -Wl,--as-needed
 )

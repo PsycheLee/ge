@@ -115,7 +115,6 @@ target_compile_definitions(graph_engine_test PRIVATE
 )
 
 target_compile_options(graph_engine_test PRIVATE
-    ${AIR_COMMON_COMPILE_OPTION}
     -fno-access-control
     -Wno-write-strings
     -Wno-deprecated-declarations
@@ -144,6 +143,8 @@ target_link_libraries(graph_engine_test
     ge_runner_v2
     gert
     cpu_compiler
+    data_flow_base
+    aihacb_autofusion_stub
     ge_local_opskernel_builder
     symengine
     -Wl,--whole-archive
@@ -155,7 +156,6 @@ target_link_libraries(graph_engine_test
     eager_graph_builder ge_graph_dsl st_stubs GTest::gtest GTest::gmock GTest::gmock_main
     -lrt
     -ldl
-    ${AIR_COMMON_LINK_OPTION}
 )
 
 ################################################################################

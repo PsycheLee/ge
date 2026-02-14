@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${GE_METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
+include(${GE_METADEF_DIR}/graph/ascendc_ir/generator/generator.cmake)
 file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "src/*.cc"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/*.cpp"

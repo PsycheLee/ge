@@ -71,6 +71,7 @@ checkopts()
   PRODUCT="normal"
   MINDSPORE_MODE="off"
   CMAKE_BUILD_TYPE="Release"
+  ENABLE_ASAN="false"
 
   # Process the options
   while getopts 'CDstTcbhPlmnovj:p:g:MROudKL' opt
@@ -176,12 +177,14 @@ checkopts()
         ENABLE_GE_COV="on"
         ENABLE_TEST="True"
         CMAKE_BUILD_TYPE="GCOV"
+        ENABLE_ASAN="true"
         ;;
       C)
         echo "Incremental coverage"
         ENABLE_ICOV="on"
         ENABLE_TEST="True"
         CMAKE_BUILD_TYPE="GCOV"
+        ENABLE_ASAN="true"
         ;;
       b)
         ENABLE_GE_BENCHMARK="on"
@@ -281,6 +284,7 @@ build_graphengine()
         -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
         -D CMAKE_POLICY_VERSION_MINIMUM=3.5 \
         -D ENABLE_PKG=${ENABLE_PKG} \
+        -D ENABLE_ASAN=${ENABLE_ASAN} \
         ..
   if [ $? -ne 0 ]
   then
