@@ -23,9 +23,9 @@ using namespace fusion;
 
 // 需要匹配的卷积节点类型
 const std::vector<AscendString> TargetTypes{"Conv2D", "Conv2DV2"};
-constexpr int dataIdxOfTransposeInputs = 0;
-constexpr int permIdxOfTransposeInputs = 1;
-constexpr int idxOfTransposeOutput = 0;
+constexpr int64_t dataIdxOfTransposeInputs = 0;
+constexpr int64_t permIdxOfTransposeInputs = 1;
+constexpr int64_t idxOfTransposeOutput = 0;
 
 template<typename T>
 bool JudgeTransposeConstData(uint8_t *const_data, size_t data_len, int &cnt) {
