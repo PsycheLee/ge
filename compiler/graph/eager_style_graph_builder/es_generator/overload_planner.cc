@@ -10,13 +10,52 @@
 
 #include "overload_planner.h"
 
-#include <sstream>
+#include <algorithm>
+#include <list>
 #include <nlohmann/json.hpp>
+#include <sstream>
+#include <vector>
+
+#include "ambiguity_checker.h"
 
 namespace ge {
 namespace es {
 namespace history {
 namespace {
+bool ContainsName(const std::vector<std::string> *names, const std::string &name) {
+  if (names == nullptr) {
+    return false;
+  }
+  for (const auto &candidate : *names) {
+    if (candidate == name) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsInputParamKind(const ParamCxxKind kind) {
+  return kind == ParamCxxKind::kEsTensorLikeRef || kind == ParamCxxKind::kTensorHolderRef ||
+         kind == ParamCxxKind::kTensorHoldersVecRef;
+}
+
+void EraseInputParamsByName(Signature &sig, const std::vector<std::string> &input_names) {
+  sig.params.erase(std::remove_if(sig.params.begin(),
+                                  sig.params.end(),
+                                  [&input_names](const Param &param) {
+                                    if (!IsInputParamKind(param.kind)) {
+                                      return false;
+                                    }
+                                    for (const auto &name : input_names) {
+                                      if (param.name == name) {
+                                        return true;
+                                      }
+                                    }
+                                    return false;
+                                  }),
+                   sig.params.end());
+}
+
 std::string JoinStrings(const std::vector<std::string> &items) {
   std::stringstream ss;
   bool first = true;
@@ -137,15 +176,45 @@ OverloadPlan OverloadPlanner::Plan(const IrOpProto &current, const HistoryContex
 
   const auto &latest = history.proto_chain.back();
   std::vector<std::string> new_inputs;
-  if (!CanSafeMerge(current, latest, new_inputs)) {
-    plan.warnings.emplace_back("fallback_to_a0");
+  if (CanSafeMerge(current, latest, new_inputs)) {
+    plan.signatures.emplace_back(BuildA0Signature(current, &plan.warnings));
+    return plan;
   }
+
+  if (new_inputs.empty()) {
+    plan.warnings.emplace_back("fallback_to_a0");
+    plan.signatures.emplace_back(BuildA0Signature(current, &plan.warnings));
+    return plan;
+  }
+
+  const auto try0_signatures = BuildTry0Signatures(current, new_inputs, &plan.warnings);
+  if (!HasPotentialAmbiguity(try0_signatures)) {
+    plan.signatures = try0_signatures;
+    return plan;
+  }
+  plan.warnings.emplace_back("es_overload_upgrade_to_a1");
+
+  const auto a1_signatures = BuildA1Signatures(current, new_inputs, &plan.warnings);
+  if (!HasPotentialAmbiguity(a1_signatures)) {
+    plan.signatures = a1_signatures;
+    return plan;
+  }
+  plan.warnings.emplace_back("es_overload_upgrade_to_a2");
+
+  const auto a2_signatures = BuildA2Signatures(current, new_inputs, &plan.warnings);
+  if (!HasPotentialAmbiguity(a2_signatures)) {
+    plan.signatures = a2_signatures;
+    return plan;
+  }
+
+  plan.warnings.emplace_back("fallback_to_a0");
   plan.signatures.emplace_back(BuildA0Signature(current, &plan.warnings));
   return plan;
 }
 
 bool OverloadPlanner::CanSafeMerge(const IrOpProto &current, const IrOpProto &latest,
                                    std::vector<std::string> &new_inputs) const {
+  new_inputs.clear();
   if (current.inputs.size() < latest.inputs.size()) {
     return false;
   }
@@ -157,6 +226,7 @@ bool OverloadPlanner::CanSafeMerge(const IrOpProto &current, const IrOpProto &la
   }
   for (size_t i = latest.inputs.size(); i < current.inputs.size(); ++i) {
     if (current.inputs[i].type != kIrInputOptional) {
+      new_inputs.clear();
       return false;
     }
     new_inputs.emplace_back(current.inputs[i].name);
@@ -169,46 +239,179 @@ bool OverloadPlanner::CanSafeMerge(const IrOpProto &current, const IrOpProto &la
     if (current.attrs[i].name != latest.attrs[i].name ||
         current.attrs[i].av_type != latest.attrs[i].av_type ||
         current.attrs[i].required != latest.attrs[i].required) {
+      new_inputs.clear();
       return false;
     }
   }
   for (size_t i = latest.attrs.size(); i < current.attrs.size(); ++i) {
     if (current.attrs[i].required) {
+      new_inputs.clear();
       return false;
     }
+  }
+  // Keep legacy overload when new input is introduced on top of historical attribute slots.
+  if (!new_inputs.empty() && !latest.attrs.empty()) {
+    return false;
+  }
+  if (current.outputs.size() != latest.outputs.size()) {
+    new_inputs.clear();
+    return false;
+  }
+  for (size_t i = 0U; i < current.outputs.size(); ++i) {
+    if (current.outputs[i].name != latest.outputs[i].name ||
+        current.outputs[i].type != latest.outputs[i].type) {
+      new_inputs.clear();
+      return false;
+    }
+  }
+  if (current.subgraphs.size() != latest.subgraphs.size()) {
+    new_inputs.clear();
+    return false;
+  }
+  for (size_t i = 0U; i < current.subgraphs.size(); ++i) {
+    if (current.subgraphs[i].name != latest.subgraphs[i].name ||
+        current.subgraphs[i].type != latest.subgraphs[i].type) {
+      new_inputs.clear();
+      return false;
+    }
+  }
+  if (!new_inputs.empty() && HasScalarLiteralAttrRisk(current)) {
+    return false;
   }
   return true;
 }
 
+bool OverloadPlanner::HasPotentialAmbiguity(const std::vector<Signature> &signatures) const {
+  for (size_t i = 0U; i < signatures.size(); ++i) {
+    if (signatures[i].is_deleted) {
+      continue;
+    }
+    for (size_t j = i + 1U; j < signatures.size(); ++j) {
+      if (signatures[j].is_deleted) {
+        continue;
+      }
+      if (AmbiguityChecker::HasPotentialAmbiguityByTypicalArgs(signatures[i], signatures[j])) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool OverloadPlanner::HasScalarLiteralAttrRisk(const IrOpProto &proto) const {
+  for (const auto &attr : proto.attrs) {
+    if (attr.required) {
+      continue;
+    }
+    if (attr.av_type == "Int" || attr.av_type == "Float" || attr.av_type == "Bool") {
+      return true;
+    }
+  }
+  return false;
+}
+
 Signature OverloadPlanner::BuildA0Signature(const IrOpProto &current, std::vector<std::string> *warnings) const {
+  return BuildSignature(current, nullptr, nullptr, warnings);
+}
+
+std::vector<Signature> OverloadPlanner::BuildTry0Signatures(const IrOpProto &current,
+                                                            const std::vector<std::string> &new_inputs,
+                                                            std::vector<std::string> *warnings) const {
+  std::vector<Signature> signatures;
+  auto v1 = BuildSignature(current, nullptr, nullptr, warnings);
+  EraseInputParamsByName(v1, new_inputs);
+  signatures.emplace_back(std::move(v1));
+  signatures.emplace_back(BuildSignature(current, nullptr, nullptr, warnings));
+  return signatures;
+}
+
+std::vector<Signature> OverloadPlanner::BuildA1Signatures(const IrOpProto &current,
+                                                          const std::vector<std::string> &new_inputs,
+                                                          std::vector<std::string> *warnings) const {
+  std::vector<Signature> signatures;
+  auto v1 = BuildSignature(current, nullptr, nullptr, warnings);
+  EraseInputParamsByName(v1, new_inputs);
+  signatures.emplace_back(std::move(v1));
+
+  const auto v2 = BuildSignature(current, &new_inputs, nullptr, warnings);
+  signatures.emplace_back(v2);
+  for (const auto &name : new_inputs) {
+    signatures.emplace_back(BuildNullptrGuardSignature(v2, name, false));
+  }
+  return signatures;
+}
+
+std::vector<Signature> OverloadPlanner::BuildA2Signatures(const IrOpProto &current,
+                                                          const std::vector<std::string> &new_inputs,
+                                                          std::vector<std::string> *warnings) const {
+  std::vector<Signature> signatures;
+  auto v1 = BuildSignature(current, nullptr, nullptr, warnings);
+  EraseInputParamsByName(v1, new_inputs);
+  signatures.emplace_back(std::move(v1));
+
+  const auto v2 = BuildSignature(current, &new_inputs, &new_inputs, warnings);
+  signatures.emplace_back(v2);
+  for (const auto &name : new_inputs) {
+    signatures.emplace_back(BuildNullptrGuardSignature(v2, name, true));
+  }
+  return signatures;
+}
+
+Signature OverloadPlanner::BuildSignature(const IrOpProto &current,
+                                          const std::vector<std::string> *force_required_inputs,
+                                          const std::vector<std::string> *force_tensor_holder_inputs,
+                                          std::vector<std::string> *warnings) const {
   Signature sig;
   const auto policy = BuildDefaultValuePolicy(current);
-  AppendInputParams(current, policy, sig);
+  AppendInputParams(current, policy, force_required_inputs, force_tensor_holder_inputs, sig);
   AppendDynamicOutputParams(current, sig);
   AppendSubgraphParams(current, sig);
-  AppendOwnerBuilderParam(current, policy, sig);
+  AppendOwnerBuilderParam(current, policy, force_required_inputs, sig);
   AppendAttrParams(current, sig, warnings);
   return sig;
 }
 
-Signature OverloadPlanner::BuildNullptrGuardSignature(const Signature &sig, int new_input_index) const {
+Signature OverloadPlanner::BuildNullptrGuardSignature(const Signature &sig,
+                                                      const std::string &input_name,
+                                                      bool tensor_holder_mode) const {
   Signature guard = sig;
   guard.is_deleted = true;
   guard.is_deprecated = true;
-  guard.deprecate_msg = "nullptr is not allowed";
-  if (new_input_index >= 0 && static_cast<size_t>(new_input_index) < guard.params.size()) {
-    guard.params[new_input_index].kind = ParamCxxKind::kNullptrT;
-    guard.params[new_input_index].name = "nullptr_guard";
-    guard.params[new_input_index].has_default = false;
-    guard.params[new_input_index].default_expr.clear();
+  if (tensor_holder_mode) {
+    guard.deprecate_msg =
+      "New input " + input_name + " uses TensorHolder for disambiguation. "
+      "Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.";
+  } else {
+    guard.deprecate_msg =
+      "New input " + input_name + " cannot use nullptr in this overload. "
+      "Use the legacy overload when this input is disconnected.";
+  }
+
+  const int index = FindInputParamIndex(guard, input_name);
+  if (index >= 0 && static_cast<size_t>(index) < guard.params.size()) {
+    guard.params[index].kind = ParamCxxKind::kNullptrT;
+    guard.params[index].name = input_name;
+    guard.params[index].has_default = false;
+    guard.params[index].default_expr.clear();
   } else {
     guard.params.clear();
-    guard.params.push_back({ParamCxxKind::kNullptrT, "nullptr_guard", false, ""});
+    guard.params.push_back({ParamCxxKind::kNullptrT, input_name, false, ""});
   }
   return guard;
 }
 
+int OverloadPlanner::FindInputParamIndex(const Signature &sig, const std::string &input_name) const {
+  for (size_t i = 0U; i < sig.params.size(); ++i) {
+    if (sig.params[i].name == input_name && IsInputParamKind(sig.params[i].kind)) {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
 void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultValuePolicy &policy,
+                                        const std::vector<std::string> *force_required_inputs,
+                                        const std::vector<std::string> *force_tensor_holder_inputs,
                                         Signature &sig) const {
   const bool use_tensor_like = UseTensorLikeInputs(current);
   for (const auto &input : current.inputs) {
@@ -217,9 +420,12 @@ void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultV
       param.kind = ParamCxxKind::kTensorHoldersVecRef;
       param.name = input.name;
     } else {
-      param.kind = use_tensor_like ? ParamCxxKind::kEsTensorLikeRef : ParamCxxKind::kTensorHolderRef;
+      const bool use_tensor_holder = ContainsName(force_tensor_holder_inputs, input.name);
+      param.kind = use_tensor_holder ? ParamCxxKind::kTensorHolderRef :
+                  (use_tensor_like ? ParamCxxKind::kEsTensorLikeRef : ParamCxxKind::kTensorHolderRef);
       param.name = input.name;
-      if (input.type == kIrInputOptional && policy.HasInputDefault(input.name)) {
+      const bool forced_required = ContainsName(force_required_inputs, input.name);
+      if (input.type == kIrInputOptional && !forced_required && policy.HasInputDefault(input.name)) {
         param.has_default = true;
         param.default_expr = "=nullptr";
       }
@@ -254,6 +460,7 @@ void OverloadPlanner::AppendSubgraphParams(const IrOpProto &current, Signature &
 }
 
 void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const DefaultValuePolicy &policy,
+                                              const std::vector<std::string> *force_required_inputs,
                                               Signature &sig) const {
   if (current.inputs.empty()) {
     Param param;
@@ -267,7 +474,7 @@ void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const De
   }
   bool all_optional = true;
   for (const auto &in : current.inputs) {
-    if (in.type == kIrInputRequired || in.type == kIrInputDynamic) {
+    if (in.type == kIrInputRequired || in.type == kIrInputDynamic || ContainsName(force_required_inputs, in.name)) {
       all_optional = false;
       break;
     }
