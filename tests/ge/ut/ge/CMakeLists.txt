@@ -901,7 +901,7 @@ target_link_libraries(ut_libge_others_utest
     eager_graph_builder_lib
     rt2_registry_static
     -Wl,--no-whole-archive
-    ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl
+    ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl ${AIR_COMMON_LINK_OPTION}
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
@@ -971,11 +971,12 @@ target_compile_definitions(ut_libge_kernel_utest PRIVATE
     FUNC_VISIBILITY
 )
 
-target_compile_options(ut_libge_kernel_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION}
+target_compile_options(ut_libge_kernel_utest PRIVATE -g
         -Werror=format
         -Wno-deprecated-declarations
         -Wall -Wfloat-equal -Werror
         -fno-access-control
+        ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_link_options(ut_libge_kernel_utest PRIVATE
@@ -996,8 +997,7 @@ target_link_libraries(ut_libge_kernel_utest
         gRPC::grpc++
         gRPC::grpc
         -Wl,--no-whole-archive
-        ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl
-        ${AIR_COMMON_LINK_OPTION}
+        ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl ${AIR_COMMON_LINK_OPTION}
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
 )
 
@@ -1062,9 +1062,8 @@ target_link_libraries(ut_libge_distinct_load_utest
     ge_graph_dsl ge_runtime_stub
     profiler_stub eager_graph_builder_lib gert_op_impl_static rt2_registry_static
     -Wl,--no-whole-archive
-    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread
+    ge_running_env GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl ${AIR_COMMON_LINK_OPTION} -lpthread
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
-    ${AIR_COMMON_LINK_OPTION}
 )
 
 target_link_options(ut_libge_distinct_load_utest PRIVATE
