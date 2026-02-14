@@ -157,7 +157,8 @@ set(LIB_MODEL_DEPLOYER_SRC_LIST
         ${HELPER_DEPLOYER_RPC_SRC_LIST}
         deploy/model_send/flow_model_sender.cc
         deploy/model_recv/flow_model_receiver.cc
-        deploy/heterogeneous_execution_runtime.cc)
+        deploy/heterogeneous_execution_runtime.cc
+        executor/engine_thread.cc)
 
 add_library(model_deployer SHARED
         ${LIB_MODEL_DEPLOYER_SRC_LIST}
