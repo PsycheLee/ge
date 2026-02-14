@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "default_value_policy.h"
 #include "history_registry_types.h"
 
 namespace ge {
@@ -28,14 +29,13 @@ class OverloadPlanner {
                     std::vector<std::string> &new_inputs) const;
   Signature BuildA0Signature(const IrOpProto &current, std::vector<std::string> *warnings) const;
   Signature BuildNullptrGuardSignature(const Signature &sig, int new_input_index) const;
-  void AppendInputParams(const IrOpProto &current, Signature &sig) const;
+  void AppendInputParams(const IrOpProto &current, const DefaultValuePolicy &policy, Signature &sig) const;
   void AppendDynamicOutputParams(const IrOpProto &current, Signature &sig) const;
   void AppendSubgraphParams(const IrOpProto &current, Signature &sig) const;
-  void AppendOwnerBuilderParam(const IrOpProto &current, Signature &sig) const;
+  void AppendOwnerBuilderParam(const IrOpProto &current, const DefaultValuePolicy &policy, Signature &sig) const;
   void AppendAttrParams(const IrOpProto &current, Signature &sig, std::vector<std::string> *warnings) const;
   ParamCxxKind AttrTypeToParamKind(const std::string &av_type, bool &supported) const;
   bool UseTensorLikeInputs(const IrOpProto &current) const;
-  bool AllowInputDefault(const IrOpProto &current) const;
   bool IsInputNameDuplicated(const IrOpProto &current, const std::string &name) const;
   std::string DynamicOutputParamName(const IrOpProto &current, const std::string &output_name) const;
 };
