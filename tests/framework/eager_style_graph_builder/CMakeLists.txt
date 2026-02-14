@@ -2,8 +2,6 @@ file(GLOB_RECURSE EAGER_GRAPH_BUILDER CONFIGURE_DEPENDS "*.cc")
 
 add_library(eager_graph_builder STATIC ${EAGER_GRAPH_BUILDER})
 
-target_compile_options(eager_graph_builder PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-
 target_link_libraries(eager_graph_builder PRIVATE
         intf_pub
         cce_headers

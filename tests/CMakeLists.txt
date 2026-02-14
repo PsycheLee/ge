@@ -12,6 +12,8 @@ set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
 set(GE_METADEF_TEST_DIR ${AIR_CODE_DIR}/tests/graph_metadef)
 set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -fno-access-control)
 
+message(STATUS "ops_header_dir is "${ENABLE_ASAN} ${ops_header_dir}/ascir_ops.h)
+
 include(dflow/udf/cmake/third_party/boost.cmake)
 include(dflow/udf/cmake/third_party/mockcpp.cmake)
 add_subdirectory(depends/slog)

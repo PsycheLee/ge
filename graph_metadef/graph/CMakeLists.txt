@@ -8,7 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-include(${GE_METADEF_DIR}/cmake/build_type.cmake)
+include(${AIR_CODE_DIR}/cmake/build_type.cmake)
 
 ######### for base #############
 set(GRAPH_BASE_SOURCE_LIST
@@ -147,6 +147,7 @@ add_library(graph_base SHARED
 )
 
 target_compile_options(graph_base PRIVATE
+    $<$<BOOL:${ENABLE_ASAN}>:-Werror=maybe-uninitialized>
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
     $<$<OR:$<STREQUAL:${TARGET_SYSTEM_NAME},Linux>,$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>: -fno-common -Wextra -Wfloat-equal>
     $<$<AND:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,$<STREQUAL:${CMAKE_CONFIGURATION_TYPES},Debug>>:/MTd>
@@ -178,7 +179,7 @@ target_link_libraries(graph_base
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         metadef
         -Wl,--as-needed
@@ -213,7 +214,7 @@ add_library(graph SHARED
     ${GRAPH_SOURCE_LIST}
     $<TARGET_OBJECTS:metadef_attr_group_protos_obj>
 )
-target_compile_options(graph PRIVATE -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph PRIVATE -DNO_METADEF_ABI_COMPATIABLE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_compile_options(graph PRIVATE
     $<$<OR:$<STREQUAL:${PRODUCT_SIDE},host>,$<STREQUAL:${ENABLE_OPEN_SRC},True>>:-fexceptions>
@@ -248,7 +249,7 @@ target_link_libraries(graph
         static_mmpa
         -Wl,--no-as-needed
         c_sec
-        slog
+        unified_dlog
         json
         platform
         metadef
@@ -256,6 +257,7 @@ target_link_libraries(graph
         ascend_protobuf_shared_headers
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
+        ${AIR_COMMON_LINK_OPTION}
     PUBLIC
         metadef_headers
 )
@@ -306,7 +308,7 @@ else()
             static_mmpa
             -Wl,--no-as-needed
             c_sec
-            slog
+            unified_dlog
             json
             platform
             metadef

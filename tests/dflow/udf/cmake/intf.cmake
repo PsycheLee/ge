@@ -21,14 +21,12 @@ target_compile_options(intf_llt_pub INTERFACE
         -g
         -w
         $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
-        $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
         $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -fno-omit-frame-pointer -static-libasan -fsanitize=undefined -static-libubsan -fsanitize=leak -static-libtsan>
         -fPIC
         -pipe
 )
 
 target_link_options(intf_llt_pub INTERFACE
-        $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage>
         $<$<BOOL:${ENABLE_ASAN}>:-fsanitize=address -static-libasan -fsanitize=undefined -static-libubsan -fsanitize=leak -static-libtsan>
 )
 
@@ -39,6 +37,5 @@ target_link_libraries(intf_llt_pub INTERFACE
         GTest::gtest
         -lpthread
         mockcpp_static
-        $<$<BOOL:${ENABLE_GCOV}>:-lgcov>
 )
 
