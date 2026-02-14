@@ -25,11 +25,15 @@ rtBinHandle AicoreKernelHandlesManager::RegisterKernel(const KernelRegisterInfo 
   GE_ASSERT_NOTNULL(kernel_bin, "Aicore kernel bin is nullptr, bin_name: %s", bin_name.c_str());
 
   rtLoadBinaryConfig_t load_options;
-  rtLoadBinaryOption_t option;
-  load_options.numOpt = 1;
-  load_options.options = &option;
-  option.optionId = RT_LOAD_BINARY_OPT_MAGIC;
-  option.value.magic = magic;
+  constexpr const size_t max_launch_cfg_num = 2UL;
+  rtLoadBinaryOption_t option[max_launch_cfg_num];
+  option[0].optionId = RT_LOAD_BINARY_OPT_MAGIC;
+  option[0].value.magic = magic;
+  option[1].optionId = RT_LOAD_BINARY_OPT_LAZY_LOAD;
+  option[1].value.isLazyLoad = 1U;
+  load_options.numOpt = max_launch_cfg_num;
+  load_options.options = &option[0];
+
   rtBinHandle bin_handle;
   GE_ASSERT_RT_OK(rtsBinaryLoadFromData(kernel_bin->GetBinData(), kernel_bin->GetBinDataSize(),
       &load_options, &bin_handle));
