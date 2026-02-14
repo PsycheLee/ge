@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -144,13 +144,13 @@ Status CustomTaskInfo::Distribute() {
   GELOGI("CustomTaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
   const TaskProfGuarder prof_guarder(this);
   GE_CHECK_NOTNULL(op_desc_);
-  AscendString op_type(op_desc_->GetNamePtr());
+  AscendString op_type(op_desc_->GetType().c_str());
   auto custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
   std::vector<std::unique_ptr<uint8_t[]>> inputs_holder;
   std::vector<std::unique_ptr<uint8_t[]>> outputs_holder;
   GE_ASSERT_SUCCESS(ConstructCustomKernelContextInputsOutputs(op_desc_, inputs_holder, outputs_holder));
-  
+
   std::vector<void *> ws_vec;
   auto allocator = davinci_model_->GetAllocator();
   eager_context_holder_ = gert::KernelRunContextBuilder()
