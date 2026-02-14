@@ -182,10 +182,11 @@ bool OverloadPlanner::CanSafeMerge(const IrOpProto &current, const IrOpProto &la
 
 Signature OverloadPlanner::BuildA0Signature(const IrOpProto &current, std::vector<std::string> *warnings) const {
   Signature sig;
-  AppendInputParams(current, sig);
+  const auto policy = BuildDefaultValuePolicy(current);
+  AppendInputParams(current, policy, sig);
   AppendDynamicOutputParams(current, sig);
   AppendSubgraphParams(current, sig);
-  AppendOwnerBuilderParam(current, sig);
+  AppendOwnerBuilderParam(current, policy, sig);
   AppendAttrParams(current, sig, warnings);
   return sig;
 }
@@ -207,9 +208,9 @@ Signature OverloadPlanner::BuildNullptrGuardSignature(const Signature &sig, int 
   return guard;
 }
 
-void OverloadPlanner::AppendInputParams(const IrOpProto &current, Signature &sig) const {
+void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultValuePolicy &policy,
+                                        Signature &sig) const {
   const bool use_tensor_like = UseTensorLikeInputs(current);
-  const bool allow_default = AllowInputDefault(current);
   for (const auto &input : current.inputs) {
     Param param;
     if (input.type == kIrInputDynamic) {
@@ -218,7 +219,7 @@ void OverloadPlanner::AppendInputParams(const IrOpProto &current, Signature &sig
     } else {
       param.kind = use_tensor_like ? ParamCxxKind::kEsTensorLikeRef : ParamCxxKind::kTensorHolderRef;
       param.name = input.name;
-      if (allow_default && input.type == kIrInputOptional) {
+      if (input.type == kIrInputOptional && policy.HasInputDefault(input.name)) {
         param.has_default = true;
         param.default_expr = "=nullptr";
       }
@@ -252,7 +253,8 @@ void OverloadPlanner::AppendSubgraphParams(const IrOpProto &current, Signature &
   }
 }
 
-void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, Signature &sig) const {
+void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const DefaultValuePolicy &policy,
+                                              Signature &sig) const {
   if (current.inputs.empty()) {
     Param param;
     param.kind = ParamCxxKind::kGraphBuilderRef;
@@ -276,7 +278,7 @@ void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, Signatur
   Param param;
   param.kind = ParamCxxKind::kGraphBuilderPtr;
   param.name = "owner_builder";
-  if (AllowInputDefault(current)) {
+  if (policy.HasAnyInputDefault()) {
     param.has_default = true;
     param.default_expr = "=nullptr";
   }
@@ -378,20 +380,6 @@ bool OverloadPlanner::UseTensorLikeInputs(const IrOpProto &current) const {
     }
   }
   return false;
-}
-
-bool OverloadPlanner::AllowInputDefault(const IrOpProto &current) const {
-  for (const auto &attr : current.attrs) {
-    if (attr.required) {
-      return false;
-    }
-  }
-  for (const auto &out : current.outputs) {
-    if (out.type == kIrOutputDynamic) {
-      return false;
-    }
-  }
-  return true;
 }
 
 bool OverloadPlanner::IsInputNameDuplicated(const IrOpProto &current, const std::string &name) const {
