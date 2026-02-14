@@ -260,17 +260,12 @@ Status GenRegisterKernelsImpl(Om2CodegenContext &context, Program &program) {
   std::vector<AstNode *> ast_nodes;
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
-    auto task_type = static_cast<ModelTaskType>(task_def->type());
-    // TODO: 适配所有task类型后去除
-    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
-      continue;
-    }
     auto &task_code_generator = context.task_code_generator_list.at(i);
     GE_ASSERT_NOTNULL(task_code_generator, "Task code generator from type %d and task index %zu has not been created.",
                       task_def->type(), i);
-    const auto op_index = task_code_generator->ParseOpIndex(*task_def);
-    if (op_index != kInvalidOpIndex) {
+    auto op_index = task_code_generator->ParseOpIndex(*task_def);
+    if (op_index != kInvalidOpIndex &&
+        Om2CodegenUtils::RequireBinaryKernel(static_cast<ModelTaskType>(task_def->type()))) {
       const OpDescPtr op_desc = op_list.at(op_index);
       GE_ASSERT_SUCCESS(
           GenBinRegisterCode(context.ast_ctx, ast_nodes, op_desc, *task_def, context.func_handle_indices));
@@ -620,8 +615,9 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
-      continue;
+      GELOGE(FAILED, "[OM2] Unsupported task type %s, task def %s", static_cast<int32_t>(task_type),
+             task_def->DebugString().c_str());
+      return FAILED;
     }
     auto &task_code_generator = context.task_code_generator_list.at(i);
     GE_ASSERT_NOTNULL(task_code_generator, "Task code generator from type %d and task index %zu has not been created.",

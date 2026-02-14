@@ -61,8 +61,15 @@ bool Om2CodegenUtils::IsSupportedTask(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
-         model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL ||
          model_task_type == ModelTaskType::MODEL_TASK_END_GRAPH;
+}
+
+bool Om2CodegenUtils::RequireBinaryKernel(ModelTaskType model_task_type) {
+  return model_task_type == ModelTaskType::MODEL_TASK_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
 }
 
 bool Om2CodegenUtils::IsAllKernel(const ModelTaskType task_type) {
