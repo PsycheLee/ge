@@ -43,6 +43,18 @@ TEST(OverloadPlannerUT, PlanWithEmptyHistory) {
   EXPECT_EQ(plan.signatures[0].params[1].default_expr, "=nullptr");
 }
 
+TEST(OverloadPlannerUT, OptionalInputBeforeRequiredHasNoDefault) {
+  OverloadPlanner planner;
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}},
+                                   {"xo", ge::kIrInputOptional, {}},
+                                   {"y", ge::kIrInputRequired, {}}});
+  const auto plan = planner.Plan(current, HistoryContext{});
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_EQ(plan.signatures[0].params.size(), 3U);
+  EXPECT_FALSE(plan.signatures[0].params[1].has_default);
+  EXPECT_TRUE(plan.signatures[0].params[1].default_expr.empty());
+}
+
 TEST(OverloadPlannerUT, PlanWithCompatibleHistory) {
   OverloadPlanner planner;
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
