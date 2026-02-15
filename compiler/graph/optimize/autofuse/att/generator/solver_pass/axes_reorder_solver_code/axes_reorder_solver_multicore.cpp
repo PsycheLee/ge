@@ -44,6 +44,40 @@ inline std::string GenFindOptimalMcVal() {
 }
 }
 
+inline std::string GenBinarySearchMcMixed() {
+  return R"(
+    // 二分查找优化：使用 O(log n) 替换 O(n) 的线性搜索
+    if (var->value != init_val) {
+      // 计算搜索范围 [start, end]
+      int64_t start = var->value;
+      int64_t end = init_val;
+      if (start > end) {
+        std::swap(start, end);
+      }
+
+      // 直接实现二分搜索
+      while (start < end) {
+        int64_t mid = start + (end - start) / 2;
+        var->value = mid;
+        if (SatisfyCons(var, ConstraintType::MC_MIXED)) {
+          // 满足条件，尝试找更小的满足条件的值
+          end = mid;
+        } else {
+          // 不满足条件，找更大的值
+          start = mid + 1;
+        }
+      }
+
+      // 检查最终结果
+      var->value = start;
+      if (!SatisfyCons(var, ConstraintType::MC_MIXED)) {
+        // 不满足，恢复初始值
+        var->value = init_val;
+      }
+    }
+  )";
+}
+
 std::string GenMutiCoreTilingCore() {
   std::string codes = R"(
 bool AxesReorderSolver::MulticoreTilingCore(bool block_loop_auto_tune) {
@@ -63,20 +97,18 @@ bool AxesReorderSolver::MulticoreTilingCore(bool block_loop_auto_tune) {
     })";
   std::string find_optimal_mc_val = GenFindOptimalMcVal();
   codes += find_optimal_mc_val;
-  codes.append(R"(    if (!SatisfyMCCons()) {
-      var->value = init_val;
-    }
-    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {
-      var->value += var->align;
-    }
-  }
-  if (!SatisfyCons(ConstraintType::MC_MIXED)) {
-    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the final check, input: %s", input_.DebugString().c_str());
-    return false;
-  }
-  return true;
-}
-)");
+  codes.append("    if (!SatisfyMCCons()) {\n"
+                 "      var->value = init_val;\n"
+                 "    }\n");
+  std::string binary_search_mc_mixed = GenBinarySearchMcMixed();
+  codes += binary_search_mc_mixed;
+  codes.append("  }\n"
+                 "  if (!SatisfyCons(ConstraintType::MC_MIXED)) {\n"
+                 "    OP_LOGW(OP_NAME, \"Multicore Tiling Calculation failed in the final check, input: %s\", input_.DebugString().c_str());\n"
+                 "    return false;\n"
+                 "  }\n"
+                 "  return true;\n"
+                 "}\n");
   return codes;
 }
 
