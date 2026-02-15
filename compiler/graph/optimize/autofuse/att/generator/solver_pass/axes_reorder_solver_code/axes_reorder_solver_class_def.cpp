@@ -62,6 +62,7 @@ private:
   bool ProcessSingleAxisNaive(TilingVariable *var, uint32_t var_idx, int64_t max_core_num);
   bool MulticoreTiling(bool block_loop_auto_tune, bool enable_workload_balance=false);
   bool MulticoreTilingCore(bool block_loop_auto_tune);
+  std::pair<bool, std::string> OptimizeMCVariable(TilingVariable *var, bool block_loop_auto_tune, int64_t init_val);
 )";
 }
 

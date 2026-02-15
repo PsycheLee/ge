@@ -185,6 +185,7 @@ std::string GenCoreSolverFunctions() {
   codes += GenSatisfyCons();
   codes += GenTuneNoTailVar();
   codes += GenMutiCoreTilingCore();
+  codes += GenOptimizeMCVariableDefinition();
   codes += GenMulticoreTiling();
   codes += GenApplyPromptAlign();
   return codes;

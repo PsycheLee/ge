@@ -62,6 +62,8 @@ std::string GenApplyPromptAlign();
 // ============================================================================
 
 std::string GenMutiCoreTilingCore();
+std::string GenOptimizeMCVariableDefinition();
+std::string GenOptimizeMCVariable();
 std::string GenMulticoreTiling();
 
 // ============================================================================
