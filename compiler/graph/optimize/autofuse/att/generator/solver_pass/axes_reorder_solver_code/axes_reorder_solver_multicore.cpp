@@ -44,77 +44,6 @@ inline std::string GenFindOptimalMcVal() {
 }
 }
 
-inline std::string GenBinarySearchMcMixed() {
-  return R"(
-    // 二分查找优化：使用 O(log n) 替换 O(n) 的线性搜索
-    if (var->value != init_val) {
-      // 计算搜索范围 [start, end]
-      int64_t start = var->value;
-      int64_t end = init_val;
-      if (start > end) {
-        std::swap(start, end);
-      }
-
-      // 直接实现二分搜索
-      while (start < end) {
-        int64_t mid = start + (end - start) / 2;
-        var->value = mid;
-        if (SatisfyCons(var, ConstraintType::MC_MIXED)) {
-          // 满足条件，尝试找更小的满足条件的值
-          end = mid;
-        } else {
-          // 不满足条件，找更大的值
-          start = mid + 1;
-        }
-      }
-
-      // 检查最终结果
-      var->value = start;
-      if (!SatisfyCons(var, ConstraintType::MC_MIXED)) {
-        // 不满足，恢复初始值
-        var->value = init_val;
-      }
-    }
-  )";
-}
-
-std::string GenOptimizeMCVariableDefinition() {
-  return R"(
-std::pair<bool, std::string> AxesReorderSolver::OptimizeMCVariable(TilingVariable *var, bool block_loop_auto_tune, int64_t init_val) {
-  // 二分查找优化：使用 O(log n) 替换 O(n) 的线性搜索
-  if (var->value != init_val) {
-    // 计算搜索范围 [start, end]
-    int64_t start = var->value;
-    int64_t end = init_val;
-    if (start > end) {
-      std::swap(start, end);
-    }
-
-    // 直接实现二分搜索
-    while (start < end) {
-      int64_t mid = start + (end - start) / 2;
-      var->value = mid;
-      if (SatisfyCons(var, ConstraintType::MC_MIXED)) {
-        // 满足条件，尝试找更小的满足条件的值
-        end = mid;
-      } else {
-        // 不满足条件，找更大的值
-        start = mid + 1;
-      }
-    }
-
-    // 检查最终结果
-    var->value = start;
-    if (!SatisfyCons(var, ConstraintType::MC_MIXED)) {
-      // 不满足，返回失败
-      return {false, "Binary search failed to find valid value"};
-    }
-  }
-  return {true, ""};
-}
-)";
-}
-
 std::string GenMutiCoreTilingCore() {
   std::string codes = R"(
 bool AxesReorderSolver::MulticoreTilingCore(bool block_loop_auto_tune) {
@@ -150,11 +79,14 @@ bool AxesReorderSolver::MulticoreTilingCore(bool block_loop_auto_tune) {
 }
 
 std::string GenOptimizeMCVariable() {
-  return "    std::pair<bool, std::string> ret = OptimizeMCVariable(var, block_loop_auto_tune, init_val);\n"
-         "    if (!ret.first) {\n"
-         "      OP_LOGW(OP_NAME, \"OptimizeMCVariable failed: %s\", ret.second.c_str());\n"
-         "      var->value = init_val;\n"
-         "    }\n";
+  return R"(
+    if (!SatisfyMCCons()) {
+      var->value = init_val;
+    }
+    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {
+      var->value += var->align;
+    }
+  )";
 }
 
 std::string GenMulticoreTiling() {
