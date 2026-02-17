@@ -102,7 +102,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   is_code_compiled_ = false;
   Om2CodegenContext context;
   context.ge_model = ge_model;
-  CreateTaskCodeGenerators(ge_model, context.task_code_generator_list);
+  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators(ge_model, context.task_code_generator_list));
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(context.runtime_ws_dir, "runtime"));
   std::string ws_dir;
   GE_ASSERT_SUCCESS(Om2Utils::GetOm2WorkspaceDir(ws_dir, ""));
