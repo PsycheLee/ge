@@ -104,7 +104,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   is_code_compiled_ = false;
   Om2CodegenContext context;
   context.ge_model = ge_model;
-  CreateTaskCodeGenerators(ge_model, context.task_code_generator_list);
+  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators(ge_model, context.task_code_generator_list));
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
   context.runtime_ws_dir = ws_dir_ + "runtime";
   GE_ASSERT_SUCCESS(ge::CreateDir(context.runtime_ws_dir), "Failed to create om2 work dir: [%s]",
