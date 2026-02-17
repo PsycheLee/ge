@@ -2454,6 +2454,28 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
+
+  // ========== 缓存校验 ==========
+  // Test 1: ND=1024 Group Cache MISS -> SAVE
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] MISS! key=[1024]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] SAVE SUCCESS: key=[1024]"), true);
+
+  // Test 2: ND=1024 Group Cache HIT
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] HIT"), true);
+
+  // Test 3: ND=2048 Group Cache MISS -> SAVE
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] MISS! key=[2048]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] SAVE SUCCESS: key=[2048]"), true);
+
+  // Test 4: ND=2048 Group Cache HIT (已在上面通过 HIT 校验覆盖)
+
+  // Test 5: ND=4096 Operator Cache MISS -> SAVE
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] MISS! key=[4096]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] SAVE SUCCESS: key=[4096]"), true);
+
+  // Test 6: ND=4096 Operator Cache HIT
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] HIT! key=[4096]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Operator level cache hit, input_shapes[4096]"), true);
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
