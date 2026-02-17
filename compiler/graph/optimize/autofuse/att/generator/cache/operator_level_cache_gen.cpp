@@ -154,8 +154,11 @@ ge::Status OperatorLevelCacheGen::GenSaveCacheCalls(ge::CodePrinter &code_printe
   }
   const auto var_accessors = GetVarAccessors(tiling_model_info);
   if (var_accessors.empty()) {
-    // TODO 对于无符号的静态Shape也需要进行缓存
-    GELOGD("No var accessors found for operator level cache, model[%s].", tiling_model_info[0].graph_name.c_str());
+    // 静态Shape场景：使用空key进行缓存
+    GELOGI("Static shape detected, using empty key for operator level cache, model[%s].", tiling_model_info[0].graph_name.c_str());
+    code_printer.AddLine("  // 静态Shape场景：使用空key缓存");
+    code_printer.AddLine("  std::array<uint32_t, kInputShapeSize> empty_shapes = {};");
+    code_printer.AddLine("  ret |= TilingCacheContext::SaveOperatorCache(empty_shapes, tiling_data);");
     return ge::SUCCESS;
   }
   code_printer.AddLine("  ret |= TilingCacheContext::SaveOperatorCache(input_shapes, tiling_data);");
@@ -170,8 +173,17 @@ ge::Status OperatorLevelCacheGen::GenInitAndQueryCacheCode(ge::CodePrinter &code
   }
   const auto var_accessors = GetVarAccessors(tiling_model_info);
   if (var_accessors.empty()) {
-    // TODO 对于无符号的静态Shape也需要进行缓存
-    GELOGD("No var accessors found for operator level cache, model[%s].", tiling_model_info[0].graph_name.c_str());
+    // 静态Shape场景：使用空key进行缓存查询
+    GELOGI("Static shape detected, using empty key for operator level cache query, model[%s].", tiling_model_info[0].graph_name.c_str());
+    code_printer.AddLine("  // 静态Shape场景：算子级缓存查询（空key）");
+    code_printer.AddLine("  std::array<uint32_t, kInputShapeSize> input_shapes = {};");
+    code_printer.AddLine("  if (TilingCacheContext::FindOperatorCache(input_shapes) != nullptr) {");
+    code_printer.AddLine(
+        "      memcpy(&tiling_data, TilingCacheContext::FindOperatorCache(input_shapes), sizeof(tiling_data));");
+    code_printer.AddLine("    OP_LOGI(OP_NAME, \"Operator level cache hit (static shape)\");");
+    code_printer.AddLine("    return true;");
+    code_printer.AddLine("  }");
+    code_printer.AddLine("");
     return ge::SUCCESS;
   }
 
