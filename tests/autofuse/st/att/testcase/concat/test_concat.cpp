@@ -3260,3 +3260,118 @@ int main() {
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "get_nd2t_size = 17"), true);
 }
+
+// 用例描述：验证静态shape场景下的缓存功能
+// 用例期望结果：
+// 1. 生成的TilingFunc包含算子级缓存代码（即使kInputShapeSize=0）
+// 2. 使用空key进行缓存查询和保存
+// 3. 编译通过且运行时缓存正常工作
+TEST_F(STestGenConcat, static_shape_cache_support)
+{
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduledResult schedule_result1;
+  std::vector<ascir::ScheduledResult> schedule_results;
+
+  const std::string kFirstGraphName = "graph_static_cache";
+  ascir::AscGraph graph_static(kFirstGraphName.c_str());
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphStatic(graph_static), ge::SUCCESS);
+  graph_static.SetTilingKey(0U);
+  schedule_group1.impl_graphs.emplace_back(graph_static);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_results.emplace_back(schedule_result1);
+
+  std::map<std::string, std::string> options;
+  std::map<std::string, std::string> tiling_funcs;
+  std::string op_name = "Concat";
+  options.emplace(kGenConfigType, "AxesReorder");
+  ascir::FusedScheduledResult fused_scheduled_result;
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
+  EXPECT_EQ(res, true);
+
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res[kFirstGraphName + "TilingData"];
+  oss.close();
+
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
+  EXPECT_EQ(ret, 0);
+
+  // 验证生成的代码包含kInputShapeSize = 0（静态shape）
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "constexpr size_t kInputShapeSize = 0;"), true);
+
+  // 验证生成的代码包含静态shape的缓存处理（空key）
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "std::array<uint32_t, kInputShapeSize> input_shapes = {};"), true);
+
+  // 验证生成的代码包含算子级缓存查询（静态shape）
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "Operator level cache hit (static shape)"), true);
+
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_static_cacheTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  std::cout << "Static shape cache test" << std::endl;
+  std::cout << "get_block_dim = " << tilingData.get_block_dim() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_static_cacheTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+
+  // 第一次调用：缓存未命中，正常求解
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "First tiling func execute failed." << std::endl;
+    return -1;
+  }
+
+  // 第二次调用：缓存应该命中（静态shape使用空key）
+  if (GetTiling(tilingData)) {
+    std::cout << "Second call success (cache should hit)" << std::endl;
+  } else {
+    std::cout << "Second tiling func execute failed." << std::endl;
+    return -1;
+  }
+
+  return 0;
+}
+)";
+  oss << kRunTilingFuncMainLocal;
+  oss.close();
+
+  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG 2>&1");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_concat > ./info.log 2>&1");
+  EXPECT_EQ(ret, 0);
+
+  // 验证输出包含静态shape测试标记
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Static shape cache test"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Second call success"), true);
+}
