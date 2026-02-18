@@ -26,15 +26,6 @@
 #include "common/om2/codegen/om2_code_printer.h"
 
 namespace ge {
-// Runtime parameters extracted from model
-struct Om2RuntimeParam {
-  uint32_t stream_num = 0U;
-  uint32_t notify_num = 0U;
-  uint32_t event_num = 0U;
-  uint32_t label_num = 0U;
-  uint32_t kernel_bin_num = 0U;
-};
-
 // Context for om2 code generation
 struct Om2CodegenContext {
   ge::GeModelPtr ge_model;
