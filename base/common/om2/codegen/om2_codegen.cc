@@ -68,7 +68,7 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
     for (const auto *node : program[i]) {
       if (node != nullptr) {
         std::string code_content;
-        GE_ASSERT_SUCCESS(node->Accept(emitter, code_content));
+        GE_ASSERT_SUCCESS(node->Accept(emitter, code_content), "[OM2] Program %zu code generation failed.", i);
         code_printer.AddLine(static_cast<GeneratedFileIndex>(i), code_content);
       }
     }

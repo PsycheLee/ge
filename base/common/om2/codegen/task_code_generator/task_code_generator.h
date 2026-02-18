@@ -25,8 +25,6 @@ struct TaskDistributionContext {
   const OpDescPtr op_desc;
   const domi::TaskDef &task_def;
   int64_t op_index;
-  std::unordered_map<int64_t, std::string> &data_offset_to_varname;
-  std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
   std::unordered_map<std::string, uint32_t> &func_handle_indices;
 };
 
@@ -35,13 +33,23 @@ struct TaskDistributionImplContext {
   std::vector<AstNode *> &nodes;
 };
 
+struct ArgsInfo {
+  vector<uint64_t> args_sizes;
+  vector<uint64_t> args_offset;
+  vector<uint64_t> io_addr_offset;
+  uint64_t host_args_len = 0U;
+};
+
 struct TaskArgsContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;
   const OpDescPtr op_desc;
   const domi::TaskDef &task_def;
   uint64_t aicpu_task_index;
-  uint64_t args_offset;
+  ArgsInfo &args_info;
+  std::unordered_map<int64_t, std::string> &data_offset_to_varname;
+  std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
+  int64_t op_index;
 };
 
 class TaskCodeGenerator {
