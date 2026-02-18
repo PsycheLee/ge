@@ -25,6 +25,7 @@ void Om2CodePrinter::SetFileInfo(GeneratedFileIndex generated_file_index, const 
 void Om2CodePrinter::InitDefaultFileInfo(const std::string &model_name, const std::string &base_dir) {
   SetFileInfo(GeneratedFileIndex::kInterfaceHeaderFile, model_name + "_interface.h", base_dir);
   SetFileInfo(GeneratedFileIndex::kResourcesFile, model_name + "_resources.cpp", base_dir);
+  SetFileInfo(GeneratedFileIndex::kArgsManagerFile, model_name + "_args_manager.cpp", base_dir);
   SetFileInfo(GeneratedFileIndex::kKernelRegistryFile, model_name + "_kernel_reg.cpp", base_dir);
   SetFileInfo(GeneratedFileIndex::kLoadingAndRunningFile, model_name + "_load_and_run.cpp", base_dir);
   SetFileInfo(GeneratedFileIndex::kCMakeListsFile, "CMakeLists.txt", base_dir);
