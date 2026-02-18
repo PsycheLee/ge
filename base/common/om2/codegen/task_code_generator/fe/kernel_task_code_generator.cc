@@ -13,15 +13,26 @@
 #include "common/om2/codegen/om2_codegen_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "graph/args_format_desc.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/op_desc_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "framework/common/taskdown_common.h"
+
 
 namespace ge {
 namespace {
 constexpr uint32_t k2BitsMask = 0x00000003U;
 const std::string kAllShapeInAicpu = "_AllShape";
+constexpr int64_t kDefaultDimInfo = 0x100000001;
+constexpr uint64_t kDefaultShapeNum = 0x100000000U;
+const std::string kWspUnfoldedMode = "unfolded";
+const std::string kWspFoldedMode = "folded";
+const std::string kAttrNameAtomicWspMode = "wspMode";
+constexpr char_t const *kMaxTilingSize = "op_para_size";
+constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
+constexpr uint32_t kAddressLen = static_cast<uint32_t>(sizeof(uint64_t));
+constexpr uint32_t kUBAlignedLen = 32U;
 
 inline std::string GetConfigString(const LaunchKernelConfig &cfg) {
   std::ostringstream oss;
@@ -31,70 +42,41 @@ inline std::string GetConfigString(const LaunchKernelConfig &cfg) {
       << "}";
   return oss.str();
 }
+
+void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
+  const auto &shape = tensor_desc.GetShape();
+  if (shape.IsScalar()) {
+    shape_infos.push_back(kDefaultDimInfo);
+    shape_infos.push_back(0x1);  // shape value [1]
+  } else {
+    uint64_t dim_info{kDefaultShapeNum};
+    dim_info |= (static_cast<uint64_t>(shape.GetDimNum()));
+    shape_infos.push_back(static_cast<int64_t>(dim_info));
+    for (const int64_t dim : shape.GetDims()) {
+      shape_infos.push_back(dim);
+    }
+  }
+}
+
+static bool IsWspAddrFolded(const OpDescPtr &op_desc) {
+  std::string wsp_mode = kWspUnfoldedMode;
+  return ge::AttrUtils::GetStr(op_desc, kAttrNameAtomicWspMode, wsp_mode) && (wsp_mode == kWspFoldedMode);
+}
 }  // namespace
 
 Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
   static int32_t args_index = 0;
   std::stringstream code_stream;
-  const vector_bit_t &v_is_input_const = context.op_desc->GetIsInputConst();
-  const auto &input_offsets = context.op_desc->GetInputOffset();
   const auto op_index = context.op_index;
   const auto &kernel_name = context.task_def.kernel().kernel_name();
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
   auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? context.task_def.kernel_with_handle().context().kernel_type()
                                                       : context.task_def.kernel().context().kernel_type();
-  code_stream << "  // " << Om2CodegenUtils::GetOpName(context.op_desc) << "\n";
+  code_stream << "  // ============================= " << Om2CodegenUtils::GetOpName(context.op_desc)
+              << " ===============================\n";
   // aicore
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
-    // gen inputs code
     GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
-    std::vector<std::string> input_var_names;
-    for (size_t i = 0U; i < context.op_desc->GetAllInputsSize(); ++i) {
-      const GeTensorDescPtr tensor_desc = context.op_desc->MutableInputDesc(static_cast<uint32_t>(i));
-      GE_IF_BOOL_EXEC(tensor_desc == nullptr,
-                      GELOGD("Op: %s, Index: %zu, has no input", context.op_desc->GetName().c_str(), i);
-                      continue);
-      int64_t data_offset = input_offsets[i];
-      std::string input_ptr_name;
-      if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
-        GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end());
-        input_ptr_name = context.weight_offset_to_varname[data_offset];
-      } else {
-        if (context.data_offset_to_varname.find(data_offset) != context.data_offset_to_varname.end()) {
-          input_var_names.push_back(context.data_offset_to_varname[data_offset]);
-          continue;
-        }
-        input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(i);
-        code_stream << "  auto " << input_ptr_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << input_offsets[i]
-                    << ");\n";
-        context.data_offset_to_varname[data_offset] = input_ptr_name;
-      }
-      input_var_names.push_back(input_ptr_name);
-    }
-
-    // gen outputs code
-    const auto &output_offsets = context.op_desc->GetOutputOffset();
-    std::vector<std::string> output_var_names;
-    for (size_t i = 0U; i < output_offsets.size(); ++i) {
-      std::string output_ptr_name = "op" + std::to_string(op_index) + "_output" + std::to_string(i);
-      code_stream << "  auto " << output_ptr_name << " = GET_TENSOR_ADDR(total_dev_mem_ptr_, " << output_offsets[i]
-                  << ");\n";
-      context.data_offset_to_varname[output_offsets[i]] = output_ptr_name;
-      output_var_names.push_back(output_ptr_name);
-    }
-
-    // gather params
-    std::stringstream io_tensor_handle_list;
-    for (size_t i = 0U; i < input_var_names.size(); i++) {
-      if (i != 0U) {
-        io_tensor_handle_list << ", ";
-      }
-      io_tensor_handle_list << input_var_names[i];
-    }
-    for (const auto &output_var_name : output_var_names) {
-      io_tensor_handle_list << ", ";
-      io_tensor_handle_list << output_var_name;
-    }
     const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
     LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
@@ -102,10 +84,9 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
                 << ");\n";
     // gen kernel launch code
-    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute<" << input_offsets.size() << ", " << output_offsets.size()
-                << ">({" << io_tensor_handle_list.str() << "}, func_handles_[" << context.func_handle_indices[kernel_name]
-                << "], " << param.block_dim << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name
-                << ".cfg)));\n";
+    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(args_table_.GetHostArgs(" << args_index
+                << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
+                << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
     // aicpu
     std::string op_type = context.op_desc->GetType();
@@ -118,9 +99,9 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
                 << ");\n";
-    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(com2ArgsTable.GetHostArgs(" << args_index << "), func_handles_[" << context.func_handle_indices[kernel_name]
-                << "], " << param.block_dim << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name
-                << ".cfg)));\n";
+    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(args_table_.GetHostArgs(" << args_index
+                << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
+                << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   }
 
   context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
@@ -172,7 +153,7 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
 
 aclError KernelTaskDistribute(ArgsInfo *args_info, aclrtFuncHandle func_handle, uint32_t block_dim, aclrtStream stream,
                               aclrtLaunchKernelCfg *config) {
-  OM2_CHK_STATUS(args_info);
+  OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(
      aclrtLaunchKernelWithHostArgs(
          func_handle,
@@ -194,16 +175,54 @@ aclError KernelTaskDistribute(ArgsInfo *args_info, aclrtFuncHandle func_handle, 
 
 Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
   GELOGI("ldm GenArgsCode start.");
-  std::stringstream code_stream;
+  domi::KernelContext kernel_context;
+  uint32_t args_size = 0U;
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
-  auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? context.task_def.kernel_with_handle().context().kernel_type()
-                                                      : context.task_def.kernel().context().kernel_type();
+  uint32_t kernel_type = 0U;
+  if (Om2CodegenUtils::IsAllKernel(task_type)) {
+    const domi::KernelDefWithHandle &kernel_def = context.task_def.kernel_with_handle();
+    args_size = static_cast<uint32_t>(kernel_def.args().size());
+    kernel_context = kernel_def.context();
+    kernel_type = kernel_context.kernel_type();
+  } else {
+    const domi::KernelDef &kernel_def = context.task_def.kernel();
+    args_size = static_cast<uint32_t>(kernel_def.args().size());
+    kernel_context = kernel_def.context();
+    kernel_type = kernel_context.kernel_type();
+  }
+
+  // 需要确认以下是否这样处理合适，IsAllKernel是否代表是Aicore
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
-    
+    GE_ASSERT_TRUE(!kernel_context.args_format().empty());
+    ArgsFormatInfo args_format_holder;
+    GE_ASSERT_SUCCESS(
+        ArgsFormatDesc::Parse(context.op_desc, kernel_context.args_format(), args_format_holder.arg_descs),
+        "[OM2] Formatted args [%s] parsed failed.", kernel_context.args_format().c_str());
+    const size_t format_args_size = GetArgsSizeByFormat(context.op_desc, args_format_holder);
+    GE_ASSERT_SUCCESS(ParseArgsFormat(context, args_format_holder), "[OM2] ParseArgsFormat failed, op:[%s].",
+                      context.op_desc->GetNamePtr());
+    args_size = std::max(args_size, static_cast<uint32_t>(format_args_size));
+    const size_t extra_args_size =
+        GetExtraArgsSize(context.op_desc, static_cast<ccKernelType>(kernel_type), args_format_holder);
+    GELOGD("Op:[%s] args size from_task:[%u], extra_size:[%zu]", context.op_desc->GetNamePtr(), args_size,
+           extra_args_size);
+    GE_ASSERT_TRUE(!AddOverflow(args_size, static_cast<uint32_t>(extra_args_size), args_size));
+    context.args_info.args_sizes.push_back(args_size);
+    context.args_info.args_offset.push_back(context.args_info.host_args_len);
+    context.args_info.io_addr_offset.push_back(context.args_info.host_args_len);
+    context.args_info.host_args_len += args_size;
+    GEEVENT("[XZK] host_args_len: %zu, args_offset: %zu, io_addr_offset: %zu, args_sizes: %zu",
+            context.args_info.host_args_len, context.args_info.args_offset.back(),
+            context.args_info.io_addr_offset.back(), context.args_info.args_sizes.back());
+    GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder));
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
+    std::stringstream code_stream;
     auto args = context.task_def.kernel().args();
     auto ext_info = context.task_def.kernel().kernel_ext_info();
-    auto args_size = context.task_def.kernel().args_size();
+    context.args_info.args_sizes.push_back(args_size);
+    context.args_info.args_offset.push_back(context.args_info.host_args_len);
+    context.args_info.io_addr_offset.push_back(context.args_info.host_args_len + 20);
+    context.args_info.host_args_len += args_size;
     auto ext_info_size = context.task_def.kernel().kernel_ext_info_size();
     auto op_name = Om2CodegenUtils::GetOpName(context.op_desc);
     size_t input_size = context.op_desc->GetAllInputsSize();
@@ -213,7 +232,8 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
 
     int32_t session_info_offset = -1;
     GELOGI("ldm InitAicpuTaskExtInfo start.");
-    auto ret = InitAicpuTaskExtInfo(reinterpret_cast<uint8_t *>(ext_info.data()), ext_info_size, context.op_desc, context.task_def, session_info_offset);
+    auto ret = InitAicpuTaskExtInfo(reinterpret_cast<uint8_t *>(ext_info.data()), ext_info_size, context.op_desc,
+                                    context.task_def, session_info_offset);
     GELOGI("ldm InitAicpuTaskExtInfo end.");
     if (ret != SUCCESS) {
       GELOGW("InitAicpuTaskExtInfo failed.");
@@ -223,24 +243,27 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
     EMIT_CODE(code_stream, "  uint8_t *" + op_name + "_ext_info = \"" + ext_info.c_str() + "\";");
     EMIT_CODE(code_stream, "  std::vector<uint64_t> " + op_name + "_io_addr = {");
     for (size_t inputIndex = 0; inputIndex < input_size; inputIndex++) {
-      EMIT_CODE(code_stream, "            PtrToValue(GET_TENSOR_ADDR(mem_base, "
-                              + std::to_string(input_offsets[inputIndex]) +")),");
+      EMIT_CODE(code_stream, "            PtrToValue(GET_TENSOR_ADDR(mem_base, " +
+                                 std::to_string(input_offsets[inputIndex]) + ")),");
     }
     for (size_t outputIndex = 0; outputIndex < output_size; outputIndex++) {
-      EMIT_CODE(code_stream, "            PtrToValue(GET_TENSOR_ADDR(mem_base, "
-                              + std::to_string(output_offsets[outputIndex]) +")),");
+      EMIT_CODE(code_stream, "            PtrToValue(GET_TENSOR_ADDR(mem_base, " +
+                                 std::to_string(output_offsets[outputIndex]) + ")),");
     }
     EMIT_CODE(code_stream, "  };");
-    EMIT_CODE(code_stream, "  AssembleAicpuExtInfo("+ op_name +"_ext_info, "+ std::to_string(ext_info_size) + ", " + std::to_string(session_info_offset)
-                           + ", session_id, kernel_id, &(dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "]));");
-    EMIT_CODE(code_stream, "  AssembleAicpuArgs("+ op_name +"_args, " + std::to_string(args_size) +
-                           ", &(dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "]), "
-                           + std::to_string(ext_info_size) + ", " + op_name + "_io_addr, &(host_args_[" + std::to_string(context.args_offset) + "]));");
+    EMIT_CODE(code_stream, "  AssembleAicpuExtInfo(" + op_name + "_ext_info, " + std::to_string(ext_info_size) + ", " +
+                               std::to_string(session_info_offset) +
+                               ", session_id, kernel_id, &(dev_ext_info_mem_ptrs_[" +
+                               std::to_string(context.aicpu_task_index) + "]));");
+    EMIT_CODE(code_stream, "  AssembleAicpuArgs(" + op_name + "_args, " + std::to_string(args_size) +
+                               ", &(dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "]), " +
+                               std::to_string(ext_info_size) + ", " + op_name + "_io_addr, &(host_args_[" +
+                               std::to_string(context.args_info.args_offset.back()) + "]));");
+    context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   } else {
     
   }
 
-  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   GELOGI("ldm GenArgsCode end.");
   return SUCCESS;
 }
@@ -450,6 +473,259 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
                          node_name.c_str(), offset, ext_info_len);
                   return ACL_ERROR_GE_PARAM_INVALID;);
   GELOGI("Node[%s] parse ext info end.", node_name.c_str());
+  return SUCCESS;
+}
+
+Status KernelTaskCodeGenerator::ParseArgsFormat(TaskArgsContext &context, ArgsFormatInfo &args_format_holder) {
+  (void)OpDescUtils::GetIrInputInstanceDescRange(context.op_desc, args_format_holder.ir_input_2_range);
+  (void)OpDescUtils::GetIrOutputDescRange(context.op_desc, args_format_holder.ir_output_2_range);
+  auto &arg_descs = args_format_holder.arg_descs;
+  auto input_descs = context.op_desc->GetAllInputsDescPtr();
+  for (const auto &arg_format : arg_descs) {
+    if (arg_format.addr_type == AddrType::INPUT_DESC) {
+      GE_ASSERT(arg_format.ir_idx >= 0 &&
+                static_cast<size_t>(arg_format.ir_idx) < args_format_holder.ir_input_2_range.size());
+      const auto &ir_range = args_format_holder.ir_input_2_range[static_cast<size_t>(arg_format.ir_idx)];
+      std::vector<int64_t> shape_info{0};  // placeholder for offset
+      for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
+        const size_t instance_idx = static_cast<size_t>(ir_range.first + idx);
+        GE_ASSERT_TRUE(instance_idx < input_descs.size(), "Instance index [%zu] is out of range, max_size:[%zu].",
+                       instance_idx, input_descs.size());
+        AppendShapeDesc(*input_descs.at(instance_idx), shape_info);
+      }
+      shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
+      args_format_holder.level1_addr_cnt += ir_range.second + shape_info.size();
+      args_format_holder.shape_infos.push_back(shape_info);
+    } else if (arg_format.addr_type == AddrType::OUTPUT_DESC) {
+      GE_ASSERT(arg_format.ir_idx >= 0 &&
+                static_cast<size_t>(arg_format.ir_idx) < args_format_holder.ir_output_2_range.size());
+      const auto &ir_range = args_format_holder.ir_output_2_range[static_cast<size_t>(arg_format.ir_idx)];
+      std::vector<int64_t> shape_info{0};  // placeholder for offset
+      args_format_holder.level1_addr_cnt += ir_range.second;
+      for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
+        auto output_desc = context.op_desc->MutableOutputDesc(static_cast<uint32_t>(ir_range.first + idx));
+        GE_ASSERT_NOTNULL(output_desc);
+        AppendShapeDesc(*output_desc, shape_info);
+      }
+      shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
+      args_format_holder.level1_addr_cnt += ir_range.second + shape_info.size();
+      args_format_holder.shape_infos.push_back(shape_info);
+    }
+  }
+  return SUCCESS;
+}
+
+size_t KernelTaskCodeGenerator::GetArgsSizeByFormat(const OpDescPtr op_desc, ArgsFormatInfo &args_format_holder) const {
+  const auto &arg_descs = args_format_holder.arg_descs;
+  size_t tmp_size = 0U;
+  for (const auto &arg_desc : arg_descs) {
+    (void)ArgsFormatDesc::GetArgSize(op_desc, arg_desc, tmp_size);
+  }
+  return tmp_size;
+}
+
+size_t KernelTaskCodeGenerator::GetExtraArgsSize(const OpDescPtr &op_desc, const ccKernelType kernel_type,
+                                                 ArgsFormatInfo &args_format_holder) {
+  size_t extra_size = 0UL;
+  int32_t max_tiling_len{-1};
+  (void)AttrUtils::GetInt(op_desc, kMaxTilingSize, max_tiling_len);
+  int32_t max_atomic_tiling_len{-1};
+  (void)AttrUtils::GetInt(op_desc, kMaxAtomicCleanTilingSize, max_atomic_tiling_len);
+  if ((max_tiling_len > 0) || (max_atomic_tiling_len > 0)) {
+    extra_size += kAddressLen;
+  }
+
+  if (kernel_type == ccKernelType::TE) {
+    const auto is_wsp_addr_folded = IsWspAddrFolded(op_desc);
+    if (is_wsp_addr_folded) {
+      // kAddressLen: if folded mode, need add a memory for point to wsl addr list
+      // kUBAlignedLen:
+      // reserved 32B for aligned start with wsl addr list
+      // -----------------------------------------------------------
+      // | point to wsl addr list | over flow addr | wsl addr list |
+      // -----------------------------------------------------------
+      extra_size += kAddressLen + kUBAlignedLen;
+    }
+  }
+
+  // level2 addr
+  const size_t shape_info_size = args_format_holder.level1_addr_cnt * sizeof(int64_t);
+  extra_size += shape_info_size;
+
+  return extra_size;
+}
+
+Status KernelTaskCodeGenerator::GenInputOutputAddrByInstanceIndex(TaskArgsContext &context, size_t inst_idx,
+                                                                  bool is_input) {
+  std::string io_var_name;
+  if (is_input) {
+    GE_ASSERT_TRUE(inst_idx < context.op_desc->GetAllInputsSize(),
+                   "[OM2] Instance idx [%zu] is invalid, input_size:[%zu]", inst_idx,
+                   context.op_desc->GetAllInputsSize());
+    GE_ASSERT_SUCCESS(GenInputAddrCode(context, inst_idx, io_var_name));
+    GE_ASSERT_TRUE(!io_var_name.empty());
+  } else {
+    GE_ASSERT_TRUE(inst_idx < context.op_desc->GetOutputsSize(),
+                   "[OM2] Instance idx [%zu] is invalid, output_size:[%zu]", inst_idx,
+                   context.op_desc->GetOutputsSize());
+    GE_ASSERT_SUCCESS(GenOutputAddrCode(context, inst_idx, io_var_name));
+  }
+  auto host_args_offset_str = host_args_offset_ == 0 ? "" : " + " + std::to_string(host_args_offset_);
+  context.nodes.push_back(RAW_CODE_STMT("  OM2_CHK_STATUS(memcpy_s(host_args_.data()" + host_args_offset_str + ", " +
+                                        std::to_string(kAddressLen) + ", &" + io_var_name + ", " +
+                                        std::to_string(kAddressLen) + "));"));
+  host_args_offset_ += kAddressLen;
+  return SUCCESS;
+}
+
+Status KernelTaskCodeGenerator::GenInputOutputAddr(TaskArgsContext &context, ArgsFormatInfo &args_format_holder,
+                                                   size_t ir_idx, bool is_input) {
+  const std::map<size_t, std::pair<size_t, size_t>> &ir_2_range =
+      is_input ? args_format_holder.ir_input_2_range : args_format_holder.ir_output_2_range;
+  const auto iter = ir_2_range.find(ir_idx);
+  GE_ASSERT(iter != ir_2_range.end(), "Ir idx [%zu] is not found, input flag %u.", ir_idx, is_input);
+  const auto &range_pair = iter->second;
+  if (is_input && range_pair.second == 0UL) {
+    // optional input placeholder
+    auto host_args_offset_str = host_args_offset_ == 0 ? "" : " + " + std::to_string(host_args_offset_);
+    context.nodes.push_back(RAW_CODE_STMT("OM2_CHK_STATUS(memset_s(host_args_.data()" + host_args_offset_str + ", " +
+                                        std::to_string(kAddressLen) + ", 0, " +
+                                        std::to_string(kAddressLen) + "));"));
+    host_args_offset_ += kAddressLen;
+    return SUCCESS;
+  }
+  size_t begin_idx = range_pair.first;
+  for (size_t i = 0UL; i < range_pair.second; ++i, ++begin_idx) {
+    std::string io_var_name;
+    if (is_input) {
+      GE_ASSERT_TRUE(begin_idx < context.op_desc->GetAllInputsSize(),
+                     "[OM2] Instance idx [%zu] is invalid, input_size:[%zu]", begin_idx,
+                     context.op_desc->GetAllInputsSize());
+      GE_ASSERT_SUCCESS(GenInputAddrCode(context, begin_idx, io_var_name));
+      GE_ASSERT_TRUE(!io_var_name.empty());
+    } else {
+      GE_ASSERT_TRUE(begin_idx < context.op_desc->GetOutputsSize(),
+                     "[OM2] Instance idx [%zu] is invalid, output_size:[%zu]", begin_idx,
+                     context.op_desc->GetOutputsSize());
+      GE_ASSERT_SUCCESS(GenOutputAddrCode(context, begin_idx, io_var_name));
+    }
+    auto host_args_offset_str = host_args_offset_ == 0 ? "" : " + " + std::to_string(host_args_offset_);
+    context.nodes.push_back(RAW_CODE_STMT("  OM2_CHK_STATUS(memcpy_s(host_args_.data()" + host_args_offset_str + ", " +
+                                          std::to_string(kAddressLen) + ", &" + io_var_name + ", " +
+                                          std::to_string(kAddressLen) + "));"));
+    host_args_offset_ += kAddressLen;
+  }
+  return SUCCESS;
+}
+
+Status KernelTaskCodeGenerator::GenInputAddrCode(TaskArgsContext &context, size_t index, std::string &input_var_name) {
+  const auto op_index = context.op_index;
+  const vector_bit_t &v_is_input_const = context.op_desc->GetIsInputConst();
+  const auto &input_offsets = context.op_desc->GetInputOffset();
+  const GeTensorDescPtr tensor_desc = context.op_desc->MutableInputDesc(static_cast<uint32_t>(index));
+  GE_IF_BOOL_EXEC(tensor_desc == nullptr,
+                  GELOGD("[OM2] Op: %s, Index: %zu, has no input", context.op_desc->GetName().c_str(), index);
+                  return SUCCESS);
+  int64_t data_offset = input_offsets[index];
+  std::string input_ptr_name;
+  if ((index < v_is_input_const.size()) && v_is_input_const[index]) {
+    GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end());
+    input_ptr_name = context.weight_offset_to_varname[data_offset];
+  } else {
+    if (context.data_offset_to_varname.find(data_offset) != context.data_offset_to_varname.end()) {
+      input_var_name = context.data_offset_to_varname[data_offset];
+      return SUCCESS;
+    }
+    input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(index);
+    context.nodes.push_back(RAW_CODE_STMT("  auto " + input_ptr_name + " = GET_TENSOR_ADDR(mem_base, " +
+                                          std::to_string(input_offsets[index]) + ");"));
+    context.data_offset_to_varname[data_offset] = input_ptr_name;
+  }
+  input_var_name = input_ptr_name;
+  return SUCCESS;
+}
+
+Status KernelTaskCodeGenerator::GenOutputAddrCode(TaskArgsContext &context, size_t index,
+                                                  std::string &output_var_name) {
+  const auto op_index = context.op_index;
+  const auto &output_offsets = context.op_desc->GetOutputOffset();
+  const size_t outputs_size = context.op_desc->GetOutputsSize();
+  GE_IF_BOOL_EXEC(output_offsets.size() != outputs_size,
+                  GELOGW("Output param invalid: output_offset=%zu, outputs=%zu.", output_offsets.size(), outputs_size);
+                  return FAILED);
+  std::string output_ptr_name = "op" + std::to_string(op_index) + "_output" + std::to_string(index);
+  context.nodes.push_back(RAW_CODE_STMT("  auto " + output_ptr_name + " = GET_TENSOR_ADDR(mem_base, " +
+                                        std::to_string(output_offsets[index]) + ");"));
+  context.data_offset_to_varname[output_offsets[index]] = output_ptr_name;
+  output_var_name = output_ptr_name;
+  return SUCCESS;
+}
+
+Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskArgsContext &context, ArgsFormatInfo &args_format_holder) {
+  const auto &arg_descs = args_format_holder.arg_descs;
+  std::vector<ArgDesc> dynamic_args_desc;
+  std::vector<size_t> level_addr_idx;
+  std::vector<void *> context_addrs;
+  for (const auto &arg_format : arg_descs) {
+    switch (arg_format.addr_type) {
+      case AddrType::INPUT_INSTANCE: {
+        GE_ASSERT_SUCCESS(GenInputOutputAddrByInstanceIndex(context, static_cast<size_t>(arg_format.ir_idx), true));
+        break;
+      }
+      case AddrType::OUTPUT_INSTANCE: {
+        GE_ASSERT_SUCCESS(GenInputOutputAddrByInstanceIndex(context, static_cast<size_t>(arg_format.ir_idx), false));
+        break;
+      }
+      case AddrType::INPUT_DESC:
+      case AddrType::OUTPUT_DESC: {
+        break;
+      }
+      case AddrType::INPUT: {
+        GE_ASSERT_SUCCESS(
+            GenInputOutputAddr(context, args_format_holder, static_cast<size_t>(arg_format.ir_idx), true));
+        break;
+      }
+      case AddrType::OUTPUT: {
+        GE_ASSERT_SUCCESS(
+            GenInputOutputAddr(context, args_format_holder, static_cast<size_t>(arg_format.ir_idx), false));
+        break;
+      }
+      case AddrType::WORKSPACE: {
+        break;
+      }
+      case AddrType::HIDDEN_INPUT: {
+        break;
+      }
+      case AddrType::TILING: {
+        break;
+      }
+      case AddrType::OVERFLOW_ADDR: {
+        break;
+      }
+      case AddrType::PLACEHOLDER: {
+        break;
+      }
+      case AddrType::OP_TYPE: {
+        break;
+      }
+      case AddrType::TILING_CONTEXT: {
+        break;
+      }
+      case AddrType::CUSTOM_VALUE: {
+        break;
+      }
+      case AddrType::FFTS_ADDR: {
+        break;
+      }
+      case (AddrType::EVENT_ADDR): {
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  // GE_ASSERT_SUCCESS(AssembleShapeInfoAddrs(dynamic_args_desc, level_addr_idx));
+
   return SUCCESS;
 }
 

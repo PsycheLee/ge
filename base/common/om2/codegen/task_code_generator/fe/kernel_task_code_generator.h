@@ -14,6 +14,8 @@
 #include "rts/rts_kernel.h"
 #include "fwk_adpt_struct.h"
 #include "ge/ge_error_codes.h"
+#include "graph/utils/args_format_desc_utils.h"
+#include "framework/common/taskdown_common.h"
 
 namespace ge {
 using AicpuShapeAndType = aicpu::FWKAdapter::ShapeAndType;
@@ -36,6 +38,15 @@ struct LaunchKernelParam {
   uint32_t stream_id{0U};
   LaunchKernelConfig launch_config;
 };
+
+struct ArgsFormatInfo {
+  std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
+  std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
+  std::vector<ArgDesc> arg_descs;
+  // header for shape infos
+  std::vector<std::vector<int64_t>> shape_infos;
+  size_t level1_addr_cnt{0UL};
+};
 class KernelTaskCodeGenerator : public TaskCodeGenerator {
  public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
@@ -46,11 +57,21 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
  private:
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
                                   LaunchKernelParam &launch_param);
-  Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc, const domi::TaskDef &task_def, int32_t &session_info_offset);
+  Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc,
+                              const domi::TaskDef &task_def, int32_t &session_info_offset);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,
-                                               AicpuShapeAndType &shape_and_type) const;
-  Status UpdateShapeAndType(const GeShape &shape, const DataType data_type,
-                                               AicpuShapeAndType *const shape_and_type);
+                            AicpuShapeAndType &shape_and_type) const;
+  Status UpdateShapeAndType(const GeShape &shape, const DataType data_type, AicpuShapeAndType *const shape_and_type);
+  Status ParseArgsFormat(TaskArgsContext &context, ArgsFormatInfo &args_format_holder);
+  size_t GetArgsSizeByFormat(const OpDescPtr op_desc, ArgsFormatInfo &args_format_holder) const;
+  size_t GetExtraArgsSize(const OpDescPtr &op_desc, const ccKernelType kernel_type, ArgsFormatInfo &args_format_holder);
+  Status GenInputOutputAddrByInstanceIndex(TaskArgsContext &context, size_t inst_idx, bool is_input);
+  Status GenInputOutputAddr(TaskArgsContext &context, ArgsFormatInfo &args_format_holder, size_t ir_idx, bool is_input);
+  Status GenArgsByArgsFormat(TaskArgsContext &context, ArgsFormatInfo &args_format_holder);
+  Status GenInputAddrCode(TaskArgsContext &context, size_t index, std::string &input_var_name);
+  Status GenOutputAddrCode(TaskArgsContext &context, size_t index, std::string &output_var_name);
+ private:
+  uint64_t host_args_offset_;
 };
 }  // namespace ge
 

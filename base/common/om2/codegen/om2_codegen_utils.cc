@@ -74,6 +74,14 @@ bool Om2CodegenUtils::RequireBinaryKernel(ModelTaskType model_task_type) {
          model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
 }
 
+bool Om2CodegenUtils::RequireArgsTable(ModelTaskType model_task_type) {
+  return model_task_type == ModelTaskType::MODEL_TASK_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL ||
+         model_task_type == ModelTaskType::MODEL_TASK_PREPROCESS_KERNEL;
+}
+
 bool Om2CodegenUtils::IsAllKernel(const ModelTaskType task_type) {
   return (task_type == ModelTaskType::MODEL_TASK_ALL_KERNEL) ||
          (task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL);
