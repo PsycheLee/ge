@@ -25,6 +25,7 @@ class Om2CodegenUtils {
   static bool IsAllKernel(const ModelTaskType task_type);
   static bool IsAICoreKernel(const ge::ccKernelType kernel_type);
   static bool RequireBinaryKernel(const ModelTaskType kernel_type);
+  static bool RequireArgsTable(ModelTaskType model_task_type);
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H
