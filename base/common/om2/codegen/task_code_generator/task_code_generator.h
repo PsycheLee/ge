@@ -19,14 +19,23 @@
 namespace ge {
 constexpr int64_t kInvalidOpIndex = -1;
 
+// Runtime parameters extracted from model
+struct Om2RuntimeParam {
+  uint64_t mem_size = 0U;
+  uint64_t weight_size = 0U;
+  uint32_t stream_num = 0U;
+  uint32_t notify_num = 0U;
+  uint32_t event_num = 0U;
+  uint32_t label_num = 0U;
+  uint32_t kernel_bin_num = 0U;
+};
+
 struct TaskDistributionContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;
   const OpDescPtr op_desc;
   const domi::TaskDef &task_def;
   int64_t op_index;
-  std::unordered_map<int64_t, std::string> &data_offset_to_varname;
-  std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
   std::unordered_map<std::string, uint32_t> &func_handle_indices;
 };
 
@@ -35,13 +44,24 @@ struct TaskDistributionImplContext {
   std::vector<AstNode *> &nodes;
 };
 
+struct ArgsInfo {
+  vector<uint64_t> args_sizes;
+  vector<uint64_t> args_offset;
+  vector<uint64_t> io_addr_offset;
+  uint64_t host_args_len = 0U;
+};
+
 struct TaskArgsContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;
   const OpDescPtr op_desc;
   const domi::TaskDef &task_def;
   uint64_t aicpu_task_index;
-  uint64_t args_offset;
+  ArgsInfo &args_info;
+  std::unordered_map<int64_t, std::string> &data_offset_to_varname;
+  std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
+  int64_t op_index;
+  Om2RuntimeParam runtime_param;
 };
 
 class TaskCodeGenerator {
