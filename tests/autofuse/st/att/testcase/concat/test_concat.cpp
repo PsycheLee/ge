@@ -3326,7 +3326,7 @@ TEST_F(STestGenConcat, static_shape_cache_support)
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "Operator level cache hit (static shape)"), true);
 
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
-  const std::string kRunTilingFuncMainLocal = R"(
+  const std::string kRunTilingFuncMainLocal = R"RAW(
 #include <iostream>
 #include "Concat_tiling_data.h"
 using namespace optiling;
@@ -3343,7 +3343,7 @@ int main() {
   tilingData.set_block_dim(64);
   tilingData.set_ub_size(245760);
 
-  // 第一次调用：缓存未命中，正常求解
+  // First call: cache miss, normal solve
   if (GetTiling(tilingData)) {
     PrintResult(tilingData);
   } else {
@@ -3351,9 +3351,9 @@ int main() {
     return -1;
   }
 
-  // 第二次调用：缓存应该命中（静态shape使用空key）
+  // Second call: cache should hit (static shape uses empty key)
   if (GetTiling(tilingData)) {
-    std::cout << "Second call success (cache should hit)" << std::endl;
+    std::cout << "Second call success - cache hit" << std::endl;
   } else {
     std::cout << "Second tiling func execute failed." << std::endl;
     return -1;
@@ -3361,15 +3361,15 @@ int main() {
 
   return 0;
 }
-)";
+)RAW";
   oss << kRunTilingFuncMainLocal;
   oss.close();
 
-  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG 2>&1");
-  EXPECT_EQ(ret, 0);
+  auto ret2 = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG 2>&1");
+  EXPECT_EQ(ret2, 0);
 
-  ret = std::system("./tiling_func_main_concat > ./info.log 2>&1");
-  EXPECT_EQ(ret, 0);
+  auto ret3 = std::system("./tiling_func_main_concat > ./info.log 2>&1");
+  EXPECT_EQ(ret3, 0);
 
   // 验证输出包含静态shape测试标记
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Static shape cache test"), true);
