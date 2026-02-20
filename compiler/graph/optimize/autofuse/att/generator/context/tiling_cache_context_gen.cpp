@@ -23,8 +23,8 @@ std::string TilingCacheContextGen::GenContextClass(size_t input_vars_size,
   ss << " */\n";
   ss << "class TilingCacheContext {\n";
   ss << "private:\n";
-  ss << "  // 第一级：算子级缓存（thread_local，不需要线程ID）\n";
-  ss << "  static thread_local OperatorLevelCache operator_cache_;\n";
+  ss << "  // 第一级：算子级缓存（thread_local，使用unique_ptr避免栈溢出）\n";
+  ss << "  static thread_local std::unique_ptr<OperatorLevelCache> operator_cache_;\n";
   ss << "  static thread_local bool initialized_;\n";
   ss << "  static thread_local bool cache_enabled_;\n";
   ss << "\n";
@@ -54,7 +54,7 @@ std::string TilingCacheContextGen::GenThreadLocalDefinitions() {
   std::stringstream ss;
 
   ss << "// thread_local静态成员定义（生成的代码）\n";
-  ss << "thread_local OperatorLevelCache TilingCacheContext::operator_cache_;\n";
+  ss << "thread_local std::unique_ptr<OperatorLevelCache> TilingCacheContext::operator_cache_;\n";
   ss << "thread_local bool TilingCacheContext::initialized_ = false;\n";
   ss << "thread_local bool TilingCacheContext::cache_enabled_ = false;\n";
   ss << "thread_local std::array<uint64_t, kOperatorCacheCapacity> TilingCacheContext::access_counts_;\n";
@@ -86,12 +86,13 @@ std::string TilingCacheContextGen::GenGetOperatorCache() {
   ss << "  static OperatorLevelCache& GetOperatorCache() {\n";
   ss << "    if (!initialized_) {\n";
   ss << "      initialized_ = true;\n";
+  ss << "      operator_cache_ = std::make_unique<OperatorLevelCache>();\n";
   ss << "      // 初始化访问计数\n";
   ss << "      for (size_t i = 0; i < kOperatorCacheCapacity; ++i) {\n";
   ss << "        access_counts_[i] = 0;\n";
   ss << "      }\n";
   ss << "    }\n";
-  ss << "    return operator_cache_;\n";
+  ss << "    return *operator_cache_;\n";
   ss << "  }\n";
 
   return ss.str();
@@ -169,7 +170,7 @@ std::string TilingCacheContextGen::GenClearOperatorCache() {
 
   ss << "  // 清除算子级缓存\n";
   ss << "  static void ClearOperatorCache() {\n";
-  ss << "    operator_cache_ = OperatorLevelCache();\n";
+  ss << "    operator_cache_.reset();\n";
   ss << "    initialized_ = false;\n";
   ss << "  }\n";
 
