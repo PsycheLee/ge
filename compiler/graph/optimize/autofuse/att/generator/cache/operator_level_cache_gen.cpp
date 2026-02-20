@@ -100,7 +100,7 @@ ge::Status OperatorLevelCacheGen::GenTilingCacheContextStaticDefs(ge::CodePrinte
   // 生成TilingCacheContext静态成员变量定义（必须在cpp文件中）
   code_printer.AddLine(R"(
 // TilingCacheContext 静态成员变量定义
-thread_local OperatorLevelCache TilingCacheContext::operator_cache_;
+thread_local std::unique_ptr<OperatorLevelCache> TilingCacheContext::operator_cache_;
 thread_local bool TilingCacheContext::initialized_ = false;
 thread_local std::array<uint64_t, kOperatorCacheCapacity> TilingCacheContext::access_counts_;
 
@@ -237,9 +237,9 @@ std::string OperatorLevelCacheGen::GenContextClassStructure() {
 
   ss << R"(
 private:
-  // 第一级：算子级缓存（thread_local，不需要线程ID）
+  // 第一级：算子级缓存（thread_local，使用unique_ptr避免栈溢出）
   // 注意：使用kInputShapeSize大小的key，以支持不同数量的输入变量
-  static thread_local OperatorLevelCache operator_cache_;
+  static thread_local std::unique_ptr<OperatorLevelCache> operator_cache_;
   static thread_local bool initialized_;
   // 访问计数（用于LRU老化）
   static thread_local std::array<uint64_t, kOperatorCacheCapacity> access_counts_;
@@ -258,17 +258,18 @@ public:
   static OperatorLevelCache& GetOperatorCache() {
     if (!initialized_) {
       initialized_ = true;
+      operator_cache_ = std::make_unique<OperatorLevelCache>();
       // 初始化访问计数
       for (size_t i = 0; i < kOperatorCacheCapacity; ++i) {
         access_counts_[i] = 0;
       }
     }
-    return operator_cache_;
+    return *operator_cache_;
   }
 
   // 清除算子级缓存
   static void ClearOperatorCache() {
-    operator_cache_ = OperatorLevelCache();
+    operator_cache_.reset();
     initialized_ = false;
   }
 )";

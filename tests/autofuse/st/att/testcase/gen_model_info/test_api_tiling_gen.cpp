@@ -1875,7 +1875,7 @@ TEST_F(TestApiTilingGen, two_level_cache_full_test) {
 
   // 验证TilingCacheContext类生成
   EXPECT_NE(tiling_func.find("class TilingCacheContext"), std::string::npos);
-  EXPECT_NE(tiling_func.find("thread_local OperatorLevelCache operator_cache_"), std::string::npos);
+  EXPECT_NE(tiling_func.find("thread_local std::unique_ptr<OperatorLevelCache> operator_cache_"), std::string::npos);
 
   unsetenv("AUTOFUSE_FLAGS");
 }
