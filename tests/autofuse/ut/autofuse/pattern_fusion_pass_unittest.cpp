@@ -239,6 +239,7 @@ TEST_F(PatternFusionPassTest, CastRemoveConsecutiveCastDtypesMatch) {
 
 TEST_F(PatternFusionPassTest, TransposeWithBroadcastMultipleTranspose) {
   // 测试多个transpose+broadcast的情况
+  // ZerosLike/OnesLike + Transpose 会被替换为 Constant + BroadcastTo
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {2, 3}).InCnt(0).OutCnt(1).Build("data1");
   auto zeros1 = OP_CFG("ZerosLike").TensorDesc(FORMAT_ND, DT_FLOAT, {2, 3}).InCnt(1).OutCnt(1).Build("zeros1");
   auto transpose1 = OP_CFG("Transpose").TensorDesc(FORMAT_ND, DT_FLOAT, {3, 2}).InCnt(1).OutCnt(1).Build("transpose1");
@@ -263,24 +264,27 @@ TEST_F(PatternFusionPassTest, TransposeWithBroadcastMultipleTranspose) {
   bool changed = false;
   EXPECT_EQ(TransposeWithBroadcastEliminatePass().Run(graph, changed), GRAPH_SUCCESS);
   EXPECT_TRUE(changed);
+
+  // 验证原来的 zeros1, ones2, transpose1, transpose2 节点被删除
   EXPECT_TRUE(graph->FindNode("transpose1") == nullptr);
   EXPECT_TRUE(graph->FindNode("transpose2") == nullptr);
+  EXPECT_TRUE(graph->FindNode("zeros1") == nullptr);
+  EXPECT_TRUE(graph->FindNode("ones2") == nullptr);
 
-  // 验证zeros1和ones2的shape已更新为对应transpose的输出shape
-  auto zeros1_node = graph->FindNode("zeros1");
-  auto ones2_node = graph->FindNode("ones2");
-  ASSERT_NE(zeros1_node, nullptr);
-  ASSERT_NE(ones2_node, nullptr);
+  // 验证新的 BroadcastTo 节点被创建
+  auto brc_nodes = graph->FindFirstNodeMatchType("BroadcastTo");
+  ASSERT_NE(brc_nodes, nullptr);
 
-  const auto &zeros1_shape = zeros1_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  EXPECT_EQ(zeros1_shape.GetDims().size(), 2UL);
-  EXPECT_EQ(zeros1_shape.GetDim(0), 3);
-  EXPECT_EQ(zeros1_shape.GetDim(1), 2);
-
-  const auto &ones2_shape = ones2_node->GetOpDesc()->GetOutputDesc(0).GetShape();
-  EXPECT_EQ(ones2_shape.GetDims().size(), 2UL);
-  EXPECT_EQ(ones2_shape.GetDim(0), 2);
-  EXPECT_EQ(ones2_shape.GetDim(1), 3);
+  // 验证 Constant 节点被创建（用于存放 0/1 值和 shape）
+  auto const_nodes = graph->GetDirectNode();
+  int const_count = 0;
+  for (const auto &node : const_nodes) {
+    if (node->GetType() == "Constant") {
+      const_count++;
+    }
+  }
+  // 应该有4个 Constant 节点：2个值常量 + 2个shape常量
+  EXPECT_GE(const_count, 4);
 }
 
 TEST_F(PatternFusionPassTest, TransposeFillWithScalarValue) {
@@ -654,6 +658,117 @@ TEST_F(PatternFusionPassTest, SliceForwardStopAtDtypeChange) {
   EXPECT_EQ(ge::SymbolicUtils::ToString(relu2_input_symbol_shape.GetDim(0)), "2");
   EXPECT_EQ(ge::SymbolicUtils::ToString(relu2_input_symbol_shape.GetDim(1)), "s1");
   EXPECT_EQ(ge::SymbolicUtils::ToString(relu2_input_symbol_shape.GetDim(2)), "s2");
+}
+
+TEST_F(PatternFusionPassTest, SliceForwardMultiInputElemwise) {
+  // 测试多输入 elementwise 的 slice 上提
+  // 图结构: Data -> Relu -> mul(Relu, Relu) -> Slice -> Output
+  // 前移后:  Data -> Slice -> Relu -> mul(Relu, Relu) -> Output
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(0).OutCnt(1).Build("data");
+  auto relu = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(1).OutCnt(1).Build("relu");
+  auto mul = OP_CFG("Mul").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(2).OutCnt(1).Build("mul");
+  auto slice = OP_CFG("Slice").TensorDesc(FORMAT_ND, DT_FLOAT, {4, 3, 4}).InCnt(1).OutCnt(1).Build("slice");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->NODE(relu)->DATA_EDGE(0, 0)->NODE(mul)->NODE(slice)->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(relu)->DATA_EDGE(0, 1)->NODE(mul));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  bool changed = false;
+  EXPECT_EQ(SliceForwardFusionPass().Run(graph), GRAPH_SUCCESS);
+
+  // 验证 slice 被前移到 Data 后面
+  auto slice_node = graph->FindNode("slice");
+  ASSERT_NE(slice_node, nullptr);
+  EXPECT_EQ(slice_node->GetInDataNodes().at(0)->GetName(), "data");
+
+  // 验证 relu 的输入来自 slice
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(relu_node, nullptr);
+  EXPECT_EQ(relu_node->GetInDataNodes().at(0)->GetName(), "slice");
+
+  // 验证 mul 的两个输入都来自 relu
+  auto mul_node = graph->FindNode("mul");
+  ASSERT_NE(mul_node, nullptr);
+  EXPECT_EQ(mul_node->GetInDataNodes().at(0)->GetName(), "relu");
+  EXPECT_EQ(mul_node->GetInDataNodes().at(1)->GetName(), "relu");
+
+  // 验证 relu 和 mul 的 shape 已更新为 slice 的输出 shape
+  const auto &relu_shape = relu_node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  EXPECT_EQ(relu_shape.GetDims(), std::vector<int64_t>({4, 3, 4}));
+
+  const auto &mul_shape = mul_node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  EXPECT_EQ(mul_shape.GetDims(), std::vector<int64_t>({4, 3, 4}));
+}
+
+TEST_F(PatternFusionPassTest, SliceForwardMultiInputElemwiseWithChain) {
+  // 测试多输入 elementwise 链的 slice 上提
+  // 图结构: Data -> Relu -> mul(Relu, Relu) -> add(mul, mul) -> Slice -> Output
+  // 前移后:  Data -> Slice -> Relu -> mul(Relu, Relu) -> add(mul, mul) -> Output
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(0).OutCnt(1).Build("data");
+  auto relu = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(1).OutCnt(1).Build("relu");
+  auto mul = OP_CFG("Mul").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(2).OutCnt(1).Build("mul");
+  auto add = OP_CFG("Add").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(2).OutCnt(1).Build("add");
+  auto slice = OP_CFG("Slice").TensorDesc(FORMAT_ND, DT_FLOAT, {4, 3, 4}).InCnt(1).OutCnt(1).Build("slice");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->NODE(relu)->DATA_EDGE(0, 0)->NODE(mul)->DATA_EDGE(0, 0)->NODE(add)->NODE(slice)->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(relu)->DATA_EDGE(0, 1)->NODE(mul));
+    CHAIN(NODE(mul)->DATA_EDGE(0, 1)->NODE(add));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  EXPECT_EQ(SliceForwardFusionPass().Run(graph), GRAPH_SUCCESS);
+
+  // 验证 slice 被前移到 Data 后面
+  auto slice_node = graph->FindNode("slice");
+  ASSERT_NE(slice_node, nullptr);
+  EXPECT_EQ(slice_node->GetInDataNodes().at(0)->GetName(), "data");
+
+  // 验证各节点的连接关系
+  auto relu_node = graph->FindNode("relu");
+  auto mul_node = graph->FindNode("mul");
+  auto add_node = graph->FindNode("add");
+
+  ASSERT_NE(relu_node, nullptr);
+  ASSERT_NE(mul_node, nullptr);
+  ASSERT_NE(add_node, nullptr);
+
+  EXPECT_EQ(relu_node->GetInDataNodes().at(0)->GetName(), "slice");
+  EXPECT_EQ(mul_node->GetInDataNodes().at(0)->GetName(), "relu");
+  EXPECT_EQ(mul_node->GetInDataNodes().at(1)->GetName(), "relu");
+  EXPECT_EQ(add_node->GetInDataNodes().at(0)->GetName(), "mul");
+  EXPECT_EQ(add_node->GetInDataNodes().at(1)->GetName(), "mul");
+}
+
+TEST_F(PatternFusionPassTest, SliceForwardMultiInputDifferentSource) {
+  // 测试多输入来自不同源节点时，slice 不能上提
+  // 图结构: Data1 -> Relu1 --\
+  //                         -> mul -> Slice -> Output
+  //        Data2 -> Relu2 --/
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(0).OutCnt(1).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(0).OutCnt(1).Build("data2");
+  auto relu1 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(1).OutCnt(1).Build("relu1");
+  auto relu2 = OP_CFG("Relu").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(1).OutCnt(1).Build("relu2");
+  auto mul = OP_CFG("Mul").TensorDesc(FORMAT_ND, DT_FLOAT, {8, 3, 4}).InCnt(2).OutCnt(1).Build("mul");
+  auto slice = OP_CFG("Slice").TensorDesc(FORMAT_ND, DT_FLOAT, {4, 3, 4}).InCnt(1).OutCnt(1).Build("slice");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data1)->NODE(relu1)->DATA_EDGE(0, 0)->NODE(mul)->NODE(slice)->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(data2)->NODE(relu2)->DATA_EDGE(0, 1)->NODE(mul));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  EXPECT_EQ(SliceForwardFusionPass().Run(graph), GRAPH_SUCCESS);
+
+  // 验证 slice 没有被前移（因为 mul 的两个输入来自不同的源）
+  auto slice_node = graph->FindNode("slice");
+  ASSERT_NE(slice_node, nullptr);
+  EXPECT_EQ(slice_node->GetInDataNodes().at(0)->GetName(), "mul");
 }
 
 }  // namespace ge

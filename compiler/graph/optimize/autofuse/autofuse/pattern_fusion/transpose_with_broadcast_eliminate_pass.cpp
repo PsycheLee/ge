@@ -11,6 +11,7 @@
 #include "transpose_with_broadcast_eliminate_pass.h"
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/op_desc_utils.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "pattern_fusion_utils.h"
 
@@ -37,19 +38,147 @@ void UpdateNodeShapeAndSymbolShape(const NodePtr &node, const NodePtr &transpose
   }
 }
 
-// ScalarBroadcast + Transpose, 直接删除transpose，刷新shape、符号信息到brc上
-graphStatus EliminateScalarBroadcastWithTranspose(const ComputeGraphPtr &graph, const NodePtr &transpose_node,
-                                                  const NodePtr &brc_node, bool &changed) {
-  UpdateNodeShapeAndSymbolShape(brc_node, transpose_node);
-  GE_ASSERT_SUCCESS(GraphUtils::IsolateNode(transpose_node, {0U}), "Failed to isolate transpose node %s",
-                    transpose_node->GetName().c_str());
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(graph, transpose_node), "Failed to remove transpose node %s",
-                          transpose_node->GetName().c_str());
+// 创建标量 Constant 节点
+NodePtr CreateScalarConstantNode(const ComputeGraphPtr &graph, const std::string &name,
+                                 float value, DataType dtype) {
+  auto const_op = ge::OperatorFactory::CreateOperator(name.c_str(), "Constant");
+  const_op.BreakConnect();
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(const_op);
+  GE_ASSERT_NOTNULL(op_desc);
+
+  auto tensor_desc = op_desc->MutableOutputDesc(0U);
+  GE_ASSERT_NOTNULL(tensor_desc);
+  tensor_desc->SetShape(GeShape());
+  tensor_desc->SetOriginShape(GeShape());
+  tensor_desc->SetDataType(dtype);
+  tensor_desc->SetOriginDataType(dtype);
+  tensor_desc->SetFormat(FORMAT_ND);
+  tensor_desc->SetOriginFormat(FORMAT_ND);
+
+  GeTensorPtr tensor = ComGraphMakeShared<GeTensor>(*tensor_desc,
+      reinterpret_cast<uint8_t *>(&value), sizeof(float));
+  GE_ASSERT_NOTNULL(tensor);
+  GE_ASSERT_TRUE(AttrUtils::SetTensor(op_desc, "value", tensor));
+
+  return graph->AddNode(op_desc);
+}
+
+// 创建 shape 常量节点
+NodePtr CreateShapeConstantNode(const ComputeGraphPtr &graph, const std::string &name,
+                                const std::vector<int64_t> &shape) {
+  auto const_op = ge::OperatorFactory::CreateOperator(name.c_str(), "Constant");
+  const_op.BreakConnect();
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(const_op);
+  GE_ASSERT_NOTNULL(op_desc);
+
+  auto tensor_desc = op_desc->MutableOutputDesc(0U);
+  GE_ASSERT_NOTNULL(tensor_desc);
+  tensor_desc->SetShape(GeShape({static_cast<int64_t>(shape.size())}));
+  tensor_desc->SetOriginShape(GeShape({static_cast<int64_t>(shape.size())}));
+  tensor_desc->SetDataType(DT_INT32);
+  tensor_desc->SetOriginDataType(DT_INT32);
+  tensor_desc->SetFormat(FORMAT_ND);
+  tensor_desc->SetOriginFormat(FORMAT_ND);
+
+  std::vector<int32_t> shape_int32(shape.begin(), shape.end());
+  GeTensorPtr tensor = ComGraphMakeShared<GeTensor>(*tensor_desc,
+      reinterpret_cast<const uint8_t *>(shape_int32.data()), shape_int32.size() * sizeof(int32_t));
+  GE_ASSERT_NOTNULL(tensor);
+  GE_ASSERT_TRUE(AttrUtils::SetTensor(op_desc, "value", tensor));
+
+  return graph->AddNode(op_desc);
+}
+
+// 创建 BroadcastTo 节点
+NodePtr CreateBroadcastToNode(const ComputeGraphPtr &graph, const std::string &name,
+                              const NodePtr &value_node, const NodePtr &shape_node,
+                              const GeShape &output_shape, DataType dtype) {
+  auto brc_op = ge::OperatorFactory::CreateOperator(name.c_str(), "BroadcastTo");
+  brc_op.BreakConnect();
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(brc_op);
+  GE_ASSERT_NOTNULL(op_desc);
+
+  // 添加输入输出描述
+  op_desc->AddInputDesc(value_node->GetOpDesc()->GetOutputDesc(0U));
+  op_desc->AddInputDesc(shape_node->GetOpDesc()->GetOutputDesc(0U));
+
+  GeTensorDesc output_tensor_desc;
+  output_tensor_desc.SetShape(output_shape);
+  output_tensor_desc.SetOriginShape(output_shape);
+  output_tensor_desc.SetDataType(dtype);
+  output_tensor_desc.SetOriginDataType(dtype);
+  output_tensor_desc.SetFormat(FORMAT_ND);
+  output_tensor_desc.SetOriginFormat(FORMAT_ND);
+  op_desc->AddOutputDesc(output_tensor_desc);
+
+  auto brc_node = graph->AddNode(op_desc);
+
+  // 连接边
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(value_node->GetOutDataAnchor(0U), brc_node->GetInDataAnchor(0U)));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(shape_node->GetOutDataAnchor(0U), brc_node->GetInDataAnchor(1U)));
+
+  return brc_node;
+}
+
+// 更新节点的符号化 shape
+graphStatus UpdateSymbolShape(const NodePtr &node, const gert::SymbolShape &symbol_shape) {
+  auto output_desc = node->GetOpDesc()->MutableOutputDesc(0U);
+  GE_ASSERT_NOTNULL(output_desc);
+  auto sym_attr = output_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+  if (sym_attr != nullptr && !symbol_shape.GetDims().empty()) {
+    sym_attr->symbolic_tensor.MutableOriginSymbolShape() = symbol_shape;
+  }
+  return GRAPH_SUCCESS;
+}
+
+// 将 ZerosLike/OnesLike + Transpose 替换为 Constant + BroadcastTo
+graphStatus ReplaceScalarBroadcastWithConstAndBroadcastTo(const ComputeGraphPtr &graph,
+                                                          NodePtr &transpose_node,
+                                                          const NodePtr &brc_node,
+                                                          bool is_zeros_like,
+                                                          bool &changed) {
+  const auto &transpose_output_shape = transpose_node->GetOpDesc()->GetOutputDesc(0U).GetShape();
+  const auto &transpose_symbol_shape = GetNodeSymbolShape(transpose_node);
+
+  // 获取原始 dtype
+  const auto &brc_dtype = brc_node->GetOpDesc()->GetOutputDesc(0U).GetDataType();
+
+  // 1. 创建标量常量节点
+  const std::string value_node_name = brc_node->GetName() + "_const_value";
+  float const_value = is_zeros_like ? 0.0f : 1.0f;
+  auto value_node = CreateScalarConstantNode(graph, value_node_name, const_value, brc_dtype);
+  GE_ASSERT_NOTNULL(value_node);
+
+  // 2. 创建 shape 常量节点
+  const std::string shape_node_name = brc_node->GetName() + "_const_shape";
+  auto shape_node = CreateShapeConstantNode(graph, shape_node_name, transpose_output_shape.GetDims());
+  GE_ASSERT_NOTNULL(shape_node);
+
+  // 3. 创建 BroadcastTo 节点
+  const std::string brc_to_name = brc_node->GetName() + "_broadcast_to";
+  auto brc_to_node = CreateBroadcastToNode(graph, brc_to_name, value_node, shape_node,
+                                           transpose_output_shape, brc_dtype);
+  GE_ASSERT_NOTNULL(brc_to_node);
+
+  // 4. 更新符号化 shape
+  GE_ASSERT_SUCCESS(UpdateSymbolShape(brc_to_node, transpose_symbol_shape));
+
+  // 5. 替换原有节点的输出边
+  GE_ASSERT_SUCCESS(GraphUtils::ReplaceNodeAnchors(brc_to_node, transpose_node, {}, {0U}));
+
+  // 6. 移动控制边
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(brc_node, brc_to_node));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveOutCtrlEdges(transpose_node, brc_to_node));
+
+  // 7. 删除原有节点
+  GE_ASSERT_GRAPH_SUCCESS(graph->RemoveNode(transpose_node));
+  GE_ASSERT_GRAPH_SUCCESS(graph->RemoveNode(brc_node));
+
   changed = true;
   return GRAPH_SUCCESS;
 }
 
-// 处理 Fill + Transpose 消除（当前仅支持scalar value）
+// Fill + Transpose 消除（当前仅支持scalar value）- 保持原有逻辑
 graphStatus EliminateFillWithTranspose(const ComputeGraphPtr &graph, const NodePtr &transpose_node,
                                        const NodePtr &fill_node, bool &changed) {
   // 获取value的shape
@@ -70,9 +199,9 @@ graphStatus EliminateFillWithTranspose(const ComputeGraphPtr &graph, const NodeP
 
   UpdateNodeShapeAndSymbolShape(fill_node, transpose_node);
   GE_ASSERT_SUCCESS(GraphUtils::IsolateNode(transpose_node, {0U}), "Failed to isolate transpose node %s",
-                    transpose_node->GetName().c_str());
+                    transpose_node->GetNamePtr());
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(graph, transpose_node), "Failed to remove transpose node %s",
-                          transpose_node->GetName().c_str());
+                          transpose_node->GetNamePtr());
   changed = true;
   return GRAPH_SUCCESS;
 }
@@ -82,7 +211,7 @@ graphStatus EliminateFillWithTranspose(const ComputeGraphPtr &graph, const NodeP
 graphStatus TransposeWithBroadcastEliminatePass::Run(const ComputeGraphPtr &graph, bool &changed) {
   GE_CHECK_NOTNULL(graph);
 
-  for (const auto &transpose_node : graph->GetDirectNode()) {
+  for (auto &transpose_node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(transpose_node, "Transpose node is null");
 
     // 检查是否为Transpose类型
@@ -91,16 +220,18 @@ graphStatus TransposeWithBroadcastEliminatePass::Run(const ComputeGraphPtr &grap
     }
 
     auto brc_node = transpose_node->GetInDataNodes().at(0U);
-    GE_ASSERT_NOTNULL(brc_node, "Input node of transpose %s is null", transpose_node->GetName().c_str());
+    GE_ASSERT_NOTNULL(brc_node, "Input node of transpose %s is null", transpose_node->GetNamePtr());
     const auto &brc_type = brc_node->GetType();
 
     // 处理ScalarBroadcast类型 (ZerosLike, OnesLike)
     if (kScalarBroadcastOpTypes.find(brc_type) != kScalarBroadcastOpTypes.end()) {
-      GE_ASSERT_SUCCESS(EliminateScalarBroadcastWithTranspose(graph, transpose_node, brc_node, changed),
-                        "Failed to eliminate %s with transpose %s", brc_type.c_str(),
-                        transpose_node->GetName().c_str());
-      GELOGD("TransposeWithBroadcastEliminatePass: eliminated %s + Transpose[%s]", brc_type.c_str(),
-             transpose_node->GetName().c_str());
+      bool is_zeros_like = (brc_type == "ZerosLike");
+      GE_ASSERT_SUCCESS(ReplaceScalarBroadcastWithConstAndBroadcastTo(graph, transpose_node, brc_node,
+                                                                        is_zeros_like, changed),
+                        "Failed to replace %s with Constant + BroadcastTo for transpose %s", brc_type.c_str(),
+                        transpose_node->GetNamePtr());
+      GELOGD("TransposeWithBroadcastEliminatePass: replaced %s + Transpose[%s] with Constant + BroadcastTo",
+             brc_type.c_str(), transpose_node->GetNamePtr());
       continue;
     }
 
@@ -108,12 +239,12 @@ graphStatus TransposeWithBroadcastEliminatePass::Run(const ComputeGraphPtr &grap
     if (brc_type == kFillOpType) {
       bool single_changed = false;
       GE_ASSERT_SUCCESS(EliminateFillWithTranspose(graph, transpose_node, brc_node, single_changed),
-                        "Failed to eliminate Fill with transpose %s", transpose_node->GetName().c_str());
+                        "Failed to eliminate Fill with transpose %s", transpose_node->GetNamePtr());
 
       if (single_changed) {
         changed = true;
         GELOGD("TransposeWithBroadcastEliminatePass: eliminated Fill + Transpose[%s]",
-               transpose_node->GetName().c_str());
+               transpose_node->GetNamePtr());
       }
     }
   }

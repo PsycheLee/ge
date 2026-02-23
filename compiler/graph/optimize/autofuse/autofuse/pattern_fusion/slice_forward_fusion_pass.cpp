@@ -9,6 +9,7 @@
  */
 
 #include "slice_forward_fusion_pass.h"
+#include <unordered_set>
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
 #include "pattern_fusion_utils.h"
@@ -19,15 +20,24 @@ namespace {
 using namespace pattern_fusion;
 const std::unordered_set<std::string> kSliceOpTypes = {"Slice", "SliceD", "StridedSlice", "StridedSliceD"};
 
+// 检查节点的所有输入是否来自同一个节点，且所有输出去往同一个节点
+bool HasUniqueInputOutputNode(const NodePtr &node) {
+  const auto &in_data_nodes = node->GetInDataNodes();
+  const auto &out_data_nodes = node->GetOutDataNodes();
+  std::unordered_set<NodePtr> unique_in(in_data_nodes.begin(), in_data_nodes.end());
+  std::unordered_set<NodePtr> unique_out(out_data_nodes.begin(), out_data_nodes.end());
+  return unique_in.size() == 1UL && unique_out.size() == 1UL;
+}
+
 std::vector<NodePtr> CollectElemChainForSlice(const NodePtr &slice_node) {
   std::vector<NodePtr> elem_chain;
   const auto &slice_in_nodes = slice_node->GetInDataNodes();
   if (slice_in_nodes.empty()) {
     return elem_chain;
   }
+
   auto current = slice_in_nodes.at(0);
-  while (current != nullptr && IsElementwise(current) && current->GetInNodesSize() == 1UL &&
-         current->GetOutNodesSize() == 1UL) {
+  while (current != nullptr && IsElementwise(current) && HasUniqueInputOutputNode(current)) {
     // dtype发生变化时不前提，防止出现slice不支持的dtype或引入精度、性能问题
     const auto input_dtype = current->GetOpDesc()->GetInputDesc(0).GetDataType();
     const auto output_dtype = current->GetOpDesc()->GetOutputDesc(0).GetDataType();
@@ -35,12 +45,7 @@ std::vector<NodePtr> CollectElemChainForSlice(const NodePtr &slice_node) {
       break;
     }
     elem_chain.push_back(current);
-    // 检查是否有下一个输入节点
-    const auto &current_in_nodes = current->GetInDataNodes();
-    if (current_in_nodes.empty()) {
-      break;
-    }
-    current = current_in_nodes.at(0);
+    current = current->GetInDataNodes().at(0);
   }
   return elem_chain;
 }
@@ -48,27 +53,47 @@ std::vector<NodePtr> CollectElemChainForSlice(const NodePtr &slice_node) {
 graphStatus DoSliceForward(const NodePtr &slice_node, const std::vector<NodePtr> &elem_chain) {
   const auto &first_elem = elem_chain.front();  // elem1
   const auto &last_elem = elem_chain.back();    // elemN
-  auto last_elem_input = last_elem->GetInDataAnchor(0);
-  auto last_elem_input_peer = last_elem_input->GetPeerOutAnchor();  // input的输出
 
-  // 1. 断开 elem1 -> slice, input -> elemN
+  // 获取 last_elem 的唯一输入源节点（已通过 HasUniqueInputOutputNode 验证）
+  auto src_node = last_elem->GetInDataNodes().at(0);
+  GE_ASSERT_NOTNULL(src_node);
+
+  // 1. 断开 elem1 -> slice
   GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(first_elem->GetOutDataAnchor(0), slice_node->GetInDataAnchor(0)),
                           "Failed to remove edge from %s to %s", first_elem->GetNamePtr(), slice_node->GetNamePtr());
-  GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(last_elem_input_peer, last_elem_input),
-                          "Failed to remove edge from input peer to %s", last_elem->GetNamePtr());
 
-  // 2. 替换 slice 的输出边：slice -> output 改为 elem1 -> output
+  // 2. 断开 src_node -> last_elem 的所有边，并记录输出anchor
+  OutDataAnchorPtr src_out_anchor = nullptr;
+  for (const auto &in_anchor : last_elem->GetAllInDataAnchors()) {
+    auto peer_out = in_anchor->GetPeerOutAnchor();
+    if (peer_out != nullptr && peer_out->GetOwnerNode() == src_node) {
+      if (src_out_anchor == nullptr) {
+        src_out_anchor = peer_out;
+      }
+      GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(peer_out, in_anchor),
+                              "Failed to remove edge from %s to %s",
+                              src_node->GetNamePtr(), last_elem->GetNamePtr());
+    }
+  }
+
+  // 3. 替换 slice 的输出边：slice -> output 改为 elem1 -> output
   for (const auto &peer_in : slice_node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
     GE_CHK_GRAPH_STATUS_RET(
         GraphUtils::ReplaceEdgeSrc(slice_node->GetOutDataAnchor(0), peer_in, first_elem->GetOutDataAnchor(0)),
         "Failed to replace edge source for slice %s", slice_node->GetNamePtr());
   }
 
-  // 3. 重连slice的输入输出 input -> slice -> elemN
-  GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(last_elem_input_peer, slice_node->GetInDataAnchor(0)),
+  // 4. 连接 src_node -> slice
+  GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(src_out_anchor, slice_node->GetInDataAnchor(0)),
                           "Failed to add edge to slice %s", slice_node->GetNamePtr());
-  GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(slice_node->GetOutDataAnchor(0), last_elem_input),
-                          "Failed to add edge from slice %s to %s", slice_node->GetNamePtr(), last_elem->GetNamePtr());
+
+  // 5. 连接 slice -> last_elem 的所有输入
+  for (const auto &in_anchor : last_elem->GetAllInDataAnchors()) {
+    GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(slice_node->GetOutDataAnchor(0), in_anchor),
+                            "Failed to add edge from slice %s to %s", slice_node->GetNamePtr(),
+                            last_elem->GetNamePtr());
+  }
+
   return GRAPH_SUCCESS;
 }
 
