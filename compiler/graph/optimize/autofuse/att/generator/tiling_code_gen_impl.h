@@ -177,8 +177,6 @@ class TilingCodeGenImpl {
   virtual ge::Status GenGetTilingKey();
   virtual ge::Status GenPGOSearchTilingKey();
   virtual ge::Status ValidateSingleResultAndGroup();
-  // 保存模板数
-  ge::Status GenSaveCaseNumInfo(uint32_t case_num);
   // 生成初始化缓存并查询缓存逻辑
   virtual ge::Status GenInitAndQueryCacheCode();
   // 根据caseid生成选择逻辑

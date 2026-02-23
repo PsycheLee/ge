@@ -1782,6 +1782,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
 
 TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
 {
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_profiling=true", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1834,6 +1835,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_replace)
