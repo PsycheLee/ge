@@ -4799,13 +4799,13 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleClipByValueConstScalar) {
   ASSERT_NE(asc_graph, nullptr);
   EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:28, 1:28])
 tmp0 = ascir.Scalar(Scalar_0, [])
-tmp1 = ascir.Data(Data_0, [])
-tmp1.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
-tmp2 = ascir.Load(Load_0, [tmp1])
+tmp1 = ascir.Scalar(Scalar_1, [])
+tmp2 = ascir.Data(Data_0, [])
 tmp2.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
-tmp3 = ascir.Minimum(Minimum_0, [tmp2, tmp0])
-tmp4 = ascir.Scalar(Scalar_1, [])
-tmp5 = ascir.Maximum(Maximum_0, [tmp3, tmp4])
+tmp3 = ascir.Load(Load_0, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
+tmp4 = ascir.Minimum(Minimum_0, [tmp3, tmp1])
+tmp5 = ascir.Maximum(Maximum_0, [tmp4, tmp0])
 tmp6 = ascir.Store(Store_0, [tmp5])
 tmp6.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
 tmp7 = ascir.Output(Output_0, [tmp6])
