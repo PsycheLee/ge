@@ -134,6 +134,7 @@ std::string GenEmptyTensorCheck() {
   codes += "      vars[i]->SetValue(0);\n";
   codes += "    }\n";
   codes += "    OP_LOGW(OP_NAME, \"Got empty tensor, input[%s]\", input_.DebugString().c_str());\n";
+  codes += "    is_empty_tensor_ = true;\n";
   codes += "    return true;\n";
   codes += "  }\n";
   codes += "\n";
