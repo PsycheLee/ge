@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -812,26 +812,24 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
                                         ScheduleTask &schedule_task) {
   ScheduleGroup schedule_group;
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
-  for (const auto &schedule_output : schedule_outputs) {
-    schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
-  }
-  for (auto &res : scheduled_results_cur) {
-    res.schedule_groups.emplace_back(schedule_group);
-  }
-
   bool skip_template_score_func_registry = scheduled_results_cur.size() > 1UL ||
-                                           scheduled_results_cur[0].schedule_groups.size() > 1 ||
+                                           schedule_task.grouped_graphs.size() > 1UL ||
                                            schedule_task.has_load_store_conversion;
   GELOGD(
       "Before register: scheduled_results_cur.size()=%zu, "
-      "scheduled_results_cur[0].schedule_groups.size()=%zu, has_load_store_conversion=%d, "
+      "schedule_task.grouped_graphs.size()=%zu, has_load_store_conversion=%d, "
       "skip_template_score_func_registry=%d",
-      scheduled_results_cur.size(), scheduled_results_cur[0].schedule_groups.size(),
+      scheduled_results_cur.size(), schedule_task.grouped_graphs.size(),
       schedule_task.has_load_store_conversion, skip_template_score_func_registry);
+
   for (const auto &schedule_output : schedule_outputs) {
-    // 目前仅对elewise+brc/单group/单result开放ndma模板打分
-    // transpose/split有场景触发转为Load/Store
+    schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
+    // 目前仅对elewise+brc/单group/单result开放nddma模板打分
+    // transpose/split/concat有场景触发转为Load/Store
     RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
+  }
+  for (auto &res : scheduled_results_cur) {
+    res.schedule_groups.emplace_back(schedule_group);
   }
   return ge::SUCCESS;
 }
