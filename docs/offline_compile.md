@@ -54,7 +54,7 @@ bash scripts/download_third_party_source.sh
   # 将opensource目录下的文件移动至ge仓
   cd ge
   mkdir output output/third_party
-  cp ../opensource/* output/third_party
+  cp -r ../opensource/* output/third_party
   ```
 
 调整后的项目结构如下：
@@ -66,7 +66,8 @@ bash scripts/download_third_party_source.sh
 │  └── output                        # 三方软件默认目录
 │     └── third_party
 │        ├── abseil-cpp
-│        └── benchmark
+│        ├── benchmark
+│        └── ...
 ├── opensource                       # 三方软件依赖解压后目录
 │  ├── abseil-cpp
 │  ├── benchmark
