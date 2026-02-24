@@ -277,9 +277,8 @@ public:
   return ss.str();
 }
 
-std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& tiling_data_type_name) {
+std::string OperatorLevelCacheGen::GenFindOperatorCacheImpl(const std::string& tiling_data_type_name) {
   std::stringstream ss;
-
   ss << R"(
   // 查询算子级缓存（更新访问计数）
   static )" << tiling_data_type_name << R"(* FindOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key) {
@@ -307,7 +306,13 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
     }
     return result;
   }
+)";
+  return ss.str();
+}
 
+std::string OperatorLevelCacheGen::GenSaveOperatorCacheImpl(const std::string& tiling_data_type_name) {
+  std::stringstream ss;
+  ss << R"(
   // 插入算子级缓存（带LRU老化）
   static bool SaveOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key,
                                 const )" << tiling_data_type_name << R"(& tiling_data) {
@@ -358,7 +363,14 @@ std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& 
     return false;
   }
 )";
+  return ss.str();
+}
 
+std::string OperatorLevelCacheGen::GenContextCacheOperations(const std::string& tiling_data_type_name) {
+  std::stringstream ss;
+  ss << GenFindOperatorCacheImpl(tiling_data_type_name);
+  ss << "\n";
+  ss << GenSaveOperatorCacheImpl(tiling_data_type_name);
   return ss.str();
 }
 

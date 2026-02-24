@@ -80,9 +80,8 @@ std::string TilingCacheCodeGen::GenHashMapConstructor() {
   return ss.str();
 }
 
-std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
+std::string TilingCacheCodeGen::GenFindMethod() {
   std::stringstream ss;
-
   ss << "  // Find - 大驼峰命名\n";
   ss << "  Value* Find(const Key &key) {\n";
   ss << "    size_t index = FindIndex(key);\n";
@@ -95,7 +94,11 @@ std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
   ss << "  const Value* Find(const Key &key) const {\n";
   ss << "    return const_cast<FixedSizeHashMap*>(this)->Find(key);\n";
   ss << "  }\n";
-  ss << "\n";
+  return ss.str();
+}
+
+std::string TilingCacheCodeGen::GenInsertMethod() {
+  std::stringstream ss;
   ss << "  // Insert - 大驼峰命名\n";
   ss << "  bool Insert(const Key &key, const Value &value) {\n";
   ss << "    if (size_ >= CAPACITY * kLoadFactorThreshold) {\n";
@@ -119,7 +122,11 @@ std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
   ss << "    buckets[index].value = value;\n";
   ss << "    return true;\n";
   ss << "  }\n";
-  ss << "\n";
+  return ss.str();
+}
+
+std::string TilingCacheCodeGen::GenEraseMethod() {
+  std::stringstream ss;
   ss << "  // Erase - 大驼峰命名\n";
   ss << "  bool Erase(const Key &key) {\n";
   ss << "    size_t index = FindIndex(key);\n";
@@ -130,7 +137,11 @@ std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
   ss << "    }\n";
   ss << "    return false;\n";
   ss << "  }\n";
-  ss << "\n";
+  return ss.str();
+}
+
+std::string TilingCacheCodeGen::GenClearAndSizeMethods() {
+  std::stringstream ss;
   ss << "  // Clear - 大驼峰命名\n";
   ss << "  void Clear() {\n";
   ss << "    for (auto& bucket : buckets) {\n";
@@ -141,7 +152,18 @@ std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
   ss << "\n";
   ss << "  size_t Size() const { return size_; }\n";
   ss << "  bool Empty() const { return size_ == 0; }\n";
+  return ss.str();
+}
 
+std::string TilingCacheCodeGen::GenHashMapPublicMethods() {
+  std::stringstream ss;
+  ss << GenFindMethod();
+  ss << "\n";
+  ss << GenInsertMethod();
+  ss << "\n";
+  ss << GenEraseMethod();
+  ss << "\n";
+  ss << GenClearAndSizeMethods();
   return ss.str();
 }
 
