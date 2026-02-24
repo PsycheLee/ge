@@ -278,7 +278,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
     context.args_info.args_offset.push_back(context.args_info.host_args_len);
     // aicpu场景考虑一下什么时候在io_addr_offset记录model io地址
     context.args_info.host_args_len += args_size;
-    auto ext_info_size = context.task_def.kernel().kernel_ext_info_size();
+    auto ext_info_size = static_cast<size_t>(ext_info.size());
     auto op_name = Om2CodegenUtils::GetOpName(context.op_desc);
     size_t input_size = context.op_desc->GetAllInputsSize();
     size_t output_size = context.op_desc->GetAllOutputsDescSize();
@@ -287,15 +287,15 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
 
     int32_t session_info_offset = -1;
     GELOGI("ldm InitAicpuTaskExtInfo start.");
-    auto ret = InitAicpuTaskExtInfo(reinterpret_cast<uint8_t *>(ext_info.data()), ext_info_size, context.op_desc,
+    auto ret = InitAicpuTaskExtInfo(reinterpret_cast<uint8_t *>(const_cast<char*>(ext_info.data())), ext_info_size, context.op_desc,
                                     context.task_def, session_info_offset);
     GELOGI("ldm InitAicpuTaskExtInfo end.");
     if (ret != SUCCESS) {
       GELOGW("InitAicpuTaskExtInfo failed.");
       return ret;
     }
-    EMIT_CODE(code_stream, "  uint8_t *" + op_name + "_args = \"" + args.c_str() + "\";");
-    EMIT_CODE(code_stream, "  uint8_t *" + op_name + "_ext_info = \"" + ext_info.c_str() + "\";");
+    EMIT_CODE(code_stream, "  const char*" + op_name + "_args = \"" + args.c_str() + "\";");
+    EMIT_CODE(code_stream, "  const char*" + op_name + "_ext_info = \"" + ext_info.c_str() + "\";");
     EMIT_CODE(code_stream, "  std::vector<uint64_t> " + op_name + "_io_addr = {");
     for (size_t inputIndex = 0; inputIndex < input_size; inputIndex++) {
       EMIT_CODE(code_stream, "            PtrToValue(GET_ADDR(mem_base, " +
@@ -306,11 +306,11 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
                                  std::to_string(output_offsets[outputIndex]) + ")),");
     }
     EMIT_CODE(code_stream, "  };");
-    EMIT_CODE(code_stream, "  AssembleAicpuExtInfo(" + op_name + "_ext_info, " + std::to_string(ext_info_size) + ", " +
+    EMIT_CODE(code_stream, "  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(" + op_name + "_ext_info)), " + std::to_string(ext_info_size) + ", " +
                                std::to_string(session_info_offset) +
                                ", session_id, kernel_id, &(dev_ext_info_mem_ptrs_[" +
                                std::to_string(context.aicpu_task_index) + "]));");
-    EMIT_CODE(code_stream, "  AssembleAicpuArgs(" + op_name + "_args, " + std::to_string(args_size) +
+    EMIT_CODE(code_stream, "  AssembleAicpuArgs(reinterpret_cast<uint8_t*>(const_cast<char*>(" + op_name + "_args)), " + std::to_string(args_size) +
                                ", &(dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "]), " +
                                std::to_string(ext_info_size) + ", " + op_name + "_io_addr, &(host_args_[" +
                                std::to_string(context.args_info.args_offset.back()) + "]));");
