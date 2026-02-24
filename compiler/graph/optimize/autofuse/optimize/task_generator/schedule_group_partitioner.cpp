@@ -71,14 +71,6 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
   return ge::SUCCESS;
 }
 
-Status ScheduleGroupGraphPartitioner::NeedRefreshAxisSize(const ::ascir::ImplGraph &optimize_graph,
-                                                          bool &need_refresh) {
-  const auto concat_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Concat>(optimize_graph);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_node == nullptr, ge::SUCCESS, "no Concat node was found");
-  need_refresh = true;
-  return ge::SUCCESS;
-}
-
 Status ScheduleGroupGraphPartitioner::CollectConnectedNodes(const ge::AscNodePtr &root_node,
                                                             std::set<ge::NodePtr> &visited,
                                                             std::vector<ge::AscNodePtr> &asc_nodes) {
@@ -136,17 +128,19 @@ bool ScheduleGroupGraphPartitioner::CompareByNodeId(const AscNodePtr &lhs, const
   return lhs->GetOpDesc()->GetId() < rhs->GetOpDesc()->GetId();
 }
 
-Status ScheduleGroupGraphPartitioner::RecordAxisSizes(const std::vector<ge::Expression> &repeats,
+Status ScheduleGroupGraphPartitioner::RecordAxisSizes(std::vector<ge::Expression> &repeats,
                                                       const std::vector<int64_t> &axis_ids,
                                                       std::map<ge::AxisId, ge::Expression> &axis_id_to_size) {
   for (size_t j = 0UL; j < repeats.size(); ++j) {
     if (ge::SymbolicUtils::StaticCheckEq(repeats[j], ops::One) != ge::TriBool::kTrue) {
       const auto axis_id = axis_ids[j];
       if (!axis_id_to_size.emplace(axis_id, repeats[j]).second) {
-        GE_LOGW_IF(ge::SymbolicUtils::StaticCheckEq(repeats[j], axis_id_to_size[axis_id]) != TriBool::kTrue,
-                   "inconsistent axis size, id = %ld, size0 = %s, size1 = %s", axis_id,
-                   SymbolicUtils::ToString(repeats[j]).c_str(),
-                   SymbolicUtils::ToString(axis_id_to_size[axis_id]).c_str());
+        if (ge::SymbolicUtils::StaticCheckEq(repeats[j], axis_id_to_size[axis_id]) != TriBool::kTrue) {
+          GELOGD("inconsistent axis size, id = %ld, size0 = %s, size1 = %s", axis_id,
+                 SymbolicUtils::ToString(repeats[j]).c_str(),
+                 SymbolicUtils::ToString(axis_id_to_size[axis_id]).c_str());
+          repeats[j] = axis_id_to_size[axis_id];
+        }
       }
     }
   }
@@ -163,7 +157,7 @@ Status ScheduleGroupGraphPartitioner::RefreshAxisSize(const ::ascir::ImplGraph &
       continue;
     }
     for (uint32_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
-      const auto &repeats = node->outputs[i].attr.repeats;
+      auto &repeats = node->outputs[i].attr.repeats;
       const auto &axis_ids = node->outputs[i].attr.axis;
       GE_ASSERT_TRUE(repeats.size() == axis_ids.size(), "node: %s:%u repeats.size() = %zu, but axis_ids.size() = %zu",
                      node->GetNamePtr(), i, repeats.size(), axis_ids.size());
