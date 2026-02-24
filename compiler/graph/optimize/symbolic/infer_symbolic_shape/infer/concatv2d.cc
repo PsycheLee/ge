@@ -17,6 +17,29 @@
 
 namespace ge {
 namespace {
+// concat多个输入的非concat_dim的符号必然相等
+graphStatus AddSymbolGuard(gert::InferSymbolShapeContext *context, int64_t concat_dim, size_t num_inputs,
+                           size_t start_shape_idx) {
+  const auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
+  const auto num_dims = static_cast<int64_t>(out_shape->GetDimNum());
+  std::vector<Expression> first_input_dims(num_dims);
+  const auto first_input_shape = context->GetInputSymbolShape(start_shape_idx);
+  GE_ASSERT_NOTNULL(first_input_shape);
+  for (int64_t i = 0UL; i < num_dims; ++i) {
+    first_input_dims.emplace_back(first_input_shape->GetDim(i));
+  }
+  for (size_t i = 1; i < num_inputs; ++i) {
+    const auto input_shape = context->GetInputSymbolShape(start_shape_idx + i);
+    GE_ASSERT_NOTNULL(input_shape);
+    for (int64_t dim_idx = 0UL; dim_idx < num_dims; ++dim_idx) {
+      if (dim_idx != concat_dim) {
+        ASSERT_SYMBOL_EQ(input_shape->GetDim(dim_idx), first_input_dims[dim_idx]);
+      }
+    }
+  }
+  return GRAPH_SUCCESS;
+}
 
 /**
  * ConcatV2D 和 ConcatD 算子的符号化shape推导
@@ -91,6 +114,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
 
   // 将累计的拼接轴维数设置回输出shape中，结束。
   out_shape->MutableDims()[concat_axis] = total_concat_dim_size;
+  GE_ASSERT_GRAPH_SUCCESS(AddSymbolGuard(context, concat_dim, concat_num, start_shape_idx));
   return GRAPH_SUCCESS;
 }
 
