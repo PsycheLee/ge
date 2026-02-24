@@ -18,6 +18,37 @@
 
 namespace gert {
 namespace {
+using Om2ModelHandle = void *;
+using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
+using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
+using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, void **, int, void **);
+using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, void **, int, void **);
+
+struct RunModelInfo {
+  std::string so_file;
+  std::unique_ptr<ge::JsonFile> model_meta_json;
+  void *so_handle;
+  std::string model_name;
+  Om2ModelHandle model_handle;
+  CreateFunc create_func;
+  DestroyFunc destroy_func;
+  RunFunc run_func;
+  RunAsyncFunc run_async_func;
+
+  ~RunModelInfo() = default;
+  RunModelInfo() = default;
+  RunModelInfo(const RunModelInfo &) = delete;
+  RunModelInfo &operator=(const RunModelInfo &) = delete;
+  RunModelInfo(RunModelInfo &&) noexcept = default;
+  RunModelInfo &operator=(RunModelInfo &&) noexcept = default;
+};
+
+struct KernelBinInfo {
+  std::string file;
+  ge::UniqueByteBuffer data;
+  size_t data_size;
+};
+
 std::pair<std::string, std::string> ExtractParentDirAndFileName(const std::string &abs_path) {
   if (abs_path.empty()) {
     return {"", ""};
@@ -36,12 +67,15 @@ bool IsFileNameEndsWith(const std::string &file_name, const std::string &ext) {
   return file_name.size() >= ext.size() && file_name.compare(file_name.size() - ext.size(), ext.size(), ext) == 0;
 }
 
-int32_t GetModelId(const std::string &path) {
+int64_t GetModelId(const std::string &path) {
   static const std::regex pattern(R"((?:^|/)data/model_(\d+)(?:/|$))");
   std::smatch match;
   if (std::regex_search(path, match, pattern)) {
-    return std::stoi(match[1].str());
+    const std::string id_str = match[1].str();
+    constexpr int32_t kDecimalBase = 10;
+    return std::strtoll(id_str.c_str(), nullptr, kDecimalBase);
   }
+
   return -1;
 }
 
@@ -83,232 +117,285 @@ ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::
 }
 }  // namespace
 
-RunModelInfo::~RunModelInfo() = default;
+class Om2ModelContainer::Impl {
+ public:
+  ge::Status ParseModel(ge::ModelData &model_data) {
+    // TODO 这里去掉，在Om2Executor中增加防重入
+    if (!model_info_list_.empty()) {
+      model_info_list_.clear();
+    }
 
-ge::Status Om2ModelContainer::ParseModel(ge::ModelData &model_data) {
-  if (!model_info_list_.empty()) {
-    model_info_list_.clear();
-  }
-  std::string ws_dir;
-  GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir, ""));
-  ws_dir_ = ws_dir;
-  ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
-  GE_ASSERT_TRUE(archive.IsGood());
-  const auto file_names = archive.ListFiles();
+    GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir_, ""));
+    ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
+    GE_ASSERT_TRUE(archive.IsGood());
+    const auto file_names = archive.ListFiles();
 
-  int32_t model_count = 0;
-  // 先解压manifest.json获取model数量，后续再解压其他文件
-  for (const auto &file_name : file_names) {
-    if (IsFileNameEndsWith(file_name, "manifest.json")) {
+    int32_t model_count = 0;
+    // 先解压manifest.json获取model数量，后续再解压其他文件
+    for (const auto &file_name : file_names) {
+      if (IsFileNameEndsWith(file_name, "manifest.json")) {
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+        auto manifest_json = ge::JsonFile(buff_data.get(), buff_size);
+        GE_ASSERT_TRUE(manifest_json.IsValid());
+        GE_ASSERT_SUCCESS(GetModelJsonValue("model_num", model_count, manifest_json));
+        GE_ASSERT_TRUE(model_count > 0);
+        break;
+      }
+    }
+    model_info_list_.resize(model_count);
+
+    for (const auto &file_name : file_names) {
+      if (IsFileNameEndsWith(file_name, "model_meta.json")) {
+        // todo 这里改成从model_meta.json中直接获取modelId
+        auto model_id = GetModelId(file_name);
+        if (model_id == -1) {
+          GELOGW("[OM2] File %s is not archived to the correct path.", file_name.c_str());
+          continue;
+        }
+        GE_ASSERT_TRUE(static_cast<size_t>(model_id) < model_info_list_.size());
+        size_t buff_size = 0UL;
+        auto buff_data = archive.ExtractToMem(file_name, buff_size);
+        GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
+        auto &run_model_info = model_info_list_[model_id];
+        run_model_info.model_meta_json = std::make_unique<ge::JsonFile>(buff_data.get(), buff_size);
+        GE_ASSERT_TRUE(run_model_info.model_meta_json->IsValid());
+        GetModelJsonValue("name", run_model_info.model_name, *run_model_info.model_meta_json);
+      }
+    }
+
+    GELOGI("Extracting files from om2, containing %d models", model_count);
+    for (const auto &file_name : file_names) {
+      if (IsFileNameEndsWith(file_name, "manifest.json") || IsFileNameEndsWith(file_name, "model_meta.json")) {
+        continue;
+      }
+
       size_t buff_size = 0UL;
       auto buff_data = archive.ExtractToMem(file_name, buff_size);
       GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
-      auto manifest_json = ge::JsonFile(buff_data.get(), buff_size);
-      GE_ASSERT_TRUE(manifest_json.IsValid());
-      GE_ASSERT_SUCCESS(GetModelJsonValue("model_num", model_count, manifest_json));
-      GE_ASSERT_TRUE(model_count > 0);
-      break;
-    }
-  }
-  model_info_list_.resize(model_count);
+      if (file_name.find("constant_") != std::string::npos) {
+        weight_buf_ = std::move(buff_data);
+        continue;
+      }
+      if (IsFileNameEndsWith(file_name, ".o")) {
+        auto file_info = ExtractParentDirAndFileName(ws_dir_ + file_name);
+        kernel_bin_info_.push_back({file_info.second, std::move(buff_data), buff_size});
+        continue;
+      }
 
-  for (const auto &file_name : file_names) {
-    if (IsFileNameEndsWith(file_name, "model_meta.json")) {
       auto model_id = GetModelId(file_name);
       if (model_id == -1) {
-        GELOGW("[OM2] File %s is not archived to the correct path.", file_name.c_str());
         continue;
       }
       GE_ASSERT_TRUE(static_cast<size_t>(model_id) < model_info_list_.size());
-      size_t buff_size = 0UL;
-      auto buff_data = archive.ExtractToMem(file_name, buff_size);
-      GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
       auto &run_model_info = model_info_list_[model_id];
-      run_model_info.model_meta_json = std::make_unique<ge::JsonFile>(buff_data.get(), buff_size);
-      GE_ASSERT_TRUE(run_model_info.model_meta_json->IsValid());
-      GetModelJsonValue("name", run_model_info.model_name, *run_model_info.model_meta_json);
-      continue;
+      // 当前仅源码编译生成的so需要解压到文件，后续改成从内存读取so
+      if (IsFileNameEndsWith(file_name, "lib" + run_model_info.model_name + "_om2.so")) {
+        GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
+        run_model_info.so_file = ws_dir_ + file_name;
+      }
     }
+    // 如果不包含so，当前做法是报错
+    for (auto &run_model_info : model_info_list_) {
+      GE_ASSERT_TRUE(!run_model_info.so_file.empty(), "[OM2] Om2 compiled so not found, need to check .om2 file.");
+    }
+    return ge::SUCCESS;
   }
 
-  GELOGI("Extracting files from om2, containing %d models", model_count);
-  for (const auto &file_name : file_names) {
-    if (IsFileNameEndsWith(file_name, "manifest.json") || IsFileNameEndsWith(file_name, "model_meta.json")) {
-      continue;
+  ge::Status LoadSharedObject() {
+    for (size_t i = 0U; i < model_info_list_.size(); ++i) {
+      auto &run_model_info = model_info_list_[i];
+      GELOGI("[OM2] Begin loading so file %s for model %zu", run_model_info.so_file.c_str(), i);
+      GE_ASSERT_TRUE(!run_model_info.so_file.empty());
+      // 默认 RTLD_LOCAL 方式加载, so 导出的符号只对 dlsym 可见
+      run_model_info.so_handle = mmDlopen(run_model_info.so_file.c_str(), MMPA_RTLD_NOW);
+      if (run_model_info.so_handle == nullptr) {
+        const char_t *error = mmDlerror();
+        error = (error == nullptr) ? "" : error;
+        GELOGE(ge::FAILED, "[OM2][Invoke][DlOpen] Failed to  load so, path = [%s], error = [%s]",
+               run_model_info.so_file.c_str(), error);
+        return ge::FAILED;
+      }
     }
-
-    size_t buff_size = 0UL;
-    auto buff_data = archive.ExtractToMem(file_name, buff_size);
-    GE_ASSERT_TRUE(buff_data != nullptr && buff_size != 0U);
-    if (file_name.find("constant_") != std::string::npos) {
-      weight_buf_ = std::move(buff_data);
-      continue;
-    }
-    if (IsFileNameEndsWith(file_name, ".o")) {
-      auto file_info = ExtractParentDirAndFileName(ws_dir_ + file_name);
-      kernel_bin_info_.push_back({file_info.second, std::move(buff_data), buff_size});
-      continue;
-    }
-
-    auto model_id = GetModelId(file_name);
-    if (model_id == -1) {
-      continue;
-    }
-    GE_ASSERT_TRUE(static_cast<size_t>(model_id) < model_info_list_.size());
-    auto &run_model_info = model_info_list_[model_id];
-
-    if (IsFileNameEndsWith(file_name, "lib" + run_model_info.model_name + "_om2.so")) {  // 当前仅源码编译生成的so需要解压到文件，后续改成从内存读取so
-      GE_ASSERT_TRUE(archive.ExtractToFile(file_name, ws_dir_));
-      run_model_info.so_file = ws_dir_ + file_name;
-    }
+    return ge::SUCCESS;
   }
-  // 如果不包含so，当前做法是报错
-  for (auto &run_model_info: model_info_list_) {
-    GE_ASSERT_TRUE(!run_model_info.so_file.empty(), "[OM2] Om2 compiled so not found, need to check .om2 file.");
-  }
-  return ge::SUCCESS;
-}
 
-ge::Status Om2ModelContainer::LoadSharedObject() {
-  for (size_t i = 0U; i < model_info_list_.size(); ++i) {
-    auto &run_model_info = model_info_list_[i];
-    GELOGI("[OM2] Begin loading so file %s for model %zu", run_model_info.so_file.c_str(), i);
-    GE_ASSERT_TRUE(!run_model_info.so_file.empty());
-    constexpr uint32_t open_flag = static_cast<uint32_t>(MMPA_RTLD_NOW) | static_cast<uint32_t>(MMPA_RTLD_GLOBAL);
-    run_model_info.so_handle = mmDlopen(run_model_info.so_file.c_str(), static_cast<int32_t>(open_flag));
-    if (run_model_info.so_handle == nullptr) {
-      const char_t *error = mmDlerror();
-      error = (error == nullptr) ? "" : error;
-      GELOGE(ge::FAILED, "[OM2][Invoke][DlOpen] ge::FAILED. path = %s, error = %s", run_model_info.so_file.c_str(), error);
-      return ge::FAILED;
+  ge::Status ResolveSymbols() {
+    for (auto &run_model_info : model_info_list_) {
+      GE_ASSERT_TRUE(run_model_info.so_handle != nullptr);
+      run_model_info.create_func = reinterpret_cast<CreateFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelCreate"));
+      GE_ASSERT_NOTNULL(run_model_info.create_func);
+      run_model_info.destroy_func = reinterpret_cast<DestroyFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelDestroy"));
+      GE_ASSERT_NOTNULL(run_model_info.destroy_func);
+      run_model_info.run_func = reinterpret_cast<RunFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelRun"));
+      GE_ASSERT_NOTNULL(run_model_info.run_func);
+      run_model_info.run_async_func =
+          reinterpret_cast<RunAsyncFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelRunAsync"));
+      GE_ASSERT_NOTNULL(run_model_info.run_async_func);
     }
+    return ge::SUCCESS;
   }
-  return ge::SUCCESS;
-}
 
-ge::Status Om2ModelContainer::ResolveSymbols() {
-  for (auto &run_model_info : model_info_list_) {
-    GE_ASSERT_TRUE(run_model_info.so_handle != nullptr);
-    run_model_info.create_func = reinterpret_cast<CreateFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelCreate"));
-    GE_ASSERT_NOTNULL(run_model_info.create_func);
-    run_model_info.destroy_func = reinterpret_cast<DestroyFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelDestroy"));
-    GE_ASSERT_NOTNULL(run_model_info.destroy_func);
-    run_model_info.run_func = reinterpret_cast<RunFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelRun"));
+  ge::graphStatus CreateModel() {
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
+    std::vector<const char *> bin_files(kernel_bin_info_.size());
+    std::vector<const void *> bin_data(kernel_bin_info_.size());
+    std::vector<size_t> bin_sizes(kernel_bin_info_.size());
+    for (auto i = 0U; i < kernel_bin_info_.size(); ++i) {
+      bin_files[i] = kernel_bin_info_[i].file.c_str();
+      bin_data[i] = kernel_bin_info_[i].data.get();
+      bin_sizes[i] = kernel_bin_info_[i].data_size;
+    }
+    GE_ASSERT_SUCCESS(run_model_info.create_func(&run_model_info.model_handle, bin_files.data(), bin_data.data(),
+                                                 bin_sizes.data(), bin_data.size(), weight_buf_.get()));
+    weight_buf_.release();
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
+    // only support static model for now, containing only one model
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
     GE_ASSERT_NOTNULL(run_model_info.run_func);
-    run_model_info.run_async_func =
-        reinterpret_cast<RunAsyncFunc>(mmDlsym(run_model_info.so_handle, "Om2ModelRunAsync"));
+    GE_ASSERT_NOTNULL(run_model_info.model_handle);
+    GE_ASSERT_SUCCESS(run_model_info.run_func(&run_model_info.model_handle, inputs.size(),
+                                              reinterpret_cast<void **>(inputs.data()), outputs.size(),
+                                              reinterpret_cast<void **>(outputs.data())));
+    return ge::GRAPH_SUCCESS;
+  }
+
+  ge::graphStatus RunAsync(void *const stream, std::vector<gert::Tensor *> &inputs,
+                           std::vector<gert::Tensor *> &outputs) {
+    // only support static model for now, containing only one model
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
     GE_ASSERT_NOTNULL(run_model_info.run_async_func);
+    GE_ASSERT_NOTNULL(run_model_info.model_handle);
+    GE_ASSERT_SUCCESS(run_model_info.run_async_func(&run_model_info.model_handle, stream, inputs.size(),
+                                                    reinterpret_cast<void **>(inputs.data()), outputs.size(),
+                                                    reinterpret_cast<void **>(outputs.data())));
+    return ge::GRAPH_SUCCESS;
   }
-  return ge::SUCCESS;
-}
 
-ge::graphStatus Om2ModelContainer::CreateModel() {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  std::vector<const char *> bin_files(kernel_bin_info_.size());
-  std::vector<const void *> bin_data(kernel_bin_info_.size());
-  std::vector<size_t> bin_sizes(kernel_bin_info_.size());
-  for (auto i = 0U; i < kernel_bin_info_.size(); ++i) {
-    bin_files[i] = kernel_bin_info_[i].file.c_str();
-    bin_data[i] = kernel_bin_info_[i].data.get();
-    bin_sizes[i] = kernel_bin_info_[i].data_size;
+  ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type) const {
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
+    GE_ASSERT_SUCCESS(GetModelJsonValue("dynamic_batch_info", dynamic_batch_info, *run_model_info.model_meta_json));
+    return GetModelJsonValue("dynamic_type", dynamic_type, *run_model_info.model_meta_json);
   }
-  GE_ASSERT_SUCCESS(run_model_info.create_func(&run_model_info.model_handle, bin_files.data(), bin_data.data(),
-                                               bin_sizes.data(), bin_data.size(), weight_buf_.get()));
-  weight_buf_.release();
-  return ge::GRAPH_SUCCESS;
-}
 
-ge::graphStatus Om2ModelContainer::Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  GE_ASSERT_NOTNULL(run_model_info.run_func);
-  GE_ASSERT_NOTNULL(run_model_info.model_handle);
-  GE_ASSERT_SUCCESS(run_model_info.run_func(&run_model_info.model_handle, inputs.size(),
-                                            reinterpret_cast<void **>(inputs.data()), outputs.size(),
-                                            reinterpret_cast<void **>(outputs.data())));
-  return ge::GRAPH_SUCCESS;
-}
+  ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const {
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
+    return GetModelJsonValue("dynamic_output_shape", dynamic_output_shape, *run_model_info.model_meta_json);
+  }
 
-ge::graphStatus Om2ModelContainer::RunAsync(void *const stream, std::vector<gert::Tensor *> &inputs,
-                                            std::vector<gert::Tensor *> &outputs) {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  GE_ASSERT_NOTNULL(run_model_info.run_async_func);
-  GE_ASSERT_NOTNULL(run_model_info.model_handle);
-  GE_ASSERT_SUCCESS(run_model_info.run_async_func(&run_model_info.model_handle, stream, inputs.size(),
-                                                  reinterpret_cast<void **>(inputs.data()), outputs.size(),
-                                                  reinterpret_cast<void **>(outputs.data())));
-  return ge::GRAPH_SUCCESS;
-}
+  ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
+                              const bool new_model_desc) const {
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
+    const ge::JsonFile &json_file = *run_model_info.model_meta_json;
+    GE_ASSERT_TRUE(json_file.IsValid());
+    ge::JsonFile::json inputs;
+    GE_ASSERT_TRUE(json_file.Get("inputs", inputs));
+    GE_ASSERT_SUCCESS(SetTensorDesc(inputs, input_desc, new_model_desc));
+    ge::JsonFile::json outputs;
+    GE_ASSERT_TRUE(json_file.Get("outputs", outputs));
+    GE_ASSERT_SUCCESS(SetTensorDesc(outputs, output_desc));
+    return ge::SUCCESS;
+  }
+
+  ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const {
+    GE_ASSERT_TRUE(!model_info_list_.empty());
+    auto &run_model_info = model_info_list_[0];
+    return GetModelJsonValue("user_designate_shape_order", user_designate_shape_order, *run_model_info.model_meta_json);
+  }
+
+  void Cleanup() {
+    for (auto &run_model_info : model_info_list_) {
+      if (run_model_info.destroy_func != nullptr && run_model_info.model_handle != nullptr) {
+        const auto destroy_ret = run_model_info.destroy_func(&run_model_info.model_handle);
+        if (destroy_ret != ge::GRAPH_SUCCESS) {
+          GELOGI("[OM2] Releasing resources failed, so file: %s", run_model_info.so_file.c_str());
+        }
+      } else {
+        GELOGI("[OM2] Destroy func not found or model not created, so file: %s", run_model_info.so_file.c_str());
+      }
+      if (run_model_info.so_handle == nullptr) {
+        GELOGD("[OM2] So handle not found, skipping unloading so file %s", run_model_info.so_file.c_str());
+        continue;
+      }
+
+      if (mmDlclose(run_model_info.so_handle) != 0) {
+        const char_t *error = mmDlerror();
+        error = (error == nullptr) ? "" : error;
+        GELOGI("[OM2][Invoke][Dlclose] failed. path = %s, error = %s", run_model_info.so_file.c_str(), error);
+      }
+    }
+    if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
+      ge::Om2Utils::RmOm2WorkspaceDir(ws_dir_);
+    }
+  }
+
+ private:
+  std::string ws_dir_;
+  std::string kernel_bin_dir_;
+  std::vector<RunModelInfo> model_info_list_;
+  ge::UniqueByteBuffer weight_buf_;
+  std::vector<KernelBinInfo> kernel_bin_info_;
+};
+
+Om2ModelContainer::Om2ModelContainer() : impl_(std::make_unique<Impl>()) {}
 
 Om2ModelContainer::~Om2ModelContainer() {
-  for (auto &run_model_info : model_info_list_) {
-    if (run_model_info.destroy_func != nullptr && run_model_info.model_handle != nullptr) {
-      const auto destroy_ret = run_model_info.destroy_func(&run_model_info.model_handle);
-      if (destroy_ret != ge::GRAPH_SUCCESS) {
-        GELOGI("[OM2] Releasing resources failed, so file: %s", run_model_info.so_file.c_str());
-      }
-    } else {
-      GELOGI("[OM2] Destroy func not found or model not created, so file: %s", run_model_info.so_file.c_str());
-    }
-    if (run_model_info.so_handle == nullptr) {
-      GELOGD("[OM2] So handle not found, skipping unloading so file %s", run_model_info.so_file.c_str());
-      continue;
-    }
-    const int32_t ret = mmDlclose(run_model_info.so_handle);
-    if (ret != 0) {
-      const char_t *error = mmDlerror();
-      error = (error == nullptr) ? "" : error;
-      GELOGI("[OM2][Invoke][Dlclose] failed. path = %s, error = %s", run_model_info.so_file.c_str(), error);
-    }
+  if (impl_) {
+    impl_->Cleanup();
   }
-  if (mmAccess2(ws_dir_.c_str(), M_F_OK) == EN_OK) {
-    ge::Om2Utils::RmOm2WorkspaceDir(ws_dir_);
-  }
+}
+
+ge::Status Om2ModelContainer::ParseModel(ge::ModelData &model_data) const {
+  return impl_->ParseModel(model_data);
+}
+
+ge::Status Om2ModelContainer::LoadSharedObject() const {
+  return impl_->LoadSharedObject();
+}
+
+ge::Status Om2ModelContainer::ResolveSymbols() const {
+  return impl_->ResolveSymbols();
+}
+
+ge::graphStatus Om2ModelContainer::CreateModel() const {
+  return impl_->CreateModel();
+}
+
+ge::graphStatus Om2ModelContainer::Run(std::vector<gert::Tensor *> &inputs,
+                                       std::vector<gert::Tensor *> &outputs) const {
+  return impl_->Run(inputs, outputs);
+}
+
+ge::graphStatus Om2ModelContainer::RunAsync(void *stream, std::vector<gert::Tensor *> &inputs,
+                                            std::vector<gert::Tensor *> &outputs) const {
+  return impl_->RunAsync(stream, inputs, outputs);
+}
+
+ge::Status Om2ModelContainer::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
+                                               std::vector<ge::TensorDesc> &output_desc, bool new_model_desc) const {
+  return impl_->GetModelDescInfo(input_desc, output_desc, new_model_desc);
+}
+
+ge::Status Om2ModelContainer::GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const {
+  return impl_->GetModelAttrs(dynamic_output_shape);
 }
 
 ge::Status Om2ModelContainer::GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info,
                                                   int32_t &dynamic_type) const {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  GE_ASSERT_SUCCESS(GetModelJsonValue("dynamic_batch_info", dynamic_batch_info, *run_model_info.model_meta_json));
-  return GetModelJsonValue("dynamic_type", dynamic_type, *run_model_info.model_meta_json);
-}
-
-ge::Status Om2ModelContainer::GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  return GetModelJsonValue("dynamic_output_shape", dynamic_output_shape, *run_model_info.model_meta_json);
-}
-
-ge::Status Om2ModelContainer::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
-                                               std::vector<ge::TensorDesc> &output_desc,
-                                               const bool new_model_desc) const {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  const ge::JsonFile &json_file = *run_model_info.model_meta_json;
-  GE_ASSERT_TRUE(json_file.IsValid());
-  ge::JsonFile::json inputs;
-  GE_ASSERT_TRUE(json_file.Get("inputs", inputs));
-  GE_ASSERT_SUCCESS(SetTensorDesc(inputs, input_desc, new_model_desc));
-  ge::JsonFile::json outputs;
-  GE_ASSERT_TRUE(json_file.Get("outputs", outputs));
-  GE_ASSERT_SUCCESS(SetTensorDesc(outputs, output_desc));
-  return ge::SUCCESS;
+  return impl_->GetDynamicBatchInfo(dynamic_batch_info, dynamic_type);
 }
 
 ge::Status Om2ModelContainer::GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const {
-  // only support static model for now, containing only one model
-  GE_ASSERT_TRUE(!model_info_list_.empty());
-  auto &run_model_info = model_info_list_[0];
-  return GetModelJsonValue("user_designate_shape_order", user_designate_shape_order,
-                           *run_model_info.model_meta_json);
+  return impl_->GetUserDesignateShapeOrder(user_designate_shape_order);
 }
 }  // namespace gert
