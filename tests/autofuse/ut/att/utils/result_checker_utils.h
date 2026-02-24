@@ -22,6 +22,10 @@ class ResultCheckerUtils {
   static bool ReplaceLogMacros(const std::string& filename = "autofuse_tiling_func_common.h");
   static bool ReplaceLogMacrosGeneric(const std::string& filename = "autofuse_tiling_func_common.h");
   static std::string GetDependAscendIncPath();
+
+ private:
+  static bool ReadFileLines(const std::string &filename, std::vector<std::string> &lines);
+  static bool CreateBackupAndWrite(const std::string &filename, const std::vector<std::string> &lines);
 };
 }  // namespace att
 #endif  // ATT_RESULT_CHECKER_UTILS_H

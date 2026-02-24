@@ -353,7 +353,7 @@ class STestGenConcat : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
-     dlog_setlevel(GE, 0, 1);
+     // dlog_setlevel(GE, 0, 1);
     att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
     att::AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
@@ -363,7 +363,7 @@ class STestGenConcat : public ::testing::Test {
 
   void TearDown() override {
     // 清理测试生成的临时文件
-    // autofuse::test::CleanupTestArtifacts();
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");
   }

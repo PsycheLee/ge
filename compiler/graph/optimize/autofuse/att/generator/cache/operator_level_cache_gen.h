@@ -155,6 +155,20 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    */
   static std::string GenContextCacheOperations(const std::string& tiling_data_type_name);
 
+  /**
+   * @brief 生成FindOperatorCache实现代码
+   * @param tiling_data_type_name TilingData类型名称
+   * @return 生成的代码字符串
+   */
+  static std::string GenFindOperatorCacheImpl(const std::string& tiling_data_type_name);
+
+  /**
+   * @brief 生成SaveOperatorCache实现代码
+   * @param tiling_data_type_name TilingData类型名称
+   * @return 生成的代码字符串
+   */
+  static std::string GenSaveOperatorCacheImpl(const std::string& tiling_data_type_name);
+
 };
 } // namespace cache
 

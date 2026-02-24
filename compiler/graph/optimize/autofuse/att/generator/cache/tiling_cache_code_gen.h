@@ -99,6 +99,30 @@ protected:
   static std::string GenHashMapPublicMethods();
 
   /**
+   * @brief 生成HashMap的Find方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenFindMethod();
+
+  /**
+   * @brief 生成HashMap的Insert方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenInsertMethod();
+
+  /**
+   * @brief 生成HashMap的Erase方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenEraseMethod();
+
+  /**
+   * @brief 生成HashMap的Clear和Size方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenClearAndSizeMethods();
+
+  /**
    * @brief 生成Hash函数代码
    * @return std::string 生成的代码字符串
    */
