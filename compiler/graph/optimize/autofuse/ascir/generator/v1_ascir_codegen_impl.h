@@ -14,14 +14,10 @@
 #include "ascendc_ir.h"
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "../reg_func/defalut_reg_func.h"
+#include "ascir_common.h"
 
 namespace ge {
 namespace ascir {
-
-inline bool OnlySecondInputSupportScalar(const std::vector<bool> &is_scalar_list) {
-  GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
-  return is_scalar_list[0] == false && is_scalar_list[1] == true;
-}
 
 /*********************************************************************************/
 class DataAscIrCodegenImpl : public AscIrCodegen {
