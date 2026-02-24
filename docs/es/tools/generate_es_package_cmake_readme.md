@@ -79,23 +79,32 @@ make my_app
 | 参数 | 必需性 | 说明 | 示例 |
 |------|--------|------|------|
 | `ES_LINKABLE_AND_ALL_TARGET` | ✅ 必需 | 对外暴露的库 target 名称 | `es_math`, `es_nn`, `es_cv` |
-| `OPP_PROTO_TARGET` | ✅ 必需 | 算子原型库的 CMake target 名称 | `opgraph_math`, `opgraph_nn` |
-| `OUTPUT_PATH` | ✅ 必需 | 产物输出的根目录 | `${CMAKE_BINARY_DIR}/output` |
+| `OPP_PROTO_TARGET` | ✅ 必需 | 算子原型库的 CMake target 名称（支持 SHARED/STATIC/INTERFACE/OBJECT 类型） | `opgraph_math`, `opgraph_nn` |
+| `OUTPUT_PATH` | ☑️ 可选  | 产物输出的根目录。如果不指定，产物将保留在构建目录中 | `${CMAKE_BINARY_DIR}/output` |
 | `EXCLUDE_OPS` | ☑️ 可选  | 需要排除生成的算子 | `Add,Conv2D` |
+
+**说明**：
+- `OPP_PROTO_TARGET` 支持以下类型：
+  - **SHARED 库**：构建产生 .so 文件
+  - **INTERFACE 库**：使用自定义属性 `INTERFACE_LIBRARY_OUTPUT_DIRECTORY` 指定 .so 文件所在的路径
+  - **OBJECT 库**：函数内部会自动创建临时的 SHARED 库包装，临时库会保留在构建目录中
+- `OUTPUT_PATH` 为可选参数：
+  - **指定时**：产物会拷贝到 `${OUTPUT_PATH}/include/`, `${OUTPUT_PATH}/lib64/`, `${OUTPUT_PATH}/whl/`
+  - **不指定时**：产物位于构建目录中，但**不会自动拷贝**到统一的 include/lib64 目录
 
 **区别**：
 - `add_es_library_and_whl`: 生成库 + wheel 包
 - `add_es_library`: 只生成库（跳过 wheel 包生成）
 
 **重要**：
-- 因为 ES 产物是函数内部动态生成，而 cmake 整体又是配置和构建分阶段处理，所以我们的函数内部会有重配置和构建的操作，这也是我们目前直接提供一个 interface
-  类型的 `ES_LINKABLE_AND_ALL_TARGET` 的原因
-- 函数会自动从 `OPP_PROTO_TARGET` 的 `LIBRARY_OUTPUT_DIRECTORY` 推导原型库路径，这是生成原型库对应的 ES 产物的基本条件
+- 因为 ES 产物是函数内部动态生成，所以我们的函数内部会有构建时生成操作，基于此我们目前直接提供一个 interface
+  类型的 `ES_LINKABLE_AND_ALL_TARGET`
 
 ## 输出产物
 
 ### add_es_library_and_whl 生成的产物
 
+**指定 OUTPUT_PATH 时**：
 ```
 OUTPUT_PATH/
 ├── include/
@@ -111,6 +120,7 @@ OUTPUT_PATH/
 
 ### add_es_library 生成的产物
 
+**指定 OUTPUT_PATH 时**：
 ```
 OUTPUT_PATH/
 ├── include/
@@ -121,6 +131,7 @@ OUTPUT_PATH/
 └── lib64/
     └── libes_math.so          # 动态库
 ```
+
 **聚合的含义**：包含 es_math 下所有算子的构图 API
 
 ## 生成的 Target
@@ -259,6 +270,41 @@ input2 = builder.create_const_float(2.0)
 
 result = Add(input1, input2)
 graph = builder.build_and_reset()
+```
+
+### 示例 7：使用 OBJECT 类型的原型库
+
+```cmake
+# 定义 OBJECT 类型的原型库
+add_library(opgraph_math OBJECT
+    src/math_op1.cpp
+    src/math_op2.cpp
+)
+
+# 生成 ES API（自动创建临时 SHARED 库包装）
+add_es_library_and_whl(
+    ES_LINKABLE_AND_ALL_TARGET es_math
+    OPP_PROTO_TARGET  opgraph_math  # OBJECT 类型
+    OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
+)
+```
+
+### 示例 8：不指定 OUTPUT_PATH（产物保留在构建目录）
+
+```cmake
+# 不指定 OUTPUT_PATH，产物保留在构建目录
+add_es_library(
+    ES_LINKABLE_AND_ALL_TARGET es_math
+    OPP_PROTO_TARGET  opgraph_math
+    # OUTPUT_PATH 未指定
+)
+
+# 产物位置：
+# - 头文件: <build_dir>/es_math_build/generated_code/es_math_ops.h 等
+# - 库文件: CMake 默认输出目录中的 libes_math.so
+#
+# 注意：产物不会自动拷贝到统一的 include/lib64 目录
+# 通过链接 es_math INTERFACE 库可自动获取头文件路径
 ```
 
 **说明**：

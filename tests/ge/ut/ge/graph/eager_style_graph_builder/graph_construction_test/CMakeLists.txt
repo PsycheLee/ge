@@ -15,7 +15,7 @@ message(STATUS "Binary directory: ${CMAKE_CURRENT_BINARY_DIR}")
 include(${AIR_CODE_DIR}/cmake/generate_es_package.cmake)
 
 # 2. 创建 stub_geir_ops 原型库（测试用）
-add_library(stub_geir_ops SHARED
+add_library(stub_geir_ops OBJECT
         ${AIR_CODE_DIR}/tests/ge/ut/ge/graph/eager_style_graph_builder/es_generator/stub_geir_ops.cc
         )
 
@@ -33,7 +33,6 @@ target_link_libraries(stub_geir_ops
 add_es_library_and_whl(
         ES_LINKABLE_AND_ALL_TARGET es_ut_test
         OPP_PROTO_TARGET stub_geir_ops
-        OUTPUT_PATH ${CMAKE_CURRENT_BINARY_DIR}/output
 )
 
 # GCOV 模式下，动态库也需要链接 gcov 库，避免 hidden symbol 错误

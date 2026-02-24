@@ -16,42 +16,6 @@ set_property(GLOBAL PROPERTY JOB_POOLS es_gen_esb_serial=1)
 # 每次 include 时都重新设置，确保路径正确
 get_filename_component(_ADD_ES_LIBRARY_CMAKE_DIR "${CMAKE_CURRENT_LIST_FILE}" DIRECTORY)
 message(STATUS "[add_es_library] Module loaded from: ${_ADD_ES_LIBRARY_CMAKE_DIR}")
-
-# ======================================================================================================================
-# 内部实现函数: _add_es_library_impl (不要直接调用此函数)
-#
-# 功能描述:
-#   为指定的算子分包生成 Eager Style (ES) API 产物
-#
-# 参数说明:
-#   ES_PACKAGE_TARGET  - [必需] 对外暴露的接口库 target 名称
-#   OPP_PROTO_TARGET   - [必需] 算子原型库的 CMake target 名称
-#   OUTPUT_PATH        - [必需] 产物输出的根目录
-#   EXCLUDE_OPS        - [可选] 需要排除生成的OP算子
-#   SKIP_WHL           - [可选] 是否跳过 Python wheel 包生成
-#
-# 依赖要求:
-#   - CMake 版本: >= 3.16 (使用 CONFIGURE_DEPENDS、configure_file COPYONLY 等特性)
-#   - gen_esb: 支持两种环境
-#     1. 社区环境: 自动从 cmake 文件路径推导 run 包中的 gen_esb 位置
-#     2. 开发环境: 使用源码编译的 gen_esb target
-#   - OPP_PROTO_TARGET: 必须存在，且需要设置 LIBRARY_OUTPUT_DIRECTORY 属性
-#   - eager_style_graph_builder_base: 支持两种来源
-#     1. 源码编译的 target（优先）: 如果存在 target，直接使用
-#     2. run 包中的库: 自动推导并查找
-#   - Python3 可执行文件可用
-#   - setuptools 和 wheel Python 包已安装
-#
-# 注意事项:
-#   1. ES_LINKABLE_AND_ALL_TARGET 应使用小写字母和下划线，建议以 es_ 开头（如 es_math, es_nn）
-#   2. OPP_PROTO_TARGET 必须存在且已设置 LIBRARY_OUTPUT_DIRECTORY 属性
-#   3. 函数会自动从 OPP_PROTO_TARGET 的输出路径推导 ASCEND_OPP_PATH
-#   4. 函数会自动检测 gen_esb 位置（run 包或源码编译）
-#   5. 生成的 whl 包版本号默认为 1.0.0，可通过修改函数内 setup.py 模板调整
-#   6. 使用每包独立文件锁确保同一包的代码生成串行，避免文件竞态
-#   7. 多个 ES 包会自动添加依赖关系，确保共享依赖只构建一次
-# ======================================================================================================================
-
 function(_add_es_library_impl)
     # 0. 生成辅助 shell 脚本（自包含，无需外部文件）
     # 在首次调用时创建 run_gen_esb_with_lock.sh 到构建目录
@@ -300,8 +264,11 @@ exit 1
     if (NOT ARG_OPP_PROTO_TARGET)
         message(FATAL_ERROR "_add_es_library_impl: OPP_PROTO_TARGET is required")
     endif ()
+    # OUTPUT_PATH 是可选的，如果不提供则产物留在 BUILD_DIR
     if (NOT ARG_OUTPUT_PATH)
-        message(FATAL_ERROR "_add_es_library_impl: OUTPUT_PATH is required")
+        message(STATUS "_add_es_library_impl: OUTPUT_PATH not specified, artifacts will remain in build directory")
+    else ()
+        message(STATUS "_add_es_library_impl: OUTPUT_PATH is ${ARG_OUTPUT_PATH}")
     endif ()
 
     if (NOT ARG_EXCLUDE_OPS)
@@ -310,20 +277,73 @@ exit 1
         message(STATUS "_add_es_library_impl: EXCLUDE_OPS is ${ARG_EXCLUDE_OPS}")
     endif ()
 
+    # 2.0. 提前定义 BUILD_DIR（后续代码会使用）
+    set(BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/${ARG_ES_LINKABLE_AND_ALL_TARGET}_build")
+
     # 2.1. 检查 OPP_PROTO_TARGET 是否存在
     if (NOT TARGET ${ARG_OPP_PROTO_TARGET})
         message(FATAL_ERROR "_add_es_library_impl: OPP_PROTO_TARGET '${ARG_OPP_PROTO_TARGET}' is not a valid CMake target")
     endif ()
 
     # 2.2. 从 OPP_PROTO_TARGET 获取原型库输出目录
-    # 支持两种方式：
-    #   1. 常规库（SHARED/STATIC）：从 LIBRARY_OUTPUT_DIRECTORY 获取
+    # 支持三种方式：
+    #   1. 常规库（SHARED）：从 LIBRARY_OUTPUT_DIRECTORY 获取
     #   2. INTERFACE 库（包装）：从 INTERFACE_LIBRARY_OUTPUT_DIRECTORY 获取（自定义属性）
+    #   3. OBJECT 库：创建临时 SHARED 库包装，直接输出到标准路径
 
     # 先检查 target 类型
     get_target_property(TARGET_TYPE ${ARG_OPP_PROTO_TARGET} TYPE)
 
-    if (TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
+    # 定义是否使用临时库的标志
+    set(USE_TEMP_PROTO_LIBRARY FALSE)
+
+    if (TARGET_TYPE STREQUAL "OBJECT_LIBRARY")
+        # OBJECT 库：创建临时 SHARED 库包装，直接输出到标准路径
+        message(STATUS "add_es_package: Detected OBJECT library, creating temporary SHARED wrapper")
+
+        # 创建标准路径
+        set(STANDARD_OPP_BASE "${BUILD_DIR}/opp_standard_path_${ARG_OPP_PROTO_TARGET}")
+        set(STANDARD_OPP_PROTO_DIR "${STANDARD_OPP_BASE}/op_proto/custom")
+        file(MAKE_DIRECTORY ${STANDARD_OPP_PROTO_DIR})
+
+        # 创建临时库名称，直接输出到标准路径
+        set(TEMP_PROTO_TARGET "${ARG_ES_LINKABLE_AND_ALL_TARGET}__temp_proto")
+
+        # 创建临时的 SHARED 库包装 OBJECT 库
+        add_library(${TEMP_PROTO_TARGET} SHARED $<TARGET_OBJECTS:${ARG_OPP_PROTO_TARGET}>)
+
+        # 设置输出目录为标准路径，设置命名格式
+        set_target_properties(${TEMP_PROTO_TARGET} PROPERTIES
+                LIBRARY_OUTPUT_DIRECTORY "${STANDARD_OPP_PROTO_DIR}"
+                OUTPUT_NAME "${ARG_OPP_PROTO_TARGET}_temp"
+                PREFIX "lib_"
+                SUFFIX ".so"
+        )
+
+        # 复制原始 OBJECT 库的链接依赖到临时库
+        # $<TARGET_OBJECTS:...> 会直接使用已编译的 .o 文件，不需要复制编译选项
+        # 但需要复制链接库，因为临时 .so 需要链接 gcov 等运行时库
+        get_target_property(OBJ_LINK_LIBS ${ARG_OPP_PROTO_TARGET} LINK_LIBRARIES)
+        if (OBJ_LINK_LIBS)
+            target_link_libraries(${TEMP_PROTO_TARGET} PRIVATE ${OBJ_LINK_LIBS})
+        endif ()
+
+        # 临时库依赖原始 OBJECT 目标
+        add_dependencies(${TEMP_PROTO_TARGET} ${ARG_OPP_PROTO_TARGET})
+
+        # 后续使用临时库替代原始目标，路径直接使用标准路径
+        set(OPP_PROTO_TARGET_FOR_USE ${TEMP_PROTO_TARGET})
+        set(OPP_PROTO_OUTPUT_DIR "${STANDARD_OPP_PROTO_DIR}")
+        set(OPP_BASE_PATH "${STANDARD_OPP_BASE}")
+        set(USE_TEMP_PROTO_LIBRARY TRUE)
+        set(USE_STANDARD_PATH TRUE)  # 已经使用标准路径
+        set(OPP_COPY_FLAG "")  # 无需拷贝，直接输出到标准路径
+
+        message(STATUS "add_es_package: Created temporary SHARED library: ${TEMP_PROTO_TARGET}")
+        message(STATUS "  - Standard output path: ${STANDARD_OPP_PROTO_DIR}")
+        message(STATUS "  - Output name: lib_${ARG_OPP_PROTO_TARGET}_temp.so")
+
+    elseif (TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
         # INTERFACE 库，使用自定义属性
         get_target_property(OPP_PROTO_OUTPUT_DIR ${ARG_OPP_PROTO_TARGET} INTERFACE_LIBRARY_OUTPUT_DIRECTORY)
         if (NOT OPP_PROTO_OUTPUT_DIR OR OPP_PROTO_OUTPUT_DIR STREQUAL "OPP_PROTO_OUTPUT_DIR-NOTFOUND")
@@ -331,6 +351,7 @@ exit 1
                     "Please set custom property: set_target_properties(${ARG_OPP_PROTO_TARGET} PROPERTIES INTERFACE_LIBRARY_OUTPUT_DIRECTORY <path>)")
         endif ()
         message(STATUS "add_es_package: Detected INTERFACE library, using INTERFACE_LIBRARY_OUTPUT_DIRECTORY property")
+        set(OPP_PROTO_TARGET_FOR_USE ${ARG_OPP_PROTO_TARGET})
     else ()
         # 常规库，使用标准属性
         get_target_property(OPP_PROTO_OUTPUT_DIR ${ARG_OPP_PROTO_TARGET} LIBRARY_OUTPUT_DIRECTORY)
@@ -344,6 +365,7 @@ exit 1
                 message(STATUS "add_es_package: Using default output directory: ${OPP_PROTO_OUTPUT_DIR}")
             endif ()
         endif ()
+        set(OPP_PROTO_TARGET_FOR_USE ${ARG_OPP_PROTO_TARGET})
     endif ()
 
     message(STATUS "add_es_package: OPP_PROTO_TARGET output directory: ${OPP_PROTO_OUTPUT_DIR}")
@@ -360,10 +382,7 @@ exit 1
 
     message(STATUS "add_es_package: Derived ASCEND_OPP_PATH: ${OPP_BASE_PATH}")
 
-    # 2.3.1. 临时定义 BUILD_DIR（完整定义在后面）
-    set(BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/${ARG_ES_LINKABLE_AND_ALL_TARGET}_build")
-
-    # 2.3.2. 如果不是标准路径，创建标准路径并拷贝原型库
+    # 2.3.1. 如果不是标准路径，创建标准路径并拷贝原型库
     set(USE_STANDARD_PATH FALSE)
     set(OPP_COPY_FLAG "")
     # 如果路径没有变化，说明不是标准的 OPP 目录结构
@@ -407,7 +426,7 @@ exit 1
     if (TARGET gen_esb)
         # 开发环境/源码编译环境: 使用源码编译的 gen_esb target
         set(USE_EXTERNAL_GEN_ESB FALSE)
-        message(STATUS "Yellow Zone Environment: Use the source-compiled gen_esb target")
+        message(STATUS "Use the source-compiled gen_esb target")
 
         # 为 gen_esb 及其依赖添加 JOB_POOL 保护
         # 防止 ar 和 ld 的文件竞态（特别是在高负载下）
@@ -600,10 +619,21 @@ exit 1
     set(GEN_CODE_DIR "${BUILD_DIR}/generated_code")
     set(PYTHON_BUILD_DIR "${BUILD_DIR}/python_package")
 
-    # 输出目录（直接使用 ES_LINKABLE_AND_ALL_TARGET 作为子目录名）
-    set(INCLUDE_DIR "${ARG_OUTPUT_PATH}/include/${ARG_ES_LINKABLE_AND_ALL_TARGET}")
-    set(LIB_DIR "${ARG_OUTPUT_PATH}/lib64")
-    set(WHL_DIR "${ARG_OUTPUT_PATH}/whl")
+    # 输出目录（根据 OUTPUT_PATH 是否提供决定）
+    if (ARG_OUTPUT_PATH)
+        set(DO_COPY_INSTALL TRUE)
+        set(INCLUDE_DIR "${ARG_OUTPUT_PATH}/include/${ARG_ES_LINKABLE_AND_ALL_TARGET}")
+        set(LIB_DIR "${ARG_OUTPUT_PATH}/lib64")
+        set(WHL_DIR "${ARG_OUTPUT_PATH}/whl")
+        set(FINAL_OUTPUT_PATH "${ARG_OUTPUT_PATH}")
+    else ()
+        set(DO_COPY_INSTALL FALSE)
+        # 使用 BUILD_DIR 作为默认输出位置
+        set(INCLUDE_DIR "${BUILD_DIR}/include")
+        set(LIB_DIR "${BUILD_DIR}/lib64")
+        set(WHL_DIR "${BUILD_DIR}/whl")
+        set(FINAL_OUTPUT_PATH "${BUILD_DIR}")
+    endif ()
 
     message(STATUS "Configuring ES package: ${ARG_ES_LINKABLE_AND_ALL_TARGET}")
     message(STATUS "  - Exported target: ${EXPORTED_TARGET} (public interface)")
@@ -613,17 +643,26 @@ exit 1
     message(STATUS "  - Module name (for gen_esb): ${MODULE_NAME}")
     message(STATUS "  - OPP proto target: ${ARG_OPP_PROTO_TARGET}")
     message(STATUS "  - OPP proto path: ${OPP_PROTO_PATH}")
-    message(STATUS "  - Output path: ${ARG_OUTPUT_PATH}")
+    if (ARG_OUTPUT_PATH)
+        message(STATUS "  - Output path: ${ARG_OUTPUT_PATH} (artifacts will be copied)")
+    else ()
+        message(STATUS "  - Output path: ${BUILD_DIR} (artifacts remain in build directory)")
+    endif ()
     message(STATUS "  - Library files: lib${ARG_ES_LINKABLE_AND_ALL_TARGET}.so, lib${ARG_ES_LINKABLE_AND_ALL_TARGET}.a")
     message(STATUS "  - Python package: ${PYTHON_PKG_NAME}")
 
-    # 4. 创建必要的目录
+    # 4. 创建必要的目录（BUILD_DIR, GEN_CODE_DIR, PYTHON_BUILD_DIR 总是需要）
     file(MAKE_DIRECTORY ${BUILD_DIR})
     file(MAKE_DIRECTORY ${GEN_CODE_DIR})
     file(MAKE_DIRECTORY ${PYTHON_BUILD_DIR})
-    file(MAKE_DIRECTORY ${INCLUDE_DIR})
-    file(MAKE_DIRECTORY ${LIB_DIR})
-    file(MAKE_DIRECTORY ${WHL_DIR})
+
+    # 4.1. 创建输出目录（仅当需要拷贝时）
+    if (DO_COPY_INSTALL)
+        file(MAKE_DIRECTORY ${INCLUDE_DIR})
+        file(MAKE_DIRECTORY ${LIB_DIR})
+        file(MAKE_DIRECTORY ${WHL_DIR})
+    endif ()
+
 
     # 5. 创建 wrapper 文件生成脚本（单文件方案）
     # 这个脚本会在代码生成完成后，动态扫描生成的 .cpp 文件并生成 include 列表
@@ -707,9 +746,11 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
 
     # 8.1. 准备依赖列表
     # INTERFACE 库不需要构建，不添加到 DEPENDS 中
+    # OBJECT 库使用临时 SHARED 库，需要依赖临时库 target
     set(CODE_GEN_DEPENDS "")
     if (NOT TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
-        set(CODE_GEN_DEPENDS "${ARG_OPP_PROTO_TARGET}")
+        # 直接依赖 target（CMake 会处理构建顺序）
+        set(CODE_GEN_DEPENDS "${OPP_PROTO_TARGET_FOR_USE}")
         # 如果使用了标准路径，还需要依赖拷贝完成
         if (USE_STANDARD_PATH AND OPP_COPY_FLAG)
             list(APPEND CODE_GEN_DEPENDS ${OPP_COPY_FLAG})
@@ -771,9 +812,9 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
         endif ()
     else ()
         # 使用源码编译的 gen_esb target
-        # 源码环境的 OPP_PROTO_TARGET 一定是实际的库 target，需要添加依赖
+        # 源码环境的 OPP_PROTO_TARGET 可能是 OBJECT 库（已转换为临时 SHARED）
         # 构建完整依赖列表（包含 gen_esb 和标准路径拷贝）
-        set(CODE_GEN_DEPENDS "$<TARGET_FILE:gen_esb>;${ARG_OPP_PROTO_TARGET}")
+        set(CODE_GEN_DEPENDS "$<TARGET_FILE:gen_esb>;${OPP_PROTO_TARGET_FOR_USE}")
         if (USE_STANDARD_PATH AND OPP_COPY_FLAG)
             list(APPEND CODE_GEN_DEPENDS ${OPP_COPY_FLAG})
         endif ()
@@ -878,7 +919,11 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
         SKIP_INSTALL_RPATH TRUE
     )
     # 13.2 准备头文件搜索路径列表
-    set(ES_INCLUDE_DIRS ${GEN_CODE_DIR} ${INCLUDE_DIR})
+    # 只添加 INCLUDE_DIR 到头文件路径中（仅当需要拷贝时才有实际内容）
+    set(ES_INCLUDE_DIRS ${GEN_CODE_DIR})
+    if (DO_COPY_INSTALL)
+        list(APPEND ES_INCLUDE_DIRS ${INCLUDE_DIR})
+    endif ()
 
     # 如果使用外部 gen_esb（run 包环境），添加 run 包的头文件路径
     if (USE_EXTERNAL_GEN_ESB)
@@ -1071,9 +1116,13 @@ endforeach()
             DEPENDS ${WHL_GEN_FLAG}
             )
 
-    # 20. 创建拷贝头文件的脚本
-    set(COPY_HEADERS_SCRIPT "${BUILD_DIR}/copy_headers.cmake")
-    file(WRITE ${COPY_HEADERS_SCRIPT} "# Auto-generated script for copying headers
+    # 20. 安装头文件到 include 目录（根据 DO_COPY_INSTALL 决定是否拷贝）
+    set(INSTALL_FLAG "${BUILD_DIR}/install.flag")
+
+    if (DO_COPY_INSTALL)
+        # 20.1. 创建拷贝头文件的脚本（仅当需要拷贝时）
+        set(COPY_HEADERS_SCRIPT "${BUILD_DIR}/copy_headers.cmake")
+        file(WRITE ${COPY_HEADERS_SCRIPT} "# Auto-generated script for copying headers
 file(GLOB H_FILES \"${GEN_CODE_DIR}/*.h\")
 foreach(h_file \${H_FILES})
     get_filename_component(filename \${h_file} NAME)
@@ -1083,9 +1132,9 @@ foreach(h_file \${H_FILES})
 endforeach()
 ")
 
-    # 创建拷贝 whl 文件的脚本
-    set(COPY_WHL_SCRIPT "${BUILD_DIR}/copy_whl.cmake")
-    file(WRITE ${COPY_WHL_SCRIPT} "# Auto-generated script for copying whl files
+        # 20.2. 创建拷贝 whl 文件的脚本（仅当需要拷贝时）
+        set(COPY_WHL_SCRIPT "${BUILD_DIR}/copy_whl.cmake")
+        file(WRITE ${COPY_WHL_SCRIPT} "# Auto-generated script for copying whl files
 file(GLOB WHL_FILES \"${PYTHON_BUILD_DIR}/dist/*.whl\")
 foreach(whl_file \${WHL_FILES})
     get_filename_component(filename \${whl_file} NAME)
@@ -1095,39 +1144,58 @@ foreach(whl_file \${WHL_FILES})
 endforeach()
 ")
 
-    # 21. 安装头文件到 include 目录
-    set(INSTALL_FLAG "${BUILD_DIR}/install.flag")
-    add_custom_command(
-            OUTPUT ${INSTALL_FLAG}
-            COMMAND ${CMAKE_COMMAND} -E echo "Installing ES package: ${ARG_ES_LINKABLE_AND_ALL_TARGET}"
-            # 拷贝头文件
-            COMMAND ${CMAKE_COMMAND} -P ${COPY_HEADERS_SCRIPT}
-            # 拷贝共享库
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:${SO_NAME}> ${LIB_DIR}/
-            # 拷贝静态库
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:${A_NAME}> ${LIB_DIR}/
-            # 拷贝 wheel 包
-            COMMAND ${CMAKE_COMMAND} -P ${COPY_WHL_SCRIPT}
-            # 标记完成
-            COMMAND ${CMAKE_COMMAND} -E touch ${INSTALL_FLAG}
-            DEPENDS ${SO_NAME} ${A_NAME} ${WHL_GEN_TARGET}
-            COMMENT "Installing ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' to ${ARG_OUTPUT_PATH}"
-            VERBATIM
-    )
+        # 需要拷贝产物到 OUTPUT_PATH
+        add_custom_command(
+                OUTPUT ${INSTALL_FLAG}
+                COMMAND ${CMAKE_COMMAND} -E echo "Installing ES package: ${ARG_ES_LINKABLE_AND_ALL_TARGET}"
+                # 拷贝头文件
+                COMMAND ${CMAKE_COMMAND} -P ${COPY_HEADERS_SCRIPT}
+                # 拷贝共享库
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:${SO_NAME}> ${LIB_DIR}/
+                # 拷贝静态库
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:${A_NAME}> ${LIB_DIR}/
+                # 拷贝 wheel 包
+                COMMAND ${CMAKE_COMMAND} -P ${COPY_WHL_SCRIPT}
+                # 标记完成
+                COMMAND ${CMAKE_COMMAND} -E touch ${INSTALL_FLAG}
+                DEPENDS ${SO_NAME} ${A_NAME} ${WHL_GEN_TARGET}
+                COMMENT "Installing ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' to ${ARG_OUTPUT_PATH}"
+                VERBATIM
+        )
 
-    # 22. 创建安装目标（内部使用）
-    set(INSTALL_TARGET "install_${ARG_ES_LINKABLE_AND_ALL_TARGET}")
-    add_custom_target(${INSTALL_TARGET}
-            DEPENDS ${INSTALL_FLAG}
-            )
+        # 21. 创建安装目标（内部使用）
+        set(INSTALL_TARGET "install_${ARG_ES_LINKABLE_AND_ALL_TARGET}")
+        add_custom_target(${INSTALL_TARGET}
+                DEPENDS ${INSTALL_FLAG}
+                )
+    else ()
+        # 不需要拷贝，直接创建一个空的 flag 文件
+        add_custom_command(
+                OUTPUT ${INSTALL_FLAG}
+                COMMAND ${CMAKE_COMMAND} -E echo "Skipping install (OUTPUT_PATH not specified), artifacts remain in build directory"
+                COMMAND ${CMAKE_COMMAND} -E touch ${INSTALL_FLAG}
+                DEPENDS ${SO_NAME} ${A_NAME} ${WHL_GEN_TARGET}
+                COMMENT "Skipping install for '${ARG_ES_LINKABLE_AND_ALL_TARGET}' (OUTPUT_PATH not specified)"
+        )
 
-    # 22.5. 创建 SMART_BUILD_TARGET（单文件方案，直接依赖安装目标）
+        # 不创建 INSTALL_TARGET，直接使用 SO_NAME + A_NAME + WHL_GEN_TARGET
+        set(INSTALL_TARGET "")
+    endif ()
+
+    # 22.5. 创建 SMART_BUILD_TARGET（单文件方案）
     # 单文件方案无需二次构建，外部使用此 target 即可触发完整构建流程
     set(SMART_BUILD_TARGET "build_${ARG_ES_LINKABLE_AND_ALL_TARGET}")
-    add_custom_target(${SMART_BUILD_TARGET}
-            DEPENDS ${INSTALL_TARGET}
-            COMMENT "ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' build completed (single-file mode)"
-            )
+    if (DO_COPY_INSTALL)
+        add_custom_target(${SMART_BUILD_TARGET}
+                DEPENDS ${INSTALL_TARGET}
+                COMMENT "ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' build completed (single-file mode)"
+        )
+    else ()
+        add_custom_target(${SMART_BUILD_TARGET}
+                DEPENDS ${SO_NAME} ${A_NAME} ${WHL_GEN_TARGET}
+                COMMENT "ES package '${ARG_ES_LINKABLE_AND_ALL_TARGET}' build completed (single-file mode, no install)"
+        )
+    endif ()
 
     # 22.6. 依赖管理：防止多个 ES packages 并发构建共享依赖
     # 如果有多个 ES packages，让后续的包依赖第一个包，确保 gen_esb 等共享依赖只构建一次
@@ -1172,7 +1240,14 @@ endforeach()
     message(STATUS "    * Shared library: ${SO_NAME}")
     message(STATUS "    * Static library: ${A_NAME}")
     message(STATUS "    * Wheel generation: ${WHL_GEN_TARGET}")
-    message(STATUS "    * Install: ${INSTALL_TARGET}")
+    if (DO_COPY_INSTALL)
+        message(STATUS "    * Install: ${INSTALL_TARGET}")
+    else ()
+        message(STATUS "    * Install: (skipped, OUTPUT_PATH not specified)")
+    endif ()
+    if (USE_TEMP_PROTO_LIBRARY)
+        message(STATUS "    * Temporary proto library: ${TEMP_PROTO_TARGET} (retained in build directory)")
+    endif ()
     message(STATUS "  - Library files: lib${ARG_ES_LINKABLE_AND_ALL_TARGET}.so, lib${ARG_ES_LINKABLE_AND_ALL_TARGET}.a")
     message(STATUS "  - Python package: ${PYTHON_PKG_NAME}")
     if (HAS_ES_BASE_TARGET)
