@@ -243,6 +243,7 @@ build_test() {
   echo "$(date '+%F %T') run test_main success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
   if [ $? -ne 0 ]
   then
@@ -250,6 +251,7 @@ build_test() {
     return 1
   fi
   cd -
+  unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') ascgen-dev test success!"
 }
 
@@ -584,7 +586,7 @@ codegen_e2e_st() {
   fi
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
-  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}/../../tools/simulator/Ascend910B1/lib:${LD_LIBRARY_PATH}
   for a_target in $MAKE_TARGET_LIST; do
     run_codegen_one_e2e_st $a_target
     if [ $? -ne 0 ]
