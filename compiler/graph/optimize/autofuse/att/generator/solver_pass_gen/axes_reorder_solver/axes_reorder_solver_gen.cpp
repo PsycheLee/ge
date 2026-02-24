@@ -1213,7 +1213,7 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "      tiling_data.set_block_dim(1);\n";
   for (uint32_t i = 0u; i < mc_args_.size(); ++i) {
     auto &mc_arg = mc_args_[i];
-    codes += "      tiling_data.set_" + Str(mc_arg) + "(input.pure_mc_vars[" + std::to_string(i) + "]->value);\n";
+    codes += "      tiling_data.set_" + Str(mc_arg) + "(0);\n";
   }
   codes += "      is_empty_tensor_ = true;\n";
   codes += "      return true;\n";
