@@ -10,3 +10,5 @@
 | ES构图样例                               | [README](es/README.md)                                       |
 | 融合Pass样例                             | [README](fusion_pass/README.md)                              |
 | 推荐网络高性能推理样例                          | [README](recommendation/README.md)                           |
+| llm_datadist样例                              | [README](llm_datadist/README.md)                                    |
+
