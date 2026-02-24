@@ -330,20 +330,25 @@ aclError UpdateExtInfoSession(uint8_t *extInfo, size_t session_info_offset, uint
   return ACL_SUCCESS;
 }
 aclError AssembleAicpuExtInfo(uint8_t *ext_info, size_t ext_info_len, int32_t session_info_offset, uint64_t *session_id, uint64_t *kernel_id, void *dev_ptr) {
+  std::unique_ptr<uint8_t[]> tmp_ext_info = std::make_unique<uint8_t[]>(ext_info_len);
+  memcpy_s(tmp_ext_info.get(), ext_info_len, ext_info, ext_info_len);
   if (session_info_offset != -1) {
-    OM2_CHK_STATUS(UpdateExtInfoSession(ext_info, session_info_offset, session_id, kernel_id));
+    OM2_CHK_STATUS(UpdateExtInfoSession(tmp_ext_info.get(), session_info_offset, session_id, kernel_id));
   }
   OM2_CHK_STATUS(aclrtMallocAlign32(&(dev_ptr), ext_info_len, ACL_MEM_MALLOC_HUGE_FIRST));
-  OM2_CHK_STATUS(aclrtMemcpy(dev_ptr, ext_info_len, reinterpret_cast<void *>(ext_info), ext_info_len, ACL_MEMCPY_HOST_TO_DEVICE));
+  OM2_CHK_STATUS(aclrtMemcpy(dev_ptr, ext_info_len, tmp_ext_info.get(), ext_info_len, ACL_MEMCPY_HOST_TO_DEVICE));
   return ACL_SUCCESS;
 }
 aclError AssembleAicpuArgs(uint8_t *args, size_t args_len, void *ext_info_addr, size_t ext_info_len, std::vector<uint64_t> &io_addr, void *target_args_ptr) {
-  const auto aicpu_param_head = reinterpret_cast<AicpuParamHead*>(args);
+  std::unique_ptr<uint8_t[]> tmp_args = std::make_unique<uint8_t[]>(args_len);
+  memcpy_s(tmp_args.get(), args_len, args, args_len);
+  const auto aicpu_param_head = reinterpret_cast<AicpuParamHead*>(tmp_args.get());
   aicpu_param_head->extInfoLength = static_cast<uint32_t>(ext_info_len);
-  memcpy_s(args + kAicpuArgsExtInfoAddrOffset, sizeof(uint64_t), &(ext_info_addr), sizeof(uint64_t));
+  uint64_t ext_info_addr_value = reinterpret_cast<uint64_t>(ext_info_addr);
+  memcpy_s(tmp_args.get() + kAicpuArgsExtInfoAddrOffset, sizeof(uint64_t), &(ext_info_addr_value), sizeof(uint64_t));
   size_t addrs_size = sizeof(uint64_t) * io_addr.size();
-  memcpy_s(&(args[kAicpuArgsio_addr_offset]), addrs_size, io_addr.data(), addrs_size);
-  memcpy_s(target_args_ptr, args_len, args, args_len);
+  memcpy_s(tmp_args.get() + kAicpuArgsio_addr_offset, addrs_size, io_addr.data(), addrs_size);
+  memcpy_s(target_args_ptr, args_len, tmp_args.get(), args_len);
   return ACL_SUCCESS;
 })";
   WriteArgManagerSource(program, RAW_CODE_STMT(getHostArgsFunc));
