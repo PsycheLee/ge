@@ -9,6 +9,7 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
 #define AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_
+#include <mutex>
 #include "common/ge_visibility.h"
 #include "common/ge_common/ge_types.h"
 #include "graph/ge_tensor.h"
@@ -67,12 +68,14 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   ge::Status GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const;
   ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type) const;
   ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const;
+  uint64_t GetSessionId(uint64_t &session_id);
  private:
   std::string ws_dir_;
   std::string kernel_bin_dir_;
   std::vector<RunModelInfo> model_info_list_;
   ge::UniqueByteBuffer weight_buf_;
   std::vector<KernelBinInfo> kernel_bin_info_;
+  std::mutex mutex_;
 };
 } // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_

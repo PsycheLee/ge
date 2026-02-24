@@ -202,6 +202,11 @@ ge::Status Om2ModelContainer::ResolveSymbols() {
   return ge::SUCCESS;
 }
 
+uint64_t Om2ModelContainer::GetSessionId(uint64_t &session_id) {
+  const std::lock_guard<std::mutex> locker(mutex_);
+  return session_id++;
+}
+
 ge::graphStatus Om2ModelContainer::CreateModel() {
   // only support static model for now, containing only one model
   GE_ASSERT_TRUE(!model_info_list_.empty());
@@ -214,12 +219,15 @@ ge::graphStatus Om2ModelContainer::CreateModel() {
     bin_data[i] = kernel_bin_info_[i].data.get();
     bin_sizes[i] = kernel_bin_info_[i].data_size;
   }
+  GELOGI("ldm Om2ModelContainer::CreateModel 1");
   static uint64_t session_id = 0;
   static uint64_t kernel_id = 0;
-  uint64_t new_session_id = session_id++;
+  uint64_t new_session_id = GetSessionId(session_id);
+  GELOGI("ldm Om2ModelContainer::CreateModel 2");
   GE_ASSERT_SUCCESS(run_model_info.create_func(&run_model_info.model_handle, bin_files.data(), bin_data.data(),
                                                bin_sizes.data(), bin_data.size(), weight_buf_.get(), &new_session_id,
                                                &kernel_id));
+  GELOGI("ldm Om2ModelContainer::CreateModel 3");
   // 后续不release了
   weight_buf_.release();
   return ge::GRAPH_SUCCESS;
