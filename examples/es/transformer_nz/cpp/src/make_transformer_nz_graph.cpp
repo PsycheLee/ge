@@ -13,8 +13,8 @@
 #include <memory>
 #include "ge/ge_api.h"
 #include <random>
-
 #include "graph/tensor.h"
+
 using namespace ge;
 using namespace ge::es;
 namespace es_showcase {
