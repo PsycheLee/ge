@@ -102,6 +102,8 @@ class Optimizer {
   static void TryEnableGroupParallel(::ascir::FusedScheduledResult &fused_scheduled_result);
   static Status LoadOpSeqAdjust(const ge::AscGraph &impl_graph);
   static void ExecSeqAdvancedOfLoad(const ::ascir::FusedScheduledResult &fused_scheduled_result);
+  static void FilterComplexTilingDataScoreFuncs(std::vector<::ascir::ScheduledResult> &scheduled_results,
+                                                size_t grouped_graphs_count);
   OptimizerOptions options_;
 };
 }  // namespace optimize
