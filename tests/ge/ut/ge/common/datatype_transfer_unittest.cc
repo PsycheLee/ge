@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -394,6 +394,52 @@ TEST_F(UtestDataTypeTransfer, hif8_to_fp32_fp16) {
   for (size_t n = 0; n < 128; n++) {
     EXPECT_EQ(reinterpret_cast<fp16_t *>(result.data.get())[n],
               static_cast<fp16_t>(HiF8::FromRawBits(n)));
+  }
+}
+
+TEST_F(UtestDataTypeTransfer, fp32_fp16_to_hif4) {
+  float f32[256];
+  fp16_t f16[256];
+  for (size_t n = 0; n < 256; n++) {
+    f32[n] = static_cast<float>(HiF4::FromRawBits(n));
+    f16[n] = static_cast<fp16_t>(HiF4::FromRawBits(n));
+  }
+  TransResult result;
+
+  CastArgs args0{reinterpret_cast<uint8_t *>(f32), 256, DT_FLOAT, DT_HIFLOAT4};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args0, result), SUCCESS);
+  EXPECT_EQ(result.length, 256);
+  for (size_t n = 0; n < 256; n++) {
+    EXPECT_EQ(reinterpret_cast<uint8_t *>(result.data.get())[n], n);
+  }
+  CastArgs args1{reinterpret_cast<uint8_t *>(f16), 256, DT_FLOAT16, DT_HIFLOAT4};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args1, result), SUCCESS);
+  EXPECT_EQ(result.length, 256);
+  for (size_t n = 0; n < 256; n++) {
+    EXPECT_EQ(reinterpret_cast<uint8_t *>(result.data.get())[n], n);
+  }
+}
+
+TEST_F(UtestDataTypeTransfer, hif4_to_fp32_fp16) {
+  uint8_t u8[128]; // Avoid 0b10000000, which is NaN.
+  for (size_t n = 0; n < 128; n++) {
+    u8[n] = n;
+  }
+  TransResult result;
+
+  CastArgs args0{u8, 128, DT_HIFLOAT4, DT_FLOAT};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args0, result), SUCCESS);
+  EXPECT_EQ(result.length, 128 * sizeof(float));
+  for (size_t n = 0; n < 128; n++) {
+    EXPECT_EQ(reinterpret_cast<float *>(result.data.get())[n],
+              static_cast<float>(HiF4::FromRawBits(n)));
+  }
+  CastArgs args1{u8, 128, DT_HIFLOAT4, DT_FLOAT16};
+  EXPECT_EQ(DataTypeTransfer::TransDataType(args1, result), SUCCESS);
+  EXPECT_EQ(result.length, 128 * sizeof(fp16_t));
+  for (size_t n = 0; n < 128; n++) {
+    EXPECT_EQ(reinterpret_cast<fp16_t *>(result.data.get())[n],
+              static_cast<fp16_t>(HiF4::FromRawBits(n)));
   }
 }
 
