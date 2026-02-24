@@ -13,47 +13,12 @@
 #include "common/ge_common/ge_types.h"
 #include "graph/ge_tensor.h"
 #include "graph/tensor.h"
-#include "runtime/rts/rts_stream.h"
 #include <memory>
 
-namespace ge {
-class JsonFile;
-}
-
 namespace gert {
-using Om2ModelHandle = void *;
-using CreateFunc = ge::graphStatus (*)(Om2ModelHandle *, const char **, const void **, size_t *, int, void *);
-using DestroyFunc = ge::graphStatus (*)(Om2ModelHandle *);
-using RunFunc = ge::graphStatus (*)(Om2ModelHandle *, int, gert::Tensor **, int, gert::Tensor **);
-using RunAsyncFunc = ge::graphStatus (*)(Om2ModelHandle *, rtStream_t, int, gert::Tensor **, int, gert::Tensor **);
-
-struct RunModelInfo {
-  std::string so_file;
-  std::unique_ptr<ge::JsonFile> model_meta_json;
-  void *so_handle;
-  std::string model_name;
-  Om2ModelHandle model_handle;
-  CreateFunc create_func;
-  DestroyFunc destroy_func;
-  RunFunc run_func;
-  RunAsyncFunc run_async_func;
-
-  ~RunModelInfo();
-  RunModelInfo() = default;
-  RunModelInfo(const RunModelInfo&) = delete;
-  RunModelInfo& operator=(const RunModelInfo&) = delete;
-  RunModelInfo(RunModelInfo&&) noexcept = default;
-  RunModelInfo& operator=(RunModelInfo&&) noexcept = default;
-};
-
-struct KernelBinInfo {
-  std::string file;
-  ge::UniqueByteBuffer data;
-  size_t data_size;
-};
-
 class VISIBILITY_EXPORT Om2ModelContainer {
  public:
+  Om2ModelContainer();
   ~Om2ModelContainer();
   ge::Status ParseModel(ge::ModelData &model_data);
   ge::Status LoadSharedObject();
@@ -68,11 +33,8 @@ class VISIBILITY_EXPORT Om2ModelContainer {
   ge::Status GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info, int32_t &dynamic_type) const;
   ge::Status GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) const;
  private:
-  std::string ws_dir_;
-  std::string kernel_bin_dir_;
-  std::vector<RunModelInfo> model_info_list_;
-  ge::UniqueByteBuffer weight_buf_;
-  std::vector<KernelBinInfo> kernel_bin_info_;
+  class Impl;
+  std::unique_ptr<Impl> impl_;
 };
 } // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_OM2_MODEL_CONTAINER_H_

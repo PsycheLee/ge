@@ -22,6 +22,8 @@
 namespace gert {
 namespace {
 constexpr size_t kMaxErrorStringLen = 128U;
+constexpr size_t FILE_MAGIC_HEADER_SIZE = 4U;
+constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 }
 ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) {
   GE_ASSERT_SUCCESS(container_.ParseModel(model_data));
@@ -111,5 +113,26 @@ std::unique_ptr<Om2ModelExecutor> LoadOm2ExecutorFromData(ge::ModelData &model_d
   error_code = executor->Load(model_data);
   GE_ASSERT_SUCCESS(error_code);
   return executor;
+}
+
+ge::Status IsOm2Model(const void *const data, const size_t size, bool &is_support) {
+  if (data == nullptr || size < FILE_MAGIC_HEADER_SIZE) {
+    return ge::PARAM_INVALID;
+  }
+  is_support = std::memcmp(data, OM2_MAGIC, FILE_MAGIC_HEADER_SIZE) == 0;
+  return ge::SUCCESS;
+}
+
+ge::Status IsOm2Model(const char *file_path, bool &is_support) {
+  std::ifstream file(file_path, std::ios::binary);
+  if (!file.is_open()) {
+    GELOGE(ge::FAILED, "Opening file %s failed!", file_path);
+    return ge::FAILED;
+  }
+  uint8_t magic[FILE_MAGIC_HEADER_SIZE] = {};
+  file.read(reinterpret_cast<char *>(magic), FILE_MAGIC_HEADER_SIZE);
+  const auto read_len = static_cast<size_t>(file.gcount());
+
+  return IsOm2Model(magic, read_len, is_support);
 }
 }  // namespace gert
