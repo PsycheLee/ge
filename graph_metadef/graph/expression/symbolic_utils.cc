@@ -20,7 +20,9 @@ std::string SymbolicUtils::ToString(const Expression &e) {
 }
 
 TriBool SymbolicUtils::StaticCheckEq(const Expression &e1, const Expression &e2) {
-  return StaticCheckBool(sym::Eq(e1.Simplify(), e2.Simplify()));
+  auto ret = StaticCheckBool(sym::Eq(e1.Simplify(), e2.Simplify()));
+  GELOGD("lhs = %s, rhs = %s, ret = %d", ToString(e1).c_str(), ToString(e2).c_str(), static_cast<int32_t>(ret));
+  return ret;
 }
 
 TriBool SymbolicUtils::StaticCheckNe(const Expression &e1, const Expression &e2) {
