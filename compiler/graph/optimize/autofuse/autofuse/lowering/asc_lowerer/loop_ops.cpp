@@ -197,6 +197,12 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
   const auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
   GE_WARN_ASSERT(sym_attr != nullptr);
   const auto &dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  for (const auto elem : dims) {
+    GELOGI("MarkXZX0224a dims: %s", elem.Str().get());
+  }
+  for (const auto elem : index) {
+    GELOGI("MarkXZX0224b index: %s", elem.Str().get());
+  }
   GE_WARN_ASSERT(dims.size() == index.size());
 
   std::vector<Expression> strides = ContiguousStrides(dims);
