@@ -32,7 +32,7 @@ def create_nz_tensor(data: np.ndarray, dtype: DataType, shape: list) -> Tensor:
         data.flatten().tolist(),
         None,
         dtype,
-        Format.FORMAT_NZ,  # 核心：设置为NZ格式
+        Format.FORMAT_FRACTAL_NZ,  # 核心：设置为NZ格式
         shape
     )
     return tensor
@@ -47,9 +47,9 @@ def build_transformer_graph():
 
     # 2、创建图输入节点
     input1, input2, input3 = builder.create_inputs(3)
-    input1.get_op_desc().set_output_format(0, Format.FORMAT_NZ)
-    input2.get_op_desc().set_output_format(0, Format.FORMAT_NZ)
-    input3.get_op_desc().set_output_format(0, Format.FORMAT_NZ)
+    input1.get_op_desc().set_output_format(0, Format.FORMAT_FRACTAL_NZ)
+    input2.get_op_desc().set_output_format(0, Format.FORMAT_FRACTAL_NZ)
+    input3.get_op_desc().set_output_format(0, Format.FORMAT_FRACTAL_NZ)
 
     reshape_result1 = Reshape(input1, [-1, 7168])
     matmul_result1 = MatMul(

@@ -52,14 +52,14 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
 std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
   // 1、创建图构建器
   auto builder = std::make_unique<EsGraphBuilder>("MakeTransformerSubGraph");
- builder->GetGraphDesc().SetAttr("sparse_compute", ge::AttrValue::CreateBool(true));
+  builder->GetGraphDesc().SetAttr("sparse_compute", ge::AttrValue::CreateBool(true));
   builder->GetGraphDesc().SetAttr("default_data_format", ge::AttrValue::CreateString("NZ"));
 
   // 2、创建依赖源节点
   auto [input1, input2, input3] = builder->CreateInputs<3>();
-  input1.GetOpDesc()->SetOutputDesc(0, input1.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_NZ));
-  input2.GetOpDesc()->SetOutputDesc(0, input2.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_NZ));
-  input3.GetOpDesc()->SetOutputDesc(0, input3.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_NZ));
+  input1.GetOpDesc()->SetOutputDesc(0, input1.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_FRACTAL_NZ));
+  input2.GetOpDesc()->SetOutputDesc(0, input2.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_FRACTAL_NZ));
+  input3.GetOpDesc()->SetOutputDesc(0, input3.GetOpDesc()->GetOutputDesc(0).SetFormat(FORMAT_FRACTAL_NZ));
 
   auto reshape_result1 = Reshape(input1, std::vector<int64_t>{-1, 7168});
   auto matmul_result1 = MatMul(
@@ -105,7 +105,7 @@ std::shared_ptr<ge::Tensor> CreateNzTensor(const std::vector<float> &data, const
     return nullptr;
   }
   ge::TensorDesc tensor_desc = tensor->GetDesc();
-  tensor_desc.SetFormat(FORMAT_NZ);
+  tensor_desc.SetFormat(FORMAT_FRACTAL_NZ);
   tensor->SetDesc(tensor_desc);
   return tensor;
 }
