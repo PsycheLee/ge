@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -814,24 +814,12 @@ static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoSche
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
+    // 目前仅对elewise+brc/单group/单result开放nddma模板打分，单result单group场景过滤放在FilterComplexTilingDataScoreFuncs
+    // transpose/split/concat有场景触发转为Load/Store
+    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, false);
   }
   for (auto &res : scheduled_results_cur) {
     res.schedule_groups.emplace_back(schedule_group);
-  }
-
-  bool skip_template_score_func_registry = scheduled_results_cur.size() > 1UL ||
-                                           scheduled_results_cur[0].schedule_groups.size() > 1 ||
-                                           schedule_task.has_load_store_conversion;
-  GELOGD(
-      "Before register: scheduled_results_cur.size()=%zu, "
-      "scheduled_results_cur[0].schedule_groups.size()=%zu, has_load_store_conversion=%d, "
-      "skip_template_score_func_registry=%d",
-      scheduled_results_cur.size(), scheduled_results_cur[0].schedule_groups.size(),
-      schedule_task.has_load_store_conversion, skip_template_score_func_registry);
-  for (const auto &schedule_output : schedule_outputs) {
-    // 目前仅对elewise+brc/单group/单result开放ndma模板打分
-    // transpose/split有场景触发转为Load/Store
-    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
   }
   return ge::SUCCESS;
 }
@@ -906,6 +894,10 @@ Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, Sch
     index++;
   }
   scheduled_results.insert(scheduled_results.end(), scheduled_results_cur.begin(), scheduled_results_cur.end());
+
+  // 过滤复杂tilingdata的打分函数
+  FilterComplexTilingDataScoreFuncs(scheduled_results, schedule_task.grouped_graphs.size());
+
   return ge::SUCCESS;
 }
 
@@ -928,6 +920,23 @@ void Optimizer::ExecSeqAdvancedOfLoad(const FusedScheduledResult &fused_schedule
       for (auto &schedule_group : schedule_result.schedule_groups) {
         for (auto &impl_graph : schedule_group.impl_graphs) {
           LoadOpSeqAdjust(impl_graph);
+        }
+      }
+    }
+  }
+}
+
+void Optimizer::FilterComplexTilingDataScoreFuncs(std::vector<::ascir::ScheduledResult> &scheduled_results,
+                                                  size_t grouped_graphs_count) {
+  // Only register score funcs for single result and single group scenarios
+  // concat/transpose/split etc. have multiple groups or multiple results
+  if (scheduled_results.size() > 1UL || scheduled_results[0].schedule_groups.size() > 1UL) {
+    for (auto &result : scheduled_results) {
+      for (auto &group : result.schedule_groups) {
+        if (!group.graph_name_to_score_funcs.empty()) {
+          GELOGD("Clear score funcs for complex tiling data: %zu results, %zu groups",
+                 scheduled_results.size(), grouped_graphs_count);
+          group.graph_name_to_score_funcs.clear();
         }
       }
     }
