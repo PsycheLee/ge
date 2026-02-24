@@ -31,7 +31,7 @@ PatternFusionPass::PatternFusionPass(std::unique_ptr<PatternMatcherConfig> match
 Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) {
   (void) pass_context;
   bool is_changed = false;
-  std::string pass_name = boost::core::demangle(typeid(*this).name());
+  std::string pass_name = pass_context.GetPassName().GetString();
   auto patterns = Patterns();
   for (auto &pattern : patterns) {
     auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph);

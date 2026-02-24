@@ -85,7 +85,7 @@ Status fusion::DecomposePass::Run(GraphPtr &graph, CustomPassContext &pass_conte
   }
   bool is_changed = false;
   const uint32_t graph_id = compute_graph->GetGraphID();
-  std::string pass_name = boost::core::demangle(typeid(*this).name());
+  std::string pass_name = pass_context.GetPassName().GetString();
   std::map<AscendString, std::tuple<int32_t, int32_t, fe::FusionInfo>> fusion_info_map;
   for (auto op_type:op_types_) {
     fusion_info_map.emplace(std::piecewise_construct,
@@ -107,7 +107,7 @@ Status fusion::DecomposePass::Run(GraphPtr &graph, CustomPassContext &pass_conte
     GE_ASSERT_NOTNULL(boundary, "Failed to build boundary for node [%s][%s]", node->GetNamePtr(), node->GetTypePtr());
     auto replacement = Replacement(g_node);
     GE_ASSERT_NOTNULL(replacement, "Got null replacement graph");
-    (void)FusionUtils::MarkPassNameOnReplacementNodes(replacement, boundary, boost::core::demangle(typeid(*this).name()));
+    (void)FusionUtils::MarkPassNameOnReplacementNodes(replacement, boundary, pass_name);
     GE_ASSERT_SUCCESS(SubgraphRewriter::Replace(*boundary, *replacement), "Failed to replace node [%s][%s] with replacement graph",
                       node->GetNamePtr(), node->GetTypePtr());
     if (!is_changed) {

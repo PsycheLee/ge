@@ -81,7 +81,11 @@ class CustomPassContext {
 
   void SetErrorMessage(const AscendString &error_message);
 
+  void SetPassName(const AscendString &error_message);
+
   AscendString GetErrorMessage() const;
+
+  AscendString GetPassName() const;
 
   /**
    * 通过option的key，从上下文中获取option的值
