@@ -13,6 +13,7 @@
 
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 #include "history_registry_types.h"
 
@@ -22,6 +23,7 @@ namespace history {
 struct DefaultValuePolicy {
   std::unordered_set<std::string> defaultable_inputs;
   std::unordered_set<std::string> defaultable_attrs;
+  std::unordered_set<std::string> force_required_inputs;
 
   bool HasInputDefault(const std::string &name) const {
     return defaultable_inputs.count(name) > 0;
@@ -29,13 +31,20 @@ struct DefaultValuePolicy {
   bool HasAnyInputDefault() const {
     return !defaultable_inputs.empty();
   }
+  bool IsInputForcedRequired(const std::string &name) const {
+    return force_required_inputs.count(name) > 0;
+  }
   bool HasAttrDefault(const std::string &name) const {
     return defaultable_attrs.count(name) > 0;
   }
 };
 
-inline DefaultValuePolicy BuildDefaultValuePolicy(const IrOpProto &proto) {
+inline DefaultValuePolicy BuildDefaultValuePolicy(const IrOpProto &proto,
+                                                  const std::vector<std::string> *force_required_inputs = nullptr) {
   DefaultValuePolicy policy;
+  if (force_required_inputs != nullptr) {
+    policy.force_required_inputs.insert(force_required_inputs->begin(), force_required_inputs->end());
+  }
   bool has_required_attr = false;
   for (const auto &attr : proto.attrs) {
     if (attr.required) {
@@ -55,7 +64,9 @@ inline DefaultValuePolicy BuildDefaultValuePolicy(const IrOpProto &proto) {
   }
   for (const auto &input : proto.inputs) {
     if (input.type == kIrInputOptional) {
-      policy.defaultable_inputs.insert(input.name);
+      if (!policy.IsInputForcedRequired(input.name)) {
+        policy.defaultable_inputs.insert(input.name);
+      }
     } else {
       policy.defaultable_inputs.clear();
     }

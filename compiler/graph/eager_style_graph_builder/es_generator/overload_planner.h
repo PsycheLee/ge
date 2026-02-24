@@ -49,14 +49,12 @@ class OverloadPlanner {
   int FindInputParamIndex(const Signature &sig, const std::string &input_name) const;
   void AppendInputParams(const IrOpProto &current,
                          const DefaultValuePolicy &policy,
-                         const std::vector<std::string> *force_required_inputs,
                          const std::vector<std::string> *force_tensor_holder_inputs,
                          Signature &sig) const;
   void AppendDynamicOutputParams(const IrOpProto &current, Signature &sig) const;
   void AppendSubgraphParams(const IrOpProto &current, Signature &sig) const;
   void AppendOwnerBuilderParam(const IrOpProto &current,
                                const DefaultValuePolicy &policy,
-                               const std::vector<std::string> *force_required_inputs,
                                Signature &sig) const;
   void AppendAttrParams(const IrOpProto &current, Signature &sig, std::vector<std::string> *warnings) const;
   ParamCxxKind AttrTypeToParamKind(const std::string &av_type, bool &supported) const;

@@ -8,11 +8,45 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "overload_planner.h"
-
 #include <gtest/gtest.h>
 
+#include "overload_planner.h"
+
 using namespace ge::es::history;
+
+namespace {
+bool HasDefaultBeforeRequired(const Signature &sig) {
+  bool seen_default = false;
+  for (const auto &param : sig.params) {
+    if (param.has_default) {
+      seen_default = true;
+      continue;
+    }
+    if (seen_default) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasOwnerBuilderParam(const Signature &sig) {
+  for (const auto &param : sig.params) {
+    if (param.name == "owner_builder") {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasTensorLikeInputParam(const Signature &sig) {
+  for (const auto &param : sig.params) {
+    if (param.kind == ParamCxxKind::kEsTensorLikeRef) {
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
 
 class OverloadPlannerUT : public ::testing::Test {
  protected:
@@ -188,6 +222,26 @@ TEST_F(OverloadPlannerUT, PlanA0ContainsDynamicOutputAndSubgraphParamsInOrder) {
   EXPECT_EQ(plan.signatures[0].params[3].kind, ParamCxxKind::kGraphsVec);
 }
 
+TEST_F(OverloadPlannerUT, PlanA0AllOptionalPlacesOwnerBuilderBeforeDynamicOutputAndSubgraph) {
+  const auto current = BuildProto({{"x", ge::kIrInputOptional, {}}},
+                                  {},
+                                  {{"dy", ge::kIrOutputDynamic, {}}},
+                                  {{"then_branch", ge::kStatic}, {"branches", ge::kDynamic}});
+  const auto plan = planner_.Plan(current, HistoryContext{});
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_EQ(plan.signatures[0].params.size(), 5U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[0].kind, ParamCxxKind::kEsTensorLikeRef);
+  EXPECT_EQ(plan.signatures[0].params[1].name, "owner_builder");
+  EXPECT_EQ(plan.signatures[0].params[1].kind, ParamCxxKind::kGraphBuilderPtr);
+  EXPECT_EQ(plan.signatures[0].params[2].name, "dy_num");
+  EXPECT_EQ(plan.signatures[0].params[2].kind, ParamCxxKind::kInt64);
+  EXPECT_EQ(plan.signatures[0].params[3].name, "then_branch");
+  EXPECT_EQ(plan.signatures[0].params[3].kind, ParamCxxKind::kGraphUniquePtr);
+  EXPECT_EQ(plan.signatures[0].params[4].name, "branches");
+  EXPECT_EQ(plan.signatures[0].params[4].kind, ParamCxxKind::kGraphsVec);
+}
+
 TEST_F(OverloadPlannerUT, PlanHistoryIncompatibleWithoutNewInputsFallsBackToA0) {
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
   const auto current = BuildProto({{"y", ge::kIrInputRequired, {}}});
@@ -195,4 +249,77 @@ TEST_F(OverloadPlannerUT, PlanHistoryIncompatibleWithoutNewInputsFallsBackToA0) 
   ASSERT_EQ(plan.signatures.size(), 1U);
   ASSERT_FALSE(plan.warnings.empty());
   EXPECT_EQ(plan.warnings.back(), "fallback_to_a0");
+}
+
+TEST_F(OverloadPlannerUT, ValidationShouldRejectDefaultBeforeRequiredOrder) {
+  const IrAttr keep = {"keep", "Int", true, ""};
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}},
+                                   {"y", ge::kIrInputOptional, {}},
+                                   {"z", ge::kIrInputOptional, {}}},
+                                  {keep});
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}},
+                              {"y", ge::kIrInputOptional, {}}},
+                             {keep});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  bool has_invalid_signature = false;
+  for (const auto &sig : plan.signatures) {
+    if (sig.is_deleted) {
+      continue;
+    }
+    if (HasDefaultBeforeRequired(sig)) {
+      has_invalid_signature = true;
+      break;
+    }
+  }
+  EXPECT_FALSE(has_invalid_signature);
+}
+
+TEST_F(OverloadPlannerUT, ValidationShouldRejectTensorLikeSignatureWithoutOwnerBuilderForAllOptionalInputs) {
+  const IrAttr mode = {"mode", "String", false, "\"xx\""};
+  const auto current = BuildProto({{"x", ge::kIrInputOptional, {}},
+                                   {"y", ge::kIrInputOptional, {}}},
+                                  {mode},
+                                  {},
+                                  {{"branches", ge::kDynamic}});
+  const auto v1 = BuildProto({{"x", ge::kIrInputOptional, {}}},
+                             {mode},
+                             {},
+                             {{"branches", ge::kDynamic}});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  bool has_invalid_signature = false;
+  for (const auto &sig : plan.signatures) {
+    if (sig.is_deleted) {
+      continue;
+    }
+    if (HasTensorLikeInputParam(sig) && !HasOwnerBuilderParam(sig)) {
+      has_invalid_signature = true;
+      break;
+    }
+  }
+  EXPECT_FALSE(has_invalid_signature);
+}
+
+TEST_F(OverloadPlannerUT, ValidationShouldNormalizeKeywordNamesForDynamicOutputAndSubgraph) {
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}},
+                                  {},
+                                  {{"class", ge::kIrOutputDynamic, {}}},
+                                  {{"class", ge::kStatic}});
+  const auto plan = planner_.Plan(current, HistoryContext{});
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  const auto &signature = plan.signatures[0];
+
+  bool has_normalized_dynamic_output_name = false;
+  bool has_normalized_subgraph_name = false;
+  for (const auto &param : signature.params) {
+    if (param.name == "out_class_num") {
+      has_normalized_dynamic_output_name = true;
+    }
+    if (param.name == "subgraph_class") {
+      has_normalized_subgraph_name = true;
+    }
+  }
+  EXPECT_TRUE(has_normalized_dynamic_output_name);
+  EXPECT_TRUE(has_normalized_subgraph_name);
 }

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "ambiguity_checker.h"
+#include "utils.h"
 
 namespace ge {
 namespace es {
@@ -362,11 +363,11 @@ Signature OverloadPlanner::BuildSignature(const IrOpProto &current,
                                           const std::vector<std::string> *force_tensor_holder_inputs,
                                           std::vector<std::string> *warnings) const {
   Signature sig;
-  const auto policy = BuildDefaultValuePolicy(current);
-  AppendInputParams(current, policy, force_required_inputs, force_tensor_holder_inputs, sig);
+  const auto policy = BuildDefaultValuePolicy(current, force_required_inputs);
+  AppendInputParams(current, policy, force_tensor_holder_inputs, sig);
+  AppendOwnerBuilderParam(current, policy, sig);
   AppendDynamicOutputParams(current, sig);
   AppendSubgraphParams(current, sig);
-  AppendOwnerBuilderParam(current, policy, force_required_inputs, sig);
   AppendAttrParams(current, sig, warnings);
   return sig;
 }
@@ -410,7 +411,6 @@ int OverloadPlanner::FindInputParamIndex(const Signature &sig, const std::string
 }
 
 void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultValuePolicy &policy,
-                                        const std::vector<std::string> *force_required_inputs,
                                         const std::vector<std::string> *force_tensor_holder_inputs,
                                         Signature &sig) const {
   const bool use_tensor_like = UseTensorLikeInputs(current);
@@ -424,8 +424,7 @@ void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultV
       param.kind = use_tensor_holder ? ParamCxxKind::kTensorHolderRef :
                   (use_tensor_like ? ParamCxxKind::kEsTensorLikeRef : ParamCxxKind::kTensorHolderRef);
       param.name = input.name;
-      const bool forced_required = ContainsName(force_required_inputs, input.name);
-      if (input.type == kIrInputOptional && !forced_required && policy.HasInputDefault(input.name)) {
+      if (input.type == kIrInputOptional && policy.HasInputDefault(input.name)) {
         param.has_default = true;
         param.default_expr = "=nullptr";
       }
@@ -454,13 +453,12 @@ void OverloadPlanner::AppendSubgraphParams(const IrOpProto &current, Signature &
     } else {
       param.kind = ParamCxxKind::kGraphsVec;
     }
-    param.name = subgraph.name;
+    param.name = SubgraphName(subgraph.name);
     sig.params.emplace_back(std::move(param));
   }
 }
 
 void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const DefaultValuePolicy &policy,
-                                              const std::vector<std::string> *force_required_inputs,
                                               Signature &sig) const {
   if (current.inputs.empty()) {
     Param param;
@@ -469,12 +467,9 @@ void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const De
     sig.params.emplace_back(std::move(param));
     return;
   }
-  if (!UseTensorLikeInputs(current)) {
-    return;
-  }
   bool all_optional = true;
   for (const auto &in : current.inputs) {
-    if (in.type == kIrInputRequired || in.type == kIrInputDynamic || ContainsName(force_required_inputs, in.name)) {
+    if (in.type == kIrInputRequired || in.type == kIrInputDynamic) {
       all_optional = false;
       break;
     }
@@ -564,27 +559,23 @@ ParamCxxKind OverloadPlanner::AttrTypeToParamKind(const std::string &av_type, bo
   return ParamCxxKind::kNullptrT;
 }
 
+// 支持input类型为TensorLike场景: 1、IrInputs都是可选 2、IrInputs个数大于1且不都是向量
 bool OverloadPlanner::UseTensorLikeInputs(const IrOpProto &current) const {
   if (current.inputs.empty()) {
     return false;
   }
-  bool all_optional = true;
-  for (const auto &in : current.inputs) {
-    if (in.type == kIrInputRequired || in.type == kIrInputDynamic) {
-      all_optional = false;
-      break;
-    }
-  }
-  if (all_optional) {
+  if (std::all_of(current.inputs.begin(),
+                  current.inputs.end(),
+                  [](const auto &in) { return in.type == kIrInputOptional; })) {
     return true;
   }
   if (current.inputs.size() <= 1) {
     return false;
   }
-  for (const auto &in : current.inputs) {
-    if (in.type == kIrInputRequired || in.type == kIrInputOptional) {
-      return true;
-    }
+  if (std::any_of(current.inputs.begin(),
+                  current.inputs.end(),
+                  [](const auto &in) { return in.type == kIrInputRequired || in.type == kIrInputOptional; })) {
+    return true;
   }
   return false;
 }
@@ -601,7 +592,9 @@ bool OverloadPlanner::IsInputNameDuplicated(const IrOpProto &current, const std:
 std::string OverloadPlanner::DynamicOutputParamName(const IrOpProto &current, const std::string &output_name) const {
   std::string base = output_name;
   if (IsInputNameDuplicated(current, output_name)) {
-    base = "ref_" + output_name;
+    base = "ref_" + InName(output_name);
+  } else if (IsKeyword(output_name)) {
+    base = "out_" + output_name;
   }
   return base + "_num";
 }
