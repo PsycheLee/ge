@@ -17,7 +17,6 @@
 
 namespace att {
 namespace cache {
-
 /**
  * @brief Group级缓存代码生成器
  * 负责生成Group间缓存相关代码（复用现有逻辑）
@@ -32,7 +31,7 @@ public:
    * @param code_printer 代码打印器
    * @return ge::Status
    */
-  ge::Status GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) override;
+  ge::Status GenFixedSizeHashMapDef(ge::CodePrinter &code_printer) override;
 
   /**
    * @brief 生成Group级缓存类型定义
@@ -41,9 +40,9 @@ public:
    * @param cache_capacity 缓存容量
    * @return ge::Status
    */
-  ge::Status GenGroupCacheTypes(ge::CodePrinter& code_printer,
-                               size_t input_vars_size,
-                               size_t cache_capacity) override;
+  ge::Status GenGroupCacheTypes(ge::CodePrinter &code_printer,
+                                size_t input_vars_size,
+                                size_t cache_capacity);
 
   /**
    * @brief 生成Group级缓存函数定义
@@ -51,17 +50,16 @@ public:
    * @param tiling_data_type_name TilingData类型名称
    * @return ge::Status
    */
-  ge::Status GenGroupCacheFunctions(ge::CodePrinter& code_printer,
-                                    const std::string& tiling_data_type_name) override;
+  ge::Status GenGroupCacheFunctions(ge::CodePrinter &code_printer,
+                                    const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成缓存开关检查代码
    * @param code_printer 代码打印器
    * @return ge::Status
    */
-  ge::Status GenCacheSwitchCode(ge::CodePrinter& code_printer) override;
+  ge::Status GenCacheSwitchCode(ge::CodePrinter &code_printer) override;
 };
-
 } // namespace cache
 } // namespace att
 

@@ -15,7 +15,7 @@
 #include "base/base_types.h"
 #include "generator_config.h"
 #include "external/ge_common/ge_api_types.h"
-#include "../../common/code_printer.h"
+#include "common/code_printer.h"
 
 namespace att {
 namespace cache {
@@ -37,26 +37,6 @@ public:
   virtual ge::Status GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) = 0;
 
   /**
-   * @brief 生成Group级缓存类型定义
-   * @param code_printer 代码打印器
-   * @param input_vars_size 输入变量大小
-   * @param cache_capacity 缓存容量
-   * @return ge::Status
-   */
-  virtual ge::Status GenGroupCacheTypes(ge::CodePrinter& code_printer,
-                                       size_t input_vars_size,
-                                       size_t cache_capacity) = 0;
-
-  /**
-   * @brief 生成Group级缓存函数定义
-   * @param code_printer 代码打印器
-   * @param tiling_data_type_name TilingData类型名称
-   * @return ge::Status
-   */
-  virtual ge::Status GenGroupCacheFunctions(ge::CodePrinter& code_printer,
-                                            const std::string& tiling_data_type_name) = 0;
-
-  /**
    * @brief 生成缓存开关检查代码
    * @param code_printer 代码打印器
    * @return ge::Status
@@ -73,18 +53,15 @@ public:
 protected:
   /**
    * @brief 生成HashMap模板代码
-   * @param key_size Key大小
-   * @param capacity 容量
-   * @param value_type Value类型
    * @return std::string 生成的代码字符串
    */
-  std::string GenHashMapTemplate(size_t key_size, size_t capacity, const std::string& value_type);
+  static std::string GenHashMapTemplate();
 
   /**
    * @brief 生成HashMap类结构（私有部分）
    * @return std::string 生成的代码字符串
    */
-  std::string GenHashMapClassStructure();
+  static std::string GenHashMapClassStructure();
 
   /**
    * @brief 生成HashMap构造函数
@@ -97,6 +74,30 @@ protected:
    * @return std::string 生成的代码字符串
    */
   static std::string GenHashMapPublicMethods();
+
+  /**
+   * @brief 生成HashMap的Find方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenFindMethod();
+
+  /**
+   * @brief 生成HashMap的Insert方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenInsertMethod();
+
+  /**
+   * @brief 生成HashMap的Erase方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenEraseMethod();
+
+  /**
+   * @brief 生成HashMap的Clear和Size方法
+   * @return std::string 生成的代码字符串
+   */
+  static std::string GenClearAndSizeMethods();
 
   /**
    * @brief 生成Hash函数代码
