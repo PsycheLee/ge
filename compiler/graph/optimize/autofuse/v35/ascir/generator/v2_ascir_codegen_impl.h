@@ -17,74 +17,10 @@
 #include "reg_func/default_reg_func_v2.h"
 #include "symbolizer/symbolic_utils.h"
 #include "ascir_codegen_v2.h"
+#include "generator/ascir_common.h"
 
 namespace ge {
 namespace ascir {
-
-inline bool OnlySecondInputSupportScalar(const std::vector<bool> &is_scalar_list) {
-  GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
-  return !is_scalar_list[0] && is_scalar_list[1];
-}
-
-[[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
-GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, ge::DataType> &dtype_conversion_map) {
-  std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>> conversion_dtype;
-  AscNodeInputs node_inputs = node.inputs;
-  AscNodeOutputs node_outputs = node.outputs;
-  for (size_t i = 0; i < node_inputs().size(); i++) {
-    auto it = dtype_conversion_map.find(node_inputs[i].attr.dtype);
-    if (it != dtype_conversion_map.end()) {
-        conversion_dtype.first.emplace_back(it->second);  // 使用迭代器访问
-    } else {
-        conversion_dtype.first.emplace_back(node_inputs[i].attr.dtype);
-    }
-  }
-  for (size_t i = 0; i < node_outputs().size(); i++) {
-    auto it = dtype_conversion_map.find(node_outputs[i].attr.dtype);
-    if (it != dtype_conversion_map.end()) {
-        conversion_dtype.second.emplace_back(it->second);  // 使用迭代器访问
-    } else {
-        conversion_dtype.second.emplace_back(node_outputs[i].attr.dtype);
-    }
-  }
-  return conversion_dtype;
-}
-
-bool IsAllVecAxisContinuous(const ge::AscNode &node) {
-  AscNodeInputs node_inputs = node.inputs;
-  AscNodeOutputs node_outputs = node.outputs;
-  for (size_t i = 0; i < node_inputs().size(); i++) {
-    if (node_inputs[i].attr.vectorized_axis.size() == 1) {
-      continue;
-    }
-    auto &attr = node_inputs[i].attr;
-    for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
-      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s input %zu vectorized_axis: %zu", node.GetName(), i, j);
-      auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
-      ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
-      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
-        return false;
-      }
-    }
-  }
-  for (size_t i = 0; i < node_outputs().size(); i++) {
-    if (node_outputs[i].attr.vectorized_axis.size() == 1) {
-      continue;
-    }
-    auto &attr = node_outputs[i].attr;
-    for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
-      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s output %zu vectorized_axis: %zu", node.GetName(), i, j);
-      auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
-      ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
-      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
 
 /*********************************************************************************/
 class VfAscIrCodegenImpl : public AscIrCodegenV2 {
@@ -175,6 +111,11 @@ class LoadAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetMicroApiName() const override {
     return "Load";
   }
+  [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return ge::SUCCESS;
+  }
 };
 
 class NddmaAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -187,6 +128,11 @@ class NddmaAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"datacopy_nddma_reg_base.h"};
+  }
+  [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
+    GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
+                   node.GetNamePtr());
+    return ge::SUCCESS;
   }
 };
 

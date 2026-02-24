@@ -27,6 +27,7 @@
 #include "elewise/neg_api_call.h"
 #include "elewise/unary_api_call.h"
 #include "autofuse_config/auto_fuse_config.h"
+#include "codegen_graph_check.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -5986,7 +5987,7 @@ TEST(CodegenKernel, Kernel_DynamicInputDtypeCheck) {
   fused_schedule_result.input_nodes.push_back(x2);
   fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
-  auto ret = kernel.IsDataTypeSupported(graph);
+  auto ret = IsDataTypeSupported(graph);
   EXPECT_EQ(ret, ge::SUCCESS);
 }
 
