@@ -207,6 +207,29 @@ TEST_F(UtestGraphPassesInnerTensorMoveDeletePass, InnerTensorMoveDelete7) {
   EXPECT_EQ(tensor_move, nullptr);
 }
 
+TEST_F(UtestGraphPassesInnerTensorMoveDeletePass, InnerTensorMoveDelete8) {
+  DEF_GRAPH(g1) {
+    auto test_op = OP_CFG("TESTOP")
+                      .TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2})
+                      .InCnt(2)
+                      .OutCnt(2)
+                      .InNames({"ref1", "ref2"})
+                      .OutNames({"ref1", "ref2"})
+                      .Attr(ATTR_NAME_REFERENCE, true)
+                      .Build("test_op");
+    auto tensormove1 = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove1");
+    auto tensormove2 = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove2");
+
+    CHAIN(NODE("data1", DATA)->NODE(tensormove1)->NODE(test_op)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("data1")->NODE(tensormove2)->EDGE(0, 1)->NODE(test_op));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  InnerTensorMoveDeletePass pass;
+  ASSERT_EQ(pass.Run(compute_graph), SUCCESS);
+  auto tensor_move = compute_graph->FindFirstNodeMatchType(TENSORMOVE);
+  EXPECT_EQ(tensor_move, nullptr);
+}
+
 /**
  *        data1      data2
  *          |           |
