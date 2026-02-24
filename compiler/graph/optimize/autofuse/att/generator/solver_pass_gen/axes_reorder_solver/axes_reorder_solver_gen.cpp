@@ -1208,6 +1208,16 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   if (enable_autofuse_pgo_) {
     codes += "    }\n";
   }
+  // 空tensor检查
+  codes += "    if (solver.IsEmptyTensor()) {\n";
+  codes += "      tiling_data.set_block_dim(1);\n";
+  for (uint32_t i = 0u; i < mc_args_.size(); ++i) {
+    auto &mc_arg = mc_args_[i];
+    codes += "      tiling_data.set_" + Str(mc_arg) + "(0);\n";
+  }
+  codes += "      is_empty_tensor_ = true;\n";
+  codes += "      return true;\n";
+  codes += "    }\n";
   codes += GenSetTiling();
   codes += "    return true;\n";
   codes += "  }\n";
