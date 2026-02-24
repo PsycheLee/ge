@@ -2954,14 +2954,14 @@ TEST_F(STestGenConcat, empty_tensor_nd_zero_dynamic_shape)
 using namespace optiling;
 
 int main() {
-  graph_ndTilingData tilingData;
+  graph_empty_tensorTilingData tilingData;
   tilingData.set_block_dim(1);
   tilingData.set_ub_size(1024);
   // 设置ND为0，触发空tensor检测
   tilingData.set_ND(0);
 
   if (GetTiling(tilingData)) {
-    std::cout << "GetTiling success with empty tensor (ND=0)" << std::endl;
+    std::cout << "GetTiling success with empty tensor ND=0" << std::endl;
     return 0;
   } else {
     std::cout << "GetTiling failed with empty tensor" << std::endl;
