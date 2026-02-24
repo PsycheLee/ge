@@ -367,6 +367,12 @@ class STestGenConcat : public ::testing::Test {
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");
   }
+
+ protected:
+  // 辅助函数：验证Group缓存行为
+  void VerifyGroupCacheBehavior();
+  // 辅助函数：验证静态shape缓存行为
+  void VerifyStaticShapeCacheBehavior();
 };
 
 void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
@@ -2386,6 +2392,47 @@ int main() {
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Got dynamic graph"), true);
 }
 
+void STestGenConcat::VerifyGroupCacheBehavior() {
+  // ========== 缓存校验 ==========
+  // Test 1: ND=1024 Group Cache MISS -> SAVE
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] MISS! key=[1024]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] SAVE SUCCESS: key=[1024]"), true);
+
+  // Test 2: ND=1024 Group Cache HIT
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] HIT"), true);
+
+  // Test 3: ND=2048 Group Cache MISS -> SAVE
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] MISS! key=[2048]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] SAVE SUCCESS: key=[2048]"), true);
+
+  // Test 4: ND=2048 Group Cache HIT (已在上面通过 HIT 校验覆盖)
+
+  // Test 5: ND=4096 Operator Cache MISS -> SAVE
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] MISS! key=[4096]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] SAVE SUCCESS: key=[4096]"), true);
+
+  // Test 6: ND=4096 Operator Cache HIT
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] HIT! key=[4096]"), true);
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Operator level cache hit, input_shapes[4096]"), true);
+}
+
+void STestGenConcat::VerifyStaticShapeCacheBehavior() {
+  // 用例描述：验证静态shape场景下的缓存功能
+  // 用例期望结果：
+  // 1. 生成的TilingFunc包含算子级缓存代码（即使kInputShapeSize=0）
+  // 2. 使用空key进行缓存查询和保存
+  // 3. 编译通过且运行时缓存正常工作
+
+  // 验证生成的代码包含kInputShapeSize = 0（静态shape）
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "constexpr size_t kInputShapeSize = 0;"), true);
+
+  // 验证生成的代码包含静态shape的缓存处理（空key）
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "std::array<uint32_t, kInputShapeSize> input_shapes = {};"), true);
+
+  // 验证生成的代码包含算子级缓存查询（静态shape）
+  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "Operator level cache hit (static shape)"), true);
+}
+
 TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
 {
   ascir::ScheduleGroup schedule_group1;
@@ -2455,27 +2502,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_same_input_axis_name)
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
 
-  // ========== 缓存校验 ==========
-  // Test 1: ND=1024 Group Cache MISS -> SAVE
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] MISS! key=[1024]"), true);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] SAVE SUCCESS: key=[1024]"), true);
-
-  // Test 2: ND=1024 Group Cache HIT
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] HIT"), true);
-
-  // Test 3: ND=2048 Group Cache MISS -> SAVE
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] MISS! key=[2048]"), true);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Group Cache] SAVE SUCCESS: key=[2048]"), true);
-
-  // Test 4: ND=2048 Group Cache HIT (已在上面通过 HIT 校验覆盖)
-
-  // Test 5: ND=4096 Operator Cache MISS -> SAVE
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] MISS! key=[4096]"), true);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] SAVE SUCCESS: key=[4096]"), true);
-
-  // Test 6: ND=4096 Operator Cache HIT
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "[Operator Cache] HIT! key=[4096]"), true);
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Operator level cache hit, input_shapes[4096]"), true);
+  VerifyGroupCacheBehavior();
 }
 
 TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
@@ -3316,14 +3343,7 @@ TEST_F(STestGenConcat, static_shape_cache_support)
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
 
-  // 验证生成的代码包含kInputShapeSize = 0（静态shape）
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "constexpr size_t kInputShapeSize = 0;"), true);
-
-  // 验证生成的代码包含静态shape的缓存处理（空key）
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "std::array<uint32_t, kInputShapeSize> input_shapes = {};"), true);
-
-  // 验证生成的代码包含算子级缓存查询（静态shape）
-  EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("Concat_tiling_func.cpp", "Operator level cache hit (static shape)"), true);
+  VerifyStaticShapeCacheBehavior();
 
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"RAW(

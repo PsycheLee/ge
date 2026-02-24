@@ -104,6 +104,17 @@ bool ResultCheckerUtils::CreateBackupAndWrite(const std::string &filename, const
   return true;
 }
 
+bool ResultCheckerUtils::FinalizeLogFileReplacement(
+    const std::string &filename,
+    const std::vector<std::string> &lines,
+    const std::string &log_type) {
+  if (!CreateBackupAndWrite(filename, lines)) {
+    return false;
+  }
+  std::cout << "Replace " << log_type << " in " << filename << " successfully!" << std::endl;
+  return true;
+}
+
 bool ResultCheckerUtils::ReplaceLogMacros(const std::string& filename) {
   std::vector<std::string> lines;
   if (!ReadFileLines(filename, lines)) {
@@ -159,12 +170,7 @@ bool ResultCheckerUtils::ReplaceLogMacros(const std::string& filename) {
     return true;
   }
 
-  if (!CreateBackupAndWrite(filename, lines)) {
-    return false;
-  }
-
-  std::cout << "Replace log micros in " << filename << " successfully!" << std::endl;
-  return true;
+  return FinalizeLogFileReplacement(filename, lines, "log micros");
 }
 
 std::string ResultCheckerUtils::GetDependAscendIncPath() {
@@ -230,11 +236,6 @@ bool ResultCheckerUtils::ReplaceLogMacrosGeneric(const std::string &filename) {
     return true;
   }
 
-  if (!CreateBackupAndWrite(filename, lines)) {
-    return false;
-  }
-
-  std::cout << "Replace log macros in " << filename << " successfully!" << std::endl;
-  return true;
+  return FinalizeLogFileReplacement(filename, lines, "log macros");
 }
 }

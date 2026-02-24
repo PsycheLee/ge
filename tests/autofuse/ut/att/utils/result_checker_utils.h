@@ -26,6 +26,7 @@ class ResultCheckerUtils {
  private:
   static bool ReadFileLines(const std::string &filename, std::vector<std::string> &lines);
   static bool CreateBackupAndWrite(const std::string &filename, const std::vector<std::string> &lines);
+  static bool FinalizeLogFileReplacement(const std::string &filename, const std::vector<std::string> &lines, const std::string &log_type = "log macros");
 };
 }  // namespace att
 #endif  // ATT_RESULT_CHECKER_UTILS_H
