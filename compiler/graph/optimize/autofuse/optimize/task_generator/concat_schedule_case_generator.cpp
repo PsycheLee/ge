@@ -12,6 +12,7 @@
 
 #include <queue>
 
+#include "../../../../../../../ge-dev/inc/graph_metadef/common/ge_common/util.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
@@ -56,6 +57,7 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   auto &concat_node = concat_nodes.front();
   bool is_first_dim = false;
   GE_CHK_STATUS_RET(ScheduleUtils::ResolveDiffDim(concat_node, concat_dim_, is_first_dim), "ResolveConcatDim failed");
+  GE_ASSERT_SUCCESS(AddExtraShapeEnv(concat_node, concat_dim_));
   GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph),
                     "Failed to split data for graph:[%s].", graph.GetName().c_str());
   const auto backend_spec = BackendSpec::GetInstance();
@@ -726,6 +728,31 @@ Status ConcatFusionCaseGenerator::ReconnectIfShareSameAncestor(
   if (it != name_to_node.end()) {
     in_anchor->UnlinkAll();
     GE_ASSERT_GRAPH_SUCCESS(in_anchor->LinkFrom(it->second->GetOutDataAnchor(src_anchor->GetIdx())));
+  }
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::AddExtraShapeEnv(const ge::AscNodePtr &concat_node, size_t concat_dim) {
+  const auto &output_repeats = concat_node->outputs[0].attr.repeats;
+  const size_t axis = concat_dim + 1;
+  GELOGD("axis = %zu", axis);
+  if (axis < output_repeats.size() - 1UL) {
+    GELOGD("output repeats = %s, %zu", ge::ToString(output_repeats).c_str(), output_repeats.size());
+    return ge::SUCCESS;
+  }
+  GELOGD("input num: %u", concat_node->inputs.Size());
+  // axis开始, concat各输入的轴大小一致
+  for (uint32_t k = 1; k < concat_node->inputs.Size(); ++k) {
+    GELOGD("input %zu", k);
+    const auto &input_repeats = concat_node->inputs[k].attr.repeats;
+    auto input_axis_size = input_repeats[axis];
+    ge::Expression output_axis_size = output_repeats[axis];
+    for (size_t i = axis + 1; i < output_repeats.size(); ++i) {
+      input_axis_size = input_axis_size * input_repeats[i];
+      output_axis_size = output_axis_size * output_repeats[i];
+      GELOGD("eq: %s, %s", input_axis_size.Str().get(), output_axis_size.Str().get());
+      GE_ASSERT_TRUE(EXPECT_SYMBOL_EQ(input_axis_size, output_axis_size));
+    }
   }
   return ge::SUCCESS;
 }
