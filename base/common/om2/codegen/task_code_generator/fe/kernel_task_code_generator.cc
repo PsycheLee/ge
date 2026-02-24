@@ -155,6 +155,8 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(args_table_.GetHostArgs(" << args_index
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
+  } else {
+    return FAILED;
   }
 
   context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
@@ -287,15 +289,32 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
 
     int32_t session_info_offset = -1;
     GELOGI("ldm InitAicpuTaskExtInfo start.");
-    auto ret = InitAicpuTaskExtInfo(reinterpret_cast<uint8_t *>(const_cast<char*>(ext_info.data())), ext_info_size, context.op_desc,
+
+    std::vector<uint8_t> args_buffer(args.begin(), args.end());
+    std::vector<uint8_t> ext_info_buffer(ext_info.begin(), ext_info.end());
+
+    auto ret = InitAicpuTaskExtInfo(ext_info_buffer.data(), ext_info_size, context.op_desc,
                                     context.task_def, session_info_offset);
     GELOGI("ldm InitAicpuTaskExtInfo end.");
     if (ret != SUCCESS) {
       GELOGW("InitAicpuTaskExtInfo failed.");
       return ret;
     }
-    EMIT_CODE(code_stream, "  const char*" + op_name + "_args = \"" + args + "\";");
-    EMIT_CODE(code_stream, "  const char*" + op_name + "_ext_info = \"" + ext_info + "\";");
+
+    std::ostringstream args_str;
+    for(size_t i = 0; i < args_buffer.size(); i++) {
+      args_str << "\\";
+      args_str << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(args_buffer[i]);
+    }
+
+    std::ostringstream ext_info_str;
+    for(size_t i = 0; i < ext_info_buffer.size(); i++) {
+      ext_info_str << "\\";
+      ext_info_str << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(ext_info_buffer[i]);
+    }
+
+    EMIT_CODE(code_stream, "  const char* " + op_name + "_args = \"" + args_str.str() + "\";");
+    EMIT_CODE(code_stream, "  const char* " + op_name + "_ext_info = \"" + ext_info_str.str() + "\";");
     EMIT_CODE(code_stream, "  std::vector<uint64_t> " + op_name + "_io_addr = {");
     for (size_t inputIndex = 0; inputIndex < input_size; inputIndex++) {
       EMIT_CODE(code_stream, "            PtrToValue(GET_ADDR(mem_base, " +
@@ -308,15 +327,15 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskArgsContext &context) {
     EMIT_CODE(code_stream, "  };");
     EMIT_CODE(code_stream, "  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(" + op_name + "_ext_info)), " + std::to_string(ext_info_size) + ", " +
                                std::to_string(session_info_offset) +
-                               ", session_id, kernel_id, &(dev_ext_info_mem_ptrs_[" +
-                               std::to_string(context.aicpu_task_index) + "]));");
+                               ", session_id, kernel_id, dev_ext_info_mem_ptrs_, " +
+                               std::to_string(context.aicpu_task_index) + ");");
     EMIT_CODE(code_stream, "  AssembleAicpuArgs(reinterpret_cast<uint8_t*>(const_cast<char*>(" + op_name + "_args)), " + std::to_string(args_size) +
-                               ", &(dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "]), " +
+                               ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
                                std::to_string(ext_info_size) + ", " + op_name + "_io_addr, &(host_args_[" +
                                std::to_string(context.args_info.args_offset.back()) + "]));");
     context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   } else {
-    
+    return FAILED;
   }
 
   GELOGI("ldm GenArgsCode end.");
