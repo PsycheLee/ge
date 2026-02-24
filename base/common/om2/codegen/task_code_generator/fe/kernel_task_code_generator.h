@@ -60,6 +60,7 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
  private:
+  Status AssembleAicpuArgsCode(TaskDistributionContext &context, std::stringstream &code_stream, const std::string iow_addr_var_name, const std::string args_var_name);
   Status GenArgsCode(TaskDistributionContext &context);
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
                                   LaunchKernelParam &launch_param);
