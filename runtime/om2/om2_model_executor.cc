@@ -27,9 +27,13 @@ constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 }
 ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) {
   GE_ASSERT_SUCCESS(container_.ParseModel(model_data));
+  GELOGI("ldm Om2ModelExecutor::Load 1");
   GE_ASSERT_SUCCESS(container_.LoadSharedObject());
+  GELOGI("ldm Om2ModelExecutor::Load 2");
   GE_ASSERT_SUCCESS(container_.ResolveSymbols());
+  GELOGI("ldm Om2ModelExecutor::Load 3");
   GE_ASSERT_SUCCESS(container_.CreateModel());
+  GELOGI("ldm Om2ModelExecutor::Load 4");
   return ge::SUCCESS;
 }
 
