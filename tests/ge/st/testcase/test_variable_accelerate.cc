@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -141,16 +141,16 @@ ComputeGraphPtr BuildVariableAcrossPartionedCallGraph() {
 }
 
 /**
- * 
+ *
  *    Variable       Const
- *   [2, 3, 4, 5]    [1,2,3,4,5]             
- *             \     /                               
- *              Reshape                 
- *                 |                                         
- *         Relu[1,2,3,4,5]         
- *                 |                                     
- *             NetOutput 
- * 
+ *   [2, 3, 4, 5]    [1,2,3,4,5]
+ *             \     /
+ *              Reshape
+ *                 |
+ *         Relu[1,2,3,4,5]
+ *                 |
+ *             NetOutput
+ *
  */
 Graph BuildVariableAndReshapeGraph() {
   int64_t dims_size = 1;
@@ -811,6 +811,22 @@ TEST_F(VariableAccSt, test_cast_fusion_with_data_copy_ok) {
     },
     [](const void *addr, size_t idx) {
       return *static_cast<const hif8_t *>(addr) == HiF8::FromRawBits(idx);
+    }
+  );
+  EXPECT_BuildAndCheckCastFusionGraph(DT_FLOAT16, DT_HIFLOAT4,
+    [](void *addr, size_t idx) {
+      *reinterpret_cast<fp16_t *>(addr) = static_cast<fp16_t>(HiF4::FromRawBits(idx));
+    },
+    [](const void *addr, size_t idx) {
+      return *static_cast<const hif4_t *>(addr) == HiF4::FromRawBits(idx);
+    }
+  );
+  EXPECT_BuildAndCheckCastFusionGraph(DT_FLOAT, DT_HIFLOAT4,
+    [](void *addr, size_t idx) {
+      *reinterpret_cast<float *>(addr) = static_cast<float>(HiF4::FromRawBits(idx));
+    },
+    [](const void *addr, size_t idx) {
+      return *static_cast<const hif4_t *>(addr) == HiF4::FromRawBits(idx);
     }
   );
 }
