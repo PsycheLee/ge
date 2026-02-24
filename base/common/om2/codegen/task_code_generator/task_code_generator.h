@@ -30,20 +30,6 @@ struct Om2RuntimeParam {
   uint32_t kernel_bin_num = 0U;
 };
 
-struct TaskDistributionContext {
-  AstContext &ast_ctx;
-  std::vector<AstNode *> &nodes;
-  const OpDescPtr op_desc;
-  const domi::TaskDef &task_def;
-  int64_t op_index;
-  std::unordered_map<std::string, uint32_t> &func_handle_indices;
-};
-
-struct TaskDistributionImplContext {
-  AstContext &ast_ctx;
-  std::vector<AstNode *> &nodes;
-};
-
 struct ArgsInfo {
   vector<uint64_t> args_sizes;
   vector<uint64_t> args_offset;
@@ -51,17 +37,23 @@ struct ArgsInfo {
   uint64_t host_args_len = 0U;
 };
 
-struct TaskArgsContext {
+struct TaskDistributionContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;
   const OpDescPtr op_desc;
   const domi::TaskDef &task_def;
-  uint64_t aicpu_task_index;
-  ArgsInfo &args_info;
+  int64_t op_index;
+  std::unordered_map<std::string, uint32_t> &func_handle_indices;
   std::unordered_map<int64_t, std::string> &data_offset_to_varname;
   std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
-  int64_t op_index;
   Om2RuntimeParam runtime_param;
+  uint64_t aicpu_task_index;
+  ArgsInfo &args_info;
+};
+
+struct TaskDistributionImplContext {
+  AstContext &ast_ctx;
+  std::vector<AstNode *> &nodes;
 };
 
 class TaskCodeGenerator {
@@ -71,11 +63,6 @@ public:
   virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
 
   virtual Status GenDistributionImplCode(TaskDistributionImplContext &context) = 0;
-
-  virtual Status GenArgsCode(TaskArgsContext &context) {
-    (void)context;
-    return SUCCESS;
-  }
 
   virtual int64_t ParseOpIndex(const domi::TaskDef &task_def) {
     (void)task_def;
