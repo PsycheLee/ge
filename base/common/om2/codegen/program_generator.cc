@@ -272,6 +272,8 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
         "op_kernel_lib=%s, func_handle_index=%d)",
         op_type.c_str(), so_name.c_str(), kernel_name.c_str(), op_kernel_lib.c_str(), func_handle_index);
   } else {
+    GELOGE("Unsupported kernel_type %u, task_type %u.", kernel_type, task_type);
+    return FAILED;
   }
   nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
   return SUCCESS;
@@ -294,7 +296,7 @@ Status GenRegisterKernelsImpl(Om2CodegenContext &context, Program &program) {
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
+      GELOGW("[OM2] Om2 has not yet supported task type %u, skip for now.", task_type);
       continue;
     }
     auto &task_code_generator = context.task_code_generator_list.at(i);
@@ -329,21 +331,28 @@ aclError UpdateExtInfoSession(uint8_t *extInfo, size_t session_info_offset, uint
   (*kernel_id)++;
   return ACL_SUCCESS;
 }
-aclError AssembleAicpuExtInfo(uint8_t *ext_info, size_t ext_info_len, int32_t session_info_offset, uint64_t *session_id, uint64_t *kernel_id, void *dev_ptr) {
+aclError AssembleAicpuExtInfo(uint8_t *ext_info, size_t ext_info_len, int32_t session_info_offset, uint64_t *session_id, uint64_t *kernel_id, std::vector<void *> &dev_ext_info_mem_ptrs, size_t index) {
+  std::unique_ptr<uint8_t[]> tmp_ext_info = std::make_unique<uint8_t[]>(ext_info_len);
+  memcpy_s(tmp_ext_info.get(), ext_info_len, ext_info, ext_info_len);
   if (session_info_offset != -1) {
-    OM2_CHK_STATUS(UpdateExtInfoSession(ext_info, session_info_offset, session_id, kernel_id));
+    OM2_CHK_STATUS(UpdateExtInfoSession(tmp_ext_info.get(), session_info_offset, session_id, kernel_id));
   }
+  void *dev_ptr = nullptr;
   OM2_CHK_STATUS(aclrtMallocAlign32(&(dev_ptr), ext_info_len, ACL_MEM_MALLOC_HUGE_FIRST));
-  OM2_CHK_STATUS(aclrtMemcpy(dev_ptr, ext_info_len, reinterpret_cast<void *>(ext_info), ext_info_len, ACL_MEMCPY_HOST_TO_DEVICE));
+  OM2_CHK_STATUS(aclrtMemcpy(dev_ptr, ext_info_len, tmp_ext_info.get(), ext_info_len, ACL_MEMCPY_HOST_TO_DEVICE));
+  dev_ext_info_mem_ptrs[index] = dev_ptr;
   return ACL_SUCCESS;
 }
 aclError AssembleAicpuArgs(uint8_t *args, size_t args_len, void *ext_info_addr, size_t ext_info_len, std::vector<uint64_t> &io_addr, void *target_args_ptr) {
-  const auto aicpu_param_head = reinterpret_cast<AicpuParamHead*>(args);
+  std::unique_ptr<uint8_t[]> tmp_args = std::make_unique<uint8_t[]>(args_len);
+  memcpy_s(tmp_args.get(), args_len, args, args_len);
+  const auto aicpu_param_head = reinterpret_cast<AicpuParamHead*>(tmp_args.get());
   aicpu_param_head->extInfoLength = static_cast<uint32_t>(ext_info_len);
-  memcpy_s(args + kAicpuArgsExtInfoAddrOffset, sizeof(uint64_t), &(ext_info_addr), sizeof(uint64_t));
+  uint64_t ext_info_addr_value = reinterpret_cast<uint64_t>(ext_info_addr);
+  memcpy_s(tmp_args.get() + kAicpuArgsExtInfoAddrOffset, sizeof(uint64_t), &(ext_info_addr_value), sizeof(uint64_t));
   size_t addrs_size = sizeof(uint64_t) * io_addr.size();
-  memcpy_s(&(args[kAicpuArgsio_addr_offset]), addrs_size, io_addr.data(), addrs_size);
-  memcpy_s(target_args_ptr, args_len, args, args_len);
+  memcpy_s(tmp_args.get() + kAicpuArgsio_addr_offset, addrs_size, io_addr.data(), addrs_size);
+  memcpy_s(target_args_ptr, args_len, tmp_args.get(), args_len);
   return ACL_SUCCESS;
 })";
   WriteArgManagerSource(program, RAW_CODE_STMT(getHostArgsFunc));
@@ -388,10 +397,14 @@ Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
+    auto task_type = static_cast<ModelTaskType>(task_def->type());
+    if (!Om2CodegenUtils::RequireArgsTable(task_type)) {
+      GELOGW("[OM2] task type %u do not need to generate args table, skip for now.", task_type);
+      continue;
+    }
     auto &task_code_generator = context.task_code_generator_list.at(i);
     const auto op_index = task_code_generator->ParseOpIndex(*task_def);
-    auto task_type = static_cast<ModelTaskType>(task_def->type());
-    if (Om2CodegenUtils::RequireArgsTable(task_type) && op_index != kInvalidOpIndex) {
+    if (op_index != kInvalidOpIndex) {
       const OpDescPtr op_desc = op_list.at(op_index);
       task_args_ast_nodes.push_back(
           RAW_CODE_STMT("\n  // ============================= " + Om2CodegenUtils::GetOpName(op_desc) +
@@ -834,7 +847,7 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      GELOGW("[OM2] Om2 has not yet supported task type %d, skip for now.");
+      GELOGW("[OM2] Om2 has not yet supported task type %u, skip for now.", task_type);
       continue;
     }
     auto &task_code_generator = context.task_code_generator_list.at(i);
