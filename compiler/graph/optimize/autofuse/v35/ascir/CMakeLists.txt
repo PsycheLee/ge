@@ -6,11 +6,13 @@ target_sources(aihac_codegen PRIVATE
 
 target_include_directories(ascir_builtin_ops PRIVATE
         ${CODE_ROOT_DIR}/ascir
+        ${CODE_ROOT_DIR}/ascir/generator
         ${CODE_ROOT_DIR}/v35/ascir
 )
 
 target_include_directories(aihac_codegen PRIVATE
         ${CODE_ROOT_DIR}/ascir
+        ${CODE_ROOT_DIR}/ascir/generator
         ${CODE_ROOT_DIR}/v35/ascir
 )
 
