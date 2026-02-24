@@ -16,8 +16,8 @@
 #include <vector>
 #include <climits>
 #include "types/acl_op.h"
-#include "utils/attr_utils.h"
-#include "utils/hash_utils.h"
+#include "api/acl/utils/attr_utils.h"
+#include "api/acl/utils/hash_utils.h"
 #include <chrono>
 #include <unordered_map>
 
