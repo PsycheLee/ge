@@ -23,12 +23,15 @@ namespace es {
 class CppGenerator : public ICodeGenerator {
  public:
   void GenOp(const OpDescPtr &op) override {
-    // 只有一个hpp
-    std::stringstream h_stream("");
     ge::es::history::HistoryContext history;
     std::vector<std::string> warnings;
     const auto ir_proto = ge::es::history::IrProtoCodec::FromOpDesc(op);
     const auto plan = ge::es::history::PlanCppOverloads(ir_proto, history, warnings);
+    GenOpWithPlan(op, plan);
+  }
+
+  void GenOpWithPlan(const OpDescPtr &op, const ge::es::history::OverloadPlan &plan) {
+    std::stringstream h_stream("");
     const bool has_tensor_like = HasTensorLikeSignature(plan.signatures);
     GenPerOpHHead(op, h_stream, has_tensor_like);
     GenOutputStructIfNeeded(op, h_stream);
@@ -176,57 +179,66 @@ namespace es {
       return ss.str();
     }
   }
-  static std::string GenSubgraphPassIn(const OpDescPtr &op) {
+  static std::string GenSubgraphPassIn(const OpDescPtr &op, const ge::es::history::Signature &sig) {
     std::stringstream ss;
     for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
+      const auto *subgraph_param = FindSubgraphParam(op, sig, ir_subgraph.first, ir_subgraph.second);
+      const std::string subgraph_name = subgraph_param == nullptr
+                                        ? SubgraphName(ir_subgraph.first)
+                                        : NormalizeParamName(op, *subgraph_param);
       ss << ", ";
       if (ir_subgraph.second == kStatic) {
-        ss << "static_cast<EsCGraph *>(static_cast<void *>(" << SubgraphName(ir_subgraph.first) << ".release()))";
+        ss << "static_cast<EsCGraph *>(static_cast<void *>(" << subgraph_name << ".release()))";
       } else {
-        ss << "GeGraphsToEsCGraphs(std::move(" << SubgraphName(ir_subgraph.first) << ")).data()";
+        ss << "GeGraphsToEsCGraphs(std::move(" << subgraph_name << ")).data()";
         ss << ", ";
-        ss << "esb_" << SubgraphName(ir_subgraph.first);
+        ss << "esb_" << subgraph_name;
       }
     }
     return ss.str();
   }
 
-  static std::string GenIrAttrsPassIn(const OpDescPtr &op) {
+  static std::string GenIrAttrsPassIn(const OpDescPtr &op, const ge::es::history::Signature &sig) {
     std::stringstream ss;
     for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      const std::string attr_name = ResolveAttrParamName(op, sig, attr.name);
       ss << ", ";
       if (attr.type_info.is_list_type) {
         if (strcmp(attr.type_info.av_type, "VT_LIST_BOOL") == 0) {
-          ss << "static_cast<const bool *>(static_cast<const void *>(" << AttrName(attr.name, op)
-              << ".data())), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+          ss << "static_cast<const bool *>(static_cast<const void *>(" << attr_name
+              << ".data())), static_cast<int64_t>(" << attr_name << ".size())";
         } else if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
-          ss << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").first.data(), static_cast<int64_t>("
-          << AttrName(attr.name, op) << ".size()), "
-          << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").second.data()";
+          ss << "ListListTypeToPtrAndCounts<int64_t>(" << attr_name << ").first.data(), static_cast<int64_t>("
+             << attr_name << ".size()), "
+             << "ListListTypeToPtrAndCounts<int64_t>(" << attr_name << ").second.data()";
         } else if (strcmp(attr.type_info.av_type, "VT_LIST_DATA_TYPE") == 0) {
-          ss << "DataTypesToEsCDataTypes(" << AttrName(attr.name, op) << ").data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+          ss << "DataTypesToEsCDataTypes(" << attr_name << ").data(), static_cast<int64_t>(" << attr_name << ".size())";
         } else if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
-          ss << "const_cast<const char **>(" << AttrName(attr.name, op) << ".data()), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+          ss << "const_cast<const char **>(" << attr_name << ".data()), static_cast<int64_t>(" << attr_name << ".size())";
         } else {
-          ss << AttrName(attr.name, op) << ".data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+          ss << attr_name << ".data(), static_cast<int64_t>(" << attr_name << ".size())";
         }
       } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
-        ss << "static_cast<C_DataType>(" << AttrName(attr.name, op) << ")";
+        ss << "static_cast<C_DataType>(" << attr_name << ")";
       } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0)  {
-        ss << "static_cast<EsCTensor *>(static_cast<void *>(" + AttrName(attr.name, op) + ".release()))";
+        ss << "static_cast<EsCTensor *>(static_cast<void *>(" + attr_name + ".release()))";
       } else {
-        ss << AttrName(attr.name, op);
+        ss << attr_name;
       }
     }
     return ss.str();
   }
 
-  static std::string GetSubgraphArgDefIfNeed(const OpDescPtr &op) {
+  static std::string GetSubgraphArgDefIfNeed(const OpDescPtr &op, const ge::es::history::Signature &sig) {
     std::stringstream ss;
     for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
       if (ir_subgraph.second == kDynamic) {
-        ss << "  auto esb_" << SubgraphName(ir_subgraph.first) << "= static_cast<int64_t>("
-           << SubgraphName(ir_subgraph.first) << ".size());" << std::endl;
+        const auto *subgraph_param = FindSubgraphParam(op, sig, ir_subgraph.first, ir_subgraph.second);
+        const std::string subgraph_name = subgraph_param == nullptr
+                                          ? SubgraphName(ir_subgraph.first)
+                                          : NormalizeParamName(op, *subgraph_param);
+        ss << "  auto esb_" << subgraph_name << "= static_cast<int64_t>("
+           << subgraph_name << ".size());" << std::endl;
       }
     }
     return ss.str();
@@ -268,40 +280,54 @@ namespace es {
       } else {
         hss << ", ";
       }
-      const bool has_input_param = HasInputInSignature(sig, in.first);
+      const auto *input_param = FindInputParam(sig, in.first);
+      const bool has_input_param = input_param != nullptr;
+      const std::string input_name = has_input_param ? NormalizeParamName(op, *input_param) : InName(in.first);
       if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
         if (!has_input_param) {
           hss << "nullptr";
           continue;
         }
         if (UseTensorLikeInSignature(sig, in.first)) {
-          hss << InName(in.first) << ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()";
+          hss << input_name << ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()";
         } else {
-          hss << InName(in.first) << ".GetCTensorHolder()";
+          hss << input_name << ".GetCTensorHolder()";
         }
       } else {
         if (!has_input_param) {
           hss << "nullptr, 0";
         } else {
-          hss << "esb_" + InName(in.first) << ".data(), static_cast<int64_t>(esb_" + InName(in.first) << ".size())";
+          hss << "esb_" + input_name << ".data(), static_cast<int64_t>(esb_" + input_name << ".size())";
         }
       }
     }
-    if (first) {  // no inputs
-      hss << "owner_builder.GetCGraphBuilder()";
-    } else if (IsOpInputsAllOptional(op->GetIrInputs())) {  // all optional
-      hss << ", owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder()";
+    if (const auto *owner_ref = FindOwnerBuilderRefParam(sig); owner_ref != nullptr) {
+      if (!first) {
+        hss << ", ";
+      }
+      hss << NormalizeParamName(op, *owner_ref) << ".GetCGraphBuilder()";
+    } else if (const auto *owner_ptr = FindOwnerBuilderPtrParam(sig); owner_ptr != nullptr) {
+      if (!first) {
+        hss << ", ";
+      }
+      const std::string owner_name = NormalizeParamName(op, *owner_ptr);
+      hss << owner_name << " == nullptr ? nullptr : " << owner_name << "->GetCGraphBuilder()";
     }
 
-    for (const auto& ir_out: op->GetIrOutputs()) {
+    for (const auto &ir_out : op->GetIrOutputs()) {
       if (ir_out.second == kIrOutputDynamic) {
+        const auto *dynamic_output_param = FindDynamicOutputParam(op, sig, ir_out.first);
         hss << ", ";
-        hss << OutName(ir_out.first, op) << "_num";
+        if (dynamic_output_param == nullptr) {
+          hss << OutName(ir_out.first, op) << "_num";
+        } else {
+          hss << NormalizeParamName(op, *dynamic_output_param);
+        }
       }
     }
 
-    hss << GenSubgraphPassIn(op);
-    hss << GenIrAttrsPassIn(op);
+    hss << GenSubgraphPassIn(op, sig);
+    hss << GenIrAttrsPassIn(op, sig);
   }
 
   static bool GenDynamicOutputReturnIfNeeded(const OpDescPtr &op, std::stringstream &hss) {
@@ -336,11 +362,16 @@ namespace es {
     GenResolveBuilderForTensorLike(op, sig, hss);
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputDynamic) {
-        hss << "  auto esb_" << InName(in.first) << " = TensorsToEsCTensorHolders(" << InName(in.first) << ");"
+        if (!HasInputInSignature(sig, in.first)) {
+          continue;
+        }
+        const auto *input_param = FindInputParam(sig, in.first);
+        const std::string input_name = input_param == nullptr ? InName(in.first) : NormalizeParamName(op, *input_param);
+        hss << "  auto esb_" << input_name << " = TensorsToEsCTensorHolders(" << input_name << ");"
             << std::endl;
       }
     }
-    hss << GetSubgraphArgDefIfNeed(op);
+    hss << GetSubgraphArgDefIfNeed(op, sig);
     hss << "  auto out = " << CGenerator::FuncName(op->GetType()) << "(";
     GenPassInputs(op, sig, hss);
     hss << ");" << std::endl;
@@ -424,10 +455,11 @@ namespace es {
 
   static std::string NormalizeParamName(const OpDescPtr &op, const ge::es::history::Param &param) {
     using ge::es::history::ParamCxxKind;
-    if (param.kind == ParamCxxKind::kEsTensorLikeRef ||
-        param.kind == ParamCxxKind::kTensorHolderRef ||
-        param.kind == ParamCxxKind::kTensorHoldersVecRef) {
+    if (IsInputParamKind(param.kind)) {
       return InName(param.name);
+    }
+    if (IsSubgraphParamKind(param.kind)) {
+      return SubgraphName(param.name);
     }
     for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
       if (attr.name == param.name) {
@@ -492,9 +524,7 @@ namespace es {
     hss << "  auto *owner_graph_builder = ResolveBuilder(";
     bool first = true;
     for (const auto &param : sig.params) {
-      if (param.kind != ge::es::history::ParamCxxKind::kEsTensorLikeRef &&
-          param.kind != ge::es::history::ParamCxxKind::kTensorHolderRef &&
-          param.kind != ge::es::history::ParamCxxKind::kTensorHoldersVecRef) {
+      if (!IsInputParamKind(param.kind)) {
         continue;
       }
       if (first) {
@@ -502,15 +532,211 @@ namespace es {
       } else {
         hss << ", ";
       }
-      hss << InName(param.name);
+      hss << NormalizeParamName(op, param);
     }
-    if (IsOpInputsAllOptional(op->GetIrInputs())) {
-      hss << ", owner_builder";
+    if (const auto *owner_builder_ptr = FindOwnerBuilderPtrParam(sig); owner_builder_ptr != nullptr) {
+      hss << ", " << NormalizeParamName(op, *owner_builder_ptr);
     }
     hss << ");" << std::endl;
     hss << "  ES_ASSERT_NOTNULL(owner_graph_builder, "
            "\"Failed to resolve owner builder: please ensure at least one input tensor "
            "or an explicit owner_builder is provided when supported.\");" << std::endl;
+  }
+  static bool IsInputParamKind(const ge::es::history::ParamCxxKind kind) {
+    using ge::es::history::ParamCxxKind;
+    return kind == ParamCxxKind::kEsTensorLikeRef || kind == ParamCxxKind::kTensorHolderRef ||
+           kind == ParamCxxKind::kTensorHoldersVecRef || kind == ParamCxxKind::kNullptrT;
+  }
+  static bool IsSubgraphParamKind(const ge::es::history::ParamCxxKind kind) {
+    using ge::es::history::ParamCxxKind;
+    return kind == ParamCxxKind::kGraphUniquePtr || kind == ParamCxxKind::kGraphsVec;
+  }
+  static bool IsOwnerBuilderRefKind(const ge::es::history::ParamCxxKind kind) {
+    return kind == ge::es::history::ParamCxxKind::kGraphBuilderRef;
+  }
+  static bool IsOwnerBuilderPtrKind(const ge::es::history::ParamCxxKind kind) {
+    return kind == ge::es::history::ParamCxxKind::kGraphBuilderPtr;
+  }
+  static bool IsAttrCandidateParamKind(const ge::es::history::ParamCxxKind kind) {
+    return !IsInputParamKind(kind) && !IsSubgraphParamKind(kind) &&
+           !IsOwnerBuilderRefKind(kind) && !IsOwnerBuilderPtrKind(kind);
+  }
+  static const ge::es::history::Param *FindInputParam(const ge::es::history::Signature &sig,
+                                                      const std::string &name) {
+    for (const auto &param : sig.params) {
+      if (param.name == name && IsInputParamKind(param.kind)) {
+        return &param;
+      }
+    }
+    return nullptr;
+  }
+  static const ge::es::history::Param *FindOwnerBuilderRefParam(const ge::es::history::Signature &sig) {
+    for (const auto &param : sig.params) {
+      if (IsOwnerBuilderRefKind(param.kind)) {
+        return &param;
+      }
+    }
+    return nullptr;
+  }
+  static const ge::es::history::Param *FindOwnerBuilderPtrParam(const ge::es::history::Signature &sig) {
+    for (const auto &param : sig.params) {
+      if (IsOwnerBuilderPtrKind(param.kind)) {
+        return &param;
+      }
+    }
+    return nullptr;
+  }
+  static std::string LegacyDynamicOutputParamName(const OpDescPtr &op, const std::string &output_name) {
+    bool dup_input_name = false;
+    for (const auto &input : op->GetIrInputs()) {
+      if (input.first == output_name) {
+        dup_input_name = true;
+        break;
+      }
+    }
+    std::string base = output_name;
+    if (dup_input_name) {
+      base = "ref_" + output_name;
+    }
+    return base + "_num";
+  }
+  static std::string CanonicalDynamicOutputParamName(const OpDescPtr &op, const std::string &output_name) {
+    return OutName(output_name, op) + "_num";
+  }
+  static bool IsAttrParamName(const OpDescPtr &op, const std::string &param_name) {
+    for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
+      if (param_name == attr.name || param_name == AttrName(attr.name, op)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  static const ge::es::history::Param *FindDynamicOutputParam(const ge::es::history::Signature &sig,
+                                                              const std::string &dynamic_output_param_name) {
+    for (const auto &param : sig.params) {
+      if (param.kind != ge::es::history::ParamCxxKind::kInt64) {
+        continue;
+      }
+      if (param.name == dynamic_output_param_name) {
+        return &param;
+      }
+    }
+    return nullptr;
+  }
+  static const ge::es::history::Param *FindDynamicOutputParam(const OpDescPtr &op,
+                                                              const ge::es::history::Signature &sig,
+                                                              const std::string &output_name) {
+    const std::string canonical_name = CanonicalDynamicOutputParamName(op, output_name);
+    if (const auto *param = FindDynamicOutputParam(sig, canonical_name); param != nullptr) {
+      return param;
+    }
+    const std::string legacy_name = LegacyDynamicOutputParamName(op, output_name);
+    if (legacy_name == canonical_name) {
+      // continue to fallback path.
+    } else if (const auto *legacy_param = FindDynamicOutputParam(sig, legacy_name); legacy_param != nullptr) {
+      return legacy_param;
+    }
+    size_t dynamic_output_index = 0U;
+    bool found_output = false;
+    for (const auto &ir_out : op->GetIrOutputs()) {
+      if (ir_out.second != kIrOutputDynamic) {
+        continue;
+      }
+      if (ir_out.first == output_name) {
+        found_output = true;
+        break;
+      }
+      ++dynamic_output_index;
+    }
+    if (!found_output) {
+      return nullptr;
+    }
+    size_t candidate_index = 0U;
+    for (const auto &param : sig.params) {
+      if (param.kind != ge::es::history::ParamCxxKind::kInt64 || IsAttrParamName(op, param.name)) {
+        continue;
+      }
+      if (candidate_index == dynamic_output_index) {
+        return &param;
+      }
+      ++candidate_index;
+    }
+    return nullptr;
+  }
+  static const ge::es::history::Param *FindSubgraphParam(const ge::es::history::Signature &sig,
+                                                         const std::string &subgraph_name,
+                                                         const SubgraphType subgraph_type) {
+    using ge::es::history::ParamCxxKind;
+    const ParamCxxKind target_kind = (subgraph_type == kStatic) ? ParamCxxKind::kGraphUniquePtr
+                                                                 : ParamCxxKind::kGraphsVec;
+    const std::string canonical_name = SubgraphName(subgraph_name);
+    for (const auto &param : sig.params) {
+      if (param.kind != target_kind) {
+        continue;
+      }
+      if (param.name == canonical_name || param.name == subgraph_name) {
+        return &param;
+      }
+    }
+    return nullptr;
+  }
+  static const ge::es::history::Param *FindSubgraphParam(const OpDescPtr &op,
+                                                         const ge::es::history::Signature &sig,
+                                                         const std::string &subgraph_name,
+                                                         const SubgraphType subgraph_type) {
+    if (const auto *param = FindSubgraphParam(sig, subgraph_name, subgraph_type); param != nullptr) {
+      return param;
+    }
+    using ge::es::history::ParamCxxKind;
+    const ParamCxxKind target_kind = (subgraph_type == kStatic) ? ParamCxxKind::kGraphUniquePtr
+                                                                 : ParamCxxKind::kGraphsVec;
+    size_t subgraph_index = 0U;
+    bool found_subgraph = false;
+    for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
+      if (ir_subgraph.second != subgraph_type) {
+        continue;
+      }
+      if (ir_subgraph.first == subgraph_name) {
+        found_subgraph = true;
+        break;
+      }
+      ++subgraph_index;
+    }
+    if (!found_subgraph) {
+      return nullptr;
+    }
+    size_t candidate_index = 0U;
+    for (const auto &param : sig.params) {
+      if (param.kind != target_kind) {
+        continue;
+      }
+      if (candidate_index == subgraph_index) {
+        return &param;
+      }
+      ++candidate_index;
+    }
+    return nullptr;
+  }
+  static std::string ResolveAttrParamName(const OpDescPtr &op, const ge::es::history::Signature &sig,
+                                          const std::string &attr_name) {
+    const std::string normalized_attr_name = AttrName(attr_name, op);
+    for (const auto &param : sig.params) {
+      if (!IsAttrCandidateParamKind(param.kind)) {
+        continue;
+      }
+      if (param.name == attr_name || param.name == normalized_attr_name) {
+        return NormalizeParamName(op, param);
+      }
+    }
+    for (const auto &param : sig.params) {
+      if (!IsAttrCandidateParamKind(param.kind)) {
+        continue;
+      }
+      if (NormalizeParamName(op, param) == normalized_attr_name) {
+        return NormalizeParamName(op, param);
+      }
+    }
+    return normalized_attr_name;
   }
   static bool HasTensorLikeParam(const ge::es::history::Signature &sig) {
     for (const auto &param : sig.params) {
@@ -529,18 +755,7 @@ namespace es {
     return false;
   }
   static bool HasInputInSignature(const ge::es::history::Signature &sig, const std::string &name) {
-    for (const auto &param : sig.params) {
-      if (param.name != name) {
-        continue;
-      }
-      if (param.kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef ||
-          param.kind == ge::es::history::ParamCxxKind::kTensorHolderRef ||
-          param.kind == ge::es::history::ParamCxxKind::kTensorHoldersVecRef ||
-          param.kind == ge::es::history::ParamCxxKind::kNullptrT) {
-        return true;
-      }
-    }
-    return false;
+    return FindInputParam(sig, name) != nullptr;
   }
   static bool HasTensorLikeSignature(const std::vector<ge::es::history::Signature> &sigs) {
     for (const auto &sig : sigs) {
