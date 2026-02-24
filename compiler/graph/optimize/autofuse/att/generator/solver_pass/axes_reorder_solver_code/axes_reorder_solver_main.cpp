@@ -129,10 +129,6 @@ std::string GenEmptyTensorCheck() {
   codes += "                   std::any_of(input_.local_buffer_vars, input_.local_buffer_vars + input_.local_buffer_vars_size,\n";
   codes += "                               is_var_empty);\n";
   codes += "  if (has_empty) {\n";
-  codes += "    auto *vars = input_.pure_mc_vars;\n";
-  codes += "    for (int32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {\n";
-  codes += "      vars[i]->SetValue(0);\n";
-  codes += "    }\n";
   codes += "    OP_LOGW(OP_NAME, \"Got empty tensor, input[%s]\", input_.DebugString().c_str());\n";
   codes += "    is_empty_tensor_ = true;\n";
   codes += "    return true;\n";
