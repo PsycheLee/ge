@@ -657,27 +657,6 @@ TEST_F(UtestGraph, MultiSetOutputs) {
   ASSERT_EQ(net_output->GetInDataNodes().at(0)->GetName(), "Transdata1");
 }
 
-TEST_F(UtestGraph, SetOutputs_NetOutputFormatND) {
-  auto compute_graph = BuildComputeGraphWithoutNetOutput();
-  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  auto transdata1 = compute_graph->FindNode("Transdata1");
-  auto transdata2 = compute_graph->FindNode("Transdata2");
-  auto transdata1_op = OpDescUtils::CreateOperatorFromNode(transdata1);
-  auto transdata2_op = OpDescUtils::CreateOperatorFromNode(transdata2);
-
-  graph.SetOutputs({transdata2_op});
-  auto net_output = compute_graph->FindFirstNodeMatchType(NETOUTPUT);
-  ASSERT_NE(net_output, nullptr);
-  ASSERT_EQ(net_output->GetInDataNodes().size(), 1U);
-  ASSERT_EQ(net_output->GetInDataNodes().at(0)->GetName(), "Transdata2");
-  EXPECT_EQ(transdata1->GetOpDesc()->GetOutputDesc(0).GetFormat(), FORMAT_NCHW);
-  EXPECT_EQ(transdata1->GetOpDesc()->GetOutputDesc(0).GetOriginFormat(), FORMAT_NCHW);
-  for (const auto &input_desc : net_output->GetOpDesc()->GetAllInputsDescPtr()) {
-    EXPECT_EQ(input_desc->GetFormat(), FORMAT_ND);
-    EXPECT_EQ(input_desc->GetOriginFormat(), FORMAT_ND);
-  }
-}
-
 TEST_F(UtestGraph, SetOutputs_string) {
   using std::make_pair;
   ge::OpDescPtr add_op(new ge::OpDesc("add_0", "add"));

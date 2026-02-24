@@ -55,6 +55,7 @@ class NetOutputPass : public GraphPass {
 
   Status AddCtrlEdgesBetweenLeafAndNetOutput(const ComputeGraphPtr &compute_graph,
                                              const ge::NodePtr &net_out_node) const;
+  Status SetNetOutputFormat(const ge::NodePtr &net_output) const;
 
   friend class ReUpdateNetOutputPass;
 };
