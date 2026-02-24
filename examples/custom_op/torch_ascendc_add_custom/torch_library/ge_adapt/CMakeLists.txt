@@ -64,7 +64,6 @@ target_compile_options(ascendc_ops PRIVATE
         -std=c++17
         -D_GLIBCXX_USE_CXX11_ABI=0
         $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
-        $<$<COMPILE_LANGUAGE:ASC>:--aicore-compile-only>
 )
 
 # 输出库命名固定
