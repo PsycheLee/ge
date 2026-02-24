@@ -24,7 +24,9 @@ class GeUtils {
    * @param graph
    * @return
    */
-  static Status InferShape(const Graph &graph, const std::vector<Shape> &input_shape);
+    static Status InferShape(const Graph &graph,
+          const std::vector<Shape> &input_shape = {},
+          const std::vector<DataType> &input_dtype = {});
 
   /**
    * 對传入的node做校验，校验其是否支持在aicore上执行
