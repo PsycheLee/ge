@@ -1,15 +1,16 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
 #include "optimize.h"
 #include <queue>
+#include <set>
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
@@ -809,29 +810,20 @@ static Status ProcessCubeSchedules(std::vector<ascir::ScheduledResult> &schedule
 
 static Status ProcessNonReduceSchedules(const std::vector<autoschedule::AutoScheduleOutput> &schedule_outputs,
                                         std::vector<ascir::ScheduledResult> &scheduled_results_cur,
-                                        ScheduleTask &schedule_task) {
+                                        ScheduleTask &schedule_task,
+                                        std::set<std::string> &autoschedule_graph_names) {
   ScheduleGroup schedule_group;
   schedule_group.impl_graphs.reserve(schedule_outputs.size());
   for (const auto &schedule_output : schedule_outputs) {
     schedule_group.impl_graphs.emplace_back(schedule_output.scheduled_graph);
+    // 目前仅对elewise+brc/单group/单result开放nddma模板打分，单result单group场景过滤放在FilterComplexTilingDataScoreFuncs
+    // transpose/split/concat有场景触发转为Load/Store
+    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, schedule_task.has_load_store_conversion);
+    // 记录通过 AutoSchedule 生成的图名
+    autoschedule_graph_names.insert(schedule_output.scheduled_graph.GetName());
   }
   for (auto &res : scheduled_results_cur) {
     res.schedule_groups.emplace_back(schedule_group);
-  }
-
-  bool skip_template_score_func_registry = scheduled_results_cur.size() > 1UL ||
-                                           scheduled_results_cur[0].schedule_groups.size() > 1 ||
-                                           schedule_task.has_load_store_conversion;
-  GELOGD(
-      "Before register: scheduled_results_cur.size()=%zu, "
-      "scheduled_results_cur[0].schedule_groups.size()=%zu, has_load_store_conversion=%d, "
-      "skip_template_score_func_registry=%d",
-      scheduled_results_cur.size(), scheduled_results_cur[0].schedule_groups.size(),
-      schedule_task.has_load_store_conversion, skip_template_score_func_registry);
-  for (const auto &schedule_output : schedule_outputs) {
-    // 目前仅对elewise+brc/单group/单result开放ndma模板打分
-    // transpose/split有场景触发转为Load/Store
-    RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group, skip_template_score_func_registry);
   }
   return ge::SUCCESS;
 }
@@ -851,6 +843,9 @@ Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, Sch
   size_t index = 0UL;
   std::vector<ascir::ScheduledResult> scheduled_results_cur;
   GE_ASSERT_SUCCESS(InitializeScheduledResults(scheduled_results_cur, schedule_task));
+
+  // 记录通过 AutoSchedule 生成的图名
+  std::set<std::string> autoschedule_graph_names;
 
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
@@ -893,6 +888,8 @@ Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, Sch
           d.schedule_groups.pop_back();
         }
         RegisterScoreFuncInScheduleGroup(schedule_output, schedule_group);
+        // 记录通过 AutoSchedule 生成的图名
+        autoschedule_graph_names.insert(schedule_output.scheduled_graph.GetName());
       }
       scheduled_results_tmp.swap(scheduled_results_cur);
     } else {
@@ -900,12 +897,16 @@ Status Optimizer::AutoScheduler([[maybe_unused]]const HintGraph &hint_graph, Sch
         GE_ASSERT_SUCCESS(CopyImplGraphs(schedule_outputs, scheduled_results_cur));
       } else {
         GE_ASSERT_SUCCESS(
-            ProcessNonReduceSchedules(schedule_outputs, scheduled_results_cur, schedule_task));
+            ProcessNonReduceSchedules(schedule_outputs, scheduled_results_cur, schedule_task, autoschedule_graph_names));
       }
     }
     index++;
   }
   scheduled_results.insert(scheduled_results.end(), scheduled_results_cur.begin(), scheduled_results_cur.end());
+
+  // 过滤复杂tilingdata的打分函数
+  FilterComplexTilingDataScoreFuncs(scheduled_results, schedule_task.grouped_graphs.size(), autoschedule_graph_names);
+
   return ge::SUCCESS;
 }
 
@@ -929,6 +930,41 @@ void Optimizer::ExecSeqAdvancedOfLoad(const FusedScheduledResult &fused_schedule
         for (auto &impl_graph : schedule_group.impl_graphs) {
           LoadOpSeqAdjust(impl_graph);
         }
+      }
+    }
+  }
+}
+
+void Optimizer::FilterComplexTilingDataScoreFuncs(std::vector<::ascir::ScheduledResult> &scheduled_results,
+                                                  size_t grouped_graphs_count,
+                                                  const std::set<std::string> &autoschedule_graph_names) {
+  // Only register score funcs for single result and single group scenarios
+  // concat/transpose/split etc. have multiple groups or multiple results
+  if (scheduled_results.size() <= 1UL && grouped_graphs_count <= 1UL) {
+    GELOGD("Autoschedule score func for graph simple tiling data: %zu results, %zu groups",
+           scheduled_results.size(), grouped_graphs_count);
+    return;
+  }
+
+  // 如果没有需要清理的图名，直接返回
+  if (autoschedule_graph_names.empty()) {
+    GELOGD("Autoschedule score func: autoschedule_graph_names.empty()");
+    return;
+  }
+
+  for (auto &result : scheduled_results) {
+    for (auto &group : result.schedule_groups) {
+      // 遍历 score_funcs，检查是否在 autoschedule_graph_names 中
+      auto it = group.graph_name_to_score_funcs.begin();
+      while (it != group.graph_name_to_score_funcs.end()) {
+        if(autoschedule_graph_names.count(it->first) == 0) {
+          ++it;
+          continue;
+        }
+        // 只删除在 autoschedule_graph_names 中的打分函数
+        GELOGD("Clear autoschedule score func for graph [%s] in complex tiling data: %zu results, %zu groups",
+               it->first.c_str(), scheduled_results.size(), grouped_graphs_count);
+        it = group.graph_name_to_score_funcs.erase(it);
       }
     }
   }
