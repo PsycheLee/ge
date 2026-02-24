@@ -59,7 +59,6 @@ int main() {
 }
 )";
 
-// TODO 后续该函数提供Utils方法单独生成
 std::string kConcatTilingTestHead = R"(
 #ifndef ATT_TILING_TEST_CONCAT_H_
 #define ATT_TILING_TEST_CONCAT_H_
@@ -353,12 +352,11 @@ class STestGenConcat : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
-     // dlog_setlevel(GE, 0, 1);
-    att::AutoFuseConfig::MutableAttStrategyConfig().Reset();
+    AutoFuseConfig::MutableAttStrategyConfig().Reset();
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
-    att::AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
-    att::AutoFuseConfig::MutableAttStrategyConfig().force_tiling_case = "";
-    att::AutoFuseConfig::MutableAttStrategyConfig().force_schedule_result = -1L;
+    AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
+    AutoFuseConfig::MutableAttStrategyConfig().force_tiling_case = "";
+    AutoFuseConfig::MutableAttStrategyConfig().force_schedule_result = -1L;
   }
 
   void TearDown() override {

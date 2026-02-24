@@ -18,7 +18,6 @@
 
 namespace att {
 namespace context {
-
 /**
  * @brief TilingCacheContext代码生成辅助类
  * 提供生成TilingCacheContext类相关的辅助函数
@@ -30,12 +29,10 @@ public:
 
   /**
    * @brief 生成TilingCacheContext类定义
-   * @param input_vars_size 输入变量大小
    * @param tiling_data_type_name TilingData类型名称
    * @return std::string 生成的代码字符串
    */
-  static std::string GenContextClass(size_t input_vars_size,
-                                     const std::string& tiling_data_type_name);
+  static std::string GenContextClass(const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成thread_local静态成员定义
@@ -60,14 +57,14 @@ public:
    * @param tiling_data_type_name TilingData类型名称
    * @return std::string 生成的代码字符串
    */
-  static std::string GenFindOperatorCache(const std::string& tiling_data_type_name);
+  static std::string GenFindOperatorCache(const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成SaveOperatorCache函数代码（带LRU老化）
    * @param tiling_data_type_name TilingData类型名称
    * @return std::string 生成的代码字符串
    */
-  static std::string GenSaveOperatorCache(const std::string& tiling_data_type_name);
+  static std::string GenSaveOperatorCache(const std::string &tiling_data_type_name);
 
   /**
    * @brief 生成ClearOperatorCache函数代码
@@ -81,7 +78,6 @@ public:
    */
   static std::string GenHashFunction();
 };
-
 } // namespace context
 } // namespace att
 

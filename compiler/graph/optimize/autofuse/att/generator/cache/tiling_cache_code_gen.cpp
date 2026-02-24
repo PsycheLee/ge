@@ -9,12 +9,11 @@
  */
 
 #include "tiling_cache_code_gen.h"
-#include "../../common/code_printer.h"
+#include "common/code_printer.h"
 
 namespace att {
 namespace cache {
-
-void TilingCacheCodeGen::GenConstantDefs(ge::CodePrinter& code_printer, size_t input_vars_size) {
+void TilingCacheCodeGen::GenConstantDefs(ge::CodePrinter &code_printer, size_t input_vars_size) {
   // 直接定义常量值，避免optiling命名空间访问问题
   code_printer.AddLine("// ATT缓存相关常量");
   code_printer.AddLine("constexpr size_t kInputShapeSize = " + std::to_string(input_vars_size) + ";");
@@ -23,11 +22,8 @@ void TilingCacheCodeGen::GenConstantDefs(ge::CodePrinter& code_printer, size_t i
   code_printer.AddLine("");
 }
 
-std::string TilingCacheCodeGen::GenHashMapTemplate(size_t key_size, size_t capacity, const std::string& value_type) {
+std::string TilingCacheCodeGen::GenHashMapTemplate() {
   std::stringstream ss;
-  (void)key_size;
-  (void)capacity;
-  (void)value_type;
 
   ss << "template <size_t KEY_SIZE, size_t CAPACITY, typename VALUE_TYPE>\n";
   ss << "class FixedSizeHashMap {\n";
@@ -201,6 +197,5 @@ std::string TilingCacheCodeGen::GenFindIndexFunction() {
 
   return ss.str();
 }
-
 } // namespace cache
 } // namespace att

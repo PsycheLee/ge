@@ -12,9 +12,7 @@
 
 namespace att {
 namespace context {
-
-std::string TilingCacheContextGen::GenContextClass(size_t input_vars_size,
-                                                   const std::string& tiling_data_type_name) {
+std::string TilingCacheContextGen::GenContextClass(const std::string &tiling_data_type_name) {
   std::stringstream ss;
 
   ss << "/**\n";
@@ -71,7 +69,8 @@ std::string TilingCacheContextGen::GenIsCacheEnabled() {
   ss << "    if (!cache_enabled_) {\n";
   ss << "      const char* autofuse_dfx_flags = std::getenv(\"AUTOFUSE_DFX_FLAGS\");\n";
   ss << "      cache_enabled_ = (autofuse_dfx_flags == nullptr) ||\n";
-  ss << "                       (std::string(autofuse_dfx_flags).find(\"--disable_cache=true\") == std::string::npos);\n";
+  ss <<
+      "                       (std::string(autofuse_dfx_flags).find(\"--disable_cache=true\") == std::string::npos);\n";
   ss << "    }\n";
   ss << "    return cache_enabled_;\n";
   ss << "  }\n";
@@ -98,11 +97,12 @@ std::string TilingCacheContextGen::GenGetOperatorCache() {
   return ss.str();
 }
 
-std::string TilingCacheContextGen::GenFindOperatorCache(const std::string& tiling_data_type_name) {
+std::string TilingCacheContextGen::GenFindOperatorCache(const std::string &tiling_data_type_name) {
   std::stringstream ss;
 
   ss << "  // 查询算子级缓存（更新访问计数）\n";
-  ss << "  static " << tiling_data_type_name << "* FindOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key) {\n";
+  ss << "  static " << tiling_data_type_name <<
+      "* FindOperatorCache(const std::array<uint32_t, kInputShapeSize>& shape_key) {\n";
   ss << "    if (!IsCacheEnabled()) {\n";
   ss << "      return nullptr;  // 缓存关闭\n";
   ss << "    }\n";
@@ -120,7 +120,7 @@ std::string TilingCacheContextGen::GenFindOperatorCache(const std::string& tilin
   return ss.str();
 }
 
-std::string TilingCacheContextGen::GenSaveOperatorCache(const std::string& tiling_data_type_name) {
+std::string TilingCacheContextGen::GenSaveOperatorCache(const std::string &tiling_data_type_name) {
   std::stringstream ss;
 
   ss << "  // 插入算子级缓存（带LRU老化）\n";
@@ -191,6 +191,5 @@ std::string TilingCacheContextGen::GenHashFunction() {
 
   return ss.str();
 }
-
 } // namespace context
 } // namespace att

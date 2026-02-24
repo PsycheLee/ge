@@ -471,7 +471,7 @@ struct ScoreTilingCase {
    }
 
    // 读取编译态缓存配置
-   const auto &att_config = att::AutoFuseConfig::GetAttStrategyConfig();
+   const auto &att_config = AutoFuseConfig::GetAttStrategyConfig();
    config_.cache_enabled_at_compile_time = (att_config.enable_tiling_cache == "true");
 
    for (const auto &model_info : tiling_model_info) {
@@ -770,17 +770,17 @@ size_t TilingCodeGenImpl::CollectInputVarsSize() const {
 ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
   size_t input_vars_size = CollectInputVarsSize();
 
-  att::cache::OperatorLevelCacheGen::GenConstantDefs(tiling_head_, input_vars_size);
+  cache::OperatorLevelCacheGen::GenConstantDefs(tiling_head_, input_vars_size);
 
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenFixedSizeHashMapDef(tiling_head_),
-                   "Generate FixedSizeHashMap definition failed.");
+                    "Generate FixedSizeHashMap definition failed.");
 
   GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenOperatorCacheTypes(tiling_head_, config_.tiling_data_type_name),
-                   "Generate Operator cache types failed.");
+                    "Generate Operator cache types failed.");
 
   if (config_.cache_enabled_at_compile_time) {
-    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, input_vars_size, config_.tiling_data_type_name),
-                     "Generate TilingCacheContext failed.");
+    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContext(tiling_head_, config_.tiling_data_type_name),
+                      "Generate TilingCacheContext failed.");
   }
 
   return ge::SUCCESS;
@@ -1895,10 +1895,10 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
   size_t input_vars_size = CollectInputVarsSize();
 
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheTypes(tiling_head_, input_vars_size, cache_capacity_),
-                   "Generate Group cache types failed.");
+                    "Generate Group cache types failed.");
 
   GE_ASSERT_SUCCESS(group_level_cache_gen_->GenGroupCacheFunctions(tiling_func_, config_.tiling_data_type_name),
-                   "Generate Group cache functions failed.");
+                    "Generate Group cache functions failed.");
 
   return ge::SUCCESS;
 }
@@ -2003,7 +2003,6 @@ ge::Status TilingCodeGenImpl::GenGroupCacheLookupCode() {
 ge::Status TilingCodeGenImpl::GenTemplateIterationLogic() {
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
-  // 缓存查询已移至GenGetTilingKey入口处（行2296-2298），不再在此处调用
   // 1.对所有model info内的切分轴按照字符顺序进行排序
   std::map<std::string, std::vector<std::string>> graph_name_to_arg_list;
   for (const auto &i : tiling_model_info_) {
@@ -2043,7 +2042,7 @@ ge::Status TilingCodeGenImpl::GenTemplateIterationLogic() {
 
 ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("  if (tilingCaseId == -1) {");
-  // 新增：Group级缓存查询
+  // Group级缓存查询
   if (with_reuse_info_) {
     GE_ASSERT_SUCCESS(GenGroupCacheLookupCode(), "Gen group cache lookup failed.");
   }
@@ -3647,8 +3646,8 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
 
   // 生成TilingCacheContext静态成员变量定义（必须在cpp文件中，否则会链接错误）
   if (config_.cache_enabled_at_compile_time) {
-    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContextStaticDefs(tiling_func_, config_.tiling_data_type_name),
-                     "Generate TilingCacheContext static defs failed.");
+    GE_ASSERT_SUCCESS(operator_level_cache_gen_->GenTilingCacheContextStaticDefs(tiling_func_),
+                      "Generate TilingCacheContext static defs failed.");
   }
    tiling_head_.AddLine("} // namespace optiling");
    tiling_func_.AddLine("} // namespace optiling");
