@@ -263,8 +263,8 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
     }
 
     code_stream << "  OM2_CHK_STATUS(RegisterAicpuKernel(bin_handles_[" << func_handle_index << "], func_handles_["
-                << func_handle_index << "], {" << op_type << ", \"" << so_name << "\", \"" << kernel_name
-                << ", \"" << op_kernel_lib << "\"}));";
+                << func_handle_index << "], {\"" << op_type << "\", \"" << so_name << "\", \"" << kernel_name
+                << "\", \"" << op_kernel_lib << "\"}));";
     
     func_handle_indices[aicpu_kernel_sign] = func_handle_index;
     GELOGI(
@@ -318,11 +318,11 @@ Status GenRegisterKernelsImpl(Om2CodegenContext &context, Program &program) {
 }
 
 Status GenArgsManagerCommon(Om2CodegenContext &context, Program &program) {
-  std::string getHostArgsFunc = R"(constexpr uint32_t kAIcpuArgsExtInfoAddrOffset = 12U;
+  std::string getHostArgsFunc = R"(constexpr uint32_t kAicpuArgsExtInfoAddrOffset = 12U;
 constexpr uint32_t kAicpuArgsio_addr_offset = 20U;
 
 aclError UpdateExtInfoSession(uint8_t *extInfo, size_t session_info_offset, uint64_t *session_id, uint64_t *kernel_id) {
-  AicpuSessionInfo *session_info = &(extInfo[session_info_offset]);
+  AicpuSessionInfo *session_info = reinterpret_cast<AicpuSessionInfo *>(&(extInfo[session_info_offset]));
   session_info->sessionId = *session_id;
   session_info->kernelId = *kernel_id;
   session_info->sessFlag = true;
@@ -344,7 +344,7 @@ aclError AssembleAicpuArgs(uint8_t *args, size_t args_len, void *ext_info_addr, 
   size_t addrs_size = sizeof(uint64_t) * io_addr.size();
   memcpy_s(&(args[kAicpuArgsio_addr_offset]), addrs_size, io_addr.data(), addrs_size);
   memcpy_s(target_args_ptr, args_len, args, args_len);
-  return SUCCESS;
+  return ACL_SUCCESS;
 })";
   WriteArgManagerSource(program, RAW_CODE_STMT(getHostArgsFunc));
   return SUCCESS;
