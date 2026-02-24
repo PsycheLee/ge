@@ -34,6 +34,9 @@ struct Om2CodegenContext {
   std::vector<TaskCodeGeneratorPtr> task_code_generator_list;
   std::unordered_map<std::string, uint32_t> func_handle_indices;
   AstContext ast_ctx;
+  ArgsInfo args_info;
+  uint32_t aicpu_task_num = 0U;
+  std::set<int64_t> model_io_offsets;
 };
 
 using Program = std::array<std::vector<AstNode *>, static_cast<size_t>(GeneratedFileIndex::kEnd)>;
