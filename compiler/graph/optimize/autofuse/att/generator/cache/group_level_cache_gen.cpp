@@ -9,19 +9,18 @@
  */
 
 #include "group_level_cache_gen.h"
-#include "../../common/code_printer.h"
+#include "common/code_printer.h"
 
 namespace att {
 namespace cache {
-
-ge::Status GroupLevelCacheGen::GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) {
+ge::Status GroupLevelCacheGen::GenFixedSizeHashMapDef(ge::CodePrinter &code_printer) {
   // 生成FixedSizeHashMap模板类定义
-  std::string hashmap_code = GenHashMapTemplate(0, 0, "VALUE_TYPE");
+  std::string hashmap_code = GenHashMapTemplate();
   code_printer.AddLine(hashmap_code);
   return ge::SUCCESS;
 }
 
-ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
+ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter &code_printer,
                                                   size_t input_vars_size,
                                                   size_t cache_capacity) {
   // 生成常量定义
@@ -35,8 +34,8 @@ ge::Status GroupLevelCacheGen::GenGroupCacheTypes(ge::CodePrinter& code_printer,
   return ge::SUCCESS;
 }
 
-ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter& code_printer,
-                                                      const std::string& tiling_data_type_name) {
+ge::Status GroupLevelCacheGen::GenGroupCacheFunctions(ge::CodePrinter &code_printer,
+                                                      const std::string &tiling_data_type_name) {
   // 生成Group级缓存查找和保存函数
   // 改为参数传递方式，不使用全局静态变量
   // 生成缓存函数
@@ -89,7 +88,7 @@ static inline bool SaveGroupCache(const std::array<uint32_t, kInputShapeSize>& k
   return ge::SUCCESS;
 }
 
-ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter& code_printer) {
+ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter &code_printer) {
   // 缓存仅在编译时控制，运行时始终启用（如果生成了缓存代码）
   code_printer.AddLine(R"(
 bool IsCacheEnabled() {
@@ -98,6 +97,5 @@ bool IsCacheEnabled() {
 )");
   return ge::SUCCESS;
 }
-
 } // namespace cache
 } // namespace att

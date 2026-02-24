@@ -61,26 +61,65 @@ bool ResultCheckerUtils::IsFileContainsString(const std::string &filename, const
   return false;
 }
 
-bool ResultCheckerUtils::ReplaceLogMacros(const std::string& filename) {
-  // 检查文件是否存在
+bool ResultCheckerUtils::ReadFileLines(const std::string &filename, std::vector<std::string> &lines) {
   if (!fs::exists(filename)) {
     std::cerr << "Error: filename " << filename << " is not exist!" << std::endl;
     return false;
   }
 
-  // 读取文件内容
   std::ifstream in_file(filename);
   if (!in_file.is_open()) {
     std::cerr << "Error: can not open file " << filename << " can not read!" << std::endl;
     return false;
   }
 
-  std::vector<std::string> lines;
   std::string line;
   while (std::getline(in_file, line)) {
     lines.push_back(line);
   }
   in_file.close();
+  return true;
+}
+
+bool ResultCheckerUtils::CreateBackupAndWrite(const std::string &filename, const std::vector<std::string> &lines) {
+  // 创建备份文件
+  std::string backup_filename = filename + ".bak";
+  if (fs::exists(backup_filename)) {
+    fs::remove(backup_filename);
+  }
+  fs::copy(filename, backup_filename);
+  std::cout << "Has backup filename: " << backup_filename << std::endl;
+
+  // 写回修改后的内容
+  std::ofstream outFile(filename);
+  if (!outFile.is_open()) {
+    std::cerr << "Error: can not open " << filename << " , can not write!" << std::endl;
+    return false;
+  }
+
+  for (const auto& current_line : lines) {
+    outFile << current_line << std::endl;
+  }
+  outFile.close();
+  return true;
+}
+
+bool ResultCheckerUtils::FinalizeLogFileReplacement(
+    const std::string &filename,
+    const std::vector<std::string> &lines,
+    const std::string &log_type) {
+  if (!CreateBackupAndWrite(filename, lines)) {
+    return false;
+  }
+  std::cout << "Replace " << log_type << " in " << filename << " successfully!" << std::endl;
+  return true;
+}
+
+bool ResultCheckerUtils::ReplaceLogMacros(const std::string& filename) {
+  std::vector<std::string> lines;
+  if (!ReadFileLines(filename, lines)) {
+    return false;
+  }
 
   // 正则表达式模式
   std::regex pattern_LOGD(
@@ -131,28 +170,7 @@ bool ResultCheckerUtils::ReplaceLogMacros(const std::string& filename) {
     return true;
   }
 
-  // 创建备份文件
-  std::string backup_filename = filename + ".bak";
-  if (fs::exists(backup_filename)) {
-    fs::remove(backup_filename);
-  }
-  fs::copy(filename, backup_filename);
-  std::cout << "Has backup filename: " << backup_filename << std::endl;
-
-  // 写回修改后的内容
-  std::ofstream outFile(filename);
-  if (!outFile.is_open()) {
-    std::cerr << "Error: can not open " << filename << " , can not write!" << std::endl;
-    return false;
-  }
-
-  for (const auto& current_line : lines) {
-    outFile << current_line << std::endl;
-  }
-  outFile.close();
-
-  std::cout << "Replace log micros in " << filename << " successfully!" << std::endl;
-  return true;
+  return FinalizeLogFileReplacement(filename, lines, "log micros");
 }
 
 std::string ResultCheckerUtils::GetDependAscendIncPath() {
@@ -172,25 +190,10 @@ std::string ResultCheckerUtils::GetDependAscendIncPath() {
 }
 
 bool ResultCheckerUtils::ReplaceLogMacrosGeneric(const std::string &filename) {
-  // 检查文件是否存在
-  if (!fs::exists(filename)) {
-    std::cerr << "Error: filename " << filename << " is not exist!" << std::endl;
-    return false;
-  }
-
-  // 读取文件内容
-  std::ifstream in_file(filename);
-  if (!in_file.is_open()) {
-    std::cerr << "Error: can not open file " << filename << " can not read!" << std::endl;
-    return false;
-  }
-
   std::vector<std::string> lines;
-  std::string line;
-  while (std::getline(in_file, line)) {
-    lines.push_back(line);
+  if (!ReadFileLines(filename, lines)) {
+    return false;
   }
-  in_file.close();
 
   // 通用正则表达式：匹配 OP_LOG[D/I/W/E]
   std::regex pattern(
@@ -233,27 +236,6 @@ bool ResultCheckerUtils::ReplaceLogMacrosGeneric(const std::string &filename) {
     return true;
   }
 
-  // 创建备份文件
-  std::string backup_filename = filename + ".bak";
-  if (fs::exists(backup_filename)) {
-    fs::remove(backup_filename);
-  }
-  fs::copy(filename, backup_filename);
-  std::cout << "Has backup filename: " << backup_filename << std::endl;
-
-  // 写回修改后的内容
-  std::ofstream outFile(filename);
-  if (!outFile.is_open()) {
-    std::cerr << "Error: can not open " << filename << " , can not write!" << std::endl;
-    return false;
-  }
-
-  for (const auto &current_line : lines) {
-    outFile << current_line << std::endl;
-  }
-  outFile.close();
-
-  std::cout << "Replace log macros in " << filename << " successfully!" << std::endl;
-  return true;
+  return FinalizeLogFileReplacement(filename, lines, "log macros");
 }
 }
