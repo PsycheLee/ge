@@ -3331,8 +3331,8 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GELOGD("Start optimize after merge sub graph.");
 
   PassManager after_merge_passes;
-  GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::InnerTensorMoveDeletePass",
-                                               new (std::nothrow) InnerTensorMoveDeletePass));
+  // GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::InnerTensorMoveDeletePass",
+  //                                              new (std::nothrow) InnerTensorMoveDeletePass));
   GE_CHK_STATUS_RET(after_merge_passes.AddPass("OptimizeStage2::AfterMergePasses::LinkGenMaskNodesPass",
                                                new (std::nothrow)
                                                    LinkGenMaskNodesPass(options_.stream_max_parallel_num)));

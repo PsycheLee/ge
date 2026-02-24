@@ -2616,8 +2616,8 @@ Status GraphPrepare::ProcessNetOutput() const {
     graph_passes_before_infershape.AddPass("ProcessNetOutput::NetOutputPass", new (std::nothrow) NetOutputPass);
     graph_passes_before_infershape.AddPass("ProcessNetOutput::DataPass",
                                            new (std::nothrow) DataPass);  // Add NetOutput first.
-    graph_passes_before_infershape.AddPass("ProcessNetOutput::InnerTensorMoveAddPass",
-                                           new(std::nothrow) InnerTensorMoveAddPass);
+    // graph_passes_before_infershape.AddPass("ProcessNetOutput::InnerTensorMoveAddPass",
+    //                                        new(std::nothrow) InnerTensorMoveAddPass);
   } catch (std::bad_alloc &) {
     REPORT_INNER_ERR_MSG("E19999", "bad memory allocation occur when add Pass");
     GELOGE(INTERNAL_ERROR, "[Add][Pass] failed, bad memory allocation occurs.");
