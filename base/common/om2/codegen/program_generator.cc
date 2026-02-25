@@ -17,6 +17,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
+#include "graph/utils/node_utils.h"
 #include "framework/common/debug/ge_log.h"
 
 namespace ge {
@@ -365,6 +366,52 @@ Status GenConstInputs(Om2CodegenContext &context, std::vector<AstNode *> &const_
   return SUCCESS;
 }
 
+Status BuildOpInputEdges(const ComputeGraphPtr &compute_graph,
+                         std::unordered_map<int64_t, OpInputEdges> &op_id_to_input_edges) {
+  GE_ASSERT_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    int64_t op_id = op_desc->GetId();
+    OpInputEdges edges;
+    const size_t all_inputs_size = op_desc->GetAllInputsSize();
+    edges.input_op_ids.resize(all_inputs_size, kInvalidOpId);
+    edges.input_anchor_indices.resize(all_inputs_size, kInvalidAnchorIndex);
+    edges.output_var_names.resize(op_desc->GetOutputsSize());
+    op_id_to_input_edges[op_id] = edges;
+  }
+  for (const auto &node : compute_graph->GetDirectNode()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    int64_t op_id = op_desc->GetId();
+    const auto &in_anchors = node->GetAllInDataAnchorsPtr();
+    for (size_t i = 0; i < in_anchors.size(); ++i) {
+      InDataAnchor *in_anchor = in_anchors[i];
+      if (in_anchor == nullptr) {
+        continue;
+      }
+      OutDataAnchorPtr peer_out_anchor = in_anchor->GetPeerOutAnchor();
+      if (peer_out_anchor == nullptr) {
+        continue;
+      }
+      NodePtr src_node = peer_out_anchor->GetOwnerNode();
+      const auto &src_op_desc = src_node->GetOpDesc();
+      if (src_op_desc == nullptr) {
+        continue;
+      }
+      int64_t src_op_id = src_op_desc->GetId();
+      int32_t src_anchor_idx = peer_out_anchor->GetIdx();
+      auto it = op_id_to_input_edges.find(op_id);
+      GE_ASSERT_TRUE(it != op_id_to_input_edges.end(), "[OM2] Op id %ld not found in mapping", op_id);
+      GE_ASSERT_TRUE(i < it->second.input_op_ids.size(),
+                     "[OM2] Input index %zu out of range for op_id %ld", i, op_id);
+      it->second.input_op_ids[i] = src_op_id;
+      it->second.input_anchor_indices[i] = src_anchor_idx;
+    }
+  }
+  return SUCCESS;
+}
+
 Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_nodes) {
   std::string InitHead =
       R"(aclError Om2ArgsTable::Init(uint64_t *session_id, uint64_t *kernel_id) {
@@ -431,7 +478,6 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
 }
 )";
   ast_nodes.push_back(RAW_CODE_STMT(getHostArgsFunc));
-  GELOGI("ldm GenArgsTableImpl end.");
   return SUCCESS;
 }
 
@@ -825,8 +871,10 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   std::vector<AstNode *> distribution_code;
   std::unordered_set<ModelTaskType> model_task_types;
+
+  std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges;
+  GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
-  std::unordered_map<int64_t, std::string> data_offset_to_varname;
   std::vector<AstNode *> const_input_ast_nodes;
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
@@ -849,7 +897,7 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
     if (op_index == kInvalidOpIndex) {
       TaskDistributionContext task_dist_ctx = {
         context.ast_ctx, distribution_code, nullptr,
-        *task_def, op_index, context.func_handle_indices, data_offset_to_varname, weight_offset_to_varname,
+        *task_def, op_index, context.func_handle_indices, op_id_to_input_edges, weight_offset_to_varname,
         context.runtime_param, context.aicpu_task_num, context.args_info, context.model_io_offsets
       };
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
@@ -858,7 +906,7 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
       GE_ASSERT_SUCCESS(GenConstInputs(context, const_input_ast_nodes, op_desc, weight_offset_to_varname));
       TaskDistributionContext task_dist_ctx = {
         context.ast_ctx, distribution_code, op_desc,
-        *task_def, op_index, context.func_handle_indices, data_offset_to_varname, weight_offset_to_varname,
+        *task_def, op_index, context.func_handle_indices, op_id_to_input_edges, weight_offset_to_varname,
         context.runtime_param, context.aicpu_task_num, context.args_info, context.model_io_offsets
       };
       auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type)
