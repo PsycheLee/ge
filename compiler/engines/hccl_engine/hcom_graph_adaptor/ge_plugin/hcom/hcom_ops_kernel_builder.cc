@@ -772,7 +772,6 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
 
   // 判断是否是 AIV 展开模式
   bool ifAiv = false;
-<<<<<<< HEAD
   std::string superKernel{};
   DevType devType = HcomGetDeviceType();
   if (devType != DevType::DEV_TYPE_910_95) {
@@ -786,22 +785,10 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
   }
   // AIV 模式不设置从流信息
   if (!ifAiv && superKernel == "") {
-=======
-  CHK_PRT(JudgeIsAivMode(node, group, node.GetOpDesc()->GetType(), ifAiv));
-  HCCL_INFO("[%s] JudgeIsAivMode ifAiv[%d] should [%s] set attach stream info for[%s]",
-    __func__, ifAiv, ifAiv ? "not" : "be", node.GetName().c_str());
-  // AIV 模式不设置从流信息
-  if (!ifAiv) {
->>>>>>> cfbb9105 (get accuracy count for static graph)
     const auto opDesc = node.GetOpDesc();
     (void)ge::AttrUtils::SetInt(opDesc, ge::ATTR_NAME_HCCL_ATTACHED_TASK_NUM, STREAM_ATTACHED_TASK_NUM);
-<<<<<<< HEAD
     HCCL_INFO("[%s] HcclOp set STREAM_ATTACHED_TASK_NUM[%u]", __func__, STREAM_ATTACHED_TASK_NUM);  // 从流设置 task_num
     for (auto& config : streamConfigs) {
-=======
-    HCCL_INFO("%s HcclOp set STREAM_ATTACHED_TASK_NUM[%u]", __func__, STREAM_ATTACHED_TASK_NUM);  // 从流设置 task_num
-    for (auto &config : streamConfigs) {
->>>>>>> master
       std::string name = std::get<STREAM_CONFIG_NAME>(config);
       std::string reuseKey = std::get<STREAM_CONFIG_REUSE_KEY>(config);
       ge::GeAttrValue::NAMED_ATTRS &streamAttr = *std::get<STREAM_CONFIG_STREAM_NAMED_ATTRS>(config);
