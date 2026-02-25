@@ -282,12 +282,12 @@ if(NOT BUILD_PKG_COMPONENT)
         ${GE_METADEF_INC_DIR}/external/register/op_def_factory.h
         ${GE_METADEF_INC_DIR}/external/register/op_lib_register.h
         ${GE_METADEF_INC_DIR}/external/register/register_base.h
-        ${GE_METADEF_INC_DIR}/register/op_tiling_info.h
+        ${GE_METADEF_INC_DIR}/external/register/op_tiling_info.h
         ${GE_METADEF_INC_DIR}/register/op_tiling_registry.h
         ${GE_METADEF_INC_DIR}/register/tuning_bank_key_registry.h
         ${GE_METADEF_INC_DIR}/register/tuning_tiling_registry.h
         ${GE_METADEF_INC_DIR}/register/hidden_input_func_registry.h
-        ${GE_METADEF_INC_DIR}/register/hidden_inputs_func_registry.h
+        ${GE_METADEF_INC_DIR}/external/register/hidden_inputs_func_registry.h
         ${GE_METADEF_INC_DIR}/register/op_tiling.h
         ${GE_METADEF_INC_DIR}/register/stream_manage_func_registry.h
     )
@@ -304,13 +304,13 @@ else()
         ${GE_METADEF_INC_DIR}/external/register/op_def.h
         ${GE_METADEF_INC_DIR}/external/register/op_def_factory.h
         ${GE_METADEF_INC_DIR}/external/register/op_lib_register.h
-        ${GE_METADEF_INC_DIR}/register/op_tiling_info.h
+        ${GE_METADEF_INC_DIR}/external/register/op_tiling_info.h
         ${GE_METADEF_INC_DIR}/register/op_tiling_registry.h
         ${GE_METADEF_INC_DIR}/external/register/register_base.h
         ${GE_METADEF_INC_DIR}/register/tuning_bank_key_registry.h
         ${GE_METADEF_INC_DIR}/register/tuning_tiling_registry.h
         ${GE_METADEF_INC_DIR}/register/hidden_input_func_registry.h
-        ${GE_METADEF_INC_DIR}/register/hidden_inputs_func_registry.h
+        ${GE_METADEF_INC_DIR}/external/register/hidden_inputs_func_registry.h
     )
 endif()
 
