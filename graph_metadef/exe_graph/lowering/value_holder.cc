@@ -22,7 +22,7 @@
 
 #include "exe_graph/lowering/exe_graph_attrs.h"
 #include "exe_graph/lowering/extend_exe_graph.h"
-#include "graph/debug/ge_util.h"
+#include "graph_metadef/graph/debug/ge_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/def_types.h"
 #include "graph/fast_graph/execute_graph.h"
@@ -330,6 +330,7 @@ ge::FastNode *ValueHolder::CreateNode(const char *node_type, const std::vector<V
     return nullptr;
   }
   auto node = ValueHolder::AddNode(node_type, inputs.size(), out_count, *frame);
+  GE_ASSERT_NOTNULL(node);
 
   /*
    * todo 检查是否有子图向父图连接的场景，这种场景需要报错

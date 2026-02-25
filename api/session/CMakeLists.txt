@@ -15,6 +15,8 @@ if (NOT ENABLE_D AND NOT ENABLE_ACL AND NOT ENABLE_MS_TESTCASES)
 set(RUNNER_SRC_LIST_V2
     "client/ge_api_v2.cc"
     "session/ge_session_impl.cc"
+    "session/inner_session.cc"
+    "session/user_hybrid_graph_manager.cc"
     "common/plugin/tbe_plugin_manager.cc"
 )
 
@@ -53,6 +55,8 @@ target_include_directories(ge_runner_v2 SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}/pkg_inc
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl/error_codes
     )
 
 target_link_options(ge_runner_v2 PRIVATE
@@ -138,6 +142,8 @@ target_include_directories(ge_runner SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}/pkg_inc
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl/error_codes
     )
 
 target_link_options(ge_runner PRIVATE

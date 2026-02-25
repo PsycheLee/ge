@@ -342,8 +342,8 @@ HcclResult HcomGraphOptimizer::SetHcomOpAttrs(ge::OpDescPtr &opDescPtr) {
         HCCL_E_INTERNAL);
   }
 
-  if (opDescPtr->GetType() == HCCL_KERNEL_OP_TYPE_ALLREDUCE || opDescPtr->GetType() == HCCL_KERNEL_OP_TYPE_REDUCESCATTER ||
-      opDescPtr->GetType() == HCCL_KERNEL_OP_TYPE_REDUCE) {
+  if (opDescPtr->GetType() == HCCL_KERNEL_OP_TYPE_ALLREDUCE ||
+      opDescPtr->GetType() == HCCL_KERNEL_OP_TYPE_REDUCESCATTER || opDescPtr->GetType() == HCCL_KERNEL_OP_TYPE_REDUCE) {
     bRet = ge::AttrUtils::SetBool(opDescPtr, "_input_mutable", true);
     HCCL_DEBUG("node[%s] op type [%s] input mutable attr is set", opDescPtr->GetName().c_str(),
                opDescPtr->GetType().c_str());
@@ -1195,8 +1195,9 @@ HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam 
   hcomOpParam->aivCoreLimit = aivCoreLimit;
 
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_REDUCESCATTERV) {
-    // reducescatterv复用HcomOpParam的All2AllDataDes字段    
-    CHK_RET(HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
+    // reducescatterv复用HcomOpParam的All2AllDataDes字段
+    CHK_RET(
+        HcomOpUtils::GetReduceScatterVCountsDispl(const_cast<ge::Node &>(node), sendCounts, sendDispls, recvCounts));
     hcomOpParam->All2AllDataDes.sendCounts = static_cast<void *>(sendCounts.data());
     hcomOpParam->All2AllDataDes.sendDispls = static_cast<void *>(sendDispls.data());
     hcomOpParam->All2AllDataDes.recvCounts = static_cast<void *>(recvCounts.data());
