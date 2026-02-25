@@ -154,7 +154,6 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
       actual_size(this->name + "_actual_size"),
       que_depth(this->name + "_que_depth"),
       que_buf_num(this->name + "_que_buf_num"),
-      ub_scalar_name(this->name + "_ub_scalar"),
       que_share_offset("q" + std::to_string(tensor.attr.que.id) + "_reuse" + std::to_string(tensor.attr.mem.reuse_id) +
                        "_offset"),
       const_value(""),
@@ -162,7 +161,8 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
       que_depth_value(tensor.attr.que.depth),
       que_buf_num_value(tensor.attr.que.buf_num),
       merge_scope(tensor.attr.opt.merge_scope),
-      is_constant(ge::ascir::AscTensorUtils::IsConstTensor(tensor)) {
+      is_constant(ge::ascir::AscTensorUtils::IsConstTensor(tensor)),
+      ub_scalar_name(this->name + "_ub_scalar") {
   (void)tensor_name;
 }
 
@@ -2551,7 +2551,6 @@ bool Loop::IsBodyContainLoop() const {
 
 static bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, bool has_reduce_node) {
   (void)tiler;
-  size_t tile_inner_size = 0;
   for (const auto &tensor : tpipe.tensors) {
     size_t tile_inner_size = 0;
     for (auto axis_id : tensor.second.vectorized_axis) {
@@ -3046,6 +3045,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
 }
 
 Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const {
+  (void)graph;
   stringstream ss;
   std::string tmp;
 
