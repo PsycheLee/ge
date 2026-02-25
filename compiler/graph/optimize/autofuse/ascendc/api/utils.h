@@ -58,7 +58,7 @@ constexpr inline __aicore__ unsigned int Floor(unsigned int num) {
   return num;
 }
 
-constexpr inline __aicore__ float Rational(float a, float b) {
+constexpr inline __aicore__ double Rational(double a, double b) {
   return (a / b);
 }
 
