@@ -49,7 +49,7 @@ checkopts() {
   ENABLE_UT="off"
   ENABLE_ST="off"
   ENABLE_COV="off"
-  THREAD_NUM=8
+  THREAD_NUM=20
   MODEL_NAME="all"
   if [ -n "$ASCEND_INSTALL_PATH" ]; then
     ASCEND_INSTALL_PATH="$ASCEND_INSTALL_PATH"
@@ -211,6 +211,7 @@ build_test_ascendc_api_test() {
                     test_ascendc_api_v35 \
                     test_load_broadcast_store_codegen \
                     test_load_broadcast_multi_axis_store_codegen"
+  echo "make test_ascendc_api -j${THREAD_NUM} start"
   make -j${THREAD_NUM} $MAKE_TEST_TARGET
   echo "make test_ascendc_api success!"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}
@@ -838,7 +839,7 @@ build_ut_att() {
 }
 
 build_st_att() {
-  echo "$(date '+%F %T') create build directory and build att st";
+  echo "$(date '+%F %T') create build directory and build att st"
   cd "${BUILD_PATH}"
 
   CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
