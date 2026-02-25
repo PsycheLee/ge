@@ -356,8 +356,7 @@ class IrAttr {
 template <typename OpType>
 auto IrAttr<OpType>::GetTypeData() -> typename IrAttr<OpType>::TypeData& {
   static TypeData data = []() {
-    TypeData d;
-    memset(&d.type, 0, sizeof(d.type));
+    TypeData d = {};
     PyGetSetDef sentinel = {nullptr, nullptr, nullptr, nullptr, nullptr};
     d.getsetters.push_back(sentinel);  // 初始哨兵
     return d;
