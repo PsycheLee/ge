@@ -14,6 +14,8 @@
 #include "graph/op_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/taskdown_common.h"
+#include "graph/debug/ge_op_types.h"
+
 
 namespace ge {
 namespace {
@@ -96,5 +98,9 @@ bool Om2CodegenUtils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
 bool Om2CodegenUtils::IsSuppoprtAddrRefreshable(const uint64_t mem_type) {
   return (mem_type == static_cast<uint64_t>(MemoryAppType::kMemoryTypeFeatureMap)) ||
          (mem_type == static_cast<uint64_t>(MemoryAppType::kMemoryTypeModelIo));
+}
+
+bool Om2CodegenUtils::IsUnsupportedNodeType(const std::string &type) {
+  return ((type == VARIABLE) || (type == CONSTANTOP) || (type == CONSTPLACEHOLDER) || (type == QUEUE_DATA));
 }
 }
