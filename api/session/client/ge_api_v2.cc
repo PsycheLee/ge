@@ -144,7 +144,7 @@ static Status CheckOptionsValid(const std::map<std::string, std::string> &option
   const auto &iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
     (void)REPORT_PREDEFINED_ERR_MSG(
-          "E10060", std::vector<const char *>({"reason"}),
+          "E10060",
           std::vector<const char *>({"reason"}),
           std::vector<const char *>({"Options are not supported. ge.autoTuneMode has been discarded. Use the AOE tool for tuning."}));
     GELOGE(FAILED,
