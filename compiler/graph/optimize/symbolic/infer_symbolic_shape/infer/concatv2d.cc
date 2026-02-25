@@ -17,6 +17,31 @@
 
 namespace ge {
 namespace {
+graphStatus AddExtraShapeEnv(gert::InferSymbolShapeContext *context, int64_t concat_dim, size_t num_inputs, size_t start_shape_idx) {
+  const auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
+  const size_t axis = concat_dim + 1;
+  GELOGD("axis = %zu", axis);
+  if (axis < out_shape->GetDimNum() - 1UL) {
+    return GRAPH_SUCCESS;
+  }
+
+  // axis开始, concat各输入的轴大小一致
+  for (size_t k = 1; k < num_inputs; ++k) {
+    GELOGD("input %zu", k);
+    auto in_shape = context->GetInputSymbolShape(start_shape_idx + k);
+    GE_UNSUPPORTED_IF_NULL(in_shape);
+    auto input_axis_size = in_shape->GetDim(axis);
+    ge::Expression output_axis_size = out_shape->GetDim(axis);
+    for (size_t i = axis + 1; i < out_shape->GetDimNum(); ++i) {
+      input_axis_size = input_axis_size * in_shape->GetDim(i);
+      output_axis_size = output_axis_size * out_shape->GetDim(i);
+      GELOGD("eq: %s, %s", input_axis_size.Str().get(), output_axis_size.Str().get());
+      GE_ASSERT_TRUE(EXPECT_SYMBOL_EQ(input_axis_size, output_axis_size));
+    }
+  }
+  return GRAPH_SUCCESS;
+}
 
 /**
  * ConcatV2D 和 ConcatD 算子的符号化shape推导
@@ -91,6 +116,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
 
   // 将累计的拼接轴维数设置回输出shape中，结束。
   out_shape->MutableDims()[concat_axis] = total_concat_dim_size;
+  GE_ASSERT_GRAPH_SUCCESS(AddExtraShapeEnv(context, concat_dim, concat_num, start_shape_idx));
   return GRAPH_SUCCESS;
 }
 
