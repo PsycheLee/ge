@@ -59,6 +59,7 @@ ge::Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std
 }
 
 ge::Status ExtraInfoGenerator::GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code) {
+  (void)impl_code;
   const auto model_info = GetModelInfo(args_manager.GetTilingCaseId());
   GE_ASSERT_NOTNULL(model_info);
   return ge::SUCCESS;
