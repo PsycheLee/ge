@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "ambiguity_checker.h"
-#include "utils.h"
+#include "../utils.h"
 
 namespace ge {
 namespace es {
