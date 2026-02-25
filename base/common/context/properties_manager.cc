@@ -23,8 +23,11 @@
 #include "graph/utils/attr_utils.h"
 #include "base/err_msg.h"
 
-namespace ge {
+namespace {
 constexpr size_t kMaxErrorStrLength = 128U;
+}  // namespace
+
+namespace ge {
 PropertiesManager::PropertiesManager() {}
 
 // singleton
