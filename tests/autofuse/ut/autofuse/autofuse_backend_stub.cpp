@@ -46,9 +46,12 @@ int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, optimize::autoschedule::
   }
   return 0;
 }
+}
 
+namespace optimize::autoschedule {
 bool CanMergeAxisGroup(const optimize::autoschedule::AxisGroup &lhs, const optimize::autoschedule::AxisGroup &rhs,
                        optimize::autoschedule::AxisGroup &merged_group) {
+  (void)rhs;
   merged_group = lhs;
   return true;
 }

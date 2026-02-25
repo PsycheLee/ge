@@ -73,7 +73,7 @@ namespace {
       for (int i = 0; i < out_cnt; ++i) {
         op_desc->AddOutputDesc(tensor_desc->Clone());
       }
-      op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+      op_desc->AddInferFunc([](Operator &op) { (void)op; return GRAPH_SUCCESS; });
       return graph_->AddNode(op_desc);
     }
   
@@ -309,7 +309,7 @@ namespace {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
-  std::shared_ptr<AscGraph> TransposeAscGraphWithDataTensorOK(ge::AscGraph &graph) {
+  [[maybe_unused]] std::shared_ptr<AscGraph> TransposeAscGraphWithDataTensorOK(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     const Expression A = graph.CreateSizeVar("A");
     const Expression B = graph.CreateSizeVar("B");
@@ -729,7 +729,7 @@ namespace {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
-  std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastAscGraph(ge::AscGraph &graph) {
+  [[maybe_unused]] std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastAscGraph(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
     const Expression A = graph.CreateSizeVar("A");
@@ -2300,7 +2300,7 @@ namespace {
     compute_graph->SetGraphOutNodesInfo(output_nodes);
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
-  std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastNodeAscGraph0(ge::AscGraph &graph) {
+  [[maybe_unused]] std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastNodeAscGraph0(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
     const Expression A = graph.CreateSizeVar("A");
@@ -2467,7 +2467,7 @@ namespace {
 
 
   // torch流程到了后处理的图是带有broadcast和transpose节点的
-  std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastNodeAscGraph01(ge::AscGraph &graph) {
+  [[maybe_unused]] std::shared_ptr<AscGraph> TransposeAscGraphWithBroadcastNodeAscGraph01(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
     const Expression A = graph.CreateSizeVar("A");
@@ -2652,7 +2652,7 @@ namespace {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
-  std::shared_ptr<AscGraph> TransposeAscGraphWithDiffAxisSize(ge::AscGraph &graph) {
+  [[maybe_unused]] std::shared_ptr<AscGraph> TransposeAscGraphWithDiffAxisSize(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
     const Expression A = graph.CreateSizeVar("A");
@@ -2812,7 +2812,7 @@ namespace {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
-  std::shared_ptr<AscGraph> TransposeAscGraphWithNeedDelTransposeNode(ge::AscGraph &graph) {
+  [[maybe_unused]] std::shared_ptr<AscGraph> TransposeAscGraphWithNeedDelTransposeNode(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
     const Expression A = graph.CreateSizeVar("A");
@@ -10431,7 +10431,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     return builder.GetGraph();
   }
 
-  ComputeGraphPtr BuildGraphWithSubGraph(const std::string node_type = "") {
+  [[maybe_unused]] ComputeGraphPtr BuildGraphWithSubGraph(const std::string node_type = "") {
     auto root_builder = GraphBuilder("root", node_type);
     const auto &data0 = root_builder.AddNode("data0", "Data", 1, 1);
     const auto &case0 = root_builder.AddNode("case0", "Case", 1, 1);

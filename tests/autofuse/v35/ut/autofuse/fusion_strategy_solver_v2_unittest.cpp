@@ -43,6 +43,8 @@ using namespace autofuse;
 class UtestFusionStrategySolverV2 : public testing::Test {
  public:
   static std::shared_ptr<ge::AscGraph> CreatMulAscGraph(ge::AscGraph &graph, size_t out_num = 1, size_t in_num = 1) {
+    (void)out_num;
+    (void)in_num;
     auto ONE = Symbol(1);
     const Expression A = graph.CreateSizeVar("A");
     const Expression B = graph.CreateSizeVar("B");
@@ -1286,6 +1288,8 @@ class UtestFusionStrategySolverV2 : public testing::Test {
 
   class MockFusionDecider : public AscBackendFusionDecider {
     FusionPriority GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      (void)node1;
+      (void)node2;
       return FusionPriority::HIGH;
     }
 

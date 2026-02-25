@@ -212,7 +212,6 @@ tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
 )";
-  size_t idx = 0U;
   for (const auto &node_out : split->GetAllOutDataAnchors()) {
     loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node_out);
     auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
