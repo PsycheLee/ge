@@ -235,7 +235,6 @@ aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *a
 }
 
 Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
-  GELOGI("ldm GenArgsCode start.");
   domi::KernelContext kernel_context;
   uint32_t args_size = 0U;
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
@@ -294,10 +293,8 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     const auto &output_offsets = context.op_desc->GetOutputOffset();
 
     int32_t session_info_offset = -1;
-    GELOGI("ldm InitAicpuTaskExtInfo start.");
     auto ret = InitAicpuTaskExtInfo(reinterpret_cast<uint8_t *>(ext_info.data()), ext_info_size, context.op_desc,
                                     context.task_def, session_info_offset);
-    GELOGI("ldm InitAicpuTaskExtInfo end.");
     if (ret != SUCCESS) {
       GELOGW("InitAicpuTaskExtInfo failed.");
       return ret;
@@ -327,7 +324,6 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     
   }
 
-  GELOGI("ldm GenArgsCode end.");
   return SUCCESS;
 }
 
@@ -423,7 +419,6 @@ Status KernelTaskCodeGenerator::UpdateShapeAndType(const GeShape &shape, const D
 
 
 Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc, const domi::TaskDef &task_def, int32_t &session_info_offset) {
-  GELOGI("ldm InitAicpuTaskExtInfo start.");
   (void)task_def;
   std::string node_name = op_desc->GetName();
   const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
@@ -436,7 +431,6 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
 
   bool all_shape = false;
   (void)AttrUtils::GetBool(op_desc, kAllShapeInAicpu, all_shape);
-  GELOGI("ldm InitAicpuTaskExtInfo 1.");
   size_t offset = 0UL;
   while ((offset + sizeof(AicpuExtInfo)) <= ext_info_len) {
     auto tmp_ext_info_data = PtrAdd(ext_info, ext_info_len, offset);
@@ -665,9 +659,42 @@ Status KernelTaskCodeGenerator::GenWorkspaceAddr(TaskDistributionContext &contex
   return SUCCESS;
 }
 
+Status KernelTaskCodeGenerator::GetOrCreateInputVarName(TaskDistributionContext &context, size_t input_idx,
+                                                         size_t non_const_idx, const std::vector<int64_t> &input_offsets,
+                                                         std::string &input_ptr_name, std::vector<AstNode *> &input_nodes) {
+  const int64_t current_op_id = context.op_desc->GetId();
+  const int64_t op_index = context.op_index;
+  GE_ASSERT_TRUE(context.op_id_to_input_edges.find(current_op_id) != context.op_id_to_input_edges.end(),
+                 "[OM2] Current op_id %ld not found in op_id_to_input_edges", current_op_id);
+  const OpInputEdges &current_edges = context.op_id_to_input_edges.at(current_op_id);
+  GE_ASSERT_TRUE(input_idx < current_edges.input_op_ids.size(),
+                 "[OM2] Input index %zu out of range for op_id %ld", input_idx, current_op_id);
+  const int64_t src_op_id = current_edges.input_op_ids[input_idx];
+  const int32_t src_anchor_idx = current_edges.input_anchor_indices[input_idx];
+  if (src_op_id == kInvalidOpId) {
+    GELOGE(FAILED, "[OM2] Input %zu of op %s(%ld) is unconnected optional input, not supported",
+           input_idx, context.op_desc->GetName().c_str(), current_op_id);
+    return FAILED;
+  }
+  GE_ASSERT_TRUE(context.op_id_to_input_edges.find(src_op_id) != context.op_id_to_input_edges.end(),
+                 "[OM2] Source op_id %ld not found in op_id_to_input_edges", src_op_id);
+  OpInputEdges &src_edges = context.op_id_to_input_edges.at(src_op_id);
+  GE_ASSERT_TRUE(src_anchor_idx < static_cast<int32_t>(src_edges.output_var_names.size()),
+                 "[OM2] Source anchor index %d out of range for src_op_id %ld", src_anchor_idx, src_op_id);
+  if (!src_edges.output_var_names[src_anchor_idx].empty()) {
+    input_ptr_name = src_edges.output_var_names[src_anchor_idx];
+  } else {
+    input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(non_const_idx);
+    input_nodes.push_back(RAW_CODE_STMT(
+      "  auto " + input_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
+      std::to_string(input_offsets[non_const_idx]) + ");"));
+    src_edges.output_var_names[src_anchor_idx] = input_ptr_name;
+  }
+  return SUCCESS;
+}
+
 Status KernelTaskCodeGenerator::GenInputAddrCode(TaskDistributionContext &context) {
   GE_CHECK_NOTNULL_EXEC(context.op_desc, return FAILED);
-  const auto op_index = context.op_index;
   const size_t inputs_size = context.op_desc->GetInputsSize();
   const vector_bit_t &v_is_input_const = context.op_desc->GetIsInputConst();
   const auto &input_offsets = context.op_desc->GetInputOffset();
@@ -738,15 +765,8 @@ Status KernelTaskCodeGenerator::GenInputAddrCode(TaskDistributionContext &contex
       if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
         input_addr_nodes_.back().mem_type = MemoryAppType::kMemoryTypeModelIo;
       }
-      if (context.data_offset_to_varname.find(input_offset) != context.data_offset_to_varname.end()) {
-        input_ptr_name = context.data_offset_to_varname[input_offset];
-      } else {
-        input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(non_const_index);
-        input_addr_nodes_.back().nodes.push_back(RAW_CODE_STMT(
-          "  auto " + input_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
-          std::to_string(input_offsets[non_const_index]) + ");"));
-        context.data_offset_to_varname[input_offset] = input_ptr_name;
-      }
+      GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, i, non_const_index, input_offsets,
+                                                   input_ptr_name, input_addr_nodes_.back().nodes));
     }
     input_addr_nodes_.back().var_name = input_ptr_name;
     non_const_index++;
@@ -757,8 +777,9 @@ Status KernelTaskCodeGenerator::GenInputAddrCode(TaskDistributionContext &contex
 Status KernelTaskCodeGenerator::GenOutputAddrCode(TaskDistributionContext &context, const bool has_optional_addr) {
   GE_CHECK_NOTNULL_EXEC(context.op_desc, return FAILED);
   GELOGD("Start GetOutputDataAddrs: op_name[%s]", context.op_desc->GetName().c_str());
-  const auto op_index = context.op_index;
+  const int64_t op_index = context.op_index;
   const size_t outputs_size = context.op_desc->GetOutputsSize();
+  const int64_t current_op_id = context.op_desc->GetId();
   const std::vector<int64_t> v_output_offset = context.op_desc->GetOutputOffset();
   GE_IF_BOOL_EXEC(
       v_output_offset.size() != outputs_size,
@@ -775,6 +796,13 @@ Status KernelTaskCodeGenerator::GenOutputAddrCode(TaskDistributionContext &conte
            context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
     return FAILED;
   }
+  GE_ASSERT_TRUE(context.op_id_to_input_edges.find(current_op_id) != context.op_id_to_input_edges.end(),
+                 "[OM2] Current op_id %ld not found in op_id_to_input_edges", current_op_id);
+  OpInputEdges &current_edges = context.op_id_to_input_edges.at(current_op_id);
+  GE_ASSERT_TRUE(current_edges.output_var_names.size() == outputs_size,
+                 "[OM2] output_var_names size %zu != outputs_size %zu for op_id %ld",
+                 current_edges.output_var_names.size(), outputs_size, current_op_id);
+
   output_addr_nodes_.reserve(outputs_size);
   // TODO: 需要考虑fileconstant和var场景怎么报错
   for (size_t i = 0U; i < outputs_size; ++i) {
@@ -793,6 +821,7 @@ Status KernelTaskCodeGenerator::GenOutputAddrCode(TaskDistributionContext &conte
       if (has_optional_addr) {
         output_addr_nodes_.back().nodes.push_back(RAW_CODE_STMT("  auto " + output_ptr_name + " = nullptr;"));
         output_addr_nodes_.back().var_name = output_ptr_name;
+        current_edges.output_var_names[i] = output_ptr_name;  // Record even for optional output
       }
       GELOGD("[OM2] %s is an optional output, has option addr:%d.",
         context.op_desc->GetName().c_str(), static_cast<int32_t>(has_optional_addr));
@@ -822,12 +851,12 @@ Status KernelTaskCodeGenerator::GenOutputAddrCode(TaskDistributionContext &conte
       return FAILED;
     }
     if (context.model_io_offsets.find(v_output_offset[i]) != context.model_io_offsets.end()) {
-      input_addr_nodes_.back().mem_type = MemoryAppType::kMemoryTypeModelIo;
+      output_addr_nodes_.back().mem_type = MemoryAppType::kMemoryTypeModelIo;
     }
     output_addr_nodes_.back().nodes.push_back(RAW_CODE_STMT(
       "  auto " + output_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
       std::to_string(v_output_offset[i]) + ");"));
-    context.data_offset_to_varname[v_output_offset[i]] = output_ptr_name;
+    current_edges.output_var_names[i] = output_ptr_name;  // Record output variable name
     output_addr_nodes_.back().var_name = output_ptr_name;
   }
   return SUCCESS;
