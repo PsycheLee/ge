@@ -48,6 +48,9 @@ target_include_directories(npu_sched_model_loader PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
         .
         )
 
@@ -145,18 +148,6 @@ set(HELPER_EXEC_FWK_SRC_LIST
         deploy/execfwk/udf_proxy_client.cc
         deploy/execfwk/udf_executor_client.cc)
 
-set(HELPER_EXECUTOR_SRC_LIST
-        executor/cpu_id_resource_manager.cc
-        executor/cpu_sched_event_dispatcher.cc
-        executor/cpu_sched_model.cc
-        executor/cpu_sched_model_builder.cc
-        executor/cpu_tasks.cc
-        executor/dynamic_model_executor.cc
-        executor/engine_thread.cc
-        executor/event_handler.cc
-        executor/executor_context.cc
-        executor/proxy_dynamic_model_executor.cc)
-
 set(LIB_MODEL_DEPLOYER_SRC_LIST
         ${HELPER_COMMON_SRC_LIST}
         ${HELPER_DEPLOYER_SRC_LIST}
@@ -164,7 +155,6 @@ set(LIB_MODEL_DEPLOYER_SRC_LIST
         ${HELPER_FLOW_RM_SRC_LIST}
         ${HELPER_RESOURCE_MANAGER_SRC_LIST}
         ${HELPER_DEPLOYER_RPC_SRC_LIST}
-        ${HELPER_EXECUTOR_SRC_LIST}
         deploy/model_send/flow_model_sender.cc
         deploy/model_recv/flow_model_receiver.cc
         deploy/heterogeneous_execution_runtime.cc)
@@ -189,6 +179,9 @@ target_include_directories(model_deployer PRIVATE
         ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
         ${METADEF_DIR}/pkg_inc
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
         .
         )
 
@@ -235,7 +228,6 @@ target_link_libraries(model_deployer PRIVATE
         ge_common_base
         data_flow_base
         ge_executor_shared
-        npu_sched_model_loader
         gert
         error_manager
         dgw_client
@@ -271,6 +263,9 @@ target_include_directories(deployer_daemon PRIVATE
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${DEPLOYER_DAEMON_INC_LIST}
         ${METADEF_DIR}/pkg_inc
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
         )
 
 target_compile_options(deployer_daemon PRIVATE
@@ -366,6 +361,9 @@ target_include_directories(npu_executor_main PRIVATE
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${NPU_EXECUTOR_INC_LIST}
         ${METADEF_DIR}/pkg_inc
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
         )
 
 target_compile_options(npu_executor_main PRIVATE
@@ -475,6 +473,9 @@ target_include_directories(host_cpu_executor_main PRIVATE
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${HOST_CPU_EXECUTOR_INC_LIST}
         ${METADEF_DIR}/pkg_inc
+        ${TOP_DIR}/runtime/include/external
+        ${TOP_DIR}/runtime/include/external/acl
+        ${TOP_DIR}/runtime/include/external/acl/error_codes
         )
 
 target_compile_options(host_cpu_executor_main PRIVATE

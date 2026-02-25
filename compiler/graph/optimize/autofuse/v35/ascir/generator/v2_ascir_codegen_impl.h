@@ -50,6 +50,42 @@ GetConversionFromDtypeMap(const ge::AscNode &node, const std::map<ge::DataType, 
   return conversion_dtype;
 }
 
+bool IsAllVecAxisContinuous(const ge::AscNode &node) {
+  AscNodeInputs node_inputs = node.inputs;
+  AscNodeOutputs node_outputs = node.outputs;
+  for (size_t i = 0; i < node_inputs().size(); i++) {
+    if (node_inputs[i].attr.vectorized_axis.size() == 1) {
+      continue;
+    }
+    auto &attr = node_inputs[i].attr;
+    for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
+      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
+      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s input %zu vectorized_axis: %zu", node.GetName(), i, j);
+      auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
+      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
+        return false;
+      }
+    }
+  }
+  for (size_t i = 0; i < node_outputs().size(); i++) {
+    if (node_outputs[i].attr.vectorized_axis.size() == 1) {
+      continue;
+    }
+    auto &attr = node_outputs[i].attr;
+    for (size_t j = 1; j < attr.vectorized_axis.size(); j++) {
+      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[j]);
+      GE_ASSERT_TRUE(it != attr.axis.end(), "Incorrect axis ID in node: %s output %zu vectorized_axis: %zu", node.GetName(), i, j);
+      auto axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
+      ge::Expression cur_axis_stride = attr.repeats[axis_id] * attr.vectorized_strides[j];
+      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, attr.vectorized_strides[j - 1]) != ge::TriBool::kTrue) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /*********************************************************************************/
 class VfAscIrCodegenImpl : public AscIrCodegenV2 {
  public:
@@ -214,10 +250,16 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    std::map<ge::DataType, std::set<ge::DataType>> unsupported_map = {
-      {DT_UINT8, {DT_INT16}},
-      {DT_INT16, {DT_INT8}}
-    };
+    std::map<ge::DataType, std::set<ge::DataType>> supported_map = {
+ 	    {DT_FLOAT,   {DT_FLOAT16, DT_INT64, DT_INT16, DT_INT32, DT_BF16}},
+ 	    {DT_FLOAT16, {DT_UINT8, DT_INT8, DT_FLOAT}},
+ 	    {DT_INT32,   {DT_FLOAT, DT_INT16}},
+ 	    {DT_INT64,   {DT_INT32, DT_FLOAT}},
+ 	    {DT_BF16,    {DT_FLOAT}},
+ 	    {DT_UINT8,   {DT_FLOAT16}},
+ 	    {DT_INT8,    {DT_FLOAT16, DT_INT16}},
+ 	    {DT_INT16,   {DT_FLOAT, DT_UINT8}},
+ 	  };
     AscNodeInputs node_inputs = node.inputs;
     AscNodeOutputs node_outputs = node.outputs;
     uint32_t input_dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
@@ -227,13 +269,13 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
       return false;
     }
 
-    auto iter = unsupported_map.find(node_inputs[0].attr.dtype);
-    if (iter != unsupported_map.end()) {
+    auto iter = supported_map.find(node_inputs[0].attr.dtype);
+    if (iter != supported_map.end()) {
       if (iter->second.find(node_outputs[0].attr.dtype) != iter->second.end()) {
-        return false;
+        return true;
       }
     }
-    return true;
+    return false;
   }
 };
 
@@ -903,6 +945,26 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "GE";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
+        return false;
+      }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
+    return true;
+  }
 };
 
 class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -926,6 +988,26 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"compare_reg_base.h"};
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "EQ";
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
+        return false;
+      }
+    }
+    return true;
   }
 };
 
@@ -967,6 +1049,26 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     }
     return conversion_dtype;
   }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "NE";
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
+        return false;
+      }
+    }
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
+    return true;
+  }
 };
 
 class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -986,6 +1088,26 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "GT";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
+        return false;
+      }
+    }
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    return true;
   }
 };
 
@@ -1008,6 +1130,26 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "LE";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() != "Select") && (out_node->GetType() != "Where")) {
+        return false;
+      }
+    }
+    return true;
+  }
 };
 
 class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
@@ -1027,6 +1169,26 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "LT";
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroCompareApiCall";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
+    for (const auto &out_node : node.GetOutNodes()) {
+      if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
+        return false;
+      }
+    }
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    return true;
   }
 };
 
@@ -1147,9 +1309,11 @@ class AddAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "Add";
   }
-
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"scalar_add.h"};
+  }
   [[nodiscard]] std::string GetMicroApiCallName() const override {
-    return "MicroApiCall";
+    return "MicroAddApiCall";
   }
 
   [[nodiscard]] std::string GetMicroApiName() const override {
@@ -1162,7 +1326,10 @@ class AddAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    (void)node;
+    // 不支持第一个输入是scalar，支持第二个输入是scalar
+    if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
+      return false;
+    }
     return true;
   }
   [[nodiscard]] bool IsInplaceSupported(const ge::AscNode &add_node) const override {
@@ -1179,7 +1346,9 @@ class MulAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "Mul";
   }
-
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"scalar_mul.h"};
+  }
   [[nodiscard]] std::string GetMicroApiCallName() const override {
     return "MicroApiCall";
   }
@@ -1268,15 +1437,16 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "AscendC::Min";
   }
-
-  [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
-    return OnlySecondInputSupportScalar(is_scalar_list);
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"scalar_minimum.h"};
   }
   [[nodiscard]] bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
-
+  [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
   [[nodiscard]] std::string GetMicroApiCallName() const override {
     return "MicroApiCall";
   }
@@ -1307,7 +1477,9 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::string GetApiName() const override {
     return "AscendC::Max";
   }
-
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"scalar_maximum.h"};
+  }
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     return OnlySecondInputSupportScalar(is_scalar_list);
   }
@@ -1351,10 +1523,27 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"where_v2_reg_base.h"};
   }
-
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroWhereApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Select";
+  }
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
     return !is_scalar_list[0]; // 除第1个外都支持Scalar
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    auto in_node = node.GetInDataNodes().at(0);
+    if (in_node->GetType() == "Ge" || in_node->GetType() == "Eq" ||
+        in_node->GetType() == "Ne" || in_node->GetType() == "Le" ||
+        in_node->GetType() == "Lt" || in_node->GetType() == "Gt") {
+      return true;
+    }
+    return false;
   }
 };
 
@@ -1363,7 +1552,6 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
     return CalcSelectTmpSize(node);
   }
-
   [[nodiscard]] std::string GetApiCallName() const override {
     return "WhereApiCall";
   }
@@ -1373,10 +1561,27 @@ class SelectAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"duplicate.h", "where.h"};
   }
-
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
     return !is_scalar_list[0]; // 除第1个外都支持Scalar
+  }
+  [[nodiscard]] std::string GetMicroApiCallName() const override {
+    return "MicroWhereApiCall";
+  }
+  [[nodiscard]] std::string GetMicroApiName() const override {
+    return "Select";
+  }
+  [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
+    if (!IsAllVecAxisContinuous(node)) {
+      return false;
+    }
+    auto in_node = node.GetInDataNodes().at(0);
+    if (in_node->GetType() == "Lt" || in_node->GetType() == "Eq" ||
+        in_node->GetType() == "Ne" || in_node->GetType() == "Le" ||
+        in_node->GetType() == "Ge" || in_node->GetType() == "Gt") {
+      return true;
+    }
+    return false;
   }
 };
 /*********************************************************************************/
@@ -1735,7 +1940,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
     std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
       {DT_INT8, DT_FLOAT},
       {DT_INT16, DT_FLOAT},
-      {DT_UINT8, DT_FLOAT}
+      {DT_UINT8, DT_FLOAT16}
     };
     return GetConversionFromDtypeMap(node, dtype_conversion_map);
   }
@@ -1794,10 +1999,8 @@ class MatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
     return {"mat_mul_tiling_key.h",
-            "mat_mul_v3_common.h",
             "matmul_include_headers.h",
             "mat_mul_pingpong_basic_cmct.h",
-            "mat_mul_input_k_eq_zero_clear_output.h",
             "matmul.h"};
   }
 };
@@ -1811,11 +2014,9 @@ class BatchMatMulAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return "BatchMatMul";
   }
   std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"mat_mul_v3_common.h",
-            "batch_mat_mul_v3_tiling_key.h",
+    return {"batch_mat_mul_v3_tiling_key.h",
             "batch_matmul_include_headers.h",
             "mat_mul_pingpong_basic_cmct.h",
-            "mat_mul_input_k_eq_zero_clear_output.h",
             "batch_matmul.h"};
   }
 };

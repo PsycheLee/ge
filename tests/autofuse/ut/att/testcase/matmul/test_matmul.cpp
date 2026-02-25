@@ -17,6 +17,7 @@
 #include "gen_tiling_impl.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
+#include "test_common_utils.h"
 
 using namespace att;
 class TestGenMatmulModelInfoE2E : public ::testing::Test {
@@ -34,8 +35,8 @@ class TestGenMatmulModelInfoE2E : public ::testing::Test {
   }
 
   void TearDown() override {
-    // Code here will be called immediately after each test (right
-    // before the destructor).
+    // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
@@ -56,8 +57,7 @@ TEST_F(TestGenMatmulModelInfoE2E, case1) {
 
   auto ret = std::system(std::string("cp ").append(UT_DIR).append("/testcase/tiling_func_matmul_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(UT_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(UT_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(UT_DIR).append("/testcase/stub/register ./ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(UT_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_*_tiling_func.cpp -I ./ -o tiling_func_main -Werror");

@@ -28,6 +28,7 @@
 #include "ge/graph/ops_stub.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/dir_env.h"
 #include "ge/ge_api.h"
 #include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
@@ -41,111 +42,99 @@
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
 
 namespace ge {
-  class MockExchangeService : public ExchangeService {
-   public:
-    Status CreateQueue(int32_t device_id,
-                       const string &name,
-                       const MemQueueAttr &mem_queue_attr,
-                       uint32_t &queue_id) override {
-      queue_id = queue_id_gen_++;
-      return SUCCESS;
-    }
+class MockExchangeService : public ExchangeService {
+ public:
+  Status CreateQueue(int32_t device_id,
+                     const string &name,
+                     const MemQueueAttr &mem_queue_attr,
+                     uint32_t &queue_id) override {
+    queue_id = queue_id_gen_++;
+    return SUCCESS;
+  }
 
-    void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
-      return;
-    }
-    Status Enqueue(const int32_t device_id, const uint32_t queue_id, const void *const data,
-                  const size_t size, const ControlInfo &control_info) {
-      return SUCCESS;
-    }
+  void ResetQueueInfo(const int32_t device_id, const uint32_t queue_id) override {
+    return;
+  }
+  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const void *const data,
+                const size_t size, const ControlInfo &control_info) {
+    return SUCCESS;
+  }
 
-    Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
-                   const ControlInfo &control_info) override {
-      return SUCCESS;
-    }
-    Status Enqueue(const int32_t device_id, const uint32_t queue_id, const size_t size,
-                         const FillFunc &fill_func, const ControlInfo &control_info) {
-      return SUCCESS;
-    }
-    Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
-                   const ControlInfo &control_info) override {
-      return SUCCESS;
-    }
-    Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
-      return SUCCESS;
-    }
-    Status Dequeue(const int32_t device_id, const uint32_t queue_id, void *const data, const size_t size,
-                   ControlInfo &control_info) override {
-      return SUCCESS;
-    }
-    Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id,
-                                   std::shared_ptr<AlignedPtr> &aligned_ptr, const size_t size,
-                                   ControlInfo &control_info) override {
-      return SUCCESS;
-    }
+  Status Enqueue(int32_t device_id, uint32_t queue_id, size_t size, rtMbufPtr_t m_buf,
+                 const ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const size_t size,
+                       const FillFunc &fill_func, const ControlInfo &control_info) {
+    return SUCCESS;
+  }
+  Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
+                 const ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
+    return SUCCESS;
+  }
+  Status Dequeue(const int32_t device_id, const uint32_t queue_id, void *const data, const size_t size,
+                 ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id,
+                                 std::shared_ptr<AlignedPtr> &aligned_ptr, const size_t size,
+                                 ControlInfo &control_info) override {
+    return SUCCESS;
+  }
 
-    Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
-                                ControlInfo &control_info) override {
-      return SUCCESS;
-    }
-    Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
-      return SUCCESS;
-    }
-    Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
-      return SUCCESS;
-    }
+  Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
+                              ControlInfo &control_info) override {
+    return SUCCESS;
+  }
+  Status DequeueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) override {
+    return SUCCESS;
+  }
+  Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
+    return SUCCESS;
+  }
 
-    int queue_id_gen_ = 100;
-  };
+  int queue_id_gen_ = 100;
+};
 
-  class MockModelDeployer : public ModelDeployer {
-   public:
-    Status DeployModel(const FlowModelPtr &flow_model,
-                       DeployResult &deploy_result) override {
-      return SUCCESS;
-    }
-    Status Undeploy(uint32_t model_id) override {
-      return SUCCESS;
-    }
-    Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override {
-      node_mesh_index = {0, 0, device_id, 0};
-      return SUCCESS;
-    }
-  };
+class MockModelDeployer : public ModelDeployer {
+ public:
+  Status DeployModel(const FlowModelPtr &flow_model,
+                     DeployResult &deploy_result) override {
+    return SUCCESS;
+  }
+  Status Undeploy(uint32_t model_id) override {
+    return SUCCESS;
+  }
+  Status GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) override {
+    node_mesh_index = {0, 0, device_id, 0};
+    return SUCCESS;
+  }
+};
 
-  class MockExecutionRuntime : public ExecutionRuntime {
-   public:
-    Status Initialize(const map<std::string, std::string> &options) override {
-      return SUCCESS;
-    }
-    Status Finalize() override {
-      return SUCCESS;
-    }
-    ModelDeployer &GetModelDeployer() override {
-      return model_deployer_;
-    }
-    ExchangeService &GetExchangeService() override {
-      return exchange_service_;
-    }
+class MockExecutionRuntime : public ExecutionRuntime {
+ public:
+  Status Initialize(const map<std::string, std::string> &options) override {
+    return SUCCESS;
+  }
+  Status Finalize() override {
+    return SUCCESS;
+  }
+  ModelDeployer &GetModelDeployer() override {
+    return model_deployer_;
+  }
+  ExchangeService &GetExchangeService() override {
+    return exchange_service_;
+  }
 
-   private:
-    MockModelDeployer model_deployer_;
-    MockExchangeService exchange_service_;
-  };
-}
+ private:
+  MockModelDeployer model_deployer_;
+  MockExchangeService exchange_service_;
+};
 
 namespace dflow {
-using ge::Operator;
-using ge::GRAPH_SUCCESS;
-using ge::SUCCESS;
-using ge::FAILED;
-using ge::PARAM_INVALID;
-using ge::ComputeGraphPtr;
-using ge::Node;
-using ge::RunContext;
-using ge::TensorDesc;
-
-
 namespace {
 class TestProcessNodeEngine : public ge::NPUProcessNodeEngine {
   Status Initialize(const std::map<std::string, std::string> &options) override {
@@ -153,19 +142,6 @@ class TestProcessNodeEngine : public ge::NPUProcessNodeEngine {
     return FAILED;
   }
 };
-
-std::string getTargetPathByKeyDir(const std::string &full_path, const std::string &key_dir) {
-    std::string key = "/" + key_dir + "/"; 
-    size_t pos = full_path.find(key);
-    if (pos == std::string::npos) {
-        pos = full_path.rfind("/" + key_dir);
-        if (pos == std::string::npos) {
-            return "";
-        }
-        return full_path.substr(0, pos + key_dir.size() + 1);
-    }
-    return full_path.substr(0, pos + key.size() - 1);
-}
 
 ge::dflow::FlowGraph BuildFlowGraph() {
   std::string cmd = "mkdir -p temp; cd temp; touch libtest.so";
@@ -209,54 +185,6 @@ ge::dflow::FlowGraph BuildFlowGraph() {
   flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
   return flow_graph;
 }
-
-/**
- * @brief 创建引擎配置JSON文件
- * 该函数用于创建并写入一个引擎配置的JSON文件，并将其复制到目标路径
- */
-void CreateEngineConfigJson() {
-  GELOGI("Begin to create engine config json file.");  // 记录开始创建JSON配置文件的日志
-  // 定义JSON文件的基础路径
-  std::string json_file_path = "plugin/nnengine/ge_config";
-  // 获取模型路径
-  std::string dir_path = ge::GetModelPath();
-  GELOGI("Base path is %s.", dir_path.c_str());  // 记录基础路径信息
-  // 拼接完整的目录路径
-  dir_path.append(json_file_path);
-  // 创建目录的命令
-  std::string cmd = "mkdir -p " + dir_path;
-  system(cmd.c_str());  // 执行创建目录的命令
-  // 定义完整的文件路径
-  std::string file_path = dir_path + "/engine_conf.json";
-  // 删除已存在的配置文件
-  cmd = "rm -rf " + file_path;
-  system(cmd.c_str());  // 执行删除文件的命令
-  GELOGI("Begin to write into the config file: %s.", file_path.c_str());  // 记录开始写入配置文件的日志
-  // 创建文件输出流
-  std::ofstream ofs(file_path, std::ios::out);
-  EXPECT_EQ(!ofs, false);
-  ofs << "{\n"
-         "  \"schedule_units\" : [ {\n"
-         "    \"id\" : \"TS_1\",\n"
-         "    \"name\" : \"1980_hwts\",\n"
-         "    \"ex_attrs\" : \"\",\n"
-         "    \"cal_engines\" : [\n"
-         "      {\"id\" : \"DNN_VM_GE_LOCAL\", \"name\" : \"GE_LOCAL\", \"independent\" : false, \"attch\" : true, \"skip_assign_stream\" : true },\n"
-         "      {\"id\" : \"AIcoreEngine\", \"name\" : \"AICORE\", \"independent\" : false, \"attch\" : false, \"skip_assign_stream\" : false}\n"
-         "    ]\n"
-         "  } ]\n"
-         "}";
-  ofs.close();
-  GELOGI("Json config file %s has been written.", file_path.c_str());
-  std::string base_dir = ge::GetModelPath();
-  std::string key_dir = "build_ut";
-  std::string target_path = getTargetPathByKeyDir(base_dir, key_dir);
-  json_file_path = "/compiler/plugin/nnengine/ge_config";
-  target_path.append(json_file_path);
-  cmd = "mkdir -p " + target_path;
-  system(cmd.c_str());
-  cmd = "cp " + file_path + " " + target_path;
-  system(cmd.c_str());
 }
 
 class GeFakeOpsKernelBuilder : public ge::OpsKernelBuilder {
@@ -292,20 +220,27 @@ class MockMmpa : public ge::MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
-      return (void *) &InitializeHeterogeneousRuntime;
+    if (handle == &g_so_addr) {
+      if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
+        return (void *)&InitializeHeterogeneousRuntime;
+      }
+      return nullptr;
     }
     return dlsym(handle, func_name);
   }
   int32_t DlClose(void *handle) override {
-    return 0;
+    if (handle == &g_so_addr) {
+      return 0;
+    }
+    return MmpaStubApiGe::DlClose(handle);
   }
 };
-}
 
 class UtestDflowApi : public testing::Test {
  protected:
   static void SetUpTestSuite() {
+    // Init running dir env
+    ge::DirEnv::GetInstance().InitEngineConfJson();
     const std::map<AscendString, AscendString> options{};
     // now DFlowInitialize is not include GEInitialize, so add here.
     EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
@@ -463,7 +398,6 @@ TEST_F(UtestDflowApi, BuildGraphTest) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   DFlowSession session(options);
   ASSERT_EQ(session.BuildGraph(graph_id, inputs), FAILED); // not add graph
@@ -485,7 +419,6 @@ TEST_F(UtestDflowApi, BuildGraphTestInGESession) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   ge::Session session(options);
 
   auto graph = BuildFlowGraph();
@@ -505,7 +438,6 @@ TEST_F(UtestDflowApi, CompileGraphTestInGESession) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   ge::Session session(options);
 
   auto graph = BuildFlowGraph();
@@ -525,7 +457,6 @@ TEST_F(UtestDflowApi, BuildGraphWithTensorInfoTestInGESession) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   ge::Session session(options);
 
   auto graph = BuildFlowGraph();
@@ -555,7 +486,6 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphFetch) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   DFlowSession session(options);
   ASSERT_EQ(session.FeedDataFlowGraph(graph_id, inputs, data_flow_info, 0), FAILED); // not add graph
@@ -583,7 +513,6 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphWithoutRun) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   DFlowSession session(options);
   auto graph1 = BuildFlowGraph();
@@ -629,7 +558,6 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphWithIndex) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   DFlowSession session(options);
   ASSERT_EQ(session.FeedDataFlowGraph(graph_id, indexes, inputs, data_flow_info, 0), FAILED); // not add graph
@@ -667,7 +595,6 @@ TEST_F(UtestDflowApi, FeedDataFlowGraphWithFlowMsg) {
   ge::OpsKernelBuilderPtr builder = ge::MakeShared<GeFakeOpsKernelBuilder>();
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameAiCore, builder);
   ge::OpsKernelBuilderRegistry::GetInstance().Register(ge::kEngineNameGeLocal, builder);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   DFlowSession session(options);
   ASSERT_EQ(session.FeedDataFlowGraph(graph_id, inputs, 0), FAILED); // not add graph
@@ -717,7 +644,6 @@ TEST_F(UtestDflowApi, FeedRawData) {
   uint64_t sample_data = 100;
   ge::RawData raw_data = {.addr = reinterpret_cast<void *>(&sample_data), .len = sizeof(uint64_t)};
   EXPECT_EQ(session1.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), FAILED);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   auto graph = BuildFlowGraph();
   DFlowSession session2(options);
@@ -753,7 +679,7 @@ TEST_F(UtestDflowApi, test_build) {
   ge::FlowModelBuilder &builer = impl.dflow_graph_manager_.flow_model_builder_;
   EXPECT_FALSE(builer.process_node_engines_.empty());
   auto pne_iter = builer.process_node_engines_.find(ge::PNE_ID_NPU);
-  EXPECT_NE(pne_iter, builer.process_node_engines_.cend());
+  ASSERT_NE(pne_iter, builer.process_node_engines_.cend());
   ge::ProcessNodeEnginePtr pne = pne_iter->second;
   ComputeGraphPtr graph = ge::MakeShared<ge::ComputeGraph>("test");
   ge::PneModelPtr model;
@@ -761,5 +687,6 @@ TEST_F(UtestDflowApi, test_build) {
   // graph invalid
   EXPECT_NE(pne->BuildGraph(0, graph, options, {}, model), ge::SUCCESS);
   impl.Finalize();
+}
 }
 }
