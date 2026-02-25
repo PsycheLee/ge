@@ -457,7 +457,7 @@ target_compile_definitions(ge_common_base PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
-target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+target_compile_options(ge_common_base PRIVATE -g -O0 ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_include_directories(ge_common_base PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

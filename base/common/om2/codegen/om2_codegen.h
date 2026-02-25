@@ -26,15 +26,6 @@
 #include "common/om2/codegen/om2_code_printer.h"
 
 namespace ge {
-// Runtime parameters extracted from model
-struct Om2RuntimeParam {
-  uint32_t stream_num = 0U;
-  uint32_t notify_num = 0U;
-  uint32_t event_num = 0U;
-  uint32_t label_num = 0U;
-  uint32_t kernel_bin_num = 0U;
-};
-
 // Context for om2 code generation
 struct Om2CodegenContext {
   ge::GeModelPtr ge_model;
@@ -43,6 +34,9 @@ struct Om2CodegenContext {
   std::vector<TaskCodeGeneratorPtr> task_code_generator_list;
   std::unordered_map<std::string, uint32_t> func_handle_indices;
   AstContext ast_ctx;
+  ArgsInfo args_info;
+  uint32_t aicpu_task_num = 0U;
+  std::set<int64_t> model_io_offsets;
 };
 
 using Program = std::array<std::vector<AstNode *>, static_cast<size_t>(GeneratedFileIndex::kEnd)>;

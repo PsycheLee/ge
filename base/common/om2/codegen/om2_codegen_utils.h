@@ -16,6 +16,12 @@
 #include "framework/common/taskdown_common.h"
 
 namespace ge {
+enum class MemoryAppType : int32_t {
+  kMemoryTypeFix,  // const and var and fix fm
+  kMemoryTypeFeatureMap,
+  kMemoryTypeModelIo,
+  kEnd
+};
 class Om2CodegenUtils {
  public:
   static std::string GetKernelNameWithExtension(const std::string &kernel_name);
@@ -24,6 +30,9 @@ class Om2CodegenUtils {
   static bool IsSupportedTask(ModelTaskType model_task_type);
   static bool IsAllKernel(const ModelTaskType task_type);
   static bool IsAICoreKernel(const ge::ccKernelType kernel_type);
+  static bool RequireBinaryKernel(const ModelTaskType kernel_type);
+  static bool RequireArgsTable(ModelTaskType model_task_type);
+  static bool IsSuppoprtAddrRefreshable(const uint64_t mem_type);
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H

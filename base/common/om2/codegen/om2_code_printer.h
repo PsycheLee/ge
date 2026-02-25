@@ -17,6 +17,7 @@ namespace ge {
 enum class GeneratedFileIndex {
   kKernelRegistryFile = 0U,
   kResourcesFile,
+  kArgsManagerFile,
   kLoadingAndRunningFile,
   kInterfaceHeaderFile,
   kCMakeListsFile,

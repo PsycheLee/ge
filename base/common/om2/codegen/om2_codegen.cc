@@ -28,6 +28,8 @@ namespace {
 constexpr int32_t kCppFileExtLen = 4;
 
 void InitRuntimeParams(const GeModelPtr &ge_model, Om2RuntimeParam &runtime_param) {
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, runtime_param.mem_size);
+  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, runtime_param.weight_size);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_STREAM_NUM, runtime_param.stream_num);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_NOTIFY_NUM, runtime_param.notify_num);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_EVENT_NUM, runtime_param.event_num);
@@ -42,9 +44,11 @@ Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
-    // TODO: 适配所有task类型后去除
+    // TODO: 适配所有task类型后去除，当前校验报错
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      continue;
+      GELOGE(FAILED, "[OM2] Unsupported task type %s, task def %s", static_cast<int32_t>(task_type),
+             task_def->DebugString().c_str());
+      return FAILED;
     }
     auto &task_code_generator = task_code_generator_list.at(i);
     task_code_generator = TaskCodeGeneratorFactory::Instance().Create(task_type);
@@ -68,7 +72,7 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
     for (const auto *node : program[i]) {
       if (node != nullptr) {
         std::string code_content;
-        GE_ASSERT_SUCCESS(node->Accept(emitter, code_content));
+        GE_ASSERT_SUCCESS(node->Accept(emitter, code_content), "[OM2] Program %zu code generation failed.", i);
         code_printer.AddLine(static_cast<GeneratedFileIndex>(i), code_content);
       }
     }
@@ -102,7 +106,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   is_code_compiled_ = false;
   Om2CodegenContext context;
   context.ge_model = ge_model;
-  CreateTaskCodeGenerators(ge_model, context.task_code_generator_list);
+  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators(ge_model, context.task_code_generator_list));
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
   context.runtime_ws_dir = ws_dir_ + "runtime";
   GE_ASSERT_SUCCESS(ge::CreateDir(context.runtime_ws_dir), "Failed to create om2 work dir: [%s]",
@@ -115,6 +119,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   GE_ASSERT_SUCCESS(GenerateResourcesSource(context, program));
   GE_ASSERT_SUCCESS(GenerateLoadAndRunSource(context, program));
   GE_ASSERT_SUCCESS(GenerateCMakeLists(context, program));
+  GE_ASSERT_SUCCESS(GenerateArgsManagerSource(context, program));
 
   std::vector<std::string> all_file_paths;
   GE_ASSERT_SUCCESS(WriteProgramToFiles(program, context.runtime_ws_dir, ge_model->GetName(), all_file_paths));
