@@ -1408,7 +1408,6 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndEleLoweringCanfuseStaticNoLifting) {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"64", "96", "16"});
     auto split_outputs = es::SplitD(data0,1,3);
-    int index = 0 ;
     split_outputs[0].SetSymbolShape({"64", "32", "16"});
     es_graph_->SetOutput(split_outputs[0],0);
 
@@ -1765,7 +1764,7 @@ TEST_F(UTestLoweringAndCanfuseV2, FlattenSplitLoweringCanfuseLifting) {
     int index = 0 ;
     for (auto output: split0_outputs) {
       output.SetSymbolShape({"32", "32", "20"});
-      auto esb_out = output.GetEsbTensor();
+      (void)output.GetEsbTensor();
     }
     auto split1_outputs = es::Split(split_dim,split0_outputs[0],4);
     for (auto output: split1_outputs) {
@@ -1811,7 +1810,6 @@ TEST_F(UTestLoweringAndCanfuseV2, FlattenSplitVLoweringCanfuseLifting) {
     int index = 0 ;
     for (auto output: split0_outputs) {
       output.SetSymbolShape({"32", "32", "20"});
-      auto esb_out = output.GetEsbTensor();
     }
     auto size_splits1 = CreateConst(*es_graph_, ge::DT_INT64, {4}, std::vector<int64_t>{8,8,8,8});
     auto split1_outputs = es::SplitV(split0_outputs[0],size_splits1,split_dim,4);
@@ -1851,12 +1849,10 @@ TEST_F(UTestLoweringAndCanfuseV2, FlattenSplitDLoweringCanfuseLifting) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"32", "64", "20"});
-    auto split_dim = CreateConst(*es_graph_,DT_INT64,{1},std::vector<int64_t>{1});
     auto split0_outputs = es::SplitD(data0,1,2);
     int index = 0 ;
     for (auto output: split0_outputs) {
       output.SetSymbolShape({"32", "32", "20"});
-      auto esb_out = output.GetEsbTensor();
     }
     auto split1_outputs = es::SplitD(split0_outputs[0],1,4);
     for (auto output: split1_outputs) {
@@ -2149,7 +2145,7 @@ TEST_F(UTestLoweringAndCanfuseV2, SplitAndReduceAndAbsSplitLowFuseRatio) {
     }
     auto abs0 = es::Abs(split0_outputs[0]);
     abs0.SetSymbolShape({"32", "32", "16", "64"});
-    for (int32_t i = 0; i < 5U; i++) {
+    for (size_t i = 0; i < 5U; i++) {
       auto reduce_axis = CreateConst(*es_graph_,DT_INT64,{1},std::vector<int64_t>{3});
       auto reduce = es::ReduceAny(split0_outputs[i],reduce_axis);
       reduce.SetSymbolShape({"32", "32", "16"});

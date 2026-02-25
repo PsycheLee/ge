@@ -217,8 +217,7 @@ REG_OP(ConcatD)
    ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = false;
    EXPECT_EQ(multiConcatFusionPro.Run(graph), ge::GRAPH_SUCCESS);
    ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
-   auto result = multiConcatFusionPro.Run(graph);
- 
+
    for (auto &node : graph->GetDirectNode()) {
      //if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D)) {
        printf("Graph_multisliceConcat_CountFusionOutAnchor:split_out_name is %s start;\n",
@@ -374,7 +373,7 @@ REG_OP(ConcatD)
    graph->TopologicalSorting();
    GE_DUMP(graph, "PatternFusionBeforeAutoFuseUT_BeforeFlattenSplitDPass");
    FlattenSplitPass multiSplitFusionPro;
-   auto result = multiSplitFusionPro.Run(graph);
+   multiSplitFusionPro.Run(graph);
    GE_DUMP(graph, "PatternFusionBeforeAutoFuseUT_AfterFlattenSplitDPass");
 
    for (auto &node : graph->GetDirectNode()) {
@@ -494,7 +493,7 @@ REG_OP(ConcatD)
 
    graph->TopologicalSorting();
    FlattenSplitPass multiSplitFusionPro;
-   auto result = multiSplitFusionPro.Run(graph);
+   multiSplitFusionPro.Run(graph);
 
    for (auto &node : graph->GetDirectNode()) {
      // if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD)) {
@@ -661,7 +660,7 @@ REG_OP(ConcatD)
    graph->TopologicalSorting();
    GE_DUMP(graph, "PatternFusionBeforeAutoFuseUT_BeforeFlattenSplitPass");
    FlattenSplitPass multiSplitFusionPro;
-   auto result = multiSplitFusionPro.Run(graph);
+   multiSplitFusionPro.Run(graph);
    GE_DUMP(graph, "PatternFusionBeforeAutoFuseUT_AfterFlattenSplitPass");
    for (auto &node : graph->GetDirectNode()) {
      // if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD)) {
@@ -819,7 +818,7 @@ REG_OP(ConcatD)
    SplitNode2_2->GetOpDesc()->UpdateOutputDesc(3, tensor_desc_c);
    graph->TopologicalSorting();
    FlattenSplitPass multiSplitFusionPro;
-   auto result = multiSplitFusionPro.Run(graph);
+   multiSplitFusionPro.Run(graph);
    for (auto &node : graph->GetDirectNode()) {
      // if ((node->GetType() == SPLITV) || (node->GetType() == SPLITVD)) {
        printf("Graph_multiSplit_CountFusionOutAnchor:split_out_name is %s start;\n",
@@ -1157,8 +1156,8 @@ REG_OP(ConcatD)
        ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
    graph->TopologicalSorting();
    FlattenConcatPass multiConcatFusionPro;
-   auto result = multiConcatFusionPro.Run(graph);
- 
+   multiConcatFusionPro.Run(graph);
+
    for (auto &node : graph->GetDirectNode()) {
      //if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D)) {
        printf("Graph_multisliceConcat_CountFusionOutAnchor:split_out_name is %s start;\n",
@@ -1339,7 +1338,7 @@ REG_OP(ConcatD)
   graph->TopologicalSorting();
 
   PatternFusion multiconcatFusionpattern;
-  auto result = multiconcatFusionpattern.RunAllPatternFusion(graph);
+  multiconcatFusionpattern.RunAllPatternFusion(graph);
 
   for (auto &node : graph->GetDirectNode()) {
     //if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D)) {
@@ -1567,8 +1566,6 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_4) {
   ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
-  FlattenConcatPass multiConcatFusionPro;
-  auto result = multiConcatFusionPro.Run(graph);
 
   for (auto &node : graph->GetDirectNode()) {
     //if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D)) {
@@ -1783,8 +1780,6 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_5) {
   ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
-  FlattenConcatPass multiConcatFusionPro;
-  auto result = multiConcatFusionPro.Run(graph);
 
   for (auto &node : graph->GetDirectNode()) {
     //if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D)) {
@@ -2000,8 +1995,6 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_6) {
   ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
-  FlattenConcatPass multiConcatFusionPro;
-  auto result = multiConcatFusionPro.Run(graph);
 
   for (auto &node : graph->GetDirectNode()) {
     //if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D)) {
@@ -2074,8 +2067,6 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_7) {
   ConcatNode1_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_a);
 
   graph->TopologicalSorting();
-  FlattenConcatPass multiConcatFusionPro;
-  auto result = multiConcatFusionPro.Run(graph);
 
   for (auto &node : graph->GetDirectNode()) {
       printf("Graph_multisliceConcat_CountFusionOutAnchor:split_out_name is %s start;\n",
