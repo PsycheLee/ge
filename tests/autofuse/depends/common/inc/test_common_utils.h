@@ -19,10 +19,6 @@ namespace test {
 
 // 清理测试用例生成的临时文件和stub拷贝
 inline void CleanupTestArtifacts() {
-  static bool debug = std::getenv("ASCEND_GLOBAL_LOG_LEVEL") == "0";
-  if (debug) {
-    return;
-  }
   // 删除stub相关目录和文件
   system("rm -rf ./stub ./tiling ./register ./graph ./lib ./kernel_tiling");
   // 删除公共文件
