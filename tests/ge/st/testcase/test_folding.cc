@@ -48,7 +48,6 @@ class TestClipByValue : public Kernel {
     return SUCCESS;
   }
 };
-REGISTER_COMPUTE_NODE_KERNEL(ClipByValue, TestClipByValue);
 
 const char *kFakeWhere = "FakeWhere";
 class TestWhereKernelAicpu : public Kernel {
@@ -65,7 +64,6 @@ public:
     return SUCCESS;
   }
 };
-REGISTER_COMPUTE_NODE_KERNEL(kFakeWhere, TestWhereKernelAicpu);
 
 namespace {
   graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
