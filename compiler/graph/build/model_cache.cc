@@ -188,13 +188,16 @@ Status ModelCache::InitCacheFileByIdx(const std::string &cache_path) {
                       "Failed to read cache index list from file:%s", index_file_.c_str());
     for (const auto &idx : cache_file_list) {
       if (idx.graph_key == cache_index_.graph_key) {
-        GE_CHK_BOOL_RET_STATUS(CheckFileExist(idx.cache_file_name), FAILED,
-                               "cache file[%s] in cache index file[%s] is not exits.",
-                               idx.cache_file_name.c_str(), index_file_.c_str());
-        GE_CHK_BOOL_RET_STATUS((idx.var_desc_file_name.empty() || CheckFileExist(idx.cache_file_name)),
-                               FAILED,
-                               "var desc file[%s] in cache index file[%s] is not exits.",
-                               idx.var_desc_file_name.c_str(), index_file_.c_str());
+        if (!CheckFileExist(idx.cache_file_name)) {
+          GELOGW("cache file[%s] in cache index file[%s] is not exists.",
+              idx.cache_file_name.c_str(), index_file_.c_str());
+          return SUCCESS;
+        }
+        if (!(idx.var_desc_file_name.empty() || CheckFileExist(idx.cache_file_name))) {
+          GELOGW("var desc file[%s] in cache index file[%s] is not exists.",
+              idx.var_desc_file_name.c_str(), index_file_.c_str());
+          return SUCCESS;
+        }
         GELOGI("Matched graph_key[%s] success, cache om file = %s, cache var desc file = %s, cache dir = %s.",
                cache_index_.graph_key.c_str(), idx.cache_file_name.c_str(),
                idx.var_desc_file_name.c_str(), cache_path.c_str());
