@@ -31,19 +31,26 @@ Status BufferFusionPassBase::GetFusionNodes(const BufferFusionMapping &mapping,
 
 Status BufferFusionPassBase::GetMixl2FusionNodes(const BufferFusionMapping &mapping,
                                                  std::vector<ge::NodePtr> &fusion_nodes) {
+  (void)mapping;
+  (void)fusion_nodes;
   return NOT_CHANGED;
 }
 
 Status BufferFusionPassBase::PostFusion(const ge::NodePtr &fused_node) {
+  (void)fused_node;
   return SUCCESS;
 }
 
 Status BufferFusionPassBase::CalcFusionOpSliceInfo(vector<ge::NodePtr> &fusion_nodes, OpCalcInfo &op_slice_info) {
+  (void)fusion_nodes;
+  (void)op_slice_info;
   return SUCCESS;
 }
 
 Status BufferFusionPassBase::CheckNodeCanFusion(const BufferFusionNodeDescMap &fusion_nodes,
                                                 const ge::NodePtr &next_node) {
+  (void)fusion_nodes;
+  (void)next_node;
   return SUCCESS;
 }
 
