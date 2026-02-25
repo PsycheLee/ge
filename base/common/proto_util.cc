@@ -77,7 +77,14 @@ bool ReadProtoFromText(const char_t *const file, google::protobuf::Message *cons
 
   std::ifstream fs(real_path.c_str(), std::ifstream::in);
   if (!fs.is_open()) {
-    REPORT_INNER_ERR_MSG("E19999", "open file:%s failed", real_path.c_str());
+    char_t err_buf[kMaxErrorStrLength + 1U] = {};
+    const std::string errmsg = "[Errno " + std::to_string(mmGetErrorCode()) + "] " +
+                               mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
+    (void)REPORT_PREDEFINED_ERR_MSG(
+        "E13001",
+        std::vector<const char *>({"file", "errmsg"}),
+        std::vector<const char *>({real_path.c_str(), errmsg.c_str()})
+    );
     GELOGE(ge::FAILED, "[Open][ProtoFile]Failed, real path %s, orginal file path %s",
            real_path.c_str(), file);
     return false;
