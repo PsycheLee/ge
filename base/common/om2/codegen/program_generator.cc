@@ -368,26 +368,27 @@ Status GenConstInputs(Om2CodegenContext &context, std::vector<AstNode *> &const_
 Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_nodes) {
   std::string InitHead =
       R"(aclError Om2ArgsTable::Init(uint64_t *session_id, uint64_t *kernel_id) {
+  args_size_ = )" + std::to_string(context.args_info.host_args_len) + R"(;
   host_args_.clear();)";
   ast_nodes.push_back(RAW_CODE_STMT(InitHead));
-  ast_nodes.push_back(RAW_CODE_STMT("  host_args_.resize(" + std::to_string(context.args_info.host_args_len) + ");"));
+  ast_nodes.push_back(RAW_CODE_STMT("  host_args_.resize(args_size_);"));
   ast_nodes.push_back(RAW_CODE_STMT(
-    "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_.addr, " + std::to_string(context.args_info.host_args_len) +
-    ", ACL_MEM_MALLOC_HUGE_FIRST));"));
+    "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
   ast_nodes.push_back(RAW_CODE_STMT("  dev_ext_info_mem_ptrs_.resize(" + std::to_string(context.aicpu_task_num) + ");"));
   
   std::stringstream code_stream;
-  EMIT_CODE(code_stream, "\n  // ============================= Assemble Args Info ===============================");
-  EMIT_CODE(code_stream, "  host_args_info_ = {");
+  EMIT_CODE(code_stream, "  args_info_ = {");
   for (size_t i = 0UL; i < context.args_info.args_offset.size(); ++i) {
-    EMIT_CODE(code_stream, "    {GET_ADDR(host_args_.data(), " + std::to_string(context.args_info.args_offset[i]) + "), "
-                            + std::to_string(context.args_info.args_sizes[i]) + "},");
+    EMIT_CODE(code_stream,
+              "    {GetHostArgAddr(" + std::to_string(context.args_info.args_offset[i]) + "), GetDevArgAddr(" + std::
+              to_string(context.args_info.args_offset[i]) + "), "
+              + std::to_string(context.args_info.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
 
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
   for (size_t i = 0UL; i < context.args_info.io_addr_offset.size(); ++i) {
-    EMIT_CODE(code_stream, "    GET_ADDR(host_args_.data(), " + std::to_string(context.args_info.io_addr_offset[i]) +"),");
+    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(context.args_info.io_addr_offset[i]) +"),");
   }
   EMIT_CODE(code_stream, "  };");
   EMIT_CODE(code_stream, "  return ACL_SUCCESS;");
@@ -403,18 +404,30 @@ Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_
   }
 }
 
-ArgsInfo *Om2ArgsTable::GetHostArgs(size_t index) {
-  if (index >= host_args_info_.size()) {
+ArgsInfo *Om2ArgsTable::GetArgsInfo(size_t index) {
+  if (index >= args_info_.size()) {
     return nullptr;
   }
-  return &host_args_info_[index];
+  return &args_info_[index];
 }
 
-void *Om2ArgsTable::GetDevArgAddrByOffset(size_t offset) {
-  if (offset >= dev_args_.size) {
+void *Om2ArgsTable::GetDevArgAddr(size_t offset) {
+  if (offset >= args_size_) {
     return nullptr;
   }
-  return GET_ADDR(dev_args_.addr, offset);
+  return GET_ADDR(dev_args_, offset);
+}
+
+void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
+  if (offset >= args_size_) {
+    return nullptr;
+  }
+  return GET_ADDR(host_args_.data(), offset);
+}
+
+aclError Om2ArgsTable::CopyArgsToDevice() {
+  OM2_CHK_STATUS(aclrtMemcpy(dev_args_, args_size_, host_args_.data(), args_size_, ACL_MEMCPY_HOST_TO_DEVICE));
+  return ACL_SUCCESS;
 }
 )";
   ast_nodes.push_back(RAW_CODE_STMT(getHostArgsFunc));
@@ -523,7 +536,8 @@ struct AicpuSessionInfo {
   bool sessFlag;
 };
 struct ArgsInfo {
-  void *addr;
+  void *host_addr;
+  void *dev_addr;
   size_t size;
 };
 
@@ -559,12 +573,15 @@ void GenInterfaceHeaderOm2ArgsTableClass(Om2CodegenContext &context, Program &pr
   Om2ArgsTable() = default;
   ~Om2ArgsTable();
   aclError Init(uint64_t *session_id, uint64_t *kernel_id);
-  ArgsInfo *GetHostArgs(size_t index);
-  void *GetDevArgAddrByOffset(size_t offset);
+  ArgsInfo *GetArgsInfo(size_t index);
+  void *GetDevArgAddr(size_t offset);
+  void *GetHostArgAddr(size_t offset);
+  aclError CopyArgsToDevice();
  private:
-  std::vector<ArgsInfo> host_args_info_;
+  int64_t args_size_;
+  std::vector<ArgsInfo> args_info_;
   std::vector<uint8_t> host_args_;
-  ArgsInfo dev_args_;
+  void *dev_args_;
   std::vector<void *> iow_args_addrs_;
   std::vector<void *> dev_ext_info_mem_ptrs_;
 };)";
@@ -959,6 +976,7 @@ Status GenRunImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_
   }
 )" + input_memcpy_tensor_data_async_content.str() +
                         R"(
+  OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
 )" + output_memcpy_tensor_data_async_content.str() +
                         R"(
@@ -975,7 +993,7 @@ aclError Om2Model::Run(
   }
 )" + input_memcpy_tensor_data_content.str() +
                         R"(
-  // 2. model执行
+  OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
 )" + output_memcpy_tensor_data_content.str() +
                         R"(

@@ -19,9 +19,9 @@
 #include "common/om2/codegen/emitter/cpp_emitter.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
+#include "graph_metadef/graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 
-#include <file_utils.h>
 
 namespace ge {
 namespace {
@@ -34,6 +34,20 @@ void InitRuntimeParams(const GeModelPtr &ge_model, Om2RuntimeParam &runtime_para
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_NOTIFY_NUM, runtime_param.notify_num);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_EVENT_NUM, runtime_param.event_num);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_LABEL_NUM, runtime_param.label_num);
+}
+
+bool CheckGraphNodes(const GeModelPtr &ge_model) {
+  auto compute_graph = ge_model->GetGraph();
+  GE_CHECK_NOTNULL(compute_graph);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (Om2CodegenUtils::IsUnsupportedNodeType(op_desc->GetType())) {
+      GELOGE(FAILED, "[OM2] Op %s has supported node type %s.", op_desc->GetNamePtr(), op_desc->GetType().c_str());
+      return false;
+    }
+  }
+  return true;
 }
 
 Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
@@ -106,9 +120,10 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   is_code_compiled_ = false;
   Om2CodegenContext context;
   context.ge_model = ge_model;
+  GE_ASSERT_TRUE(CheckGraphNodes(ge_model));
   GE_ASSERT_SUCCESS(CreateTaskCodeGenerators(ge_model, context.task_code_generator_list));
   GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
-  context.runtime_ws_dir = ws_dir_ + "runtime";
+  context.runtime_ws_dir = ws_dir_ + "runtime/";
   GE_ASSERT_SUCCESS(ge::CreateDir(context.runtime_ws_dir), "Failed to create om2 work dir: [%s]",
                     context.runtime_ws_dir.c_str());
   InitRuntimeParams(ge_model, context.runtime_param);

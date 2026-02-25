@@ -33,6 +33,7 @@ class Om2CodegenUtils {
   static bool RequireBinaryKernel(const ModelTaskType kernel_type);
   static bool RequireArgsTable(ModelTaskType model_task_type);
   static bool IsSuppoprtAddrRefreshable(const uint64_t mem_type);
+  static bool IsUnsupportedNodeType(const std::string &type);
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H
