@@ -2559,6 +2559,7 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
   ss << "#include <cfloat>" << std::endl;
   ss << "#include <vector>" << std::endl;
   ss << "#include <unordered_set>" << std::endl;
+  ss << "#include <array>" << std::endl;
   ss << std::endl;
   ss << "typedef long int (*ProfilingCallback)(";
   ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
