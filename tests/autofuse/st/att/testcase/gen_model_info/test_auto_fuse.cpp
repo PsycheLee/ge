@@ -17,6 +17,8 @@
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
 #include "graph_construct_utils.h"
+#include "common/test_common_utils.h"
+#include "test_common_utils.h"
 
 using namespace att;
 using namespace ge::ascir_op;
@@ -36,6 +38,8 @@ class TestAutoFuse : public ::testing::Test {
   }
 
   void TearDown() override {
+    // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_SLOG_PRINT_TO_STDOUT");
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
@@ -280,8 +284,7 @@ TEST_F(TestAutoFuse, casev2)
   EXPECT_EQ(res, true);
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
 
   ret = std::system(

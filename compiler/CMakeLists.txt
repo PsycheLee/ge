@@ -254,6 +254,8 @@ set(COMPILER_SRC_LIST
     "graph/passes/multi_batch/multi_batch_clone_pass.cc"
     "graph/passes/multi_batch/multi_batch_pass.cc"
     "graph/passes/feature/net_output_pass.cc"
+    "graph/passes/feature/inner_tensor_move_add_pass.cc"
+    "graph/passes/feature/inner_tensor_move_delete_pass.cc"
     "graph/passes/control_flow_and_stream/next_iteration_pass.cc"
     "graph/passes/shape_optimize/no_use_reshape_remove_pass.cc"
     "graph/passes/feature/parallel_concat_start_op_pass.cc"
@@ -431,6 +433,9 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${METADEF_DIR}/base/registry
     ${METADEF_DIR}/register
     ${METADEF_DIR}/pkg_inc
+    ${TOP_DIR}/metadef/inc
+    ${TOP_DIR}/runtime/include/external/
+    ${TOP_DIR}/runtime/include/external/acl/error_codes
 )
 
 target_link_options(ge_compiler PRIVATE

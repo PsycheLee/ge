@@ -176,8 +176,7 @@ TEST_F(AtcCommonSTest, pb_model_set_out_tensor_names) {
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
-TEST_F(AtcCommonSTest, pb_model_common_2) {
-  unsetenv("ASCEND_OPP_PATH");
+TEST_F(AtcCommonSTest, ConvertPbModel_Ok_SetOutNodeAndOutType) {
   ReInitGe();
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");
   Mkdir(om_path.c_str());
@@ -185,6 +184,7 @@ TEST_F(AtcCommonSTest, pb_model_common_2) {
   std::string model_arg = "--model=st_run_data/origin_model/add.pb";
   std::string output_arg = "--output="+om_path;
   std::string keep_dtype = "--keep_dtype=st_run_data/config/keep_dtype.cfg";
+  domi::GetContext().final_out_nodes_map = {std::make_pair("add_test_1:0", std::make_pair("add_test_1", 0))};
   char *argv[] = {"atc",
                   const_cast<char *>(model_arg.c_str()),
                   const_cast<char *>(output_arg.c_str()),
@@ -201,7 +201,8 @@ TEST_F(AtcCommonSTest, pb_model_common_2) {
                   };
   DUMP_GRAPH_WHEN("PreRunBegin")
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
-  EXPECT_EQ(ret, -1);
+  EXPECT_EQ(ret, 0);
+  domi::GetContext().final_out_nodes_map .clear();
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
@@ -424,7 +425,7 @@ TEST_F(AtcCommonSTest, pb_model_input_fp16_and_NCIHWC0) {
   unsetenv("ASCEND_WORK_PATH");
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
   CHECK_GRAPH(PreRunBegin) {
-    EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+    EXPECT_EQ(graph->GetDirectNodesSize(), 4);
   };
 }
 
@@ -1545,7 +1546,7 @@ TEST_F(AtcCommonSTest, pb_model_input_shape_dynamic) {
   EXPECT_EQ(ret, 0);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
   CHECK_GRAPH(PreRunBegin) {
-    EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+    EXPECT_EQ(graph->GetDirectNodesSize(), 4);
   };
 }
 
@@ -1600,7 +1601,7 @@ TEST_F(AtcCommonSTest, pb_model_input_shape_range) {
   EXPECT_EQ(ret, 0);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
   CHECK_GRAPH(PreRunBegin) {
-    EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+    EXPECT_EQ(graph->GetDirectNodesSize(), 4);
   };
 }
 
