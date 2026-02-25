@@ -59,6 +59,10 @@ class MockMemRuntime : public ge::RuntimeStub {
     }
     return RT_ERROR_NONE;
   }
+
+  rtError_t rtMemcpy(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) override {
+    return RT_ERROR_NONE;
+  }
 };
 
 class GeExecutorTest : public testing::Test {
@@ -1902,7 +1906,12 @@ TEST_F(GeExecutorTest, FileConstant_OneThreadLoadTwoOm) {
     uint32_t model_id = 0U;
     ge::ModelLoadArg load_arg;
 
-    EXPECT_EQ(ge_executor.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
+    {
+      auto mock_runtime = std::make_shared<MockMemRuntime>();
+      ge::RuntimeStub::SetInstance(mock_runtime);
+      EXPECT_EQ(ge_executor.LoadModelFromDataWithArgs(model_id, model_data, load_arg), SUCCESS);
+      ge::RuntimeStub::Reset();
+    }
 
     GeExecutor ge_executor2;
     ModelData model_data2;
