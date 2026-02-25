@@ -257,9 +257,10 @@ TEST_F(UtestGraphPassesInnerTensorMoveDeletePass, InnerTensorMoveCannotDelete2) 
                       .Build("test_op");
     auto tensormove1 = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove1");
     auto tensormove2 = OP_CFG(TENSORMOVE).InCnt(1).OutCnt(1).Attr("_inner_tensor_move", true).Build("tensormove2");
-
-    CHAIN(NODE("data1", DATA)->NODE(tensormove1)->NODE(test_op)->NODE("net_output", NETOUTPUT));
-    CHAIN(NODE("data1")->NODE(tensormove2)->EDGE(0, 1)->NODE(test_op));
+    auto transdata1 = OP_CFG(TRANSDATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_TENSOR_MEMORY_SCOPE, 2).Build("transdata1");
+    auto transdata2 = OP_CFG(TRANSDATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_TENSOR_MEMORY_SCOPE, 2).Build("transdata2");
+    CHAIN(NODE("data1", DATA)->NODE(tensormove1)->NODE(transdata1)->NODE(test_op)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("data1")->NODE(tensormove2)->NODE(transdata2)->EDGE(0, 1)->NODE(test_op));
   };
   auto compute_graph = ToComputeGraph(g1);
   InnerTensorMoveDeletePass pass;
