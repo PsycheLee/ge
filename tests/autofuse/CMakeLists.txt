@@ -164,6 +164,7 @@ target_compile_options(ascgen_common PUBLIC
     -fno-common
     -Wfloat-equal
     -Wextra
+    -Werror
     -Wall
 )
 
