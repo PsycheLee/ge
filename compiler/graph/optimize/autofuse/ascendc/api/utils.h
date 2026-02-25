@@ -24,6 +24,16 @@ constexpr inline __aicore__ unsigned int Ceiling(float num) {
   }
 }
 
+constexpr inline __aicore__ unsigned int Ceiling(double num) {
+  int ceil_num = static_cast<int>(num);
+  double epsilon = 1e-6;
+  if (num >= epsilon) {
+    return (num - static_cast<double>(ceil_num) < epsilon) ? ceil_num : (ceil_num + 1);
+  } else {
+    return (static_cast<double>(ceil_num) - num < epsilon) ? ceil_num : (ceil_num + 1);
+  }
+}
+
 constexpr inline __aicore__ unsigned int Ceiling(unsigned int num) {
   return num;
 }
@@ -46,6 +56,16 @@ constexpr inline __aicore__ int64_t Floor(float num) {
   }
 }
 
+constexpr inline __aicore__ int64_t Floor(double num) {
+  double epsilon = 1e-6;
+  if (num >= epsilon) {
+    return static_cast<int64_t>(num);
+  } else {
+    int64_t int_num = static_cast<int64_t>(num);
+    return (static_cast<double>(int_num) - num < epsilon) ? int_num : int_num - 1;
+  }
+}
+
 constexpr inline __aicore__ int64_t Floor(int64_t num) {
   return num;
 }
@@ -58,7 +78,7 @@ constexpr inline __aicore__ unsigned int Floor(unsigned int num) {
   return num;
 }
 
-constexpr inline __aicore__ float Rational(float a, float b) {
+constexpr inline __aicore__ double Rational(double a, double b) {
   return (a / b);
 }
 
@@ -112,6 +132,11 @@ static constexpr uint64_t CONST63 = 63;
 constexpr inline __aicore__ int Ceil(float num) {
   int ceil_num = (int)num;
   return num == (float)ceil_num ? ceil_num : (ceil_num + 1);
+}
+
+constexpr inline __aicore__ int Ceil(double num) {
+  int ceil_num = (int)num;
+  return num == (double)ceil_num ? ceil_num : (ceil_num + 1);
 }
 
 template <typename T>
