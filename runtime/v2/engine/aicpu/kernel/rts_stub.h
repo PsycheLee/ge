@@ -26,7 +26,7 @@ typedef enum {
 */
 typedef enum {
   RT_LAUNCH_KERNEL_ATTR_SCHEM_MODE = 1,
-  RT_LAUNCH_KERNEL_ATTR_LOCAL_MEM_SIZE,
+  RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE,
   // vector core使能使用
   RT_LAUNCH_KERNEL_ATTR_ENGINE_TYPE,
   // vector core使能使用
