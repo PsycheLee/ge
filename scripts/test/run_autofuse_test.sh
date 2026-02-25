@@ -838,7 +838,7 @@ build_ut_att() {
 }
 
 build_st_att() {
-  echo "$(date '+%F %T') create build directory and build att st";
+  echo "$(date '+%F %T') create build directory and build att st"
   cd "${BUILD_PATH}"
 
   CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
