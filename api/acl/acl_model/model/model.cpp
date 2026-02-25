@@ -27,6 +27,7 @@
 #include "common/prof_api_reg.h"
 #include "framework/common/ge_types.h"
 #include "framework/runtime/model_v2_executor.h"
+#include "framework/runtime/om2_model_executor.h"
 #include "framework/runtime/gert_api.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "utils/math_utils.h"
@@ -46,6 +47,8 @@ constexpr size_t MAX_OUTPUT_SHAPE_INFO_SIZE = MIN_OUTPUT_SHAPE_INFO_SIZE + stati
 constexpr size_t DYNAMIC_BATCH_SIZE = 1U;
 constexpr size_t DYNAMIC_HW_SIZE = 2U;
 constexpr size_t TENSOR_NAME_ATTR_NUM = 5U;
+constexpr size_t FILE_MAGIC_HEADER_SIZE = 4U;
+constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 constexpr int32_t DEFAULT_SYNC_TIMEOUT = -1;
 constexpr uint16_t kStartTag = 0U;
 constexpr uint16_t kEndTag = 1U;
@@ -108,6 +111,15 @@ aclError aclmdlDestroyDescImpl(aclmdlDesc *modelDesc)
 }
 
 namespace acl {
+static gert::Shape ContructRtShapeFromShape(const ge::Shape &ge_shape) {
+    gert::Shape rt_shape;
+    rt_shape.SetDimNum(ge_shape.GetDimNum());
+    for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
+        rt_shape.SetDim(i, ge_shape.GetDim(i));
+    }
+    return rt_shape;
+}
+
 static aclError ParseBatchInfo(aclmdlDesc * const modelDesc, const int32_t dynamicType,
     const std::vector<std::vector<int64_t>> &batchInfo)
 {
@@ -176,18 +188,30 @@ static aclError GetDynamicTensorInfoHelp(aclmdlDesc * const modelDesc, const int
 static aclError GetDynamicTensorInfo(aclmdlDesc * const modelDesc)
 {
     ACL_LOG_DEBUG("call ge interface executor.GetDynamicBatchInfo");
-    std::vector<std::vector<int64_t>> batchInfo;
-    ge::GeExecutor executor;
     const uint32_t modelId = modelDesc->modelId;
+    const auto om2_executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    std::vector<std::vector<int64_t>> batchInfo;
     int32_t dynamicType = static_cast<int32_t>(ge::FIXED);
-    ge::Status ret = executor.GetDynamicBatchInfo(modelId, batchInfo, dynamicType);
-    if (ret != ge::SUCCESS) {
-        ACL_LOG_WARN("can not get dynamic model info, ge result[%u], model id[%u]", ret, modelId);
-    }
     std::vector<std::string> userDesignateShapeOrder;
-    ret = executor.GetUserDesignateShapeOrder(modelId, userDesignateShapeOrder);
-    if (ret != ge::SUCCESS) {
+    if (om2_executor != nullptr) {
+      ge::Status ret = om2_executor->GetDynamicBatchInfo(batchInfo, dynamicType);
+      if (ret != ge::SUCCESS) {
+        ACL_LOG_WARN("can not get dynamic model info, ge result[%u], model id[%u]", ret, modelId);
+      }
+      ret = om2_executor->GetUserDesignateShapeOrder(userDesignateShapeOrder);
+      if (ret != ge::SUCCESS) {
         ACL_LOG_WARN("can not get user designate shape order, ge result[%u], model id[%u]", ret, modelId);
+      }
+    } else {
+      ge::GeExecutor executor;
+      ge::Status ret = executor.GetDynamicBatchInfo(modelId, batchInfo, dynamicType);
+      if (ret != ge::SUCCESS) {
+        ACL_LOG_WARN("can not get dynamic model info, ge result[%u], model id[%u]", ret, modelId);
+      }
+      ret = executor.GetUserDesignateShapeOrder(modelId, userDesignateShapeOrder);
+      if (ret != ge::SUCCESS) {
+        ACL_LOG_WARN("can not get user designate shape order, ge result[%u], model id[%u]", ret, modelId);
+      }
     }
     modelDesc->dataNameOrder = userDesignateShapeOrder;
     return GetDynamicTensorInfoHelp(modelDesc, dynamicType, batchInfo);
@@ -252,10 +276,16 @@ static aclError GetModelOutputShapeInfoHelp(aclmdlDesc * const modelDesc,
 static aclError GetModelOutputShapeInfo(aclmdlDesc *const modelDesc)
 {
     ACL_LOG_DEBUG("call ge interface executor.GetModelAttr");
-    ge::GeExecutor executor;
-    std::vector<std::string> geDynamicOutputShape;
     const uint32_t modelId = modelDesc->modelId;
-    const ge::Status ret = executor.GetModelAttr(modelId, geDynamicOutputShape);
+    std::vector<std::string> geDynamicOutputShape;
+    ge::Status ret = ge::SUCCESS;
+    auto om2_executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    if (om2_executor != nullptr) {
+        ret = om2_executor->GetModelAttrs(geDynamicOutputShape);
+    } else {
+        ge::GeExecutor executor;
+        ret = executor.GetModelAttr(modelId, geDynamicOutputShape);
+    }
     if (ret != ge::SUCCESS) {
         ACL_LOG_CALL_ERROR("[Get][ModelAttr]get model attribute failed, ge result[%u], model id[%u]", ret, modelId);
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
@@ -391,6 +421,30 @@ static aclError RuntimeV2ModelLoadFromFileWithMem(const char_t *const modelPath,
     return ACL_SUCCESS;
 }
 
+static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint32_t *const modelId,
+                                            const std::shared_ptr<gert::RtSession> &rtSessionExternal = nullptr) {
+    auto rtSession = (rtSessionExternal != nullptr) ? rtSessionExternal :
+                                                    acl::AclResourceManager::GetInstance().CreateRtSession();
+    ACL_REQUIRES_NOT_NULL(rtSession);
+    ge::ModelData modelData;
+    auto ret = gert::LoadOm2DataFromFile(modelPath, modelData);
+    std::shared_ptr<void> dataGuarder;
+    dataGuarder.reset(modelData.model_data, [](const void *const p) { delete[] static_cast<const uint8_t *>(p); });
+    if (ret != ge::SUCCESS) {
+      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2DataFromFile failed, ge result[%u]", ret);
+      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+
+    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, ret);
+    if (ret != ge::SUCCESS) {
+      ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", ret);
+      return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+    ACL_REQUIRES_NOT_NULL(executor);
+    acl::AclResourceManager::GetInstance().AddOm2Executor(*modelId , std::move(executor), rtSession);
+    return ACL_SUCCESS;
+}
+
 static aclError ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, const std::string &modelPath,
                                         uint32_t *const modelId, const ge::ModelLoadArg &loadArgs,
                                         const char_t *const weightPath, const int32_t priority)
@@ -439,6 +493,19 @@ static aclError IsSupportRuntimeV2WithModelPath(const char *filePath, bool &isSu
         return static_cast<aclError>(ret);
     }
     return ACL_SUCCESS;
+}
+
+static aclError IsSupportOm2Executor(const char* filePath, bool &isSupportOm2) {
+  std::ifstream file(filePath, std::ios::binary);
+  if (!file.is_open()) {
+    ACL_LOG_INNER_ERROR("[Init][Env]Opening file failed!");
+    return ACL_ERROR_FAILURE;
+  }
+  uint8_t magic[FILE_MAGIC_HEADER_SIZE];
+  file.read(reinterpret_cast<char*>(magic), FILE_MAGIC_HEADER_SIZE);
+  ACL_REQUIRES_EQ(file.gcount(), FILE_MAGIC_HEADER_SIZE);
+  isSupportOm2 = (memcmp(magic, OM2_MAGIC, FILE_MAGIC_HEADER_SIZE) == 0);
+  return ACL_SUCCESS;
 }
 
 static aclError GetBundleNumAndOffset(const void *const model, const size_t modelSize,
@@ -817,6 +884,129 @@ static aclError RuntimeV2ModelExecute(const uint32_t modelId, const aclmdlDatase
     }
 
     ACL_LOG_INFO("successfully execute ModelExecute, modelId[%u]", modelId);
+    return ACL_SUCCESS;
+}
+
+static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *const input,
+                                aclmdlDataset *const output, const bool isAsync, const aclrtStream stream)
+{
+    ACL_LOG_INFO("start to execute ModelExecute, modelId[%u]", modelId);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(input);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(output);
+
+    auto const executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    if (executor == nullptr) {
+        ACL_LOG_ERROR("input modelId[%u] is invalid, please make sure model has been loaed", modelId);
+        return static_cast<aclError>(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);
+    }
+
+    // Get model description info
+    std::vector<ge::TensorDesc> input_desc;
+    std::vector<ge::TensorDesc> output_desc;
+    ge::Status get_desc_ret = executor->GetModelDescInfo(input_desc, output_desc);
+    if (get_desc_ret != ge::SUCCESS) {
+        ACL_LOG_ERROR("[Get][ModelDesc]Get model desc info failed, ge result[%u], modelId[%u]",
+                      get_desc_ret, modelId);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(get_desc_ret));
+    }
+
+    const size_t input_num = input_desc.size();
+    const size_t output_num = output_desc.size();
+
+    ACL_LOG_INFO("Om2ModelExecute get model input num %zu, output num %zu, input blobs num %zu, output blobs num %zu",
+                 input_num, output_num, input->blobs.size(), output->blobs.size());
+
+    // Prepare input tensors
+    std::vector<gert::Tensor> input_tensor(input_num);
+    std::vector<gert::Tensor *> input_vec(input_num);
+    for (size_t i = 0UL; i < input_num; ++i) {
+        const auto dataBuffer = input->blobs[i].dataBuf;
+        if (dataBuffer == nullptr) {
+            ACL_LOG_ERROR("[Check][dataBuffer]input dataset blobs is null, modelId[%d], index[%zu]", modelId, i);
+            return ACL_ERROR_INVALID_PARAM;
+        }
+        input_tensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
+        (void)input_tensor[i].MutableTensorData().SetAddr(dataBuffer->data, nullptr);
+        input_tensor[i].MutableTensorData().SetSize(dataBuffer->length);
+        input_tensor[i].MutableOriginShape() = ContructRtShapeFromShape(input_desc[i].GetOriginShape());
+        input_tensor[i].MutableStorageShape() = ContructRtShapeFromShape(input_desc[i].GetShape());
+        input_tensor[i].SetStorageFormat(input_desc[i].GetFormat());
+        input_tensor[i].SetOriginFormat(input_desc[i].GetOriginFormat());
+        input_tensor[i].SetDataType(input_desc[i].GetDataType());
+        input_vec[i] = &(input_tensor[i]);
+    }
+
+    // Prepare output tensors
+    std::vector<gert::Tensor> output_tensor(output_num);
+    std::vector<gert::Tensor *> output_vec(output_num);
+    for (size_t i = 0UL; i < output_num; ++i) {
+        const auto dataBuffer = output->blobs[i].dataBuf;
+        if (dataBuffer == nullptr) {
+            ACL_LOG_ERROR("[Check][Databuffer]output dataset blobs is null, modelId[%d], index[%zu]", modelId, i);
+            return ACL_ERROR_INVALID_PARAM;
+        }
+        output_tensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
+        (void)output_tensor[i].MutableTensorData().SetAddr(dataBuffer->data, nullptr);
+        output_tensor[i].MutableTensorData().SetSize(dataBuffer->length);
+        output_tensor[i].MutableOriginShape() = ContructRtShapeFromShape(output_desc[i].GetOriginShape());
+        output_tensor[i].MutableStorageShape() = ContructRtShapeFromShape(output_desc[i].GetShape());
+        input_tensor[i].SetStorageFormat(output_desc[i].GetFormat());
+        input_tensor[i].SetOriginFormat(output_desc[i].GetOriginFormat());
+        input_tensor[i].SetDataType(output_desc[i].GetDataType());
+        output_vec[i] = &(output_tensor[i]);
+    }
+
+    // Call executor run with tensor pointers
+    ge::Status ret = ge::GRAPH_SUCCESS;
+    if (isAsync) {
+        ret = executor->RunAsync(stream, input_vec, output_vec);
+    } else {
+        ret = executor->Run(input_vec, output_vec);
+    }
+    if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Exec][Model]Execute model failed, ge result[%u], modelId[%u]", ret, modelId);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+    }
+    for (size_t i = 0UL; i < output->blobs.size(); ++i) {
+        if (output->blobs[i].tensorDesc != nullptr) {
+            aclDestroyTensorDescImpl(output->blobs[i].tensorDesc);
+        }
+        output->blobs[i].tensorDesc = aclCreateTensorDescImpl(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+    }
+
+    for (size_t i = 0UL; i < output_tensor.size(); ++i) {
+        if (output->blobs[i].tensorDesc != nullptr) {
+            output->blobs[i].tensorDesc->dims.clear();
+            const ge::Format format = output_tensor[i].GetFormat().GetStorageFormat();
+            const ge::DataType dataType = output_tensor[i].GetDataType();
+            for (size_t idx = 0U; idx < output_tensor[i].MutableStorageShape().GetDimNum(); ++idx) {
+                output->blobs[i].tensorDesc->dims.push_back(output_tensor[i].MutableStorageShape().GetDim(idx));
+            }
+            if (format != ge::FORMAT_RESERVED) {
+                output->blobs[i].tensorDesc->format = static_cast<aclFormat>(format);
+            }
+            if (dataType != ge::DT_UNDEFINED) {
+                output->blobs[i].tensorDesc->dataType = static_cast<aclDataType>(dataType);
+            }
+        }
+
+        auto &dataBuffer = output->blobs[i].dataBuf;
+        if ((dataBuffer->data == nullptr) && (!isAsync)) {
+            ACL_REQUIRES_NOT_NULL(output_tensor[i].MutableTensorData().GetAddr());
+            const auto outputSize = output_tensor[i].MutableTensorData().GetSize();
+            ACL_REQUIRES_CALL_RTS_OK(aclrtMalloc(reinterpret_cast<void **>(&dataBuffer->data), outputSize,
+                                                 ACL_MEM_TYPE_HIGH_BAND_WIDTH), aclrtMalloc);
+            ACL_REQUIRES_CALL_RTS_OK(aclrtMemcpy(dataBuffer->data, outputSize,
+                                                 output_tensor[i].MutableTensorData().GetAddr(), outputSize,
+                                                 ACL_MEMCPY_DEVICE_TO_DEVICE),
+                                     aclrtMemcpy);
+            dataBuffer->length = outputSize;
+            ACL_LOG_DEBUG("ModelExecute, assign acl-malloced output addr to user-defined buffer, addr:[%p], len:[%lu]",
+                          dataBuffer->data, dataBuffer->length);
+        }
+    }
+
+    ACL_LOG_INFO("successfully execute Om2ModelExecute, modelId[%u]", modelId);
     return ACL_SUCCESS;
 }
 
@@ -1492,27 +1682,33 @@ aclError aclmdlGetDescImpl(aclmdlDesc *modelDesc, uint32_t modelId)
 
     std::vector<ge::TensorDesc> inputDesc;
     std::vector<ge::TensorDesc> outputDesc;
-    ge::GeExecutor executor;
-    ge::Status ret = executor.GetModelDescInfo(modelId, inputDesc, outputDesc);
-    if (ret != ge::SUCCESS) {
-        ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get model description failed, ge result[%u], model id[%u]",
-            ret, modelId);
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
-
     std::vector<ge::TensorDesc> inputDescV2;
     std::vector<ge::TensorDesc> outputDescV2;
-    ret = executor.GetModelDescInfo(modelId, inputDescV2, outputDescV2, true);
-    if (ret != ge::SUCCESS) {
-        ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get model description v2 failed, ge result[%u], model id[%u]",
-            ret, modelId);
+    auto om2_executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    if (om2_executor != nullptr) {
+      om2_executor->GetModelDescInfo(inputDesc, outputDesc);
+      om2_executor->GetModelDescInfo(inputDescV2, outputDescV2, true);
+    } else {
+      ge::GeExecutor executor;
+      ge::Status ret = executor.GetModelDescInfo(modelId, inputDesc, outputDesc);
+      if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get model description failed, ge result[%u], model id[%u]",
+                           ret, modelId);
         return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
-    }
+      }
 
-    if ((inputDescV2.size() < inputDesc.size()) || (outputDescV2.size() < outputDesc.size())) {
+      ret = executor.GetModelDescInfo(modelId, inputDescV2, outputDescV2, true);
+      if (ret != ge::SUCCESS) {
+        ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]get model description v2 failed, ge result[%u], model id[%u]",
+                           ret, modelId);
+        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(ret));
+      }
+
+      if ((inputDescV2.size() < inputDesc.size()) || (outputDescV2.size() < outputDesc.size())) {
         ACL_LOG_CALL_ERROR("[Get][ModelDescInfo]description v2 size less than description v1 size, model id[%u]",
-            modelId);
+                           modelId);
         return ACL_ERROR_FAILURE;
+      }
     }
 
     for (size_t i = 0U; i < inputDesc.size(); ++i) {
@@ -1830,7 +2026,14 @@ static aclError UnloadRt2Model(const uint32_t modelId, const bool isSessionShare
 
 static aclError UnloadModelInner(const uint32_t modelId, const bool isSessionShared = false)
 {
-    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    const auto om2_executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    if (om2_executor != nullptr) {
+        const auto ret = acl::AclResourceManager::GetInstance().DeleteOm2Executor(modelId);
+        if (ret != ACL_SUCCESS) {
+          ACL_LOG_ERROR("failed to unload model, modelId is %u, errorCode is %u", modelId, ret);
+          return ret;
+        }
+    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         const auto ret = UnloadRt2Model(modelId, isSessionShared);
         if (ret != ACL_SUCCESS) {
@@ -2003,9 +2206,19 @@ aclError aclmdlBundleLoadFromMemImpl(const void *model,  size_t modelSize, uint3
 aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadFromFile);
-    ACL_LOG_INFO("start to execute aclmdlLoadFromFile");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
+    bool isSupportOm2 = false;
+    ACL_REQUIRES_OK(acl::IsSupportOm2Executor(modelPath, isSupportOm2));
+    if (isSupportOm2) {
+      aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
+      if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("Load model from file failed!");
+      }
+      ACL_LOG_ERROR("successfully execute aclmdlLoadFromFile");
+      return ret;
+    }
+
     aclError ret = ACL_SUCCESS;
     bool isSupportRT2 = false;
     ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelPath(modelPath, isSupportRT2));
@@ -2383,7 +2596,9 @@ aclError aclmdlExecuteImpl(uint32_t modelId, const aclmdlDataset *input, aclmdlD
     ACL_PROFILING_REG(acl::AclProfType::AclmdlExecute);
     ACL_LOG_INFO("start to execute aclmdlExecute, modelId[%u]", modelId);
     aclError ret = ACL_SUCCESS;
-    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelId) != nullptr) {
+        ret = acl::Om2ModelExecute(modelId, input, output, false, nullptr);
+    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         ret = acl::RuntimeV2ModelExecute(modelId, input, output, false, nullptr);
     } else {
@@ -2413,7 +2628,9 @@ aclError aclmdlExecuteV2Impl(uint32_t modelId, const aclmdlDataset *input, aclmd
     }
 
     aclError ret = ACL_SUCCESS;
-    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelId) != nullptr) {
+        ret = acl::Om2ModelExecute(modelId, input, output, false, stream);
+    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         ret = acl::RuntimeV2ModelExecute(modelId, input, output, false, stream);
     } else {
@@ -2441,7 +2658,9 @@ aclError aclmdlExecuteAsyncImpl(uint32_t modelId, const aclmdlDataset *input,
     ACL_LOG_INFO("start to execute aclmdlExecuteAsync, modelId[%u]", modelId);
 
     aclError ret = ACL_SUCCESS;
-    if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
+    if (acl::AclResourceManager::GetInstance().GetOm2Executor(modelId) != nullptr) {
+        ret = acl::Om2ModelExecute(modelId, input, output, true, stream);
+    } else if ((acl::AclResourceManager::GetInstance().IsRuntimeV2Enable(true)) &&
         (acl::AclResourceManager::GetInstance().GetExecutor(modelId) != nullptr)) {
         ret = acl::RuntimeV2ModelExecute(modelId, input, output, true, stream);
     } else {
@@ -3161,6 +3380,7 @@ aclError aclmdlCreateAndGetOpDescImpl(uint32_t deviceId, uint32_t streamId, uint
 
 aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *modelId)
 {
+    // 怎么限制om2 的其他配置
     ACL_PROFILING_REG(acl::AclProfType::AclmdlLoadWithConfig);
     ACL_LOG_INFO("start to execute aclmdlLoadWithConfig");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
@@ -3176,9 +3396,15 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
                      file_constant_mem.file_name.c_str(), file_constant_mem.device_mem, file_constant_mem.mem_size);
     }
     bool isSupportRT2 = false;
+    bool isSupportOm2 = false;
     switch (static_cast<int32_t>(handle->mdlLoadType)) {
         case ACL_MDL_LOAD_FROM_FILE:
         {
+            ACL_REQUIRES_OK(acl::IsSupportOm2Executor(handle->loadPath.c_str(), isSupportOm2));
+            if (isSupportOm2) {
+                aclError ret = acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId);
+                return acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId);
+            }
             ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, handle->loadPath.c_str(), nullptr, 0, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, nullptr, 0U,
