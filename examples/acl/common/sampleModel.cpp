@@ -21,6 +21,11 @@ aclmdlDataset *AclModelInput::GetDataSet()
     return dataset_;
 }
 
+aclmdlDataset *AclLlmModelInput::GetDataSet()
+{
+    return dataset_;
+}
+
 size_t AclModelWork::GetModelWorkSize()
 {
     return modelWorkSize_;
@@ -74,6 +79,41 @@ AclModelInput::~AclModelInput()
 
     for (size_t i = 0; i < aclmdlGetDatasetNumBuffers(dataset_); ++i) {
         aclDataBuffer *dataBuffer = aclmdlGetDatasetBuffer(dataset_, i);
+        CHECK(aclDestroyDataBuffer(dataBuffer));
+    }
+    CHECK(aclmdlDestroyDataset(dataset_));
+    dataset_ = nullptr;
+}
+
+AclLlmModelInput::AclLlmModelInput(const std::vector<std::vector<int32_t>>& inputs, aclmdlDesc *modelDesc)
+{
+    dataset_ = aclmdlCreateDataset();
+    CHECK_NOT_NULL(dataset_);
+
+    size_t num_inputs = aclmdlGetNumInputs(modelDesc);
+    for (int i = 0; i < num_inputs; i++) {
+        size_t size_input = aclmdlGetInputSizeByIndex(modelDesc, i);
+        void *input;
+        CHECK(aclrtMalloc(&input, size_input, ACL_MEM_MALLOC_HUGE_FIRST));
+        if (i < inputs.size()) {
+            CHECK(aclrtMemset(input, size_input, 0, size_input));
+            CHECK(aclrtMemcpy(input, size_input,
+                                inputs[i].data(), inputs[i].size(),
+                                ACL_MEMCPY_HOST_TO_DEVICE));
+        }
+        aclDataBuffer* keyBuffer = aclCreateDataBuffer(input, size_input);
+        CHECK(aclmdlAddDatasetBuffer(dataset_, keyBuffer));
+    }
+}
+
+AclLlmModelInput::~AclLlmModelInput()
+{
+    CHECK_NOT_NULL(dataset_);
+
+    for (size_t i = 0; i < aclmdlGetDatasetNumBuffers(dataset_); ++i) {
+        aclDataBuffer *dataBuffer = aclmdlGetDatasetBuffer(dataset_, i);
+        void *data = aclGetDataBufferAddr(dataBuffer);
+        CHECK(aclrtFree(data));
         CHECK(aclDestroyDataBuffer(dataBuffer));
     }
     CHECK(aclmdlDestroyDataset(dataset_));
