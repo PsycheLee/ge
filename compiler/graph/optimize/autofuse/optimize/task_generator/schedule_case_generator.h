@@ -27,6 +27,8 @@ class FusionCaseGenerator {
   virtual Status GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
                                const OptimizerOptions &options) {
     (void)options;
+    bool need_update_axis = false;
+    GE_ASSERT_SUCCESS(ScheduleGroupGraphPartitioner::NeedRefreshAxisSize(optimize_graph, need_update_axis));
     std::vector<ascir::ImplGraph> optimize_graphs;
     std::vector<std::string> score_funcs;
     GE_CHK_STATUS_RET(Generate(optimize_graph, optimize_graphs, score_funcs), "GenerateScheduleCases failed");
@@ -37,7 +39,7 @@ class FusionCaseGenerator {
       task.has_load_store_conversion = HasLoadStoreConversion();
       GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
                         "Failed to partition graph");
-      if (task.grouped_graphs.size() > 1) {
+      if (need_update_axis && task.grouped_graphs.size() > 1) {
         GE_ASSERT_SUCCESS(UpdateAxisSizes(task.grouped_graphs));
       }
       tasks.emplace_back(std::move(task));
@@ -60,7 +62,7 @@ class FusionCaseGenerator {
   }
 
  private:
-  static Status UpdateAxisSizes(const std::vector<::ascir::ImplGraph> &grouped_graphs) {
+  static Status UpdateAxisSizes(std::vector<::ascir::ImplGraph> &grouped_graphs) {
     for (const auto &subgraph : grouped_graphs) {
       if (ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Concat>(subgraph) == nullptr) {
         GE_ASSERT_SUCCESS(ScheduleGroupGraphPartitioner::RefreshAxisSize(subgraph));
