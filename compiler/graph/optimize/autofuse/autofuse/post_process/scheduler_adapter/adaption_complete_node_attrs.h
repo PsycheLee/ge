@@ -578,28 +578,26 @@ inline Status RemoveInvalidAxisOnAscGraph(const ComputeGraphPtr &graph) {
     if (!BackendUtils::IsBackendFuseNode(node)) {
       continue;
     }
-    if (node->GetType() == kAscBackendType) { // FusedAscBackend里面目前只有concat相关，FusedAscBackend在scheduler展开后做无效轴删除
-      GELOGI("before remove invalid axis, AscBackend node(%s), type:%s.", node->GetName().c_str(),
-             node->GetType().c_str());
-      const auto &op_desc = node->GetOpDesc();
-      GE_ASSERT_NOTNULL(op_desc);
-      const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
-      GE_ASSERT_NOTNULL(attr);
-      GE_ASSERT_NOTNULL(attr->GetAscGraph());
-      const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
-      std::string proc_name= "remove_invalid_axis";
-      GE_ASSERT_SUCCESS(CacheGraphBeforePostProcess(node, proc_name, fused_graph));
-      auto ret = GetAndRemoveInvalidAxis(*(attr->GetAscGraph()));
-      if (ret != SUCCESS) {
-        GELOGE(FAILED, "AscBackend node(%s %s), post process(%s) failed, start to dump cache graphs;",
-               node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
-        GE_ASSERT_SUCCESS(DumpCacheGraphForExceptionPostProcess(node, proc_name));
-        return ret;
-      }
-      GELOGD("after remove invalid axis, dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(),
-             node->GetType().c_str());
-      BackendUtils::DumpAscGraph(node);
+    GELOGI("before remove invalid axis, AscBackend node(%s), type:%s.", node->GetName().c_str(),
+           node->GetType().c_str());
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+    GE_ASSERT_NOTNULL(attr);
+    GE_ASSERT_NOTNULL(attr->GetAscGraph());
+    const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+    std::string proc_name= "remove_invalid_axis";
+    GE_ASSERT_SUCCESS(CacheGraphBeforePostProcess(node, proc_name, fused_graph));
+    auto ret = GetAndRemoveInvalidAxis(*(attr->GetAscGraph()));
+    if (ret != SUCCESS) {
+      GELOGE(FAILED, "AscBackend node(%s %s), post process(%s) failed, start to dump cache graphs;",
+             node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
+      GE_ASSERT_SUCCESS(DumpCacheGraphForExceptionPostProcess(node, proc_name));
+      return ret;
     }
+    GELOGD("after remove invalid axis, dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(),
+           node->GetType().c_str());
+    BackendUtils::DumpAscGraph(node);
   }
   return SUCCESS;
 }
@@ -608,10 +606,9 @@ inline Status CompleteNodeAttrsOnAscGraphForSched(const ComputeGraphPtr &ge_or_f
   GE_ASSERT_SUCCESS(
       ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, CompleteNodeAttrsOnAscGraph, "complete_attrs"));
   // 1、后端处理不了 repeat为1，stride为0 的无效轴，需要去掉
-  // 2、无效轴判断条件：1）非FusedBackendNode，FusedBackendNode里面有concat，concat的轴repeat为1，stride为0是有效的
-  //                 2）graph轴id 例如 id_n 对应的 repeat为1，stride为0
-  //                 3）全图node的id_n对应的repeat均为1，stride均为0，此id_n才是无效轴
-  //                 4）满足条件的id_n对应的graph轴、调度轴、tensor轴的id_n需要删除
+  // 2、无效轴判断条件：1）graph轴id 例如 id_n 对应的 repeat为1，stride为0
+  //                 2）全图node的id_n对应的repeat均为1，stride均为0，此id_n才是无效轴
+  //                 3）满足条件的id_n对应的graph轴、调度轴、tensor轴的id_n需要删除
   GE_ASSERT_SUCCESS(RemoveInvalidAxisOnAscGraph(ge_or_fused_asc_backend_graph));
   return SUCCESS;
 }
