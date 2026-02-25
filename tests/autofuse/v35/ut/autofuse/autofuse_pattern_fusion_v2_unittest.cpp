@@ -101,6 +101,7 @@ REG_OP(Abs)
   .OP_END_FACTORY_REG(Abs)
 
 const auto ReluInfer = [](Operator &op) {
+  (void)op;
   return GRAPH_SUCCESS;
 };
 

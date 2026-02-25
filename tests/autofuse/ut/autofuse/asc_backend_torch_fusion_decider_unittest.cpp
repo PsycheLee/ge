@@ -65,7 +65,7 @@ class GraphBuilder {
     for (int32_t i = 0; i < out_cnt; ++i) {
       op_desc->AddOutputDesc(tensor_desc->Clone());
     }
-    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    op_desc->AddInferFunc([](Operator &op) { (void)op; return GRAPH_SUCCESS; });
     return graph_->AddNode(op_desc);
   }
 
@@ -315,7 +315,7 @@ std::shared_ptr<AscGraph> CreatBroadcastAddAscGraph(ge::AscGraph &graph) {
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
-std::shared_ptr<AscGraph> CreatBroadcastAbsAscGraph(ge::AscGraph &graph) {
+[[maybe_unused]] std::shared_ptr<AscGraph> CreatBroadcastAbsAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
@@ -808,7 +808,7 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph(ge::AscGraph &gra
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
-std::shared_ptr<AscGraph> CreatAbsBroadcastAscGraph(ge::AscGraph &graph) {
+[[maybe_unused]] std::shared_ptr<AscGraph> CreatAbsBroadcastAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
@@ -1609,11 +1609,11 @@ Status CompleteAutoFuseAttr(const NodePtr &node) {
   // 给节点添加origin_input_names和origin_output_names
   if (node->GetType() == kAscBackendType) {
     std::vector<std::pair<std::string, int32_t>> origin_input_names;
-    for (auto i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
+    for (size_t i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
       origin_input_names.emplace_back("origin_input" + std::to_string(i), i);
     }
     std::vector<std::pair<std::string, int32_t>> origin_output_names;
-    for (auto i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
+    for (size_t i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
       origin_output_names.emplace_back("origin_output" + std::to_string(i), i);
     }
     GetInterAttrs(GetOrCreateAutoFuseAttrs(node->GetOpDesc())).origin_input_names_ = origin_input_names;

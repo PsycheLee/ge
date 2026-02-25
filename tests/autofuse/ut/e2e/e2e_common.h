@@ -35,7 +35,7 @@ void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph> &impl_graph
   }
   for (auto& schedule_results: fused_schedule_result.node_idx_to_scheduled_results) {
     for (auto& schedule_result: schedule_results) {
-      schedule_result.schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
+      schedule_result.schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs, {}, false});
     }
   }
 }

@@ -1036,11 +1036,11 @@ static Status SetAttrsGroup(const NodePtr &node) {
   // 给节点添加origin_input_names和origin_output_names
   if (node->GetType() == kAscBackendType) {
     std::vector<std::pair<std::string, int32_t>> origin_input_names;
-    for (auto i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
+    for (size_t i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
       origin_input_names.emplace_back("origin_input" + std::to_string(i), i);
     }
     std::vector<std::pair<std::string, int32_t>> origin_output_names;
-    for (auto i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
+    for (size_t i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
       origin_output_names.emplace_back("origin_output" + std::to_string(i), i);
     }
     GetInterAttrs(GetOrCreateAutoFuseAttrs(node->GetOpDesc())).origin_input_names_ = origin_input_names;
@@ -1060,6 +1060,7 @@ static Status SetAttrsGroup(const NodePtr &node) {
  * const1   const2
  */
 ComputeGraphPtr BuildGraph1(const std::string node_type = "") {
+  (void)node_type;
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
                    .OutNames({"y"}).Build("Data1");
   auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
@@ -1093,6 +1094,7 @@ ComputeGraphPtr BuildGraph1(const std::string node_type = "") {
  * const1   const2
  */
 ComputeGraphPtr BuildGraph1_1(const std::string node_type = "") {
+  (void)node_type;
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
                    .OutNames({"y"}).Build("Data1");
   auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
@@ -1127,6 +1129,7 @@ ComputeGraphPtr BuildGraph1_1(const std::string node_type = "") {
  * const2   const1
  */
 ComputeGraphPtr BuildGraph1_2(const std::string node_type = "") {
+  (void)node_type;
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
                    .OutNames({"y"}).Build("Data1");
   auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
@@ -1161,6 +1164,7 @@ ComputeGraphPtr BuildGraph1_2(const std::string node_type = "") {
  * var1  var2    const1  var3
  */
 ComputeGraphPtr BuildGraph2(const std::string node_type = "") {
+  (void)node_type;
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("Data1");
   auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
@@ -1199,6 +1203,7 @@ ComputeGraphPtr BuildGraph2(const std::string node_type = "") {
  *      const1
  */
 ComputeGraphPtr BuildGraph3(const std::string node_type = "") {
+  (void)node_type;
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1)
                    .OutNames({"y"}).Build("Data1");
   auto add1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})

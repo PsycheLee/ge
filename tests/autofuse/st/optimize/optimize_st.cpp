@@ -79,7 +79,7 @@ class GraphBuilder {
     for (std::int32_t i = 0; i < out_cnt; ++i) {
       op_desc->AddOutputDesc(tensor_desc->Clone());
     }
-    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    op_desc->AddInferFunc([](Operator &op) { (void)op; return GRAPH_SUCCESS; });
     return graph_->AddNode(op_desc);
   }
 
@@ -627,6 +627,7 @@ NodePtr CreateAscbcToAscGraph(const std::string &name, ComputeGraphPtr &compute_
  *  data0
  */
 ComputeGraphPtr BuildFusedAscbc1(const std::string node_type = "") {
+  (void)node_type;
   std::shared_ptr<AscGraph> g0 = std::make_shared<ge::AscGraph>("g0");
   CreateAscBackendGraph(g0, "g0", 2);
   std::shared_ptr<AscGraph> g1 = std::make_shared<ge::AscGraph>("g1");
@@ -685,6 +686,7 @@ ComputeGraphPtr BuildFusedAscbc1(const std::string node_type = "") {
  *         data0  data1
  */
 ComputeGraphPtr BuildFusedAscbc2(const std::string node_type = "") {
+  (void)node_type;
   std::shared_ptr<AscGraph> g0 = std::make_shared<ge::AscGraph>("g0");
   CreateAscBackendGraphTwoInTwoOut(g0, "g0", 2);
   std::shared_ptr<AscGraph> g1 = std::make_shared<ge::AscGraph>("g1");

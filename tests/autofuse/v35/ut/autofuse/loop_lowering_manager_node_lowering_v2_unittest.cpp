@@ -95,7 +95,7 @@ TEST_F(LoopNodeLoweringUTV2, LoweringSplitInt32) {
   auto split = cg->FindNode("Split_1");
   ASSERT_NE(split, nullptr);
   char soc_version[128] = {};
-  auto res = rtGetSocVersion(soc_version, 128U);
+  rtGetSocVersion(soc_version, 128U);
   GELOGI("soc_version: %s", soc_version);
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(split->GetOutDataAnchor(0));
