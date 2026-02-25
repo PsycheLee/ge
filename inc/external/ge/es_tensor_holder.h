@@ -12,7 +12,7 @@
 #include "graph/types.h"
 #include "graph/gnode.h"
 #include "ge/ge_api_types.h"
-#include "ge/esb_funcs.h"
+#include "esb_funcs.h"
 
 namespace ge {
 namespace es {
