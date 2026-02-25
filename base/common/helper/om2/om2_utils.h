@@ -18,8 +18,7 @@ namespace ge {
 class Om2Utils {
  public:
   static Status GetAscendHomePath(std::string &home_path);
-  static Status GetOm2WorkspaceDir(std::string &opp_dir, const std::string &sub_dir);
-  static Status CreateOm2WorkspaceDir(std::string &opp_dir, const std::string &sub_dir);
+  static Status CreateOm2WorkspaceDir(std::string &ws_dir);
   static Status RmOm2WorkspaceDir(const std::string &ws_dir);
   static Status CompileGeneratedCppToSo(const std::vector<std::string> &cpp_file_paths,
                                         const std::string &so_output_path, bool is_release = true);
