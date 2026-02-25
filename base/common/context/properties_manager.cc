@@ -22,6 +22,7 @@
 #include "graph/ge_context.h"
 #include "graph/utils/attr_utils.h"
 #include "base/err_msg.h"
+#include "mmpa/mmpa_api.h"
 
 namespace {
 constexpr size_t kMaxErrorStrLength = 128U;
