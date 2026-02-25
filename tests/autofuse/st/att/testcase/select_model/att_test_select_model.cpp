@@ -19,6 +19,8 @@
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "result_checker_utils.h"
+#include "common/test_common_utils.h"
+#include "test_common_utils.h"
 
 using namespace att;
 
@@ -57,14 +59,15 @@ class TestSelectModel : public ::testing::Test {
     AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_select_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-    std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-    std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+    autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
     std::string build_cmd = "g++ -DDEBUG tiling_func_select_main.cpp OpTest3_*_tiling_func.cpp -I ./";
     build_cmd.append(ResultCheckerUtils::GetDependAscendIncPath()).append(" -o tiling_func_select_main");
     std::system(build_cmd.c_str());
   }
 
   void TearDown() override {
+    // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_SLOG_PRINT_TO_STDOUT");
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }

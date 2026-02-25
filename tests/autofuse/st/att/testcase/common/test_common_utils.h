@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include "base/base_types.h"
+#include "base/att_const_values.h"
 #include "gen_model_info.h"
 #include "gen_tiling_impl.h"
 #include "autofuse_config/auto_fuse_config.h"
@@ -42,7 +43,6 @@ inline bool ValidateTilingResult(const std::map<std::string, std::string>& tilin
   return found_solver_config;
 }
 
-// 打印tiling调试信息
 inline void PrintTilingDebugInfo(const std::map<std::string, std::string>& tiling_funcs) {
   std::cout << "Reduce split penalty ST test completed successfully." << std::endl;
   std::cout << "\n=== Generated tiling function count: " << tiling_funcs.size() << " ===" << std::endl;
@@ -141,10 +141,16 @@ inline ge::Status GenTilingImpl(std::vector<ascir::ScheduledResult> &schedule_re
   // 复制必要的stub文件
   auto ret = std::system(
     std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
+  // 创建tiling和register目录并拷贝文件
+  (void)std::system("mkdir -p ./tiling ./register");
   ret = std::system(
-    std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
+    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/platform_ascendc.h ./tiling/ -f").c_str());
   ret = std::system(
-    std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
+    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling_api.h ./tiling/ -f").c_str());
+  ret = std::system(
+    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling_context.h ./tiling/ -f").c_str());
+  ret = std::system(
+    std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tilingdata_base.h ./register/ -f").c_str());
   GE_ASSERT_EQ(ret, 0);
   return ge::SUCCESS;
 }
@@ -244,6 +250,20 @@ inline void RunBasicTilingTest(
   EXPECT_EQ(res, true);
   EXPECT_EQ(ValidateTilingResult(tiling_funcs), true);
   PrintTilingDebugInfo(tiling_funcs);
+}
+
+// 清理测试用例生成的临时文件和stub拷贝
+inline void CleanupTestArtifacts() {
+  // 删除stub相关目录和文件
+  system("rm -rf ./stub ./tiling ./register ./graph ./lib ./kernel_tiling");
+  // 删除公共文件
+  system("rm -f ./op_log.h ./autofuse_tiling_func_common.h");
+  // 删除日志文件
+  system("rm -f *.log");
+  // 删除生成的二进制文件
+  system("rm -f ./tiling_func_main ./tiling_func_main_concat ./tiling_func_main_transpose ./tiling_func_main_softmax");
+  // 删除生成的tiling data和func文件
+  system("rm -f ./*_tiling_data.h ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
 }
 
 }  // namespace test_common

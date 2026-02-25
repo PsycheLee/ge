@@ -16,6 +16,7 @@
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
 #include "graph_construct_utils.h"
+#include "test_common_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -43,8 +44,8 @@ class TestGenConcat : public ::testing::Test {
   }
 
   void TearDown() override {
-    // Code here will be called immediately after each test (right
-    // before the destructor).
+    // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
@@ -936,8 +937,8 @@ void TestGenConcat_tque_tbuf_test(bool reuse_temp_buffer) {
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   std::string kRunTilingFuncMainLocal = R"(
@@ -1049,8 +1050,8 @@ TEST_F(TestGenConcat, tque_tbuf_case1)
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(

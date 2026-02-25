@@ -555,6 +555,8 @@ set(GRAPH_PASS_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/same_transdata_breadth_fusion_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/tensor_move_delete_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/compile_nodes_pass.cc"
+    "${AIR_CODE_DIR}/compiler/graph/passes/feature/inner_tensor_move_add_pass.cc"
+    "${AIR_CODE_DIR}/compiler/graph/passes/feature/inner_tensor_move_delete_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/control_flow_and_stream/flow_ctrl_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/feature/parallel_group_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/passes/standard_optimize/constant_folding/folding_pass.cc"
@@ -918,6 +920,8 @@ set(PASS_TEST_FILES
     "graph/passes/prevent_gradient_pass_unittest.cc"
     "graph/passes/identity_pass_unittest.cc"
     "graph/passes/tensor_move_delete_pass_unittest.cc"
+    "graph/passes/inner_tensor_move_add_pass_unittest.cc"
+    "graph/passes/inner_tensor_move_delete_pass_unittest.cc"
     "graph/passes/global_step_insert_pass_unittest.cc"
     "graph/passes/placeholder_with_default_pass_unittest.cc"
     "graph/passes/snapshot_pass_unittest.cc"
@@ -2094,6 +2098,7 @@ target_link_libraries(ut_eager_style_builder
         -Wl,--no-whole-archive
         st_stubs GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
+        ascendcl_stub
         )
 
 add_test(NAME ut_eager_style_builder COMMAND ut_eager_style_builder --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_eager_style_builder.xml)
