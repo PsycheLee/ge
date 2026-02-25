@@ -146,7 +146,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
                 << ");\n";
     // gen kernel launch code
     code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(" + args_var_names.str() +
-        "), args_table_.GetHostArgs(" << args_index
+        "), args_table_.GetArgsInfo(" << args_index
         << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
         << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
@@ -161,7 +161,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
                 << ");\n";
-    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(args_table_.GetHostArgs(" << args_index
+    code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(args_table_.GetArgsInfo(" << args_index
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   }
@@ -216,18 +216,16 @@ void AssembleLaunchConfig(LaunchKernelCfgHolder &holder, const LaunchKernelConfi
 aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *args_info, aclrtFuncHandle func_handle,
                               uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
   OM2_CHK_STATUS(
-     aclrtLaunchKernelWithHostArgs(
-         func_handle,
-         block_dim,
-         stream,
-         config,
-         args_info->addr,
-         args_info->size,
-         nullptr,
-         0
-     )
+    aclrtLaunchKernelV2(
+      func_handle,
+      block_dim,
+      args_info->dev_addr,
+      args_info->size,
+      config,
+      stream
+    )
   );
   return ACL_SUCCESS;
 }
@@ -950,7 +948,7 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
     auto host_args_offset = context.args_info.host_args_len + host_args_offset_;
     auto host_args_offset_str = host_args_offset == 0 ? "" : " + " + std::to_string(host_args_offset);
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(
-      "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddrByOffset(" + host_args_offset_str + ");"));
+      "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddr(" + host_args_offset_str + ");"));
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT("  OM2_CHK_NOTNULL( " + io_desc_var_name + ")"));
     GELOGD("[OM2] Set ptr_offset idx:[%zu], io index:[%zu]", args_addr_nodes_.size(), level2_addr_idx[i]);
 

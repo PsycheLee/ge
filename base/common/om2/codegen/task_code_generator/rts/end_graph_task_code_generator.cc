@@ -24,8 +24,8 @@ Status EndGraphTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplCo
   std::stringstream code_stream;
   code_stream << R"(
 aclError EndGraphTaskDistribute(aclmdlRI mdl, aclrtStream stream) {
- OM2_CHK_STATUS(aclmdlRIEndTask(mdl, stream));
- return ACL_SUCCESS;
+  OM2_CHK_STATUS(aclmdlRIEndTask(mdl, stream));
+  return ACL_SUCCESS;
 }
 )";
   context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
