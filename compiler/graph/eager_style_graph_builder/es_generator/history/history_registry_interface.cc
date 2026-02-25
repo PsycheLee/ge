@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "history_registry_reader.h"
-
+#include "overload_planner.h"
 namespace ge {
 namespace es {
 namespace history {

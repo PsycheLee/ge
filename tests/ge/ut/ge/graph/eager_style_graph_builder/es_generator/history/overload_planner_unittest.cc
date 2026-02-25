@@ -10,14 +10,14 @@
 
 #include <gtest/gtest.h>
 
-#include "overload_planner.h"
+#include "history/overload_planner.h"
 
 using namespace ge::es::history;
 
 namespace {
 bool HasDefaultBeforeRequired(const Signature &sig) {
   bool seen_default = false;
-  for (const auto &param : sig.params) {
+  for (const auto &param: sig.params) {
     if (param.has_default) {
       seen_default = true;
       continue;
@@ -30,7 +30,7 @@ bool HasDefaultBeforeRequired(const Signature &sig) {
 }
 
 bool HasOwnerBuilderParam(const Signature &sig) {
-  for (const auto &param : sig.params) {
+  for (const auto &param: sig.params) {
     if (param.name == "owner_builder") {
       return true;
     }
@@ -39,37 +39,37 @@ bool HasOwnerBuilderParam(const Signature &sig) {
 }
 
 bool HasTensorLikeInputParam(const Signature &sig) {
-  for (const auto &param : sig.params) {
+  for (const auto &param: sig.params) {
     if (param.kind == ParamCxxKind::kEsTensorLikeRef) {
       return true;
     }
   }
   return false;
 }
-}  // namespace
+} // namespace
 
 class OverloadPlannerUT : public ::testing::Test {
- protected:
-  IrOpProto BuildProto(const std::vector<IrInput> &inputs,
-                       const std::vector<IrAttr> &attrs = {},
-                       const std::vector<IrOutput> &outputs = {},
-                       const std::vector<IrSubgraph> &subgraphs = {}) const {
-    IrOpProto proto;
-    proto.op_type = "Foo";
-    proto.inputs = inputs;
-    proto.attrs = attrs;
-    proto.outputs = outputs;
-    proto.subgraphs = subgraphs;
-    return proto;
-  }
+  protected:
+    IrOpProto BuildProto(const std::vector<IrInput> &inputs,
+                         const std::vector<IrAttr> &attrs = {},
+                         const std::vector<IrOutput> &outputs = {},
+                         const std::vector<IrSubgraph> &subgraphs = {}) const {
+      IrOpProto proto;
+      proto.op_type = "Foo";
+      proto.inputs = inputs;
+      proto.attrs = attrs;
+      proto.outputs = outputs;
+      proto.subgraphs = subgraphs;
+      return proto;
+    }
 
-  HistoryContext BuildHistory(const std::vector<IrOpProto> &chain) const {
-    HistoryContext context;
-    context.proto_chain = chain;
-    return context;
-  }
+    HistoryContext BuildHistory(const std::vector<IrOpProto> &chain) const {
+      HistoryContext context;
+      context.proto_chain = chain;
+      return context;
+    }
 
-  OverloadPlanner planner_;
+    OverloadPlanner planner_;
 };
 
 TEST_F(OverloadPlannerUT, PlanWithoutHistoryReturnsSingleA0Signature) {
@@ -98,9 +98,11 @@ TEST_F(OverloadPlannerUT, PlanA0WhenTailOptionalInputIsSafeToMerge) {
 TEST_F(OverloadPlannerUT, PlanUpgradeToA1WhenTry0IsAmbiguous) {
   const IrAttr mode = {"mode", "String", false, "\"xx\""};
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo1", ge::kIrInputRequired, {}}}, {mode});
-  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}},
-                                   {"xo1", ge::kIrInputRequired, {}},
-                                   {"xo2", ge::kIrInputOptional, {}}},
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo1", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}}
+                                  },
                                   {mode});
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
   ASSERT_EQ(plan.signatures.size(), 3U);
@@ -126,9 +128,11 @@ TEST_F(OverloadPlannerUT, PlanUpgradeToA2WhenA1StillAmbiguousWithScalarLiteral) 
   const IrAttr a = {"a", "Int", false, "0"};
   const IrAttr b = {"b", "Int", false, "0"};
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo1", ge::kIrInputRequired, {}}}, {a});
-  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}},
-                                   {"xo1", ge::kIrInputRequired, {}},
-                                   {"xo2", ge::kIrInputOptional, {}}},
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo1", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}}
+                                  },
                                   {a, b});
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
   ASSERT_EQ(plan.signatures.size(), 3U);
@@ -156,10 +160,12 @@ TEST_F(OverloadPlannerUT, PlanOnlyNewOptionalAttrKeepsSingleLatestSignature) {
 TEST_F(OverloadPlannerUT, PlanA1WithTwoNewInputsBuildsTwoNullptrGuards) {
   const IrAttr mode = {"mode", "String", false, "\"xx\""};
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo1", ge::kIrInputRequired, {}}}, {mode});
-  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}},
-                                   {"xo1", ge::kIrInputRequired, {}},
-                                   {"xo2", ge::kIrInputOptional, {}},
-                                   {"xo3", ge::kIrInputOptional, {}}},
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo1", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}},
+                                    {"xo3", ge::kIrInputOptional, {}}
+                                  },
                                   {mode});
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
   ASSERT_EQ(plan.signatures.size(), 4U);
@@ -188,7 +194,7 @@ TEST_F(OverloadPlannerUT, PlanAllOptionalInputsWithNewInputFallsBackToA0) {
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
   ASSERT_EQ(plan.signatures.size(), 1U);
   bool has_owner_builder = false;
-  for (const auto &param : plan.signatures[0].params) {
+  for (const auto &param: plan.signatures[0].params) {
     if (param.name == "owner_builder") {
       has_owner_builder = true;
       EXPECT_EQ(param.kind, ParamCxxKind::kGraphBuilderPtr);
@@ -253,17 +259,21 @@ TEST_F(OverloadPlannerUT, PlanHistoryIncompatibleWithoutNewInputsFallsBackToA0) 
 
 TEST_F(OverloadPlannerUT, ValidationShouldRejectDefaultBeforeRequiredOrder) {
   const IrAttr keep = {"keep", "Int", true, ""};
-  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}},
-                                   {"y", ge::kIrInputOptional, {}},
-                                   {"z", ge::kIrInputOptional, {}}},
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"y", ge::kIrInputOptional, {}},
+                                    {"z", ge::kIrInputOptional, {}}
+                                  },
                                   {keep});
-  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}},
-                              {"y", ge::kIrInputOptional, {}}},
+  const auto v1 = BuildProto({
+                               {"x", ge::kIrInputRequired, {}},
+                               {"y", ge::kIrInputOptional, {}}
+                             },
                              {keep});
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
 
   bool has_invalid_signature = false;
-  for (const auto &sig : plan.signatures) {
+  for (const auto &sig: plan.signatures) {
     if (sig.is_deleted) {
       continue;
     }
@@ -277,8 +287,10 @@ TEST_F(OverloadPlannerUT, ValidationShouldRejectDefaultBeforeRequiredOrder) {
 
 TEST_F(OverloadPlannerUT, ValidationShouldRejectTensorLikeSignatureWithoutOwnerBuilderForAllOptionalInputs) {
   const IrAttr mode = {"mode", "String", false, "\"xx\""};
-  const auto current = BuildProto({{"x", ge::kIrInputOptional, {}},
-                                   {"y", ge::kIrInputOptional, {}}},
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputOptional, {}},
+                                    {"y", ge::kIrInputOptional, {}}
+                                  },
                                   {mode},
                                   {},
                                   {{"branches", ge::kDynamic}});
@@ -289,7 +301,7 @@ TEST_F(OverloadPlannerUT, ValidationShouldRejectTensorLikeSignatureWithoutOwnerB
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
 
   bool has_invalid_signature = false;
-  for (const auto &sig : plan.signatures) {
+  for (const auto &sig: plan.signatures) {
     if (sig.is_deleted) {
       continue;
     }
@@ -312,7 +324,7 @@ TEST_F(OverloadPlannerUT, ValidationShouldNormalizeKeywordNamesForDynamicOutputA
 
   bool has_normalized_dynamic_output_name = false;
   bool has_normalized_subgraph_name = false;
-  for (const auto &param : signature.params) {
+  for (const auto &param: signature.params) {
     if (param.name == "out_class_num") {
       has_normalized_dynamic_output_name = true;
     }

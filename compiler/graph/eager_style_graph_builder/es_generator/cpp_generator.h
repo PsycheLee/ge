@@ -15,17 +15,17 @@
 #include "graph/op_desc.h"
 #include "generator_interface.h"
 #include "c_generator.h"
-#include "history_registry_interface.h"
-#include "ir_proto_codec.h"
+#include "history/history_registry_interface.h"
+#include "history/ir_proto_codec.h"
 
 namespace ge {
 namespace es {
 class CppGenerator : public ICodeGenerator {
  public:
   void GenOp(const OpDescPtr &op) override {
-    ge::es::history::HistoryContext history;
     std::vector<std::string> warnings;
     const auto ir_proto = ge::es::history::IrProtoCodec::FromOpDesc(op);
+    ge::es::history::HistoryContext history; //TTODO:替换为LoadHistoryChain
     const auto plan = ge::es::history::PlanCppOverloads(ir_proto, history, warnings);
     GenOpWithPlan(op, plan);
   }
