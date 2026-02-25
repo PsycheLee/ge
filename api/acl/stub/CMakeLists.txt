@@ -10,7 +10,7 @@
 
 ##################################################################################################################
 add_custom_target(
-    stub_src ALL
+    stub_acl_src ALL
     DEPENDS  ${CMAKE_CURRENT_BINARY_DIR}/cblas_stub.cpp
              ${CMAKE_CURRENT_BINARY_DIR}/op_compiler_stub.cpp
              ${CMAKE_CURRENT_BINARY_DIR}/op_executor_stub.cpp
@@ -53,6 +53,8 @@ target_include_directories(stub_acl_cblas PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../../../inc/external/acl/ops
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
+    ${TOP_DIR}/runtime/include/external
+    ${TOP_DIR}/runtime/include/external/acl
 )
 
 target_compile_definitions(stub_acl_cblas PRIVATE
@@ -141,10 +143,6 @@ target_include_directories(stub_acl_mdl PRIVATE
     ${ASCEND_INSTALL_PATH}/include/acl
 )
 
-target_include_directories(stub_acl_mdl PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR}/../include/external
-    ${CMAKE_CURRENT_LIST_DIR}/../include/external/acl
-)
 target_compile_definitions(stub_acl_mdl PRIVATE
     _FORTIFY_SOURCE=2
 )
@@ -162,7 +160,7 @@ target_link_libraries(stub_acl_mdl PRIVATE
 )
 ##################################################################################################################
 
-add_dependencies(stub_acl_cblas stub_src)
-add_dependencies(stub_acl_op_compiler stub_src)
-add_dependencies(stub_acl_op_executor stub_src)
-add_dependencies(stub_acl_mdl stub_src)
+add_dependencies(stub_acl_cblas stub_acl_src)
+add_dependencies(stub_acl_op_compiler stub_acl_src)
+add_dependencies(stub_acl_op_executor stub_acl_src)
+add_dependencies(stub_acl_mdl stub_acl_src)

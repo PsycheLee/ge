@@ -17,6 +17,8 @@
 #include "gen_tiling_impl.h"
 #include "tiling_code_generator.h"
 #include "reuse_group_utils/reuse_group_utils.h"
+#include "common/test_common_utils.h"
+#include "test_common_utils.h"
 
 using namespace att;
 class TestGenFFNModelInfoE2E : public ::testing::Test {
@@ -36,6 +38,8 @@ class TestGenFFNModelInfoE2E : public ::testing::Test {
   void TearDown() override {
     // Code here will be called immediately after each test (right
     // before the destructor).
+    // 清理测试生成的临时文件
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
@@ -58,8 +62,7 @@ TEST_F(TestGenFFNModelInfoE2E, case1) {
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ tiling_func_ffn_main.cpp FFN_*tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
@@ -83,8 +86,7 @@ TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  ret = autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
   EXPECT_EQ(ret, 0);
   ret = std::system("g++ tiling_func_ffn_main.cpp FFN_*tiling_func.cpp -I ./ -o tiling_func_main -Werror -DSTUB_LOG");
   EXPECT_EQ(ret, 0);

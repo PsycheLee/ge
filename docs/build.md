@@ -2,9 +2,9 @@
 
 ### 1. 安装依赖
 
-GE支持源码编译。在源码编译前，请根据实际情况选择 **方式一（手动安装）** 或 **方式二（Docker容器）** 完成基础环境准备，然后进行 **CANN Toolkit** 的安装。
+GE支持源码编译。在源码编译前，请完成[基础环境准备](#安装依赖)，然后进行[CANN Toolkit](#2-安装软件包)的安装。
 
-#### 方式一：手动安装依赖
+#### 安装依赖
 
    以下所列为GE源码编译用到的依赖，请注意版本要求。
 
@@ -27,35 +27,9 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
      ```bash
      # Ubuntu/Debian操作系统安装命令示例如下，其他操作系统请自行安装
      # asan以gcc 7.5.0版本为例安装的是libasan4，其他版本请安装对应版本asan
-     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf
+     sudo apt-get install cmake ccache bash lcov libasan4 autoconf automake libtool gperf 
      libgraph-easy-perl patch
      ```
-
-#### 方式二：使用 Docker 镜像
-
-  **配套 X86 构建镜像地址**：`swr.cn-north-4.myhuaweicloud.com/ci_cann/ubuntu20.04.05_x86:lv1_latest`
-  
-  **配套 ARM 构建镜像地址**：`swr.cn-north-4.myhuaweicloud.com/ci_cann/ubuntu20.04.05_arm:lv1_latest`
-
-  以下是推荐的使用方式，可供参考(如果使用root用户安装，请将命令中的sudo删除):
-
-  ```shell
-  image=${根据本地机器架构类型从上面选择配套的构建镜像地址}
-
-  # 1. 拉取配套构建镜像
-  sudo docker pull ${image}
-  # 2. 创建容器
-  sudo docker run --name env_for_ge_build --cap-add SYS_PTRACE -d -it ${image} /bin/bash
-  # 3. 启动容器
-  sudo docker start env_for_ge_build
-  # 4. 进入容器
-  sudo docker exec -it env_for_ge_build /bin/bash
-  ```
-  完成后可以进入[安装软件包](#2-安装软件包)章节。
-
-  > [!NOTE]说明
-  > - `--cap-add SYS_PTRACE`：创建Docker容器时添加`SYS_PTRACE`权限，以支持[本地验证](#5-本地验证utst)时的内存泄漏检测功能。
-  > - 更多 docker 选项介绍请通过 `docker --help` 查询。
 
 ### 2. 安装软件包
 
@@ -65,7 +39,7 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 
   ```bash
   # 安装命令(其中--install-path为可选)
-  bash Ascend-cann-toolkit_${cann_version}_linux-${arch}.run --full --install-path=${install_path}
+  bash Ascend-cann-toolkit_${cann_version}_linux-${arch}.run --full --quiet --install-path=${install_path}
   ```
 
 -   `${cann_version}`：表示CANN包版本号。
@@ -82,17 +56,11 @@ GE支持源码编译。在源码编译前，请根据实际情况选择 **方式
 - Atlas A3 训练系列产品/Atlas A3 推理系列产品：`Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run`
 
 ```bash
-# 确保安装包具有可执行权限
+# 安装命令(其中--install-path为可选)
 # Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box 异构组件
-chmod +x Ascend-cann-910b-ops_${cann_version}_linux-${arch}.run
+bash Ascend-cann-910b-ops_${cann_version}_linux-${arch}.run --install --quiet --install-path=${install_path}
 # Atlas A3 训练系列产品/Atlas A3 推理系列产品
-chmod +x Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run
-
-# 安装命令
-# Atlas A2 训练系列产品/Atlas 800I A2 推理产品/A200I A2 Box 异构组件
-./Ascend-cann-910b-ops_${cann_version}_linux-${arch}.run --install --quiet --install-path=${install_path}
-# Atlas A3 训练系列产品/Atlas A3 推理系列产品
-./Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run --install --quiet --install-path=${install_path}
+bash Ascend-cann-A3-ops_${cann_version}_linux-${arch}.run --install --quiet --install-path=${install_path}
 ```
 
 - `${install_path}`：表示指定安装路径，需要与toolkit包安装在相同路径，默认安装在`/usr/local/Ascend`目录。
