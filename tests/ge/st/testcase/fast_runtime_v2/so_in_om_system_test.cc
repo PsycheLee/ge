@@ -119,7 +119,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("inner_x86_op_master_path:%s", inner_x86_op_master_path.c_str());
   system(("mkdir -p " + inner_x86_op_master_path).c_str());
   std::string opmaster_rt2_path = inner_x86_op_master_path + kOpMaster;
-  command = "cp " + op_impl_path + " " + opmaster_rt2_path;
+  command = "cp -rf " + op_impl_path + " " + opmaster_rt2_path;
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 
@@ -127,7 +127,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("inner_x86_ops_proto_path:%s", inner_x86_ops_proto_path.c_str());
   system(("mkdir -p " + inner_x86_ops_proto_path).c_str());
   std::string opsproto_rt2_path = inner_x86_ops_proto_path + kOpsProto;
-  command = "cp " + op_impl_path + " " + opsproto_rt2_path;
+  command = "cp -rf " + op_impl_path + " " + opsproto_rt2_path;
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 }
