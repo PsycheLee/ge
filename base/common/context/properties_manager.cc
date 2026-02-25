@@ -24,6 +24,7 @@
 #include "base/err_msg.h"
 
 namespace ge {
+constexpr size_t kMaxErrorStrLength = 128U;
 PropertiesManager::PropertiesManager() {}
 
 // singleton

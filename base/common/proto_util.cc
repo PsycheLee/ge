@@ -38,6 +38,7 @@ using google::protobuf::io::ZeroCopyInputStream;
  * the proto file can be divided into several small files or the limit value can be increased.
  */
 constexpr int32_t kProtoReadBytesLimit = INT_MAX;  // Max size of 2 GB minus 1 byte.
+constexpr size_t kMaxErrorStrLength = 128U;
 }  // namespace
 
 static bool ReadProtoFromCodedInputStream(CodedInputStream &coded_stream, google::protobuf::Message *const proto) {
