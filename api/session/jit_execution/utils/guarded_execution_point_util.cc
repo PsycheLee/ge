@@ -17,14 +17,17 @@
 namespace ge {
 namespace {
 static Status TryLoadCompiledGraphFromCache(const ComputeGraphPtr &root_graph, ComputeGraphPtr &compiled_graph_cached) {
-   ModelCache model_cache;
-   GeRootModelPtr root_model;
-   GraphRebuildStateCtrl ctrl;
-   GE_CHK_STATUS_RET(model_cache.Init(root_graph, &ctrl));
-   GE_CHK_STATUS_RET(model_cache.TryLoadModelFromCache(root_graph, root_model), "Failed to load model from cache.");
-   GE_ASSERT_NOTNULL(root_model);
-   compiled_graph_cached = root_model->GetRootGraph();
-   return SUCCESS;
+  ModelCache model_cache;
+  GeRootModelPtr root_model;
+  GraphRebuildStateCtrl ctrl;
+  GE_CHK_STATUS_RET(model_cache.Init(root_graph, &ctrl));
+  GE_CHK_STATUS_RET(model_cache.TryLoadModelFromCache(root_graph, root_model), "Failed to load model from cache.");
+  if (root_model == nullptr) {
+    compiled_graph_cached = nullptr;
+    return SUCCESS;
+  }
+  compiled_graph_cached = root_model->GetRootGraph();
+  return SUCCESS;
 }
 }
 
