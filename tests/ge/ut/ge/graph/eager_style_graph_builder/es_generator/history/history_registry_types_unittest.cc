@@ -8,7 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "history_registry_types.h"
+#include "history/history_registry_types.h"
+#include "history/history_registry_interface.h"
 
 #include <gtest/gtest.h>
 
