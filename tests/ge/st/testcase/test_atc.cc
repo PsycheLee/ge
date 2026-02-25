@@ -32,8 +32,12 @@ DECLARE_string(model);
 
 namespace ge {
 class AtcCommonSTest : public AtcTest {
-  void SetUp() {
+  void SetUp() override {
     GeRunningEnvFaker::SetEnvForOfflineSoPack();
+    std::string cmd = "mkdir -p ../../../../tests/ge/opp/built-in/framework/tensorflow/";
+    system(cmd.c_str());
+    cmd = "cp -rf ../../../../parser/parser/libfmk_parser.so ../../../../tests/ge/opp/built-in/framework/tensorflow/";
+    system(cmd.c_str());
   }
 };
 
@@ -55,6 +59,10 @@ public:
       if (string("libamctacl.so") == file_name) {
         return (void *) &g_handleStub;
       }
+
+      if (string(file_name).find("liboptiling.so") != std::string::npos) {
+        return (void *) &g_handleStub;
+      }
       return MmpaStubApiGe::DlOpen(file_name, mode);
     }
 
@@ -66,10 +74,6 @@ public:
         return (void *) &amctGraphCalibration;
       }
       return dlsym(handle, func_name);
-    }
-
-    int32_t DlClose(void *handle) override {
-      return 0;
     }
 };
 
@@ -137,6 +141,7 @@ TEST_F(AtcCommonSTest, pb_model_status_check_error) {
                   const_cast<char *>(op_name_map.c_str()),
                   };
   DUMP_GRAPH_WHEN("PreRunBegin")
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_EQ(ret, -1);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
