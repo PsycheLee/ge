@@ -21,6 +21,8 @@
 #include "graph/utils/attr_utils.h"
 #include "mmpa/mmpa_api.h"
 
+#include <file_utils.h>
+
 namespace ge {
 namespace {
 constexpr int32_t kCppFileExtLen = 4;
@@ -101,10 +103,10 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   Om2CodegenContext context;
   context.ge_model = ge_model;
   CreateTaskCodeGenerators(ge_model, context.task_code_generator_list);
-  GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(context.runtime_ws_dir, "runtime"));
-  std::string ws_dir;
-  GE_ASSERT_SUCCESS(Om2Utils::GetOm2WorkspaceDir(ws_dir, ""));
-  ws_dir_ = ws_dir;
+  GE_ASSERT_SUCCESS(Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
+  context.runtime_ws_dir = ws_dir_ + "runtime";
+  GE_ASSERT_SUCCESS(ge::CreateDir(context.runtime_ws_dir), "Failed to create om2 work dir: [%s]",
+                    context.runtime_ws_dir.c_str());
   InitRuntimeParams(ge_model, context.runtime_param);
 
   Program program;
