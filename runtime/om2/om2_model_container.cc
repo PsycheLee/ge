@@ -125,7 +125,7 @@ class Om2ModelContainer::Impl {
       model_info_list_.clear();
     }
 
-    GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir_, ""));
+    GE_ASSERT_SUCCESS(ge::Om2Utils::CreateOm2WorkspaceDir(ws_dir_));
     ge::RAIIZipArchive archive(static_cast<uint8_t *>(model_data.model_data), model_data.model_len);
     GE_ASSERT_TRUE(archive.IsGood());
     const auto file_names = archive.ListFiles();

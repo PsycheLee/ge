@@ -17,6 +17,7 @@
 namespace ge {
 namespace {
 const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");  // 允许字母、数字、_ / . -, 但禁止..
+thread_local uint32_t om2_workdir_count = 0U;
 Status GetWorkspaceBaseDir(std::string &base_dir) {
   base_dir.clear();
   GE_ASSERT_SUCCESS(ge::GetAscendWorkPath(base_dir));
@@ -32,6 +33,23 @@ Status GetWorkspaceBaseDir(std::string &base_dir) {
   if (base_dir.back() != '/') {
     base_dir += '/';
   }
+  return ge::GRAPH_SUCCESS;
+}
+
+Status GetOm2WorkspaceDir(std::string &ws_dir) {
+  GE_ASSERT_SUCCESS(GetWorkspaceBaseDir(ws_dir));
+  constexpr uint32_t kReservedPathLength = 128U;
+  ws_dir.reserve(ws_dir.size() + kReservedPathLength);
+
+  ws_dir.append(".ascend_temp/.tmp_om2_workspace/")
+      .append(std::to_string(mmGetPid()))
+      .append("_")
+      .append(std::to_string(mmGetTid()))
+      .append("_")
+      .append(std::to_string(om2_workdir_count++))
+      .append("/");
+
+  GELOGI("om2 workspace dir is %s", ws_dir.c_str());
   return ge::GRAPH_SUCCESS;
 }
 
@@ -61,20 +79,13 @@ Status Om2Utils::GetAscendHomePath(std::string &home_path) {
   return SUCCESS;
 }
 
-Status Om2Utils::GetOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_dir) {
-  GE_ASSERT_SUCCESS(GetWorkspaceBaseDir(ws_dir));
-  ws_dir += sub_dir.empty() ? ".ascend_temp/.tmp_om2_workspace/" : (".ascend_temp/.tmp_om2_workspace/" + sub_dir + "/");
-  GELOGD("workspace dir is %s", ws_dir.c_str());
-  return ge::GRAPH_SUCCESS;
-}
-
-Status Om2Utils::CreateOm2WorkspaceDir(std::string &ws_dir, const std::string &sub_dir) {
-  GE_ASSERT_SUCCESS(GetOm2WorkspaceDir(ws_dir, sub_dir));
+Status Om2Utils::CreateOm2WorkspaceDir(std::string &ws_dir) {
+  GE_ASSERT_SUCCESS(GetOm2WorkspaceDir(ws_dir));
   if (mmAccess2(ws_dir.c_str(), M_F_OK) == EN_OK) {
-    GELOGI("[OM2] Temporary workspace %s is not empty, will be cleared.", ws_dir.c_str());
+    GELOGI("[OM2] Temporary workspace %s is not empty, will be removed.", ws_dir.c_str());
     GE_ASSERT_TRUE(mmRmdir(ws_dir.c_str()) == 0, "[OM2] Failed to remove dir:%s.", ws_dir.c_str());
   }
-  GE_ASSERT_TRUE(ge::CreateDir(ws_dir) == 0);
+  GE_ASSERT_TRUE(ge::CreateDir(ws_dir) == 0, "Failed to create om2 work dir: [%s].", ws_dir.c_str());
   return ge::GRAPH_SUCCESS;
 }
 
