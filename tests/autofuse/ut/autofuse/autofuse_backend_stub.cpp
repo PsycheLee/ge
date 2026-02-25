@@ -46,17 +46,10 @@ int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, optimize::autoschedule::
   }
   return 0;
 }
-}
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Werror"
-extern "C" {
 bool CanMergeAxisGroup(const optimize::autoschedule::AxisGroup &lhs, const optimize::autoschedule::AxisGroup &rhs,
-                       optimize::autoschedule::AxisGroup &merged_group, const bool is_ge_call = false) {
-  (void)rhs;
-  (void)is_ge_call;
+                       optimize::autoschedule::AxisGroup &merged_group) {
   merged_group = lhs;
   return true;
 }
 }
-#pragma GCC diagnostic pop

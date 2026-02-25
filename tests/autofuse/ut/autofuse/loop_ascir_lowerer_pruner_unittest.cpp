@@ -672,19 +672,15 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
   for (; j < concatN; j++) {
     readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
   }
-  readable_lifting += "tmp" + to_string(j) + " = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])\n";
-  j++;
-  string concatStr = "tmp" + to_string(j) + " = ge.AscBackend(autofuse_concat_1_ConcatD, [tmp1";
-  j++;
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])\n";
+  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_concat_1_ConcatD, [tmp1";
   for (int k = 2; k <= concatN; k++) {
     concatStr += ", tmp" + to_string(k);
   }
   concatStr += "])\n";
   readable_lifting += concatStr;
-  readable_lifting += "tmp" + to_string(j) + " = ge.AscBackend(autofuse_pointwise_2_Abs_Abs, [tmp" + to_string(j - 1) + "])\n";
-  j++;
-  readable_lifting += "tmp" + to_string(j) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
-  j++;
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_2_Abs_Abs, [tmp" + to_string(j - 1) + "])\n";
+  readable_lifting += "tmp" + to_string(j++) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
   readable_lifting += "ununsed nodes: []\n";
   EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
 }
@@ -717,15 +713,13 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting1) {
   for (; j < concatN; j++) {
     readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
   }
-  string concatStr = "tmp" + to_string(j) + " = ge.AscBackend(autofuse_concat_0_ConcatD, [tmp0";
-  j++;
+  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_concat_0_ConcatD, [tmp0";
   for (int k = 1; k < concatN; k++) {
     concatStr += ", tmp" + to_string(k);
   }
   concatStr += "])\n";
   readable_lifting += concatStr;
-  readable_lifting += "tmp" + to_string(j) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
-  j++;
+  readable_lifting += "tmp" + to_string(j++) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
   readable_lifting += "ununsed nodes: []\n";
   EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
 }
