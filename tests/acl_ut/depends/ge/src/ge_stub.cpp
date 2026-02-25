@@ -2384,49 +2384,52 @@ namespace gert {
         return 0;
     }
 
-    ge::graphStatus Om2ModelExecutor::Load(ge::ModelData &model_data) {
+    ge::graphStatus Om2ModelExecutor::Load(ge::ModelData &model_data) const {
         (void)model_data;
         return ge::GRAPH_SUCCESS;
     }
-    ge::graphStatus Om2ModelExecutor::Run(std::vector<gert::Tensor *> &inputs, std::vector<gert::Tensor *> &outputs) {
-        (void)inputs;
-        (void)outputs;
-        return ge::GRAPH_SUCCESS;
+    ge::graphStatus Om2ModelExecutor::Run(std::vector<gert::Tensor *> &inputs,
+                                          std::vector<gert::Tensor *> &outputs) const {
+      (void)inputs;
+      (void)outputs;
+      return ge::GRAPH_SUCCESS;
     }
     ge::graphStatus Om2ModelExecutor::RunAsync(void *stream, std::vector<gert::Tensor *> &inputs,
-                                               std::vector<gert::Tensor *> &outputs) {
+                                               std::vector<gert::Tensor *> &outputs) const {
         (void)inputs;
         (void)outputs;
         return ge::GRAPH_SUCCESS;
     }
     ge::graphStatus Om2ModelExecutor::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
-                                                       std::vector<ge::TensorDesc> &output_desc, bool new_model_desc) {
-        (void)input_desc;
-        (void)output_desc;
-        (void)new_model_desc;
-        return ge::GRAPH_SUCCESS;
+                                                       std::vector<ge::TensorDesc> &output_desc,
+                                                       bool new_model_desc) const {
+      (void)input_desc;
+      (void)output_desc;
+      (void)new_model_desc;
+      return ge::GRAPH_SUCCESS;
     }
-    ge::graphStatus Om2ModelExecutor::GetModelAttrs(std::vector<std::string> &dynamic_output_shape) {
+    ge::graphStatus Om2ModelExecutor::GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const {
         (void)dynamic_output_shape;
         return ge::GRAPH_SUCCESS;
     }
     ge::graphStatus Om2ModelExecutor::GetDynamicBatchInfo(std::vector<std::vector<int64_t>> &dynamic_batch_info,
-                                                          int32_t &dynamic_type) {
+                                                          int32_t &dynamic_type) const {
         (void)dynamic_batch_info;
         (void)dynamic_type;
         return ge::GRAPH_SUCCESS;
     }
-    ge::graphStatus Om2ModelExecutor::GetUserDesignateShapeOrder(std::vector<std::string> &user_designate_shape_order) {
-        (void)user_designate_shape_order;
-        return ge::GRAPH_SUCCESS;
+    ge::graphStatus Om2ModelExecutor::GetUserDesignateShapeOrder(
+        std::vector<std::string> &user_designate_shape_order) const {
+      (void)user_designate_shape_order;
+      return ge::GRAPH_SUCCESS;
     }
 
-    class Om2ModelContainer::Impl {
+    class Om2ModelExecutor::Impl {
       public:
         int dummy;
     };
-    Om2ModelContainer::Om2ModelContainer() {}
-    Om2ModelContainer::~Om2ModelContainer() {}
+    Om2ModelExecutor::Om2ModelExecutor() {}
+    Om2ModelExecutor::~Om2ModelExecutor() {}
 
     ge::Status LoadOm2DataFromFile(const std::string &model_path, ge::ModelData &model_data) {
         return MockFunctionTest::aclStubInstance().LoadOm2DataFromFile(model_path, model_data);
