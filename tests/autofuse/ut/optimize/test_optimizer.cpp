@@ -73,7 +73,7 @@ class GraphBuilder {
     for (std::int32_t i = 0; i < out_cnt; ++i) {
       op_desc->AddOutputDesc(tensor_desc->Clone());
     }
-    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    op_desc->AddInferFunc([](Operator &op) { (void)op; return GRAPH_SUCCESS; });
     return graph_->AddNode(op_desc);
   }
 
@@ -111,6 +111,7 @@ class TestOptimizer : public ::testing::Test {
 
   static std::stringstream &SizeExprListStr(std::stringstream &ss, const ge::AscGraph &graph,
                                             const std::vector<ge::Expression> &size_expr_list) {
+    (void)graph;
     for (auto &size_expr : size_expr_list) {
       ss << std::string(size_expr.Str().get()) << ", ";
     }

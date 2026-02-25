@@ -646,6 +646,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraph(ge::AscGraph &graph) {
 
 // dim 2做了reduce
 static std::shared_ptr<AscGraph> CreatReduceAscGraph(ge::AscGraph &graph, size_t out_num = 1, size_t in_num = 1) {
+  (void)out_num;
+  (void)in_num;
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
   const Expression A = graph.CreateSizeVar("A");
@@ -1422,11 +1424,11 @@ static Status SetAttrsGroup(const NodePtr &node) {
   // 给节点添加origin_input_names和origin_output_names
   if (node->GetType() == kAscBackendType) {
     std::vector<std::pair<std::string, int32_t>> origin_input_names;
-    for (auto i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
+    for (size_t i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
       origin_input_names.emplace_back("origin_input" + std::to_string(i), i);
     }
     std::vector<std::pair<std::string, int32_t>> origin_output_names;
-    for (auto i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
+    for (size_t i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
       origin_output_names.emplace_back("origin_output" + std::to_string(i), i);
     }
     GetInterAttrs(GetOrCreateAutoFuseAttrs(node->GetOpDesc())).origin_input_names_ = origin_input_names;
@@ -2656,8 +2658,10 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge7_Ok) {
     auto node1_op_desc = node1->GetOpDescBarePtr();
     const auto node1_input_desc0 = node1_op_desc->MutableInputDesc(0);
     auto node1_attr0 = node1_input_desc0->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    (void)node1_attr0;
     const auto node1_input_desc1 = node1_op_desc->MutableInputDesc(1);
     auto node1_attr1 = node1_input_desc1->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    (void)node1_attr1;
     node1_input_desc0->SetFormat(FORMAT_NC1HWC0);
     node1_input_desc0->SetOriginFormat(FORMAT_NHWC);
     node1_input_desc1->SetFormat(FORMAT_NHWC);
@@ -2680,8 +2684,10 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge7_Ok) {
     auto fused_node_op_desc = fused_node->GetOpDescBarePtr();
     const auto fused_node_input_desc0 = fused_node_op_desc->MutableInputDesc(0);
     auto fused_node_attr0 = fused_node_input_desc0->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    (void)fused_node_attr0;
     const auto fused_node_input_desc1 = fused_node_op_desc->MutableInputDesc(1);
     auto fused_node_attr1 = fused_node_input_desc1->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    (void)fused_node_attr1;
     ASSERT_EQ(fused_node_input_desc0->GetFormat(), FORMAT_NC1HWC0);
     ASSERT_EQ(fused_node_input_desc0->GetOriginFormat(), FORMAT_NHWC);
     ASSERT_EQ(fused_node_input_desc1->GetFormat(), FORMAT_NHWC);

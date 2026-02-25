@@ -76,6 +76,7 @@ class TestOptimizerV2 : public ::testing::Test {
 
   static std::stringstream &SizeExprListStr(std::stringstream &ss, const ge::AscGraph &graph,
                                             const std::vector<ge::Expression> &size_expr_list) {
+    (void)graph;
     for (auto &size_expr : size_expr_list) {
       ss << std::string(size_expr.Str().get()) << ", ";
     }
