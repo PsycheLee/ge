@@ -75,13 +75,6 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
   Status GenWorkspaceAddr(TaskDistributionContext &context, int32_t ir_idx);
   Status GenInputOutputAddr(TaskDistributionContext &context, ArgsFormatInfo &args_format_holder, size_t ir_idx, bool is_input);
   Status GenArgsByArgsFormat(TaskDistributionContext &context, ArgsFormatInfo &args_format_holder);
-  // Get or create variable name for non-const input
-  Status GetOrCreateInputVarName(TaskDistributionContext &context, size_t input_idx, size_t non_const_idx,
-                                  const std::vector<int64_t> &input_offsets,
-                                  std::string &input_ptr_name, std::vector<AstNode *> &input_nodes);
-  Status GenInputAddrCode(TaskDistributionContext &context);
-  Status GenOutputAddrCode(TaskDistributionContext &context, const bool has_optional_addr);
-  Status GenWorkspaceAddrsCode(TaskDistributionContext &context);
   void GenCustomValue(TaskDistributionContext &context, const uint64_t custom_value);
   void AppendPlaceholder(TaskDistributionContext &context);
   Status AssembleShapeInfoAddrs(TaskDistributionContext &context, const std::vector<ArgDesc> &dynamic_args_desc,
