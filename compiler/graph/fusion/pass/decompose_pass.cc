@@ -117,16 +117,12 @@ Status fusion::DecomposePass::Run(GraphPtr &graph, CustomPassContext &pass_conte
     GELOGI("Replace node[%s][%s] with %s", node->GetNamePtr(), node->GetTypePtr(), FusionUtils::ToString(replacement).c_str());
     std::get<1>(fusion_info_map[g_node_type])++; // effect_times ++
   }
-  fe::FusionStatisticRecorder &fusion_statistic_instance = fe::FusionStatisticRecorder::Instance();
   for (auto& pair : fusion_info_map) {
     auto& fusion_info_tuple = pair.second;
-    std::get<2>(fusion_info_tuple).SetMatchTimes(std::get<0>(fusion_info_tuple));
-    std::get<2>(fusion_info_tuple).SetEffectTimes(std::get<1>(fusion_info_tuple));
-    fusion_statistic_instance.UpdateGraphFusionMatchTimes(std::get<2>(fusion_info_tuple));
-    fusion_statistic_instance.UpdateGraphFusionEffectTimes(std::get<2>(fusion_info_tuple));
+    FusionUtils::UpdateToFusionStatisticRecorder(std::get<2>(fusion_info_tuple),
+      std::get<0>(fusion_info_tuple), std::get<1>(fusion_info_tuple));
     GELOGD("GraphId[%d], GraphFusionPass[%s]: pattern=%s, matched_times=%d, effected_times=%d", graph_id, pass_name.c_str(),
       pair.first.GetString(), std::get<0>(fusion_info_tuple), std::get<1>(fusion_info_tuple));
-
   }
   return is_changed ? SUCCESS : NOT_CHANGED;
 }

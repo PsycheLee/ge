@@ -76,11 +76,7 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
       GELOGI("Replace [%s] to [%s] success", match_result->ToAscendString().GetString(), FusionUtils::ToString(replacement).c_str());
       effect_times++;
     }
-    fe::FusionStatisticRecorder &fusion_statistic_instance = fe::FusionStatisticRecorder::Instance();
-    fusion_info.SetMatchTimes(match_times);
-    fusion_info.SetEffectTimes(effect_times);
-    fusion_statistic_instance.UpdateGraphFusionMatchTimes(fusion_info);
-    fusion_statistic_instance.UpdateGraphFusionEffectTimes(fusion_info);
+    FusionUtils::UpdateToFusionStatisticRecorder(fusion_info, match_times, effect_times);
     GELOGD("GraphId[%d], GraphFusionPass[%s]: pattern=%s, matched_times=%d, effected_times=%d", graph_id, pass_name.c_str(), pattern_name.GetString(), match_times, effect_times);
   }
   return is_changed ? SUCCESS : NOT_CHANGED;
