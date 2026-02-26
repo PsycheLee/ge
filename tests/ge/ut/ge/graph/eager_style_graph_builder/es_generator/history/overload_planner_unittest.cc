@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "history/overload_planner.h"
+#include "history/warning_formatter.h"
 
 using namespace ge::es::history;
 
@@ -84,6 +85,7 @@ TEST_F(OverloadPlannerUT, PlanWithoutHistoryReturnsSingleA0Signature) {
 }
 
 TEST_F(OverloadPlannerUT, PlanA0WhenTailOptionalInputIsSafeToMerge) {
+  // 场景：仅在尾部新增可选输入（无历史属性干扰），判定为可直接合并到单签名 A0。
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
   const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo2", ge::kIrInputOptional, {}}});
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
@@ -93,6 +95,29 @@ TEST_F(OverloadPlannerUT, PlanA0WhenTailOptionalInputIsSafeToMerge) {
   EXPECT_TRUE(plan.signatures[0].params[1].has_default);
   EXPECT_EQ(plan.signatures[0].params[1].default_expr, "=nullptr");
   EXPECT_TRUE(plan.warnings.empty());
+}
+
+TEST_F(OverloadPlannerUT, PlanTry0WhenNewInputWithHistoricalRequiredAttrHasNoAmbiguity) {
+  // 场景：新增可选输入 + 历史里已有必选属性。
+  // 由于必选属性存在，新增可选输入不会拿到默认值（避免 default-before-required），Try0 两个签名可共存且无二义性。
+  const IrAttr keep = {"keep", "Int", true, ""};
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}}, {keep});
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo2", ge::kIrInputOptional, {}}}, {keep});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  ASSERT_EQ(plan.signatures.size(), 2U);
+  ASSERT_TRUE(plan.warnings.empty());
+
+  // v1 legacy：x + keep
+  ASSERT_EQ(plan.signatures[0].params.size(), 2U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "keep");
+
+  // v2 latest：x + xo2(无默认) + keep
+  ASSERT_EQ(plan.signatures[1].params.size(), 3U);
+  EXPECT_EQ(plan.signatures[1].params[1].name, "xo2");
+  EXPECT_FALSE(plan.signatures[1].params[1].has_default);
+  EXPECT_EQ(plan.signatures[1].params[2].name, "keep");
 }
 
 TEST_F(OverloadPlannerUT, PlanUpgradeToA1WhenTry0IsAmbiguous) {
@@ -122,6 +147,16 @@ TEST_F(OverloadPlannerUT, PlanUpgradeToA1WhenTry0IsAmbiguous) {
   EXPECT_TRUE(plan.signatures[2].is_deleted);
   EXPECT_TRUE(plan.signatures[2].is_deprecated);
   EXPECT_EQ(plan.signatures[2].params[2].kind, ParamCxxKind::kNullptrT);
+
+  ASSERT_FALSE(plan.warnings.empty());
+  const auto &warning = plan.warnings.back();
+  EXPECT_EQ(warning.code, WarningCode::kUpgradeToA1);
+  EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+  EXPECT_NE(warning.detail.find("new optional inputs [xo2]"), std::string::npos);
+  EXPECT_EQ(FormatWarning(warning),
+            "Context: op Foo, new optional inputs [xo2]. "
+            "Action: Try0 overloads (legacy + full signature) are ambiguous, so switch to A1: "
+            "force new inputs required and add nullptr-guard overloads.");
 }
 
 TEST_F(OverloadPlannerUT, PlanUpgradeToA2WhenA1StillAmbiguousWithScalarLiteral) {
@@ -142,9 +177,39 @@ TEST_F(OverloadPlannerUT, PlanUpgradeToA2WhenA1StillAmbiguousWithScalarLiteral) 
   EXPECT_TRUE(plan.signatures[2].is_deleted);
   EXPECT_EQ(plan.signatures[2].params[2].kind, ParamCxxKind::kNullptrT);
   EXPECT_NE(plan.signatures[2].deprecate_msg.find("CreateScalar"), std::string::npos);
+
+  bool has_upgrade_to_a1 = false;
+  bool has_upgrade_to_a2 = false;
+  std::string formatted_upgrade_to_a1;
+  std::string formatted_upgrade_to_a2;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == WarningCode::kUpgradeToA1) {
+      has_upgrade_to_a1 = true;
+      EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+      EXPECT_NE(warning.detail.find("new optional inputs [xo2]"), std::string::npos);
+      formatted_upgrade_to_a1 = FormatWarning(warning);
+    }
+    if (warning.code == WarningCode::kUpgradeToA2) {
+      has_upgrade_to_a2 = true;
+      EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+      EXPECT_NE(warning.detail.find("new optional inputs [xo2]"), std::string::npos);
+      formatted_upgrade_to_a2 = FormatWarning(warning);
+    }
+  }
+  EXPECT_TRUE(has_upgrade_to_a1);
+  EXPECT_TRUE(has_upgrade_to_a2);
+  EXPECT_EQ(formatted_upgrade_to_a1,
+            "Context: op Foo, new optional inputs [xo2]. "
+            "Action: Try0 overloads (legacy + full signature) are ambiguous, so switch to A1: "
+            "force new inputs required and add nullptr-guard overloads.");
+  EXPECT_EQ(formatted_upgrade_to_a2,
+            "Context: op Foo, new optional inputs [xo2]. "
+            "Action: A1 overloads are still ambiguous, so switch to A2: "
+            "force new inputs as TensorHolder and add nullptr-guard overloads.");
 }
 
 TEST_F(OverloadPlannerUT, PlanOnlyNewOptionalAttrKeepsSingleLatestSignature) {
+  // 场景：仅新增可选属性（带默认值），应直接合并为 A0，不生成重载。
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
   const IrAttr axis = {"axis", "Int", false, "7"};
   const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}}, {axis});
@@ -155,6 +220,25 @@ TEST_F(OverloadPlannerUT, PlanOnlyNewOptionalAttrKeepsSingleLatestSignature) {
   EXPECT_EQ(param.kind, ParamCxxKind::kInt64);
   EXPECT_TRUE(param.has_default);
   EXPECT_EQ(param.default_expr, "=7");
+}
+
+TEST_F(OverloadPlannerUT, PlanA0WhenOptionalInputAndOptionalAttrAreBothAppended) {
+  // 场景：同时新增“可选输入 + 可选属性（非标量字面量风险类型）”，仍可直接 merge 到 A0。
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
+  const IrAttr mode = {"mode", "String", false, "\"new_mode\""};
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo2", ge::kIrInputOptional, {}}}, {mode});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_TRUE(plan.warnings.empty());
+  ASSERT_EQ(plan.signatures[0].params.size(), 3U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "xo2");
+  EXPECT_TRUE(plan.signatures[0].params[1].has_default);
+  EXPECT_EQ(plan.signatures[0].params[1].default_expr, "=nullptr");
+  EXPECT_EQ(plan.signatures[0].params[2].name, "mode");
+  EXPECT_TRUE(plan.signatures[0].params[2].has_default);
+  EXPECT_EQ(plan.signatures[0].params[2].default_expr, "=\"new_mode\"");
 }
 
 TEST_F(OverloadPlannerUT, PlanA1WithTwoNewInputsBuildsTwoNullptrGuards) {
@@ -187,27 +271,90 @@ TEST_F(OverloadPlannerUT, PlanA1WithTwoNewInputsBuildsTwoNullptrGuards) {
   EXPECT_EQ(guard_xo3.params[3].kind, ParamCxxKind::kNullptrT);
 }
 
-TEST_F(OverloadPlannerUT, PlanAllOptionalInputsWithNewInputFallsBackToA0) {
+TEST_F(OverloadPlannerUT, PlanAllOptionalInputsWithNewInputKeepsLegacyByA1) {
+  // 场景：全部输入可选 + 历史已有属性时新增可选输入。
+  // 为避免 owner_builder 位置后移破坏旧调用，不允许 safe-merge，且通过 A1 保留旧重载。
   const IrAttr mode = {"mode", "String", false, "\"xx\""};
   const auto v1 = BuildProto({{"x", ge::kIrInputOptional, {}}}, {mode});
   const auto current = BuildProto({{"x", ge::kIrInputOptional, {}}, {"xo2", ge::kIrInputOptional, {}}}, {mode});
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
-  ASSERT_EQ(plan.signatures.size(), 1U);
-  bool has_owner_builder = false;
-  for (const auto &param: plan.signatures[0].params) {
-    if (param.name == "owner_builder") {
-      has_owner_builder = true;
-      EXPECT_EQ(param.kind, ParamCxxKind::kGraphBuilderPtr);
-      EXPECT_TRUE(param.has_default);
-      EXPECT_EQ(param.default_expr, "=nullptr");
+  ASSERT_EQ(plan.signatures.size(), 3U);
+
+  // legacy: x + owner_builder + mode
+  ASSERT_EQ(plan.signatures[0].params.size(), 3U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "owner_builder");
+  EXPECT_EQ(plan.signatures[0].params[2].name, "mode");
+
+  // A1: x / xo2 均强制 required，保证不与 legacy 在同一参数位冲突。
+  ASSERT_EQ(plan.signatures[1].params.size(), 4U);
+  EXPECT_EQ(plan.signatures[1].params[0].name, "x");
+  EXPECT_FALSE(plan.signatures[1].params[0].has_default);
+  EXPECT_EQ(plan.signatures[1].params[1].name, "xo2");
+  EXPECT_FALSE(plan.signatures[1].params[1].has_default);
+  EXPECT_EQ(plan.signatures[1].params[2].name, "owner_builder");
+  EXPECT_FALSE(plan.signatures[1].params[2].has_default);
+  EXPECT_EQ(plan.signatures[1].params[3].name, "mode");
+  EXPECT_TRUE(plan.signatures[1].params[3].has_default);
+
+  // guard: xo2 的 nullptr 保护签名
+  EXPECT_TRUE(plan.signatures[2].is_deleted);
+  EXPECT_TRUE(plan.signatures[2].is_deprecated);
+  EXPECT_EQ(plan.signatures[2].params[1].kind, ParamCxxKind::kNullptrT);
+
+  bool has_upgrade_to_a1 = false;
+  bool has_fallback_a0 = false;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == WarningCode::kUpgradeToA1) {
+      has_upgrade_to_a1 = true;
+      EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+      EXPECT_NE(warning.detail.find("new optional inputs [xo2]"), std::string::npos);
+      EXPECT_EQ(FormatWarning(warning),
+                "Context: op Foo, new optional inputs [xo2]. "
+                "Action: Try0 overloads (legacy + full signature) are ambiguous, so switch to A1: "
+                "force new inputs required and add nullptr-guard overloads.");
+    }
+    if (warning.code == WarningCode::kFallbackToA0) {
+      has_fallback_a0 = true;
     }
   }
-  EXPECT_TRUE(has_owner_builder);
-  EXPECT_EQ(plan.signatures[0].params[1].name, "xo2");
-  EXPECT_TRUE(plan.signatures[0].params[1].has_default);
-  EXPECT_EQ(plan.signatures[0].params[1].default_expr, "=nullptr");
-  ASSERT_FALSE(plan.warnings.empty());
-  EXPECT_EQ(plan.warnings.back(), "fallback_to_a0");
+  EXPECT_TRUE(has_upgrade_to_a1);
+  EXPECT_FALSE(has_fallback_a0);
+}
+
+TEST_F(OverloadPlannerUT, PlanKeepsLegacyOverloadWhenAllOptionalInputsAppendNewOptionalInput) {
+  // 场景：历史输入全部可选，且会生成 owner_builder。
+  // 仅追加可选输入时，如果直接 merge 会导致 owner_builder 位置后移，破坏旧调用形态，
+  // 因此这里不允许 safe-merge，必须保留旧重载。
+  const auto v1 = BuildProto({{"x", ge::kIrInputOptional, {}}});
+  const auto current = BuildProto({{"x", ge::kIrInputOptional, {}}, {"xo2", ge::kIrInputOptional, {}}});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  ASSERT_GT(plan.signatures.size(), 1U);
+  // 旧签名应作为第一个重载保留：x + owner_builder（无 xo2）
+  ASSERT_EQ(plan.signatures[0].params.size(), 2U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "owner_builder");
+
+  bool has_fallback_a0 = false;
+  bool has_upgrade_to_a1 = false;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == WarningCode::kFallbackToA0) {
+      has_fallback_a0 = true;
+      break;
+    }
+    if (warning.code == WarningCode::kUpgradeToA1) {
+      has_upgrade_to_a1 = true;
+      EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+      EXPECT_NE(warning.detail.find("new optional inputs [xo2]"), std::string::npos);
+      EXPECT_EQ(FormatWarning(warning),
+                "Context: op Foo, new optional inputs [xo2]. "
+                "Action: Try0 overloads (legacy + full signature) are ambiguous, so switch to A1: "
+                "force new inputs required and add nullptr-guard overloads.");
+    }
+  }
+  EXPECT_FALSE(has_fallback_a0);
+  EXPECT_TRUE(has_upgrade_to_a1);
 }
 
 TEST_F(OverloadPlannerUT, PlanA0ContainsDynamicOutputAndSubgraphParamsInOrder) {
@@ -254,7 +401,13 @@ TEST_F(OverloadPlannerUT, PlanHistoryIncompatibleWithoutNewInputsFallsBackToA0) 
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
   ASSERT_EQ(plan.signatures.size(), 1U);
   ASSERT_FALSE(plan.warnings.empty());
-  EXPECT_EQ(plan.warnings.back(), "fallback_to_a0");
+  const auto &warning = plan.warnings.back();
+  EXPECT_EQ(warning.code, WarningCode::kFallbackToA0);
+  EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+  EXPECT_NE(warning.detail.find("incompatible schema change without new optional inputs"), std::string::npos);
+  EXPECT_EQ(FormatWarning(warning),
+            "Context: op Foo. Cause: incompatible schema change without new optional inputs. "
+            "Action: fall back to A0 single-signature plan to avoid ambiguous or incompatible overloads.");
 }
 
 TEST_F(OverloadPlannerUT, ValidationShouldRejectDefaultBeforeRequiredOrder) {

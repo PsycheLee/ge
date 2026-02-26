@@ -65,11 +65,23 @@ enum class ParamCxxKind {
   kNullptrT
 };
 
+
+enum class ParamRole {
+  kUnknown,
+  kInput,
+  kDynamicOutputNum,
+  kSubgraph,
+  kOwnerBuilder,
+  kAttr
+};
+
 struct Param {
   ParamCxxKind kind;
   std::string name;
   bool has_default = false;
   std::string default_expr;
+  ParamRole role = ParamRole::kUnknown;
+  std::string ir_name;
 };
 
 struct Signature {
@@ -79,9 +91,21 @@ struct Signature {
   std::string deprecate_msg;
 };
 
+enum class WarningCode {
+  kFallbackToA0,
+  kUpgradeToA1,
+  kUpgradeToA2,
+  kUnsupportedAttrType
+};
+
+struct Warning {
+  WarningCode code = WarningCode::kFallbackToA0;
+  std::string detail;
+};
+
 struct OverloadPlan {
   std::vector<Signature> signatures;
-  std::vector<std::string> warnings;
+  std::vector<Warning> warnings;
 };
 
 /**

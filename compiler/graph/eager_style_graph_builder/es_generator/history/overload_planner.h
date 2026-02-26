@@ -30,20 +30,22 @@ class OverloadPlanner {
                     std::vector<std::string> &new_inputs) const;
   bool HasPotentialAmbiguity(const std::vector<Signature> &signatures) const;
   bool HasScalarLiteralAttrRisk(const IrOpProto &proto) const;
-  Signature BuildA0Signature(const IrOpProto &current, std::vector<std::string> *warnings) const;
+  Signature BuildA0Signature(const IrOpProto &current, std::vector<Warning> *warnings) const;
   std::vector<Signature> BuildTry0Signatures(const IrOpProto &current,
                                              const std::vector<std::string> &new_inputs,
-                                             std::vector<std::string> *warnings) const;
+                                             std::vector<Warning> *warnings) const;
   std::vector<Signature> BuildA1Signatures(const IrOpProto &current,
                                            const std::vector<std::string> &new_inputs,
-                                           std::vector<std::string> *warnings) const;
+                                           std::vector<Warning> *warnings,
+                                           const std::vector<std::string> *force_required_inputs = nullptr) const;
   std::vector<Signature> BuildA2Signatures(const IrOpProto &current,
                                            const std::vector<std::string> &new_inputs,
-                                           std::vector<std::string> *warnings) const;
+                                           std::vector<Warning> *warnings,
+                                           const std::vector<std::string> *force_required_inputs = nullptr) const;
   Signature BuildSignature(const IrOpProto &current,
                            const std::vector<std::string> *force_required_inputs,
                            const std::vector<std::string> *force_tensor_holder_inputs,
-                           std::vector<std::string> *warnings) const;
+                           std::vector<Warning> *warnings) const;
   Signature BuildNullptrGuardSignature(const Signature &sig,
                                        const std::string &input_name,
                                        bool tensor_holder_mode) const;
@@ -57,7 +59,7 @@ class OverloadPlanner {
   void AppendOwnerBuilderParam(const IrOpProto &current,
                                const DefaultValuePolicy &policy,
                                Signature &sig) const;
-  void AppendAttrParams(const IrOpProto &current, Signature &sig, std::vector<std::string> *warnings) const;
+  void AppendAttrParams(const IrOpProto &current, Signature &sig, std::vector<Warning> *warnings) const;
   ParamCxxKind AttrTypeToParamKind(const std::string &av_type, bool &supported) const;
   bool UseTensorLikeInputs(const IrOpProto &current) const;
   bool IsInputNameDuplicated(const IrOpProto &current, const std::string &name) const;
