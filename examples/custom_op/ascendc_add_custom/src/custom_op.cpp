@@ -23,21 +23,30 @@ using namespace ge;
 class AddCustom : public EagerExecuteOp {
 public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) {
-    // 获取算子输入 Tensor
+    // 获取算子输入Tensor
     const gert::Tensor *input_x = ctx->GetInputTensor(0);
     const gert::Tensor *input_y = ctx->GetInputTensor(1);
-
+    if (!ValidateInputTensor(input_x, "x") || !ValidateInputTensor(input_y, "y")) {
+      return GRAPH_FAILED;
+    }
     // 申请输出内存
     const gert::StorageShape &output_shape = input_x->GetShape();
     size_t tensor_size = input_x->GetSize();
     DataType data_type = input_x->GetDataType();
     const gert::StorageFormat &format = input_x->GetFormat();
+    // 申请输出Tensor内存并校验
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type, tensor_size);
-    void *z_addr = output_z->GetAddr();
+    if (output_z == nullptr) {
+      GELOGE(GRAPH_FAILED, "%s Failed to malloc output tensor memory!", ERROR_PREFIX);
+      return GRAPH_FAILED;
+    }
 
+    void *z_addr = output_z->GetAddr();
+    void *x_addr = const_cast<void*>(input_x->GetAddr());
+    void *y_addr = const_cast<void*>(input_y->GetAddr());
     uint32_t num_block = DEFAULT_BLOCK_NUM;
-    // launch
-    add_custom<<<num_block, nullptr, aclStream>>>((uint8_t*)(input_x->GetAddr()), (uint8_t*)(input_y->GetAddr()), (uint8_t*)(z_addr), tensor_size);
+    // 启动核函数执行加法计算
+    add_custom<<<num_block, nullptr, aclStream>>>((uint8_t*)x_addr, (uint8_t*)y_addr, (uint8_t*)(z_addr), tensor_size);
     return GRAPH_SUCCESS;
     }
 };
@@ -58,7 +67,11 @@ REG_OP(AddCustom)
                        DT_COMPLEX64, DT_STRING, DT_COMPLEX32}))
 .OP_END_FACTORY_REG(AddCustom);
 
-ge::graphStatus InferShapeForAdd(InferShapeContext *context) {
+/**
+ * 加法算子形状推导函数
+ * 实现PyTorch风格的广播语义
+ */
+graphStatus InferShapeForAdd(InferShapeContext *context) {
   auto input_shape_0 = *context->GetInputShape(0);
   auto input_shape_1 = *context->GetInputShape(1);
   auto output_shape = context->GetOutputShape(0);
@@ -66,7 +79,7 @@ ge::graphStatus InferShapeForAdd(InferShapeContext *context) {
     auto min_num = std::min(input_shape_0.GetDimNum(), input_shape_1.GetDimNum());
     auto max_num = std::max(input_shape_0.GetDimNum(), input_shape_1.GetDimNum());
     if (min_num != 1) {
-      GELOGE(ge::PARAM_INVALID, "Add param invalid, input_shape_0.GetDimNum() is %zu,  input_shape_1.GetDimNum() is %zu",
+      GELOGE(PARAM_INVALID, "Add param invalid, input_shape_0.GetDimNum() is %zu,  input_shape_1.GetDimNum() is %zu",
              input_shape_0.GetDimNum(), input_shape_1.GetDimNum());
     } else {
       if (input_shape_1.GetDimNum() > 1) {
@@ -74,22 +87,23 @@ ge::graphStatus InferShapeForAdd(InferShapeContext *context) {
       } else {
         *output_shape = input_shape_0;
       }
-      return ge::GRAPH_SUCCESS;
+      return GRAPH_SUCCESS;
     }
   }
+  //处理标量输入
   if (input_shape_0.GetDimNum() == 0) {
     *output_shape = input_shape_1;
-    return ge::GRAPH_SUCCESS;
+    return GRAPH_SUCCESS;
   }
   if (input_shape_1.GetDimNum() == 0) {
     *output_shape = input_shape_0;
-    return ge::GRAPH_SUCCESS;
+    return GRAPH_SUCCESS;
   }
   output_shape->SetDimNum(input_shape_0.GetDimNum());
   for (size_t i = 0; i < input_shape_0.GetDimNum(); ++i) {
     output_shape->SetDim(i, std::max(input_shape_0.GetDim(i), input_shape_1.GetDim(i)));
   }
-  return ge::GRAPH_SUCCESS;
+  return GRAPH_SUCCESS;
 }
 
 // 注册形状推导和数据类型推导规则
