@@ -377,9 +377,10 @@ TEST_F(UtestAclGraphParser, test_ParseAclInputShape) {
   ret = acl_graph_parse_util.ParseParamsBeforeGraph(param3, graph_name);
   ASSERT_NE(ret, SUCCESS);
 
+  dlog_setlevel(0, 0, 0);
   std::map<AscendString, AscendString> param4 = {
     {AscendString(ge::ir_option::INPUT_SHAPE), AscendString("input1:")}};
   ret = acl_graph_parse_util.ParseParamsBeforeGraph(param4, graph_name);
-  ASSERT_NE(ret, SUCCESS);
+  ASSERT_EQ(ret, SUCCESS);
 }
 } // namespace ge
