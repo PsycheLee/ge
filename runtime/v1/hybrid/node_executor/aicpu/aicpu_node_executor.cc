@@ -396,6 +396,7 @@ Status AicpuNodeTaskBase::DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream
   }
   GELOGD("Distribute queue task begin");
   if (rt_event_ == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "rt_event_ is nullptr");
     GELOGE(FAILED, "[Check][Param] rt_event_ is nullptr");
     return FAILED;
   }

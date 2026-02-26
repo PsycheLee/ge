@@ -279,6 +279,9 @@ graphStatus InferBasePass::UpdateTensorDescToParentNodeOutput(const NodePtr &nod
     for (auto &netoutput_in_anchor : netoutput->GetAllInDataAnchors()) {
       auto netoutput_in_desc = netoutput_opdesc->MutableInputDesc(netoutput_in_anchor->GetIdx());
       if (netoutput_in_desc == nullptr) {
+        REPORT_INNER_ERR_MSG("E19999",
+                           "Invalid NetOutput node on sub graph %s, parent node %s, can not find input tensor %d",
+                           sub_graph->GetName().c_str(), node->GetName().c_str(), netoutput_in_anchor->GetIdx());
         GELOGE(GRAPH_FAILED,
                "[Get][Tensor] Invalid NetOutput node on sub graph %s, parent node %s, can not find input tensor %d",
                sub_graph->GetName().c_str(), node->GetName().c_str(), netoutput_in_anchor->GetIdx());

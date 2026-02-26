@@ -52,6 +52,7 @@ Status OnnxFileConstantParser::ParseParams(const Message *op_src, ge::Operator &
     return FAILED;
   }
   if (ParsePath(tensor_proto, op_def) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "node[%s] parse file path failed", node->name().c_str());
     GELOGE(domi::PARAM_INVALID, "[Parse][Shape] node[%s] parse file path failed", node->name().c_str());
     return FAILED;
   }
