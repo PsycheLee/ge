@@ -81,6 +81,7 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
   Status AssembleShapeInfoAddrs(TaskDistributionContext &context, const std::vector<ArgDesc> &dynamic_args_desc,
                                 const std::vector<size_t> &level2_addr_idx, ArgsFormatInfo &args_format_holder);
   void AppendIoAddrNodes(TaskDistributionContext &context, const AddrGenInfo &src, uint64_t args_len = kAddressLen);
+  Status CheckTaskSupport(TaskDistributionContext &context);
  private:
   uint64_t host_args_offset_;
   std::vector<AddrGenInfo> input_addr_nodes_;

@@ -28,6 +28,12 @@ class Om2CodegenUtils {
   static bool RequireArgsTable(ModelTaskType model_task_type);
   static bool IsSuppoprtAddrRefreshable(const uint64_t mem_type);
   static bool IsUnsupportedNodeType(const std::string &type);
+  static bool IsNeedAtomicCleanTask(const OpDescPtr &op_desc);
+  static bool IsSeparatelyCleanTask(const OpDescPtr &op_desc, const std::string &kernel_name);
+  static bool OpNeedDump(const OpDescPtr &op_desc);
+  static bool OpNeedPrint(const OpDescPtr &op_desc);
+  static bool IsSoftSyncOp(const OpDescPtr &op_desc);
+  static bool IsBlockingAicpuOp(const OpDescPtr &op_desc);
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H

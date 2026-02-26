@@ -86,7 +86,7 @@ Status GetStreamFlags(const GeModelPtr &ge_model, std::vector<std::string> &stre
   for (uint32_t i = 0U; i < stream_flags_list.size(); ++i) {
     stream_flags_list[i] = "ACL_STREAM_PERSISTENT";
     if (huge_streams.count(static_cast<int64_t>(i)) > 0) {
-      GELOGI("Stream %u is huge stream.", i);
+      GELOGI("[OM2] Stream %u is huge stream.", i);
       stream_flags_list[i] += " | ACL_STREAM_HUGE";
     }
   }
@@ -278,6 +278,7 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
     return FAILED;
   }
   nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
+  GELOGD("[OM2] GenBinRegisterCode finished.");
   return SUCCESS;
 }
 
@@ -955,7 +956,7 @@ Status GenRunImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       uint32_t tmp_index = input_data_index;
       if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
-        GELOGD("Get new index %u, old %u", tmp_index, input_data_index);
+        GELOGD("[OM2] Get new index %u, old %u", tmp_index, input_data_index);
       }
       auto output_offsets = op_desc->GetOutputOffset();
       GE_ASSERT_TRUE(!output_offsets.empty());
@@ -988,7 +989,7 @@ Status GenRunImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_
       for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
         const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
         GE_IF_BOOL_EXEC(tensor_desc == nullptr,
-                        GELOGD("Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
+                        GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                         continue);
         context.model_io_offsets.emplace(input_offsets[i]);
         const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
