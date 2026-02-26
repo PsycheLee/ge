@@ -309,9 +309,11 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
 
     context.args_info.host_args_len += args_size;
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
-    // GE_ASSERT_SUCCESS(GenWorkspaceAddrsCode(context));
     GE_ASSERT_SUCCESS(GenInputAddrCode(context));
     GE_ASSERT_SUCCESS(GenOutputAddrCode(context, true));
+    args_addr_nodes_.resize(input_addr_nodes_.size() + output_addr_nodes_.size());
+    (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
+    (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
     return FAILED;
   }
