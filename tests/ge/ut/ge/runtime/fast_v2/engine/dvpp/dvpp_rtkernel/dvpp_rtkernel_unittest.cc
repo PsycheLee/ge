@@ -156,9 +156,11 @@ TEST_F(DvppRtKernelUt, generate_sqe_and_launch_task_005)
     gert::ContinuousVector* ptrVec = &conVec;
     string str = "test";
     uint32_t *mockSqePtr = (uint32_t *)&mockSqe;
+    gert::TensorData* pTensor = reinterpret_cast<gert::TensorData *>(mockSqePtr);
 
     MOCKER_CPP(&gert::KernelContext::GetInputPointer<gert::ContinuousVector>).stubs().will(returnValue(ptrVec));
     MOCKER_CPP(&gert::KernelContext::GetOutputPointer<uint32_t*>).stubs().will(returnValue(&mockSqePtr));
+    MOCKER_CPP(&gert::KernelContext::GetInputValue<gert::TensorData*>).stubs().will(returnValue(pTensor));
     MOCKER_CPP(&gert::GertTensorData::GetAddr).stubs().will(returnValue((void*)tmpPtr));
     MOCKER_CPP(&gert::DvppContext::GetNodeType).stubs().will(returnValue(str));
     MOCKER_CPP(gert::kernel::BuildDvppCmdlistV2).stubs().will(returnValue(0));

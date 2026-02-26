@@ -32,13 +32,14 @@ add_executable(ut_fast_runtime2_test
          ${RUNTIME2_TEST_SRCS})
 
 target_compile_options(ut_fast_runtime2_test PRIVATE
-        ${AIR_COMMON_COMPILE_OPTION}
         -Wno-deprecated-declarations
         -Wall -Wfloat-equal -Werror
         -fno-sanitize-address-use-after-scope
+        -fno-access-control
         )
 
 target_compile_definitions(ut_fast_runtime2_test PRIVATE
+        google=ascend_private
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
         )

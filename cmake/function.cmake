@@ -202,6 +202,21 @@ macro(find_package_if_target_not_exists pkg)
     endif ()
 endmacro()
 
+function(target_clone_compile_and_link_options original_library target_library)
+    get_target_property(linkOpts ${original_library} LINK_OPTIONS)
+    get_target_property(compileOptions ${original_library} COMPILE_OPTIONS)
+
+    if (linkOpts)
+        target_link_options(${target_library} PRIVATE
+                ${linkOpts}
+                )
+    endif()
+    if (compileOptions)
+        target_compile_options(${target_library} PRIVATE
+                ${compileOptions}
+                )
+    endif()
+endfunction()
 macro(replace_cur_major_minor_ver)
     string(REPLACE CUR_MAJOR_MINOR_VER "${CANN_VERSION_${CANN_VERSION_CURRENT_PACKAGE}_VERSION_MAJOR_MINOR}" depend "${depend}")
 endmacro()
