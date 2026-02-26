@@ -24,8 +24,18 @@ find_library(ZLIB_LIBRARY
     PATH_SUFFIXES lib lib64
     PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
     NO_DEFAULT_PATH)
+find_path(MINIZIP_INCLUDE
+        NAMES minizip/zip.h minizip/unzip.h minizip/ioapi.h
+        PATH_SUFFIXES include
+        PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
+        NO_DEFAULT_PATH)
+find_library(MINIZIP_LIBRARY
+        NAMES libminizip.a
+        PATH_SUFFIXES lib lib64
+        PATHS ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
+        NO_DEFAULT_PATH)
 
-if(ZLIB_INCLUDE AND ZLIB_LIBRARY)
+if(ZLIB_INCLUDE AND ZLIB_LIBRARY AND MINIZIP_INCLUDE AND MINIZIP_LIBRARY)
     set(zlib_FOUND TRUE)
 else()
     set(zlib_FOUND FALSE)
