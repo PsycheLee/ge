@@ -75,6 +75,7 @@ target_compile_options(helper_runtime_test PRIVATE
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
     -fno-access-control
+    ${AIR_COMMON_COMPILE_OPTION}
 )
 
 target_link_libraries(helper_runtime_test
@@ -105,6 +106,7 @@ target_link_libraries(helper_runtime_test
     ge_graph_dsl df_st_stubs ge_running_env ge_runtime_stub ascendcl_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
     data_flow_base
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 include(CTest)
