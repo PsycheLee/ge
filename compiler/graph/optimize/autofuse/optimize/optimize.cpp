@@ -387,6 +387,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ascgraph.SetGraphType(ge::AscGraphType::kImplGraph);
       GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
+      GE_ASSERT_SUCCESS(RemoveZeroStrideAxesAndRenumber(ascgraph), "Remove All zero stride axis failed.");
       AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
@@ -597,6 +598,67 @@ Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
       output->attr.repeats = new_repeats;
     }
   }
+  return ge::SUCCESS;
+}
+
+static std::unordered_set<int64_t> IdentifyZeroStrideAxisIds(const ascir::ImplGraph &owner_graph) {
+  std::unordered_set<int64_t> zero_stride_axis_ids;
+  for (const auto &node: owner_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+
+    // 如果节点没有输出，跳过该节点（无法判断其轴的stride情况）
+    auto outputs = node->outputs();
+    const auto &loop_axes = node->attr.sched.axis;
+    for (auto axis_id: loop_axes) {
+      bool has_non_zero_stride = false;
+      for (const auto &output: outputs) {
+        auto iter = std::find(output->attr.axis.begin(), output->attr.axis.end(), axis_id);
+        GE_ASSERT_TRUE(iter != output->attr.axis.end());
+
+        auto axis_index = static_cast<size_t>(std::distance(output->attr.axis.begin(), iter));
+        GE_ASSERT_TRUE(axis_index < output->attr.strides.size(), "axis index [%zu] is out of range, max_size:[%zu].",
+                       axis_index, output->attr.strides.size());
+
+        // 检查stride是否为0，以及是否需要保留首轴
+        bool is_zero_stride = (ge::SymbolicUtils::StaticCheckEq(output->attr.strides[axis_index], ge::sym::kSymbolZero)
+                               ==
+                               ge::TriBool::kTrue);
+        if (!is_zero_stride) {
+          has_non_zero_stride = true;
+          break;
+        }
+      }
+      if (!has_non_zero_stride) {
+        zero_stride_axis_ids.insert(axis_id);
+      }
+    }
+  }
+
+  // 全0场景,不需要删除
+  auto all_axes = owner_graph.GetAllAxis();
+  if (zero_stride_axis_ids.size() == all_axes.size()) {
+    return {};
+  }
+
+  return zero_stride_axis_ids;
+}
+
+Status Optimizer::RemoveZeroStrideAxesAndRenumber(ascir::ImplGraph &owner_graph) {
+  if (!ScheduleUtils::HasComputeType(owner_graph, ge::ComputeType::kComputeConcat)) {
+    return ge::SUCCESS;
+  }
+  // 获取所有需要删除的零步长轴的 axis id
+  std::unordered_set<int64_t> zero_stride_axis_ids = IdentifyZeroStrideAxisIds(owner_graph);
+  if (zero_stride_axis_ids.empty()) {
+    return ge::SUCCESS;
+  }
+
+  // 删除指定的零步长轴并重新编号剩余轴（从0开始）
+  GE_ASSERT_SUCCESS(ScheduleUtils::RemoveSpecificAxes(owner_graph, zero_stride_axis_ids),
+                    "Failed to remove specific axes");
   return ge::SUCCESS;
 }
 
