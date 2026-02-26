@@ -116,23 +116,18 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     std::string aicpu_kernel_sign = op_type + kernel_name;
     GE_ASSERT_TRUE(context.func_handle_indices.find(aicpu_kernel_sign) != context.func_handle_indices.end());
     const std::string ioaddr_var_name = "op" + std::to_string(op_index) + "_iow_addr";
-    code_stream << "std::vector<uint64_t> " << ioaddr_var_name << " = FlattenHostArgs(" + args_var_names.str() + ");\n";
+    code_stream << "  std::vector<uint64_t> " << ioaddr_var_name << " = FlattenHostArgs(" + args_var_names.str() + ");\n";
     const std::string args_var_name = "op" + std::to_string(context.op_index) + "_args";
-    GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(context, code_stream, ioaddr_var_name, args_var_name));
+    std::string aicpu_args_code;
+    GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(context, ioaddr_var_name, args_var_name, aicpu_args_code));
+    code_stream << aicpu_args_code;
     const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
     LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
     code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
-                << ");\n";
-    // iow
-    // ext_info处理
-    // args处理
-    // code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(" + args_var_names.str() +
-    //     "), args_table_.GetHostArgs(" << args_index
-    //     << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
-    //     << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";            
-    code_stream << "  OM2_CHK_STATUS((AicpuKernelTaskDistribute("+ args_var_name +", args_table_.GetHostArgs(" << args_index
+                << ");\n";         
+    code_stream << "  OM2_CHK_STATUS((AicpuKernelTaskDistribute("+ args_var_name +", args_table_.GetArgsInfo(" << args_index
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
@@ -206,18 +201,16 @@ aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *a
 aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *args_info, aclrtFuncHandle func_handle,
                               uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->addr, args_info->size, args.data(), args.size()));
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
   OM2_CHK_STATUS(
-     aclrtLaunchKernelWithHostArgs(
-         func_handle,
-         block_dim,
-         stream,
-         config,
-         args_info->addr,
-         args_info->size,
-         nullptr,
-         0
-     )
+    aclrtLaunchKernelV2(
+      func_handle,
+      block_dim,
+      args_info->dev_addr,
+      args_info->size,
+      config,
+      stream
+    )
   );
   return ACL_SUCCESS;
 }
@@ -270,9 +263,11 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
 
     context.args_info.host_args_len += args_size;
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
-    // GE_ASSERT_SUCCESS(GenWorkspaceAddrsCode(context));
-    GE_ASSERT_SUCCESS(GenInputAddrCode(context));
-    GE_ASSERT_SUCCESS(GenOutputAddrCode(context, true));
+    GE_ASSERT_SUCCESS(ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+    GE_ASSERT_SUCCESS(ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
+    args_addr_nodes_.resize(input_addr_nodes_.size() + output_addr_nodes_.size());
+    (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
+    (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
     return FAILED;
   }
@@ -281,8 +276,9 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
   return SUCCESS;
 }
 
-Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &context, std::stringstream &code_stream, const std::string iow_addr_var_name, const std::string args_var_name) {
+Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &context, const std::string iow_addr_var_name, const std::string args_var_name, std::string &aicpu_args_code) {
   GELOGI("ldm AssembleAicpuArgsCode end.");
+  std::stringstream code_stream;
   domi::KernelContext kernel_context;
   uint32_t args_size = 0U;
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
@@ -342,7 +338,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     EMIT_CODE(code_stream, "  std::vector<uint8_t> " + args_var_name + "(" + std::to_string(args_size) + ");");
     EMIT_CODE(code_stream, "  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(" + ext_info_str_var_name + ")), " + std::to_string(ext_info_size) + ", " +
                                std::to_string(session_info_offset) +
-                               ", session_id, kernel_id, dev_ext_info_mem_ptrs_, " +
+                               ", session_id_, kernel_id_, dev_ext_info_mem_ptrs_, " +
                                std::to_string(context.aicpu_task_index) + ");");
     EMIT_CODE(code_stream, "  AssembleAicpuArgs(reinterpret_cast<uint8_t*>(const_cast<char*>(" + args_str_var_name + ")), " + std::to_string(args_size) +
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
@@ -352,6 +348,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     return FAILED;
   }
   GELOGI("ldm AssembleAicpuArgsCode end.");
+  aicpu_args_code = code_stream.str();
   return SUCCESS;
 }
 

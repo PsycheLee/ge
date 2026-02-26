@@ -73,7 +73,6 @@ std::pair<std::string, std::string> ExtractParentDirAndFileName(const std::strin
   }
   return {abs_path.substr(0, last_slash + 1), abs_path.substr(last_slash + 1)};
 }
-<<<<<<< HEAD
 
 bool IsFileNameEndsWith(const std::string &file_name, const std::string &ext) {
   return file_name.size() >= ext.size() && file_name.compare(file_name.size() - ext.size(), ext.size(), ext) == 0;
@@ -95,17 +94,6 @@ template <typename T>
 ge::Status GetModelJsonValue(const std::string &key, T &out, const ge::JsonFile &json_file) {
   GE_ASSERT_TRUE(json_file.IsValid());
   GE_ASSERT_TRUE(json_file.Get(key, out));
-=======
-ge::Status Om2ModelExecutor::Load(ge::ModelData &model_data) {
-  GE_ASSERT_SUCCESS(container_.ParseModel(model_data));
-  GELOGI("ldm Om2ModelExecutor::Load 1");
-  GE_ASSERT_SUCCESS(container_.LoadSharedObject());
-  GELOGI("ldm Om2ModelExecutor::Load 2");
-  GE_ASSERT_SUCCESS(container_.ResolveSymbols());
-  GELOGI("ldm Om2ModelExecutor::Load 3");
-  GE_ASSERT_SUCCESS(container_.CreateModel());
-  GELOGI("ldm Om2ModelExecutor::Load 4");
->>>>>>> fix aicpu
   return ge::SUCCESS;
 }
 
