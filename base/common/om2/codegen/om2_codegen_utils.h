@@ -16,12 +16,6 @@
 #include "framework/common/taskdown_common.h"
 
 namespace ge {
-enum class MemoryAppType : int32_t {
-  kMemoryTypeFix,  // const and var and fix fm
-  kMemoryTypeFeatureMap,
-  kMemoryTypeModelIo,
-  kEnd
-};
 class Om2CodegenUtils {
  public:
   static std::string GetKernelNameWithExtension(const std::string &kernel_name);

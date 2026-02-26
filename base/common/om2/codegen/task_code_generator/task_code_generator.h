@@ -10,64 +10,11 @@
 #ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_TASK_CODE_GENERATOR_H_
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_TASK_CODE_GENERATOR_TASK_CODE_GENERATOR_H_
 
-#include <vector>
 #include "common/om2/codegen/ast/ast_nodes.h"
-#include "common/om2/codegen/ast/ast_context.h"
-#include "graph/op_desc.h"
+#include "common/om2/codegen/om2_codegen_types.h"
 #include "proto/task.pb.h"
 
 namespace ge {
-constexpr int64_t kInvalidOpIndex = -1;
-constexpr int64_t kInvalidOpId = -1;
-constexpr int32_t kInvalidAnchorIndex = -1;
-
-struct OpInputEdges {
-  std::vector<int64_t> input_op_ids;
-  std::vector<int32_t> input_anchor_indices;
-  std::vector<std::string> output_var_names;
-};
-
-// Runtime parameters extracted from model
-struct Om2RuntimeParam {
-  uint64_t mem_size = 0U;
-  uint64_t weight_size = 0U;
-  uint32_t stream_num = 0U;
-  uint32_t notify_num = 0U;
-  uint32_t event_num = 0U;
-  uint32_t label_num = 0U;
-  uint32_t kernel_bin_num = 0U;
-};
-
-struct ArgsInfo {
-  vector<uint64_t> args_sizes;
-  vector<uint64_t> args_offset;
-  vector<uint64_t> io_addr_offset;
-  uint64_t host_args_len = 0U;
-};
-
-struct TaskDistributionContext {
-  AstContext &ast_ctx;
-  std::vector<AstNode *> &nodes;
-  const OpDescPtr op_desc;
-  const domi::TaskDef &task_def;
-  int64_t op_index;
-  std::unordered_map<std::string, uint32_t> &func_handle_indices;
-  // New data structure: op_id -> (input_op_ids, input_anchor_indices, output_var_names)
-  // This replaces data_offset_to_varname for non-const inputs
-  std::unordered_map<int64_t, OpInputEdges> &op_id_to_input_edges;
-  // weight_offset_to_varname is kept for const inputs
-  std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
-  Om2RuntimeParam runtime_param;
-  uint64_t aicpu_task_index;
-  ArgsInfo &args_info;
-  std::set<int64_t> model_io_offsets;
-};
-
-struct TaskDistributionImplContext {
-  AstContext &ast_ctx;
-  std::vector<AstNode *> &nodes;
-};
-
 class TaskCodeGenerator {
 public:
   TaskCodeGenerator() = default;

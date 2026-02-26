@@ -41,11 +41,7 @@ struct LaunchKernelParam {
   LaunchKernelConfig launch_config;
 };
 
-struct AddrGenInfo {
-  std::vector<AstNode *> nodes;
-  std::string var_name;
-  MemoryAppType mem_type;
-};
+
 
 struct ArgsFormatInfo {
   std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
