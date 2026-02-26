@@ -332,7 +332,8 @@ TEST_F(TestDtypeConsistency, AddWithMixedInputDtypes) {
   EXPECT_EQ(optimize::DtypeConsistency::ApplyDtypeConversions(graph, mock_requirements), ge::SUCCESS);
   EXPECT_EQ(optimize::DtypeConsistency::CancelRedundantCast(graph), ge::SUCCESS);
 
-  // 验证结果: load1(FP16) -> cast(FP16->FP32) -> add(FP32) -> cast(FP32->FP16) -> store(FP16)
+  // 验证结果: load1(FP16) -> cast(FP16->FP32) --\
+  //                                             > add(FP32) -> cast(FP32->FP16) -> store(FP16)
   // load2(FP32) ----------------------------------/
   auto all_nodes = graph.GetAllNodes();
   size_t cast_count = 0;

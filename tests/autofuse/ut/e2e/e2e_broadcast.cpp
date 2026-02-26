@@ -220,6 +220,8 @@ void ConstructGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs)
   auto z1 = graph.CreateAxis("z1", s1).id;
   auto z2 = graph.CreateAxis("z2", s2).id;
 
+  int order = 0;
+
   Data x_op("x");
   graph.AddNode(x_op);
   x_op.y.dtype = ge::DT_FLOAT16;
@@ -326,6 +328,8 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   auto z3 = graph.CreateAxis("z3", s3).id;
   auto z4 = graph.CreateAxis("z4", s4).id;
 
+  int order = 0;
+
   Data x_op("x");
   graph.AddNode(x_op);
   x_op.y.dtype = ge::DT_FLOAT;
@@ -403,7 +407,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   vector<ge::Expression> load_vectorized_strides;
   load_stride = One;
   bool first = true;
-  for (size_t i = is_broadcast_axis.size() - 1; i > 0; --i) {
+  for (int i = is_broadcast_axis.size() - 1; i > 0; --i) {
     // is_broadcast_axis包含全部轴，向量化只做后四根轴，此处只循环到第二根轴，即不遍历第0轴
     if (is_broadcast_axis[i]) {
       load_vectorized_strides.insert(load_vectorized_strides.begin(), Zero);

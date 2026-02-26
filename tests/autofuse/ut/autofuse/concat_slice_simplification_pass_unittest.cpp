@@ -74,6 +74,7 @@ TEST_F(ConcatSliceSimplificationPassTest, OptimizeSuccessAndPrune) {
   auto dtype = DT_INT32;
   auto shape = GeShape(std::vector<int64_t>({32, 1024, 1024}));
   GeTensorDesc desc(shape, FORMAT_ND, dtype);
+  auto num_elements = shape.GetShapeSize();
   std::vector<int32_t> buffer(shape.GetShapeSize());
   std::iota(buffer.begin(), buffer.end(), 0);
   ::es::Graph es_graph("graph");
@@ -131,6 +132,7 @@ TEST_F(ConcatSliceSimplificationPassTest, OptimizeSuccessAndFold) {
   auto dtype = DT_INT32;
   auto shape = GeShape(std::vector<int64_t>({32, 1024, 1024}));
   GeTensorDesc desc(shape, FORMAT_ND, dtype);
+  auto num_elements = shape.GetShapeSize();
   std::vector<int32_t> buffer(shape.GetShapeSize());
   std::iota(buffer.begin(), buffer.end(), 0);
   ::es::Graph es_graph("graph");
