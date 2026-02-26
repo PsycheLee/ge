@@ -281,7 +281,7 @@ class CastAscIrCodegenImplV2 : public AscIrCodegenV2 {
       "micro_api/kernel_micro_intf.h",
     };
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -330,7 +330,7 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -376,7 +376,7 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -403,7 +403,7 @@ class Exp2AscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -433,7 +433,7 @@ class FloorAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -463,7 +463,7 @@ class FmaAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -535,7 +535,7 @@ class RoundAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -583,7 +583,7 @@ class LnAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -616,7 +616,7 @@ class Log2AscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -637,7 +637,7 @@ class LShiftAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -673,7 +673,7 @@ class ModAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -722,7 +722,7 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -755,7 +755,7 @@ class RsqrtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -817,7 +817,7 @@ class NegAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -856,7 +856,7 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -881,7 +881,7 @@ class ReciprocalAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -912,7 +912,7 @@ class SignAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -933,7 +933,7 @@ class IsnanAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -954,7 +954,7 @@ class IsFiniteAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -982,7 +982,7 @@ class LogicalNotAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1292,7 +1292,7 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1347,7 +1347,7 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1418,7 +1418,7 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1469,7 +1469,7 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1521,7 +1521,7 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1572,7 +1572,7 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeFirstInputScalar(node), "Node %s[%s] not support first input scalar", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node, {1}), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1604,7 +1604,7 @@ class SigmoidAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -1623,7 +1623,7 @@ class Ub2ubAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2093,7 +2093,7 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2289,7 +2289,7 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2321,7 +2321,7 @@ class CeilAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2353,7 +2353,7 @@ class CosAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2381,7 +2381,7 @@ class TanhAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2406,7 +2406,7 @@ class GeluAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2501,7 +2501,7 @@ class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2536,7 +2536,7 @@ class BitwiseNotAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2557,7 +2557,7 @@ class BitwiseOrAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2578,7 +2578,7 @@ class BitwiseXorAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2610,7 +2610,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2673,7 +2673,7 @@ class AxpyAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2760,7 +2760,7 @@ class SinAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }
@@ -2781,7 +2781,7 @@ class RShiftAscIrCodegenImplV2 : public AscIrCodegenV2 {
   [[nodiscard]] Status IsNodeValid(const ge::AscNode &node) const override {
     GE_ASSERT_TRUE(!IsNodeHasScalarInput(node), "Node %s[%s] not support scalar input", node.GetTypePtr(),
                    node.GetNamePtr());
-    GE_ASSERT_SUCCESS(CheckInputBroadcastSupport(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
+    GE_ASSERT_SUCCESS(ValidateShapeConsistency(node), "Node %s[%s] not support brc inline", node.GetTypePtr(),
                       node.GetNamePtr());
     return ge::SUCCESS;
   }

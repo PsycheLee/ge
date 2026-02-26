@@ -81,31 +81,10 @@ inline bool IsAllVecAxisContinuous(const ge::AscNode &node) {
   return true;
 }
 
-inline Expression GetTensorSize(const ge::AscTensor &tensor) {
-  auto &attr = tensor.attr;
-  uint64_t vectorized_axis_id = UINT64_MAX;
-  uint64_t axis_id = UINT64_MAX;
-  for (size_t i = 0; i < attr.vectorized_axis.size(); i++) {
-    if (SymbolicUtils::StaticCheckEq(attr.vectorized_strides[i], ge::sym::kSymbolZero) != TriBool::kTrue) {
-      vectorized_axis_id = static_cast<uint64_t>(i);
-      auto it = std::find(attr.axis.begin(), attr.axis.end(), attr.vectorized_axis[i]);
-      GE_ASSERT_TRUE(it != attr.axis.end(), "Invalid axis ID in vectorized_axis");
-      axis_id = static_cast<uint64_t>(std::distance(attr.axis.begin(), it));
-      break;
-    }
-  }
-  if (vectorized_axis_id == UINT64_MAX) {
-    return ge::Symbol(1);
-  }
-  Expression input_size = attr.repeats[axis_id] * attr.vectorized_strides[vectorized_axis_id];
-  return input_size;
-}
-
-inline Status CheckInputBroadcastSupport(const ge::AscNode &node, std::vector<size_t> support_brc_input_list = {}) {
-  size_t first_input_tensor_id = UINT64_MAX;
-  Expression input_size = ge::Symbol(0);
+inline Status ValidateShapeConsistency(const ge::AscNode &node, std::vector<size_t> support_brc_input_list = {}) {
   AscNodeInputs node_inputs = node.inputs;
   AscNodeOutputs node_outputs = node.outputs;
+  std::vector<Expression> target_repeats;
   for (size_t i = 0; i < node_inputs().size(); i++) {
     auto &input = node_inputs[i];
     // 如果输入tensor的向量化轴为空，则不考虑该tensor，在是否支持Scalar输入节点的流程中进行处理。
@@ -115,19 +94,16 @@ inline Status CheckInputBroadcastSupport(const ge::AscNode &node, std::vector<si
         (std::find(support_brc_input_list.begin(), support_brc_input_list.end(), i) != support_brc_input_list.end())) {
       continue;
     }
-    if (first_input_tensor_id == UINT64_MAX) {
-      first_input_tensor_id = i;
-      input_size = GetTensorSize(input);
+    if (target_repeats.empty()) {
+      target_repeats = input.attr.repeats;
     } else {
-      if (SymbolicUtils::StaticCheckEq(GetTensorSize(input), input_size) != TriBool::kTrue) {
-        GELOGI("Node %s: Input tensor %zu size is not equal to first input tensor %zu size", node.GetNamePtr(), i,
-               first_input_tensor_id);
-        return ge::FAILED;
+      for (size_t j = 0; j < target_repeats.size(); j++) {
+        if (SymbolicUtils::StaticCheckEq(target_repeats[j], input.attr.repeats[j]) != TriBool::kTrue) {
+          GELOGI("Node %s: Input tensor %zu repeat %zu is not equal with first tensor", node.GetNamePtr(), i, j);
+          return ge::FAILED;
+        }
       }
     }
-  }
-  if (first_input_tensor_id == UINT64_MAX) {
-    return ge::SUCCESS;
   }
   for (size_t i = 0; i < node_outputs().size(); i++) {
     auto &output = node_outputs[i];
@@ -135,10 +111,15 @@ inline Status CheckInputBroadcastSupport(const ge::AscNode &node, std::vector<si
     if (output.attr.vectorized_axis.empty()) {
       continue;
     }
-    if (SymbolicUtils::StaticCheckEq(GetTensorSize(output), input_size) != TriBool::kTrue) {
-      GELOGI("Node %s: Output tensor %zu size is not equal to first input tensor %zu size", node.GetNamePtr(), i,
-             first_input_tensor_id);
-      return ge::FAILED;
+    if (target_repeats.empty()) {
+      target_repeats = output.attr.repeats;
+    } else {
+      for (size_t j = 0; j < target_repeats.size(); j++) {
+        if (SymbolicUtils::StaticCheckEq(target_repeats[j], output.attr.repeats[j]) != TriBool::kTrue) {
+          GELOGI("Node %s: Output tensor %zu repeat %zu is not equal with first tensor", node.GetNamePtr(), i, j);
+          return ge::FAILED;
+        }
+      }
     }
   }
   return ge::SUCCESS;
