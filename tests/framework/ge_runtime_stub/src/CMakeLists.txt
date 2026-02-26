@@ -12,6 +12,10 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cc" "*.CC" "*.cpp" "*.CPP" "*.c++
 
 add_library(ge_runtime_stub STATIC ${SOURCES})
 
+target_compile_options(ge_runtime_stub PRIVATE
+        -g -O0
+)
+
 target_compile_definitions(ge_runtime_stub PRIVATE
         google=ascend_private
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
