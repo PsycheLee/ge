@@ -387,6 +387,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ascgraph.SetGraphType(ge::AscGraphType::kImplGraph);
       GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
+      GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(ascgraph, true), "Remove All zero stride axis failed.");
       AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
@@ -552,7 +553,7 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
   return ge::SUCCESS;
 }
 
-Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
+Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph, bool remove_unused_axis) {
   if (ScheduleUtils::HasComputeType(owner_graph, ge::ComputeType::kComputeGather)) {
     return ge::SUCCESS;
   }
@@ -563,10 +564,6 @@ Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
 
   for (const auto &node : owner_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-
     std::vector<int64_t> valid_axis_ids;
     const auto &original_axis_ids = node->attr.sched.axis;
     for (size_t i = 0UL; i < original_axis_ids.size(); ++i) {
@@ -596,6 +593,9 @@ Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
       output->attr.strides = new_strides;
       output->attr.repeats = new_repeats;
     }
+  }
+  if (remove_unused_axis) {
+    GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(owner_graph), "Failed to remove unused axes");
   }
   return ge::SUCCESS;
 }
