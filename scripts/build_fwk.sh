@@ -26,6 +26,8 @@ BUILD_RELATIVE_PATH="build"
 BUILD_PATH="${BASEPATH}/${BUILD_RELATIVE_PATH}/"
 USE_ASAN=$(gcc -print-file-name=libasan.so)
 
+source ${BASEPATH}/scripts/support_multiple_versions_of_lcov.sh
+
 # print usage message
 usage()
 {
@@ -296,23 +298,6 @@ build_graphengine()
   fi
   make install
   echo "GraphEngine build success!"
-}
-
-get_lcov_major_version() {
-    local major_version
-    if ! major_version=$(set -o pipefail; lcov --version | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)*' | head -1 | cut -d. -f1); then
-        echo "Error: Failed to parse LCOV major version number, please check 'lcov --version'." >&2
-        exit 1
-    fi
-    echo "$major_version"
-}
-
-add_lcov_ops_by_major_version() {
-    local expected_major_version="$1"
-    local ops_to_be_added="$2"
-    if [ "$(get_lcov_major_version)" -ge $expected_major_version ]; then
-        echo $ops_to_be_added
-    fi   
 }
 
 generate_inc_coverage() {
