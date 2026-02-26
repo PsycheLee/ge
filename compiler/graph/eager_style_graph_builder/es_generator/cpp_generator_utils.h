@@ -1,0 +1,168 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_
+#define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_
+
+#include <string>
+#include <vector>
+
+#include "graph/op_desc.h"
+#include "history/history_registry_interface.h"
+
+namespace ge {
+namespace es {
+namespace cpp_gen {
+struct LoweredInputArg {
+  const ge::es::history::Param *param = nullptr;
+  ge::IrInputType type;
+  std::string ir_name;
+};
+
+struct LoweredDynamicOutputArg {
+  const ge::es::history::Param *param = nullptr;
+  std::string ir_name;
+};
+
+struct LoweredSubgraphArg {
+  const ge::es::history::Param *param = nullptr;
+  ge::SubgraphType type;
+  std::string ir_name;
+};
+
+// LoweredSignature 是面向代码生成的视图，由原始签名(Signature)与 Op 的 IR 顺序联合派生。
+// 原始签名(Signature)描述规划后的 C++ API：参数列表、默认值、重载语义、参数角色等。
+// LoweredSignature 将这些参数对齐到 C 接口所需的 IR 顺序，
+// 并在缺失处补空位（例如 nullptr 占位），便于统一生成调用参数。
+struct LoweredSignature {
+  std::vector<LoweredInputArg> inputs;
+  const ge::es::history::Param *owner_builder = nullptr;
+  std::vector<LoweredDynamicOutputArg> dynamic_outputs;
+  std::vector<LoweredSubgraphArg> subgraphs;
+};
+
+inline const ge::es::history::Param *FindParamByRoleAndIrName(const ge::es::history::Signature &sig,
+                                                              const ge::es::history::ParamRole role,
+                                                              const std::string &ir_name) {
+  for (const auto &param: sig.params) {
+    if (param.role == role && param.ir_name == ir_name) {
+      return &param;
+    }
+  }
+  return nullptr;
+}
+
+inline const ge::es::history::Param *FindOwnerBuilderParam(const ge::es::history::Signature &sig) {
+  for (const auto &param: sig.params) {
+    if (param.role == ge::es::history::ParamRole::kOwnerBuilder) {
+      return &param;
+    }
+  }
+  return nullptr;
+}
+
+inline bool HasTensorLikeParam(const ge::es::history::Signature &sig) {
+  for (const auto &param: sig.params) {
+    if (param.role == ge::es::history::ParamRole::kInput &&
+      param.kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef) {
+      return true;
+    }
+  }
+  return false;
+}
+
+inline bool UseTensorLikeInSignature(const ge::es::history::Signature &sig, const std::string &ir_name) {
+  const auto *param = FindParamByRoleAndIrName(sig, ge::es::history::ParamRole::kInput, ir_name);
+  return param != nullptr && param->kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef;
+}
+
+inline LoweredSignature LowerSignature(const OpDescPtr &op, const ge::es::history::Signature &sig) {
+  LoweredSignature lowered;
+  for (const auto &in: op->GetIrInputs()) {
+    lowered.inputs.push_back({
+      FindParamByRoleAndIrName(sig, ge::es::history::ParamRole::kInput, in.first),
+      in.second,
+      in.first
+    });
+  }
+  lowered.owner_builder = FindOwnerBuilderParam(sig);
+  for (const auto &out: op->GetIrOutputs()) {
+    if (out.second != kIrOutputDynamic) {
+      continue;
+    }
+    lowered.dynamic_outputs.push_back(
+      {
+        FindParamByRoleAndIrName(sig, ge::es::history::ParamRole::kDynamicOutputNum, out.first),
+        out.first
+      });
+  }
+  for (const auto &subgraph: op->GetOrderedSubgraphIrNames()) {
+    lowered.subgraphs.push_back(
+      {
+        FindParamByRoleAndIrName(sig, ge::es::history::ParamRole::kSubgraph, subgraph.first),
+        subgraph.second,
+        subgraph.first
+      });
+  }
+  return lowered;
+}
+
+inline std::string ParamTypeName(const ge::es::history::Param &param) {
+  using ge::es::history::ParamCxxKind;
+  switch (param.kind) {
+    case ParamCxxKind::kEsTensorLikeRef:
+      return "const EsTensorLike &";
+    case ParamCxxKind::kTensorHolderRef:
+      return "const EsTensorHolder &";
+    case ParamCxxKind::kTensorHoldersVecRef:
+      return "const std::vector<EsTensorHolder> &";
+    case ParamCxxKind::kDataType:
+      return "ge::DataType";
+    case ParamCxxKind::kTensorUniquePtr:
+      return "std::unique_ptr<ge::Tensor>";
+    case ParamCxxKind::kListIntRef:
+      return "const std::vector<int64_t> &";
+    case ParamCxxKind::kListFloatRef:
+      return "const std::vector<float> &";
+    case ParamCxxKind::kListBoolRef:
+      return "const std::vector<uint8_t> &";
+    case ParamCxxKind::kListTypeRef:
+      return "const std::vector<ge::DataType> &";
+    case ParamCxxKind::kListListIntRef:
+      return "const std::vector<std::vector<int64_t>> &";
+    case ParamCxxKind::kListStringRef:
+      return "const std::vector<const char *> &";
+    case ParamCxxKind::kGraphUniquePtr:
+      return "std::unique_ptr<ge::Graph>";
+    case ParamCxxKind::kGraphsVec:
+      return "std::vector<std::unique_ptr<ge::Graph>>";
+    case ParamCxxKind::kGraphBuilderRef:
+      return "const EsGraphBuilder &";
+    case ParamCxxKind::kGraphBuilderPtr:
+      return "const EsGraphBuilder *";
+    case ParamCxxKind::kInt64:
+      return "int64_t";
+    case ParamCxxKind::kFloat:
+      return "float";
+    case ParamCxxKind::kBool:
+      return "bool";
+    case ParamCxxKind::kCString:
+      return "const char *";
+    case ParamCxxKind::kNullptrT:
+      return "std::nullptr_t";
+    default:
+      return "std::nullptr_t";
+  }
+}
+} // namespace cpp_gen
+} // namespace es
+} // namespace ge
+
+#endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_

@@ -19,43 +19,72 @@ using namespace ge;
 
 namespace {
 ge::es::history::Param MakeParam(const ge::es::history::ParamCxxKind kind,
+                                 const ge::es::history::ParamRole role,
+                                 const std::string &ir_name,
                                  const std::string &name,
                                  const bool has_default = false,
                                  const std::string &default_expr = "") {
   ge::es::history::Param param;
   param.kind = kind;
+  param.role = role;
+  param.ir_name = ir_name;
   param.name = name;
   param.has_default = has_default;
   param.default_expr = default_expr;
   return param;
 }
-}  // namespace
+} // namespace
+class CppGeneratorOverloadTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+      generator_ = std::make_unique<es::CppGenerator>();
+    }
 
-TEST(CppGeneratorOverloadUT, GenOpKeepsSingleSignature) {
-  es::CppGenerator generator;
+    void TearDown() override {
+      generator_.reset();
+    }
+
+    std::unique_ptr<es::CppGenerator> generator_;
+};
+TEST_F(CppGeneratorOverloadTest, GenOpKeepsSingleSignature) {
   auto op_desc = OpDescUtils::GetOpDescFromOperator(
     ge::OperatorFactory::CreateOperator("phony_1i1opi_1o", "phony_1i1opi_1o"));
-  generator.GenOp(op_desc);
-  const auto &per_ops = generator.GetPerOpContents();
+  generator_->GenOp(op_desc);
+  const auto &per_ops = generator_->GetPerOpContents();
   auto it = per_ops.find("phony_1i1opi_1o");
   ASSERT_NE(it, per_ops.end());
   const std::string content = it->second.str();
   EXPECT_NE(content.find("phony_1i1opi_1o("), std::string::npos);
 }
 
-TEST(CppGeneratorOverloadUT, GenOpWithPlanUsesOwnerBuilderFromSignatureOnly) {
-  es::CppGenerator generator;
+TEST_F(CppGeneratorOverloadTest, GenOpWithPlanUsesOwnerBuilderFromSignatureOnly) {
   auto op_desc = OpDescUtils::GetOpDescFromOperator(
     ge::OperatorFactory::CreateOperator("phony_3opi_1o", "phony_3opi_1o"));
+  generator_->GenOp(op_desc);
   ge::es::history::OverloadPlan plan;
   ge::es::history::Signature sig;
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kEsTensorLikeRef, "x1", true, "=nullptr"));
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kEsTensorLikeRef, "x2", false));
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kEsTensorLikeRef, "x3", true, "=nullptr"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kEsTensorLikeRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "x1",
+                                    "x1",
+                                    true,
+                                    "=nullptr"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kEsTensorLikeRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "x2",
+                                    "x2",
+                                    false));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kEsTensorLikeRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "x3",
+                                    "x3",
+                                    true,
+                                    "=nullptr"));
   plan.signatures.emplace_back(sig);
 
-  generator.GenOpWithPlan(op_desc, plan);
-  const auto &per_ops = generator.GetPerOpContents();
+  std::vector<std::string> warnings;
+  generator_->GenOpWithPlan(op_desc, plan, warnings);
+  const auto &per_ops = generator_->GetPerOpContents();
   auto it = per_ops.find("phony_3opi_1o");
   ASSERT_NE(it, per_ops.end());
   const std::string content = it->second.str();
@@ -65,20 +94,33 @@ TEST(CppGeneratorOverloadUT, GenOpWithPlanUsesOwnerBuilderFromSignatureOnly) {
   EXPECT_EQ(content.find("owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder()"), std::string::npos);
 }
 
-TEST(CppGeneratorOverloadUT, GenOpWithPlanUsesSignatureNamesForDynamicOutputAndSubgraph) {
-  es::CppGenerator generator;
+TEST_F(CppGeneratorOverloadTest, GenOpWithPlanUsesSignatureNamesForDynamicOutputAndSubgraph) {
   auto op_desc = OpDescUtils::GetOpDescFromOperator(
     ge::OperatorFactory::CreateOperator("phony_Case", "phony_Case"));
+  generator_->GenOp(op_desc);
   ge::es::history::OverloadPlan plan;
   ge::es::history::Signature sig;
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHolderRef, "branch_index"));
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHoldersVecRef, "input"));
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kInt64, "my_output_num"));
-  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kGraphsVec, "my_branches"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHolderRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "branch_index",
+                                    "branch_index"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHoldersVecRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "input",
+                                    "input"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kInt64,
+                                    ge::es::history::ParamRole::kDynamicOutputNum,
+                                    "output",
+                                    "my_output_num"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kGraphsVec,
+                                    ge::es::history::ParamRole::kSubgraph,
+                                    "branches",
+                                    "my_branches"));
   plan.signatures.emplace_back(sig);
 
-  generator.GenOpWithPlan(op_desc, plan);
-  const auto &per_ops = generator.GetPerOpContents();
+  std::vector<std::string> warnings;
+  generator_->GenOpWithPlan(op_desc, plan, warnings);
+  const auto &per_ops = generator_->GetPerOpContents();
   auto it = per_ops.find("phony_Case");
   ASSERT_NE(it, per_ops.end());
   const std::string content = it->second.str();
@@ -91,12 +133,11 @@ TEST(CppGeneratorOverloadUT, GenOpWithPlanUsesSignatureNamesForDynamicOutputAndS
   EXPECT_EQ(content.find("auto esb_branches= static_cast<int64_t>(branches.size());"), std::string::npos);
 }
 
-TEST(CppGeneratorOverloadUT, GenOpWithDuplicateInputAndAttrNamesPassesAttrParams) {
-  es::CppGenerator generator;
+TEST_F(CppGeneratorOverloadTest, GenOpWithDuplicateInputAndAttrNamesPassesAttrParams) {
   auto op_desc = OpDescUtils::GetOpDescFromOperator(
     ge::OperatorFactory::CreateOperator("phony_dup_name", "phony_dup_name"));
-  generator.GenOp(op_desc);
-  const auto &per_ops = generator.GetPerOpContents();
+  generator_->GenOp(op_desc);
+  const auto &per_ops = generator_->GetPerOpContents();
   auto it = per_ops.find("phony_dup_name");
   ASSERT_NE(it, per_ops.end());
   const std::string content = it->second.str();

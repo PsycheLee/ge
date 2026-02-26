@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "history/overload_planner.h"
+#include "history/warning_formatter.h"
 
 using namespace ge::es::history;
 
@@ -207,7 +208,15 @@ TEST_F(OverloadPlannerUT, PlanAllOptionalInputsWithNewInputFallsBackToA0) {
   EXPECT_TRUE(plan.signatures[0].params[1].has_default);
   EXPECT_EQ(plan.signatures[0].params[1].default_expr, "=nullptr");
   ASSERT_FALSE(plan.warnings.empty());
-  EXPECT_EQ(plan.warnings.back(), "fallback_to_a0");
+  const auto &warning = plan.warnings.back();
+  EXPECT_EQ(warning.code, WarningCode::kFallbackToA0);
+  EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+  EXPECT_NE(warning.detail.find("new optional inputs [xo2]"), std::string::npos);
+  EXPECT_NE(warning.detail.find("ambiguity remains after A2"), std::string::npos);
+  const auto formatted = FormatWarning(warning);
+  EXPECT_NE(formatted.find("Context: op Foo, new optional inputs [xo2]."), std::string::npos);
+  EXPECT_NE(formatted.find("Cause: ambiguity remains after A2."), std::string::npos);
+  EXPECT_NE(formatted.find("Action: fall back to A0 single-signature plan"), std::string::npos);
 }
 
 TEST_F(OverloadPlannerUT, PlanA0ContainsDynamicOutputAndSubgraphParamsInOrder) {
@@ -254,7 +263,14 @@ TEST_F(OverloadPlannerUT, PlanHistoryIncompatibleWithoutNewInputsFallsBackToA0) 
   const auto plan = planner_.Plan(current, BuildHistory({v1}));
   ASSERT_EQ(plan.signatures.size(), 1U);
   ASSERT_FALSE(plan.warnings.empty());
-  EXPECT_EQ(plan.warnings.back(), "fallback_to_a0");
+  const auto &warning = plan.warnings.back();
+  EXPECT_EQ(warning.code, WarningCode::kFallbackToA0);
+  EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
+  EXPECT_NE(warning.detail.find("incompatible schema change without new optional inputs"), std::string::npos);
+  const auto formatted = FormatWarning(warning);
+  EXPECT_NE(formatted.find("Context: op Foo."), std::string::npos);
+  EXPECT_NE(formatted.find("Cause: incompatible schema change without new optional inputs."), std::string::npos);
+  EXPECT_NE(formatted.find("Action: fall back to A0 single-signature plan"), std::string::npos);
 }
 
 TEST_F(OverloadPlannerUT, ValidationShouldRejectDefaultBeforeRequiredOrder) {
