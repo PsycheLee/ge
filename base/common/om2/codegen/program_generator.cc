@@ -849,7 +849,6 @@ void GenReleaseResourcesImpl(Om2CodegenContext &context, Program &program) {
   OM2_CHK_STATUS(aclmdlRIDestroy(model_handle_));
   OM2_CHK_STATUS(aclrtFree(total_dev_mem_ptr_));
   OM2_CHK_STATUS(aclrtFree(total_weight_mem_ptr_));
-  OM2_CHK_STATUS(aclrtFreeHost(host_weight_mem_ptr_));
   return ACL_SUCCESS;
 })");
   WriteResourcesSource(program, RAW_CODE_STMT(code.str()));
