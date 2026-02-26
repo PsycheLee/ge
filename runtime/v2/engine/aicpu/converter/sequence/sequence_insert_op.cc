@@ -68,6 +68,9 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
       context->GetInputPointer<TensorData>(input_value_idx);
   auto input_value_storage_shape =
       context->GetInputPointer<StorageShape>(input_value_idx + 1);
+  if ((input_value_tensor_data == nullptr) || (input_value_storage_shape == nullptr)) {
+    return ge::PARAM_INVALID;
+  }
 
   int32_t output_idx = input_index_idx;
   ge::graphStatus ret = ge::GRAPH_SUCCESS;
@@ -123,7 +126,7 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
     return ge::PARAM_INVALID;
   }
   auto output_tensor = context->MutableInputPointer<Tensor>(output_idx);
-  if (output_tensor == nullptr) {
+  if ((output_tensor == nullptr) || (output_tensor->GetData<uint64_t>() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "output_tensor is nullptr");
     REPORT_INNER_ERR_MSG("E39999", "output_tensor is nullptr");
     return ge::PARAM_INVALID;
