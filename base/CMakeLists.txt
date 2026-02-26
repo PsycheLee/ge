@@ -59,6 +59,10 @@ set(SRC_LIST
     "common/option_supportion_checker.cc"
 )
 
+file(GLOB_RECURSE OM2_SRCS CONFIGURE_DEPENDS
+        "common/om2/*.cc"
+)
+
 set(SRC_BASE_LIST
     "common/context/ctx.cc"
     "common/context/local_context.cc"
@@ -95,6 +99,9 @@ set(SRC_BASE_LIST
     "exec_runtime/execution_runtime_utils.cc"
     "common/helper/model_parser_base.cc"
     "common/helper/model_saver.cc"
+    "common/helper/om2/zip_archive.cc"
+    "common/helper/om2/om2_utils.cc"
+    "common/helper/om2_package_helper.cc"
     "common/op/ge_op_utils.cc"
     "common/tbe_handle_store/tbe_kernel_store.cc"
     "common/kernel_handles_manager/aicore_kernel_handles_manager.cc"
@@ -164,6 +171,7 @@ set(SRC_BASE_LIST
     "common/helper/mobile/model_file_saver.cc"
     "common/helper/mobile/model.cc"
     "common/error_registry/error_registry.cc"
+    "${OM2_SRCS}"
 )
 
 if (NOT ENABLE_D AND NOT ENABLE_ACL)
@@ -299,6 +307,7 @@ target_link_libraries(ge_common_base
         lowering
         -Wl,--as-needed
         json
+        minizip_static
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
     PUBLIC
@@ -448,7 +457,7 @@ target_compile_definitions(ge_common_base PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
-target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+target_compile_options(ge_common_base PRIVATE -g -O0 ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_include_directories(ge_common_base PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
