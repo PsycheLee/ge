@@ -488,7 +488,6 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
     (void)mmClose(copy_fd);
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERR_MSG("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
     GELOGE(FAILED, "[Invoke][Dup2] Re-orient failed. reason:%s", err_msg);
     return FAILED;
   }
