@@ -232,9 +232,9 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     context.args_info.args_offset.push_back(context.args_info.host_args_len);
 
     // 生成args代码
-    GE_ASSERT_SUCCESS(ModelUtils::GenWorkspaceAddrsCode(context, workspace_addr_nodes_));
-    GE_ASSERT_SUCCESS(ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
-    GE_ASSERT_SUCCESS(ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenWorkspaceAddrsCode(context, workspace_addr_nodes_));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
     GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder));
 
     context.args_info.host_args_len += args_size;

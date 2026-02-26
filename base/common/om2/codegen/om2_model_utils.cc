@@ -21,7 +21,7 @@ namespace ge {
 constexpr uint64_t kSessionScopeMemoryMask = 0x100000000UL;
 constexpr int32_t kSessionNoReuse = 1;
 
-uint64_t ModelUtils::GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
+uint64_t Om2ModelUtils::GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
                                                    const bool is_ub_memory,
                                                    const bool session_scope_memory) {
   if (is_p2p_memory) {
@@ -39,7 +39,7 @@ uint64_t ModelUtils::GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, con
   return RT_MEMORY_HBM;
 }
 
-bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
+bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
                         const int64_t size) {
   if (CheckInt64AddOverflow(offset, size) != SUCCESS) {
     GELOGE(PARAM_INVALID, "Int64 %" PRId64 " and %" PRId64 " addition can result in overflow!", offset, size);
@@ -58,7 +58,7 @@ bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t 
   return true;
 }
 
-Status ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, size_t input_idx,
+Status Om2ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, size_t input_idx,
                                                          size_t non_const_idx, const std::vector<int64_t> &input_offsets,
                                                          std::string &input_ptr_name, std::vector<AstNode *> &input_nodes) {
   const int64_t current_op_id = context.op_desc->GetId();
@@ -92,7 +92,7 @@ Status ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, siz
   return SUCCESS;
 }
 
-Status ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &input_addr_nodes) {
+Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &input_addr_nodes) {
   GE_CHECK_NOTNULL_EXEC(context.op_desc, return FAILED);
   const size_t inputs_size = context.op_desc->GetInputsSize();
   const vector_bit_t &v_is_input_const = context.op_desc->GetIsInputConst();
@@ -173,7 +173,7 @@ Status ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::vecto
   return SUCCESS;
 }
 
-Status ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &output_addr_nodes,
+Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &output_addr_nodes,
                                      const bool has_optional_addr) {
   GE_CHECK_NOTNULL_EXEC(context.op_desc, return FAILED);
   GELOGD("Start GetOutputDataAddrs: op_name[%s]", context.op_desc->GetName().c_str());
@@ -262,7 +262,7 @@ Status ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::vect
   return SUCCESS;
 }
 
-Status ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
+Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
                                          std::vector<AddrGenInfo> &workspace_addr_nodes) {
   GE_CHECK_NOTNULL_EXEC(context.op_desc, return FAILED);
   GELOGD("[OM2] Start GenWorkspaceAddrCode: op_name[%s].", context.op_desc->GetName().c_str());
