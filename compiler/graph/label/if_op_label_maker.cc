@@ -120,8 +120,6 @@ Status IfOpLabelMaker::Run(uint32_t &label_index) {
 
   // Link control edge to then branch head.
   if (GraphUtils::AddEdge(switch_node->GetOutControlAnchor(), then_enter_label->GetInControlAnchor()) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add ctrl edge from %s to %s in graph:%s fail", switch_node->GetName().c_str(),
-                      then_enter_label->GetName().c_str(), then_sub_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][CtrlEdge] to %s failed.", then_enter_label->GetName().c_str());
     return FAILED;
   }
@@ -129,8 +127,6 @@ Status IfOpLabelMaker::Run(uint32_t &label_index) {
   uint32_t parent_index = 0;  // If cond input is first.
   const std::string data_name = parent_node_->GetName() + "/SwitchIndexData";
   if (AddLabelSwitchIndex(then_sub_graph, data_name, pred_desc, switch_node, parent_index) == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add LabelSwitchIndex node in graph:%s fail",
-                      then_sub_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][LabelSwitchIndex] in Subgraph:%s failed.", then_sub_graph->GetName().c_str());
     return FAILED;
   }

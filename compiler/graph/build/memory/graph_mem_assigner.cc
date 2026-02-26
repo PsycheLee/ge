@@ -454,15 +454,12 @@ ge::Status CalculateTensorRealSizeAndOutSize(const ge::ConstGeTensorDescPtr &out
   graphStatus graph_status = ge::TensorUtils::GetSize(*output_desc, out_size);
   if (graph_status != GRAPH_SUCCESS) {
     GELOGE(FAILED, "[Get][TensorSize]");
-    REPORT_INNER_ERR_MSG("E19999", "Get tensor size failed");
     return FAILED;
   }
 
   GeShape output_shape = output_desc->GetShape();
   std::vector<int64_t> output_dims = output_shape.GetDims();
   if ((dim_index != 0L) && (dim_index >= static_cast<int64_t>(output_dims.size()))) {
-    REPORT_INNER_ERR_MSG("E19999", "Inner param dim_index value:%ld invalid, bigger than dim size:%zu in shape:%s",
-                       dim_index, output_dims.size(), output_shape.ToString().c_str());
     GELOGE(FAILED, "[Check][Param:dim_index]value:%ld invalid, bigger than dim size:%zu in shape:%s",
            dim_index, output_dims.size(), output_shape.ToString().c_str());
     return FAILED;

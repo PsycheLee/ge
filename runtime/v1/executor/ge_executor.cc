@@ -298,7 +298,6 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   Status status = MemManager::Instance().Initialize(mem_type);
   if (status != SUCCESS) {
     GELOGE(status, "[Init][MemManager] MemoryAllocatorManager initialize failed.");
-    REPORT_INNER_ERR_MSG("E19999", "MemManager initialize failed.");
     return status;
   }
 
@@ -411,7 +410,6 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
 
   ret = GraphExecutor::SetDynamicSize(model_id, batch_num, static_cast<int32_t>(DynamicInputType::DYNAMIC_BATCH));
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "set dynamic size failed, model id:%u, dynamic_type:1", model_id);
     GELOGE(ret, "[Set][DynamicSize] failed, model id:%u, dynamic_type:1", model_id);
     return ret;
   }
@@ -467,7 +465,6 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
 
   ret = GraphExecutor::SetDynamicSize(model_id, batch_num, static_cast<int32_t>(DynamicInputType::DYNAMIC_IMAGE));
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set dynamic size failed, model id:%u,", model_id);
     GELOGE(ret, "[Set][DynamicSize] failed, model id:%u", model_id);
     return ret;
   }
@@ -517,7 +514,6 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
   int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
   ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get dynamic input info failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -626,7 +622,6 @@ Status GeExecutor::GetCurShape(const uint32_t model_id, std::vector<int64_t> &ba
   }
   const Status ret = GraphExecutor::GetCurrentShape(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Cur Shape failed, model id:%u", model_id);
     GELOGE(ret, "[Get][CurShape] failed, model id:%u", model_id);
     return ret;
   }
@@ -688,7 +683,6 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
   GELOGD("unload model %u begin.", model_id);
   Status ret = ModelManager::GetInstance().DestroyAicpuSessionForInfer(model_id);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Destroy Aicpu Session For Infer failed, model id:%u", model_id);
     GELOGE(ret, "[Destroy][AicpuSession] For Infer failed. model id:%u", model_id);
     return ret;
   }
@@ -790,7 +784,6 @@ Status GeExecutor::GetModelDescInfo(const uint32_t model_id, std::vector<TensorD
 Status GeExecutor::GetDynamicBatchInfo(const uint32_t model_id, std::vector<std::vector<int64_t>> &batch_info,
                                        int32_t &dynamic_type) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -814,7 +807,6 @@ Status GeExecutor::GetCombinedDynamicDims(const uint32_t model_id,
                                           std::vector<std::vector<int64_t>> &batch_info) {
   GELOGI("Begin to get combined dynamic dims info.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -839,7 +831,6 @@ Status GeExecutor::GetCombinedDynamicDims(const uint32_t model_id,
 Status GeExecutor::GetUserDesignateShapeOrder(const uint32_t model_id,
                                               std::vector<std::string> &user_designate_shape_order) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -906,8 +897,6 @@ Status GeExecutor::GetOpAttr(const uint32_t model_id, const std::string &op_name
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][OpAttr]Get op:%s attr:%s failed, model id:%u.",
            op_name.c_str(), attr_name.c_str(), model_id);
-    REPORT_INNER_ERR_MSG("E19999", "Get op:%s attr:%s failed, model id:%u",
-                      op_name.c_str(), attr_name.c_str(), model_id);
     return ret;
   }
   return SUCCESS;
@@ -921,7 +910,6 @@ Status GeExecutor::GetModelAttr(const uint32_t model_id, std::vector<std::string
   }
   const auto ret = GraphExecutor::GetOutputShapeInfo(model_id, dynamic_output_shape_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Model Attr failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][ModelAttr] failed, model id:%u.", model_id);
     return ret;
   }
@@ -931,7 +919,6 @@ Status GeExecutor::GetModelAttr(const uint32_t model_id, std::vector<std::string
 Status GeExecutor::CommandHandle(const Command &command) const {
   const Status ret = ModelManager::GetInstance().HandleCommand(command);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "call CommandHandle failed, ret:%u", ret);
     GELOGE(ACL_ERROR_GE_COMMAND_HANDLE, "[Call][CommandHandle] failed, ret:%u", ret);
     return ACL_ERROR_GE_COMMAND_HANDLE;
   }
@@ -941,7 +928,6 @@ Status GeExecutor::CommandHandle(const Command &command) const {
 Status GeExecutor::GetMaxUsedMemory(const uint32_t model_id, uint32_t &max_size) {
   GELOGI("Get max used memory begin.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1144,7 +1130,6 @@ Status GeExecutor::ExecModel(const uint32_t model_id, void *const stream, const 
                              std::vector<GeTensorDesc> &output_desc, const bool async_mode) {
   RT2_PROFILING_SCOPE_CONST(gert::profiling::kUnknownName, gert::profiling::kModelExecute);
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1338,7 +1323,6 @@ Status GeExecutor::GetBatchInfoSize(const uint32_t model_id, size_t &shape_count
 Status GeExecutor::GetOrigInputInfo(const uint32_t model_id, const uint32_t index, OriginInputInfo &orig_input_info) {
   GELOGI("Begin to GetOrigInputInfo.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1358,7 +1342,6 @@ Status GeExecutor::GetAllAippInputOutputDims(const uint32_t model_id, const uint
                                              std::vector<InputOutputDims> &output_dims) {
   GELOGI("Begin to GetAllAippInputOutputDims.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1378,8 +1361,6 @@ Status GeExecutor::GetOpDescInfo(const uint32_t device_id, const uint32_t stream
   GELOGI("Begin to GetOpDescInfo.");
   const auto ret = GraphExecutor::GetOpDescInfo(device_id, stream_id, task_id, op_desc_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "get opdesc info failed, device_id:%u, stream_id:%u, task_id:%u.",
-                      device_id, stream_id, task_id);
     GELOGE(ret, "[Get][OpDescInfo] failed, device_id:%u, stream_id:%u, task_id:%u.",
            device_id, stream_id, task_id);
     return ret;

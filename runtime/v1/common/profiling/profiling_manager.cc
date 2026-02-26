@@ -198,15 +198,12 @@ Status ProfilingManager::ProfParseParam(const std::map<std::string, std::string>
   // device id
   if (ProfParseDeviceId(config_para, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Parse][DeviceId]Failed");
-    REPORT_INNER_ERR_MSG("E19999", "Parse device id failed");
     return FAILED;
   }
 
   if ((device_num == 0) || (device_num > kMaxDeviceNum) || (device_num != static_cast<int32_t>(device_list.size()))) {
     GELOGE(FAILED, "[Parse][Param]Failed, config para device num %d not equal to "
            "device list size %zu", device_num, device_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "[Parse][Param]Failed, config para device num %d "
-                       "not equal to device list size %zu", device_num, device_list.size());
     return FAILED;
   }
   return SUCCESS;
@@ -367,7 +364,6 @@ bool ProfilingManager::ProfilingModelExecuteOn() const {
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
   }
   GELOGI("Current logic_device_id:%d", logic_device_id);
 

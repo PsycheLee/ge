@@ -88,8 +88,6 @@ Status AssertPass::RemoveUnusedNode(std::vector<NodePtr> &nodes_unused) {
     }
 
     if (IsolateAndDeleteNode(node, assert_io_map) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
-                        node->GetName().c_str(), node->GetType().c_str());
       GELOGE(FAILED, "[Call][IsolateAndDeleteNode] for node:%s(%s) failed",
              node->GetName().c_str(), node->GetType().c_str());
       return FAILED;

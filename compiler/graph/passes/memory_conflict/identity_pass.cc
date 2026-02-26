@@ -122,7 +122,6 @@ Status IdentityPass::Run(NodePtr &node) {
   std::string type;
   Status status_ret = GetOriginalType(node, type);
   if (status_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get original type of node:%s failed", node->GetName().c_str());
     GELOGE(status_ret, "[Get][OriginalType] of node:%s failed.", node->GetName().c_str());
     return status_ret;
   }
@@ -142,9 +141,6 @@ Status IdentityPass::Run(NodePtr &node) {
   }
   size_t n = node->GetOpDesc()->GetOutputsSize();
   if (node->GetOpDesc()->GetInputsSize() != n) {
-    REPORT_INNER_ERR_MSG("E19999", "Num:%zu of input desc node:%s(%s) not equal to it's output desc num:%zu, "
-                      "check invalid", node->GetOpDesc()->GetInputsSize(),
-                      node->GetName().c_str(), node->GetType().c_str(), n);
     GELOGE(PARAM_INVALID, "[Check][Param] Num:%zu of input desc node:%s(%s) not equal to it's output desc num:%zu",
            node->GetOpDesc()->GetInputsSize(), node->GetName().c_str(), node->GetType().c_str(), n);
     return PARAM_INVALID;

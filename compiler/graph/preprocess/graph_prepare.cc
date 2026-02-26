@@ -296,8 +296,6 @@ Status RecoverTransRoadForVar(const NodePtr &var, const VarTransRoad &road) {
     auto trans_name = var->GetName() + "_trans_" + std::to_string(index++);
     auto ret = RecoverOneTransNodeForVar(trans_name, *iter, last_node, last_node);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Failed to recover trans node for variable %s, index %s, type %s",
-                        var->GetName().c_str(), std::to_string(index).c_str(), iter->node_type.c_str());
       GELOGE(INTERNAL_ERROR, "[Recover][TransNode] for variable %s, index %s, type %s", var->GetName().c_str(),
              std::to_string(index).c_str(), iter->node_type.c_str());
       return INTERNAL_ERROR;
@@ -342,8 +340,6 @@ Status RecoverTransRoadForVarRef(const std::set<NodePtr> &nodes, const VarTransR
       auto trans_name = var->GetName() + "_trans_" + std::to_string(index++);
       auto ret = RecoverOneTransNodeForVarRef(trans_name, *iter, last_node, last_node);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to recover trans node for variable %s, index %s, type %s",
-                          var->GetName().c_str(), std::to_string(index).c_str(), iter->node_type.c_str());
         GELOGE(INTERNAL_ERROR, "[Recover][TransNode] for variable %s failed, index %s, type %s",
                var->GetName().c_str(), std::to_string(index).c_str(), iter->node_type.c_str());
         return INTERNAL_ERROR;
@@ -429,8 +425,6 @@ Status ModifyInputFormatAndShape(const NodePtr &node_ptr) {
   ge::DataType dt = input->GetDataType();
   std::vector<int64_t> dst_shape_dims;
   if (TransferShape2NC1HWC0(old_format, old_shape, dt, FORMAT_NC1HWC0, dst_shape_dims) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Transfer shape to NC1HWC0 failed, op:%s(%s),",
-                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Transfer][Shape] to NC1HWC0 failed, op:%s(%s),",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
@@ -793,7 +787,6 @@ Status UpdateSubgraphDataOfCase(const NodePtr &mbatch_node, const DataType &dt_s
 
   std::vector<ComputeGraphPtr> subgraphs;
   if (NodeUtils::GetDirectSubgraphs(mbatch_node, subgraphs) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get subgraphs of node %s failed", mbatch_node->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Get subgraphs of node %s failed", mbatch_node->GetName().c_str());
     return FAILED;
   }
@@ -875,8 +868,6 @@ Status ProcessInputNC1HWC0DynShape(const NodePtr &node_ptr, const bool &is_dynam
     GE_CHECK_NOTNULL(switchn_op_desc);
     const GeTensorDescPtr &switchn_input = switchn_op_desc->MutableInputDesc(0);
     if (ModifyFormatAndShapeForSingleTensor(switchn_input) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of input:0 in op:%s(%s) failed",
-                        switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of input:0 in op:%s(%s) failed",
              switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
       return FAILED;
@@ -887,8 +878,6 @@ Status ProcessInputNC1HWC0DynShape(const NodePtr &node_ptr, const bool &is_dynam
       old_format = switchn_output->GetFormat();
       old_shape = switchn_output->GetShape();
       if (ModifyFormatAndShapeForSingleTensor(switchn_output) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of output:%u in op:%s(%s) failed", i,
-                          switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of output:%u in op:%s(%s) failed", i,
                switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
         return FAILED;
@@ -995,9 +984,6 @@ Status ProcessNetoutputNodeFp16Nc1hwc0DynShape(GeTensorDesc &src_desc, GeTensorD
   std::vector<int64_t> dst_shape_dims;
   std::vector<int64_t> src_shape_dims = src_shape.GetDims();
   if (TransferShape2NC1HWC0(src_format, src_shape_dims, DT_FLOAT16, FORMAT_NC1HWC0, dst_shape_dims) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Transfer output:0 shape of op:%s(%s) to NC1HWC0 format failed, shape:%s, format:%s",
-                      src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str(),
-                      src_shape.ToString().c_str(), TypeUtils::FormatToSerialString(src_format).c_str());
     GELOGE(INTERNAL_ERROR, "[Trans][Shape] of op:%s(%s) to NC1HWC0 format failed, shape:%s, format:%s",
            src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str(),
            src_shape.ToString().c_str(), TypeUtils::FormatToSerialString(src_format).c_str());
@@ -1010,8 +996,6 @@ Status ProcessNetoutputNodeFp16Nc1hwc0DynShape(GeTensorDesc &src_desc, GeTensorD
     auto merge_out = src_op_desc->MutableOutputDesc(0);
     GE_CHECK_NOTNULL(merge_out);
     if (ModifyFormatAndShapeForSingleTensor(merge_out) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of output:0 in op:%s(%s) failed",
-                        src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of output:0 in op:%s(%s) failed",
              src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
       return FAILED;
@@ -1020,8 +1004,6 @@ Status ProcessNetoutputNodeFp16Nc1hwc0DynShape(GeTensorDesc &src_desc, GeTensorD
       auto merge_in = src_op_desc->MutableInputDesc(i);
       GE_CHECK_NOTNULL(merge_in);
       if (ModifyFormatAndShapeForSingleTensor(merge_in) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of input:%u in op:%s(%s) failed", i,
-                          src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of input:%u in op:%s(%s) failed", i,
                src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
         return FAILED;
@@ -1441,7 +1423,6 @@ Status GraphPrepare::CheckGraphAndUpdateOriginShape() const {
     if (IsInEdgeZeroNode(node)) {
       auto ret = UpdateUninitializedOriginShape(node);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "update original shape for node:%s failed", node->GetName().c_str());
         GELOGE(GE_GRAPH_INIT_FAILED, "[Update][OriginalShape]update original shape for node:%s failed.",
                node->GetName().c_str());
         return ret;
@@ -1551,16 +1532,12 @@ Status GraphPrepare::AdjustDataOpOutput(const NodePtr &node) const {
   int64_t tensor_size = 0;
   graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(output, tensor_size);
   if (graph_status != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "GetTensorMemorySize by ouput index:0 of op:%s(%s) failed",
-                      op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     GELOGE(graph_status, "[Call][GetTensorMemorySizeInBytes] failed, op:%s", node->GetName().c_str());
     return FAILED;
   }
   TensorUtils::SetSize(output, tensor_size);
   graphStatus graph_ret = op_desc_ptr->UpdateOutputDesc(0, output);
   if (graph_ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update output desc of op:%s(%s) failed, index:0",
-                      op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     GELOGE(graph_ret, "[Update][OutputDesc] of op:%s(%s) failed, index:0",
            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return graph_ret;
@@ -2203,7 +2180,6 @@ Status GraphPrepare::GenerateInfershapeGraph(ConstGraphPtr graph) {
   ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
   GE_DUMP(compute_graph_, "AfterInferformat");
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Infer OriginFormat failed");
     GELOGE(ret, "[Infer][OriginFormat] failed");
     return ret;
   }

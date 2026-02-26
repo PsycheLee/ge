@@ -293,8 +293,6 @@ Status AiCoreOpTask::InitWithTaskDef(const NodePtr &node, const domi::TaskDef &t
   const auto op_desc = *(node->GetOpDesc()); // checked not null outside
   const auto rt_ret = ValidateTaskDef(task_def);
   if (rt_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "op:%s(op_type:%s) failed to validate task def:%s",
-                      op_desc.GetName().c_str(), op_desc.GetType().c_str(), task_def.DebugString().c_str());
     GELOGE(rt_ret, "[Invoke][ValidateTaskDef]failed for op:%s(op_type:%s) to validate task def:%s",
            op_desc.GetName().c_str(), op_desc.GetType().c_str(), task_def.DebugString().c_str());
     return rt_ret;

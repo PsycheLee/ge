@@ -343,7 +343,6 @@ Status FftsPlusTaskInfo::CreateAicpuSession(STR_FWK_OP_KERNEL &fwk_op_kernel) co
   // 3 Create session
   const auto ret = ModelManager::GetInstance().CreateAicpuSession(session_id);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "CreateAicpuSession fail, session_id:%" PRIu64 "", session_id);
     GELOGE(ret, "[Create][AicpuSession] error. session id:%" PRIu64, session_id);
     return ret;
   }
