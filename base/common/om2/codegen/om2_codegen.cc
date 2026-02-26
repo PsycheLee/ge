@@ -60,7 +60,7 @@ Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
     auto task_type = static_cast<ModelTaskType>(task_def->type());
     // TODO: 适配所有task类型后去除，当前校验报错
     if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      GELOGE(FAILED, "[OM2] Unsupported task type %s, task def %s", static_cast<int32_t>(task_type),
+      GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              task_def->DebugString().c_str());
       return FAILED;
     }
