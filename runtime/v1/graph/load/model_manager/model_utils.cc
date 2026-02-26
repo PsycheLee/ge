@@ -116,6 +116,9 @@ bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t 
   }
   const int64_t mem_range = offset + size;
   if (total_size < static_cast<uint64_t>(mem_range)) {
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) memory out of range, offset:%" PRId64 ", size:"
+                       "%" PRId64 ", exceed total size:%" PRIu64 ".", op_desc->GetName().c_str(),
+                       op_desc->GetType().c_str(), offset, size, total_size);
     GELOGE(OUT_OF_MEMORY, "[Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
            ", size:%" PRId64 ", exceed total size:%" PRIu64 ".",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), offset, size, total_size);

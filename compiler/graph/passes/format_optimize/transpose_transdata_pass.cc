@@ -171,6 +171,8 @@ Status TransposeTransDataPass::RemoveTranspose(const NodePtr &node) {
   }
   AddNodeDeleted(node);
   if (GraphUtils::RemoveNodeWithoutRelink(graph, node) != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+                      node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
     GELOGE(FAILED, "[Remove][Node] %s(%s) without relink in graph:%s failed",
            node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
     return FAILED;

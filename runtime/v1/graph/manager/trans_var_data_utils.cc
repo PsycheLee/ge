@@ -122,6 +122,8 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
 
   uint8_t *const var_addr = VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
   if (var_addr == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "Get variable memory addr failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64 "",
+                      RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
     GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64,
            RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
     return INTERNAL_ERROR;
@@ -283,6 +285,8 @@ Status ReAssignVarAddr(const uint64_t session_id,
 
   uint8_t *const var_addr = VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
   if (var_addr == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "Get variable memory addr failed, mem_type:%u, var_name:%s, session_id:%" PRIu64 ",",
+                      RT_MEMORY_HBM, var_name.c_str(), session_id);
     GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, var_name:%s, session_id:%" PRIu64,
            RT_MEMORY_HBM, var_name.c_str(), session_id);
     return INTERNAL_ERROR;

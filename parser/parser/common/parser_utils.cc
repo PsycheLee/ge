@@ -59,6 +59,7 @@ Status ParserUtils::ExpandOneToManyGraph(const Graph &graph, OutputMapping &outp
     Operator op = OpDescUtils::CreateOperatorFromNode(node);
     Status ret = parse_op_to_graph_func(op, subgraph);
     if (ret != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Get one to many graph failed for op:%s.", GetOperatorName(op).c_str());
       GELOGE(FAILED, "[Invoke][ParseOpToGraphFunc]Get one to many graph failed for op:%s.",
              GetOperatorName(op).c_str());
       return FAILED;

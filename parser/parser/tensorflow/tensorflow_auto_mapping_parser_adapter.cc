@@ -50,6 +50,7 @@ Status TensorFlowAutoMappingParserAdapter::ParseParams(const Message *op_src, ge
   ge::Operator op = ge::OpDescUtils::CreateOperatorFromOpDesc(op_dest);
   Status ret = domi::OperatorAutoMapping(op_src, op);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "call auto mapping failed for node:%s", ParserUtils::GetOperatorName(op).c_str());
     GELOGE(FAILED, "Tensorflow auto mapping parser params failed");
     return FAILED;
   }

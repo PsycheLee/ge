@@ -186,6 +186,8 @@ rtError_t ExecuteCommand(const ProfCommandHandleType type,
   if (ret != SUCCESS) {
     GELOGE(ret, "[Handle][Command]Handle profiling command failed, command type %s, error_code %u",
            it->second.c_str(), ret);
+    REPORT_INNER_ERR_MSG("E19999", "Handle profiling command failed, command type %s, error_code %u",
+                      it->second.c_str(), ret);
     return RT_ERROR;
   }
 

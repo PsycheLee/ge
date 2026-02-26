@@ -2998,6 +2998,8 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
 
     int64_t size = 0;
     if (MemReuseUtils::GetTensorSize(*output_op_desc, size, MemReuseUtils::IsNeedSplitSize(n, index)) != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "get tensor_size failed, node_name:%s, output_index:%u",
+                        n->GetNamePtr(), index);
       GELOGE(INTERNAL_ERROR, "[Get][TensorSize]node_name:%s, output_index:%u", n->GetNamePtr(), index);
       return INTERNAL_ERROR;
     }

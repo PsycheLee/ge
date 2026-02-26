@@ -407,6 +407,7 @@ Status TbeOpTask::LaunchKernel(rtStream_t const stream) {
   const auto ret = DoLaunchKernel(stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Invoke][RtKernelLaunch] failed. ret = %u, task = %s", ret, this->stub_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "invoke rtKernelLaunch failed, ret = %u, task = %s", ret, this->stub_name_.c_str());
     return ret;
   }
   GELOGI("[TASK_INFO] %s", this->stub_name_.c_str());
@@ -436,6 +437,7 @@ Status TbeOpTask::CalcTilingInfo() {
   const auto ret = optiling::OpParaCalculateV2(*op_, *run_info_);
   if (ret != GRAPH_SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Invoke][OpParaCalculate] failed, ret = %u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "invoke OpParaCalculate failed, ret = %u.", ret);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   return SUCCESS;
@@ -822,6 +824,7 @@ Status AtomicAddrCleanOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs
     int64_t size = 0;
     const graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(*tensor_desc, size);
     if (graph_status != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Get tensor size in bytes failed!");
       GELOGE(graph_status, "[Get][TensorMemorySize] In Bytes failed!");
       return FAILED;
     }
@@ -831,6 +834,7 @@ Status AtomicAddrCleanOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs
     if (atomic_ws_index >= static_cast<int32_t>(workspaces_.size())) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
              "[Update][Args] failed, workspace atomic index must smaller then workspace size.");
+      REPORT_INNER_ERR_MSG("E19999", "[Update][Args] failed, workspace atomic index must smaller then workspace size.");
       return ACL_ERROR_GE_PARAM_INVALID;
     }
     *arg_base = static_cast<uintptr_t>(PtrToValue(workspaces_[static_cast<size_t>(atomic_ws_index)]));
@@ -852,6 +856,7 @@ Status AtomicAddrCleanOpTask::CalcTilingInfo() {
   const auto ret = optiling::OpAtomicCalculateV2(*node_, *run_info_);
   if (ret != GRAPH_SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Invoke][OpAtomicCalculate] failed, ret = %u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "invoke OpAtomicCalculate failed, ret = %u.", ret);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   return SUCCESS;
@@ -914,6 +919,7 @@ Status AiCpuBaseTask::UpdateEventIdForBlockingAicpuOp() {
   }
   rt_ret = rtGetEventID(rt_event_, &event_id);
   if (rt_ret != RT_ERROR_NONE) {
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetEventID failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtGetEventID] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -1193,6 +1199,7 @@ Status AiCpuBaseTask::DistributeWaitTaskForAicpuBlockingOp(rtStream_t const stre
   SetTaskTag();
   auto rt_ret = rtStreamWaitEvent(stream, rt_event_);
   if (rt_ret != RT_ERROR_NONE) {
+    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtApi] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

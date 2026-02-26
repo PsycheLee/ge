@@ -61,6 +61,8 @@ Status MemoryDumper::DumpToFile(const char_t *const filename, const void *const 
     char_t err_buf[kMaxErrorStringLength + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStringLength);
     GELOGE(FAILED, "[Close][File]Failed, error_code:%u, filename:%s errmsg:%s.", ret, filename, err_msg);
+    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u, filename:%s errmsg:%s.",
+                       ret, filename, err_msg);
     ret = FAILED;
   }
 

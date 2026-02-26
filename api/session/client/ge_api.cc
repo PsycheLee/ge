@@ -131,6 +131,7 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
                        ([tmp_session_id]() {g_session_manager->DestroySession(tmp_session_id);}));
   if (ret != SUCCESS) {
     GELOGE(ret, "Construct session failed, error code:%u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "Construct session failed, error code:%u.", ret);
     return;
   }
 
@@ -201,6 +202,7 @@ Status GEInitialize(const std::map<AscendString, AscendString> &options) {
   auto ret = GEInitializeV2(options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GEInitializeV2] initial failed.");
+    REPORT_INNER_ERR_MSG("E19999", "GEInitializeV2 initialize failed.");
     return ret;
   }
   if (ExecutionRuntimeUtils::IsHeterogeneous()) {

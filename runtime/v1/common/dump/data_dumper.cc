@@ -284,6 +284,7 @@ Status DataDumper::GenerateOutput(toolkit::aicpu::dump::Output &output,
   }
   int64_t output_size = 0;
   if (TensorUtils::GetTensorSizeInBytes(*tensor_descs.at(index), output_size) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get tensor size fail");
     GELOGE(PARAM_INVALID, "[Get][OutputSize] failed");
     return PARAM_INVALID;
   }
@@ -484,6 +485,8 @@ Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, tool
       GELOGI("[L1Fusion] DumpOutputWithTask[%s] output[%zu] is l1 addr.", inner_dump_info.op->GetName().c_str(), i);
       int64_t output_size = 0;
       if (TensorUtils::GetTensorSizeInBytes(*output_descs.at(i), output_size) != SUCCESS) {
+        REPORT_INNER_ERR_MSG("E19999", "Get output tensor size fail in op:%s(%s), index:%zu",
+                          inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
         GELOGE(PARAM_INVALID, "[Get][OutputSize] failed in %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
         return PARAM_INVALID;
       }
@@ -616,6 +619,7 @@ Status DataDumper::GenerateInput(toolkit::aicpu::dump::Input &input, const OpDes
     GELOGI("Get aipp input size according to attr is %" PRId64, input_size);
   } else {
     if (TensorUtils::GetTensorSizeInBytes(*tensor_descs.at(index), input_size) != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Get tensor size fail");
       GELOGE(PARAM_INVALID, "[Get][TensorSize] failed");
       return PARAM_INVALID;
     }
@@ -751,6 +755,8 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
         GELOGI("Get aipp input size according to attr is %" PRId64, input_size);
       } else {
         if (TensorUtils::GetTensorSizeInBytes(*input_descs.at(i), input_size) != SUCCESS) {
+          REPORT_INNER_ERR_MSG("E19999", "Get input tensor size fail in op:%s(%s), index:%zu",
+                            inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
           GELOGE(PARAM_INVALID, "[Get][InputTensorSize] fail in op:%s(%s), index:%zu",
                   inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
           return PARAM_INVALID;

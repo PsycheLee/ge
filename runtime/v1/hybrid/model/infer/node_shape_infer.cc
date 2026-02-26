@@ -77,6 +77,10 @@ Status CanonicalizeShape(GeTensorDesc &tensor_desc, std::vector<int64_t> &shape,
              "[Check][Size] Number of shape ranges (%zu) mismatches that of "
              "dims (%zu).",
              shape_range.size(), shape.size());
+      REPORT_INNER_ERR_MSG(
+          "E19999",
+          "Number of shape ranges (%zu) mismatches that of dims (%zu)",
+          shape_range.size(), shape.size());
       return INTERNAL_ERROR;
     }
 
@@ -136,6 +140,7 @@ bool NodeShapeInfer::IsInputShapeStatic(const int32_t index) const {
   if (static_cast<size_t>(index) >= is_input_shape_static_.size()) {
     GELOGE(PARAM_INVALID, "[Check][Param:index]Input index(%d) out of range: [0, %zu)",
            index, is_input_shape_static_.size());
+    REPORT_INNER_ERR_MSG("E19999", "Input index(%d) out of range: [0, %zu).", index, is_input_shape_static_.size());
     return false;
   }
 
