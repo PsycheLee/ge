@@ -31,6 +31,7 @@ enum class ReduceTemplateType : int32_t {
   kCommon,         // 通用模板
   kAllLoad,        // 全载模板
   kRCore,          // R轴切多核模板
+  kGuarantee,      // 兜底模板（前融合）
 };
 
 struct ScheduleTask {

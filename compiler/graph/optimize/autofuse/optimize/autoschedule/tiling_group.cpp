@@ -321,9 +321,49 @@ Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup
 
   // merge xyr groups.
   for (auto &iter : node_name_to_tiling_group) {
+    GELOGI("Merging node %s: y_group=%s, n_group=%s into final tiling_group",
+           iter.first.c_str(),
+           ge::ViewMemberToString(iter.second.y_group).c_str(),
+           ge::ViewMemberToString(iter.second.n_group).c_str());
     GE_ASSERT_TRUE(MergeAxesGroup(tiling_group, iter.second),
                    "Merged axis group: %s to target: %s failed, the graph [%s] cannot be fused.",
                    iter.second.ToString().c_str(), tiling_group.ToString().c_str(), impl_graph.GetName().c_str());
+  }
+
+  GELOGI("Final tiling_group: y_group=%s, n_group=%s, x_group=%s, r_group=%s",
+         ge::ViewMemberToString(tiling_group.y_group).c_str(),
+         ge::ViewMemberToString(tiling_group.n_group).c_str(),
+         ge::ViewMemberToString(tiling_group.x_group).c_str(),
+         ge::ViewMemberToString(tiling_group.r_group).c_str());
+
+  // 对于 guarantee 模板的非 reduce 子图，强制只切首轴
+  if (is_reduce_fullload) {
+    bool has_reduce_node = false;
+    for (const auto &node : impl_graph.GetAllNodes()) {
+      if (ScheduleUtils::IsReduce(node)) {
+        has_reduce_node = true;
+        break;
+      }
+    }
+    if (!has_reduce_node && !tiling_group.y_group.empty()) {
+      // 只保留第一个轴在 y_group，其他轴移到 n_group
+      ascir::AxisId first_axis = tiling_group.y_group.front();
+      tiling_group.y_group.clear();
+      tiling_group.y_group.push_back(first_axis);
+
+      // 将其他轴移到 n_group
+      for (auto iter = tiling_group.x_group.begin(); iter != tiling_group.x_group.end();) {
+        if (*iter != first_axis) {
+          tiling_group.n_group.push_back(*iter);
+          iter = tiling_group.x_group.erase(iter);
+        } else {
+          ++iter;
+        }
+      }
+      GELOGI("Guarantee template non-reduce subgraph: forced to only cut first axis %d, y_group=%s, n_group=%s",
+             first_axis, ge::ViewMemberToString(tiling_group.y_group).c_str(),
+             ge::ViewMemberToString(tiling_group.n_group).c_str());
+    }
   }
 
   return ge::SUCCESS;
@@ -378,22 +418,53 @@ Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
 }
 
 Status TilingGroup::GenReduceTilingGroupFullLoad(ge::AscNode &node, AxisGroup &axes_group) {
+  GELOGI("GenReduceTilingGroupFullLoad called for node %s", node.GetName().c_str());
   std::vector<ascir::AxisId> axes;
   GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
+  GELOGI("Node %s loop axes: %s", node.GetName().c_str(), ge::ViewMemberToString(axes).c_str());
   axes_group.axes_order.resize(axes.size());
   std::vector<ascir::SizeExpr> src_strides;
   GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
-  axes_group.n_group = CalcReduceAxes(src_strides, node.outputs[0].attr.strides, axes);
+  // 先计算出原始的reduce轴集合
+  auto original_n_group = CalcReduceAxes(src_strides, node.outputs[0].attr.strides, axes);
+  GELOGI("Node %s original reduce axes: %s", node.GetName().c_str(), ge::ViewMemberToString(original_n_group).c_str());
+  std::set<ascir::AxisId> original_n_group_set(original_n_group.begin(), original_n_group.end());
+
+  bool found_first_r_axis = false;
   int64_t y_order_index = 0;
-  int64_t r_order_index = axes.size() - axes_group.n_group.size();
+  // 注意：n_group的大小是动态的，所以不能预先计算r_order_index
+  std::vector<size_t> n_axis_indices;  // 记录n_group轴的原始索引
+
   for (size_t i = 0; i < axes.size(); ++i) {
-    if (std::find(axes_group.n_group.begin(), axes_group.n_group.end(), axes[i]) == axes_group.n_group.end()) {
-      axes_group.y_group.push_back(axes[i]);
-      axes_group.axes_order[y_order_index++] = i;
+    if (original_n_group_set.count(axes[i]) > 0) {
+      // 是reduce轴
+      found_first_r_axis = true;
+      axes_group.n_group.push_back(axes[i]);
+      n_axis_indices.push_back(i);
     } else {
-      axes_group.axes_order[r_order_index++] = i;
+      // 不是reduce轴
+      if (!found_first_r_axis) {
+        // 遇到第一个r轴之前，非reduce轴放入y_group
+        axes_group.y_group.push_back(axes[i]);
+        axes_group.axes_order[y_order_index++] = i;
+      } else {
+        // 遇到第一个r轴之后，非reduce轴也放入n_group（不参与切分）
+        axes_group.n_group.push_back(axes[i]);
+        n_axis_indices.push_back(i);
+      }
     }
   }
+
+  // 填充n_group轴的axes_order
+  int64_t r_order_index = y_order_index;
+  for (auto idx : n_axis_indices) {
+    axes_group.axes_order[r_order_index++] = idx;
+  }
+
+  GELOGI("Node %s final y_group: %s, n_group: %s", node.GetName().c_str(),
+         ge::ViewMemberToString(axes_group.y_group).c_str(),
+         ge::ViewMemberToString(axes_group.n_group).c_str());
+
   return ge::SUCCESS;
 }
 
