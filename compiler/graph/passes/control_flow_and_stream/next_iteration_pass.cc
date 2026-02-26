@@ -127,6 +127,8 @@ Status NextIterationPass::FindWhileGroups() {
           continue;
         }
         if (!AttrUtils::SetInt(switch_node->GetOpDesc(), ATTR_NAME_STREAM_SWITCH_TYPE, kLoopType)) {
+          REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_STREAM_SWITCH_TYPE.c_str(),
+                            switch_node->GetName().c_str(), switch_node->GetType().c_str());
           GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_STREAM_SWITCH_TYPE.c_str(),
                  switch_node->GetName().c_str(), switch_node->GetType().c_str());
           return INTERNAL_ERROR;
@@ -140,6 +142,7 @@ Status NextIterationPass::FindWhileGroups() {
         if (loop_group_iter.second->loop_cond == nullptr) {
           loop_group_iter.second->loop_cond = loop_cond;
         } else if (loop_group_iter.second->loop_cond != loop_cond) {
+          REPORT_INNER_ERR_MSG("E19999", "Multi LoopCond nodes exist, frame_name:%s, check invalid", frame_name.c_str());
           GELOGE(FAILED, "[Check][Param] Multi LoopCond nodes exist, frame_name:%s.", frame_name.c_str());
           return FAILED;
         }

@@ -399,6 +399,7 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
   int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
   Status ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "get dynamic batch info failed, model id:%u", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -454,6 +455,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
   Status ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get dynamic input info failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -797,6 +799,7 @@ Status GeExecutor::GetDynamicBatchInfo(const uint32_t model_id, std::vector<std:
 
   const auto ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Dynamic BatchInfo failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -821,6 +824,7 @@ Status GeExecutor::GetCombinedDynamicDims(const uint32_t model_id,
 
   const auto ret = GraphExecutor::GetCombinedDynamicDims(model_id, batch_info);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Combined DynamicDims failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][CombinedDynamicDims] failed, model id:%u.", model_id);
     return ret;
   }
@@ -846,6 +850,7 @@ Status GeExecutor::GetUserDesignateShapeOrder(const uint32_t model_id,
 
   const auto ret = GraphExecutor::GetUserDesignateShapeOrder(model_id, user_designate_shape_order);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "GetUserDesignateShapeOrder failed, model id:%u.", model_id);
     GELOGE(ret, "[Call][GetUserDesignateShapeOrder] failed, model id:%u.", model_id);
     return ret;
   }
@@ -1160,6 +1165,7 @@ Status GeExecutor::ExecModel(const uint32_t model_id, void *const stream, const 
     int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
     const auto ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
     if (ret != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "get dynamic batch info failed, model id:%u.", model_id);
       GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
       return ret;
     }
@@ -1345,6 +1351,7 @@ Status GeExecutor::GetOrigInputInfo(const uint32_t model_id, const uint32_t inde
 
   const auto ret = GraphExecutor::GetOrigInputInfo(model_id, index, orig_input_info);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get Orig Input Info failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][OrigInputInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -1365,6 +1372,7 @@ Status GeExecutor::GetAllAippInputOutputDims(const uint32_t model_id, const uint
 
   const auto ret = GraphExecutor::GetAllAippInputOutputDims(model_id, index, input_dims, output_dims);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get All Aipp Input Output Dims failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][AllAippInputOutputDims] failed, model id:%u.", model_id);
     return ret;
   }
