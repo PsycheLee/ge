@@ -151,6 +151,7 @@ target_link_libraries(graph_engine_test
     -Wl,--whole-archive
     rt2_registry_static
     atc_static
+    fmk_parser_static
     ge_running_env
     ge_runtime_stub
     -Wl,--no-whole-archive gert_op_impl flow_graph
