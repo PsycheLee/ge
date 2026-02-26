@@ -204,5 +204,14 @@ Status FusionUtils::UpdateToCycleDetector(const ComputeGraphPtr &curr_graph,
   detector->Update(curr_graph, replacement_nodes);
   return SUCCESS;
 }
+
+void FusionUtils::UpdateToFusionStatisticRecorder(fe::FusionInfo &fusion_info, const int &match_times, const int &effect_times) {
+  fe::FusionStatisticRecorder &fusion_statistic_instance = fe::FusionStatisticRecorder::Instance();
+  fusion_info.SetMatchTimes(match_times);
+  fusion_info.SetEffectTimes(effect_times);
+  fusion_statistic_instance.UpdateGraphFusionMatchTimes(fusion_info);
+  fusion_statistic_instance.UpdateGraphFusionEffectTimes(fusion_info);
+}
+
 } // namespace fusion
 }  // namespace ge
