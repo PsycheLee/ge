@@ -34,6 +34,9 @@ void InitRuntimeParams(const GeModelPtr &ge_model, Om2RuntimeParam &runtime_para
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_NOTIFY_NUM, runtime_param.notify_num);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_EVENT_NUM, runtime_param.event_num);
   (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_LABEL_NUM, runtime_param.label_num);
+  GELOGI("[OM2] InitRuntimeParams: mem_size %lu, weight_size %lu, stream_num %u, notify_num %u, event_num %u, label_num %u",
+         runtime_param.mem_size, runtime_param.weight_size, runtime_param.stream_num, runtime_param.notify_num,
+         runtime_param.event_num, runtime_param.label_num);
 }
 
 bool CheckGraphNodes(const GeModelPtr &ge_model) {
@@ -43,10 +46,11 @@ bool CheckGraphNodes(const GeModelPtr &ge_model) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     if (Om2CodegenUtils::IsUnsupportedNodeType(op_desc->GetType())) {
-      GELOGE(FAILED, "[OM2] Op %s has supported node type %s.", op_desc->GetNamePtr(), op_desc->GetType().c_str());
+      GELOGE(FAILED, "[OM2] Op %s has unsupported node type %s.", op_desc->GetNamePtr(), op_desc->GetType().c_str());
       return false;
     }
   }
+  GELOGI("[OM2] Check graph nodes finish.");
   return true;
 }
 
@@ -127,6 +131,10 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   GE_ASSERT_SUCCESS(ge::CreateDir(context.runtime_ws_dir), "Failed to create om2 work dir: [%s]",
                     context.runtime_ws_dir.c_str());
   InitRuntimeParams(ge_model, context.runtime_param);
+  if (context.runtime_param.stream_num > 1) {
+    GELOGE(FAILED, "Unsupport mutil-stream[%u] scenario.", context.runtime_param.stream_num);
+    return FAILED;
+  }
 
   Program program;
   GE_ASSERT_SUCCESS(GenerateKernelRegSource(context, program));
