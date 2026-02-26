@@ -9,10 +9,17 @@
  */
 
 #include <fstream>
-#include "../../../../inc/graph_metadef/external/graph/custom_op.h"
 #include "acl/acl_rt.h"
+#include "../../../../inc/graph_metadef/external/graph/custom_op.h"
+
+constexpr uint32_t DEFAULT_BLOCK_NUM = 8;       // 默认核函数启动block数
 
 using namespace ge;
+
+/**
+ * AscendC自定义加法算子实现类
+ * 继承EagerExecuteOp，实现NPU端自定义Add算子的前向执行逻辑，支持广播语义的形状推导和多数据类型计算
+ */
 class AddCustom : public EagerExecuteOp {
 public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) {
@@ -28,14 +35,17 @@ public:
     gert::Tensor *output_z = ctx->MallocOutputTensor(0, output_shape, format, data_type, tensor_size);
     void *z_addr = output_z->GetAddr();
 
-    uint32_t num_block = 8;
+    uint32_t num_block = DEFAULT_BLOCK_NUM;
     // launch
     add_custom<<<num_block, nullptr, aclStream>>>((uint8_t*)(input_x->GetAddr()), (uint8_t*)(input_y->GetAddr()), (uint8_t*)(z_addr), tensor_size);
     return GRAPH_SUCCESS;
     }
 };
 
-// 注册AscendC自定义算子
+/**
+ * 注册AscendC自定义加法算子
+ * 配置输入输出类型、形状推导函数、数据类型推导规则
+ */
 REG_OP(AddCustom)
 .INPUT(x, TensorType({DT_BOOL, DT_FLOAT, DT_INT32, DT_INT64, DT_FLOAT16, DT_BF16, DT_INT16,
                       DT_INT8, DT_UINT8, DT_DOUBLE, DT_COMPLEX128,
@@ -82,4 +92,7 @@ ge::graphStatus InferShapeForAdd(InferShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
-IMPL_OP(AddCustom).InferShape(InferShapeForAdd).InferOutDataTypeSameWithFirstInput();
+// 注册形状推导和数据类型推导规则
+IMPL_OP(AddCustom)
+  .InferShape(InferShapeForAdd)
+  .InferOutDataTypeSameWithFirstInput();
