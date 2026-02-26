@@ -93,6 +93,10 @@ Status CheckArgsForNhwcToNc1hwc0(const TransArgs &args) {
            "expect dst shape %s",
            ShapeToString(args.src_shape).c_str(), ShapeToString(args.dst_shape).c_str(),
            ShapeToString(expect_dst_shape).c_str());
+    REPORT_INNER_ERR_MSG("E19999",  "Failed to trans format, the src shape %s and "
+                      "dst shape %s are not compatible. expect dst shape %s",
+                      ShapeToString(args.src_shape).c_str(), ShapeToString(args.dst_shape).c_str(),
+                      ShapeToString(expect_dst_shape).c_str());
     return ACL_ERROR_GE_SHAPE_INVALID;
   }
 

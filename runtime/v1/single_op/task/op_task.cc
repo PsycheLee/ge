@@ -914,6 +914,7 @@ Status AiCpuBaseTask::UpdateEventIdForBlockingAicpuOp() {
   uint32_t event_id = 0U;
   auto rt_ret = rtEventCreateWithFlag(&rt_event_, RT_EVENT_WITH_FLAG);
   if (rt_ret != RT_ERROR_NONE) {
+    REPORT_INNER_ERR_MSG("E19999", "Call rtEventCreateWithFlag failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtEventCreateWithFlag] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -1193,6 +1194,7 @@ Status AiCpuBaseTask::DistributeWaitTaskForAicpuBlockingOp(rtStream_t const stre
   }
   GELOGI("Distribute queue task begin");
   if (rt_event_ == nullptr) {
+    REPORT_INNER_ERR_MSG("E19999", "rt_event_ is nullptr");
     GELOGE(FAILED, "[Check][rt_event_] rt_event_ is nullptr");
     return FAILED;
   }

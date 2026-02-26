@@ -1865,6 +1865,8 @@ Status StreamAllocator::RefreshEventsAndNotifiesWithReuse() {
   Status ret = ParseAllNodeEventMultiplexing(whole_graph_, name_to_node_map, node_to_send, node_to_recv);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Parse][AllNodeEventMultiplexing]Graph:%s.", whole_graph_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to parse all node event multiplexing, graph:%s.",
+                       whole_graph_->GetName().c_str());
     return ret;
   }
   if (node_to_send.empty() && node_to_recv.empty()) {
