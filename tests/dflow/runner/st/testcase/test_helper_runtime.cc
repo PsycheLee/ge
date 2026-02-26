@@ -3970,7 +3970,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
 
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
@@ -4066,7 +4065,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Without_Max_attr_Succ
 
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
@@ -4161,7 +4159,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_with_retcode) {
 
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
@@ -4258,7 +4255,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_null_data_flag) {
 
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
@@ -4435,7 +4431,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_WithInputAlign_Execute_Succes
 
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
@@ -4536,7 +4531,6 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModelWithDummy_Execute_Success) {
 
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
@@ -5477,7 +5471,6 @@ TEST_F(STEST_helper_runtime, TestHostCpuEngineModel_Execute_Success) {
   status_output_queues->set_device_id(0);
   model_request.set_root_model_id(0);
   model_request.set_model_id(0);
-  model_request.set_load_mode(static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithQ));
   model_request.set_replica_num(1);
   model_request.set_replica_idx(0);
   model_request.set_model_path("./");
