@@ -217,6 +217,15 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
     return std::all_of(vectorized_strides.begin(), vectorized_strides.end(), [](const Expression &i)
                        { return ge::SymbolicUtils::StaticCheckEq(i, ge::sym::kSymbolZero) == ge::TriBool::kTrue; });
   }
+
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_UINT8, DT_INT16},
+        {DT_INT8, DT_INT16}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
 };
 
 class NopAscIrCodegenImplV2 : public AscIrCodegenV2 {
