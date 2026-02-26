@@ -54,10 +54,31 @@ bool AreAllInputsOptional(const std::vector<IrInput> &inputs) {
 std::vector<std::string> CollectInputNames(const IrOpProto &proto) {
   std::vector<std::string> names;
   names.reserve(proto.inputs.size());
-  for (const auto &input : proto.inputs) {
+  for (const auto &input: proto.inputs) {
     names.emplace_back(input.name);
   }
   return names;
+}
+
+void AppendUniqueStrings(std::vector<std::string> &dst, const std::vector<std::string> &src) {
+  for (const auto &item: src) {
+    if (std::find(dst.begin(), dst.end(), item) != dst.end()) {
+      continue;
+    }
+    dst.emplace_back(item);
+  }
+}
+
+std::vector<std::string> CollectRemovedInputs(const IrOpProto &current, const IrOpProto &baseline) {
+  std::vector<std::string> removed_inputs;
+  if (baseline.inputs.size() >= current.inputs.size()) {
+    return removed_inputs;
+  }
+  removed_inputs.reserve(current.inputs.size() - baseline.inputs.size());
+  for (size_t i = baseline.inputs.size(); i < current.inputs.size(); ++i) {
+    removed_inputs.emplace_back(current.inputs[i].name);
+  }
+  return removed_inputs;
 }
 
 void EraseInputParamsByName(Signature &sig, const std::vector<std::string> &input_names) {
@@ -80,7 +101,7 @@ void EraseInputParamsByName(Signature &sig, const std::vector<std::string> &inpu
 std::string JoinStrings(const std::vector<std::string> &items) {
   std::stringstream ss;
   bool first = true;
-  for (const auto &item : items) {
+  for (const auto &item: items) {
     if (first) {
       first = false;
     } else {
@@ -91,11 +112,11 @@ std::string JoinStrings(const std::vector<std::string> &items) {
   return ss.str();
 }
 
-template <typename T>
+template<typename T>
 std::string JoinNumbers(const std::vector<T> &items) {
   std::stringstream ss;
   bool first = true;
-  for (const auto &item : items) {
+  for (const auto &item: items) {
     if (first) {
       first = false;
     } else {
@@ -109,7 +130,7 @@ std::string JoinNumbers(const std::vector<T> &items) {
 std::string JoinBools(const std::vector<bool> &items) {
   std::stringstream ss;
   bool first = true;
-  for (const auto item : items) {
+  for (const auto item: items) {
     if (first) {
       first = false;
     } else {
@@ -153,34 +174,34 @@ std::string DefaultExprFromJson(const std::string &av_type, const std::string &j
     return "";
   }
   if (av_type == "ListInt") {
-    const auto values = j.get<std::vector<int64_t>>();
+    const auto values = j.get<std::vector<int64_t> >();
     return "={" + JoinNumbers(values) + "}";
   }
   if (av_type == "ListFloat") {
-    const auto values = j.get<std::vector<double>>();
+    const auto values = j.get<std::vector<double> >();
     return "={" + JoinNumbers(values) + "}";
   }
   if (av_type == "ListBool") {
-    const auto values = j.get<std::vector<bool>>();
+    const auto values = j.get<std::vector<bool> >();
     return "={" + JoinBools(values) + "}";
   }
   if (av_type == "ListType") {
     std::vector<std::string> values;
-    for (const auto &v : j.get<std::vector<std::string>>()) {
+    for (const auto &v: j.get<std::vector<std::string> >()) {
       values.emplace_back("ge::" + v);
     }
     return "={" + JoinStrings(values) + "}";
   }
   if (av_type == "ListListInt") {
     std::vector<std::string> groups;
-    for (const auto &inner : j.get<std::vector<std::vector<int64_t>>>()) {
+    for (const auto &inner: j.get<std::vector<std::vector<int64_t> > >()) {
       groups.emplace_back("{" + JoinNumbers(inner) + "}");
     }
     return "={" + JoinStrings(groups) + "}";
   }
   if (av_type == "ListString") {
     std::vector<std::string> values;
-    for (const auto &v : j.get<std::vector<std::string>>()) {
+    for (const auto &v: j.get<std::vector<std::string> >()) {
       values.emplace_back("\"" + v + "\"");
     }
     return "={" + JoinStrings(values) + "}";
@@ -219,7 +240,13 @@ void AppendPlanWarning(std::vector<Warning> *warnings,
                        const std::string &reason = "") {
   warnings->emplace_back(Warning{code, BuildWarningDetail(context, reason)});
 }
-}  // namespace
+} // namespace
+
+// 规划总入口：
+// 1. 无历史时直接生成 A0（仅最新签名）；
+// 2. 有历史时先识别“需要保留旧函数形态”的版本分界点（即重载边界）；
+// 3. 对可重载场景按 Try0 -> A1 -> A2 逐级尝试；
+// 4. 若仍有二义性，则回退 A0 并输出告警。
 OverloadPlan OverloadPlanner::Plan(const IrOpProto &current, const HistoryContext &history) const {
   OverloadPlan plan;
   if (history.proto_chain.empty()) {
@@ -227,42 +254,21 @@ OverloadPlan OverloadPlanner::Plan(const IrOpProto &current, const HistoryContex
     return plan;
   }
 
-  const auto &latest = history.proto_chain.back();
-  std::vector<std::string> new_inputs;
-  if (CanSafeMerge(current, latest, new_inputs)) {
+  const auto versions = BuildVersionChain(current, history);
+  const auto boundary_result = CollectBoundaries(versions);
+  if (!boundary_result.success) {
+    const std::string warning_context = BuildWarningContext(current, boundary_result.all_new_inputs);
+    AppendPlanWarning(&plan.warnings, WarningCode::kFallbackToA0, warning_context, boundary_result.fail_reason);
     plan.signatures.emplace_back(BuildA0Signature(current, &plan.warnings));
     return plan;
   }
-  const std::string warning_context = BuildWarningContext(current, new_inputs);
-
-  if (new_inputs.empty()) {
-    AppendPlanWarning(&plan.warnings,
-                      WarningCode::kFallbackToA0,
-                      warning_context,
-                      "incompatible schema change without new optional inputs");
+  if (boundary_result.boundaries.empty()) {
     plan.signatures.emplace_back(BuildA0Signature(current, &plan.warnings));
     return plan;
   }
 
-  const auto try0_signatures = BuildTry0Signatures(current, new_inputs, &plan.warnings);
-  if (!HasPotentialAmbiguity(try0_signatures)) {
-    plan.signatures = try0_signatures;
-    return plan;
-  }
-  AppendPlanWarning(&plan.warnings, WarningCode::kUpgradeToA1, warning_context);
-
-  const auto force_required_inputs =
-    AreAllInputsOptional(latest.inputs) ? CollectInputNames(current) : new_inputs;
-  const auto a1_signatures = BuildA1Signatures(current, new_inputs, &plan.warnings, &force_required_inputs);
-  if (!HasPotentialAmbiguity(a1_signatures)) {
-    plan.signatures = a1_signatures;
-    return plan;
-  }
-  AppendPlanWarning(&plan.warnings, WarningCode::kUpgradeToA2, warning_context);
-
-  const auto a2_signatures = BuildA2Signatures(current, new_inputs, &plan.warnings, &force_required_inputs);
-  if (!HasPotentialAmbiguity(a2_signatures)) {
-    plan.signatures = a2_signatures;
+  const std::string warning_context = BuildWarningContext(current, boundary_result.all_new_inputs);
+  if (TryResolveModeEscalation(current, versions, boundary_result.boundaries, warning_context, plan)) {
     return plan;
   }
 
@@ -271,79 +277,327 @@ OverloadPlan OverloadPlanner::Plan(const IrOpProto &current, const HistoryContex
   return plan;
 }
 
-bool OverloadPlanner::CanSafeMerge(const IrOpProto &current, const IrOpProto &latest,
-                                   std::vector<std::string> &new_inputs) const {
-  new_inputs.clear();
-  if (current.inputs.size() < latest.inputs.size()) {
+std::vector<const IrOpProto *> OverloadPlanner::BuildVersionChain(const IrOpProto &current,
+                                                                  const HistoryContext &history) const {
+  std::vector<const IrOpProto *> versions;
+  versions.reserve(history.proto_chain.size() + 1U);
+  for (const auto &proto: history.proto_chain) {
+    versions.push_back(&proto);
+  }
+  versions.push_back(&current);
+  return versions;
+}
+
+// 从版本链中收集“需要保留旧重载”的分界点（重载边界）。
+// 一旦出现不可兼容变化（例如非尾部追加、required attr 新增等），直接失败返回。
+OverloadPlanner::BoundaryCollectResult OverloadPlanner::CollectBoundaries(
+  const std::vector<const IrOpProto *> &versions) const {
+  BoundaryCollectResult result;
+  for (size_t i = 1U; i < versions.size(); ++i) {
+    const auto diff = AnalyzeDiff(*versions[i], *versions[i - 1U]);
+    if (!diff.compatible) {
+      result.success = false;
+      result.fail_reason = "incompatible schema change in history chain at step " + std::to_string(i) +
+          (diff.detail.empty() ? "" : (": " + diff.detail));
+      return result;
+    }
+    if (diff.can_safe_merge) {
+      continue;
+    }
+    if (diff.new_inputs.empty()) {
+      result.success = false;
+      result.fail_reason = "incompatible schema change without new optional inputs at step " + std::to_string(i) +
+          (diff.detail.empty() ? "" : (": " + diff.detail));
+      return result;
+    }
+    result.boundaries.emplace_back(BoundaryInfo{i, diff.new_inputs, diff.baseline_all_inputs_optional});
+    AppendUniqueStrings(result.all_new_inputs, diff.new_inputs);
+  }
+  return result;
+}
+
+std::vector<size_t> OverloadPlanner::CollectBaselineIndices(const size_t version_count,
+                                                            const std::vector<BoundaryInfo> &boundaries) const {
+  // baseline 下标表示“要保留哪一代函数外形”：
+  // - 先放入最新版本（current），确保最新接口一定会生成；
+  // - 对每个边界，同时保留边界两侧版本，避免某一代调用形态丢失。
+  std::vector<size_t> indices;
+  indices.reserve(boundaries.size() * 2U + 1U);
+  indices.emplace_back(version_count - 1U);
+  for (const auto &boundary: boundaries) {
+    indices.emplace_back(boundary.step_index - 1U);
+    indices.emplace_back(boundary.step_index);
+  }
+  std::sort(indices.begin(), indices.end());
+  indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+  return indices;
+}
+
+bool OverloadPlanner::TryAdoptModeSignatures(const IrOpProto &current,
+                                             const std::vector<const IrOpProto *> &versions,
+                                             const std::vector<BoundaryInfo> &boundaries,
+                                             const MultiBaselineMode mode,
+                                             std::vector<Warning> *warnings,
+                                             std::vector<Signature> &accepted_signatures) const {
+  auto mode_signatures = BuildMultiBaselineSignatures(current, versions, boundaries, mode, warnings);
+  if (HasPotentialAmbiguity(mode_signatures)) {
     return false;
   }
-  for (size_t i = 0U; i < latest.inputs.size(); ++i) {
-    if (current.inputs[i].name != latest.inputs[i].name ||
-        current.inputs[i].type != latest.inputs[i].type) {
+  accepted_signatures = std::move(mode_signatures);
+  return true;
+}
+
+// 模式升级决策：
+// - Try0：最小约束，优先可读性；
+// - A1：Try0 二义时，强制 required + guard；
+// - A2：A1 仍二义时，将新增输入切为 TensorHolder + guard。
+// 该函数只做“升级尝试”，最终回退由 Plan 统一处理。
+bool OverloadPlanner::TryResolveModeEscalation(const IrOpProto &current,
+                                               const std::vector<const IrOpProto *> &versions,
+                                               const std::vector<BoundaryInfo> &boundaries,
+                                               const std::string &warning_context,
+                                               OverloadPlan &plan) const {
+  if (TryAdoptModeSignatures(current, versions, boundaries, MultiBaselineMode::kTry0, &plan.warnings, plan.signatures)) {
+    return true;
+  }
+  AppendPlanWarning(&plan.warnings, WarningCode::kUpgradeToA1, warning_context);
+  if (TryAdoptModeSignatures(current, versions, boundaries, MultiBaselineMode::kA1, &plan.warnings, plan.signatures)) {
+    return true;
+  }
+  AppendPlanWarning(&plan.warnings, WarningCode::kUpgradeToA2, warning_context);
+  return TryAdoptModeSignatures(current, versions, boundaries, MultiBaselineMode::kA2, &plan.warnings,
+                                plan.signatures);
+}
+
+// 批量生成多 baseline 的签名集合：
+// 1. 每个 baseline 先生成一条主体签名；
+// 2. 再按 boundary 为新增输入追加 guard 删除签名（A1/A2 才需要）。
+std::vector<Signature> OverloadPlanner::BuildMultiBaselineSignatures(const IrOpProto &current,
+                                                                     const std::vector<const IrOpProto *> &versions,
+                                                                     const std::vector<BoundaryInfo> &boundaries,
+                                                                     const MultiBaselineMode mode,
+                                                                     std::vector<Warning> *warnings) const {
+  const auto baseline_indices = CollectBaselineIndices(versions.size(), boundaries);
+  size_t guard_count = 0U;
+  for (const auto &boundary: boundaries) {
+    guard_count += boundary.new_inputs.size();
+  }
+
+  std::vector<Signature> signatures;
+  signatures.reserve(baseline_indices.size() + (mode == MultiBaselineMode::kTry0 ? 0U : guard_count));
+  std::vector<Signature> baseline_signatures(versions.size());
+  std::vector<bool> has_baseline_signature(versions.size(), false);
+
+  for (const auto baseline_index: baseline_indices) {
+    const auto &baseline = *versions[baseline_index];
+    const auto plan_input = BuildBaselinePlanInput(current, baseline, boundaries, baseline_index, mode);
+    const auto *required_ptr = plan_input.required_inputs.empty() ? nullptr : &plan_input.required_inputs;
+    const auto *tensor_holder_ptr =
+        plan_input.tensor_holder_inputs.empty() ? nullptr : &plan_input.tensor_holder_inputs;
+    auto signature = BuildSignature(current, required_ptr, tensor_holder_ptr, warnings);
+    EraseInputParamsByName(signature, plan_input.removed_inputs);
+
+    signatures.emplace_back(signature);
+    baseline_signatures[baseline_index] = signature;
+    has_baseline_signature[baseline_index] = true;
+  }
+
+  AppendBoundaryGuards(signatures, baseline_signatures, has_baseline_signature, boundaries, mode);
+  return signatures;
+}
+
+// 计算某个 baseline 在当前 mode 下的参数策略：
+// - baseline：决定“目标函数外形”停在哪个历史版本（通过 removed_inputs 裁剪 current）。
+// - mode：决定“同一个外形”的消歧强度（Try0/A1/A2）。
+//   例：baseline=v2、current=v4，若 v3/v4 新增了可选输入：
+//   1) Try0: 仅裁剪到 v2 外形，不强制 required；
+//   2) A1:   在 v2 外形上将这些新增输入强制 required；
+//   3) A2:   在 A1 基础上把这些新增输入改为 TensorHolder。
+// - removed_inputs: current 相对 baseline 多出来、需要从 legacy 形态裁剪掉的输入。
+// - required_inputs: A1/A2 场景下需要被强制 required 的输入集合。
+// - tensor_holder_inputs: A2 场景下需要从 TensorLike 切到 TensorHolder 的新增输入。
+// 注意：当历史输入全可选时，为稳定 owner_builder 位置，会把 baseline 全输入强制 required。
+OverloadPlanner::BaselinePlanInput OverloadPlanner::BuildBaselinePlanInput(
+  const IrOpProto &current,
+  const IrOpProto &baseline,
+  const std::vector<BoundaryInfo> &boundaries,
+  const size_t baseline_index,
+  const MultiBaselineMode mode) const {
+  BaselinePlanInput plan_input;
+  plan_input.removed_inputs = CollectRemovedInputs(current, baseline);
+  if (mode == MultiBaselineMode::kTry0) {
+    // Try0 只做“外形还原”，不引入额外约束。
+    return plan_input;
+  }
+
+  std::vector<std::string> upgraded_inputs;
+  bool force_all_inputs_required = false;
+  for (const auto &boundary: boundaries) {
+    // 仅吸收“位于该 baseline 及其之前”的边界信息；
+    // baseline 之后才出现的新增输入，不应影响该 baseline 的约束策略。
+    if (boundary.step_index > baseline_index) {
+      continue;
+    }
+    AppendUniqueStrings(upgraded_inputs, boundary.new_inputs);
+    if (boundary.prev_all_inputs_optional) {
+      // 当旧版本输入全可选时，位置调用可能写成 (..., owner_builder)。
+      // 新增可选输入会改变 owner_builder 的位置语义，因此需升级为“全输入 required”。
+      force_all_inputs_required = true;
+    }
+  }
+
+  if (force_all_inputs_required) {
+    plan_input.required_inputs = CollectInputNames(baseline);
+  } else {
+    plan_input.required_inputs = upgraded_inputs;
+  }
+  if (mode == MultiBaselineMode::kA2) {
+    plan_input.tensor_holder_inputs = std::move(upgraded_inputs);
+  }
+  return plan_input;
+}
+
+void OverloadPlanner::AppendBoundaryGuards(std::vector<Signature> &signatures,
+                                           const std::vector<Signature> &baseline_signatures,
+                                           const std::vector<bool> &has_baseline_signature,
+                                           const std::vector<BoundaryInfo> &boundaries,
+                                           const MultiBaselineMode mode) const {
+  if (mode == MultiBaselineMode::kTry0) {
+    return;
+  }
+  const bool tensor_holder_mode = (mode == MultiBaselineMode::kA2);
+  for (const auto &boundary: boundaries) {
+    if (!has_baseline_signature[boundary.step_index]) {
+      continue;
+    }
+    const auto &guard_base = baseline_signatures[boundary.step_index];
+    for (const auto &input_name: boundary.new_inputs) {
+      signatures.emplace_back(BuildNullptrGuardSignature(guard_base, input_name, tensor_holder_mode));
+    }
+  }
+}
+
+bool OverloadPlanner::DiffInputs(const IrOpProto &current,
+                                 const IrOpProto &baseline,
+                                 DiffResult &diff) const {
+  if (current.inputs.size() < baseline.inputs.size()) {
+    diff.detail = "inputs shrink from " + std::to_string(baseline.inputs.size()) +
+        " to " + std::to_string(current.inputs.size());
+    return false;
+  }
+  for (size_t i = 0U; i < baseline.inputs.size(); ++i) {
+    if (current.inputs[i].name != baseline.inputs[i].name || current.inputs[i].type != baseline.inputs[i].type) {
+      diff.detail = "input mismatch at index " + std::to_string(i);
       return false;
     }
   }
-  for (size_t i = latest.inputs.size(); i < current.inputs.size(); ++i) {
+  for (size_t i = baseline.inputs.size(); i < current.inputs.size(); ++i) {
     if (current.inputs[i].type != kIrInputOptional) {
-      new_inputs.clear();
+      diff.detail = "new input '" + current.inputs[i].name + "' is not optional";
       return false;
     }
-    new_inputs.emplace_back(current.inputs[i].name);
+    diff.new_inputs.emplace_back(current.inputs[i].name);
   }
+  return true;
+}
 
-  // For all-optional historical inputs, adding a new optional input shifts owner_builder
-  // to a new argument position, which can break existing call sites.
-  if (!new_inputs.empty() && AreAllInputsOptional(latest.inputs)) {
+bool OverloadPlanner::DiffAttrs(const IrOpProto &current,
+                                const IrOpProto &baseline,
+                                DiffResult &diff) const {
+  if (current.attrs.size() < baseline.attrs.size()) {
+    diff.detail = "attrs shrink from " + std::to_string(baseline.attrs.size()) +
+        " to " + std::to_string(current.attrs.size());
     return false;
   }
-
-  if (current.attrs.size() < latest.attrs.size()) {
-    return false;
-  }
-  for (size_t i = 0U; i < latest.attrs.size(); ++i) {
-    if (current.attrs[i].name != latest.attrs[i].name ||
-        current.attrs[i].av_type != latest.attrs[i].av_type ||
-        current.attrs[i].required != latest.attrs[i].required) {
-      new_inputs.clear();
+  for (size_t i = 0U; i < baseline.attrs.size(); ++i) {
+    if (current.attrs[i].name != baseline.attrs[i].name ||
+        current.attrs[i].av_type != baseline.attrs[i].av_type ||
+        current.attrs[i].required != baseline.attrs[i].required) {
+      diff.detail = "attr mismatch at index " + std::to_string(i);
       return false;
     }
   }
-  for (size_t i = latest.attrs.size(); i < current.attrs.size(); ++i) {
+  for (size_t i = baseline.attrs.size(); i < current.attrs.size(); ++i) {
     if (current.attrs[i].required) {
-      new_inputs.clear();
+      diff.detail = "new attr '" + current.attrs[i].name + "' is required";
       return false;
     }
   }
-  // Keep legacy overload when new input is introduced on top of historical attribute slots.
-  if (!new_inputs.empty() && !latest.attrs.empty()) {
-    return false;
-  }
-  if (current.outputs.size() != latest.outputs.size()) {
-    new_inputs.clear();
+  return true;
+}
+
+bool OverloadPlanner::DiffOutputs(const IrOpProto &current,
+                                  const IrOpProto &baseline,
+                                  DiffResult &diff) const {
+  if (current.outputs.size() != baseline.outputs.size()) {
+    diff.detail = "outputs changed";
     return false;
   }
   for (size_t i = 0U; i < current.outputs.size(); ++i) {
-    if (current.outputs[i].name != latest.outputs[i].name ||
-        current.outputs[i].type != latest.outputs[i].type) {
-      new_inputs.clear();
+    if (current.outputs[i].name != baseline.outputs[i].name || current.outputs[i].type != baseline.outputs[i].type) {
+      diff.detail = "output mismatch at index " + std::to_string(i);
       return false;
     }
   }
-  if (current.subgraphs.size() != latest.subgraphs.size()) {
-    new_inputs.clear();
+  return true;
+}
+
+bool OverloadPlanner::DiffSubgraphs(const IrOpProto &current,
+                                    const IrOpProto &baseline,
+                                    DiffResult &diff) const {
+  if (current.subgraphs.size() != baseline.subgraphs.size()) {
+    diff.detail = "subgraphs changed";
     return false;
   }
   for (size_t i = 0U; i < current.subgraphs.size(); ++i) {
-    if (current.subgraphs[i].name != latest.subgraphs[i].name ||
-        current.subgraphs[i].type != latest.subgraphs[i].type) {
-      new_inputs.clear();
+    if (current.subgraphs[i].name != baseline.subgraphs[i].name ||
+        current.subgraphs[i].type != baseline.subgraphs[i].type) {
+      diff.detail = "subgraph mismatch at index " + std::to_string(i);
       return false;
     }
   }
-  if (!new_inputs.empty() && HasScalarLiteralAttrRisk(current)) {
-    return false;
-  }
   return true;
+}
+
+void OverloadPlanner::EvaluateMergeSafety(const IrOpProto &current,
+                                          const IrOpProto &baseline,
+                                          DiffResult &diff) const {
+  diff.can_safe_merge = true;
+  if (!diff.new_inputs.empty() && diff.baseline_all_inputs_optional) {
+    diff.can_safe_merge = false;
+    diff.detail = "all historical inputs are optional, owner_builder position would shift";
+    return;
+  }
+  if (!diff.new_inputs.empty() && !baseline.attrs.empty()) {
+    diff.can_safe_merge = false;
+    diff.detail = "new optional inputs are appended after historical attrs, keep legacy overload";
+    return;
+  }
+  if (!diff.new_inputs.empty() && HasScalarLiteralAttrRisk(current)) {
+    diff.can_safe_merge = false;
+    diff.detail = "scalar-literal attr risk requires overload disambiguation";
+  }
+}
+
+OverloadPlanner::DiffResult OverloadPlanner::AnalyzeDiff(const IrOpProto &current,
+                                                         const IrOpProto &baseline) const {
+  DiffResult diff;
+  diff.baseline_all_inputs_optional = AreAllInputsOptional(baseline.inputs);
+  if (!DiffInputs(current, baseline, diff)) {
+    return diff;
+  }
+  if (!DiffAttrs(current, baseline, diff)) {
+    return diff;
+  }
+  if (!DiffOutputs(current, baseline, diff)) {
+    return diff;
+  }
+  if (!DiffSubgraphs(current, baseline, diff)) {
+    return diff;
+  }
+  diff.compatible = true;
+  EvaluateMergeSafety(current, baseline, diff);
+  return diff;
 }
 
 bool OverloadPlanner::HasPotentialAmbiguity(const std::vector<Signature> &signatures) const {
@@ -364,7 +618,7 @@ bool OverloadPlanner::HasPotentialAmbiguity(const std::vector<Signature> &signat
 }
 
 bool OverloadPlanner::HasScalarLiteralAttrRisk(const IrOpProto &proto) const {
-  for (const auto &attr : proto.attrs) {
+  for (const auto &attr: proto.attrs) {
     if (attr.required) {
       continue;
     }
@@ -377,53 +631,6 @@ bool OverloadPlanner::HasScalarLiteralAttrRisk(const IrOpProto &proto) const {
 
 Signature OverloadPlanner::BuildA0Signature(const IrOpProto &current, std::vector<Warning> *warnings) const {
   return BuildSignature(current, nullptr, nullptr, warnings);
-}
-
-std::vector<Signature> OverloadPlanner::BuildTry0Signatures(const IrOpProto &current,
-                                                            const std::vector<std::string> &new_inputs,
-                                                            std::vector<Warning> *warnings) const {
-  std::vector<Signature> signatures;
-  auto v1 = BuildSignature(current, nullptr, nullptr, warnings);
-  EraseInputParamsByName(v1, new_inputs);
-  signatures.emplace_back(std::move(v1));
-  signatures.emplace_back(BuildSignature(current, nullptr, nullptr, warnings));
-  return signatures;
-}
-
-std::vector<Signature> OverloadPlanner::BuildA1Signatures(const IrOpProto &current,
-                                                          const std::vector<std::string> &new_inputs,
-                                                          std::vector<Warning> *warnings,
-                                                          const std::vector<std::string> *force_required_inputs) const {
-  std::vector<Signature> signatures;
-  auto v1 = BuildSignature(current, nullptr, nullptr, warnings);
-  EraseInputParamsByName(v1, new_inputs);
-  signatures.emplace_back(std::move(v1));
-
-  const auto *required_inputs = (force_required_inputs == nullptr) ? &new_inputs : force_required_inputs;
-  const auto v2 = BuildSignature(current, required_inputs, nullptr, warnings);
-  signatures.emplace_back(v2);
-  for (const auto &name : new_inputs) {
-    signatures.emplace_back(BuildNullptrGuardSignature(v2, name, false));
-  }
-  return signatures;
-}
-
-std::vector<Signature> OverloadPlanner::BuildA2Signatures(const IrOpProto &current,
-                                                          const std::vector<std::string> &new_inputs,
-                                                          std::vector<Warning> *warnings,
-                                                          const std::vector<std::string> *force_required_inputs) const {
-  std::vector<Signature> signatures;
-  auto v1 = BuildSignature(current, nullptr, nullptr, warnings);
-  EraseInputParamsByName(v1, new_inputs);
-  signatures.emplace_back(std::move(v1));
-
-  const auto *required_inputs = (force_required_inputs == nullptr) ? &new_inputs : force_required_inputs;
-  const auto v2 = BuildSignature(current, required_inputs, &new_inputs, warnings);
-  signatures.emplace_back(v2);
-  for (const auto &name : new_inputs) {
-    signatures.emplace_back(BuildNullptrGuardSignature(v2, name, true));
-  }
-  return signatures;
 }
 
 Signature OverloadPlanner::BuildSignature(const IrOpProto &current,
@@ -448,12 +655,12 @@ Signature OverloadPlanner::BuildNullptrGuardSignature(const Signature &sig,
   guard.is_deprecated = true;
   if (tensor_holder_mode) {
     guard.deprecate_msg =
-      "New input " + input_name + " uses TensorHolder for disambiguation. "
-      "Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.";
+        "New input " + input_name + " uses TensorHolder for disambiguation. "
+        "Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.";
   } else {
     guard.deprecate_msg =
-      "New input " + input_name + " cannot use nullptr in this overload. "
-      "Use the legacy overload when this input is disconnected.";
+        "New input " + input_name + " cannot use nullptr in this overload. "
+        "Use the legacy overload when this input is disconnected.";
   }
 
   const int index = FindInputParamIndex(guard, input_name);
@@ -485,11 +692,12 @@ int OverloadPlanner::FindInputParamIndex(const Signature &sig, const std::string
   return -1;
 }
 
-void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultValuePolicy &policy,
+void OverloadPlanner::AppendInputParams(const IrOpProto &current,
+                                        const DefaultValuePolicy &policy,
                                         const std::vector<std::string> *force_tensor_holder_inputs,
                                         Signature &sig) const {
   const bool use_tensor_like = UseTensorLikeInputs(current);
-  for (const auto &input : current.inputs) {
+  for (const auto &input: current.inputs) {
     Param param;
     if (input.type == kIrInputDynamic) {
       param.kind = ParamCxxKind::kTensorHoldersVecRef;
@@ -498,8 +706,9 @@ void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultV
       param.name = InName(input.name);
     } else {
       const bool use_tensor_holder = ContainsName(force_tensor_holder_inputs, input.name);
-      param.kind = use_tensor_holder ? ParamCxxKind::kTensorHolderRef :
-                  (use_tensor_like ? ParamCxxKind::kEsTensorLikeRef : ParamCxxKind::kTensorHolderRef);
+      param.kind = use_tensor_holder
+                     ? ParamCxxKind::kTensorHolderRef
+                     : (use_tensor_like ? ParamCxxKind::kEsTensorLikeRef : ParamCxxKind::kTensorHolderRef);
       param.role = ParamRole::kInput;
       param.ir_name = input.name;
       param.name = InName(input.name);
@@ -513,7 +722,7 @@ void OverloadPlanner::AppendInputParams(const IrOpProto &current, const DefaultV
 }
 
 void OverloadPlanner::AppendDynamicOutputParams(const IrOpProto &current, Signature &sig) const {
-  for (const auto &output : current.outputs) {
+  for (const auto &output: current.outputs) {
     if (output.type != kIrOutputDynamic) {
       continue;
     }
@@ -527,7 +736,7 @@ void OverloadPlanner::AppendDynamicOutputParams(const IrOpProto &current, Signat
 }
 
 void OverloadPlanner::AppendSubgraphParams(const IrOpProto &current, Signature &sig) const {
-  for (const auto &subgraph : current.subgraphs) {
+  for (const auto &subgraph: current.subgraphs) {
     Param param;
     if (subgraph.type == kStatic) {
       param.kind = ParamCxxKind::kGraphUniquePtr;
@@ -541,7 +750,8 @@ void OverloadPlanner::AppendSubgraphParams(const IrOpProto &current, Signature &
   }
 }
 
-void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const DefaultValuePolicy &policy,
+void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current,
+                                              const DefaultValuePolicy &policy,
                                               Signature &sig) const {
   if (current.inputs.empty()) {
     Param param;
@@ -553,7 +763,7 @@ void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current, const De
     return;
   }
   bool all_optional = true;
-  for (const auto &in : current.inputs) {
+  for (const auto &in: current.inputs) {
     if (in.type == kIrInputRequired || in.type == kIrInputDynamic) {
       all_optional = false;
       break;
@@ -670,7 +880,7 @@ bool OverloadPlanner::UseTensorLikeInputs(const IrOpProto &current) const {
 }
 
 bool OverloadPlanner::IsInputNameDuplicated(const IrOpProto &current, const std::string &name) const {
-  for (const auto &in : current.inputs) {
+  for (const auto &in: current.inputs) {
     if (in.name == name) {
       return true;
     }
@@ -687,6 +897,6 @@ std::string OverloadPlanner::DynamicOutputParamName(const IrOpProto &current, co
   }
   return base + "_num";
 }
-}  // namespace history
-}  // namespace es
-}  // namespace ge
+} // namespace history
+} // namespace es
+} // namespace ge

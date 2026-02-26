@@ -357,6 +357,58 @@ TEST_F(OverloadPlannerUT, PlanKeepsLegacyOverloadWhenAllOptionalInputsAppendNewO
   EXPECT_TRUE(has_upgrade_to_a1);
 }
 
+TEST_F(OverloadPlannerUT, PlanBuildsMultiVersionSignaturesAcrossHistoryChain) {
+  // 场景：历史链中连续两次新增可选输入（全部输入可选，都会影响 owner_builder 位置）。
+  // 期望：Plan 需要覆盖多版本形态，而不是只围绕 latest 生成两条签名。
+  const auto v1 = BuildProto({{"x", ge::kIrInputOptional, {}}});
+  const auto v2 = BuildProto({{"x", ge::kIrInputOptional, {}}, {"xo2", ge::kIrInputOptional, {}}});
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputOptional, {}},
+                                    {"xo2", ge::kIrInputOptional, {}},
+                                    {"xo3", ge::kIrInputOptional, {}}
+                                  });
+  const auto plan = planner_.Plan(current, BuildHistory({v1, v2}));
+
+  ASSERT_EQ(plan.signatures.size(), 5U);
+  ASSERT_EQ(plan.signatures[0].params.size(), 2U);  // x + owner_builder
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "owner_builder");
+
+  ASSERT_EQ(plan.signatures[1].params.size(), 3U);  // x + xo2 + owner_builder
+  EXPECT_EQ(plan.signatures[1].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[1].params[1].name, "xo2");
+  EXPECT_EQ(plan.signatures[1].params[2].name, "owner_builder");
+  EXPECT_FALSE(plan.signatures[1].params[0].has_default);
+  EXPECT_FALSE(plan.signatures[1].params[1].has_default);
+
+  ASSERT_EQ(plan.signatures[2].params.size(), 4U);  // x + xo2 + xo3 + owner_builder
+  EXPECT_EQ(plan.signatures[2].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[2].params[1].name, "xo2");
+  EXPECT_EQ(plan.signatures[2].params[2].name, "xo3");
+  EXPECT_EQ(plan.signatures[2].params[3].name, "owner_builder");
+  EXPECT_FALSE(plan.signatures[2].params[0].has_default);
+  EXPECT_FALSE(plan.signatures[2].params[1].has_default);
+  EXPECT_FALSE(plan.signatures[2].params[2].has_default);
+
+  EXPECT_TRUE(plan.signatures[3].is_deleted);
+  EXPECT_TRUE(plan.signatures[3].is_deprecated);
+  EXPECT_EQ(plan.signatures[3].params[1].kind, ParamCxxKind::kNullptrT);  // xo2 guard
+
+  EXPECT_TRUE(plan.signatures[4].is_deleted);
+  EXPECT_TRUE(plan.signatures[4].is_deprecated);
+  EXPECT_EQ(plan.signatures[4].params[2].kind, ParamCxxKind::kNullptrT);  // xo3 guard
+
+  bool has_upgrade_to_a1 = false;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == WarningCode::kUpgradeToA1) {
+      has_upgrade_to_a1 = true;
+      EXPECT_NE(warning.detail.find("new optional inputs [xo2, xo3]"), std::string::npos);
+      break;
+    }
+  }
+  EXPECT_TRUE(has_upgrade_to_a1);
+}
+
 TEST_F(OverloadPlannerUT, PlanA0ContainsDynamicOutputAndSubgraphParamsInOrder) {
   const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}},
                                   {},
@@ -404,10 +456,13 @@ TEST_F(OverloadPlannerUT, PlanHistoryIncompatibleWithoutNewInputsFallsBackToA0) 
   const auto &warning = plan.warnings.back();
   EXPECT_EQ(warning.code, WarningCode::kFallbackToA0);
   EXPECT_NE(warning.detail.find("op Foo"), std::string::npos);
-  EXPECT_NE(warning.detail.find("incompatible schema change without new optional inputs"), std::string::npos);
-  EXPECT_EQ(FormatWarning(warning),
-            "Context: op Foo. Cause: incompatible schema change without new optional inputs. "
-            "Action: fall back to A0 single-signature plan to avoid ambiguous or incompatible overloads.");
+  EXPECT_NE(warning.detail.find("incompatible schema change"), std::string::npos);
+  EXPECT_NE(warning.detail.find("step 1"), std::string::npos);
+  EXPECT_NE(warning.detail.find("input mismatch at index 0"), std::string::npos);
+  const auto formatted = FormatWarning(warning);
+  EXPECT_NE(formatted.find("Context: op Foo."), std::string::npos);
+  EXPECT_NE(formatted.find("Cause: incompatible schema change"), std::string::npos);
+  EXPECT_NE(formatted.find("Action: fall back to A0 single-signature plan"), std::string::npos);
 }
 
 TEST_F(OverloadPlannerUT, ValidationShouldRejectDefaultBeforeRequiredOrder) {
