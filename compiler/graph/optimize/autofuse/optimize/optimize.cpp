@@ -863,7 +863,8 @@ Status Optimizer::InitializeScheduledResults(std::vector<ascir::ScheduledResult>
                                              ScheduleTask &schedule_task) {
   ::ascir::ScheduledResult schedule_result;
   schedule_result.score_func = schedule_task.score_func.c_str();
-  schedule_result.is_reduce_mem_reuse = schedule_task.reduce_type == ReduceTemplateType::kAllLoad;
+  schedule_result.is_reduce_mem_reuse = (schedule_task.reduce_type == ReduceTemplateType::kAllLoad ||
+                                         schedule_task.reduce_type == ReduceTemplateType::kGuarantee);
   schedule_result.cube_type = schedule_task.cube_type;
   scheduled_results_cur.emplace_back(schedule_result);
   return ge::SUCCESS;
