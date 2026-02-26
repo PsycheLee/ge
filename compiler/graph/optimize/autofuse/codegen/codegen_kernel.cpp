@@ -4585,7 +4585,11 @@ std::string TPipe::TensorSizeAssign(std::string dtype_name) const {
   for (auto &pair : this->tensors) {
     auto &t = pair.second;
     if ((t.alloc_type == ge::AllocType::kAllocTypeQueue) || (t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
-      ss << t.size.Str() << " = stage_size / sizeof(" << dtype_name << ");" << std::endl;
+      if (t.ub_scalar) {
+        ss << t.size.Str() << " = 1;" << std::endl;
+      } else {
+        ss << t.size.Str() << " = stage_size / sizeof(" << dtype_name << ");" << std::endl;
+      }
     }
   }
   return ss.str();
