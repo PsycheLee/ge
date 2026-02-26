@@ -431,8 +431,6 @@ Status DeleteIdentityInsertByAdapter(const ComputeGraphPtr &graph) {
           if (dst_node->GetType() == IDENTITY && dst_node->GetOutDataNodes().empty()) {
             GELOGI("Need to remove %s.", dst_node->GetName().c_str());
             if (GraphUtils::RemoveNodeWithoutRelink(graph, dst_node) != GRAPH_SUCCESS) {
-              REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) from graph:%s failed",
-                                dst_node->GetName().c_str(), dst_node->GetType().c_str(), graph->GetName().c_str());
               GELOGE(FAILED, "[Remove][Node] %s(%s) from graph:%s failed",
                      dst_node->GetName().c_str(), dst_node->GetType().c_str(), graph->GetName().c_str());
               return FAILED;

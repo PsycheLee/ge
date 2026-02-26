@@ -2988,8 +2988,6 @@ Status DavinciModel::GetRealOutputSizeOfCase(const ComputeGraphPtr &graph, const
           GE_CHECK_NOTNULL(tensor_desc);
           int64_t data_size = 0;
           if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, data_size) != GRAPH_SUCCESS) {
-            REPORT_INNER_ERR_MSG("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu, model_id:%u",
-                               op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_index, model_id_);
             GELOGE(FAILED, "[Get][TensorSize] in op:%s(%s) failed, input_index:%zu, model_id:%u",
                    op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_index, model_id_);
             return FAILED;
@@ -5177,8 +5175,6 @@ Status DavinciModel::InitOutputTensorInfo(const OpDescPtr &op_desc) {
     GE_CHECK_NOTNULL(input_desc);
     const auto ret = TensorUtils::GetTensorSizeInBytes(*input_desc, size);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu, model_id:%u",
-                         op_desc->GetName().c_str(), op_desc->GetType().c_str(), i, model_id_);
       GELOGE(ret, "[Get][InputTensorSize] in op:%s(%s) failed, input_index:%zu, model_id:%u",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), i, model_id_);
       return ret;

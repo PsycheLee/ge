@@ -159,12 +159,10 @@ bool NextIterationPass::VerifyWhileGroup() const {
   for (const auto &loop_group_iter : loop_group_map_) {
     const std::string &frame_name = loop_group_iter.first;
     if (frame_name.empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "Verify while group failed, frame_name is empty");
       GELOGE(INTERNAL_ERROR, "[Check][Param] Verify while group failed, frame_name is empty.");
       return false;
     }
     if (loop_group_iter.second->loop_cond == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Verify while group failed, LoopCond is null, frame_name:%s.", frame_name.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Verify while group failed, LoopCond is null, frame_name:%s.",
              frame_name.c_str());
       return false;
@@ -207,9 +205,6 @@ Status NextIterationPass::HandleWhileGroup(ComputeGraphPtr &graph) {
     for (const auto &enter_node : loop_cond_iter.second->enter_nodes) {
       // Enter --> Active
       if (GraphUtils::AddEdge(enter_node->GetOutControlAnchor(), enter_active->GetInControlAnchor()) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                          enter_node->GetName().c_str(), enter_node->GetType().c_str(),
-                          enter_active->GetName().c_str(), enter_active->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
                enter_node->GetName().c_str(), enter_node->GetType().c_str(),
                enter_active->GetName().c_str(), enter_active->GetType().c_str());
@@ -223,9 +218,6 @@ Status NextIterationPass::HandleWhileGroup(ComputeGraphPtr &graph) {
       NodePtr next_node = pair.second;
       // Active --> Merge
       if (GraphUtils::AddEdge(enter_active->GetOutControlAnchor(), merge_node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                          enter_active->GetName().c_str(), enter_active->GetType().c_str(),
-                          merge_node->GetName().c_str(), merge_node->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
                enter_active->GetName().c_str(), enter_active->GetType().c_str(),
                merge_node->GetName().c_str(), merge_node->GetType().c_str());
@@ -234,9 +226,6 @@ Status NextIterationPass::HandleWhileGroup(ComputeGraphPtr &graph) {
 
       // NextIteration --> Active
       if (GraphUtils::AddEdge(next_node->GetOutControlAnchor(), next_active->GetInControlAnchor()) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                          next_node->GetName().c_str(), next_node->GetType().c_str(),
-                          next_active->GetName().c_str(), next_active->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
                next_node->GetName().c_str(), next_node->GetType().c_str(),
                next_active->GetName().c_str(), next_active->GetType().c_str());
@@ -328,8 +317,6 @@ NodePtr NextIterationPass::CreateActiveNode(ComputeGraphPtr &graph, const std::s
   }
 
   if (SetSwitchBranchNodeLabel(active_node, name) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set switch branch node label:%s to node:%s(%s) failed",
-                      name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][SwitchBranchNodeLabel] %s to node:%s(%s) failed",
            name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return nullptr;
@@ -355,18 +342,12 @@ Status NextIterationPass::BreakNextIteration(const NodePtr &next_node, NodePtr &
       continue;
     }
     if (GraphUtils::RemoveEdge(out_anchor, in_anchor) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
-                        out_anchor->GetOwnerNode()->GetName().c_str(), out_anchor->GetOwnerNode()->GetType().c_str(),
-                        out_anchor->GetIdx(),
-                        merge_node->GetName().c_str(), merge_node->GetType().c_str(), in_anchor->GetIdx());
       GELOGE(INTERNAL_ERROR, "[Remove][Edge] between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
              out_anchor->GetOwnerNode()->GetName().c_str(), out_anchor->GetOwnerNode()->GetType().c_str(),
              out_anchor->GetIdx(), merge_node->GetName().c_str(), merge_node->GetType().c_str(), in_anchor->GetIdx());
       return INTERNAL_ERROR;
     }
     if (SetNextIteration(merge_node, next_node) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set attr NEXT_ITERATION value:%s to node:%s(%s) failed",
-                        next_node->GetName().c_str(), merge_node->GetName().c_str(), merge_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Set][Attr] NEXT_ITERATION value:%s to node:%s(%s) failed",
              next_node->GetName().c_str(), merge_node->GetName().c_str(), merge_node->GetType().c_str());
       return INTERNAL_ERROR;

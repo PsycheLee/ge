@@ -67,11 +67,6 @@ Status InsertReshapeIfNeed(const NodePtr &node,
         GE_CHECK_NOTNULL(reshape);
         auto ret = GraphUtils::InsertNodeBetweenDataAnchors(src_anchor, dst_anchor, reshape);
         if (ret != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999",
-                            "Insert node:%s(%s) between node:%s(%s)(out_index:%d) and node:%s(%s)(out_index:%d) failed",
-                            reshape->GetName().c_str(), reshape->GetType().c_str(),
-                            node->GetName().c_str(), node->GetType().c_str(), src_anchor->GetIdx(),
-                            dst_node->GetName().c_str(), dst_node->GetType().c_str(), dst_anchor->GetIdx());
           GELOGE(INTERNAL_ERROR,
                  "[Insert][Node] %s(%s) between node:%s(%s)(out_index:%d) and node:%s(%s)(out_index:%d) failed",
                  reshape->GetName().c_str(), reshape->GetType().c_str(),

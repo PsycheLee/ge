@@ -119,8 +119,6 @@ Status ForPass::BuildForInfo(const ComputeGraphPtr &root_graph, const NodePtr &n
   // For node has and only has one sub_graph
   std::string for_body_name = op_desc->GetSubgraphInstanceName(0);
   if (for_body_name.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Get subgraph name from op:%s(%s) by index 0 failed",
-                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][SubGraphName] from op:%s(%s) by index 0 failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
@@ -241,9 +239,6 @@ Status ForPass::TranWhileInfo(const ComputeGraphPtr &graph, const ForInfo &for_i
   GE_CHECK_NOTNULL(identity_node);
   // Const node has and only has one output, Identity node has and only has one input
   if (GraphUtils::AddEdge(i_node->GetOutDataAnchor(0), identity_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
-                      i_node->GetName().c_str(), i_node->GetType().c_str(),
-                      identity_node->GetName().c_str(), identity_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
            i_node->GetName().c_str(), i_node->GetType().c_str(),
            identity_node->GetName().c_str(), identity_node->GetType().c_str());

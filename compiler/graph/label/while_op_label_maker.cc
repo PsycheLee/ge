@@ -135,9 +135,6 @@ Status WhileOpLabelMaker::Run(uint32_t &label_index) {
   GE_CHECK_NOTNULL(in_anchor);
   GE_CHECK_NOTNULL(in_anchor->GetPeerOutAnchor());
   if (GraphUtils::AddEdge(in_anchor->GetPeerOutAnchor(), switch_node->GetInDataAnchor(kCondOutputIndex)) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add ctrl edge from %s to %s in graph:%s fail",
-                      in_anchor->GetPeerOutAnchor()->GetOwnerNode()->GetName().c_str(),
-                      switch_node->GetName().c_str(), cond_graph->GetName().c_str());
     GELOGE(FAILED, "[Add][PredDataInput] to Node:%s failed.", switch_node->GetName().c_str());
     return FAILED;
   }

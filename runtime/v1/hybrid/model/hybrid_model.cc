@@ -282,10 +282,6 @@ Status HybridModel::GetInputDescInfo(std::vector<InputOutputDescInfo> &input_des
              "shape:%s, format:%s, datatype:%s.", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
              shape.ToString().c_str(), TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CalcTensorMemSize failed for input0 desc in node:%s(%s),"
-                        "shape:%s, format:%s, datatype:%s", op_desc->GetName().c_str(), op_desc->GetName().c_str(),
-                        shape.ToString().c_str(), TypeUtils::FormatToSerialString(format).c_str(),
-                        TypeUtils::DataTypeToSerialString(data_type).c_str());
       return FAILED;
     }
     if (tensor_size == kTensorSizeUnknownShape) {

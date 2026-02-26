@@ -42,12 +42,10 @@ Status OnnxFileConstantParser::ParseParams(const Message *op_src, ge::Operator &
 
   ge::onnx::TensorProto tensor_proto;
   if (GetTensorProto(*node, tensor_proto) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "node[%s] get tensor failed", node->name().c_str());
     GELOGE(domi::PARAM_INVALID, "[Get][TensorProto] node[%s] get tensor failed", node->name().c_str());
     return FAILED;
   }
   if (ParseDataType(tensor_proto, op_def) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "node[%s] parse data type failed", node->name().c_str());
     GELOGE(domi::PARAM_INVALID, "[Parse][Shape] node[%s] parse data type failed", node->name().c_str());
     return FAILED;
   }
@@ -68,7 +66,6 @@ Status OnnxFileConstantParser::GetTensorProto(const ge::onnx::NodeProto &node_pr
     tensor_proto = it.t();
     return SUCCESS;
   }
-  REPORT_INNER_ERR_MSG("E19999", "node_proto[%s] get value failed", node_proto.name().c_str());
   GELOGE(ge::PARAM_INVALID, "[Get][TensorProto] node_proto[%s] get value failed", node_proto.name().c_str());
   return FAILED;
 }
@@ -98,7 +95,6 @@ Status OnnxFileConstantParser::ParsePath(const ge::onnx::TensorProto &tensor_pro
   for (int32_t i = 0; i < tensor_proto.external_data_size(); ++i) {
     const ge::onnx::StringStringEntryProto &string_proto = tensor_proto.external_data(i);
     if (SetPathAttr(string_proto, op_def) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "external tensor proto[%s] parse attrs failed.", tensor_proto.name().c_str());
       GELOGE(domi::PARAM_INVALID, "external tensor proto[%s] parse attrs failed.", tensor_proto.name().c_str());
       return FAILED;
     }
@@ -107,7 +103,6 @@ Status OnnxFileConstantParser::ParsePath(const ge::onnx::TensorProto &tensor_pro
   std::string location;
   (void)op_def.GetAttr(kLocation, location);
   if (location.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "external tensor proto[%s] must contain location.", tensor_proto.name().c_str());
     GELOGE(domi::PARAM_INVALID, "external tensor proto[%s] must contain location.", tensor_proto.name().c_str());
     return FAILED;
   }

@@ -221,9 +221,6 @@ Status VariablePrepareOpPass::AddVariableRef(NodePtr &final_writable_node, const
 
   graphStatus ret = ge::GraphUtils::AddEdge(out_anchor, variable_ref_node->GetInDataAnchor(0));
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999",
-                      "add edge between variable_ref:%s(index:0) and final_writable peer node:%s(index:%d) failed",
-                      variable_ref_node->GetName().c_str(), final_writable_node->GetName().c_str(), index);
     GELOGE(FAILED, "[Add][Edge] between variable_ref:%s(index:0) and final_writable peer node:%s(index:%d) failed",
            variable_ref_node->GetName().c_str(), final_writable_node->GetName().c_str(), index);
     return FAILED;
@@ -366,8 +363,6 @@ Status VariablePrepareOpPass::AddControlEdge(const ge::NodePtr &node, const ge::
         // add control edge: variable ref node --> identity
         if (ge::GraphUtils::AddEdge(variable_ref_node->GetOutControlAnchor(),
                                     identity_node->GetInControlAnchor()) != SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Add control edge between variable_ref:%s and identity node:%s failed",
-                            variable_ref_node->GetName().c_str(), identity_node->GetName().c_str());
           GELOGE(FAILED, "[Add][ControlEdge] between variable_ref:%s and identity node:%s failed",
                  variable_ref_node->GetName().c_str(), identity_node->GetName().c_str());
           return FAILED;

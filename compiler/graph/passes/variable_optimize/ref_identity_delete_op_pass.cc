@@ -63,8 +63,6 @@ Status RefIdentityDeleteOpPass::DealNoOutputRef(const NodePtr &ref_identity, con
     return FAILED;
   }
   if (GraphUtils::RemoveNodeWithoutRelink(graph, ref_identity) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
-                      ref_identity->GetName().c_str(), ref_identity->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Remove][Node] %s, type:%s without relink in graph:%s failed",
            ref_identity->GetName().c_str(), ref_identity->GetType().c_str(), graph->GetName().c_str());
     return FAILED;

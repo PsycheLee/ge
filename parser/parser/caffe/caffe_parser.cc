@@ -471,7 +471,6 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
     (void)mmClose(copy_fd);
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERR_MSG("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
     GELOGE(FAILED, "[Invoke][Dup2] Re-orient failed. reason:%s", err_msg);
     return FAILED;
   }
@@ -575,8 +574,6 @@ Status CaffeModelParser::ParseLayerParameter(const google::protobuf::Descriptor 
 Status CaffeModelParser::CreateCustomOperator(string op_name, string op_type, const google::protobuf::Message *message,
                                               int index, vector<ge::Operator> &operators) const {
   if (op_name.empty() || op_type.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "[Check][Param]Name or type of layer is empty, name: %s, type: %s.",
-                       op_name.c_str(), op_type.c_str());
     GELOGE(FAILED, "[Check][Param]Name or type of layer is empty, name: %s, type: %s.",
            op_name.c_str(), op_type.c_str());
     return FAILED;
@@ -1727,7 +1724,6 @@ Status CaffeWeightsParser::Parse(const char *file, ge::Graph &graph) {
 
 Status CaffeWeightsParser::Parse(const char *file, ge::ComputeGraphPtr &graph) {
   if (file == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param file is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param]Caffe weights parse fail, Parameter file invalid");
     return PARAM_INVALID;
   }
@@ -1842,7 +1838,6 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
   if (ParseLayerParameter(*layer_descriptor, *message, graph) != SUCCESS) {
     delete message;
     message = nullptr;
-    REPORT_INNER_ERR_MSG("E19999", "ParseLayerParameter failed failed from weight file:%s.", weight_path);
     GELOGE(FAILED, "[Parse][LayerParameter] failed.");
     return FAILED;
   }

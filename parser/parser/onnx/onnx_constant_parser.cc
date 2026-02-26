@@ -158,7 +158,6 @@ Status OnnxConstantParser::ParseConvertTensor(const ge::onnx::TensorProto &tenso
     int64_t dim = tmp_shape[i];
     // support weights shape [0],have no weights
     if (dim < 0 || (count != 0 && (dim >= INT64_MAX / count))) {
-      REPORT_INNER_ERR_MSG("E19999", "Dim size is invalid, dim is less than zero or dim size exceeds INT64_MAX.");
       GELOGE(FAILED, "[Check][Param] Dim size is invalid, dim is less than zero or dim size exceeds INT64_MAX.");
       return FAILED;
     }

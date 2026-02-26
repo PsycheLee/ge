@@ -29,7 +29,6 @@ Status HeterogeneousModelDeployer::DeployModel(DeployContext &deploy_context, De
   auto ret = DoDeployModel(deploy_context, deploy_state);
   GE_TIMESTAMP_EVENT_END(DeployModel, "deploying model");
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Error occurred while deploying model, model_id = %u", deploy_state.GetRootModelId());
     GELOGE(FAILED,
            "Error occurred while deploying model, now start rollback, model_id = %u",
            deploy_state.GetRootModelId());

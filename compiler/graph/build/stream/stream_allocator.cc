@@ -1576,8 +1576,6 @@ Status StreamAllocator::InsertActiveNodesAfterSwitch(const NodePtr &switch_node,
   for (auto &active_node : added_active_nodes) {
     GE_CHECK_NOTNULL(switch_node->GetOutControlAnchor());
     if (switch_node->GetOutControlAnchor()->LinkTo(active_node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Link from %s to %s failed",
-                            switch_node->GetName().c_str(), active_node->GetName().c_str());
       GELOGE(FAILED, "[Link][Nodes] from %s to %s failed.",
              switch_node->GetName().c_str(), active_node->GetName().c_str());
       return FAILED;
@@ -1874,7 +1872,6 @@ Status StreamAllocator::RefreshEventsAndNotifiesWithReuse() {
   ret = ReuseEvent(true, name_to_node_map, node_to_send);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Reuse][Event]Phase:Send, graph:%s.", whole_graph_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to reuse event, phase:Send, graph:%s.", whole_graph_->GetName().c_str());
     return ret;
   }
 
@@ -1889,7 +1886,6 @@ Status StreamAllocator::RefreshEventsAndNotifiesWithReuse() {
   Status status = StreamUtils::RefreshContinuousEvents(event_num_, node_to_send_events_, node_to_recv_events_);
   if (status != SUCCESS) {
     GELOGE(status, "[Refresh][ContinuousEvents]Graph:%s.", whole_graph_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to refresh continuous events, graph:%s.", whole_graph_->GetName().c_str());
     return status;
   }
   GE_ASSERT_SUCCESS(
@@ -2139,8 +2135,6 @@ Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::
     GE_CHECK_NOTNULL(recv_node->GetOutControlAnchor());
     Status status = GraphUtils::AddEdge(recv_node->GetOutControlAnchor(), node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed",
-                         recv_node->GetName().c_str(), node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", recv_node->GetName().c_str(),
              node->GetName().c_str());
       return status;
@@ -2183,8 +2177,6 @@ Status StreamAllocator::InsertSyncRecvEventNode(const NodePtr &node, const std::
     GE_CHECK_NOTNULL(send_node->GetInControlAnchor());
     Status status = GraphUtils::AddEdge(node->GetOutControlAnchor(), send_node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed", node->GetName().c_str(),
-                         send_node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", node->GetName().c_str(),
              send_node->GetName().c_str());
       return status;
@@ -2232,8 +2224,6 @@ Status StreamAllocator::InsertSyncSendNotifyNode(const NodePtr &node, int32_t &t
     GE_CHECK_NOTNULL(send_node->GetInControlAnchor());
     Status status = GraphUtils::AddEdge(node->GetOutControlAnchor(), send_node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed", node->GetName().c_str(),
-                         send_node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", node->GetName().c_str(),
              send_node->GetName().c_str());
       return status;
@@ -2282,8 +2272,6 @@ Status StreamAllocator::InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &t
     GE_CHECK_NOTNULL(recv_node->GetOutControlAnchor());
     Status status = GraphUtils::AddEdge(recv_node->GetOutControlAnchor(), node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed", recv_node->GetName().c_str(),
-                         node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", recv_node->GetName().c_str(),
              node->GetName().c_str());
       return status;
