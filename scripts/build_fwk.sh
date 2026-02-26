@@ -259,7 +259,10 @@ build_graphengine()
   cd "${BUILD_PATH}"
   if [[ "X$CMAKE_BUILD_TYPE" = "XGCOV" ]]; then
     ENABLE_GCOV="true"
-    #ENABLE_ASAN="true"
+
+    if [[ "X$ENABLE_DFLOW_ST" = "Xon" ]]; then
+      ENABLE_ASAN="true"
+    fi
   fi
   cmake -D ENABLE_OPEN_SRC=True \
         -D ENABLE_TEST=${ENABLE_TEST} \

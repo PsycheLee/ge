@@ -71,11 +71,9 @@ target_link_options(helper_runtime_test PRIVATE
 )
 
 target_compile_options(helper_runtime_test PRIVATE
-    -O0 -g
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
     -fno-access-control
-    -fsanitize=address -fsanitize=leak -fsanitize-recover=address
 )
 
 target_link_libraries(helper_runtime_test
@@ -96,7 +94,6 @@ target_link_libraries(helper_runtime_test
     ge_executor
     hybrid_executor
     davinci_executor
-    data_flow_base
     mmpa
     aihacb_autofusion_stub
     crypto_static
@@ -107,7 +104,6 @@ target_link_libraries(helper_runtime_test
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
     data_flow_base
     -lrt -ldl -lpthread
-    -fsanitize=address -fsanitize=leak -fsanitize-recover=address
 )
 
 include(CTest)
