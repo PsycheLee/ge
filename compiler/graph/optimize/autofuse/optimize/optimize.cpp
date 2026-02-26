@@ -387,6 +387,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ascgraph.SetGraphType(ge::AscGraphType::kImplGraph);
       GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
+      GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(ascgraph), "Remove All zero stride axis failed.");
       AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
