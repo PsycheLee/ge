@@ -267,6 +267,15 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegenV2 {
       "basic_api/kernel_operator_vec_transpose_intf.h",
     };
   }
+
+  [[nodiscard]] std::pair<std::vector<ge::DataType>, std::vector<ge::DataType>>
+  GetConversionDtype(const ge::AscNode &node) {
+    std::map<ge::DataType, ge::DataType> dtype_conversion_map = {
+        {DT_UINT8, DT_INT16},
+        {DT_INT8, DT_INT16}
+    };
+    return GetConversionFromDtypeMap(node, dtype_conversion_map);
+  }
 };
 
 class NopAscIrCodegenImplV2 : public AscIrCodegenV2 {
