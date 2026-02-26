@@ -87,17 +87,6 @@ AclModelInput::~AclModelInput()
 
 AclLlmModelInput::AclLlmModelInput(const std::vector<int32_t>& inputIds, int numLayers)
 {
-    size_t numBuffers = aclmdlGetDatasetNumBuffers(dataset_);
-    for (size_t i = 0; i < numBuffers; ++i) {
-        aclDataBuffer* buffer = aclmdlGetDatasetBuffer(dataset_, i);
-        if (buffer != nullptr) {
-            void* data = aclGetDataBufferAddr(buffer);
-            if (data != nullptr) {
-                aclrtFree(data);
-            }
-        }
-    }
-    aclmdlDestroyDataset(dataset_);
     dataset_ = aclmdlCreateDataset();
     CHECK_NOT_NULL(dataset_);
 
