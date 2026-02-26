@@ -100,7 +100,7 @@ class GraphBuilder {
     for (int i = 0; i < out_cnt; ++i) {
       op_desc->AddOutputDesc(tensor_desc->Clone());
     }
-    op_desc->AddInferFunc([](Operator &op) { (void)op; return GRAPH_SUCCESS; });
+    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
     return graph_->AddNode(op_desc);
   }
 

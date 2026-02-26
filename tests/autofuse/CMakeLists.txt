@@ -159,14 +159,6 @@ add_library(ascgen_common SHARED
         ${CODEGEN_COMMON_SRCS}
 )
 
-target_compile_options(ascgen_common PUBLIC
-    -fPIC
-    -fno-common
-    -Wfloat-equal
-    -Wextra
-    -Wall
-)
-
 target_include_directories(ascgen_common PUBLIC
         ${CODE_ROOT_DIR}
         ${COMMON_DIR}
@@ -323,8 +315,8 @@ add_library(codegen SHARED
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
 
-target_compile_options(codegen PRIVATE
-	-Wfloat-equal -Wextra
+target_compile_options(codegen PRIVATE 
+    -Wfloat-equal -Wextra
 )
 
 target_include_directories(codegen PUBLIC
@@ -476,8 +468,7 @@ Python3_add_library(pyautofuse MODULE
         ${PYAUTOFUSE_DIR}/pyascir_common_utils.cpp
         ${PYAUTOFUSE_DIR}/pyautofuse.cpp
 )
-target_compile_options(pyautofuse PRIVATE
-	 -Wno-error=variadic-macros)
+target_compile_options(pyautofuse PRIVATE -Wno-error=variadic-macros)
 target_include_directories(pyautofuse PRIVATE
         ${CODE_ROOT_DIR}
         ${CODE_ROOT_DIR}/optimize

@@ -402,6 +402,8 @@ TEST_F(OptimizerStV2, ContinuesBroadcastOptimization_3Brc) {
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
 
+  const auto &impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
@@ -1725,6 +1727,7 @@ TEST_F(OptimizerStV2, TransposeTwoAxisSplitCaseNeedInputAlign) {
 
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), ge::SUCCESS);
+  auto &impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
 }
 
 TEST_F(OptimizerStV2, FirstDimSplitAndConcat) {

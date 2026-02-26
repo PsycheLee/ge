@@ -1341,11 +1341,11 @@ TEST_F(UtestFusionStrategySolver, Fuse_none) {
   for (const auto &node : graph->GetAllNodes()) {
     SetAttrsGroup(node);
   }
+  auto pre_nodes_size = graph->GetAllNodesSize();
   FusionStrategySolver  fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new NoneMockFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  size_t pre_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size, post_nodes_size);
 }
 
@@ -1537,6 +1537,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_failed_dump_cache_graph) {
   for (const auto &node : graph->GetAllNodes()) {
     SetAttrsGroup(node);
   }
+  auto pre_nodes_size = graph->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new FuseMockFusionDecider()));
   FusionStrategySolver  fusion_strategy_solver;
   ASSERT_NE(fusion_strategy_solver.Fuse(graph), SUCCESS);
@@ -3790,6 +3791,7 @@ TEST_F(UtestFusionStrategySolver, FuseMatmul) {
   tmp_desc4->SetDataType(DT_FLOAT16);
   tmp_desc4->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -3843,6 +3845,7 @@ TEST_F(UtestFusionStrategySolver, FuseMatmulOffsetRelu) {
   tmp_desc4->SetDataType(DT_FLOAT16);
   tmp_desc4->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -3895,6 +3898,7 @@ TEST_F(UtestFusionStrategySolver, FuseMatmulBaisOffsetRelu) {
   tmp_desc4->SetDataType(DT_INT8);
   tmp_desc4->SetOriginDataType(DT_INT8);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -3948,6 +3952,7 @@ TEST_F(UtestFusionStrategySolver, FuseMatmulBaisRelu) {
   tmp_desc5->SetDataType(DT_FLOAT16);
   tmp_desc5->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -4003,6 +4008,7 @@ TEST_F(UtestFusionStrategySolver, FuseMatmulMulReferenceWithBaisRelu) {
   tmp_desc5->SetDataType(DT_FLOAT16);
   tmp_desc5->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -4056,6 +4062,7 @@ TEST_F(UtestFusionStrategySolver, FuseBatchMatmul) {
   tmp_desc4->SetDataType(DT_FLOAT16);
   tmp_desc4->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -4109,6 +4116,7 @@ TEST_F(UtestFusionStrategySolver, FuseBatchMatmulOffsetRelu) {
   tmp_desc4->SetDataType(DT_FLOAT16);
   tmp_desc4->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -4168,6 +4176,7 @@ TEST_F(UtestFusionStrategySolver, FuseBatchMatmulBaisOffsetRelu) {
   tmp_desc5->SetDataType(DT_FLOAT16);
   tmp_desc5->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -4221,6 +4230,7 @@ TEST_F(UtestFusionStrategySolver, FuseBatchMatmulBaisRelu) {
   tmp_desc5->SetDataType(DT_FLOAT16);
   tmp_desc5->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
@@ -4277,6 +4287,7 @@ TEST_F(UtestFusionStrategySolver, FuseBatchMatmulBaisMulRelu) {
   tmp_desc5->SetDataType(DT_FLOAT16);
   tmp_desc5->SetOriginDataType(DT_FLOAT16);
 
+  auto pre_nodes_size = cg->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kGe);
 
