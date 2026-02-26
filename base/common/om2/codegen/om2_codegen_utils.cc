@@ -10,6 +10,7 @@
 #include <regex>
 #include "om2_codegen_utils.h"
 #include "common/ge_common/debug/ge_log.h"
+#include "common/om2/codegen/om2_codegen_types.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/op_desc.h"
 #include "graph/debug/ge_attr_define.h"
