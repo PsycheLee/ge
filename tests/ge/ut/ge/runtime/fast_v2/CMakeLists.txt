@@ -91,6 +91,8 @@ target_link_libraries(ut_fast_runtime2_test PRIVATE
         ascendcl_stub
         )
 
+add_dependencies(ut_fast_runtime2_test gert_op_impl gert_op_impl2 autofuse_stub slice_autofuse_stub)
+
 add_test(NAME ut_fast_runtime2_test COMMAND ut_fast_runtime2_test --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_fast_runtime2_test.xml)
 set_tests_properties(ut_fast_runtime2_test PROPERTIES LABELS "ut;ge_rt;ut_fast_runtime2_test")
 
