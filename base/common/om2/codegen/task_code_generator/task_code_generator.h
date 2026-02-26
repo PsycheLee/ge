@@ -18,6 +18,14 @@
 
 namespace ge {
 constexpr int64_t kInvalidOpIndex = -1;
+constexpr int64_t kInvalidOpId = -1;
+constexpr int32_t kInvalidAnchorIndex = -1;
+
+struct OpInputEdges {
+  std::vector<int64_t> input_op_ids;
+  std::vector<int32_t> input_anchor_indices;
+  std::vector<std::string> output_var_names;
+};
 
 // Runtime parameters extracted from model
 struct Om2RuntimeParam {
@@ -44,7 +52,10 @@ struct TaskDistributionContext {
   const domi::TaskDef &task_def;
   int64_t op_index;
   std::unordered_map<std::string, uint32_t> &func_handle_indices;
-  std::unordered_map<int64_t, std::string> &data_offset_to_varname;
+  // New data structure: op_id -> (input_op_ids, input_anchor_indices, output_var_names)
+  // This replaces data_offset_to_varname for non-const inputs
+  std::unordered_map<int64_t, OpInputEdges> &op_id_to_input_edges;
+  // weight_offset_to_varname is kept for const inputs
   std::unordered_map<int64_t, std::string> &weight_offset_to_varname;
   Om2RuntimeParam runtime_param;
   uint64_t aicpu_task_index;
