@@ -32,7 +32,6 @@ domi::Status IfSubgraphAdapter::AdaptAndFindAllSubgraphs(
   auto ret = ParseIfNodeSubgraphs(*parent_node, onnx_graphs, name_to_onnx_graph, parent_graph_name);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Parse][Node] Parse if node failed.");
-    REPORT_INNER_ERR_MSG("E19999", "[Parse][Node] Parse if node:%s failed.", parent_node->name().c_str());
     return ret;
   }
 
