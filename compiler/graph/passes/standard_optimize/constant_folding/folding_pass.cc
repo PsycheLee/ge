@@ -150,8 +150,6 @@ Status FoldingPass::Folding(NodePtr &node, std::vector<GeTensorPtr> &outputs) {
   auto in_data_nodes = node->GetInDataNodes();
   OrderedNodeSet in_data_nodes_set(in_data_nodes.begin(), in_data_nodes.end());
   if (IsolateAndDeleteNode(node, {}) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
-                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[IsolateAndDelete][Node] %s(%s) failed.",
            node->GetName().c_str(), node->GetType().c_str());
     return INTERNAL_ERROR;
@@ -294,9 +292,6 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
     }
     Status ret = GraphUtils::AddEdge(node->GetOutControlAnchor(), const_node->GetInControlAnchor());
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                        node->GetName().c_str(), node->GetType().c_str(),
-                        const_node->GetName().c_str(), const_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] failed, from node %s to const node %s.", node->GetName().c_str(),
              const_node->GetName().c_str());
       return INTERNAL_ERROR;
@@ -360,18 +355,12 @@ Status FoldingPass::ConnectNodeToInAnchor(const InDataAnchorPtr &in_anchor, cons
 
   auto new_out_anchor = node->GetOutDataAnchor(node_index);
   if (new_out_anchor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param out index:%d data anchor of node:%s(%s) is nullptr, check invalid",
-                       node_index, node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] Failed to add node to in anchor,"
            " the index %d for node %s, type %s is invalid",
            node_index, node->GetName().c_str(), node->GetType().c_str());
     return INTERNAL_ERROR;
   }
   if (GraphUtils::AddEdge(new_out_anchor, in_anchor) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
-                      node->GetName().c_str(), node->GetType().c_str(), node_index,
-                      in_anchor->GetOwnerNode()->GetName().c_str(), in_anchor->GetOwnerNode()->GetType().c_str(),
-                      in_anchor->GetIdx());
     GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
            node->GetName().c_str(), node->GetType().c_str(), node_index,
            in_anchor->GetOwnerNode()->GetName().c_str(), in_anchor->GetOwnerNode()->GetType().c_str(),

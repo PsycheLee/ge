@@ -1333,15 +1333,11 @@ Status FftsPlusProtoTransfer::UpdateEventIdForAicpuBlockingOp(
   }
   uint32_t event_id = 0U;
   if (get_event_id_(op_desc, event_id) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get event id failed for op:%s(%s).", op_desc->GetName().c_str(),
-                      op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][EventId] Get event id failed for op:%s(%s)", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
     return FAILED;
   }
   if (ext_handle->UpdateEventId(event_id) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update event id failed for op:%s(%s).", op_desc->GetName().c_str(),
-                      op_desc->GetType().c_str());
     GELOGE(FAILED, "[Update][EventId] Update event id failed for op:%s(%s)", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
     return FAILED;

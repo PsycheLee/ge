@@ -51,8 +51,6 @@ Status ParallelGroupPass::Run(ComputeGraphPtr graph) {
 
   if (graph->TopologicalSorting() != GRAPH_SUCCESS) {
     GELOGE(FAILED, "[TopoSort][Graph]Graph:%s topological sort failed.", graph->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%s topological sort failed when ParallelGroupPass run.",
-                      graph->GetName().c_str());
     return FAILED;
   }
 
@@ -200,8 +198,6 @@ Status ParallelGroupPass::ProcessGroupNodeInSwitch(ComputeGraphPtr graph,
     GE_CHECK_NOTNULL(cast_node);
     if (MappingNodeToSwitchAndMerge(group_nodes, merge_nodes, cast_node, node, node_2_switch_merge) != SUCCESS) {
       GELOGE(FAILED, "[Mapping][Node]Mapping node to switch and merge failed, graph:%s.", graph->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "[Mapping][Node]Mapping node to switch and merge failed, graph:%s.",
-                        graph->GetName().c_str());
       return FAILED;
     }
   }
@@ -282,8 +278,6 @@ Status ParallelGroupPass::ReplaceWithSwitchAndMerge(NodePtr pre_node, NodePtr cu
           if (AddCtrlEdge(pre_node, switch_node) != SUCCESS) {
             GELOGE(FAILED, "[AddEdge][Node]Add edge for nodes: %s->%s failed.",
                    pre_node->GetName().c_str(), switch_node->GetName().c_str());
-            REPORT_INNER_ERR_MSG("E19999", "[AddEdge][Node]Add edge for nodes: %s->%s failed.",
-                              pre_node->GetName().c_str(), switch_node->GetName().c_str());
             return FAILED;
           }
         }
@@ -310,8 +304,6 @@ Status ParallelGroupPass::ReplaceWithSwitchAndMerge(NodePtr pre_node, NodePtr cu
         if (AddCtrlEdge(first_node, second_node) != SUCCESS) {
           GELOGE(FAILED, "[AddEdge][Node]Add edge for nodes: %s->%s failed.",
                  first_node->GetName().c_str(), second_node->GetName().c_str());
-          REPORT_INNER_ERR_MSG("E19999", "[AddEdge][Node]Add edge for nodes: %s->%s failed.",
-                            first_node->GetName().c_str(), second_node->GetName().c_str());
           return FAILED;
         }
       }

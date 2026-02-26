@@ -233,7 +233,6 @@ Status TaskContext::AllocateTensor(const GeTensorDesc &tensor_desc_in, TensorVal
                                    const AllocationAttr * const attr) const {
   int64_t size_out = 0;
   if (ge::TensorUtils::GetSize(tensor_desc_in, size_out) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get TensorSize failed, tensor:%s", tensor_desc_in.GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][TensorSize] failed, tensor:%s", tensor_desc_in.GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -244,8 +243,6 @@ Status TaskContext::AllocateTensor(const GeTensorDesc &tensor_desc_in, TensorVal
 
   auto buffer_tensor = TensorBuffer::Create(execution_context_->allocator, static_cast<size_t>(size_out), attr);
   if (buffer_tensor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "tensor:%s Allocate tensor failed, size: %" PRId64 "",
-                      tensor_desc_in.GetName().c_str(), size_out);
     GELOGE(ACL_ERROR_GE_DEVICE_MEMORY_OPERATE_FAILED, "[Allocate][workspace] failed for tensor:%s, size: %ld",
            tensor_desc_in.GetName().c_str(), size_out);
     return ACL_ERROR_GE_DEVICE_MEMORY_OPERATE_FAILED;

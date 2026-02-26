@@ -223,8 +223,6 @@ Status BuildLinkForChildAndParentGraph(const ge::ComputeGraphPtr &sub_graph, con
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][Subgraph] Failed to set subgraph %s to node %s index %u", sub_graph->GetName().c_str(),
            parent_node->GetName().c_str(), index);
-    REPORT_INNER_ERR_MSG("E19999", "Failed to set subgraph %s to node %s index %u", sub_graph->GetName().c_str(),
-                      parent_node->GetName().c_str(), index);
     return ret;
   }
   return SUCCESS;
@@ -580,18 +578,15 @@ Status OnnxModelParser::Prechecker(ge::onnx::GraphProto &onnx_graph) {
     }
     GELOGI("Construct ori type : %s ", ori_type.c_str());
     if (ge::PreChecker::Instance().AddOp(node, node->name(), ori_type) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "AddOp failed, node:%s", node->name().c_str());
       GELOGE(FAILED, "[Add][NodeDef] to PreChecker failed, node name: %s.", node->name().c_str());
       return FAILED;
     }
     if (ge::PreChecker::Instance().CheckName(node) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "CheckName failed for node:%s", node->name().c_str());
       GELOGE(FAILED, "[Check][Name] failed, node name: %s.", node->name().c_str());
       return FAILED;
     }
     if (kOnnxOpMap.find(ori_type) == kOnnxOpMap.end()) {
       if (ge::PreChecker::Instance().CheckType(node) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "CheckType failed for node:%s", node->name().c_str());
         GELOGE(FAILED, "[Check][Type] failed, node name: %s.", node->name().c_str());
         return FAILED;
       }
@@ -646,7 +641,6 @@ Status OnnxModelParser::ParseAllNodeProto(ge::onnx::GraphProto &onnx_graph, ge::
     Status status = AdapterOpType(node_proto, ori_type, op_type);
     if (status != SUCCESS) {
       GELOGE(status, "[Adapt][OpType] Adapter op type for ori type %s failed.", ori_type.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Adapter op type for ori type %s failed.", ori_type.c_str());
       return status;
     }
     node_proto->set_op_type(ori_type);
@@ -775,7 +769,6 @@ Status OnnxModelParser::GetModelFromFile(const char *file, ge::onnx::ModelProto 
   }
 
   if (SetExternalPath(file, onnx_model) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set external path failed, file[%s]", file);
     GELOGE(PARAM_INVALID, "[Set][ExternalPath] failed.");
     return PARAM_INVALID;
   }

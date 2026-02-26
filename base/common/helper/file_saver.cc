@@ -202,7 +202,6 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
   if (mmClose(fd) != EN_OK) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u errmsg:%s", ret, err_msg);
     ret = FAILED;
   }
   return ret;

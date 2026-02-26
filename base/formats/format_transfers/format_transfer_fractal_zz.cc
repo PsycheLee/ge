@@ -109,8 +109,6 @@ Status TransShapeToFracZz(const ShapeVector &src_shape, const int64_t c0,
     if (!IsShapeValid(dst_shape)) {
       GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][DSTShape]Failed, dst shape %s",
              ShapeToString(dst_shape).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to check dst shape %s",
-                        ShapeToString(dst_shape).c_str());
       return ACL_ERROR_GE_SHAPE_INVALID;
     }
   }

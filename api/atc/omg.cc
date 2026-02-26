@@ -1071,8 +1071,6 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertPbtxtToJson(const char *model_file,
     }
     return SUCCESS;
   } catch (const std::exception &e) {
-    REPORT_INNER_ERR_MSG("E19999", "ConvertPbtxtToJson failed, exception message:%s, model_file:%s",
-                       std::string(e.what()).c_str(), model_file);
     GELOGE(FAILED, "[Save][pbtxt]Convert pbtxt to json failed, exception message : %s.", e.what());
     return FAILED;
   }

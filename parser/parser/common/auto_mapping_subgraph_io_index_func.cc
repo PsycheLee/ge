@@ -52,7 +52,6 @@ Status AutoMappingSubgraphIndexByOutputNodesInfo(const ge::ComputeGraphPtr &comp
     int parent_index = -1;
     auto ret = output(index, parent_index);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get parent output index %ld failed, node:%s", index, out_node->GetName().c_str());
       GELOGE(FAILED, "[Get][ParentOutputIndex] Get parent output index %ld failed, node:%s",
              index, out_node->GetName().c_str());
       return FAILED;
@@ -91,20 +90,16 @@ Status AutoMappingSubgraphIndexByDataNode(const ge::ComputeGraphPtr &compute_gra
     int parent_index = -1;
     int index = -1;
     if (!ge::AttrUtils::GetInt(nodes[i]->GetOpDesc(), ge::ATTR_NAME_INDEX, index)) {
-      REPORT_INNER_ERR_MSG("E19999", "Get attr:index failed, op_name:%s", nodes[i]->GetName().c_str());
       GELOGE(FAILED, "[Get][Attr] Get attr:index failed, op_name:%s", nodes[i]->GetName().c_str());
       return FAILED;
     }
     GELOGI("Get index %d from data[%zu], node:%s", index, i, nodes[i]->GetName().c_str());
     auto ret = input(index, parent_index);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get data index failed, op_name:%s", nodes[i]->GetName().c_str());
       GELOGE(FAILED, "[Get][ParentInputIndex] Get data index failed, op_name:%s", nodes[i]->GetName().c_str());
       return FAILED;
     }
     if (!ge::AttrUtils::SetInt(nodes[i]->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set attr:%s failed, op_name:%s, ",
-                         ge::ATTR_NAME_PARENT_NODE_INDEX.c_str(), nodes[i]->GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] Set attr:%s failed, op_name:%s, ",
              ge::ATTR_NAME_PARENT_NODE_INDEX.c_str(), nodes[i]->GetName().c_str());
       return FAILED;
@@ -152,7 +147,6 @@ domi::Status AutoMappingSubgraphDataFormat(const NodePtr &parent_node, const ge:
     int32_t index = -1;
     // when this function has been called, PARENT_INDEX has not been set
     if (!ge::AttrUtils::GetInt(data_op_desc, ge::ATTR_NAME_INDEX, index)) {
-      REPORT_INNER_ERR_MSG("E19999", "Get attr:index failed, op_name:%s", data_nodes[i]->GetName().c_str());
       GELOGE(FAILED, "[Get][Attr] Get attr:index failed, op_name:%s", data_nodes[i]->GetName().c_str());
       return FAILED;
     }

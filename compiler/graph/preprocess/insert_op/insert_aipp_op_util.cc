@@ -426,16 +426,12 @@ Status InsertAippOpUtil::UpdatePrevNodeByAipp(const NodePtr &node) const {
   int64_t size = 0;
   graphStatus graph_ret = ge::TensorUtils::GetSize(*aipp_input, size);
   if (graph_ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get input size of op:%s(%s), index:0, failed",
-                      aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][InputSize] of op:%s(%s), index:0, failed",
            aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
     return FAILED;
   }
   GELOGI("Get input size [%ld] from aipp [%s].", size, aipp_op_desc->GetName().c_str());
   if (size == 0) {
-    REPORT_INNER_ERR_MSG("E19999", "Tensor size of op:%s(%s) is 0, input_index:0, check invalid",
-                      aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Tensor size of op:%s(%s) is 0, input_index:0",
            aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
     return FAILED;

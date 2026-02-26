@@ -271,25 +271,16 @@ Status ControlTriggerPass::InsertOppositeBranch(ComputeGraphPtr &graph, NodePtr 
   }
 
   if (GraphUtils::AddEdge(in_ctrl_node->GetOutControlAnchor(), orig_const->GetInControlAnchor()) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                      in_ctrl_node->GetName().c_str(), in_ctrl_node->GetType().c_str(),
-                      orig_const->GetName().c_str(), orig_const->GetType().c_str());
     GELOGE(FAILED, "[Add][CtrlEdge] failed, %s->%s.", in_ctrl_node->GetName().c_str(), orig_const->GetName().c_str());
     return FAILED;
   }
   if (GraphUtils::AddEdge(switch_node->GetOutDataAnchor(new_idx), identity_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%u) and op:%s(%s)(index:0) failed",
-                      switch_node->GetName().c_str(), switch_node->GetType().c_str(), new_idx,
-                      identity_node->GetName().c_str(), identity_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%u) and op:%s(%s)(index:0) failed",
            switch_node->GetName().c_str(), switch_node->GetType().c_str(), new_idx,
            identity_node->GetName().c_str(), identity_node->GetType().c_str());
     return FAILED;
   }
   if (GraphUtils::AddEdge(identity_node->GetOutControlAnchor(), new_const->GetInControlAnchor()) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
-                      identity_node->GetName().c_str(), identity_node->GetType().c_str(),
-                      new_const->GetName().c_str(), new_const->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
            identity_node->GetName().c_str(), identity_node->GetType().c_str(),
            new_const->GetName().c_str(), new_const->GetType().c_str());
@@ -422,9 +413,6 @@ NodePtr ControlTriggerPass::InsertConstNode(ComputeGraphPtr &graph, NodePtr &mer
 
   uint32_t out_idx = (flag ? SWITCH_TRUE_OUTPUT : SWITCH_FALSE_OUTPUT);
   if (GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(out_idx)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%u) failed",
-                      const_node->GetName().c_str(), const_node->GetType().c_str(),
-                      merge_node->GetName().c_str(), merge_node->GetType().c_str(), out_idx);
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%u) failed",
            const_node->GetName().c_str(), const_node->GetType().c_str(),
            merge_node->GetName().c_str(), merge_node->GetType().c_str(), out_idx);

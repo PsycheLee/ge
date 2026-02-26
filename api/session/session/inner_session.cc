@@ -194,7 +194,6 @@ Status InnerSession::Initialize() {
   Status ret = CheckReuseMemoryOption(all_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[CheckReuse][MemoryOption] failed, [InnerSession:%lu].", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "CheckReuseMemoryOption failed, InnerSession=%lu.", session_id_);
     return ret;
   }
 
@@ -528,9 +527,6 @@ Status InnerSession::RegisterCallBackFunc(
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback_func);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
-    REPORT_INNER_ERR_MSG("E19999",
-                      "GraphManager RegisterCallBackFunc failed, InnerSession:%lu register %s.",
-                      session_id_, key.c_str());
     return ret;
   }
 

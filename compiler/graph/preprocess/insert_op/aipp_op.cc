@@ -225,12 +225,6 @@ Status AippOp::InsertAippToGraph(ComputeGraphPtr &graph, std::string &aippConfig
 
       auto ret = GraphUtils::InsertNodeBetweenDataAnchors(out_in_anchors.first, out_in_anchors.second, aipp);
       if (ret != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Insert aipp:%s(%s) node between op:%s(%s) and op:%s:%s failed",
-                          aipp->GetName().c_str(), aipp->GetType().c_str(),
-                          out_in_anchors.first->GetOwnerNode()->GetName().c_str(),
-                          out_in_anchors.first->GetOwnerNode()->GetType().c_str(),
-                          out_in_anchors.second->GetOwnerNode()->GetName().c_str(),
-                          out_in_anchors.second->GetOwnerNode()->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Insert][Node] %s(%s) between op:%s(%s) and op:%s:%s failed",
                aipp->GetName().c_str(), aipp->GetType().c_str(),
                out_in_anchors.first->GetOwnerNode()->GetName().c_str(),
