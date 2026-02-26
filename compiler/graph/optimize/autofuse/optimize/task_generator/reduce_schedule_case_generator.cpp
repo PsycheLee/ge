@@ -219,6 +219,8 @@ Status ReducePartitionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_gr
     GE_CHK_STATUS_RET(GeneratorRCoreTask(optimize_graph, tasks));
   }
   GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
+  // 添加 reduce 前融合 guarantee 模板生成
+  GE_CHK_STATUS_RET(GeneratorGuaranteeTask(optimize_graph, tasks));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -786,5 +788,139 @@ Status RMulticorePhase2Graph::SetNodeOrder (std::vector<ge::AscNodePtr> &node_or
     }
   }
   return ge::SUCCESS;
+}
+
+// ==================== Reduce 前融合（Guarantee 模板）实现 ====================
+
+/**
+ * @brief 对单个 reduce 节点执行前融合分割
+ * @param reduce_node reduce 节点
+ * @param impl_graph 实现图
+ * @return 状态码
+ */
+Status ReducePartitionCaseGenerator::PartitionReducePreFusion(ge::AscNodePtr &reduce_node,
+                                                             ascir::ImplGraph &impl_graph) {
+  partition_ = true;
+  node_order_.emplace_back(reduce_node);
+  ge::ascir_op::Workspace workspace_pre((reduce_node->GetName() + "_Workspace").c_str());
+  ge::ascir_op::Workspace workspace_post((reduce_node->GetName() + "_Workspace").c_str());
+  ge::ascir_op::Load load((reduce_node->GetName() + "_Load").c_str());
+  ge::ascir_op::Store store((reduce_node->GetName() + "_Store").c_str());
+  auto workspace_pre_node = impl_graph.AddNode(workspace_pre);
+  auto workspace_post_node = impl_graph.AddNode(workspace_post);
+  auto load_node = impl_graph.AddNode(load);
+  auto store_node = impl_graph.AddNode(store);
+  GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(reduce_node, load_node));
+  GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(reduce_node, store_node));
+  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_pre_node));
+  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
+
+  // 处理 reduce_node 的所有输入锚点
+  for (const auto &in_anchor : reduce_node->GetAllInDataAnchors()) {
+    GE_CHK_BOOL_EXEC(in_anchor != nullptr,
+                     REPORT_INNER_ERR_MSG("E18888", "in data anchor is null, node:%s.", reduce_node->GetName().c_str());
+                     return ge::GRAPH_FAILED, "[Check][Param] In data anchor is null, node:%s",
+                            reduce_node->GetName().c_str());
+    auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_out_anchor);
+    auto src_node = peer_out_anchor->GetOwnerNode();
+    GE_CHECK_NOTNULL(src_node, "peer node is null, dst node: %s", reduce_node->GetNamePtr());
+
+    // 跳过 Data 节点
+    if (src_node->GetType() == ge::ascir_op::Data::Type) {
+      continue;
+    }
+
+    // 移除 src->reduce
+    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_node->GetOutAnchor(peer_out_anchor->GetIdx()),
+                                                 reduce_node->GetInAnchor(in_anchor->GetIdx())));
+    // 添加 src->store
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_node->GetOutAnchor(peer_out_anchor->GetIdx()),
+                                              store_node->GetInAnchor(0UL)));
+  }
+
+  // add src->store->workspace_pre_node
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(store_node->GetOutAnchor(0UL),
+                                            workspace_pre_node->GetInAnchor(0UL)));
+  // add workspace_post_node->load->reduce_node
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(workspace_post_node->GetOutAnchor(0UL),
+                                            load_node->GetInAnchor(0UL)));
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(load_node->GetOutAnchor(0UL),
+                                            reduce_node->GetInAnchor(0UL)));
+
+  return ge::GRAPH_SUCCESS;
+}
+
+/**
+ * @brief 生成 Reduce 前融合 Guarantee 模板任务
+ * @param optimize_graph 优化图
+ * @param tasks 输出的调度任务列表
+ * @return 状态码
+ */
+Status ReducePartitionCaseGenerator::GeneratorGuaranteeTask(ascir::HintGraph &optimize_graph,
+                                                            std::vector<ScheduleTask> &tasks) {
+  if (!HasReduce(optimize_graph)) {
+    return ge::GRAPH_SUCCESS;
+  }
+
+  // 检查是否为后融合场景，如果是则直接返回
+  for (auto node : optimize_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsReduce(node)) {
+      // 如果 reduce 后面节点数量少于阈值，说明是后融合场景
+      if (!IsNotPartitionReduce(node, NODE_COUNT_AFTER_REDUCE)) {
+        GELOGI("Reduce node %s is post-fusion scenario, skip guarantee template.",
+               node->GetName().c_str());
+        return ge::GRAPH_SUCCESS;
+      }
+    }
+  }
+
+  // 创建新的实现图用于前融合
+  ascir::ImplGraph guarantee_graph((optimize_graph.GetName() + "_guarantee").c_str());
+  guarantee_graph.CopyFrom(optimize_graph);
+
+  // 初始化 node_order_（包含所有输出节点，参考后融的做法）
+  for (auto node : guarantee_graph.GetAllNodes()) {
+    if (node->GetOutDataNodes().empty()) {
+      node_order_.emplace_back(node);
+    }
+  }
+
+  // 执行前融分割
+  partition_ = false;
+
+  for (auto node : guarantee_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsReduce(node)) {
+      // 执行前融分割
+      GELOGI("Reduce node %s, applying pre-fusion guarantee template.",
+             node->GetName().c_str());
+      GE_CHK_STATUS_RET(PartitionReducePreFusion(node, guarantee_graph));
+    }
+  }
+
+  // 如果发生了分割，创建新的任务
+  if (partition_) {
+    std::sort(node_order_.begin(), node_order_.end(), [](const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs) {
+      return lhs->GetOpDescBarePtr()->GetId() < rhs->GetOpDescBarePtr()->GetId();
+    });
+
+    // 打印分割前的图状态（用于调试）
+    ascir::utils::DumpGraph(optimize_graph, "guarantee_before_partition");
+    ascir::utils::DumpGraph(guarantee_graph, "guarantee_after_partition");
+
+    // 创建 guarantee 模板任务
+    ScheduleTask guarantee_task{guarantee_graph, {}, "guarantee", {}, ReduceTemplateType::kGuarantee};
+
+    // 对图进行分组
+    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(
+        guarantee_graph, guarantee_task.grouped_graphs, node_order_));
+
+    tasks.emplace_back(std::move(guarantee_task));
+
+    GELOGI("Generated reduce pre-fusion guarantee template with %zu groups.",
+           guarantee_task.grouped_graphs.size());
+  }
+
+  return ge::GRAPH_SUCCESS;
 }
 }
