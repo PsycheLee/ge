@@ -809,6 +809,7 @@ Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &con
     }
   }
   GE_ASSERT_SUCCESS(AssembleShapeInfoAddrs(context, dynamic_args_desc, level_addr_idx, args_format_holder));
+  GELOGD("[OM2] All Args are successfully generated according to the args format.");
 
   return SUCCESS;
 }
