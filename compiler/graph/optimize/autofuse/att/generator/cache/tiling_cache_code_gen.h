@@ -37,13 +37,6 @@ public:
   virtual ge::Status GenFixedSizeHashMapDef(ge::CodePrinter& code_printer) = 0;
 
   /**
-   * @brief 生成缓存开关检查代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  virtual ge::Status GenCacheSwitchCode(ge::CodePrinter& code_printer) = 0;
-
-  /**
    * @brief 生成常量定义代码
    * @param code_printer 代码打印器
    * @param input_vars_size 输入变量大小
