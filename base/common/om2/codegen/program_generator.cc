@@ -19,6 +19,7 @@
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/node_utils.h"
 #include "framework/common/debug/ge_log.h"
+#include "graph/utils/tensor_utils.h"
 
 namespace ge {
 namespace {
@@ -350,16 +351,22 @@ Status GenConstInputs(Om2CodegenContext &context, std::vector<AstNode *> &const_
                       const OpDescPtr &op_desc,
                       std::unordered_map<int64_t, std::string> &weight_offset_to_varname) {
   const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
-  const auto &input_offsets = op_desc->GetInputOffset();
   for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
     if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
-      int64_t data_offset = input_offsets[i];
+      const GeTensorDescPtr tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
+      if (tensor_desc == nullptr) {
+        continue;
+      }
+      // 使用与 GenInputAddrCode 相同的方式获取 data_offset
+      int64_t data_offset = 0;
+      GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, data_offset));
+
       if (weight_offset_to_varname.find(data_offset) != weight_offset_to_varname.end()) {
         continue;
       }
       std::string input_ptr_name = "const_" + std::to_string(weight_offset_to_varname.size());
       const_input_ast_nodes.push_back(RAW_CODE_STMT("  auto " + input_ptr_name + " = GET_ADDR(total_weight_mem_ptr_, " +
-        std::to_string(input_offsets[i]) + ");"));
+        std::to_string(data_offset) + ");"));
       weight_offset_to_varname[data_offset] = input_ptr_name;
     }
   }

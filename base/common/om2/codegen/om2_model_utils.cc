@@ -303,7 +303,6 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
   std::vector<int32_t> workspace_no_reuse_scope;
   const bool has_workspace_no_reuse_scope =
       AttrUtils::GetListInt(context.op_desc, ATTR_NAME_WORKSPACE_MEMORY_NO_REUSE_SCOPE, workspace_no_reuse_scope);
-  GEEVENT("[XZK] workspace_addr_nodes size %zu", workspace_addr_nodes.size());
   workspace_addr_nodes.reserve(v_workspace_bytes.size());
   for (size_t i = 0U; i < v_workspace_bytes.size(); ++i) {
     // Temporary solution, the aicpu workspace of multiple images cannot be shared.
@@ -335,9 +334,7 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
 
     const auto op_index = context.op_index;
     std::string ws_ptr_name = "op" + std::to_string(op_index) + "_ws" + std::to_string(i);
-    GEEVENT("[XZK] before emplace back, index %zu", i);
     workspace_addr_nodes.emplace_back();
-    GEEVENT("[XZK] after emplace back, index %zu", i);
     workspace_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(
       "  auto " + ws_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
       std::to_string(v_workspace_offset[i]) + ");"));
