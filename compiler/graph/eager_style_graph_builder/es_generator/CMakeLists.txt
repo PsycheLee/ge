@@ -36,6 +36,7 @@ add_library(gen_esb_impl STATIC
         utils.cc
         generator_manager.cc
         history/history_registry_interface.cc
+        history/warning_formatter.cc
         history/history_registry_reader.cc
         history/history_registry_writer.cc
         history/history_registry_utils.cc

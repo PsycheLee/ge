@@ -15,6 +15,7 @@
 
 #include "history_registry_reader.h"
 #include "overload_planner.h"
+#include "warning_formatter.h"
 namespace ge {
 namespace es {
 namespace history {
@@ -39,7 +40,9 @@ OverloadPlan PlanCppOverloads(const IrOpProto &current,
                               std::vector<std::string> &warnings) {
   OverloadPlanner planner;
   auto plan = planner.Plan(current, history);
-  warnings.insert(warnings.end(), plan.warnings.begin(), plan.warnings.end());
+  for (const auto &warning: plan.warnings) {
+    warnings.emplace_back(FormatWarning(warning));
+  }
   return plan;
 }
 }  // namespace history
