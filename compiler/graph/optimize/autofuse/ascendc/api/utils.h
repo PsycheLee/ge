@@ -279,7 +279,7 @@ constexpr __aicore__ static inline T AfInfinity() {
   return T();
 }
 
-static constexpr float ROUND_TO_NEAREST_INT_BIAS = 0.5f;
+static constexpr float ROUND_TO_NEAREST_INT_BIAS = 0.2f;
 template<typename T>
 inline __aicore__ uint32_t ConvertToUint32(T value) {
   if constexpr (std::is_floating_point<T>::value) {
