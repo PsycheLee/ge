@@ -87,15 +87,5 @@ static inline bool SaveGroupCache(const std::array<uint32_t, kInputShapeSize>& k
 
   return ge::SUCCESS;
 }
-
-ge::Status GroupLevelCacheGen::GenCacheSwitchCode(ge::CodePrinter &code_printer) {
-  // 缓存仅在编译时控制，运行时始终启用（如果生成了缓存代码）
-  code_printer.AddLine(R"(
-bool IsCacheEnabled() {
-  return true;  // 缓存开关在编译时确定，运行时始终启用
-}
-)");
-  return ge::SUCCESS;
-}
 } // namespace cache
 } // namespace att

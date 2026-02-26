@@ -52,13 +52,6 @@ public:
    */
   ge::Status GenGroupCacheFunctions(ge::CodePrinter &code_printer,
                                     const std::string &tiling_data_type_name);
-
-  /**
-   * @brief 生成缓存开关检查代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  ge::Status GenCacheSwitchCode(ge::CodePrinter &code_printer) override;
 };
 } // namespace cache
 } // namespace att

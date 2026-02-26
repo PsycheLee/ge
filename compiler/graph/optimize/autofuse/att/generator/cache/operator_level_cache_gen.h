@@ -50,13 +50,6 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
                                               const std::string &tiling_data_type_name);
 
   /**
-   * @brief 生成缓存开关检查代码
-   * @param code_printer 代码打印器
-   * @return ge::Status
-   */
-  ge::Status GenCacheSwitchCode(ge::CodePrinter &code_printer) override;
-
-  /**
    * @brief 生成TilingCacheContext类定义
    * @param code_printer 代码打印器
    * @param tiling_data_type_name TilingData类型名称
@@ -140,8 +133,7 @@ class OperatorLevelCacheGen : public TilingCacheCodeGen {
    * @param tiling_data_type_name TilingData类型名称
    * @return 生成的代码字符串
    */
-  static std::string GenSaveOperatorCacheImpl(const std::string& tiling_data_type_name);
-
+  static std::string GenSaveOperatorCacheImpl(const std::string &tiling_data_type_name);
 };
 } // namespace cache
 
