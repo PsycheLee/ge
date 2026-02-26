@@ -256,7 +256,9 @@ Graph BuildParallelGroupTagGraph() {
  *        |                  |
  *     700Relu   ==>>  PartitionedCall
  *        |                  |
- *   sub_output1         NetOutput
+ *   HcomAllReduce        NetOutput
+ *        |
+ *   sub_output1
  */
 Graph BuildPartitionedCallGraph() {
   DEF_GRAPH(sub) {
@@ -345,6 +347,81 @@ Graph BuildStaticFftsGraph() {
   sgt1->SetGraphUnknownFlag(false);
 
   return ToGeGraph(root);
+}
+
+/**
+ *      Data
+ *       |
+ *     relu1
+ *       |    \
+ *     relu2     HcomAllReduce
+ *       |         |
+ *     relu3       |
+ *       |       /
+ *     netoutput
+ */
+Graph BuildGraphWithAicoreHcclParallel() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Data", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("relu3", RELU)->NODE("output", NETOUTPUT));
+    CHAIN(NODE("relu1")->NODE("HcomAllReduce", HCOMALLREDUCE)->EDGE(0, 1)->NODE("relu3"));
+  };
+  return ToGeGraph(g1);
+}
+
+/**
+ *      Data
+ *       |
+ *     relu1
+ *       |
+ *    HcomAllReduce
+ *       |
+ *     relu2
+ *       |
+ *     relu3
+ *       |
+ *   netoutput
+ */
+Graph BuildGraphWithAicoreHcclSerial() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Data", DATA)
+              ->NODE("relu1", RELU)
+              ->NODE("HcomAllReduce", HCOMALLREDUCE)
+              ->NODE("relu2", RELU)
+              ->NODE("relu3", RELU)
+              ->NODE("output", NETOUTPUT));
+  };
+  return ToGeGraph(g1);
+}
+
+/**
+ *        Data
+ *       |   \
+ *     relu1  |
+ *       |    |
+ *    HcomAllReduce1
+ *       |       \
+ *     relu2    HcomAllReduce1
+ *       |      /
+ *       relu3
+ *       |
+ *   netoutput
+ */
+Graph BuildGraphWithAicoreHcclSerialAndMultiHcclSerial() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("Data", DATA)
+              ->NODE("relu1", RELU)
+              ->NODE("HcomAllReduce1", HCOMALLREDUCE)
+              ->NODE("relu2", RELU)
+              ->NODE("relu3", RELU)
+              ->NODE("output", NETOUTPUT));
+    CHAIN(NODE("Data")
+              ->EDGE(0, 1)
+              ->NODE("HcomAllReduce1")
+              ->NODE("HcomAllReduce2", HCOMALLREDUCE)
+              ->EDGE(0, 1)
+              ->NODE("relu3"));
+  };
+  return ToGeGraph(g1);
 }
 
 Graph BuildGraphWithBigSqeNum() {
@@ -1363,7 +1440,7 @@ TEST_F(STEST_stream_allocator, partitionedcall_with_subgraph) {
     EXPECT_EQ(stream_id, 0);
     std::vector<int64_t> active_stream_list;
     AttrUtils::GetListInt(active1->GetOpDesc(), "active_stream_list", active_stream_list);
-    EXPECT_EQ(active_stream_list.size(), 3);
+    EXPECT_EQ(active_stream_list.size(), 2);
     EXPECT_EQ(active_stream_list[0], 1);
     EXPECT_EQ(active_stream_list[1], 2);
   };
@@ -1527,9 +1604,69 @@ TEST_F(STEST_stream_allocator, PartitionedcallWithSubgraph_Success_EnableNotify)
     EXPECT_EQ(stream_id, 0);
     std::vector<int64_t> active_stream_list;
     AttrUtils::GetListInt(active1->GetOpDesc(), "active_stream_list", active_stream_list);
-    EXPECT_EQ(active_stream_list.size(), 3);
+    EXPECT_EQ(active_stream_list.size(), 2);
     EXPECT_EQ(active_stream_list[0], 1);
     EXPECT_EQ(active_stream_list[1], 2);
+  };
+}
+
+TEST_F(STEST_stream_allocator, AicoreHcclParallel) {
+  auto graph =  BuildGraphWithAicoreHcclParallel();
+  std::map<string, string> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<InputTensorInfo> inputs;
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto all_reduce = graph->FindNode("HcomAllReduce");
+    ASSERT_NE(all_reduce, nullptr);
+    EXPECT_EQ(all_reduce->GetOpDesc()->GetStreamId(), 0);
+    auto relu2 = graph->FindNode("relu2");
+    ASSERT_NE(relu2, nullptr);
+    EXPECT_EQ(relu2->GetOpDesc()->GetStreamId(), 1);
+  };
+}
+
+TEST_F(STEST_stream_allocator, AicoreHcclSerial) {
+  auto graph =  BuildGraphWithAicoreHcclSerial();
+  std::map<string, string> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<InputTensorInfo> inputs;
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto all_reduce = graph->FindNode("HcomAllReduce");
+    ASSERT_NE(all_reduce, nullptr);
+    EXPECT_EQ(all_reduce->GetOpDesc()->GetStreamId(), 0);
+    auto relu2 = graph->FindNode("relu2");
+    ASSERT_NE(relu2, nullptr);
+    EXPECT_EQ(relu2->GetOpDesc()->GetStreamId(), 0);
+  };
+}
+
+TEST_F(STEST_stream_allocator, AicoreHcclSerialAndMultiHcclSerial) {
+  auto graph =  BuildGraphWithAicoreHcclSerialAndMultiHcclSerial();
+  std::map<string, string> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<InputTensorInfo> inputs;
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto all_reduce1 = graph->FindNode("HcomAllReduce1");
+    ASSERT_NE(all_reduce1, nullptr);
+    EXPECT_EQ(all_reduce1->GetOpDesc()->GetStreamId(), 0);
+    auto relu2 = graph->FindNode("relu2");
+    ASSERT_NE(relu2, nullptr);
+    EXPECT_EQ(relu2->GetOpDesc()->GetStreamId(), 1);
   };
 }
 
