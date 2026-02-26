@@ -613,6 +613,8 @@ Status HybridModelBuilder::UpdateAnchorStatus(const NodePtr &node) {
   if (NodeUtils::SetAllAnchorStatus(node) != GRAPH_SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Invoke][SetAllAnchorStatus] failed for node:[%s(%s)].",
            node->GetName().c_str(), node->GetType().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "SetAllAnchorStatus failed for node:[%s(%s)].",
+                      node->GetName().c_str(), node->GetType().c_str());
     return INTERNAL_ERROR;
   }
   for (const auto &anchor : node->GetAllInDataAnchors()) {
@@ -621,18 +623,24 @@ Status HybridModelBuilder::UpdateAnchorStatus(const NodePtr &node) {
       if (AnchorUtils::SetStatus(anchor, ANCHOR_SUSPEND) != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Invoke][SetStatus] failed to set ANCHOR_SUSPEND, node:[%s(%s)].",
                node->GetName().c_str(), node->GetType().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "SetStatus failed to set ANCHOR_SUSPEND, node:[%s(%s)].",
+                          node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
     } else if (peer_anchor->GetOwnerNode()->GetType() == CONSTANT) {
       if (AnchorUtils::SetStatus(anchor, ANCHOR_CONST) != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Invoke][SetStatus] failed to set ANCHOR_CONST, node:[%s(%s)].",
                node->GetName().c_str(), node->GetType().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "SetStatus failed to set ANCHOR_CONST, node:[%s(%s)].",
+                          node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
     } else {
       if (AnchorUtils::SetStatus(anchor, ANCHOR_DATA) != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Invoke][SetStatus] failed to set ANCHOR_DATA, node:[%s(%s)].",
                node->GetName().c_str(), node->GetType().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "SetStatus failed to set ANCHOR_DATA, node:[%s(%s)].",
+                          node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
     }

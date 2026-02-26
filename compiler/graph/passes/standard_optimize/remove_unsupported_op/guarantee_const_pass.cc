@@ -29,6 +29,7 @@ Status GuaranteeConstPass::Run(NodePtr &node) {
   std::string type;
   Status status_ret = GetOriginalType(node, type);
   if (status_ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get original type for node:%s failed", node->GetName().c_str());
     GELOGE(status_ret, "[Get][OriginalType] for node:%s failed", node->GetName().c_str());
     return status_ret;
   }
@@ -36,6 +37,9 @@ Status GuaranteeConstPass::Run(NodePtr &node) {
     return SUCCESS;
   }
   if (node->GetOpDesc()->GetAllInputsSize() != kGuaranteeConstInputsSize) {
+    REPORT_INNER_ERR_MSG("E19999", "Num:%zu of input desc in node:%s(%s) not equal to %u, "
+                      "check invalid", node->GetOpDesc()->GetAllInputsSize(),
+                      node->GetName().c_str(), node->GetType().c_str(), kGuaranteeConstInputsSize);
     GELOGE(PARAM_INVALID, "[Check][Param] Num:%zu of input desc in node:%s(%s) not equal to %u",
            node->GetOpDesc()->GetAllInputsSize(),
            node->GetName().c_str(), node->GetType().c_str(), kGuaranteeConstInputsSize);

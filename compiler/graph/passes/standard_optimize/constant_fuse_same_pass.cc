@@ -186,6 +186,8 @@ Status ConstantFuseSamePass::FuseConstNodes(ComputeGraphPtr &graph,
         return FAILED;
       }
       if (GraphUtils::RemoveNodeWithoutRelink(graph, node) != SUCCESS) {
+        REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+                          node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
         GELOGE(FAILED, "[Remove][Node] %s(%s) Without Relink in graph:%s failed.",
                node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
         return FAILED;

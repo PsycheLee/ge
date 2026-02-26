@@ -118,6 +118,11 @@ Status AssignRemovePass::OptimizedAssignNode(NodePtr &assign_node) {
       return FAILED;
     }
     if (GraphUtils::AddEdge(value_peer_anchor, ref_peer_anchor->GetOwnerNode()->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:0) failed",
+                        value_peer_anchor->GetOwnerNode()->GetName().c_str(),
+                        value_peer_anchor->GetOwnerNode()->GetType().c_str(), value_peer_anchor->GetIdx(),
+                        ref_peer_anchor->GetOwnerNode()->GetName().c_str(),
+                        ref_peer_anchor->GetOwnerNode()->GetType().c_str());
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:0) failed",
              value_peer_anchor->GetOwnerNode()->GetName().c_str(),
              value_peer_anchor->GetOwnerNode()->GetType().c_str(), value_peer_anchor->GetIdx(),

@@ -215,6 +215,9 @@ Status AttachStreamLabelPass::UpdateEnterNode(const std::vector<NodePtr> &enter_
     bool get_attr = AttrUtils::GetListStr(active_node->GetOpDesc(), ATTR_NAME_ACTIVE_LABEL_LIST, active_label_list) &&
                     (active_label_list.size() == 1) && !active_label_list[0].empty();
     if (!get_attr) {
+      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed",
+                        ATTR_NAME_ACTIVE_LABEL_LIST.c_str(),
+                        active_node->GetName().c_str(), active_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Get][Attr] %s of op:%s(%s) failed.", ATTR_NAME_ACTIVE_LABEL_LIST.c_str(),
              active_node->GetName().c_str(), active_node->GetType().c_str());
       return INTERNAL_ERROR;

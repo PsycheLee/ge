@@ -131,6 +131,10 @@ Status TransFormatNchwToFzC04(const TransArgs &args, TransResult &result) {
     GELOGE(ret, "[Trans][Formats]Failed from NCHW to HWCN, src_shape %s, src_data_type %s",
            ShapeToString(args.src_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failede to trans formats from NCHW to HWCN, src_shape %s, "
+                      "src_data_type %s",
+                      ShapeToString(args.src_shape).c_str(),
+                      TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
     return ret;
   }
 
@@ -426,6 +430,7 @@ Status FormatTransfer4DToFZC04::TransFormat(const TransArgs &args, TransResult &
   auto ret = PaddingNC(nchw_to_dst_args, args_tmp, dst);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Padding][NCAxis]Failed, error_code %u", ret);
+    REPORT_INNER_ERR_MSG("E19999", "Padding in NC axis failed, error_code %u", ret);
     return ret;
   }
 

@@ -83,6 +83,11 @@ Status CondRemovePass::RemoveDeadCondLink(const int32_t index, const NodePtr &no
   const auto &peerout_anchor = in_anchor->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(peerout_anchor);
   if (GraphUtils::RemoveEdge(peerout_anchor, in_anchor) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Remove edge between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:%d) failed",
+                      peerout_anchor->GetOwnerNode()->GetName().c_str(),
+                      peerout_anchor->GetOwnerNode()->GetType().c_str(), peerout_anchor->GetIdx(),
+                      in_anchor->GetOwnerNode()->GetName().c_str(), in_anchor->GetOwnerNode()->GetType().c_str(),
+                      in_anchor->GetIdx());
     GELOGE(FAILED, "[Remove][Edge] from node %s index %d to node %s index %d.",
            peerout_anchor->GetOwnerNode()->GetName().c_str(), peerout_anchor->GetIdx(),
            in_anchor->GetOwnerNode()->GetName().c_str(), in_anchor->GetIdx());

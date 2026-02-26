@@ -306,6 +306,7 @@ int Pb2Json::AttrReplaceKV(Json &json, const std::vector<string> &idx2name,
     std::string attr_name;
     auto ret = EnumAttrUtils::GetAttrName(idx2name, use_string_val, key, attr_name, is_value_string);
     if (ret != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Key convert failed.");
       return -1;
     }
     key = attr_name;

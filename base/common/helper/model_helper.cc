@@ -240,6 +240,8 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][SizeToModelDef]Failed, model %s, error_code %u",
            ge_model->GetName().c_str(), ret);
+    REPORT_INNER_ERR_MSG("E19999", "Save SizeToModelDef failed, model %s, error_code %u",
+                      ge_model->GetName().c_str(), ret);
     return ret;
   }
 
@@ -636,18 +638,24 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   if (SaveModelWeights(om_file_save_helper, ge_model, model_index) != SUCCESS) {
     GELOGE(FAILED, "[Save][ModelWeights]Failed, model %s, model index %zu",
            ge_model->GetName().c_str(), model_index);
+    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save mode weights failed, model %s, model index %zu",
+                      ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
 
   if (SaveModelTbeKernel(om_file_save_helper, ge_model, model_index) != SUCCESS) {
      GELOGE(FAILED, "[Save][ModelTbeKernel]Failed, model %s, model index %zu",
             ge_model->GetName().c_str(), model_index);
+     REPORT_INNER_ERR_MSG("E19999", "ModelHelper save model tbe kernel failed, model %s, "
+                       "model index %zu", ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
 
   if (SaveModelCustAICPU(om_file_save_helper, ge_model, model_index) != SUCCESS) {
     GELOGE(FAILED, "[Save][ModelCustAICPU]Failed, model %s, model index %zu",
            ge_model->GetName().c_str(), model_index);
+    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save model cust aicpu failed, model %s "
+                      "model index %zu", ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
 
@@ -665,6 +673,8 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   if (output_file.empty()) {
     GELOGE(FAILED, "[Save][Model]GraphBuilder SaveModel received invalid file name prefix, "
            "model %s", ge_model->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "GraphBuilder SaveModel received invalid file name prefix, "
+                      "model %s", ge_model->GetName().c_str());
     return FAILED;
   }
 
