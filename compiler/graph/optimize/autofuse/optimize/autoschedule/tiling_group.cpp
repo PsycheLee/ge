@@ -383,17 +383,41 @@ Status TilingGroup::GenReduceTilingGroupFullLoad(ge::AscNode &node, AxisGroup &a
   axes_group.axes_order.resize(axes.size());
   std::vector<ascir::SizeExpr> src_strides;
   GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
-  axes_group.n_group = CalcReduceAxes(src_strides, node.outputs[0].attr.strides, axes);
+  // 先计算出原始的reduce轴集合
+  auto original_n_group = CalcReduceAxes(src_strides, node.outputs[0].attr.strides, axes);
+  std::set<ascir::AxisId> original_n_group_set(original_n_group.begin(), original_n_group.end());
+
+  bool found_first_r_axis = false;
   int64_t y_order_index = 0;
-  int64_t r_order_index = axes.size() - axes_group.n_group.size();
+  // 注意：n_group的大小是动态的，所以不能预先计算r_order_index
+  std::vector<size_t> n_axis_indices;  // 记录n_group轴的原始索引
+
   for (size_t i = 0; i < axes.size(); ++i) {
-    if (std::find(axes_group.n_group.begin(), axes_group.n_group.end(), axes[i]) == axes_group.n_group.end()) {
-      axes_group.y_group.push_back(axes[i]);
-      axes_group.axes_order[y_order_index++] = i;
+    if (original_n_group_set.count(axes[i]) > 0) {
+      // 是reduce轴
+      found_first_r_axis = true;
+      axes_group.n_group.push_back(axes[i]);
+      n_axis_indices.push_back(i);
     } else {
-      axes_group.axes_order[r_order_index++] = i;
+      // 不是reduce轴
+      if (!found_first_r_axis) {
+        // 遇到第一个r轴之前，非reduce轴放入y_group
+        axes_group.y_group.push_back(axes[i]);
+        axes_group.axes_order[y_order_index++] = i;
+      } else {
+        // 遇到第一个r轴之后，非reduce轴也放入n_group（不参与切分）
+        axes_group.n_group.push_back(axes[i]);
+        n_axis_indices.push_back(i);
+      }
     }
   }
+
+  // 填充n_group轴的axes_order
+  int64_t r_order_index = y_order_index;
+  for (auto idx : n_axis_indices) {
+    axes_group.axes_order[r_order_index++] = idx;
+  }
+
   return ge::SUCCESS;
 }
 

@@ -226,7 +226,8 @@ Status AutoSchedule::DoAutoSchedule() {
                     graph_.GetName().c_str());
 
   const bool is_last_axis_reduce = ScheduleUtils::IsLastAxisReduce(graph_);
-  const bool is_reduce_full_load = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad);
+  const bool is_reduce_full_load = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad ||
+                                    reduce_template_ == optimize::ReduceTemplateType::kGuarantee);
   for (size_t index = 0UL; index < tiling_cases.size(); ++index) {
     GE_CHK_STATUS_RET(ProcessOneTilingCase(tiling_cases[index], index, is_last_axis_reduce, is_reduce_full_load),
                       "Failed to process tiling case %zu for graph: [%s]", index, graph_.GetName().c_str());
@@ -245,7 +246,8 @@ Status AutoSchedule::DoAutoSchedule() {
 }
 
 Status AutoSchedule::PrepareTilingCases(std::vector<TilingCase> &tiling_cases) {
-  const bool is_reduce_full_load = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad);
+  const bool is_reduce_full_load = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad ||
+                                    reduce_template_ == optimize::ReduceTemplateType::kGuarantee);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_, is_reduce_full_load),
                     "Gen tiling group failed for graph: [%s]", graph_.GetName().c_str());
   TilingGroup::NormGroup(axes_group_);
