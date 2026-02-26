@@ -47,6 +47,8 @@ constexpr size_t MAX_OUTPUT_SHAPE_INFO_SIZE = MIN_OUTPUT_SHAPE_INFO_SIZE + stati
 constexpr size_t DYNAMIC_BATCH_SIZE = 1U;
 constexpr size_t DYNAMIC_HW_SIZE = 2U;
 constexpr size_t TENSOR_NAME_ATTR_NUM = 5U;
+constexpr size_t FILE_MAGIC_HEADER_SIZE = 4U;
+constexpr uint8_t OM2_MAGIC[] = {0x50, 0x4B, 0x03, 0x04};
 constexpr int32_t DEFAULT_SYNC_TIMEOUT = -1;
 constexpr uint16_t kStartTag = 0U;
 constexpr uint16_t kEndTag = 1U;
@@ -443,21 +445,6 @@ static aclError Om2ModelLoadFromFileWithMem(const char_t *const modelPath, uint3
     return ACL_SUCCESS;
 }
 
-static aclError Om2ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, uint32_t *const modelId) {
-    ge::ModelData modelData = {};
-    modelData.model_data = const_cast<void *>(model);
-    modelData.model_len = static_cast<uint64_t>(modelSize);
-    ge::Status errorStatus = ge::SUCCESS;
-    std::unique_ptr<gert::Om2ModelExecutor> executor = gert::LoadOm2ExecutorFromData(modelData, errorStatus);
-    if (errorStatus != ge::SUCCESS) {
-        ACL_LOG_CALL_ERROR("[Model][FromData]call gert::LoadOm2ExecutorFromData failed, ge result[%u]", errorStatus);
-        return ACL_GET_ERRCODE_GE(static_cast<int32_t>(errorStatus));
-    }
-    ACL_REQUIRES_NOT_NULL(executor);
-    acl::AclResourceManager::GetInstance().AddOm2Executor(*modelId, std::move(executor), nullptr);
-    return ACL_SUCCESS;
-}
-
 static aclError ModelLoadFromMemWithMem(const void *const model, const size_t modelSize, const std::string &modelPath,
                                         uint32_t *const modelId, const ge::ModelLoadArg &loadArgs,
                                         const char_t *const weightPath, const int32_t priority)
@@ -506,6 +493,19 @@ static aclError IsSupportRuntimeV2WithModelPath(const char *filePath, bool &isSu
         return static_cast<aclError>(ret);
     }
     return ACL_SUCCESS;
+}
+
+static aclError IsSupportOm2Executor(const char* filePath, bool &isSupportOm2) {
+  std::ifstream file(filePath, std::ios::binary);
+  if (!file.is_open()) {
+    ACL_LOG_INNER_ERROR("[Init][Env]Opening file failed!");
+    return ACL_ERROR_FAILURE;
+  }
+  uint8_t magic[FILE_MAGIC_HEADER_SIZE];
+  file.read(reinterpret_cast<char*>(magic), FILE_MAGIC_HEADER_SIZE);
+  ACL_REQUIRES_EQ(file.gcount(), FILE_MAGIC_HEADER_SIZE);
+  isSupportOm2 = (memcmp(magic, OM2_MAGIC, FILE_MAGIC_HEADER_SIZE) == 0);
+  return ACL_SUCCESS;
 }
 
 static aclError GetBundleNumAndOffset(const void *const model, const size_t modelSize,
@@ -2209,14 +2209,14 @@ aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelPath);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
     bool isSupportOm2 = false;
-    ACL_REQUIRES_OK(gert::IsOm2Model(modelPath, isSupportOm2));
+    ACL_REQUIRES_OK(acl::IsSupportOm2Executor(modelPath, isSupportOm2));
     if (isSupportOm2) {
-        const aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
-        if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from file failed, path [%s]", modelPath);
-        }
-        ACL_LOG_INFO("Successfully execute aclmdlLoadFromFile, modelId[%u], modelPath[%s]", *modelId, modelPath);
-        return ret;
+      aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
+      if (ret != ACL_SUCCESS) {
+        ACL_LOG_ERROR("Load model from file failed!");
+      }
+      ACL_LOG_ERROR("successfully execute aclmdlLoadFromFile");
+      return ret;
     }
 
     aclError ret = ACL_SUCCESS;
@@ -2267,17 +2267,6 @@ aclError aclmdlLoadFromMemImpl(const void *model, size_t modelSize, uint32_t *mo
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(model);
     ACL_REQUIRES_POSITIVE_WITH_INPUT_REPORT(modelSize);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(modelId);
-    bool isSupportOm2 = false;
-    ACL_REQUIRES_OK(gert::IsOm2Model(model, modelSize, isSupportOm2));
-    if (isSupportOm2) {
-        auto ret = acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId);
-        if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from memory failed");
-        }
-        ACL_LOG_INFO("Successfully execute aclmdlLoadFromMem, modelId[%u]", *modelId);
-        return ret;
-    }
-
     bool isSupportRT2 = false;
     ACL_REQUIRES_OK(acl::IsSupportRuntimeV2WithModelData(model, modelSize, isSupportRT2));
     aclError ret = ACL_SUCCESS;
@@ -3407,6 +3396,10 @@ aclError aclmdlLoadWithConfigImpl(const aclmdlConfigHandle *handle, uint32_t *mo
     switch (static_cast<int32_t>(handle->mdlLoadType)) {
         case ACL_MDL_LOAD_FROM_FILE:
         {
+            ACL_REQUIRES_OK(acl::IsSupportOm2Executor(handle->loadPath.c_str(), isSupportOm2));
+            if (isSupportOm2) {
+                return acl::Om2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId);
+            }
             ACL_REQUIRES_OK(acl::CheckIsRuntimeV2WithConfig(handle, handle->loadPath.c_str(), nullptr, 0, isSupportRT2));
             if (isSupportRT2) {
                 return acl::RuntimeV2ModelLoadFromFileWithMem(handle->loadPath.c_str(), modelId, nullptr, 0U,
