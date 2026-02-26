@@ -147,6 +147,7 @@ void SampleQwenLlm::OutputModelResult()
 
 Result SampleQwenLlm::Process()
 {
+    INFO_LOG("Start to Process.");
     std::vector<int32_t> inputIds;
     // 填充一些示例 token IDs (实际应该从 tokenizer 获取)
     inputIds.push_back(100);  // 你好
@@ -160,6 +161,7 @@ Result SampleQwenLlm::Process()
     modelInput_ = std::make_shared<AclLlmModelInput>(inputIds, numLayers);
     modelOutput_ = std::make_shared<AclModelOutput>(modelDesc_->GetModelDesc());
 
+    INFO_LOG("Start to execute model.");
     aclError ret = aclmdlExecute(modelId_, modelInput_->GetDataSet(), modelOutput_->GetDataSet());
     if (ret != SUCCESS) {
         return FAILED;
@@ -168,13 +170,12 @@ Result SampleQwenLlm::Process()
     // 打印前几个输出以验证
     std::cout << "  前 5 个输出:" << std::endl;
 
-    size_t ouputNum = aclmdlGetNumOutputs(modelDesc_->GetModelDesc());
-    aclmdlDataset *output = aclmdlCreateDataset();
+    size_t outputNum = aclmdlGetNumOutputs(modelDesc_->GetModelDesc());
     for (size_t i = 0; i < outputNum && i < 5; ++i) {
         size_t outputSize = aclmdlGetOutputSizeByIndex(modelDesc_->GetModelDesc(), i);
-        aclDataBuffer* outputDataBuffer = aclmdlGetDatasetBuffer(output, i);
+        aclDataBuffer* outputDataBuffer = aclmdlGetDatasetBuffer(modelOutput_->GetDataSet(), i);
 
-        void* outputBuffer = nullptr;
+        void *outputBuffer = nullptr;
         if (outputDataBuffer != nullptr) {
             outputBuffer = aclGetDataBufferAddr(outputDataBuffer);
         }
@@ -183,7 +184,7 @@ Result SampleQwenLlm::Process()
 
         if (i == 0 && outputBuffer != nullptr) {
             // 获取 logits (使用 float 类型)
-            size_t numElements = 151936;
+            size_t numElements = outputSize / sizeof(float);
             std::vector<float> logits(numElements);
 
             aclError copyRet = aclrtMemcpy(logits.data(), outputSize,
@@ -192,7 +193,7 @@ Result SampleQwenLlm::Process()
 
             if (copyRet == ACL_SUCCESS) {
                 // 找到最大概率的 token
-                size_t vocabSize = config_.vocabSize;
+                size_t vocabSize = 151936;
                 size_t seqLen = numElements / vocabSize;
 
                 if (seqLen > 0) {
