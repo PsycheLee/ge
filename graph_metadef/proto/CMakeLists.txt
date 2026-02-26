@@ -153,7 +153,7 @@ set(STUB_SRC_LIST
 add_custom_command(
     OUTPUT ${STUB_SRC_LIST}
     COMMAND echo "Generating stub files."
-            && ${HI_PYTHON} ${CMAKE_CURRENT_LIST_DIR}/stub/gen_stubapi.py ${GE_METADEF_INC_DIR}/external ${CMAKE_CURRENT_BINARY_DIR}
+            && ${HI_PYTHON} ${CMAKE_CURRENT_LIST_DIR}/stub/gen_stubapi.py ${GE_METADEF_INC_DIR} ${CMAKE_CURRENT_BINARY_DIR}
             && echo "Generating stub files end."
 )
 
