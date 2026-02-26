@@ -101,10 +101,12 @@ void CreateOpmasterSo2EnvInfoFunc(std::string opp_path, bool env_initialized = f
   system(command.c_str());
 }
 
+// toto test
+/*
 void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = false) {
   auto base_path = EnvPath().GetAirBasePath();
   GELOGD("base_path :%s", base_path.c_str());
-  std::string command = "find " + base_path + " -name " + "libprofapi.so";
+  std::string command = "find " + base_path + " -name " + "libprofiler_stub.so";
   char retmsg[1024];
   (void)SuperSystem(command.c_str(), retmsg, sizeof(retmsg));
   std::string op_impl_path = retmsg;
@@ -115,7 +117,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   system(("mkdir -p " + path_vendors).c_str());
   system(("echo 'load_priority=customize' > " + path_config).c_str());
 
-  std::string inner_x86_op_master_path = opp_path + kInner + kx86OpMasterPath;
+  std::string inner_x86_op_master_path = opp_path + kx86OpMasterPath;
   GELOGD("inner_x86_op_master_path:%s", inner_x86_op_master_path.c_str());
   system(("mkdir -p " + inner_x86_op_master_path).c_str());
   std::string opmaster_rt2_path = inner_x86_op_master_path + kOpMaster;
@@ -123,7 +125,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 
-  std::string inner_x86_ops_proto_path = opp_path + kInner + kx86OpsProtoPath;
+  std::string inner_x86_ops_proto_path = opp_path + kx86OpsProtoPath;
   GELOGD("inner_x86_ops_proto_path:%s", inner_x86_ops_proto_path.c_str());
   system(("mkdir -p " + inner_x86_ops_proto_path).c_str());
   std::string opsproto_rt2_path = inner_x86_ops_proto_path + kOpsProto;
@@ -131,6 +133,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 }
+*/
 
 int32_t GetOmSoFilesNumFromDisk() {
   char path_env[MMPA_MAX_PATH] = {0};

@@ -80,13 +80,13 @@ target_compile_options(helper_runtime_test PRIVATE
 target_link_libraries(helper_runtime_test
     intf_pub
     -Wl,-z,muldefs
+    model_deployer
     udf_static
     dflow_runner
     ge_compiler
     flow_graph
     ge_runner_v2
     ge_runner
-    model_deployer
     npu_sched_model_loader
     deployer_daemon_static
     npu_executor_static
@@ -105,6 +105,7 @@ target_link_libraries(helper_runtime_test
     ge_graph_dsl df_st_stubs ge_running_env ge_runtime_stub ascendcl_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
     data_flow_base
+    -lrt -ldl -lpthread
 )
 
 include(CTest)
