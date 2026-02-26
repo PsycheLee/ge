@@ -87,7 +87,7 @@ private:
 
 class AclLlmModelInput {
     public:
-    AclLlmModelInput(const std::vector<int32_t>& inputIds, int numLayers);
+    AclLlmModelInput(const std::vector<std::vector<int32_t>>& inputs, aclmdlDesc *modelDesc);
     ~AclLlmModelInput();
     aclmdlDataset *GetDataSet();
 private:

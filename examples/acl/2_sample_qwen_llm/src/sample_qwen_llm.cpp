@@ -8,13 +8,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <iostream>
 #include "../../common/sampleDevice.h"
 #include "../../common/sampleModel.h"
 #include "../../common/utils.h"
 
 using namespace std;
-bool g_isDevice = false;
 
 class SampleQwenLlm {
 public:
@@ -33,8 +31,6 @@ private:
     std::shared_ptr<AclStream> stream_;
 
     // Model.
-    std::shared_ptr<AclModelWeight> modelWeight_;
-    std::shared_ptr<AclModelWork> modelWork_;
     std::shared_ptr<AclModelDesc> modelDesc_;
     std::shared_ptr<AclLlmModelInput> modelInput_;
     std::shared_ptr<AclModelOutput> modelOutput_;
@@ -59,15 +55,6 @@ Result SampleQwenLlm::InitResource(const char *modelPath)
     stream_ = std::make_shared<AclStream>();
     INFO_LOG("create stream success");
 
-    // Get run mode
-    // runMode is ACL_HOST which represents app is running in host
-    // runMode is ACL_DEVICE which represents app is running in device
-    aclrtRunMode runMode;
-    auto ret = aclrtGetRunMode(&runMode);
-    if (ret != ACL_SUCCESS) {
-        return FAILED;
-    }
-    g_isDevice = (runMode == ACL_DEVICE);
     return SUCCESS;
 }
 
@@ -86,79 +73,47 @@ Result SampleQwenLlm::PrepareModel(const char *modelPath)
     return SUCCESS;
 }
 
-void SampleQwenLlm::OutputModelResult()
-{
-    for (size_t i = 0; i < aclmdlGetDatasetNumBuffers(modelOutput_->GetDataSet()); ++i) {
-        // Get model output data
-        aclDataBuffer* dataBuffer = aclmdlGetDatasetBuffer(modelOutput_->GetDataSet(), i);
-        void* data = aclGetDataBufferAddr(dataBuffer);
-        uint32_t len = aclGetDataBufferSizeV2(dataBuffer);
-
-        void *outHostData = nullptr;
-        aclError ret = ACL_SUCCESS;
-        float *outData = nullptr;
-        if (!g_isDevice) {
-            aclError ret = aclrtMallocHost(&outHostData, len);
-            if (ret != ACL_SUCCESS) {
-                ERROR_LOG("aclrtMallocHost failed, malloc len[%u], errorCode[%d]",
-                    len, static_cast<int32_t>(ret));
-                return;
-            }
-
-            // If app is running in host, need copy model output data from device to host
-            ret = aclrtMemcpy(outHostData, len, data, len, ACL_MEMCPY_DEVICE_TO_HOST);
-            if (ret != ACL_SUCCESS) {
-                ERROR_LOG("aclrtMemcpy failed, errorCode[%d]", static_cast<int32_t>(ret));
-                (void)aclrtFreeHost(outHostData);
-                return;
-            }
-
-            outData = reinterpret_cast<float*>(outHostData);
-        } else {
-            outData = reinterpret_cast<float*>(data);
-        }
-        map<float, unsigned int, greater<float> > resultMap;
-        for (unsigned int j = 0; j < len / sizeof(float); ++j) {
-            resultMap[*outData] = j;
-            outData++;
-        }
-
-        int cnt = 0;
-        for (auto it = resultMap.begin(); it != resultMap.end(); ++it) {
-            // Print top 5
-            if (++cnt > 5) {
-                break;
-            }
-
-            INFO_LOG("top %d: index[%d] value[%lf]", cnt, it->second, it->first);
-        }
-        if (!g_isDevice) {
-            ret = aclrtFreeHost(outHostData);
-            if (ret != ACL_SUCCESS) {
-                ERROR_LOG("aclrtFreeHost failed, errorCode[%d]", static_cast<int32_t>(ret));
-                return;
-            }
-        }
-    }
-
-    INFO_LOG("output data success");
-    return;
-}
-
 Result SampleQwenLlm::Process()
 {
     INFO_LOG("Start to Process.");
-    std::vector<int32_t> inputIds;
-    // 填充一些示例 token IDs (实际应该从 tokenizer 获取)
-    inputIds.push_back(100);  // 你好
-    inputIds.push_back(200);  // 吗
-    // 剩余填充 0 (padding token)
-    while (inputIds.size() < 512) {
-        inputIds.push_back(0);
+
+    size_t inputNum = aclmdlGetNumInputs(modelDesc_->GetModelDesc());
+    INFO_LOG("The first five inputs information:");
+    for (size_t i = 0; i < inputNum && i < 5; i++) {
+        size_t tensorSize = aclmdlGetInputSizeByIndex(modelDesc_->GetModelDesc(), i);
+        const char *tensorName = aclmdlGetInputNameByIndex(modelDesc_->GetModelDesc(), i);
+        aclDataType dataType = aclmdlGetInputDataType(modelDesc_->GetModelDesc(), i);
+        aclFormat format = aclmdlGetInputFormat(modelDesc_->GetModelDesc(), i);
+        aclmdlIODims dims;
+        aclmdlGetInputDims(modelDesc_->GetModelDesc(), i, &dims);
+        std::ostringstream dimsOss;
+        for (size_t d = 0; d < dims.dimCount; d++) {
+            if (d > 0) {
+                dimsOss << " ";
+            }
+            dimsOss << dims.dims[d];
+        }
+        INFO_LOG("  Input[%zu], tensorName=%s, size=%zu bytes, dtype=%d, format=%d, dims=%s",
+                i, tensorName, tensorSize, dataType, format, dimsOss.str().c_str());
     }
 
-    int numLayers = 24;
-    modelInput_ = std::make_shared<AclLlmModelInput>(inputIds, numLayers);
+    // Based on the information in inputs, assemble the input. If the accuracy of the model
+    // is to be ensured, attention masks and other required inputs also need to be assembled.
+    // This example focuses on the invocation of the acl interface to demonstrate how to call
+    // the acl interface to execute an LLM model. To simplify the example, other inputs have
+    // been ignored.
+    std::vector<int32_t> inputIds;
+    inputIds.push_back(14623);
+    inputIds.push_back(525);
+    inputIds.push_back(498);
+    inputIds.push_back(30);
+    // Remaining padding token.
+    while (inputIds.size() < 512) {
+        inputIds.push_back(151643);
+    }
+    std::vector<std::vector<int32_t>> inputs;
+    inputs.push_back(inputIds);
+    modelInput_ = std::make_shared<AclLlmModelInput>(inputs, modelDesc_->GetModelDesc());
     modelOutput_ = std::make_shared<AclModelOutput>(modelDesc_->GetModelDesc());
 
     INFO_LOG("Start to execute model.");
@@ -167,59 +122,27 @@ Result SampleQwenLlm::Process()
         return FAILED;
     }
 
-    // 打印前几个输出以验证
-    std::cout << "  前 5 个输出:" << std::endl;
-
+    // This example merely prints the information of the output tensor. In a real usage scenario,
+    // the predicted token ID obtained from the logits tensor during the model execution needs
+    // to be calculated and then the token characters need to be parsed.
     size_t outputNum = aclmdlGetNumOutputs(modelDesc_->GetModelDesc());
+    INFO_LOG("The first five outputs information:");
     for (size_t i = 0; i < outputNum && i < 5; ++i) {
-        size_t outputSize = aclmdlGetOutputSizeByIndex(modelDesc_->GetModelDesc(), i);
-        aclDataBuffer* outputDataBuffer = aclmdlGetDatasetBuffer(modelOutput_->GetDataSet(), i);
-
-        void *outputBuffer = nullptr;
-        if (outputDataBuffer != nullptr) {
-            outputBuffer = aclGetDataBufferAddr(outputDataBuffer);
-        }
-
-        std::cout << "  [" << i << "] size: " << outputSize << " bytes";
-
-        if (i == 0 && outputBuffer != nullptr) {
-            // 获取 logits (使用 float 类型)
-            size_t numElements = outputSize / sizeof(float);
-            std::vector<float> logits(numElements);
-
-            aclError copyRet = aclrtMemcpy(logits.data(), outputSize,
-                                            outputBuffer, outputSize,
-                                            ACL_MEMCPY_DEVICE_TO_HOST);
-
-            if (copyRet == ACL_SUCCESS) {
-                // 找到最大概率的 token
-                size_t vocabSize = 151936;
-                size_t seqLen = numElements / vocabSize;
-
-                if (seqLen > 0) {
-                    // 获取最后一个位置的 logits
-                    size_t lastPos = seqLen - 1;
-                    const float* lastLogits = logits.data() + lastPos * vocabSize;
-
-                    // 找到最大值（简化版）
-                    int maxIdx = 0;
-                    float maxVal = lastLogits[0];
-                    for (size_t j = 1; j < std::min(vocabSize, size_t(100)); ++j) {
-                        float val = lastLogits[j];
-                        if (val > maxVal) {
-                            maxVal = val;
-                            maxIdx = j;
-                        }
-                    }
-
-                    std::cout << ", predicted_token_id: " << maxIdx;
-                }
-            } else {
-                std::cout << ", copy 数据失败: " << copyRet;
+        size_t tensorSize = aclmdlGetOutputSizeByIndex(modelDesc_->GetModelDesc(), i);
+        const char *tensorName = aclmdlGetOutputNameByIndex(modelDesc_->GetModelDesc(), i);
+        aclDataType dataType = aclmdlGetOutputDataType(modelDesc_->GetModelDesc(), i);
+        aclFormat format = aclmdlGetOutputFormat(modelDesc_->GetModelDesc(), i);
+        aclmdlIODims dims;
+        aclmdlGetOutputDims(modelDesc_->GetModelDesc(), i, &dims);
+        std::ostringstream dimsOss;
+        for (size_t d = 0; d < dims.dimCount; d++) {
+            if (d > 0) {
+                dimsOss << " ";
             }
+            dimsOss << dims.dims[d];
         }
-
-        std::cout << std::endl;
+        INFO_LOG("  Output[%zu], tensorName=%s, size=%zu bytes, dtype=%d, format=%d, dims=%s",
+                i, tensorName, tensorSize, dataType, format, dimsOss.str().c_str());
     }
     return SUCCESS;
 }
