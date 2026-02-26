@@ -294,8 +294,6 @@ Status ProfilingManager::ProfStartProfiling(const uint64_t module,
   if (ProfParseParam(config_para, device_num, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Parse][Param]Prof start parse param failed, device num %d, "
            "device list size %zu", device_num, device_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "Prof start parse param failed, device num %d, "
-                      "device list size %zu", device_num, device_list.size());
     return FAILED;
   }
 
@@ -326,8 +324,6 @@ Status ProfilingManager::ProfStopProfiling(const uint64_t module,
   if (ProfParseParam(config_para, device_num, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Stop][Profiling]Prof stop parse param failed, device num %d, "
            "device list size %zu", device_num, device_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "Prof stop parse param failed, device num %d, device list size %zu",
-                      device_num, device_list.size());
     return FAILED;
   }
 

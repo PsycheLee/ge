@@ -211,9 +211,6 @@ Status VarIsInitializedOpPass::ChangeNodeToConstant(NodePtr &node, bool inited) 
 
   NodePtr const_node = graph->InsertNode(node, constant_op_desc);
   if (const_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s front failed",
-                      constant_op_desc->GetName().c_str(), constant_op_desc->GetType().c_str(),
-                      graph->GetName().c_str());
     GELOGE(FAILED, "[Add][Node] %s(%s) to graph:%s front failed",
            constant_op_desc->GetName().c_str(), constant_op_desc->GetType().c_str(), graph->GetName().c_str());
     return FAILED;

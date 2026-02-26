@@ -671,7 +671,6 @@ Status DumpOp::ExecuteDump(toolkit::aicpu::dump::Task &task, bool need_device_ar
   const auto ret = ExecutorDumpOp(need_device_args);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Dump][Op]Failed, ret 0x%X", ret);
-    REPORT_INNER_ERR_MSG("E19999", "Executor dump op failed, ret 0x%X", ret);
     return ret;
   }
   GELOGI("Dump %s success", op_desc_->GetName().c_str());
