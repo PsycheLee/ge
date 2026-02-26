@@ -15,7 +15,7 @@
 #include "graph/utils/attr_utils.h"
 
 namespace ge {
- class ModelUtils {
+class Om2ModelUtils {
  public:
   static Status GenInputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &input_addr_nodes);
 
