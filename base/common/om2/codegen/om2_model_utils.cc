@@ -42,7 +42,7 @@ uint64_t Om2ModelUtils::GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, 
 bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
                         const int64_t size) {
   if (CheckInt64AddOverflow(offset, size) != SUCCESS) {
-    GELOGE(PARAM_INVALID, "Int64 %" PRId64 " and %" PRId64 " addition can result in overflow!", offset, size);
+    GELOGE(PARAM_INVALID, "[OM2] Int64 %" PRId64 " and %" PRId64 " addition can result in overflow!", offset, size);
     return false;
   }
   const int64_t mem_range = offset + size;
@@ -50,7 +50,7 @@ bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
     REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) memory out of range, offset:%" PRId64 ", size:"
                        "%" PRId64 ", exceed total size:%" PRIu64 ".", op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), offset, size, total_size);
-    GELOGE(OUT_OF_MEMORY, "[Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
+    GELOGE(OUT_OF_MEMORY, "[OM2][Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
            ", size:%" PRId64 ", exceed total size:%" PRIu64 ".",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), offset, size, total_size);
     return false;
@@ -104,7 +104,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
     REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s), check invalid",
                        ATTR_NAME_INPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), inputs_size,
                        context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
-    GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s)",
+    GELOGE(PARAM_INVALID, "[OM2][Check][Param] Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s)",
            ATTR_NAME_INPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), inputs_size,
            context.op_desc->GetName().c_str(), context.op_desc->GetType().c_str());
     return FAILED;
@@ -176,7 +176,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
 Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::vector<AddrGenInfo> &output_addr_nodes,
                                      const bool has_optional_addr) {
   GE_CHECK_NOTNULL_EXEC(context.op_desc, return FAILED);
-  GELOGD("Start GetOutputDataAddrs: op_name[%s]", context.op_desc->GetName().c_str());
+  GELOGD("[OM2] Start GetOutputDataAddrs: op_name[%s]", context.op_desc->GetName().c_str());
   const int64_t op_index = context.op_index;
   const size_t outputs_size = context.op_desc->GetOutputsSize();
   const int64_t current_op_id = context.op_desc->GetId();
