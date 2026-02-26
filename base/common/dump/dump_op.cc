@@ -176,6 +176,8 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
     if (TensorUtils::GetTensorSizeInBytes(*output_descs.at(i), output_size) != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TensorSize]Failed, output %zu, node %s(%s),",
              i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Get output %zu tensor size of node %s(%s) failed",
+                        i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
 
@@ -239,6 +241,8 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     if (TensorUtils::GetTensorSizeInBytes(*input_descs, input_size) != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TensorSize]Failed, input %zu, node %s(%s)",
              i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Get input %zu tensor size of node %s(%s) failed",
+                        i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
 
@@ -388,6 +392,8 @@ Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
       if (ret != SUCCESS) {
         GELOGE(ret, "[Dump][Input]Update dump input Failed, node %s(%s), ret 0x%X",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
+        REPORT_INNER_ERR_MSG("E19999", "Update dump input failed, node %s(%s), ret 0x%X",
+                          op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
         return ret;
       }
     }
@@ -397,6 +403,8 @@ Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
       if (ret != SUCCESS) {
         GELOGE(ret, "[Dump][Input]Update dump output Failed, node %s(%s), ret 0x%X",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
+        REPORT_INNER_ERR_MSG("E19999", "Update dump output failed, node %s(%s), ret 0x%X",
+                          op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
         return ret;
       }
     }
@@ -618,6 +626,7 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   }
   if (device_id < 0) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Check][DeviceId]Failed, device_id %d", device_id);
+    REPORT_INNER_ERR_MSG("E19999", "Check device_id %d failed", device_id);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id) + "/";
@@ -674,6 +683,8 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Output]Failed, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
+      REPORT_INNER_ERR_MSG("E19999", "Dump Output failed, node %s(%s), ret 0x%X",
+                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
   } else if (dump_properties_.GetDumpMode() == kDumpModeInput) {
@@ -681,6 +692,8 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Input]Failed, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
+      REPORT_INNER_ERR_MSG("E19999", "Dump Input failed, node %s(%s), ret 0x%X",
+                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
   } else if ((dump_properties_.GetDumpMode() == kDumpModeAll) || dump_properties_.IsOpDebugOpen()) {
@@ -689,12 +702,16 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Output]Failed when in dumping all, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
+      REPORT_INNER_ERR_MSG("E19999", "Dump Output failed when in dumping all, node %s(%s), ret 0x%X",
+                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
     ret = DumpInput(task, op_desc_, input_addrs_);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Input]Failed when in dumping all, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
+      REPORT_INNER_ERR_MSG("E19999", "Dump Input failed when in dumping all, node %s(%s), ret 0x%X",
+                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
   } else {

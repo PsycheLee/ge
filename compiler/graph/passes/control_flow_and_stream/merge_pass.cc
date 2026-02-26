@@ -83,6 +83,8 @@ Status MergePass::DealWithMergeNode(NodePtr &node) {
       auto in_node = in_data_nodes.at(0);
       if (IsMergeInputNeedOptimized(in_node)) {
         if (IsolateAndDeleteNode(in_node, {0}) != SUCCESS) {
+          REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
+                            in_node->GetName().c_str(), in_node->GetType().c_str());
           GELOGE(FAILED, "[Remove][Node] %s failed.", in_node->GetName().c_str());
           return FAILED;
         }
@@ -132,6 +134,9 @@ Status MergePass::ChangeIndexToConstant(const NodePtr &node, int32_t value_index
 
   // Change peer in anchors from value_index to new Constant node
   if (GraphUtils::ReplaceNodeAnchors(const_node, node, {}, {1}) != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
+                      node->GetName().c_str(), node->GetType().c_str(),
+                      const_node->GetName().c_str(), const_node->GetType().c_str());
     GELOGE(FAILED, "[Replace][Node] %s(%s) by node:%s(%s) failed",
            node->GetName().c_str(), node->GetType().c_str(),
            const_node->GetName().c_str(), const_node->GetType().c_str());

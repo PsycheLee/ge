@@ -116,6 +116,9 @@ Status SubgraphMultiDimsPass::CreateUpdateTensorDescNodes(const ComputeGraphPtr 
     (void)AttrUtils::SetBool(input_tensor, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
 
     if (GraphUtils::RemoveEdge(peer_anchor, input_anchor) != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "RemoveEdge for node[%s] out data anchor[%d] and node[%s] in data anchor[%d]"
+                         " failed.", peer_node->GetName().c_str(), peer_anchor->GetIdx(),
+                         output_node->GetName().c_str(), input_anchor->GetIdx());
       GELOGE(FAILED, "RemoveEdge for node[%s] out data anchor[%d] and node[%s] in data anchor[%d] failed.",
              peer_node->GetName().c_str(), peer_anchor->GetIdx(),
              output_node->GetName().c_str(), input_anchor->GetIdx());
@@ -123,12 +126,18 @@ Status SubgraphMultiDimsPass::CreateUpdateTensorDescNodes(const ComputeGraphPtr 
     }
     // add data edge for UpdateTensorDesc and pre node
     if (GraphUtils::AddEdge(peer_anchor, update_tensor_desc_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "AddEdge for node[%s] out data anchor[%d] and node[%s] in data anchor[0] failed.",
+                         peer_node->GetName().c_str(), peer_anchor->GetIdx(),
+                         update_tensor_desc_node->GetName().c_str());
       GELOGE(FAILED, "AddEdge for node[%s] out data anchor[%d] and node[%s] in data anchor[0] failed.",
              peer_node->GetName().c_str(), peer_anchor->GetIdx(), update_tensor_desc_node->GetName().c_str());
       return FAILED;
     }
     // add data edge for UpdateTensorDesc and NetOutput
     if (GraphUtils::AddEdge(update_tensor_desc_node->GetOutDataAnchor(0), input_anchor) != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "AddEdge for node[%s] out data anchor[0] and node[%s] in data anchor[%d] failed.",
+                         update_tensor_desc_node->GetName().c_str(),
+                         output_node->GetName().c_str(), input_anchor->GetIdx());
       GELOGE(FAILED, "AddEdge for node[%s] out data anchor[0] and node[%s] in control anchor[%d] failed.",
              update_tensor_desc_node->GetName().c_str(), output_node->GetName().c_str(), input_anchor->GetIdx());
       return FAILED;

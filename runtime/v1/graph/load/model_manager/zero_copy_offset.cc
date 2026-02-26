@@ -73,6 +73,8 @@ Status ZeroCopyOffset::InitOutputDataInfo(const std::vector<int64_t> &input_size
 
   int64_t size = 0L;
   if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu",
+                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), idx);
     GELOGE(FAILED, "[Get][InputTensorSize] in op:%s(%s) failed, input_index:%zu",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), idx);
     return FAILED;

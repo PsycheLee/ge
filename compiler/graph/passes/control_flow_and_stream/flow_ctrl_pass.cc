@@ -180,6 +180,9 @@ NodePtr FlowCtrlPass::InsertStreamSwitchOp(ComputeGraphPtr &compute_graph, const
   // set input 0
   graphStatus add_ret = GraphUtils::AddEdge(loop_cond->GetOutDataAnchor(0), stream_switch->GetInDataAnchor(0));
   if (add_ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+                      loop_cond->GetName().c_str(), loop_cond->GetType().c_str(),
+                      stream_switch->GetName().c_str(), stream_switch->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
            loop_cond->GetName().c_str(), loop_cond->GetType().c_str(),
            stream_switch->GetName().c_str(), stream_switch->GetType().c_str());
@@ -228,6 +231,8 @@ NodePtr FlowCtrlPass::AddVariableNode(ComputeGraphPtr &compute_graph, const std:
   }
   Status ret = ge::VarManager::Instance(compute_graph->GetSessionID())->GetCurVarDesc(name, tensor_desc);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get var tensor from VarManager by name:%s failed, session_id:%lu",
+                       name.c_str(), compute_graph->GetSessionID());
     GELOGE(FAILED, "[Get][CurVarDesc] failed, name:%s, session_id:%lu", name.c_str(), compute_graph->GetSessionID());
     return nullptr;
   }
@@ -257,6 +262,9 @@ NodePtr FlowCtrlPass::InsertAssignOp(ge::ComputeGraphPtr &compute_graph, const s
   // assign node input 0 = ref_node
   graphStatus add_ret = GraphUtils::AddEdge(ref_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(0));
   if (add_ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+                      ref_node->GetName().c_str(), ref_node->GetType().c_str(),
+                      assign_node->GetName().c_str(), assign_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
            ref_node->GetName().c_str(), ref_node->GetType().c_str(),
            assign_node->GetName().c_str(), assign_node->GetType().c_str());
@@ -563,6 +571,9 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
 
   graphStatus add_ret = GraphUtils::AddEdge(loop_pre_node->GetOutControlAnchor(), switch_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+                      loop_pre_node->GetName().c_str(), loop_pre_node->GetType().c_str(),
+                      switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
            loop_pre_node->GetName().c_str(), loop_pre_node->GetType().c_str(),
            switch_node->GetName().c_str(), switch_node->GetType().c_str());
@@ -570,6 +581,9 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   }
   add_ret = GraphUtils::AddEdge(loop_after_node->GetOutControlAnchor(), switch_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+                      loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str(),
+                      switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
            loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str(),
            switch_node->GetName().c_str(), switch_node->GetType().c_str());

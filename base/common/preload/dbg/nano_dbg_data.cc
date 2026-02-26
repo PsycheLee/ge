@@ -143,6 +143,7 @@ Status NanoDbgData::GenDbgInput(const GeTensorDesc &tensor_desc, NanoDbgInputDes
     GELOGI("Get aipp input size according to attr is %ld", input_size);
   } else {
     if (TensorUtils::GetTensorSizeInBytes(tensor_desc, input_size) != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Get tensor size failed");
       GELOGE(PARAM_INVALID, "[Get][TensorSize] failed");
       return PARAM_INVALID;
     }
@@ -221,6 +222,7 @@ Status NanoDbgData::GenDbgOutput(const GeTensorDesc &tensor_desc, NanoDbgOutputD
 
   int64_t output_size = 0;
   if (TensorUtils::GetTensorSizeInBytes(tensor_desc, output_size) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get tensor size failed");
     GELOGE(PARAM_INVALID, "[Get][TensorSize] failed");
     return PARAM_INVALID;
   }

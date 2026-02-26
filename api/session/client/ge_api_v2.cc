@@ -131,6 +131,9 @@ Status CheckRunGraphMode(const RunGraphMode &cur_mode, uint32_t graph_id, const 
     GELOGE(UNSUPPORTED, "Failed to execute %s for graph[%u] because %s was already called."
         " These execution methods are mutually exclusive and cannot be mixed.",
         GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
+    REPORT_INNER_ERR_MSG("E19999", "Failed to execute %s for graph[%u] because %s was already called."
+        " These execution methods are mutually exclusive and cannot be mixed.",
+        GetRunGraphModeStr(expect_mode), graph_id, GetRunGraphModeStr(cur_mode));
     return UNSUPPORTED;
   }
   return SUCCESS;
@@ -315,6 +318,7 @@ Status GEInitializeV2(const std::map<AscendString, AscendString> &options) {
   const auto ret = GEInitializeImpl(str_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[GEInit] GEInitializeV2 failed, error code:%u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "GEInitializeV2 failed.");
   }
   return ret;
 }

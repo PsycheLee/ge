@@ -78,18 +78,24 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   // Only in Horovod scenario should get the inputName and GeShape
   auto ret = HcomOmeUtil::GetHorovodInputs(hccl_op_desc_, kernel_hccl_infos_);
   if (ret != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Call GetHorovodInputs fail for op:%s(%s)",
+                      hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(ret, "[Get][HorovodInputs] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     return ret;
   }
   Status dmrt = HcomOmeUtil::GetHcclDataType(hccl_op_desc_, kernel_hccl_infos_);
   if (dmrt != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Call GetHcclDataType fail for op:%s(%s)",
+                      hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(dmrt, "[Get][HcomDataType] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     return dmrt;
   }
   dmrt = HcomOmeUtil::GetHcclCount(hccl_op_desc_, kernel_hccl_infos_);
   if (dmrt != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Call GetHcclCount fail for op:%s(%s)",
+                      hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(dmrt, "[Get][HcomCount] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     return dmrt;
@@ -340,6 +346,7 @@ Status HcclTaskInfo::Distribute() {
   TransToGETaskInfo(ge_task);
   GE_ASSERT_SUCCESS(AssembleAttachedRtStream(ge_task));
   if (InsertDumpOp(kDumpInput) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Insert hccl input dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");
     return INTERNAL_ERROR;
   }
@@ -347,6 +354,7 @@ Status HcclTaskInfo::Distribute() {
   GE_CHK_BOOL_RET_STATUS((result == HCCL_SUCCESS), INTERNAL_ERROR, "call hccl op:%s(%s) load task fail",
       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
   if (InsertDumpOp(kDumpOutput) != SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Insert hccl output dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");
     return INTERNAL_ERROR;
   }

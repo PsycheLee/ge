@@ -104,6 +104,9 @@ Status GlobalStepInsertPass::Run(ComputeGraphPtr compute_graph) {
   // add ctrl edges
   graphStatus add_ret = GraphUtils::AddEdge(global_step->GetOutControlAnchor(), output_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+                      global_step->GetName().c_str(), global_step->GetType().c_str(),
+                      output_node->GetName().c_str(), output_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
            global_step->GetName().c_str(), global_step->GetType().c_str(),
            output_node->GetName().c_str(), output_node->GetType().c_str());

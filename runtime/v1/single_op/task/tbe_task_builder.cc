@@ -178,12 +178,14 @@ Status TbeTaskBuilder::RegisterKernel(TbeOpTask &task, const SingleOpModelParam 
     const auto ret = DoRegisterKernel(*tbe_kernel, stub_func, &bin_handle, param);
     if (ret != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Register][Kernel] failed. stub name = %s", stub_name_.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "DoRegisterKernel failed, stub name = %s", stub_name_.c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
     holder->SetBinHandle(bin_handle);
     if (!registry.AddKernel(stub_name_, std::move(holder))) {
       // should not happen. only one thread can reach here
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Add][Kernel] failed. stub name = %s", stub_name_.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "AddKernel failed. stub name = %s", stub_name_.c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
   }
@@ -207,12 +209,14 @@ Status TbeTaskBuilder::RegisterKernelWithHandle(const SingleOpModelParam &param)
   const auto ret = DoRegisterKernel(*tbe_kernel, nullptr, &bin_handle, param);
   if (ret != SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Register][Kernel] failed. node name = %s", op_desc_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "DoRegisterKernel failed, node name = %s", op_desc_->GetName().c_str());
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   handle_ = bin_handle;
   auto holder = MakeUnique<HandleHolder>(handle_);
   if (holder == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][HandleHolder] failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Create HandleHolder failed.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
   if (!registry.AddHandle(std::move(holder))) {

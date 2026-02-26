@@ -169,6 +169,9 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     int64_t output_mem_size = 0;
     graph_status = CalcMemSizeByNodeType(op_desc, output_tensor, output_mem_size, node_type);
     if (graph_status != GRAPH_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "calc op[%s:%s] out[%zu] mem size failed, format=%s, data_type=%s, error=%u.",
+                        node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
+                        TypeUtils::DataTypeToSerialString(data_type).c_str(), graph_status);
       GELOGE(FAILED, "[Calc][MemSize] for op[%s:%s] out[%zu] failed, format=%s, data_type=%s, error=%u.",
              node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str(), graph_status);

@@ -130,6 +130,7 @@ Status InferShapePass::Infer(NodePtr &node) {
 graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
   GE_ASSERT_SUCCESS(SuspendV1LoopExitNodes(node), "[Call][SuspendV1LoopExitNodes] failed.");
   if (NodeUtilsEx::Verify(node) != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Verifying %s failed.", node->GetName().c_str());
     GELOGE(GRAPH_FAILED, "[Call][Verify] Verifying %s failed.", node->GetName().c_str());
     return GRAPH_FAILED;
   }
@@ -139,6 +140,7 @@ graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
   if (!is_unknown_graph) {
     InferenceContextPtr inference_context;
     if (ShapeRefiner::CreateInferenceContext(node, resource_context_mgr_, inference_context) != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "CreateInferenceContext of %s failed.", node->GetName().c_str());
       GELOGE(GRAPH_FAILED, "[Create][Context] CreateInferenceContext of %s failed.", node->GetName().c_str());
       return GRAPH_FAILED;
     }

@@ -883,6 +883,8 @@ Status GeGenerator::InferFormatForSingleOp(const OpDescPtr &op_desc, const Graph
   auto op = OpDescUtils::CreateOperatorFromNode(node);
   auto ret = OpDescUtilsEx::CallInferFormatFunc(op_desc, op);
   if (ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "call InferFormatFunc for single op:%s fail",
+                       op_desc->GetName().c_str());
     GELOGE(FAILED, "[Call][InferFormatFunc] for single op:%s fail.", op_desc->GetName().c_str());
     return FAILED;
   }
@@ -1134,6 +1136,9 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
     }
     if (!fuzz_build_attrs.empty()) {
       GE_CHK_BOOL_EXEC(AttrUtils::SetListNamedAttrs(ge_model, ATTR_NAME_FUZZ_BUILD_RES_ATTRS, fuzz_build_attrs),
+                       REPORT_INNER_ERR_MSG("E19999", "Set model:%s(id:%u) attr:%s failed.",
+                                         ge_model->GetName().c_str(), ge_model->GetModelId(),
+                                         ATTR_NAME_FUZZ_BUILD_RES_ATTRS.c_str());
                        return FAILED, "Set model:%s(id:%u) attr:%s failed.",
                        ge_model->GetName().c_str(), ge_model->GetModelId(), ATTR_NAME_FUZZ_BUILD_RES_ATTRS.c_str());
     }

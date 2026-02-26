@@ -216,6 +216,9 @@ Status ReplaceConstNode(const ComputeGraphPtr &graph, const NodePtr &node, const
   NodeUtils::UnlinkAll(*to_be_removed_node);
 
   if (GraphUtils::RemoveNodeWithoutRelink(graph, to_be_removed_node) != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Remove to_be_removed_node:%s(%s) without relink in graph:%s failed",
+                      to_be_removed_node->GetName().c_str(), to_be_removed_node->GetType().c_str(),
+                      graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Remove][Node] %s(%s) without relink in graph:%s failed",
            to_be_removed_node->GetName().c_str(), to_be_removed_node->GetType().c_str(), graph->GetName().c_str());
     return INTERNAL_ERROR;

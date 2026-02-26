@@ -43,6 +43,7 @@ domi::Status IfSubgraphAdapter::ParseIfNodeSubgraphs(
     std::map<std::string, ge::onnx::GraphProto *> &name_to_onnx_graph, const std::string &parent_graph_name) const {
   if (parent_node.attribute_size() != kIfNodeAttrSize) {
     GELOGE(FAILED, "[Parse][Node] Invalid graph, if node attribute size:%d must be 2.", parent_node.attribute_size());
+    REPORT_INNER_ERR_MSG("E19999", "Invalid graph, if node attribute size:%d must be 2.", parent_node.attribute_size());
     return FAILED;
   }
 
@@ -75,6 +76,7 @@ domi::Status IfSubgraphAdapter::ParseIfNodeSubgraphs(
     auto ret = GetSubgraphsAllInputs(*onnx_graph, all_inputs);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Get][Inputs] Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
       return ret;
     }
   }

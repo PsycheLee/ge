@@ -466,6 +466,8 @@ Status DynamicShapePartitioner::Partition() {
     auto status = PartitionImpl();
     GELOGD("%s", DebugString().c_str());
     if (status != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Call partition impl failed in dynamic shape partition, graph:%s",
+                         GetRootGraph()->GetName().c_str());
       GELOGE(status, "[Call][PartitionImpl] Failed dynamic shape partition graph:%s, ret:%s",
              GetRootGraph()->GetName().c_str(), DebugString().c_str());
       ClearResource();

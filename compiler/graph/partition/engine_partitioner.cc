@@ -694,6 +694,9 @@ Status ge::EnginePartitioner::LinkInput2EndRemoveOrginalLink(const ge::NodePtr &
     for (auto &peer_in_anchor : out_data_anchor->GetPeerAnchors()) {
       if (peer_in_anchor->GetOwnerNode()->GetType() != kEndType) {
         if (GraphUtils::RemoveEdge(out_data_anchor, peer_in_anchor) != GRAPH_SUCCESS) {
+          REPORT_INNER_ERR_MSG("E19999", "RemoveEdge between %s and %s failed.",
+                            out_data_anchor->GetOwnerNode()->GetName().c_str(),
+                            peer_in_anchor->GetOwnerNode()->GetName().c_str());
           GELOGE(FAILED, "[Remove][Edge] between %s and %s failed.",
                  out_data_anchor->GetOwnerNode()->GetName().c_str(), peer_in_anchor->GetOwnerNode()->GetName().c_str());
           return FAILED;
@@ -707,11 +710,15 @@ Status ge::EnginePartitioner::LinkInput2EndRemoveOrginalLink(const ge::NodePtr &
       } else {
         auto end_node = peer_in_anchor->GetOwnerNode();
         if (GraphUtils::RemoveJustNode(src_graph, end_node) != GRAPH_SUCCESS) {
+          REPORT_INNER_ERR_MSG("E19999", "RemoveJustNode %s from graph:%s failed.",
+                            end_node->GetName().c_str(), src_graph->GetName().c_str());
           GELOGE(FAILED, "[Remove][JustNode] %s from graph:%s failed.",
                  end_node->GetName().c_str(), src_graph->GetName().c_str());
           return FAILED;
         }
         if (end_node->SetOwnerComputeGraph(dst_graph) != GRAPH_SUCCESS) {
+          REPORT_INNER_ERR_MSG("E19999", "SetOwnerComputeGraph for node:%s failed, graph:%s.",
+                            end_node->GetName().c_str(), dst_graph->GetName().c_str());
           GELOGE(FAILED, "[Set][OwnerComputeGraph] to node:%s failed, graph:%s.",
                  end_node->GetName().c_str(), dst_graph->GetName().c_str());
           return FAILED;
@@ -744,12 +751,16 @@ Status ge::EnginePartitioner::PutInputNodesInSubGraph(const ge::ComputeGraphPtr 
       }
       // remove input node from src_graph
       if (GraphUtils::RemoveJustNode(src_graph, input_node) != GRAPH_SUCCESS) {
+        REPORT_INNER_ERR_MSG("E19999", "RemoveJustNode %s from graph:%s failed.",
+                          input_node->GetName().c_str(), src_graph->GetName().c_str());
         GELOGE(FAILED, "[Remove][JustNode] %s from graph:%s failed.",
                input_node->GetName().c_str(), src_graph->GetName().c_str());
         return FAILED;
       }
       // add input node to dst_graph
       if (dst_graph->AddNode(input_node) == nullptr) {
+        REPORT_INNER_ERR_MSG("E19999", "AddNode %s in graph:%s failed.",
+                          input_node->GetName().c_str(), src_graph->GetName().c_str());
         GELOGE(FAILED, "[Add][Node] %s in graph:%s failed.",
                input_node->GetName().c_str(), src_graph->GetName().c_str());
         return FAILED;
@@ -904,6 +915,7 @@ Status ge::EnginePartitioner::AddPartitionsToGraphNode(std::vector<ge::SubGraphI
     sub_graph->SetGraphUnknownFlag(compute_graph->GetGraphUnknownFlag());
     auto sgi = MakeShared<SubGraphInfo>();
     if (SetMemberForSubGraphInfo(sgi, sub_graph, engine_name) != SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "set members for subgraph:%s info failed", sub_graph->GetName().c_str());
       GELOGE(FAILED, "set members for subgraph:%s info failed", sub_graph->GetName().c_str());
       return FAILED;
     }

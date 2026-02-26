@@ -30,6 +30,8 @@ Status ShapeUtils::CopyShapeAndTensorSize(const GeTensorDesc &from, GeTensorDesc
     if (TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size) != GRAPH_SUCCESS) {
       GELOGE(FAILED, "CalcTensorMemSize failed for data type: [%d], format [%d], shape [%s]", data_type, format,
              shape.ToString().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "CalcTensorMemSize failed for data type: [%d], format [%d], shape [%s]", data_type,
+                        format, shape.ToString().c_str());
       return FAILED;
     }
   }

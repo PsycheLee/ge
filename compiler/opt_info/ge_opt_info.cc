@@ -27,6 +27,7 @@ Status GeOptInfo::SetOptInfo() {
   std::string soc_ver;
   graphStatus ret = GetThreadLocalContext().GetOption(SOC_VERSION, soc_ver);
   if (ret != GRAPH_SUCCESS) {
+    REPORT_INNER_ERR_MSG("E19999", "Get soc version failed.");
     GELOGE(FAILED, "[Get][SocVersion]Get soc version failed.");
     return FAILED;
   }
