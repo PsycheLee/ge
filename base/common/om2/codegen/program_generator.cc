@@ -428,8 +428,7 @@ Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_
   ast_nodes.push_back(RAW_CODE_STMT(InitHead));
   ast_nodes.push_back(RAW_CODE_STMT("  host_args_.resize(args_size_);"));
   ast_nodes.push_back(RAW_CODE_STMT(
-    "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_.addr, " + std::to_string(context.args_info.host_args_len) +
-    ", ACL_MEM_MALLOC_HUGE_FIRST));"));
+    "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
   
   std::stringstream code_stream;
   EMIT_CODE(code_stream, "  args_info_ = {");
