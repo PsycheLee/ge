@@ -200,6 +200,7 @@ target_link_options(model_deployer PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,ALL
+        -Wno-memset-elt-size
         )
 
 target_link_libraries(model_deployer PRIVATE
@@ -232,6 +233,9 @@ target_link_libraries(model_deployer PRIVATE
         json
         ${AIR_COMMON_LINK_OPTION}
         )
+
+message(STATUS "CMAKE_CXX_FLAGS is ${CMAKE_CXX_FLAGS}")
+message(STATUS "CMAKE_SHARED_LINKER_FLAGS is ${CMAKE_SHARED_LINKER_FLAGS}")
 
 ########################################## model_deployer_daemon ###############################
 set(DEPLOYER_DAEMON_INC_LIST

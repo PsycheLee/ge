@@ -26,6 +26,8 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "common/env_path.h"
 #include "depends/mmpa/src/mmpa_stub.h"
+#include "faker/space_registry_faker.h"
+
 DECLARE_bool(help);
 DECLARE_int32(virtual_type);
 DECLARE_string(model);
@@ -34,10 +36,17 @@ namespace ge {
 class AtcCommonSTest : public AtcTest {
   void SetUp() override {
     GeRunningEnvFaker::SetEnvForOfflineSoPack();
-    std::string cmd = "mkdir -p ../../../../tests/ge/opp/built-in/framework/tensorflow/";
+    auto base_path = EnvPath().GetAirBasePath();
+    std::string command = "find " + base_path + " -name " + "libfmk_parser.so";
+    char retmsg[1024];
+    (void)gert::SuperSystem(command.c_str(), retmsg, sizeof(retmsg));
+    std::string fmk_path = retmsg;
+
+    std::string cmd = "mkdir -p " + base_path + "/tests/ge/opp/built-in/framework/tensorflow/";
     system(cmd.c_str());
-    cmd = "cp -rf ../../../../parser/parser/libfmk_parser.so ../../../../tests/ge/opp/built-in/framework/tensorflow/";
+    cmd = "cp -rf " + fmk_path + " " + base_path + "/tests/ge/opp/built-in/framework/tensorflow/";
     system(cmd.c_str());
+    dlopen(fmk_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
   }
 };
 
