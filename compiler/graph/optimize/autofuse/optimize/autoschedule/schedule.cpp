@@ -459,7 +459,8 @@ Status Scheduler::TileSplit() {
     const auto &n_group = this->axes_group_.n_group;
 
     auto node_vectorized_axes = sorted_node_vectorized_axes;
-    if (reduce_template_ != optimize::ReduceTemplateType::kAllLoad) {
+    if (reduce_template_ != optimize::ReduceTemplateType::kAllLoad &&
+        reduce_template_ != optimize::ReduceTemplateType::kGuarantee) {
       for (int64_t axis_id : axes) {
         if (std::find(n_group.begin(), n_group.end(), axis_id) != n_group.end()) {
           node_vectorized_axes.push_back(axis_id);
