@@ -38,6 +38,7 @@ class EagerOpExecutionContextUT : public testing::Test {
     std::vector<gert::Tensor> input_tensors;
     std::vector<gert::Tensor> output_tensors;
     std::shared_ptr<std::vector<gert::GertMemBlock *>> workspace_mems;
+    std::shared_ptr<ge::OpDesc> op_desc;
     int32_t stream_int;
     FakeKernelContextHolder context_holder;
     void Finalize() {
@@ -78,6 +79,13 @@ class EagerOpExecutionContextUT : public testing::Test {
     in_2_out_2_case_.workspace_mems = std::make_shared<std::vector<gert::GertMemBlock *>>();
     in_2_out_2_case_.workspace_mems->reserve(1UL);
 
+    auto op_desc = ge::OpDescBuilder("in_2_out_2_0", "in_2_out_2")
+                       .AddInput("in_0")
+                       .AddInput("in_1")
+                       .AddOutput("in_0")
+                       .AddOutput("out_1")
+                       .Build();
+    in_2_out_2_case_.op_desc = op_desc;
     in_2_out_2_case_.context_holder = EagerOpExecutionContextFaker()
                                           .IrInstanceNum({1, 1})
                                           //.IrOutputInstanceNum({1, 1})
@@ -90,6 +98,7 @@ class EagerOpExecutionContextUT : public testing::Test {
                                           .OutputTensor({&in_2_out_2_case_.output_tensors[0], &in_2_out_2_case_.output_tensors[1]})
                                           .OutputMem(in_2_out_2_case_.workspace_mems)
                                           .Allocator(&in_2_out_2_case_.gert_allocator)
+                                          .OpDesc(in_2_out_2_case_.op_desc.get())
                                           .Stream(static_cast<void *>(&in_2_out_2_case_.stream_int))
                                           .Build();
   }
@@ -119,7 +128,13 @@ class EagerOpExecutionContextUT : public testing::Test {
     dynamic_input_case_.stream_int = 1;
     dynamic_input_case_.workspace_mems = std::make_shared<std::vector<gert::GertMemBlock *>>();
     dynamic_input_case_.workspace_mems->reserve(1UL);
-
+    auto op_desc = ge::OpDescBuilder("dynamic_input_0", "dynamic_input_")
+                       .AddInput("in_0")
+                       .AddInput("in_1")
+                       .AddOutput("out_0")
+                       .AddOutput("out_1")
+                       .Build();
+    dynamic_input_case_.op_desc = op_desc;
     dynamic_input_case_.context_holder = EagerOpExecutionContextFaker()
                                           .IrInstanceNum({0, 2})
                                           //.IrOutputInstanceNum({1, 1})
@@ -128,11 +143,12 @@ class EagerOpExecutionContextUT : public testing::Test {
                                           .NodeInputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
                                           .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
                                           .NodeOutputTd(1, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
-                                          .InputTensor({&in_2_out_2_case_.input_tensors[0], &in_2_out_2_case_.input_tensors[1]})
-                                          .OutputTensor({&in_2_out_2_case_.output_tensors[0], &in_2_out_2_case_.output_tensors[1]})
-                                          .OutputMem(in_2_out_2_case_.workspace_mems)
-                                          .Allocator(&in_2_out_2_case_.gert_allocator)
-                                          .Stream(static_cast<void *>(&in_2_out_2_case_.stream_int))
+                                          .InputTensor({&dynamic_input_case_.input_tensors[0], &dynamic_input_case_.input_tensors[1]})
+                                          .OutputTensor({&dynamic_input_case_.output_tensors[0], &dynamic_input_case_.output_tensors[1]})
+                                          .OutputMem(dynamic_input_case_.workspace_mems)
+                                          .Allocator(&dynamic_input_case_.gert_allocator)
+
+                                          .Stream(static_cast<void *>(&dynamic_input_case_.stream_int))
                                           .Build();
   }
 };
@@ -202,7 +218,7 @@ TEST_F(EagerOpExecutionContextUT, MallocOutputTensorOk) {
   std::initializer_list<int64_t> origin_shape = {2, 1, 3, 4};
   std::initializer_list<int64_t> storage_shape = {1, 2, 3, 4};
   auto output_tensor0 =
-      context->MallocOutputTensor(0, {origin_shape, storage_shape}, {ge::FORMAT_ND, ge::FORMAT_ND, ExpandDimsType()},
+      context->MallocOutputTensor(1, {origin_shape, storage_shape}, {ge::FORMAT_ND, ge::FORMAT_ND, ExpandDimsType()},
                                   ge::DT_FLOAT16, 30);
   ASSERT_NE(output_tensor0, nullptr);
   EXPECT_EQ(output_tensor0->GetOriginShape(), origin_shape);
@@ -213,7 +229,7 @@ TEST_F(EagerOpExecutionContextUT, MallocOutputTensorOk) {
   EXPECT_EQ(output_tensor0->GetSize(), 512);
   EXPECT_NE(output_tensor0->GetAddr(), nullptr);
 
-  auto output_tensor_0_in_context = context->GetOutputTensor(0);
+  auto output_tensor_0_in_context = context->GetOutputTensor(1);
   ASSERT_NE(output_tensor_0_in_context, nullptr);
   EXPECT_EQ(output_tensor_0_in_context->GetOriginShape(), origin_shape);
   EXPECT_EQ(output_tensor_0_in_context->GetStorageShape(), storage_shape);
@@ -222,6 +238,18 @@ TEST_F(EagerOpExecutionContextUT, MallocOutputTensorOk) {
   EXPECT_EQ(output_tensor_0_in_context->GetDataType(), ge::DT_FLOAT16);
   EXPECT_EQ(output_tensor_0_in_context->GetSize(), 512);
   EXPECT_NE(output_tensor_0_in_context->GetAddr(), nullptr);
+}
+
+TEST_F(EagerOpExecutionContextUT, MallocOutputError) {
+  auto context = in_2_out_2_case_.context_holder.GetContext<EagerOpExecutionContext>();
+
+  ASSERT_NE(context, nullptr);
+  std::initializer_list<int64_t> origin_shape = {2, 1, 3, 4};
+  std::initializer_list<int64_t> storage_shape = {1, 2, 3, 4};
+  auto output_tensor =
+      context->MallocOutputTensor(0, {origin_shape, storage_shape}, {ge::FORMAT_ND, ge::FORMAT_ND, ExpandDimsType()},
+                                  ge::DT_FLOAT16, 30);
+  EXPECT_EQ(output_tensor, nullptr);
 }
 
 TEST_F(EagerOpExecutionContextUT, MallocFreeWorkSpaceOk) {
@@ -249,4 +277,14 @@ TEST_F(EagerOpExecutionContextUT, MakeOutputRefInput) {
   EXPECT_EQ(output_tensor->GetStorageFormat(), in_2_out_2_case_.input_tensors[0].GetStorageFormat());
   EXPECT_EQ(output_tensor->GetAddr(), in_2_out_2_case_.input_tensors[0].GetAddr());
 }
+
+TEST_F(EagerOpExecutionContextUT, MakeOutputRefInputError) {
+  auto context = in_2_out_2_case_.context_holder.GetContext<EagerOpExecutionContext>();
+  ASSERT_NE(context, nullptr);
+  auto output_tensor = context->MakeOutputRefInput(1, 0);
+  ASSERT_EQ(output_tensor, nullptr);
+}
+
+
+
 }

@@ -64,5 +64,5 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   tasks.push_back(task_def);
   return SUCCESS;
 }
-}  // namespace ge_local
+}  // namespace custom
 }  // namespace ge
