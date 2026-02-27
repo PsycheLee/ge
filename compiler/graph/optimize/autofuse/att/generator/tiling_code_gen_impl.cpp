@@ -103,7 +103,7 @@ namespace att {
    std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(profiling_enabled ? "" : GetGeLogDefine(DLOG_WARN));
    std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(profiling_enabled ? "" : GetGeLogDefine(DLOG_ERROR));
    std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(profiling_enabled ? GetGeLogDefine(DLOG_INFO) : "");
-   print.AddLine("#define GELOGI(fmt, ...) printf(\"[INFO] \" fmt \"\\n\", ##__VA_ARGS__)");
+   // print.AddLine("#define GELOGI(fmt, ...) printf(\"[INFO] \" fmt \"\\n\", ##__VA_ARGS__)");
    print.AddLine(extend_define);
    print.AddLine(debug_log_define);
    print.AddLine(info_log_define);
