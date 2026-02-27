@@ -432,7 +432,7 @@ Status BuildOpInputEdges(const ComputeGraphPtr &compute_graph,
 
 Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_nodes) {
   std::string InitHead =
-      R"(aclError Om2ArgsTable::Init(uint64_t *session_id, uint64_t *kernel_id) {
+      R"(aclError Om2ArgsTable::Init() {
   args_size_ = )" + std::to_string(context.args_info.host_args_len) + R"(;
   host_args_.clear();)";
   ast_nodes.push_back(RAW_CODE_STMT(InitHead));
@@ -630,7 +630,7 @@ void GenInterfaceHeaderOm2ArgsTableClass(Om2CodegenContext &context, Program &pr
  public:
   Om2ArgsTable() = default;
   ~Om2ArgsTable();
-  aclError Init(uint64_t *session_id, uint64_t *kernel_id);
+  aclError Init();
   ArgsInfo *GetArgsInfo(size_t index);
   void *GetDevArgAddr(size_t offset);
   void *GetHostArgAddr(size_t offset);
@@ -650,7 +650,7 @@ void GenInterfaceHeaderOm2ModelClass(Om2CodegenContext &context, Program &progra
   EMIT_CODE(code, R"(
 class Om2Model {
  public:
-  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id, uint64_t *kernel_id);
+  Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
   ~Om2Model();
   aclError InitResources();
   aclError RegisterKernels();
@@ -684,7 +684,7 @@ class Om2Model {
   std::unordered_map<std::string, BinDataInfo> bin_info_map_;
   Om2ArgsTable args_table_;
   uint64_t *session_id_;
-  uint64_t *kernel_id_;
+  uint64_t kernel_id_;
   std::vector<void *> dev_ext_info_mem_ptrs_;
 };)");
   WriteInterfaceHeader(program, RAW_CODE_STMT(code.str()));
@@ -696,7 +696,7 @@ void GenInterfaceHeaderExternalApi(Om2CodegenContext &context, Program &program)
 extern "C" {
 #endif
 
-aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id, uint64_t *kernel_id);
+aclError Om2ModelCreate(om2::Om2ModelHandle* model_handle, const char** bin_files, const void ** bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id);
 aclError Om2ModelRunAsync(om2::Om2ModelHandle* model_handle, aclrtStream stream, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelRun(om2::Om2ModelHandle* model_handle, int input_count, void **input_data, int output_count, void **output_data);
 aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
@@ -712,8 +712,8 @@ void GenOm2ModelConstructor(Om2CodegenContext &context, Program &program) {
   std::stringstream code;
   EMIT_CODE(
       code,
-      R"(Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id, uint64_t *kernel_id)
-  : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(kernel_id) {
+      R"(Om2Model::Om2Model(const char **bin_files, const void **bin_data, size_t *bin_size, size_t bin_num, void *host_weight_mem_ptr, uint64_t *session_id)
+  : host_weight_mem_ptr_(host_weight_mem_ptr), session_id_(session_id), kernel_id_(0) {
   for (size_t i = 0; i < bin_num; ++i) {
     bin_info_map_[std::string(bin_files[i])] = BinDataInfo{bin_data[i], bin_size[i]};
   })");
@@ -804,7 +804,7 @@ Status GenInitResourcesImpl(Om2CodegenContext &context, Program &program) {
     EMIT_CODE(code,
               "  OM2_CHK_STATUS(aclrtCreateLabelList(label_list_.data(), label_list_.size(), &aclrt_label_list_));");
   }
-  EMIT_CODE(code, "  args_table_.Init(session_id_, kernel_id_);");
+  EMIT_CODE(code, "  args_table_.Init();");
   EMIT_CODE(code, "  return ACL_SUCCESS;");
   EMIT_CODE(code, "}");
   WriteResourcesSource(program, RAW_CODE_STMT(code.str()));
@@ -1072,11 +1072,11 @@ aclError Om2Model::Run(
 
 void GenExternalApiImpl(Om2CodegenContext &context, Program &program) {
   std::string content =
-      R"(aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id, uint64_t *kernel_id) {
+      R"(aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
     return ACL_ERROR_FAILURE;
   }
-  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id, kernel_id);
+  auto *obj = new om2::Om2Model(bin_files, bin_data, bin_size, bin_num, host_weight_mem_ptr, session_id);
   if (obj == nullptr) {
     return ACL_ERROR_FAILURE;
   }
