@@ -18,9 +18,10 @@ from ge.ge_global import GeApi
 from ge.session import Session
 from ge.es.all import *
 
+
 def create_nz_tensor(data: np.ndarray, dtype: DataType, shape: list) -> Tensor:
     """
-    创建NZ格式的张量（适配昇腾稀疏计算）
+    创建NZ格式的张量
     Args:
         data: 原始数据
         dtype: 数据类型
@@ -37,7 +38,8 @@ def create_nz_tensor(data: np.ndarray, dtype: DataType, shape: list) -> Tensor:
     )
     return tensor
 
-def build_transformer_graph():
+
+def build_transformer_nz_graph():
 
     # 1、创建图构建器
     builder = GraphBuilder("MakeTransformerSubGraph")
@@ -87,7 +89,7 @@ def build_transformer_graph():
     return builder.build_and_reset([cast_result3, output])
 
 
-def build_transformer_graph_and_dump(graph):
+def build_transformer_nz_graph_and_dump(graph):
     graph.dump_to_file(format=DumpFormat.kOnnx, suffix="make_transformer_nz_graph")
 
 
@@ -156,6 +158,6 @@ def run_graph(graph) -> int:
         print("[Success] GE环境已清理")
 
 
-graph = build_transformer_graph()
-build_transformer_graph_and_dump(graph)
+graph = build_transformer_nz_graph()
+build_transformer_nz_graph_and_dump(graph)
 run_graph(graph)

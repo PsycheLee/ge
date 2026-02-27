@@ -49,9 +49,9 @@ int RunGraph(ge::Graph &graph, const std::vector<ge::Tensor> &inputs,
   return 0;
 }
 
-std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
+std::unique_ptr<ge::Graph> MakeTransformerNzGraphByEs() {
   // 1、创建图构建器
-  auto builder = std::make_unique<EsGraphBuilder>("MakeTransformerSubGraph");
+  auto builder = std::make_unique<EsGraphBuilder>("MakeTransformerNzSubGraph");
 
   // 2、创建依赖源节点
   auto [input1, input2, input3] = builder->CreateInputs<3>();
@@ -91,8 +91,8 @@ std::unique_ptr<ge::Graph> MakeTransformerGraphByEs() {
   return builder->BuildAndReset({cast_result3, Cast(realdiv_result1 * builder->CreateScalar(2.5f), ge::DT_FLOAT)});
 }
 
-void MakeTransformerGraphByEsAndDump() {
-  std::unique_ptr<ge::Graph> graph = MakeTransformerGraphByEs();
+void MakeTransformerNzGraphByEsAndDump() {
+  std::unique_ptr<ge::Graph> graph = MakeTransformerNzGraphByEs();
   graph->DumpToFile(ge::Graph::DumpFormat::kOnnx, ge::AscendString("make_transformer_nz_graph"));
 }
 
@@ -107,8 +107,8 @@ std::shared_ptr<ge::Tensor> CreateNzTensor(const std::vector<float> &data, const
   return tensor;
 }
 
-int MakeTransformerGraphByEsAndRun() {
-  std::unique_ptr<ge::Graph> graph = MakeTransformerGraphByEs();
+int MakeTransformerNzGraphByEsAndRun() {
+  std::unique_ptr<ge::Graph> graph = MakeTransformerNzGraphByEs();
   std::vector<ge::Tensor> inputs;
   std::random_device rd;
   std::mt19937 gen(rd());
