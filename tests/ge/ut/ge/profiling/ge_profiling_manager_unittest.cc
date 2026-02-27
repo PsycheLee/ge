@@ -105,7 +105,7 @@ TEST_F(UtestGeProfilingManager, Prof_finalize_) {
 TEST_F(UtestGeProfilingManager, get_fp_bp_point_) {
   map<std::string, string> options_map = {
     {OPTION_EXEC_PROFILING_OPTIONS,
-    R"({"result_path":"/data/profiling","training_trace":"on","task_trace":"on","aicpu_trace":"on","fp_point":"Data_0","bp_point":"addn","ai_core_metrics":"ResourceConflictRatio"})"}};
+    R"({"result_path":"/data/profiling","training_trace":"on","task_time":"on","aicpu_trace":"on","fp_point":"Data_0","bp_point":"addn","ai_core_metrics":"ResourceConflictRatio"})"}};
   GEThreadLocalContext &context = GetThreadLocalContext();
   context.SetGraphOption(options_map);
 
@@ -120,7 +120,7 @@ TEST_F(UtestGeProfilingManager, get_fp_bp_point_empty) {
   // fp bp empty
   map<std::string, string> options_map = {
     { OPTION_EXEC_PROFILING_OPTIONS,
-      R"({"result_path":"/data/profiling","training_trace":"on","task_trace":"on","aicpu_trace":"on","ai_core_metrics":"ResourceConflictRatio"})"}};
+      R"({"result_path":"/data/profiling","training_trace":"on","task_time":"on","aicpu_trace":"on","ai_core_metrics":"ResourceConflictRatio"})"}};
   GEThreadLocalContext &context = GetThreadLocalContext();
   context.SetGraphOption(options_map);
   std::string fp_point = "fp";

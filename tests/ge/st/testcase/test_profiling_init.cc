@@ -55,7 +55,7 @@ TEST_F(ProfilingInitTest, test_shut) {
   std::map<std::string, std::string> options;
   options[ge::OPTION_EXEC_PROFILING_MODE] = "1";
   options[ge::OPTION_EXEC_PROFILING_OPTIONS] = R"({"result_path":"/data/profiling","training_trace":"on",
-  "task_trace":"on","aicpu_trace":"on","fp_point":"Data_0","bp_point":"addn","ai_core_metrics":"ResourceConflictRatio"})";
+  "task_time":"on","aicpu_trace":"on","fp_point":"Data_0","bp_point":"addn","ai_core_metrics":"ResourceConflictRatio"})";
   options[ge::OPTION_EXEC_JOB_ID] = "0";
 
   auto &profiling_init = ge::ProfilingInit::Instance();
@@ -76,7 +76,7 @@ TEST_F(ProfilingInitTest, test_init_failed) {
   std::map<std::string, std::string> options;
   options[ge::OPTION_EXEC_PROFILING_MODE] = "1";
   options[ge::OPTION_EXEC_PROFILING_OPTIONS] = R"({"result_path":"/data/profiling","training_trace":"on",
-  "task_trace":"on","aicpu_trace":"on","fp_point":"Data_0","bp_point":"addn","ai_core_metrics":"ResourceConflictRatio"})";
+  "task_time":"on","aicpu_trace":"on","fp_point":"Data_0","bp_point":"addn","ai_core_metrics":"ResourceConflictRatio"})";
   options[ge::OPTION_EXEC_JOB_ID] = "0";
 
   const char_t * const kEnvValue = "MS_PROF_INIT_FAIL";

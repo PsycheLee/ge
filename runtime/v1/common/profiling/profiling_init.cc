@@ -117,7 +117,7 @@ ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::strin
     GELOGI("The profiling in env, prof_conf.options:[%s].", prof_conf.options);
      // set default value
     if (strcmp(prof_conf.options, "\0") == 0) {
-      const char* default_options = "{\"output\":\"./\",\"training_trace\":\"on\",\"task_trace\":\"on\","\
+      const char* default_options = "{\"output\":\"./\",\"training_trace\":\"on\",\"task_time\":\"on\","\
         "\"hccl\":\"on\",\"aicpu\":\"on\",\"aic_metrics\":\"PipeUtilization\",\"msproftx\":\"off\"}";
       (void)strncpy_s(prof_conf.options, sizeof(prof_conf.options), default_options, strlen(default_options));
     }
