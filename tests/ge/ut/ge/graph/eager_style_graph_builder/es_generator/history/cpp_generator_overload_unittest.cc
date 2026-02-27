@@ -147,3 +147,73 @@ TEST_F(CppGeneratorOverloadTest, GenOpWithDuplicateInputAndAttrNamesPassesAttrPa
   EXPECT_NE(content.find("value.release())), attr_x, attr_dx);"), std::string::npos);
   EXPECT_EQ(content.find("value.release())), x, dx);"), std::string::npos);
 }
+
+TEST_F(CppGeneratorOverloadTest, GenOpWithPlanMissingDynamicOutputParamGeneratesDeletedOverload) {
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(
+    ge::OperatorFactory::CreateOperator("phony_Case", "phony_Case"));
+  ge::es::history::OverloadPlan plan;
+  ge::es::history::Signature sig;
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHolderRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "branch_index",
+                                    "branch_index"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHoldersVecRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "input",
+                                    "input"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kGraphsVec,
+                                    ge::es::history::ParamRole::kSubgraph,
+                                    "branches",
+                                    "branches"));
+  plan.signatures.emplace_back(sig);
+
+  std::vector<std::string> warnings;
+  generator_->GenOpWithPlan(op_desc, plan, warnings);
+  const auto &per_ops = generator_->GetPerOpContents();
+  auto it = per_ops.find("phony_Case");
+  ASSERT_NE(it, per_ops.end());
+  const std::string content = it->second.str();
+
+  EXPECT_NE(content.find("= delete;"), std::string::npos);
+  EXPECT_NE(content.find("Invalid overload signature blocked: missing dynamic_output_num params for [output]"),
+            std::string::npos);
+  EXPECT_EQ(content.find("static_cast<int64_t>(0)"), std::string::npos);
+  ASSERT_FALSE(warnings.empty());
+  EXPECT_NE(warnings.back().find("missing dynamic_output_num params for [output], emit deleted overload"),
+            std::string::npos);
+}
+
+TEST_F(CppGeneratorOverloadTest, GenOpWithPlanMissingSubgraphParamGeneratesDeletedOverload) {
+  auto op_desc = OpDescUtils::GetOpDescFromOperator(
+    ge::OperatorFactory::CreateOperator("phony_Case", "phony_Case"));
+  ge::es::history::OverloadPlan plan;
+  ge::es::history::Signature sig;
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHolderRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "branch_index",
+                                    "branch_index"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kTensorHoldersVecRef,
+                                    ge::es::history::ParamRole::kInput,
+                                    "input",
+                                    "input"));
+  sig.params.emplace_back(MakeParam(ge::es::history::ParamCxxKind::kInt64,
+                                    ge::es::history::ParamRole::kDynamicOutputNum,
+                                    "output",
+                                    "output_num"));
+  plan.signatures.emplace_back(sig);
+
+  std::vector<std::string> warnings;
+  generator_->GenOpWithPlan(op_desc, plan, warnings);
+  const auto &per_ops = generator_->GetPerOpContents();
+  auto it = per_ops.find("phony_Case");
+  ASSERT_NE(it, per_ops.end());
+  const std::string content = it->second.str();
+
+  EXPECT_NE(content.find("= delete;"), std::string::npos);
+  EXPECT_NE(content.find("Invalid overload signature blocked: missing subgraph params for [branches]"),
+            std::string::npos);
+  EXPECT_EQ(content.find("static_cast<EsCGraph **>(nullptr), static_cast<int64_t>(0)"), std::string::npos);
+  ASSERT_FALSE(warnings.empty());
+  EXPECT_NE(warnings.back().find("missing subgraph params for [branches], emit deleted overload"),
+            std::string::npos);
+}
