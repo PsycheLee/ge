@@ -18,6 +18,7 @@ namespace ge {
 class TaskCodeGenerator {
 public:
   TaskCodeGenerator() = default;
+  virtual ~TaskCodeGenerator() = default;
 
   virtual Status GenTaskDistributionCode(TaskDistributionContext &context) = 0;
 
