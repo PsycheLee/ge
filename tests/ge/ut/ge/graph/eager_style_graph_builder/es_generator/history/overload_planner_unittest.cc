@@ -39,15 +39,6 @@ bool HasOwnerBuilderParam(const Signature &sig) {
   return false;
 }
 
-bool HasTensorLikeInputParam(const Signature &sig) {
-  for (const auto &param: sig.params) {
-    if (param.kind == ParamCxxKind::kEsTensorLikeRef) {
-      return true;
-    }
-  }
-  return false;
-}
-
 const Param *FindParamByName(const Signature &sig, const std::string &name) {
   for (const auto &param : sig.params) {
     if (param.name == name) {
@@ -344,16 +335,14 @@ TEST_F(OverloadPlannerUT, PlanAllOptionalInputsWithNewInputKeepsLegacyByA1) {
   EXPECT_EQ(plan.signatures[0].params[1].name, "owner_builder");
   EXPECT_EQ(plan.signatures[0].params[2].name, "mode");
 
-  // A1: x / xo2 均强制 required，保证不与 legacy 在同一参数位冲突。
-  ASSERT_EQ(plan.signatures[1].params.size(), 4U);
+  // A1: x / xo2 均强制 required，latest full 签名不再保留 owner_builder。
+  ASSERT_EQ(plan.signatures[1].params.size(), 3U);
   EXPECT_EQ(plan.signatures[1].params[0].name, "x");
   EXPECT_FALSE(plan.signatures[1].params[0].has_default);
   EXPECT_EQ(plan.signatures[1].params[1].name, "xo2");
   EXPECT_FALSE(plan.signatures[1].params[1].has_default);
-  EXPECT_EQ(plan.signatures[1].params[2].name, "owner_builder");
-  EXPECT_FALSE(plan.signatures[1].params[2].has_default);
-  EXPECT_EQ(plan.signatures[1].params[3].name, "mode");
-  EXPECT_TRUE(plan.signatures[1].params[3].has_default);
+  EXPECT_EQ(plan.signatures[1].params[2].name, "mode");
+  EXPECT_TRUE(plan.signatures[1].params[2].has_default);
 
   // guard: xo2 的 nullptr 保护签名
   EXPECT_TRUE(plan.signatures[2].is_deleted);
@@ -432,18 +421,16 @@ TEST_F(OverloadPlannerUT, PlanBuildsMultiVersionSignaturesAcrossHistoryChain) {
   EXPECT_EQ(plan.signatures[0].params[0].name, "x");
   EXPECT_EQ(plan.signatures[0].params[1].name, "owner_builder");
 
-  ASSERT_EQ(plan.signatures[1].params.size(), 3U);  // x + xo2 + owner_builder
+  ASSERT_EQ(plan.signatures[1].params.size(), 2U);  // x + xo2（中间版本也不再保留 owner_builder）
   EXPECT_EQ(plan.signatures[1].params[0].name, "x");
   EXPECT_EQ(plan.signatures[1].params[1].name, "xo2");
-  EXPECT_EQ(plan.signatures[1].params[2].name, "owner_builder");
   EXPECT_FALSE(plan.signatures[1].params[0].has_default);
   EXPECT_FALSE(plan.signatures[1].params[1].has_default);
 
-  ASSERT_EQ(plan.signatures[2].params.size(), 4U);  // x + xo2 + xo3 + owner_builder
+  ASSERT_EQ(plan.signatures[2].params.size(), 3U);  // x + xo2 + xo3（latest 不含 owner_builder）
   EXPECT_EQ(plan.signatures[2].params[0].name, "x");
   EXPECT_EQ(plan.signatures[2].params[1].name, "xo2");
   EXPECT_EQ(plan.signatures[2].params[2].name, "xo3");
-  EXPECT_EQ(plan.signatures[2].params[3].name, "owner_builder");
   EXPECT_FALSE(plan.signatures[2].params[0].has_default);
   EXPECT_FALSE(plan.signatures[2].params[1].has_default);
   EXPECT_FALSE(plan.signatures[2].params[2].has_default);
@@ -672,7 +659,16 @@ TEST_F(OverloadPlannerUT, ValidationShouldRejectTensorLikeSignatureWithoutOwnerB
     if (sig.is_deleted) {
       continue;
     }
-    if (HasTensorLikeInputParam(sig) && !HasOwnerBuilderParam(sig)) {
+    bool has_effective_optional_tensor_input = false;
+    for (const auto &param : sig.params) {
+      if (param.role == ParamRole::kInput &&
+          param.kind == ParamCxxKind::kEsTensorLikeRef &&
+          param.has_default) {
+        has_effective_optional_tensor_input = true;
+        break;
+      }
+    }
+    if (has_effective_optional_tensor_input && !HasOwnerBuilderParam(sig)) {
       has_invalid_signature = true;
       break;
     }

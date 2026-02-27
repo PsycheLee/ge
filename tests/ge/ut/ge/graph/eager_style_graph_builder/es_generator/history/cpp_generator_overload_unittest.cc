@@ -175,7 +175,7 @@ namespace es {
 inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1=nullptr, const EsTensorLike & x2, const EsTensorLike & x3=nullptr) {
   auto *owner_graph_builder = ResolveBuilder(x1, x2, x3);
   ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
-  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x3.ToTensorHolder(owner_graph_builder).GetCTensorHolder());
+  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x3.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), owner_graph_builder == nullptr ? nullptr : owner_graph_builder->GetCGraphBuilder());
   return out;
 }
 }  // namespace es
@@ -397,6 +397,7 @@ namespace es {
  */
 /**
  * @warning Context: op phony_3opi_1o, new optional inputs [x3]. Action: Try0 overloads (legacy + full signature) are ambiguous, so switch to A1: force new inputs required and add nullptr-guard overloads.
+ * @warning Context: op phony_3opi_1o, new optional inputs [x3]. Action: A1 overloads are still ambiguous, so switch to A2: force new inputs as TensorHolder and add nullptr-guard overloads.
  */
 inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1=nullptr, const EsTensorLike & x2=nullptr, const EsGraphBuilder * owner_builder=nullptr) {
   auto *owner_graph_builder = ResolveBuilder(x1, x2, owner_builder);
@@ -404,13 +405,13 @@ inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1=nullptr, const EsTen
   auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), nullptr, owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder());
   return out;
 }
-inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorLike & x2, const EsTensorLike & x3, const EsGraphBuilder * owner_builder) {
-  auto *owner_graph_builder = ResolveBuilder(x1, x2, x3, owner_builder);
+inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorLike & x2, const EsTensorHolder & x3) {
+  auto *owner_graph_builder = ResolveBuilder(x1, x2, x3);
   ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
-  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x3.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder());
+  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x3.GetCTensorHolder(), owner_graph_builder == nullptr ? nullptr : owner_graph_builder->GetCGraphBuilder());
   return out;
 }
-[[deprecated("New input x3 cannot use nullptr in this overload. Use the legacy overload when this input is disconnected.")]] inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorLike & x2, std::nullptr_t x3, const EsGraphBuilder * owner_builder) = delete;
+[[deprecated("New input x3 uses TensorHolder for disambiguation. Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.")]] inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorLike & x2, std::nullptr_t x3) = delete;
 }  // namespace es
 }  // namespace ge
 #endif
@@ -490,20 +491,20 @@ inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1=nullptr, const EsGra
   auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), nullptr, nullptr, owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder());
   return out;
 }
-inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorHolder & x2, const EsGraphBuilder * owner_builder=nullptr) {
-  auto *owner_graph_builder = ResolveBuilder(x1, x2, owner_builder);
+inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorHolder & x2) {
+  auto *owner_graph_builder = ResolveBuilder(x1, x2);
   ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
-  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.GetCTensorHolder(), nullptr, owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder());
+  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.GetCTensorHolder(), nullptr, owner_graph_builder == nullptr ? nullptr : owner_graph_builder->GetCGraphBuilder());
   return out;
 }
-inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorHolder & x2, const EsTensorHolder & x3, const EsGraphBuilder * owner_builder) {
-  auto *owner_graph_builder = ResolveBuilder(x1, x2, x3, owner_builder);
+inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorHolder & x2, const EsTensorHolder & x3) {
+  auto *owner_graph_builder = ResolveBuilder(x1, x2, x3);
   ES_ASSERT_NOTNULL(owner_graph_builder, "Failed to resolve owner builder: please ensure at least one input tensor or an explicit owner_builder is provided when supported.");
-  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.GetCTensorHolder(), x3.GetCTensorHolder(), owner_builder == nullptr ? nullptr : owner_builder->GetCGraphBuilder());
+  auto out = Esphony_3opi_1o(x1.ToTensorHolder(owner_graph_builder).GetCTensorHolder(), x2.GetCTensorHolder(), x3.GetCTensorHolder(), owner_graph_builder == nullptr ? nullptr : owner_graph_builder->GetCGraphBuilder());
   return out;
 }
-[[deprecated("New input x2 uses TensorHolder for disambiguation. Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.")]] inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, std::nullptr_t x2, const EsGraphBuilder * owner_builder=nullptr) = delete;
-[[deprecated("New input x3 uses TensorHolder for disambiguation. Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.")]] inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorHolder & x2, std::nullptr_t x3, const EsGraphBuilder * owner_builder) = delete;
+[[deprecated("New input x2 uses TensorHolder for disambiguation. Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.")]] inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, std::nullptr_t x2) = delete;
+[[deprecated("New input x3 uses TensorHolder for disambiguation. Use legacy overload when disconnected, or use CreateScalar/CreateVector/CreateConst for constants.")]] inline EsTensorHolder phony_3opi_1o(const EsTensorLike & x1, const EsTensorHolder & x2, std::nullptr_t x3) = delete;
 }  // namespace es
 }  // namespace ge
 #endif

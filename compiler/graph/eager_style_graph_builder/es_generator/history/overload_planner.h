@@ -117,9 +117,7 @@ class OverloadPlanner {
                                                         MultiBaselineMode mode,
                                                         std::vector<Warning> *warnings) const;
     // 计算单个 baseline 在 mode 下的强制 required/TensorHolder 策略与需裁剪输入。
-    // 可理解为：
-    // 1. baseline 负责“保留哪一代调用外形”；
-    // 2. mode 负责“这代外形里新增输入如何约束（Try0/A1/A2）”。
+    //baseline 负责保留哪一代调用外形, mode 负责这代外形里新增输入如何约束（Try0/A1/A2)
     BaselinePlanInput BuildBaselinePlanInput(const IrOpProto &current,
                                              const IrOpProto &baseline,
                                              const std::vector<BoundaryInfo> &boundaries,
@@ -150,6 +148,7 @@ class OverloadPlanner {
     Signature BuildSignature(const IrOpProto &current,
                              const std::vector<std::string> *force_required_inputs,
                              const std::vector<std::string> *force_tensor_holder_inputs,
+                             const std::vector<std::string> *removed_inputs,
                              std::vector<Warning> *warnings) const;
     // 构造“删除签名 + deprecate 消息”的 guard，用于限制危险调用。
     Signature BuildNullptrGuardSignature(const Signature &sig,
@@ -164,6 +163,7 @@ class OverloadPlanner {
     void AppendSubgraphParams(const IrOpProto &current, Signature &sig) const;
     void AppendOwnerBuilderParam(const IrOpProto &current,
                                  const DefaultValuePolicy &policy,
+                                 const std::vector<std::string> *removed_inputs,
                                  Signature &sig) const;
     void AppendAttrParams(const IrOpProto &current, Signature &sig, std::vector<Warning> *warnings) const;
     ParamCxxKind AttrTypeToParamKind(const std::string &av_type, bool &supported) const;

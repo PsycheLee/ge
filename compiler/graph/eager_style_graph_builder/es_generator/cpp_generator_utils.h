@@ -93,6 +93,23 @@ inline bool UseTensorLikeInSignature(const ge::es::history::Signature &sig, cons
   return param != nullptr && param->kind == ge::es::history::ParamCxxKind::kEsTensorLikeRef;
 }
 
+/** C 接口 owner_builder 入参判定规则与 C 声明保持一致：
+ * 1. 无输入时必有 owner_builder
+ * 2. 输入全部 optional 时有 owner_builder
+ * 3. 其他场景没有 owner_builder
+ */
+inline bool NeedOwnerBuilderCArg(const LoweredSignature &lowered) {
+  if (lowered.inputs.empty()) {
+    return true;
+  }
+  for (const auto &input : lowered.inputs) {
+    if (input.type != kIrInputOptional) {
+      return false;
+    }
+  }
+  return true;
+}
+
 inline LoweredSignature LowerSignature(const OpDescPtr &op, const ge::es::history::Signature &sig) {
   LoweredSignature lowered;
   for (const auto &in: op->GetIrInputs()) {

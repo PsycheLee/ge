@@ -232,7 +232,8 @@ namespace es {
     return hss.str();
   }
 
-  static std::string GenOwnerBuilderPassIn(const cpp_gen::LoweredSignature &lowered,
+  static std::string GenOwnerBuilderPassIn(const ge::es::history::Signature &sig,
+                                           const cpp_gen::LoweredSignature &lowered,
                                            bool &first) {
     std::stringstream ss;
     if (const auto *owner_param = lowered.owner_builder; owner_param != nullptr) {
@@ -242,6 +243,17 @@ namespace es {
       } else {
         cpp_gen::AppendCallArg(ss, first, owner_name + " == nullptr ? nullptr : " + owner_name + "->GetCGraphBuilder()");
       }
+      return ss.str();
+    }
+    if (!cpp_gen::NeedOwnerBuilderCArg(lowered)) {
+      return ss.str();
+    }
+    if (cpp_gen::HasTensorLikeParam(sig)) {
+      cpp_gen::AppendCallArg(ss,
+                             first,
+                             "owner_graph_builder == nullptr ? nullptr : owner_graph_builder->GetCGraphBuilder()");
+    } else {
+      cpp_gen::AppendCallArg(ss, first, "nullptr");
     }
     return ss.str();
   }
@@ -364,7 +376,7 @@ namespace es {
                             std::stringstream &hss) {
     bool first = true;
     hss << GenInputPassIn(lowered, sig, first);
-    hss << GenOwnerBuilderPassIn(lowered, first);
+    hss << GenOwnerBuilderPassIn(sig, lowered, first);
     hss << GenDynamicOutputPassIn(lowered);
     hss << GenSubgraphPassIn(lowered);
     hss << GenIrAttrsPassIn(op, sig);

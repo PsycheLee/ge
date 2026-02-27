@@ -34,6 +34,12 @@ struct DefaultValuePolicy {
   bool IsInputForcedRequired(const std::string &name) const {
     return force_required_inputs.count(name) > 0;
   }
+  bool IsInputEffectivelyOptional(const IrInput &input) const {
+    if (input.type != kIrInputOptional) {
+      return false;
+    }
+    return !IsInputForcedRequired(input.name);
+  }
   bool HasAttrDefault(const std::string &name) const {
     return defaultable_attrs.count(name) > 0;
   }

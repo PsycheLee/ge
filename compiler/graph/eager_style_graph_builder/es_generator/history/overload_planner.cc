@@ -255,11 +255,14 @@ void AppendWarningsUnique(std::vector<Warning> &dst, const std::vector<Warning> 
 }
 } // namespace
 
-// 规划总入口：
-// 1. 无历史时直接生成 A0（仅最新签名）；
-// 2. 有历史时先识别“需要保留旧函数形态”的版本分界点（即重载边界）；
-// 3. 对可重载场景按 Try0 -> A1 -> A2 逐级尝试；
-// 4. 若仍有二义性，则回退 A0 并输出告警。
+/**
+ *规划总入口：
+  1. 无历史时直接生成 A0（仅最新签名）；
+  2. 有历史时先识别“需要保留旧函数形态”的版本分界点（即重载边界）；
+  3. 对可重载场景按 Try0 -> A1 -> A2 逐级尝试；
+  4. 若仍有二义性，则回退 A0 并输出告警。
+*/
+
 OverloadPlan OverloadPlanner::Plan(const IrOpProto &current, const HistoryContext &history) const {
   OverloadPlan plan;
   if (history.proto_chain.empty()) {
@@ -411,7 +414,12 @@ std::vector<Signature> OverloadPlanner::BuildMultiBaselineSignatures(const IrOpP
     const auto *required_ptr = plan_input.required_inputs.empty() ? nullptr : &plan_input.required_inputs;
     const auto *tensor_holder_ptr =
         plan_input.tensor_holder_inputs.empty() ? nullptr : &plan_input.tensor_holder_inputs;
-    auto signature = BuildSignature(current, required_ptr, tensor_holder_ptr, warnings);
+    const auto *removed_ptr = plan_input.removed_inputs.empty() ? nullptr : &plan_input.removed_inputs;
+    auto signature = BuildSignature(current,
+                                    required_ptr,
+                                    tensor_holder_ptr,
+                                    removed_ptr,
+                                    warnings);
     EraseInputParamsByName(signature, plan_input.removed_inputs);
 
     signatures.emplace_back(signature);
@@ -656,17 +664,18 @@ bool OverloadPlanner::HasScalarLiteralAttrRisk(const IrOpProto &proto) const {
 }
 
 Signature OverloadPlanner::BuildA0Signature(const IrOpProto &current, std::vector<Warning> *warnings) const {
-  return BuildSignature(current, nullptr, nullptr, warnings);
+  return BuildSignature(current, nullptr, nullptr, nullptr, warnings);
 }
 
 Signature OverloadPlanner::BuildSignature(const IrOpProto &current,
                                           const std::vector<std::string> *force_required_inputs,
                                           const std::vector<std::string> *force_tensor_holder_inputs,
+                                          const std::vector<std::string> *removed_inputs,
                                           std::vector<Warning> *warnings) const {
   Signature sig;
   const auto policy = BuildDefaultValuePolicy(current, force_required_inputs);
   AppendInputParams(current, policy, force_tensor_holder_inputs, sig);
-  AppendOwnerBuilderParam(current, policy, sig);
+  AppendOwnerBuilderParam(current, policy, removed_inputs, sig);
   AppendDynamicOutputParams(current, sig);
   AppendSubgraphParams(current, sig);
   AppendAttrParams(current, sig, warnings);
@@ -778,6 +787,7 @@ void OverloadPlanner::AppendSubgraphParams(const IrOpProto &current, Signature &
 
 void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current,
                                               const DefaultValuePolicy &policy,
+                                              const std::vector<std::string> *removed_inputs,
                                               Signature &sig) const {
   if (current.inputs.empty()) {
     Param param;
@@ -796,6 +806,19 @@ void OverloadPlanner::AppendOwnerBuilderParam(const IrOpProto &current,
     }
   }
   if (!all_optional) {
+    return;
+  }
+  bool has_effectively_optional_input = false;
+  for (const auto &in: current.inputs) {
+    if (ContainsName(removed_inputs, in.name)) {
+      continue;
+    }
+    if (policy.IsInputEffectivelyOptional(in)) {
+      has_effectively_optional_input = true;
+      break;
+    }
+  }
+  if (!has_effectively_optional_input) {
     return;
   }
   Param param;
