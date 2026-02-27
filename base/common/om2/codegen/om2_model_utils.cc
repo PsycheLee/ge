@@ -122,7 +122,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
     GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return FAILED);
 
     input_addr_nodes.emplace_back();
-    input_addr_nodes.back().mem_type = MemoryAppType::kMemoryTypeFix;
+    input_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeFix;
     std::string input_ptr_name;
     // TODO: 需要考虑fileconstant和var场景怎么报错
     if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
@@ -163,7 +163,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
         return FAILED;
       }
       if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
-        input_addr_nodes.back().mem_type = MemoryAppType::kMemoryTypeModelIo;
+        input_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
       }
       GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, i, non_const_index, input_offsets,
                                                    input_ptr_name, input_addr_nodes.back().nodes));
@@ -215,7 +215,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
       continue;
     }
     output_addr_nodes.emplace_back();
-    output_addr_nodes.back().mem_type = MemoryAppType::kMemoryTypeFix;
+    output_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeFix;
     std::string output_ptr_name = "op" + std::to_string(op_index) + "_output" + std::to_string(i);
     int32_t calc_type = 0;
     (void)AttrUtils::GetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
@@ -253,7 +253,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
       return FAILED;
     }
     if (context.model_io_offsets.find(v_output_offset[i]) != context.model_io_offsets.end()) {
-      output_addr_nodes.back().mem_type = MemoryAppType::kMemoryTypeModelIo;
+      output_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
     }
     output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(
       "  auto " + output_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
@@ -339,7 +339,7 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
       "  auto " + ws_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
       std::to_string(v_workspace_offset[i]) + ");"));
     workspace_addr_nodes.back().var_name = ws_ptr_name;
-    workspace_addr_nodes.back().mem_type = MemoryAppType::kMemoryTypeFix;
+    workspace_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeFix;
   }
   GELOGD("[OM2] Workspace addrs code is successfully generated: op_name[%s].", context.op_desc->GetName().c_str());
   return SUCCESS;
