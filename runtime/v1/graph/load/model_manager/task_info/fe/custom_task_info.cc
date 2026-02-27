@@ -19,6 +19,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
+#include "kernel/memory/sink_only_allocator.h"
 
 namespace {
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {
@@ -54,7 +55,12 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
 
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
-  output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
+  if (!context.args_format().empty()) {
+    // args format场景，GetOutputAddrsValue返回的地址数量和输出anchor数量保持一致，可选输出需要使用空地址占位
+    output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_, true);
+  } else {
+    output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
+  }
   workspace_addrs_ = ModelUtils::GetWorkspaceDataAddrsValue(rts_param, op_desc_, workspace_mem_types_);
   for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
     task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], false, {0}});
@@ -65,15 +71,21 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], false, {0}});
   }
+
+  task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(1024),
+                                        static_cast<uint32_t>(sizeof(uintptr_t)))), args_placement_});
+  GELOGI(
+       "Get args size[%u] of op[%s], is known node[%d], task_type: %d, placement: %d.",
+       1024, op_desc_->GetName().c_str(),
+       static_cast<int32_t>(davinci_model->IsFeatureBaseRefreshable()), static_cast<int32_t>(static_cast<ModelTaskType>(task_def.type())),
+       args_placement_);
   return SUCCESS;
 }
 
 Status CustomTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                  const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
                                  const IowAddrs &iow_addrs) {
-  (void)iow_addrs;
   GE_CHECK_NOTNULL(davinci_model);
-  (void)args;
   GE_CHECK_NOTNULL(op_desc_);
   GELOGI("CustomTaskInfo Init Start, op: %s", op_desc_->GetNamePtr());
 
@@ -81,11 +93,44 @@ Status CustomTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
   davinci_model_ = davinci_model;
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
 
+  UpdateIoAndWorkspaceAddrs(iow_addrs);
+  GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
+                 "[Check][Param] Op:%s, dev addr is nullptr.", op_desc_->GetName().c_str());
+  args_ = ValueToPtr(args[static_cast<size_t>(args_placement_)].dev_addr);
+  args_total_ = args;
+
+  auto mem_block_manager_allocator = davinci_model_->GetAllocator();
+  sink_only_allocator_ = ComGraphMakeShared<gert::memory::SinkOnlyAllocator>();
+  sink_only_allocator_->SetAllocator(mem_block_manager_allocator);
+
   GELOGI("CustomTaskInfo Init Success, node: %s, logic stream id: %u, stream: %p.",
     op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
+void CustomTaskInfo::UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs) {
+  // todo: model args manager功能适配完毕后, 此处新增input_data_addrs_和iow_addrs.input_logic_addrs相等的校验
+  for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
+    input_data_addrs_[i] = (iow_addrs.input_logic_addrs.empty())
+                           ? input_data_addrs_[i] : iow_addrs.input_logic_addrs[i].logic_addr;
+    input_mem_types_[i] = (iow_addrs.input_logic_addrs.empty())
+                          ? input_mem_types_[i] : iow_addrs.input_logic_addrs[i].memory_type;
+  }
+
+  for (size_t i = 0UL; i < output_data_addrs_.size(); i++) {
+    output_data_addrs_[i] = (iow_addrs.output_logic_addrs.empty())
+                            ? output_data_addrs_[i] : iow_addrs.output_logic_addrs[i].logic_addr;
+    output_mem_types_[i] = (iow_addrs.output_logic_addrs.empty())
+                           ? output_mem_types_[i] : iow_addrs.output_logic_addrs[i].memory_type;
+  }
+
+  for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
+    workspace_addrs_[i] = (iow_addrs.workspace_logic_addrs.empty())
+                          ? workspace_addrs_[i] : iow_addrs.workspace_logic_addrs[i].logic_addr;
+    workspace_mem_types_[i] = (iow_addrs.workspace_logic_addrs.empty())
+                              ? workspace_mem_types_[i] : iow_addrs.workspace_logic_addrs[i].memory_type;
+  }
+}
 Status CustomTaskInfo::ConstructCustomKernelContextInputsOutputs(const ge::OpDescPtr &op_desc,
                                     std::vector<std::unique_ptr<uint8_t[]>> &inputs, std::vector<std::unique_ptr<uint8_t[]>> &outputs) const {
   size_t invalid_index_num = 0UL;
@@ -155,7 +200,7 @@ Status CustomTaskInfo::Distribute() {
   auto allocator = davinci_model_->GetAllocator();
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHolersRawPtr(inputs_holder))
-      .Inputs({allocator.get(), stream_})
+      .Inputs({sink_only_allocator_.get(), stream_, op_desc_.get()})
       .Outputs(GetHolersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);
