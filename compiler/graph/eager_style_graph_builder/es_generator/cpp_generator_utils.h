@@ -11,6 +11,7 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_
 
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -47,6 +48,15 @@ struct LoweredSignature {
   std::vector<LoweredDynamicOutputArg> dynamic_outputs;
   std::vector<LoweredSubgraphArg> subgraphs;
 };
+
+inline void AppendCallArg(std::stringstream &ss, bool &first, const std::string &expr) {
+  if (first) {
+    first = false;
+  } else {
+    ss << ", ";
+  }
+  ss << expr;
+}
 
 inline const ge::es::history::Param *FindParamByRoleAndIrName(const ge::es::history::Signature &sig,
                                                               const ge::es::history::ParamRole role,
@@ -112,6 +122,65 @@ inline LoweredSignature LowerSignature(const OpDescPtr &op, const ge::es::histor
       });
   }
   return lowered;
+}
+
+inline std::string JoinNames(const std::vector<std::string> &names) {
+  std::stringstream ss;
+  bool first = true;
+  for (const auto &name : names) {
+    if (first) {
+      first = false;
+    } else {
+      ss << ", ";
+    }
+    ss << name;
+  }
+  return ss.str();
+}
+
+inline void AppendGeneratorWarning(std::vector<std::string> *warnings,
+                                   const std::string &op_type,
+                                   const std::string &detail) {
+  if (warnings == nullptr) {
+    return;
+  }
+  warnings->emplace_back("cpp_generator: op " + op_type + " " + detail);
+}
+
+inline bool ValidateLoweredSignature(const std::string &op_type,
+                                     const LoweredSignature &lowered,
+                                     std::vector<std::string> *warnings,
+                                     std::string &detail) {
+  std::vector<std::string> missing_dynamic_outputs;
+  std::vector<std::string> missing_subgraphs;
+  for (const auto &dyn_out : lowered.dynamic_outputs) {
+    if (dyn_out.param == nullptr) {
+      missing_dynamic_outputs.emplace_back(dyn_out.ir_name);
+    }
+  }
+  for (const auto &subgraph : lowered.subgraphs) {
+    if (subgraph.param == nullptr) {
+      missing_subgraphs.emplace_back(subgraph.ir_name);
+    }
+  }
+
+  if (missing_dynamic_outputs.empty() && missing_subgraphs.empty()) {
+    return true;
+  }
+
+  std::stringstream ss;
+  if (!missing_dynamic_outputs.empty()) {
+    ss << "missing dynamic_output_num params for [" << JoinNames(missing_dynamic_outputs) << "]";
+  }
+  if (!missing_subgraphs.empty()) {
+    if (ss.tellp() > 0) {
+      ss << ", ";
+    }
+    ss << "missing subgraph params for [" << JoinNames(missing_subgraphs) << "]";
+  }
+  detail = ss.str();
+  AppendGeneratorWarning(warnings, op_type, detail + ", emit deleted overload");
+  return false;
 }
 
 inline std::string ParamTypeName(const ge::es::history::Param &param) {

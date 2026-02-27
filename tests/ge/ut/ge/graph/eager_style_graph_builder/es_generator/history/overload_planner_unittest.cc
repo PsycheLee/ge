@@ -47,6 +47,29 @@ bool HasTensorLikeInputParam(const Signature &sig) {
   }
   return false;
 }
+
+const Param *FindParamByName(const Signature &sig, const std::string &name) {
+  for (const auto &param : sig.params) {
+    if (param.name == name) {
+      return &param;
+    }
+  }
+  return nullptr;
+}
+
+bool HasDeletedNullptrGuardForInput(const OverloadPlan &plan, const std::string &input_name) {
+  for (const auto &sig : plan.signatures) {
+    if (!sig.is_deleted) {
+      continue;
+    }
+    for (const auto &param : sig.params) {
+      if (param.ir_name == input_name && param.kind == ParamCxxKind::kNullptrT) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 } // namespace
 
 class OverloadPlannerUT : public ::testing::Test {
@@ -442,6 +465,107 @@ TEST_F(OverloadPlannerUT, PlanBuildsMultiVersionSignaturesAcrossHistoryChain) {
     }
   }
   EXPECT_TRUE(has_upgrade_to_a1);
+}
+
+TEST_F(OverloadPlannerUT, PlanA0AcrossMultiVersionTailOptionalInputsWhenNoAttrRisk) {
+  // 场景：多版本历史链中连续追加可选输入，且无属性风险、无 owner_builder 位置风险。
+  // 期望：所有版本可安全 merge，最终仅生成单个 A0 签名。
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
+  const auto v2 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo2", ge::kIrInputOptional, {}}});
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}},
+                                    {"xo3", ge::kIrInputOptional, {}}
+                                  });
+  const auto plan = planner_.Plan(current, BuildHistory({v1, v2}));
+
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_EQ(plan.signatures[0].params.size(), 3U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "xo2");
+  EXPECT_TRUE(plan.signatures[0].params[1].has_default);
+  EXPECT_EQ(plan.signatures[0].params[2].name, "xo3");
+  EXPECT_TRUE(plan.signatures[0].params[2].has_default);
+  EXPECT_TRUE(plan.warnings.empty());
+}
+
+TEST_F(OverloadPlannerUT, PlanUpgradeToA2AcrossMultiVersionBoundaries) {
+  // 场景：历史链中两次追加可选输入，且存在 optional scalar attr（会放大二义性风险）。
+  // 期望：Try0/A1 失败后升级到 A2，新增输入在可见签名中应切到 TensorHolder，并生成对应 guard。
+  const IrAttr a = {"a", "Int", false, "0"};
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo1", ge::kIrInputRequired, {}}}, {a});
+  const auto v2 = BuildProto({
+                               {"x", ge::kIrInputRequired, {}},
+                               {"xo1", ge::kIrInputRequired, {}},
+                               {"xo2", ge::kIrInputOptional, {}}
+                             },
+                             {a});
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo1", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}},
+                                    {"xo3", ge::kIrInputOptional, {}}
+                                  },
+                                  {a});
+  const auto plan = planner_.Plan(current, BuildHistory({v1, v2}));
+
+  bool has_upgrade_to_a1 = false;
+  bool has_upgrade_to_a2 = false;
+  bool has_fallback_a0 = false;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == WarningCode::kUpgradeToA1) {
+      has_upgrade_to_a1 = true;
+    }
+    if (warning.code == WarningCode::kUpgradeToA2) {
+      has_upgrade_to_a2 = true;
+    }
+    if (warning.code == WarningCode::kFallbackToA0) {
+      has_fallback_a0 = true;
+    }
+  }
+  EXPECT_TRUE(has_upgrade_to_a1);
+  EXPECT_TRUE(has_upgrade_to_a2);
+  EXPECT_FALSE(has_fallback_a0);
+
+  bool has_xo2_tensor_holder = false;
+  bool has_xo3_tensor_holder = false;
+  for (const auto &sig : plan.signatures) {
+    if (sig.is_deleted) {
+      continue;
+    }
+    if (const auto *xo2 = FindParamByName(sig, "xo2"); xo2 != nullptr) {
+      EXPECT_EQ(xo2->kind, ParamCxxKind::kTensorHolderRef);
+      has_xo2_tensor_holder = true;
+    }
+    if (const auto *xo3 = FindParamByName(sig, "xo3"); xo3 != nullptr) {
+      EXPECT_EQ(xo3->kind, ParamCxxKind::kTensorHolderRef);
+      has_xo3_tensor_holder = true;
+    }
+  }
+  EXPECT_TRUE(has_xo2_tensor_holder);
+  EXPECT_TRUE(has_xo3_tensor_holder);
+  EXPECT_TRUE(HasDeletedNullptrGuardForInput(plan, "xo2"));
+  EXPECT_TRUE(HasDeletedNullptrGuardForInput(plan, "xo3"));
+}
+
+TEST_F(OverloadPlannerUT, PlanFallbackToA0WhenHistoryChainHasIncompatibleMiddleVersion) {
+  // 场景：多版本历史链中间发生不兼容变化（输入名变化），后续版本即使再兼容也应整体回退 A0。
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
+  const auto v2 = BuildProto({{"y", ge::kIrInputRequired, {}}});
+  const auto current = BuildProto({{"y", ge::kIrInputRequired, {}}, {"yo2", ge::kIrInputOptional, {}}});
+  const auto plan = planner_.Plan(current, BuildHistory({v1, v2}));
+
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_EQ(plan.signatures[0].params.size(), 2U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "y");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "yo2");
+  EXPECT_TRUE(plan.signatures[0].params[1].has_default);
+
+  ASSERT_FALSE(plan.warnings.empty());
+  const auto &warning = plan.warnings.back();
+  EXPECT_EQ(warning.code, WarningCode::kFallbackToA0);
+  EXPECT_NE(warning.detail.find("step 1"), std::string::npos);
+  EXPECT_NE(warning.detail.find("input mismatch at index 0"), std::string::npos);
 }
 
 TEST_F(OverloadPlannerUT, PlanA0ContainsDynamicOutputAndSubgraphParamsInOrder) {

@@ -26,7 +26,13 @@ class CppGenerator : public ICodeGenerator {
   void GenOp(const OpDescPtr &op) override {
     std::vector<std::string> warnings;
     const auto current = ge::es::history::IrProtoCodec::FromOpDesc(op);
-    ge::es::history::HistoryContext history; //TTODO:替换为LoadHistoryChain
+    ge::es::history::HistoryContext history;
+    if (!history_registry_.empty()) {
+      history = es::history::LoadHistoryChain(history_registry_,
+                                              release_version_,
+                                              op->GetType(),
+                                              warnings);
+    }
     const auto plan = ge::es::history::PlanCppOverloads(current, history, warnings);
     GenOpWithPlan(op, plan, warnings);
   }
@@ -194,14 +200,6 @@ namespace es {
       return ss.str();
     }
   }
-  static void AppendCallArg(std::stringstream &hss, bool &first, const std::string &expr) {
-    if (first) {
-      first = false;
-    } else {
-      hss << ", ";
-    }
-    hss << expr;
-  }
 
   static std::string GenInputPassIn(const cpp_gen::LoweredSignature &lowered,
                                     const ge::es::history::Signature &sig,
@@ -213,21 +211,21 @@ namespace es {
       const std::string input_name = has_input_param ? input_param->name : InName(input.ir_name);
       if (input.type == kIrInputRequired || input.type == kIrInputOptional) {
         if (!has_input_param) {
-          AppendCallArg(hss, first, "nullptr");
+          cpp_gen::AppendCallArg(hss, first, "nullptr");
           continue;
         }
         if (cpp_gen::UseTensorLikeInSignature(sig, input.ir_name)) {
-          AppendCallArg(hss, first, input_name + ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()");
+          cpp_gen::AppendCallArg(hss, first, input_name + ".ToTensorHolder(owner_graph_builder).GetCTensorHolder()");
         } else {
-          AppendCallArg(hss, first, input_name + ".GetCTensorHolder()");
+          cpp_gen::AppendCallArg(hss, first, input_name + ".GetCTensorHolder()");
         }
       } else {
         if (!has_input_param) {
-          AppendCallArg(hss, first, "nullptr");
-          AppendCallArg(hss, first, "0");
+          cpp_gen::AppendCallArg(hss, first, "nullptr");
+          cpp_gen::AppendCallArg(hss, first, "0");
         } else {
-          AppendCallArg(hss, first, "esb_" + input_name + ".data()");
-          AppendCallArg(hss, first, "static_cast<int64_t>(esb_" + input_name + ".size())");
+          cpp_gen::AppendCallArg(hss, first, "esb_" + input_name + ".data()");
+          cpp_gen::AppendCallArg(hss, first, "static_cast<int64_t>(esb_" + input_name + ".size())");
         }
       }
     }
@@ -240,70 +238,12 @@ namespace es {
     if (const auto *owner_param = lowered.owner_builder; owner_param != nullptr) {
       const std::string owner_name = owner_param->name;
       if (owner_param->kind == ge::es::history::ParamCxxKind::kGraphBuilderRef) {
-        AppendCallArg(ss, first, owner_name + ".GetCGraphBuilder()");
+        cpp_gen::AppendCallArg(ss, first, owner_name + ".GetCGraphBuilder()");
       } else {
-        AppendCallArg(ss, first, owner_name + " == nullptr ? nullptr : " + owner_name + "->GetCGraphBuilder()");
+        cpp_gen::AppendCallArg(ss, first, owner_name + " == nullptr ? nullptr : " + owner_name + "->GetCGraphBuilder()");
       }
     }
     return ss.str();
-  }
-
-  static void AppendGeneratorWarning(std::vector<std::string> *warnings, const std::string &op_type,
-                                     const std::string &detail) {
-    if (warnings == nullptr) {
-      return;
-    }
-    warnings->emplace_back("cpp_generator: op " + op_type + " " + detail);
-  }
-
-  static std::string JoinNames(const std::vector<std::string> &names) {
-    std::stringstream ss;
-    bool first = true;
-    for (const auto &name : names) {
-      if (first) {
-        first = false;
-      } else {
-        ss << ", ";
-      }
-      ss << name;
-    }
-    return ss.str();
-  }
-
-  static bool ValidateLoweredSignature(const OpDescPtr &op,
-                                       const cpp_gen::LoweredSignature &lowered,
-                                       std::vector<std::string> *warnings,
-                                       std::string &detail) {
-    std::vector<std::string> missing_dynamic_outputs;
-    std::vector<std::string> missing_subgraphs;
-    for (const auto &dyn_out : lowered.dynamic_outputs) {
-      if (dyn_out.param == nullptr) {
-        missing_dynamic_outputs.emplace_back(dyn_out.ir_name);
-      }
-    }
-    for (const auto &subgraph : lowered.subgraphs) {
-      if (subgraph.param == nullptr) {
-        missing_subgraphs.emplace_back(subgraph.ir_name);
-      }
-    }
-
-    if (missing_dynamic_outputs.empty() && missing_subgraphs.empty()) {
-      return true;
-    }
-
-    std::stringstream ss;
-    if (!missing_dynamic_outputs.empty()) {
-      ss << "missing dynamic_output_num params for [" << JoinNames(missing_dynamic_outputs) << "]";
-    }
-    if (!missing_subgraphs.empty()) {
-      if (ss.tellp() > 0) {
-        ss << ", ";
-      }
-      ss << "missing subgraph params for [" << JoinNames(missing_subgraphs) << "]";
-    }
-    detail = ss.str();
-    AppendGeneratorWarning(warnings, op->GetType(), detail + ", emit deleted overload");
-    return false;
   }
 
   static std::string GenDynamicOutputPassIn(const cpp_gen::LoweredSignature &lowered) {
@@ -405,7 +345,7 @@ namespace es {
     }
     const auto lowered = cpp_gen::LowerSignature(op, sig);
     std::string invalid_detail;
-    if (!ValidateLoweredSignature(op, lowered, &warnings, invalid_detail)) {
+    if (!cpp_gen::ValidateLoweredSignature(op->GetType(), lowered, &warnings, invalid_detail)) {
       auto blocked_sig = sig;
       blocked_sig.is_deleted = true;
       blocked_sig.is_deprecated = true;
