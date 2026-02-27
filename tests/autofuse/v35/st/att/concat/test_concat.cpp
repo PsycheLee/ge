@@ -490,13 +490,14 @@ TEST_F(STestGenConcatV2, two_group_different_z0_axis_name)
   schedule_group1.impl_graphs.emplace_back(graph_0);
 
   graph_1.SetTilingKey(1U);
-  std::vector<ge::AscGraph> graphs_1 = {graph_1};
+  std::vector graphs_1 = {graph_1};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs_1);
   schedule_group2.impl_graphs.emplace_back(graph_1);
 
   // 组装schedule_result
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
+  schedule_result1.enable_group_parallel = true;
   schedule_results.emplace_back(schedule_result1);
 
   // 配置options
