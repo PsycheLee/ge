@@ -5567,7 +5567,10 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlow) {
 }
 
 TEST_F(STEST_helper_runtime, UpdateAbnormalInstanceInTrimmingModel) {
-  std::string cmd = "mkdir -p ./build_st/dflow/bin";
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
+  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  auto base_path = EnvPath().GetAirBasePath();
+  std::string cmd = "mkdir -p " + base_path + "/build_st/dflow/bin";
   (void)system(cmd.c_str());
   auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);

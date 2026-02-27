@@ -95,6 +95,7 @@ REG_OP(Cast)
   .REQUIRED_ATTR(dst_type, Int)
   .OP_END_FACTORY_REG(Cast)
 
+
 const auto CastInfer = [](Operator &op) {
   auto op_info = OpDescUtils::GetOpDescFromOperator(op);
   auto input_desc = op_info->MutableInputDesc(0);
@@ -548,6 +549,7 @@ TEST_F(ConstantFoldingTest, test_cast_float32toint32) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
 
   auto node_ptr = compute_graph->FindNode("cast");
+  std::cout<<"1111111111111111 "<<node_ptr->GetType()<<std::endl;
   auto op_desc_ptr = node_ptr->GetOpDesc();
   //op_desc_ptr->SetOpKernelLibName("aicpu_ascend_kernel");
   GE_DUMP(compute_graph, "test_cast");
@@ -575,7 +577,7 @@ TEST_F(ConstantFoldingTest, test_cast_float32toint32) {
 
 TEST_F(ConstantFoldingTest, test_cast_float32tofloat16_inf) {
   // dlog_setlevel(0, 0, 0);
-  float value = 65505; 
+  float value = 65505;
   GeTensor weight;
   weight.SetData((uint8_t *const)(&value), sizeof(value));
   GeTensorDesc weight_desc;
@@ -584,9 +586,9 @@ TEST_F(ConstantFoldingTest, test_cast_float32tofloat16_inf) {
   weight_desc.SetOriginShape(GeShape());
   weight.SetTensorDesc(weight_desc);
   auto constant =
-      OP_CFG(CONSTANT).TensorDesc(FORMAT_ND, DT_FLOAT, {}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
+      OP_CFG(CONSTANT).TensorDesc(FORMAT_ND, DT_FLOAT16, {}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
   auto cast =
-      OP_CFG(CAST).TensorDesc(FORMAT_ND, DT_FLOAT, {}).Attr("dst_type", DT_FLOAT16);
+      OP_CFG(CAST).TensorDesc(FORMAT_ND, DT_FLOAT16, {}).Attr("dst_type", DT_FLOAT16);
   auto netouput = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1});
   DEF_GRAPH(g1) {
     CHAIN(NODE("constant", constant)->EDGE(0, 0)->NODE("cast", cast));
