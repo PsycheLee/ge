@@ -29,12 +29,12 @@ namespace ge {
 // Context for om2 code generation
 struct Om2CodegenContext {
   ge::GeModelPtr ge_model;
-  Om2RuntimeParam runtime_param;
+  Om2RuntimeParam runtime_param{};
   std::string runtime_ws_dir;
   std::vector<TaskCodeGeneratorPtr> task_code_generator_list;
   std::unordered_map<std::string, uint32_t> func_handle_indices;
   AstContext ast_ctx;
-  ArgsInfo args_info;
+  ArgsInfo args_info{};
   uint32_t aicpu_task_num = 0U;
   std::set<int64_t> model_io_offsets;
 };
