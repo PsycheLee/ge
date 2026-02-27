@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "graph/utils/attr_utils.h"
+#include "graph/utils/type_utils.h"
 #include "../utils.h"
 
 namespace ge {
@@ -239,26 +240,44 @@ std::vector<IrAttr> ParseAttrsFromJson(const nlohmann::json &op_json) {
   }
   return attrs;
 }
+
+std::vector<std::string> DataTypesToSerialStrings(const std::vector<ge::DataType> &dtypes) {
+  std::vector<std::string> serial_dtypes;
+  serial_dtypes.reserve(dtypes.size());
+  for (const auto dtype : dtypes) {
+    serial_dtypes.emplace_back(TypeUtils::DataTypeToSerialString(dtype));
+  }
+  return serial_dtypes;
+}
 }  // namespace
 
 IrOpProto IrProtoCodec::FromOpDesc(const OpDescPtr &op_desc) {
   GE_ASSERT_NOTNULL(op_desc);
   IrOpProto proto;
   proto.op_type = op_desc->GetType();
-
-  for (const auto &ir_input : op_desc->GetIrInputs()) {
+  const auto &ir_inputs = op_desc->GetIrInputs();
+  std::vector<std::vector<ge::DataType>> inputs_dtypes;
+  GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrInputsSupportedDtypes(op_desc, inputs_dtypes));
+  GE_ASSERT_EQ(inputs_dtypes.size(), ir_inputs.size());
+  for (size_t i = 0U; i < ir_inputs.size(); ++i) {
+    const auto &ir_input = ir_inputs[i];
     IrInput input;
     input.name = ir_input.first;
     input.type = ir_input.second;
-    // ttodo 补充dtype
+    input.dtype = DataTypesToSerialStrings(inputs_dtypes[i]);
     proto.inputs.emplace_back(std::move(input));
   }
 
-  for (const auto &ir_output : op_desc->GetIrOutputs()) {
+  const auto &ir_outputs = op_desc->GetIrOutputs();
+  std::vector<std::vector<ge::DataType>> outputs_dtypes;
+  GE_ASSERT_GRAPH_SUCCESS(OpDescUtils::GetIrOutputsSupportedDtypes(op_desc, outputs_dtypes));
+  GE_ASSERT_EQ(outputs_dtypes.size(), ir_outputs.size());
+  for (size_t i = 0U; i < ir_outputs.size(); ++i) {
+    const auto &ir_output = ir_outputs[i];
     IrOutput output;
     output.name = ir_output.first;
     output.type = ir_output.second;
-    // ttodo 补充dtype
+    output.dtype = DataTypesToSerialStrings(outputs_dtypes[i]);
     proto.outputs.emplace_back(std::move(output));
   }
 

@@ -167,7 +167,7 @@ static void DisplayProgramHeader() {
  */
 static bool ParseCommandLineArgs(int argc, char *argv[], GenEsbOptions &options) {
   ge::flgs::SetUsageMessage(R"(
-ES Graph Builder Generator
+ES Graph Builder Generator v1.0
 Usage:
   Code Generator:
     ./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX] [--exclude_ops=OP_TYPE] [--history_registry=PKG_DIR] [--release_version=VER]
