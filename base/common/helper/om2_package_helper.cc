@@ -60,9 +60,17 @@ Status Om2PackageHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, 
   GE_ASSERT_TRUE(!output_file.empty(), "[OM2] Empty path of output file is invalid");
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[OM2] No subgraphs found in ge_root_model");
+
+  // 支持全内存打包、加载后，可以删除重命名的操作
+  GE_DISMISSABLE_GUARD(rm_om2_if_failed, [&output_file]() { (void)remove(output_file.c_str()); });
+
   if (!is_unknown_shape) {
     auto &model_root = name_to_ge_model.begin()->second;
-    return SaveToOmModel(model_root, output_file, model, ge_root_model);
+    const auto ret = SaveToOmModel(model_root, output_file, model, ge_root_model);
+    if (ret == SUCCESS) {
+      GE_DISMISS_GUARD(rm_om2_if_failed);
+    }
+    return ret;
   }
 
   // todo 动态 shape 场景暂时不支持
