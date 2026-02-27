@@ -1220,9 +1220,6 @@ Status GenerateCMakeLists(Om2CodegenContext &context, Program &program) {
   const std::string model_name = ge_model->GetName();
   const std::string lib_name = model_name + "_om2";
 
-  std::string ascend_install_path;
-  GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
-
   std::string cmakelists_content = R"(cmake_minimum_required(VERSION 3.10)
 project()" + lib_name + R"( LANGUAGES CXX)
 
