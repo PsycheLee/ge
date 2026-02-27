@@ -18,8 +18,8 @@ namespace es_showcase {
   void MakeSubSoftMaxGraphByEsAndDump();
   int MakeAddSubMulDivGraphByEsAndRun();
 
-  std::unique_ptr<ge::Graph> MakeTransformerGraphByEs();
-  void MakeTransformerGraphByEsAndDump();
-  int MakeTransformerGraphByEsAndRun();
+  std::unique_ptr<ge::Graph> MakeTransformerNzGraphByEs();
+  void MakeTransformerNzGraphByEsAndDump();
+  int MakeTransformerNzGraphByEsAndRun();
 }
 #endif //SAMPLES_ES_SHOWCASE_MAKE_SIMPLE_H_

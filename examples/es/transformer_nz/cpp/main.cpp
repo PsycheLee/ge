@@ -18,7 +18,7 @@
 
 int main(int argc, char **argv) {
   if (argc < 2) {
-    es_showcase::MakeTransformerGraphByEsAndDump();
+    es_showcase::MakeTransformerNzGraphByEsAndDump();
     return 0;
   }
   std::string command = argv[1];
@@ -33,14 +33,14 @@ int main(int argc, char **argv) {
       return -1;
     }
     int result = -1;
-    if (es_showcase::MakeTransformerGraphByEsAndRun() == 0 ) {
+    if (es_showcase::MakeTransformerNzGraphByEsAndRun() == 0 ) {
       result = 0;
     }
     ge::GEFinalize();
     std::cout << "执行结束" << std::endl;
     return result;
   } else if (command == "dump") {
-    es_showcase::MakeTransformerGraphByEsAndDump();
+    es_showcase::MakeTransformerNzGraphByEsAndDump();
     return 0;
   } else {
     std::cout << "错误: 未知命令 '" << command << "'" << std::endl;
