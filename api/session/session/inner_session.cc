@@ -131,7 +131,6 @@ void SetSessionDeviceId() {
     }
   }
 }
-
 }
 
 static std::mutex mutex_;  // BuildGraph and RunGraph use
