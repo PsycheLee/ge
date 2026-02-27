@@ -62,6 +62,7 @@ target_include_directories(fusion_pass PRIVATE
         ${ENG_DIR}/ffts_engine
         ${TOP_DIR}/inc
         ${TOP_DIR}/metadef/inc
+        ${AIR_CODE_DIR}/compiler/graph/fusion/pass
         ${CMAKE_BINARY_DIR}/proto/fusion_proto)
 
 target_compile_options(fusion_pass PRIVATE
