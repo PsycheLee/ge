@@ -1235,7 +1235,7 @@ TEST_F(HcomKernelInfoTest, st_Initialize_Finalize)
     EXPECT_EQ(ret, ge::SUCCESS);
     ret = Finalize();
     EXPECT_EQ(ret, ge::SUCCESS);
-    options[ge::OPTION_EXEC_PROFILING_OPTIONS] = "training_trace:task_trace";
+    options[ge::OPTION_EXEC_PROFILING_OPTIONS] = "training_trace:task_time";
     ret = Initialize(options);
     EXPECT_EQ(ret, ge::SUCCESS);
     ret = Finalize();

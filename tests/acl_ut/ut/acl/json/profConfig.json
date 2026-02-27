@@ -5,7 +5,7 @@
                    "name":"job_trace"
                },
                {
-                   "name":"task_trace",
+                   "name":"task_time",
                    "conf":{
                    "aiCoreMetrics":"aicore_arithmatic_throughput"
                   }
