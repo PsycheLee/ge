@@ -20,6 +20,7 @@
 #include "graph/utils/attr_utils.h"
 #include "framework/omg/parser/parser_types.h"
 #include "framework/common/types.h"
+#include "kernel/memory/sink_only_allocator.h"
 #include "register/op_tiling_registry.h"
 
 namespace ge {
@@ -62,6 +63,7 @@ class CustomTaskInfo : public TaskInfo {
   std::vector<uint64_t> workspace_mem_types_;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
   gert::KernelContextHolder eager_context_holder_;
+  shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
 };
 }  // namespace ge
 #endif  // CANN_GRAPH_ENGINE_EAGER _TASK_INFO_H
