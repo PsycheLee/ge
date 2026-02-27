@@ -1018,8 +1018,11 @@ graphStatus ComputeGraphImpl::RemoveNode(const NodePtr &node) {
   // if the node save as input node, delete it
   (void)RemoveInputNode(node);
 
-  // if the node save as input node, delete it
+  // if the node save as output node, delete it
   (void)RemoveOutputNode(node);
+
+  // if the node save as target node, delete it
+  (void)RemoveTargetNode(node);
 
   if (IsolateNode(node) != GRAPH_SUCCESS) {
     GELOGE(GRAPH_FAILED, "[Isolate][Node] failed, node name: %s, graph:%s.", node->GetName().c_str(),
@@ -1071,6 +1074,15 @@ graphStatus ComputeGraphImpl::RemoveOutputNode(const NodePtr &node) {
     }
   }
   GE_IF_BOOL_EXEC(!find_node, return GRAPH_FAILED);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus ComputeGraphImpl::RemoveTargetNode(const NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  auto iter = targets_.find(node);
+  if (iter != targets_.end()) {
+    targets_.erase(iter);
+  }
   return GRAPH_SUCCESS;
 }
 

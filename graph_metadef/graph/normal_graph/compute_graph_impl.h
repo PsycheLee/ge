@@ -100,6 +100,7 @@ class ComputeGraphImpl {
   graphStatus RemoveNode(const NodePtr &node);
   graphStatus RemoveInputNode(const NodePtr &node);
   graphStatus RemoveOutputNode(const NodePtr &node);
+  graphStatus RemoveTargetNode(const NodePtr &node);
 
   std::shared_ptr<ComputeGraph> AddSubGraph(const std::shared_ptr<ComputeGraph> &sub_graph);
   graphStatus RemoveSubGraph(const std::shared_ptr<ComputeGraph> &sub_graph);
