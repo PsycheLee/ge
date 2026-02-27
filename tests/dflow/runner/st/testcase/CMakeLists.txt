@@ -78,7 +78,7 @@ target_compile_options(helper_runtime_test PRIVATE
 )
 
 target_link_libraries(helper_runtime_test
-    intf_pub
+    intf_llt_pub
     -Wl,-z,muldefs
     model_deployer
     udf_static
@@ -100,6 +100,7 @@ target_link_libraries(helper_runtime_test
     crypto_static
     -Wl,--whole-archive
     rt2_registry_static
+    df_memset_stubs
     -Wl,--no-whole-archive
     ge_graph_dsl df_st_stubs ge_running_env ge_runtime_stub ascendcl_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
