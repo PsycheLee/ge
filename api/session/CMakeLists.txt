@@ -105,6 +105,7 @@ set(RUNNER_SRC_LIST
     "session/session_manager.cc"
     "session/user_hybrid_graph_manager.cc"
     "common/plugin/tbe_plugin_manager.cc"
+    "tfa/ge_api_wrapper.cc"
 )
 
 ############ libge_runner.so ############
