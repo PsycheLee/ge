@@ -33,9 +33,9 @@ constexpr char_t const *kMaxTilingSize = "op_para_size";
 constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
 constexpr uint32_t kUBAlignedLen = 32U;
 
-inline std::string GetConfigString(const LaunchKernelConfig &cfg) {
+std::string GetConfigString(const Om2LaunchKernelConfig &cfg) {
   std::ostringstream oss;
-  oss << "{" << static_cast<uint32_t>(cfg.schedule_mode) << "U, " << cfg.engineType << ", " << cfg.block_dim_offset
+  oss << "{" << static_cast<uint32_t>(cfg.schedule_mode) << "U, " << cfg.engine_type << ", " << cfg.block_dim_offset
       << "U, " << (cfg.is_block_taks_prefetch ? "true" : "false") << ", " << (cfg.is_data_dump ? "true" : "false")
       << ", " << cfg.time_out << "U"
       << "}";
@@ -134,7 +134,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
     GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
     const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
-    LaunchKernelParam param;
+    Om2LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
     code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
@@ -149,7 +149,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     std::string op_type = context.op_desc->GetType();
     std::string aicpu_kernel_sign = op_type + kernel_name;
     GE_ASSERT_TRUE(context.func_handle_indices.find(aicpu_kernel_sign) != context.func_handle_indices.end());
-    
+
     const std::string ioaddr_var_name = "op" + std::to_string(op_index) + "_iow_addr";
     code_stream << "  std::vector<uint64_t> " << ioaddr_var_name << " = FlattenHostArgs(" + args_var_names.str() + ");\n";
     const std::string args_var_name = "op" + std::to_string(context.op_index) + "_args";
@@ -157,7 +157,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(context, ioaddr_var_name, args_var_name, aicpu_args_code));
     code_stream << aicpu_args_code;
     const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
-    LaunchKernelParam param;
+    Om2LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
     code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
@@ -367,7 +367,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
       ext_info_str << "\\";
       ext_info_str << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(ext_info_buffer[i]);
     }
-    
+
     const std::string &args_str_var_name = "op" + std::to_string(context.op_index) + "_args_str";
     const std::string &ext_info_str_var_name = "op" + std::to_string(context.op_index) + "_ext_info_str";
     EMIT_CODE(aicpu_args_code_stream, "  const char* " + args_str_var_name + " = \"" + args_str.str() + "\";");
@@ -404,14 +404,14 @@ int64_t KernelTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {
 }
 
 void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
-                                                         LaunchKernelParam &launch_param) {
+                                                         Om2LaunchKernelParam &launch_param) {
   const auto task_type = static_cast<ModelTaskType>(task_def.type());
   launch_param.stream_id = task_def.stream_id();
   auto &cfg = launch_param.launch_config;
   GELOGD("[OM2] op %s has task type %u", op_desc->GetName().c_str(), task_def.type());
   if ((task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL) ||
       (task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL)) {
-    cfg.engineType = "ACL_RT_ENGINE_TYPE_AIV";
+    cfg.engine_type = "ACL_RT_ENGINE_TYPE_AIV";
   }
   bool op_exec_never_timeout = false;
   if (AttrUtils::GetBool(op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
