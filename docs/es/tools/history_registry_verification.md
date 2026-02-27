@@ -2,11 +2,11 @@
 
 本文档指导如何对历史原型库相关功能进行验证，包括：
 
-1. **历史原型库生成模式**：通过 `add_es_library`（`GE_ES_EXTRACT_HISTORY=ON`）或 `gen_esb --extract_history` 生成 JSON 结构化数据
-2. **代码生成模式（含历史原型库）**：通过 `add_es_library`（`GE_ES_HISTORY_REGISTRY` 指定历史原型库路径）生成带历史兼容重载信息的 C++ API
-3. **端到端打通**：先生成历史原型数据，再用历史数据驱动代码生成
-4. **正常代码生成验证**:无历史原型库，兜底行为
-5. **验证历史变化触发重载**:验证当历史版本原型与当前版本原型存在差异时，代码生成模式能正确生成多版本重载接口
+- [ ] **历史原型库生成模式**：通过 `add_es_library`（`GE_ES_EXTRACT_HISTORY=ON`）生成 JSON 结构化数据
+- [ ] **代码生成模式（含历史原型库）**：通过 `add_es_library`（`GE_ES_HISTORY_REGISTRY` 指定历史原型库路径）生成带历史兼容重载信息的 C++ API
+- [ ] **端到端打通**：基线验证 → 代码生成含重载 → 完整商发模式，并验证向前兼容性
+- [ ] **验证历史变化触发重载**：验证当历史版本原型与当前版本原型存在差异时，代码生成模式能正确生成多版本重载接口
+
 ---
 
 ## 1. 环境准备
@@ -118,10 +118,9 @@ ${ASCEND_HOME_PATH}/include/es/math_history_registry/
 
 > **注意**：`GE_ES_EXTRACT_HISTORY` 与 `GE_ES_HISTORY_REGISTRY` 不能同时启用，二者对应不同模式。
 
-**CMakeLists.txt 关键配置**：
 
 ```cmake
-set(GE_ES_HISTORY_REGISTRY "${ASCEND_HOME_PATH}/include/es/math_history_registry/")
+set(GE_ES_HISTORY_REGISTRY "$ENV{ASCEND_HOME_PATH}/include/es/math_history_registry/")
 set(GE_ES_RELEASE_VERSION "8.0.RC1")
 
 add_es_library(
@@ -173,7 +172,22 @@ Step 2（完整商发模式，打通验证）：
 
 ### 4.2 操作步骤
 
-**Step 1：先验证代码生成模式（使用 ops 包中现有历史数据）**
+**Step 0：基线验证（不启用历史变量，确认标准生成无重载）**
+
+不设置任何历史原型库相关变量，运行代码生成，确认 cmake 函数兜底行为正常、产物无重载签名，且不报错退出。
+```cmake
+# GE_ES_EXTRACT_HISTORY、GE_ES_HISTORY_REGISTRY、GE_ES_RELEASE_VERSION 均不设置
+
+add_es_library(
+        ES_LINKABLE_AND_ALL_TARGET es_history_test
+        OPP_PROTO_TARGET  opgraph_history
+        OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
+)
+```
+
+---
+
+**Step 1：验证代码生成模式（使用 ops 包中现有历史数据，生成含重载的 C++ API）**
 
 CMakeLists.txt 配置：
 
@@ -217,53 +231,38 @@ add_es_library(
 
 | 阶段 | 预期产物 | 说明 |
 |------|---------|------|
-| Step 1 | `${CMAKE_BINARY_DIR}/output/include/es_history_test/es_history_test_ops.h` | C++ API，含历史兼容重载签名 |
+| Step 0 | 无 `index.json` 等 JSON 文件 | 兜底行为：无历史变量时不生成历史数据 |
+| Step 0 | `${CMAKE_BINARY_DIR}/output/include/es_history_test/es_history_test_ops.h`（无重载签名） | 标准代码生成，作为对照基线 |
+| Step 1 | `${CMAKE_BINARY_DIR}/output/include/es_history_test/es_history_test_ops.h`（含重载签名） | C++ API，含历史兼容重载 |
 | Step 1 | `${CMAKE_BINARY_DIR}/output/lib64/libes_history_test.so` | 动态库 |
 | Step 2 | 同 Step 1 的 C++ 产物 | 同时生成，含重载 |
 | Step 2 | `${CMAKE_BINARY_DIR}/output/index.json` | 当前版本历史原型版本索引 |
 | Step 2 | `${CMAKE_BINARY_DIR}/output/registry/8.0.RC1/metadata.json` | 当前版本元信息 |
 | Step 2 | `${CMAKE_BINARY_DIR}/output/registry/8.0.RC1/operators.json` | 当前版本算子原型数据 |
 
+**向前兼容性验证**（验证重载机制的核心价值）：
+
+Step 1/Step 2 生成的 `libes_history_test.so` 同时包含历史签名（v1，不含新增可选入参）和当前签名（v2，含新增可选入参），验证两种调用方式均可正常编译并执行：
+
+```bash
+# 1. 确认头文件中同一算子存在多个重载版本
+#    （v1 为旧签名，v2 为含新增可选入参的新签名）
+grep -A3 "FORCE_INLINE" ${CMAKE_BINARY_DIR}/output/include/es_history_test/es_<目标算子名>.h | head -20
+
+2. 用旧版调用方式（不传可选入参）编译验证——模拟旧代码不修改直接链接新 so
+3. 用新版调用方式（传入新增的可选入参）编译验证
+
+```
+
 ---
 
-## 5. 正常代码生成验证（无历史原型库，兜底行为）
+## 5. 验证历史变化触发重载
 
-### 5.1 功能说明
-
-当工程组未定义任何历史原型库相关的 cmake 变量（`GE_ES_EXTRACT_HISTORY`、`GE_ES_HISTORY_REGISTRY`、`GE_ES_RELEASE_VERSION` 均未设置）时，`generate_es_package` 函数应兜底为**标准代码生成行为**：直接从当前原型 `.so` 生成 C++ ES API，不生成历史 JSON 数据，不涉及历史重载。
-gen_esb 不会因变量缺失而报错退出。
-
-### 5.2 通过 generate_es_package 函数验证
-
-```cmake
-# set(GE_ES_EXTRACT_HISTORY ON)       ← 注释状态
-# set(GE_ES_RELEASE_VERSION "8.0.RC1") ← 注释状态
-
-add_es_library(
-        ES_LINKABLE_AND_ALL_TARGET es_history_test
-        OPP_PROTO_TARGET  opgraph_history
-        OUTPUT_PATH       ${CMAKE_BINARY_DIR}/output
-)
-```
-**预期产物**：仅有标准 ES 库产物，无 JSON 文件：
-
-```
-${CMAKE_BINARY_DIR}/output/
-├── include/
-│   └── es_history_test/
-│       ├── es_history_test_ops.h       # C++ 聚合头文件（当前版本签名，无历史重载）
-│       └── es_history_test_ops_c.h
-└── lib64/
-    └── libes_history_test.so
-```
-
-## 6. 验证历史变化触发重载
-
-### 6.1 目标
+### 5.1 目标
 
 验证当历史版本原型与当前版本原型存在差异（例如新增了可选输入或可选属性）时，代码生成模式（`GE_ES_HISTORY_REGISTRY`）能正确生成多版本重载接口。
 
-### 6.2 方案 ：旧版 opp 包 + 当前 opp 包（还原真实场景）
+### 5.2 方案：旧版 opp 包 + 当前 opp 包（还原真实场景）
 
 **原理**：使用一个较早版本的 opp 包（与当前算子原型存在差异，如果没有老版本opp包，可以手动给算子原型增加一个可选参数）提取历史 JSON，再用当前 opp 包的原型 `.so` 做代码生成，真实复现商发版本间的算子变更触发重载的场景。
 
