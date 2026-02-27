@@ -19,6 +19,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
+#include "kernel/memory/sink_only_allocator.h"
 
 namespace {
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {
@@ -80,6 +81,9 @@ Status CustomTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
   (void)persistent_workspace;
   davinci_model_ = davinci_model;
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
+  auto mem_block_manager_allocator = davinci_model_->GetAllocator();
+  sink_only_allocator_ = ComGraphMakeShared<gert::memory::SinkOnlyAllocator>();
+  sink_only_allocator_->SetAllocator(mem_block_manager_allocator);
 
   GELOGI("CustomTaskInfo Init Success, node: %s, logic stream id: %u, stream: %p.",
     op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
@@ -153,9 +157,10 @@ Status CustomTaskInfo::Distribute() {
 
   std::vector<void *> ws_vec;
   auto allocator = davinci_model_->GetAllocator();
+  gert::memory::SinkOnlyAllocator
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHolersRawPtr(inputs_holder))
-      .Inputs({allocator.get(), stream_})
+      .Inputs({sink_only_allocator_.get(), stream_, op_desc_.get()})
       .Outputs(GetHolersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);
