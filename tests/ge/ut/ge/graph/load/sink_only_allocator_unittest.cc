@@ -17,24 +17,21 @@ namespace gert::memory {
  class SinkOnlyAllocatorUT : public testing::Test {};
 
 
- TEST_F(SinkOnlyAllocatorUT, sinkOnlyAllocator_Malloc) {
-   auto sink_alloc_  = new gert::memory::SinkOnlyAllocator();
+ TEST_F(SinkOnlyAllocatorUT, SinkOnlyAllocator_Malloc) {
+   auto sink_alloc_  = new SinkOnlyAllocator();
    auto caching_mem_allocator = std::make_shared<ge::MemoryBlockManager>(0);
    sink_alloc_->SetAllocator(caching_mem_allocator);
    auto mem_block = sink_alloc_->Malloc(1024);
-   ASSERT_NE(malloc, nullptr);
-   if (mem_block != nullptr) {
-     void* addr = mem_block->GetAddr();
-     if (addr != nullptr) {
-       caching_mem_allocator->Release();
-     }
-     delete mem_block;
+   ASSERT_NE(mem_block, nullptr);
+   void* addr = mem_block->GetAddr();
+   if (addr != nullptr) {
+     caching_mem_allocator->Release();
    }
    delete sink_alloc_;
    sink_alloc_ = nullptr;
  }
 
- TEST_F(SinkOnlyAllocatorUT, sinkOnlyAllocator_Malloc_with_error) {
+ TEST_F(SinkOnlyAllocatorUT, SinkOnlyAllocator_Malloc_with_error) {
    auto sink_alloc_  = new gert::memory::SinkOnlyAllocator();
    auto caching_mem_allocator = std::make_shared<ge::MemoryBlockManager>(0);
    sink_alloc_->SetAllocator(caching_mem_allocator);
@@ -44,7 +41,7 @@ namespace gert::memory {
    sink_alloc_ = nullptr;
  }
 
- TEST_F(SinkOnlyAllocatorUT, sinkOnlyAllocator_MallocTensorData) {
+ TEST_F(SinkOnlyAllocatorUT, SinkOnlyAllocator_MallocTensorData) {
    auto sink_alloc_  = new SinkOnlyAllocator();
    std::vector<uint64_t> mock_addr_vec = {0x1234567890ABCDEF, 0x9876543210FEDCBA};
    sink_alloc_->SetIndex(1);
