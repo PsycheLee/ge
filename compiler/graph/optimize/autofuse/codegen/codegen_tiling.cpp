@@ -229,7 +229,7 @@ std::string GenAutofuseLaunchDeclare(const ascir::FusedScheduledResult &fused_sc
 std::string GenAscirCompileAndLaunchHead(const ascir::FusedScheduledResult &fused_schedule_result) {
   std::stringstream ss;
   ss << "extern \"C\" int AscirCompileAndLaunch(";
-  for (const auto vars : fused_schedule_result.origin_vars) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_name = std::string(vars.Str().get());
       ss << "uint32_t " << var_name << ", ";
@@ -280,7 +280,7 @@ std::string GenAscirTilingFunc(const ascir::FusedScheduledResult &fused_schedule
   std::string graph_name = CamelToLowerSneak(GenValidName(fused_schedule_result.fused_graph_name.GetString()));
 
   std::stringstream shape_args;
-  for (const auto vars : fused_schedule_result.origin_vars) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_name = std::string(vars.Str().get());
       shape_args << var_name << ", ";
@@ -1355,8 +1355,9 @@ extern "C" int64_t GenCVFusionTilingKey(char* config_file, int aiv_num, int ub_s
   ResLimit limit;
   limit.aiv_num = aiv_num;
   limit.ub_size = ub_size - 256;
+  int32_t basen_basem_align = compute_basen_basem_align();
   set_g_basen_basem_align(basen_basem_align);
-  OP_LOGI(OP_NAME, "basen_align=%d, basen_basem_align=%d, set_g_basen_basem_align=%d", basen_align, basen_basem_align, get_g_basen_basem_align());
+  OP_LOGI(OP_NAME, "basen_basem_align=%d, set_g_basen_basem_align=%d", basen_basem_align, get_g_basen_basem_align());
   auto ret = AutofuseTilingWithConfig(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit, 0);
   if (ret == -1) {
     uint32_t basen_basem_align_tmp = (uint32_t)basen_basem_align;
@@ -2559,6 +2560,7 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
   ss << "#include <cfloat>" << std::endl;
   ss << "#include <vector>" << std::endl;
   ss << "#include <unordered_set>" << std::endl;
+  ss << "#include <array>" << std::endl;
   ss << std::endl;
   ss << "typedef long int (*ProfilingCallback)(";
   ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
