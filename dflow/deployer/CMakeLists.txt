@@ -187,7 +187,6 @@ target_include_directories(model_deployer PRIVATE
 
 target_compile_options(model_deployer PRIVATE
         ${AIR_COMMON_DYNAMIC_COMPILE_OPTION}
-        -Wno-memset-elt-size
         )
 
 add_dependencies(model_deployer graphengine_protos data_flow_base_proto)
@@ -200,7 +199,6 @@ target_link_options(model_deployer PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,ALL
-        -Wno-memset-elt-size
         )
 
 target_link_libraries(model_deployer PRIVATE
