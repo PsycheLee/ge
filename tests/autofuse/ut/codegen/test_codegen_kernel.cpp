@@ -27,6 +27,7 @@
 #include "elewise/neg_api_call.h"
 #include "elewise/unary_api_call.h"
 #include "autofuse_config/auto_fuse_config.h"
+#include "codegen_graph_check.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -3717,9 +3718,12 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
   store1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store1->outputs[0].attr.mem.tensor_id = 1;
   store1->outputs[0].attr.repeats = {s0, s1};
+  store1->outputs[0].attr.strides = {s1, One};
+
   store2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store2->outputs[0].attr.mem.tensor_id = 2;
   store2->outputs[0].attr.repeats = {s0, s1};
+  store2->outputs[0].attr.strides = {s1, One};
 
   workspace1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   workspace1->outputs[0].attr.mem.tensor_id = 1;
@@ -3732,9 +3736,12 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load1->outputs[0].attr.mem.tensor_id = 3;
   load1->outputs[0].attr.repeats = {s0, s1};
+  load1->outputs[0].attr.strides = {s1, One};
+
   load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load2->outputs[0].attr.mem.tensor_id = 4;
   load2->outputs[0].attr.repeats = {s0, s1};
+  load2->outputs[0].attr.strides = {s1, One};
 
   y1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   y1->outputs[0].attr.mem.tensor_id = 5;
@@ -3831,9 +3838,12 @@ TEST(CodegenKernel, TwoWorkspaceReuseAsInputCodegen) {
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load1->outputs[0].attr.mem.tensor_id = 3;
   load1->outputs[0].attr.repeats = {s0, s1};
+  load1->outputs[0].attr.strides = {s1, One};
+
   load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load2->outputs[0].attr.mem.tensor_id = 4;
   load2->outputs[0].attr.repeats = {s0, s1};
+  load2->outputs[0].attr.strides = {s1, One};
 
   y1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   y1->outputs[0].attr.mem.tensor_id = 5;
@@ -3921,6 +3931,7 @@ TEST(CodegenKernel, WorkspaceReuseOutputAsInputCodegen) {
   load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load->outputs[0].attr.mem.tensor_id = 2;
   load->outputs[0].attr.repeats = {s0, s1};
+  load->outputs[0].attr.strides = {s1, One};
 
   y2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   y2->outputs[0].attr.mem.tensor_id = 3;
@@ -5986,7 +5997,7 @@ TEST(CodegenKernel, Kernel_DynamicInputDtypeCheck) {
   fused_schedule_result.input_nodes.push_back(x2);
   fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
-  auto ret = kernel.IsDataTypeSupported(graph);
+  auto ret = IsDataTypeSupported(graph);
   EXPECT_EQ(ret, ge::SUCCESS);
 }
 
