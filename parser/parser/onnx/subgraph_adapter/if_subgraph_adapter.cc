@@ -77,7 +77,6 @@ domi::Status IfSubgraphAdapter::ParseIfNodeSubgraphs(
     auto ret = GetSubgraphsAllInputs(*onnx_graph, all_inputs);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Get][Inputs] Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
       return ret;
     }
   }
