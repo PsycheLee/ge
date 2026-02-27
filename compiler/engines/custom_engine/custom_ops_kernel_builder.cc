@@ -43,7 +43,7 @@ Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     int64_t tensor_size = 0;
     // 动态场景待验证
     GE_ASSERT_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
-    GE_ASSERT_SUCCESS(TensorUtils::GetSize(*op_desc->MutableOutputDesc(i), tensor_size));
+    TensorUtils::SetSize(*op_desc->MutableOutputDesc(i), tensor_size);
   }
   (void)node;
   return SUCCESS;
@@ -64,5 +64,5 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   tasks.push_back(task_def);
   return SUCCESS;
 }
-}  // namespace ge_local
+}  // namespace custom
 }  // namespace ge

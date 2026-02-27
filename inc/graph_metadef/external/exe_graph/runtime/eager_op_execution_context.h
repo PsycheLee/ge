@@ -106,7 +106,8 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
  private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,
-    kStream
+    kStream,
+    kOpDesc
   };
 
   enum class AdditionalOutputIndex : uint32_t {
@@ -130,6 +131,7 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     }
     return compute_node_info->GetOutputsNum();
   }
+
 };
 
 static_assert(std::is_standard_layout<EagerOpExecutionContext>::value,
