@@ -21,6 +21,10 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 
 namespace ge {
+namespace {
+  // A5上没有sqe的限制，此处后续要打开限制
+  constexpr uint32_t kMaxCustomOpSqeNum = 5;
+}
 namespace custom {
 REGISTER_OPS_KERNEL_BUILDER(kCustomOpKernelLibName, CustomOpsKernelBuilder);
 
@@ -39,15 +43,15 @@ Status CustomOpsKernelBuilder::Finalize() {
 
 Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
   auto op_desc = node.GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
   for (size_t i = 0; i < op_desc->GetOutputsSize(); i++) {
     if (op_desc->GetOutputDesc(i).GetShape().IsUnknownShape()) {
       GELOGI("Node[%s] output[%zu] is unknown shape.", op_desc->GetName().c_str(), i);
       continue;
     }
     int64_t tensor_size = 0;
-    // 动态场景待验证
     GE_ASSERT_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
-    GE_ASSERT_SUCCESS(TensorUtils::GetSize(*op_desc->MutableOutputDesc(i), tensor_size));
+    TensorUtils::SetSize(*op_desc->MutableOutputDesc(i), tensor_size);
   }
   (void)node;
   return SUCCESS;
@@ -58,15 +62,15 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   (void)node;
   (void)context;
   (void)tasks;
+  GE_ASSERT_NOTNULL(node.GetOpDesc());
   domi::TaskDef task_def = {};
   task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
   task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
-  task_def.set_sqe_num(5);
-  // 复用aicore?
+  task_def.set_sqe_num(kMaxCustomOpSqeNum);
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
   tasks.push_back(task_def);
   return SUCCESS;
 }
-}  // namespace ge_local
+}  // namespace custom
 }  // namespace ge
