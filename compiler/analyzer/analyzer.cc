@@ -258,8 +258,6 @@ ge::Status Analyzer::DoAnalyze(const DataInfo &data_info) {
     GELOGE(status,
            "[Check][SaveOpInfo]save op info: desc_name [%s] desc_type [%s] failed!",
            desc->GetName().c_str(), desc->GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Save op info: desc_name %s, desc_type %s failed",
-                      desc->GetName().c_str(), desc->GetType().c_str());
     return FAILED;
   }
   // create json file
