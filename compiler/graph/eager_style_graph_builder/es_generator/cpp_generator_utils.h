@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "graph/op_desc.h"
-#include "history/history_registry_interface.h"
+#include "history/overload_planner_types.h"
 
 namespace ge {
 namespace es {

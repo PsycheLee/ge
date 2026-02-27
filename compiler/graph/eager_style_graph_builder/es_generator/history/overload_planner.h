@@ -16,6 +16,7 @@
 
 #include "default_value_policy.h"
 #include "history_registry_types.h"
+#include "overload_planner_types.h"
 #include "history_registry_interface.h"
 
 namespace ge {
@@ -170,6 +171,17 @@ class OverloadPlanner {
     bool IsInputNameDuplicated(const IrOpProto &current, const std::string &name) const;
     std::string DynamicOutputParamName(const IrOpProto &current, const std::string &output_name) const;
 };
+
+/**
+ * 计划 C++ 算子重载（便捷封装）
+ * @param current 当前算子原型
+ * @param history 历史算子原型链
+ * @param warnings 记录计划失败原因
+ * @return 重载计划
+ */
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings);
 } // namespace history
 } // namespace es
 } // namespace ge

@@ -10,6 +10,7 @@
 
 #include "history/history_registry_types.h"
 #include "history/history_registry_interface.h"
+#include "history/overload_planner_types.h"
 
 #include <gtest/gtest.h>
 

@@ -17,6 +17,7 @@
 
 #include "attr_type_traits.h"
 #include "ambiguity_checker.h"
+#include "warning_formatter.h"
 #include "../utils.h"
 
 namespace ge {
@@ -193,6 +194,17 @@ OverloadPlan OverloadPlanner::Plan(const IrOpProto &current, const HistoryContex
 
   AppendPlanWarning(&plan.warnings, WarningCode::kFallbackToA0, warning_context, "ambiguity remains after A2");
   plan.signatures.emplace_back(BuildA0Signature(current, &plan.warnings));
+  return plan;
+}
+
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings) {
+  OverloadPlanner planner;
+  auto plan = planner.Plan(current, history);
+  for (const auto &warning : plan.warnings) {
+    warnings.emplace_back(FormatWarning(warning));
+  }
   return plan;
 }
 

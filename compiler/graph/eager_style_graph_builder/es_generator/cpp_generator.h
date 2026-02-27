@@ -19,6 +19,7 @@
 #include "history/attr_type_traits.h"
 #include "history/history_registry_interface.h"
 #include "history/ir_proto_codec.h"
+#include "history/overload_planner.h"
 
 namespace ge {
 namespace es {
@@ -29,10 +30,14 @@ class CppGenerator : public ICodeGenerator {
     const auto current = ge::es::history::IrProtoCodec::FromOpDesc(op);
     ge::es::history::HistoryContext history;
     if (!history_registry_.empty()) {
-      history = es::history::LoadHistoryChain(history_registry_,
-                                              release_version_,
-                                              op->GetType(),
-                                              warnings);
+      if (!history_window_error_.empty()) {
+        warnings.push_back("op " + op->GetType() + " skip load history : " + history_window_error_);
+      } else {
+        history = es::history::LoadHistoryChain(history_registry_,
+                                                history_window_versions_,
+                                                op->GetType(),
+                                                warnings);
+      }
     }
     const auto plan = ge::es::history::PlanCppOverloads(current, history, warnings);
     GenOpWithPlan(op, plan, warnings);
@@ -126,6 +131,9 @@ class CppGenerator : public ICodeGenerator {
   // 设置当前版本号
   void SetReleaseVersion(const std::string &release_version) {
     release_version_ = release_version;
+    // 依赖当前 CreateGenerators 的调用顺序：先 SetHistoryRegistry，再 SetReleaseVersion。
+    // 在该顺序下仅此处刷新一次历史窗口即可；若后续调整调用顺序，需要同步调整刷新时机。
+    RefreshHistoryWindowVersions();
   }
 
   static std::string PerOpHeaderFileName(const std::string &op_type) {
@@ -143,6 +151,18 @@ class CppGenerator : public ICodeGenerator {
   }
 
  private:
+  void RefreshHistoryWindowVersions() {
+    history_window_versions_.clear();
+    history_window_error_.clear();
+    if (history_registry_.empty()) {
+      return;
+    }
+    (void) ge::es::history::LoadHistoryWindowVersions(history_registry_,
+                                                      release_version_,
+                                                      history_window_versions_,
+                                                      history_window_error_);
+  }
+
   std::string MakeGuardFromModule() const {
     return ge::es::MakeGuardFromModule(module_name_, h_guard_prefix_, "_OPS_CPP_H");
   }
@@ -608,6 +628,9 @@ namespace es {
   std::string h_guard_prefix_{};
   std::string history_registry_{};
   std::string release_version_{};
+  // 历史窗口版本是与 op_type 无关的公共上下文：按 release_version 只需计算一次并复用。
+  std::vector<ge::es::history::VersionMeta> history_window_versions_;
+  std::string history_window_error_;
 };
 }  // namespace es
 }  // namespace ge

@@ -15,8 +15,7 @@
 #include <string>
 #include <utility>
 
-#include "history_registry_types.h"
-#include "history_registry_interface.h"
+#include "overload_planner_types.h"
 
 namespace ge {
 namespace es {
