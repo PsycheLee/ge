@@ -164,4 +164,22 @@ bool Om2CodegenUtils::IsBlockingAicpuOp(const OpDescPtr &op_desc) {
   (void)AttrUtils::GetBool(op_desc, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
   return is_blocking_aicpu_op;
 }
+
+int32_t Om2CodegenUtils::TopicTypeToRtsFlag(const int32_t topic_type) {
+  // Use the 5th and 6th bits of `type` indicate the value of topic_type.
+  // xxxxxxxx xxxxxxxx xxxxxxxx xx00xxxx: DEVICE_ONLY
+  // xxxxxxxx xxxxxxxx xxxxxxxx xx01xxxx: DEVICE_FIRST
+  // xxxxxxxx xxxxxxxx xxxxxxxx xx10xxxx: HOST_ONLY
+  // xxxxxxxx xxxxxxxx xxxxxxxx xx11xxxx: HOST_FIRST
+  // Use the 9th-11th bits of `type` indicate the value of qos. 12th indicate qos on/off
+  // xxxxxxxx xxxxxxxx xxxx0000 xxxxxxxx: qos off
+  // xxxxxxxx xxxxxxxx xxxx1000 xxxxxxxx: qos on, level=0(min level)
+  // xxxxxxxx xxxxxxxx xxxx1111 xxxxxxxx: qos on, level=7(max level)
+  const auto it = kTopicTypeToRtsFlagMap.find(static_cast<int32_t>(((static_cast<uint32_t>(topic_type)) & 0x30U) >> 4));
+  if (it != kTopicTypeToRtsFlagMap.end()) {
+    return it->second;
+  }
+
+  return -1;
+}
 }
