@@ -20,6 +20,10 @@
 using namespace std;
 using namespace ge;
 
+void __warn_memset_zero_len(void) {
+
+}
+
 int main(int argc, char **argv) {
   setenv("GE_PROFILING_TO_STD_OUT", "1", true);
   // Init running dir env
