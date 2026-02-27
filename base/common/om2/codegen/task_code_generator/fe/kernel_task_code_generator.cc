@@ -375,7 +375,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     EMIT_CODE(aicpu_args_code_stream, "  std::vector<uint8_t> " + args_var_name + "(" + std::to_string(args_size) + ");");
     EMIT_CODE(aicpu_args_code_stream, "  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(" + ext_info_str_var_name + ")), " + std::to_string(ext_info_size) + ", " +
                                std::to_string(session_info_offset) +
-                               ", session_id_, kernel_id_, dev_ext_info_mem_ptrs_, " +
+                               ", session_id_, &kernel_id_, dev_ext_info_mem_ptrs_, " +
                                std::to_string(context.aicpu_task_index) + ");");
     EMIT_CODE(aicpu_args_code_stream, "  AssembleAicpuArgs(reinterpret_cast<uint8_t*>(const_cast<char*>(" + args_str_var_name + ")), " + std::to_string(args_size) +
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
@@ -581,7 +581,26 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
         GELOGI("[OM2] Node[%s] bit_map info success infoLen=%u, value = %lu.", node_name.c_str(), aicpu_ext_info.infoLen, *(bit_map));
         break;
       }
-      case aicpu::FWKAdapter::FWK_ADPT_EXT_TOPIC_TYPE:
+      case aicpu::FWKAdapter::FWK_ADPT_EXT_TOPIC_TYPE: {
+        const int32_t type = *(reinterpret_cast<int32_t *>(aicpu_ext_info.infoMsg));
+        int32_t deploy_type_flag = Om2CodegenUtils::TopicTypeToRtsFlag(type);
+        if (deploy_type_flag == -1) {
+          GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+            "[Check][Type]Node[%s] parse ext shape type failed as need %d %d %d %d but %d.",
+            node_name.c_str(),
+            aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_ONLY,
+            aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_FIRST,
+            aicpu::FWKAdapter::FWK_ADPT_TOPIC_HOST_ONLY,
+            aicpu::FWKAdapter::FWK_ADPT_TOPIC_HOST_FIRST,
+            type);
+          return ACL_ERROR_GE_PARAM_INVALID;
+        } else if (deploy_type_flag == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
+          GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
+                       node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
+          return FAILED;
+        }
+        break;
+      }
       case aicpu::FWKAdapter::FWK_ADPT_EXT_ASYNCWAIT: {
         GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
                        node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
