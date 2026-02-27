@@ -76,7 +76,40 @@ std::string GenShapeData(const std::vector<int64_t>& shape) {
 }
 }  // namespace
 
+Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &context) {
+  if (Om2CodegenUtils::OpNeedDump(context.op_desc) || Om2CodegenUtils::OpNeedPrint(context.op_desc)) {
+    GELOGE(FAILED, "Unsupport scenario for dfx.");
+    return FAILED;
+  }
+
+  auto task_type = static_cast<ModelTaskType>(context.task_def.type());
+  uint32_t kernel_type = 0U;
+  if (Om2CodegenUtils::IsAllKernel(task_type)) {
+    kernel_type = context.task_def.kernel_with_handle().context().kernel_type();
+    if (Om2CodegenUtils::IsSoftSyncOp(context.op_desc)) {
+      GELOGE(FAILED, "Unsupport scenario for static_to_dynamic_softsync_op.");
+      return FAILED;
+    }
+  } else {
+    const domi::KernelDef &kernel_def = context.task_def.kernel();
+    kernel_type = kernel_def.context().kernel_type();
+    if (Om2CodegenUtils::IsSeparatelyCleanTask(context.op_desc, kernel_def.kernel_name())) {
+      GELOGE(FAILED, "Unsupport scenario for atomic clean task.");
+      return FAILED;
+    }
+  }
+
+  if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
+    if (Om2CodegenUtils::IsBlockingAicpuOp(context.op_desc)) {
+      GELOGE(FAILED, "Unsupport scenario for blocking_op.");
+      return FAILED;
+    }
+  }
+  return SUCCESS;
+}
+
 Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
+  GELOGD("[OM2] start to generate task distribute code.");
   static int32_t args_index = 0;
   std::stringstream code_stream;
   const auto op_index = context.op_index;
@@ -84,6 +117,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
   auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? context.task_def.kernel_with_handle().context().kernel_type()
                                                       : context.task_def.kernel().context().kernel_type();
+  GE_ASSERT_SUCCESS(CheckTaskSupport(context));
   context.nodes.push_back(RAW_CODE_STMT(
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
@@ -223,7 +257,7 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *a
 }
 
 Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
-  GELOGD("start to generate args code.");
+  GELOGD("[OM2] start to generate args code.");
   domi::KernelContext kernel_context;
   uint32_t args_size = 0U;
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
@@ -253,7 +287,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     args_size = std::max(args_size, static_cast<uint32_t>(format_args_size));
     const size_t extra_args_size =
         GetExtraArgsSize(context.op_desc, static_cast<ccKernelType>(kernel_type), args_format_holder);
-    GELOGD("Op:[%s] args size from_task:[%u], extra_size:[%zu]", context.op_desc->GetNamePtr(), args_size,
+    GELOGD("[OM2] Op:[%s] args size from_task:[%u], extra_size:[%zu]", context.op_desc->GetNamePtr(), args_size,
            extra_args_size);
     GE_ASSERT_TRUE(!AddOverflow(args_size, static_cast<uint32_t>(extra_args_size), args_size));
     context.args_info.args_sizes.push_back(args_size);
@@ -273,15 +307,17 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
+    GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+             context.task_def.DebugString().c_str());
     return FAILED;
   }
 
-  GELOGD("generate args code end.");
+  GELOGD("[OM2] generate args code end.");
   return SUCCESS;
 }
 
 Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &context, const std::string iow_addr_var_name, const std::string args_var_name, std::string &aicpu_args_code) {
-  GELOGD("start to assemble aicpu args code.");
+  GELOGD("[OM2] start to assemble aicpu args code.");
   std::stringstream aicpu_args_code_stream;
   domi::KernelContext kernel_context;
   uint32_t args_size = 0U;
@@ -306,6 +342,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     // aicpu场景考虑一下什么时候在io_addr_offset记录model io地址
     context.args_info.host_args_len += args_size;
     auto ext_info_size = static_cast<size_t>(ext_info.size());
+    GELOGD("[OM2] args size %u, ext info size %u.", args_size, ext_info_size);
 
     int32_t session_info_offset = -1;
 
@@ -315,7 +352,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
     auto ret = InitAicpuTaskExtInfo(ext_info_buffer.data(), ext_info_size, context.op_desc,
                                     context.task_def, session_info_offset);
     if (ret != SUCCESS) {
-      GELOGW("InitAicpuTaskExtInfo failed.");
+      GELOGW("[OM2] InitAicpuTaskExtInfo failed.");
       return ret;
     }
 
@@ -344,10 +381,12 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
                                std::to_string(ext_info_size) + ", " + iow_addr_var_name + ", " + args_var_name + ".data());");
   } else {
+    GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+             context.task_def.DebugString().c_str());
     return FAILED;
   }
   aicpu_args_code = aicpu_args_code_stream.str();
-  GELOGD("AssembleAicpuArgsCode end.");
+  GELOGD("[OM2] AssembleAicpuArgsCode end.");
   return SUCCESS;
 }
 
@@ -369,7 +408,7 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
   const auto task_type = static_cast<ModelTaskType>(task_def.type());
   launch_param.stream_id = task_def.stream_id();
   auto &cfg = launch_param.launch_config;
-  GELOGD("op %s has task type %u", op_desc->GetName().c_str(), task_def.type());
+  GELOGD("[OM2] op %s has task type %u", op_desc->GetName().c_str(), task_def.type());
   if ((task_type == ModelTaskType::MODEL_TASK_VECTOR_ALL_KERNEL) ||
       (task_type == ModelTaskType::MODEL_TASK_VECTOR_KERNEL)) {
     cfg.engineType = "ACL_RT_ENGINE_TYPE_AIV";
@@ -377,7 +416,7 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
   bool op_exec_never_timeout = false;
   if (AttrUtils::GetBool(op_desc, public_attr::OP_EXEC_NEVER_TIMEOUT, op_exec_never_timeout) && op_exec_never_timeout) {
     cfg.time_out = op_exec_never_timeout;
-    GELOGI("op %s type %s set never timeout", op_desc->GetName().c_str(), op_desc->GetTypePtr());
+    GELOGI("[OM2] op %s type %s set never timeout", op_desc->GetName().c_str(), op_desc->GetTypePtr());
   }
   if (Om2CodegenUtils::IsAllKernel(task_type)) {
     const auto &kernel_def = task_def.kernel_with_handle();
@@ -423,7 +462,7 @@ Status KernelTaskCodeGenerator::UpdateShapeAndType(const GeShape &shape, const D
   const auto dim_num = shape.GetDimNum();
   if (dim_num > aicpu::FWKAdapter::kMaxShapeDims) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-           "[Check][DimNum]Update shape and type failed, as dim_num %zu is over max shape dims %u.",
+           "[OM2][Check][DimNum]Update shape and type failed, as dim_num %zu is over max shape dims %u.",
            dim_num, aicpu::FWKAdapter::kMaxShapeDims);
     REPORT_INNER_ERR_MSG("E19999", "Update shape and type failed, as dim_num %zu is over max shape dims %u.",
                        dim_num, aicpu::FWKAdapter::kMaxShapeDims);
@@ -443,7 +482,7 @@ Status KernelTaskCodeGenerator::UpdateShapeAndType(const GeShape &shape, const D
 
 
 Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc, const domi::TaskDef &task_def, int32_t &session_info_offset) {
-  GELOGD("start to init aicpu task ext info.");
+  GELOGD("[OM2] start to init aicpu task ext info.");
   (void)task_def;
   std::string node_name = op_desc->GetName();
   const uint32_t num_inputs = static_cast<uint32_t>(op_desc->GetInputsSize());
@@ -461,10 +500,10 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
     auto tmp_ext_info_data = PtrAdd(ext_info, ext_info_len, offset);
     GE_CHECK_NOTNULL(tmp_ext_info_data);
     auto &aicpu_ext_info = *(reinterpret_cast<AicpuExtInfo *>(tmp_ext_info_data));
-    GELOGD("Ext infoType=%d, infoLen=%u.", aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
+    GELOGD("[OM2] Ext infoType=%d, infoLen=%u.", aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
     switch (aicpu_ext_info.infoType) {
       case aicpu::FWKAdapter::FWK_ADPT_EXT_SHAPE_TYPE:
-        GELOGI("Reserve infoType[%d] for Node[%s].",
+        GELOGI("[OM2] Reserve infoType[%d] for Node[%s].",
                aicpu_ext_info.infoType, node_name.c_str());
         break;
       case aicpu::FWKAdapter::FWK_ADPT_EXT_INPUT_SHAPE: {
@@ -474,7 +513,7 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
                                      node_name.c_str(), num_inputs, sizeof(AicpuShapeAndType),
                                      aicpu_ext_info.infoLen);
                   GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-                         "[Check][DataLen]Node[%s] parse ext input shape failed as infoLen must be "
+                         "[OM2][Check][DataLen]Node[%s] parse ext input shape failed as infoLen must be "
                          "input_num[%u]*sizeof(ShapeAndType)[%zu] but %u.",
                          node_name.c_str(), num_inputs, sizeof(AicpuShapeAndType), aicpu_ext_info.infoLen);
                   return ACL_ERROR_GE_PARAM_INVALID;);
@@ -489,11 +528,11 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
             const auto &shape = input_desc->GetShape();
             GE_CHK_STATUS_RET(UpdateShapeAndType(shape, input_desc->GetDataType(),
                                        input_shape_and_type[static_cast<size_t>(i)]),
-                    "[Update][ShapeAndType] failed, Node[%s] input[%u] .",
+                    "[OM2][Update][ShapeAndType] failed, Node[%s] input[%u] .",
                     node_name.c_str(), i);
           }
         }
-        GELOGI("Node[%s] parse ext input shape success infoLen=%u.", node_name.c_str(), aicpu_ext_info.infoLen);
+        GELOGI("[OM2]Node[%s] parse ext input shape success infoLen=%u.", node_name.c_str(), aicpu_ext_info.infoLen);
         break;
       }
       case aicpu::FWKAdapter::FWK_ADPT_EXT_OUTPUT_SHAPE:{
@@ -503,7 +542,7 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
                                           node_name.c_str(), num_outputs, sizeof(AicpuShapeAndType),
                                           aicpu_ext_info.infoLen);
                         GELOGE(ACL_ERROR_GE_PARAM_INVALID,
-                              "[Check][DataLen]Node[%s] parse ext output shape failed as infoLen must be "
+                              "[OM2][Check][DataLen]Node[%s] parse ext output shape failed as infoLen must be "
                               "output_num[%u]*sizeof(ShapeAndType)[%zu] but %u.",
                               node_name.c_str(), num_outputs, sizeof(AicpuShapeAndType), aicpu_ext_info.infoLen);
                         return ACL_ERROR_GE_PARAM_INVALID;);
@@ -518,10 +557,10 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
             const auto &shape = output_desc->GetShape();
             GE_CHK_STATUS_RET(UpdateShapeAndType(shape, output_desc->GetDataType(),
                                        output_shape_and_type[static_cast<size_t>(i)]),
-                    "[Update][ShapeAndType] failed, Node[%s] input[%u] .", node_name.c_str(), i);
+                    "[OM2][Update][ShapeAndType] failed, Node[%s] input[%u] .", node_name.c_str(), i);
           }
         }
-        GELOGI("Node[%s] parse ext output shape success infoLen=%u.", node_name.c_str(), aicpu_ext_info.infoLen);
+        GELOGI("[OM2] Node[%s] parse ext output shape success infoLen=%u.", node_name.c_str(), aicpu_ext_info.infoLen);
         break;
       }
       case aicpu::FWKAdapter::FWK_ADPT_EXT_SESSION_INFO:
@@ -533,17 +572,23 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
                                           "Node[%s] parse bit_map info failed as infoLen must be %zu but %u.",
                                           node_name.c_str(), sizeof(uint64_t), aicpu_ext_info.infoLen);
                         GELOGE(PARAM_INVALID,
-                              "[Check][DataLen]Node[%s] parse bit_map info failed as infoLen must be %zu but %u.",
+                              "[OM2][Check][DataLen]Node[%s] parse bit_map info failed as infoLen must be %zu but %u.",
                               node_name.c_str(), sizeof(uint64_t), aicpu_ext_info.infoLen);
                         return PARAM_INVALID;);
 
         uint64_t *bit_map = reinterpret_cast<uint64_t *>(aicpu_ext_info.infoMsg);
         *(bit_map) |= 1UL;
-        GELOGI("Node[%s] bit_map info success infoLen=%u, value = %lu.", node_name.c_str(), aicpu_ext_info.infoLen, *(bit_map));
+        GELOGI("[OM2] Node[%s] bit_map info success infoLen=%u, value = %lu.", node_name.c_str(), aicpu_ext_info.infoLen, *(bit_map));
         break;
       }
+      case aicpu::FWKAdapter::FWK_ADPT_EXT_TOPIC_TYPE:
+      case aicpu::FWKAdapter::FWK_ADPT_EXT_ASYNCWAIT: {
+        GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
+                       node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
+        return FAILED;
+      }
       default:
-        GELOGD("Node[%s] ignore infoType=%d, infoLen=%u.",
+        GELOGD("[OM2] Node[%s] ignore infoType=%d, infoLen=%u.",
                node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
         break;
     }
@@ -554,11 +599,11 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
   GE_IF_BOOL_EXEC(offset != ext_info_len,
                   REPORT_INNER_ERR_MSG("E19999", "Node[%s] ext_info format error, parse not reach end,"
                                      "offset=%zu, ext_info_len=%zu.", node_name.c_str(), offset, ext_info_len);
-                  GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]Node[%s] ext_info format error,"
+                  GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[OM2][Check][Size]Node[%s] ext_info format error,"
                          "parse not reach end, offset=%zu, ext_info_len=%zu.",
                          node_name.c_str(), offset, ext_info_len);
                   return ACL_ERROR_GE_PARAM_INVALID;);
-  GELOGI("Node[%s] parse ext info end.", node_name.c_str());
+  GELOGI("[OM2] Node[%s] parse ext info end.", node_name.c_str());
   return SUCCESS;
 }
 
@@ -596,6 +641,18 @@ Status KernelTaskCodeGenerator::ParseArgsFormat(TaskDistributionContext &context
       shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
       args_format_holder.level1_addr_cnt += ir_range.second + shape_info.size();
       args_format_holder.shape_infos.push_back(shape_info);
+    } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
+               arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
+      GELOGE(FAILED, "[OM2] Unsupport scenario. addr_type[%d], ir_idx[%d].", static_cast<int32_t>(AddrType::TILING_CONTEXT),
+                     static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT));
+      return FAILED;
+    } else if ((arg_format.addr_type == AddrType::TILING_CONTEXT) &&
+               (arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA))) {
+      GELOGE(FAILED, "[OM2] Unsupport scenario. addr_type[%d], ir_idx[%d].", static_cast<int32_t>(AddrType::TILING_CONTEXT),
+                     static_cast<int32_t>(TilingContextSubType::TILING_DATA));
+      return FAILED;
+    } else {
+      // misra
     }
   }
   return SUCCESS;
@@ -638,6 +695,7 @@ size_t KernelTaskCodeGenerator::GetExtraArgsSize(const OpDescPtr &op_desc, const
   const size_t shape_info_size = args_format_holder.level1_addr_cnt * sizeof(int64_t);
   extra_size += shape_info_size;
 
+  // reserved tiling sink tensor size
   return extra_size;
 }
 
@@ -787,21 +845,21 @@ Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &con
         GE_ASSERT_SUCCESS(GenWorkspaceAddr(context, arg_format.ir_idx));
         break;
       }
-      case AddrType::HIDDEN_INPUT:
-      case AddrType::TILING: // 是否需要支持待定
-      case AddrType::OVERFLOW_ADDR:
       case AddrType::PLACEHOLDER: {
         AppendPlaceholder(context);
         break;
       }
-      case AddrType::OP_TYPE:
-      case AddrType::TILING_CONTEXT:
       case AddrType::CUSTOM_VALUE: {
         GenCustomValue(context, *reinterpret_cast<const uint64_t *>(arg_format.reserved));
         break;
       }
+      case AddrType::HIDDEN_INPUT:
+      case AddrType::TILING:
+      case AddrType::OVERFLOW_ADDR:
+      case AddrType::OP_TYPE:
+      case AddrType::TILING_CONTEXT:
       case AddrType::FFTS_ADDR:
-      case AddrType::EVENT_ADDR: // 是否需要支持待定
+      case AddrType::EVENT_ADDR:
       default:
         GELOGE(FAILED, "[OM2] Args Format type %d is currently not supported.",
                static_cast<int32_t>(arg_format.addr_type));

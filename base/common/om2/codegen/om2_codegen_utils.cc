@@ -38,7 +38,7 @@ std::string Om2CodegenUtils::GetOpName(const OpDescPtr &op_desc) {
 ge::Status Om2CodegenUtils::GetMagic(const OpDescPtr &op_desc, std::string &magic) {
   std::string json_string;
   GE_IF_BOOL_EXEC(AttrUtils::GetStr(op_desc, TVM_ATTR_NAME_MAGIC, json_string),
-                  GELOGI("Get json_string of tvm_magic from op_desc."));
+                  GELOGI("[OM2] Get json_string of tvm_magic from op_desc."));
   static const std::unordered_map<std::string, std::string> rt_to_acl_magic = {
       {"RT_DEV_BINARY_MAGIC_ELF", "ACL_RT_BINARY_MAGIC_ELF_AICORE"},
       {"RT_DEV_BINARY_MAGIC_ELF_AIVEC", "ACL_RT_BINARY_MAGIC_ELF_VECTOR_CORE"},
@@ -49,7 +49,7 @@ ge::Status Om2CodegenUtils::GetMagic(const OpDescPtr &op_desc, std::string &magi
     magic =
         (rt_to_acl_magic.find(json_string) == rt_to_acl_magic.end()) ? json_string : rt_to_acl_magic.at(json_string);
   } else {
-    GELOGE(PARAM_INVALID, "[Check][JsonStr]Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
+    GELOGE(PARAM_INVALID, "[OM2][Check][JsonStr]Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), json_string.c_str());
     REPORT_INNER_ERR_MSG("E19999", "Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), json_string.c_str());
@@ -102,6 +102,66 @@ bool Om2CodegenUtils::IsSuppoprtAddrRefreshable(const uint64_t mem_type) {
 }
 
 bool Om2CodegenUtils::IsUnsupportedNodeType(const std::string &type) {
-  return ((type == VARIABLE) || (type == CONSTANTOP) || (type == CONSTPLACEHOLDER) || (type == QUEUE_DATA));
+  return ((type == VARIABLE) || (type == CONSTANTOP) || (type == CONSTPLACEHOLDER) || (type == QUEUE_DATA)
+          || (type == FILECONSTANT) || (type == REFDATA) || (type == QUEUE_DATA) || (type == "SuperKernel"));
+}
+
+bool Om2CodegenUtils::IsNeedAtomicCleanTask(const OpDescPtr &op_desc) {
+  bool need_gentask_atomic = false;
+  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NEED_GENTASK_ATOMIC, need_gentask_atomic);
+  bool is_soft_sync = false;
+  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync);
+  return need_gentask_atomic || is_soft_sync;
+}
+
+bool Om2CodegenUtils::IsSeparatelyCleanTask(const OpDescPtr &op_desc, const std::string &kernel_name) {
+  const std::string attr_key_kernel_name = op_desc->GetName() + "_atomic_kernelname";
+  std::string attr_val_kernel_name;
+  bool has_set_atomic_kernel_name =
+      ge::AttrUtils::GetStr(op_desc, attr_key_kernel_name, "_atomic_kernelname", attr_val_kernel_name) &&
+      (kernel_name.compare(attr_val_kernel_name) == 0);
+  // fe set atomic clean/memset kernel name into corresponding nodes
+  // as this, ge can use this attr to find separate atomic clean/memset op
+  has_set_atomic_kernel_name =
+      has_set_atomic_kernel_name && (op_desc->GetType() != ge::ATOMICADDRCLEAN) && (op_desc->GetType() != ge::MEMSET);
+  if (!has_set_atomic_kernel_name) {
+    return false;
+  }
+  const bool is_need_atomic_clean = IsNeedAtomicCleanTask(op_desc);
+  GELOGD("Node: %s has_set_atomic_kernel_name: %d, is_need_atomic_clean: %d.", op_desc->GetNamePtr(),
+         static_cast<int32_t>(has_set_atomic_kernel_name), static_cast<int32_t>(is_need_atomic_clean));
+  return is_need_atomic_clean;
+}
+
+bool Om2CodegenUtils::OpNeedDump(const OpDescPtr &op_desc) {
+  std::vector<std::string> original_names;
+  if (ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names) &&
+    !original_names.empty()) {
+    return true;
+  }
+  return false;
+}
+bool Om2CodegenUtils::OpNeedPrint(const OpDescPtr &op_desc) {
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxPrintf = "printf";
+  std::vector<std::string> dfx_opts;
+  if (!ge::AttrUtils::GetListStr(op_desc, kOpDfxOptions, dfx_opts) ||
+      (std::find(dfx_opts.begin(), dfx_opts.end(), kOpDfxPrintf) == dfx_opts.end())) {
+    GELOGD("op[%s] does not have print dfx option", op_desc->GetName().c_str());
+    return false;
+  }
+  return true;
+}
+
+bool Om2CodegenUtils::IsSoftSyncOp(const OpDescPtr &op_desc) {
+  bool is_soft_sync_op = false;
+  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op);
+  return is_soft_sync_op;
+}
+
+bool Om2CodegenUtils::IsBlockingAicpuOp(const OpDescPtr &op_desc) {
+  bool is_blocking_aicpu_op = false;
+  (void)AttrUtils::GetBool(op_desc, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
+  return is_blocking_aicpu_op;
 }
 }
