@@ -297,3 +297,65 @@ function(add_version_info_targets)
         add_custom_target(version_${pkg_name}_info ALL DEPENDS ${CMAKE_BINARY_DIR}/version.${pkg_name}.info)
     endforeach()
 endfunction()
+
+function(to_absolute_path input_sources source_dir out_arg)
+    set(output_sources)
+    FOREACH(source_file ${${input_sources}})
+        if(IS_ABSOLUTE ${source_file})
+            list(APPEND output_sources ${source_file})
+        else()
+            if(${source_file} MATCHES ".cc$")
+                list(APPEND output_sources ${${source_dir}}/${source_file})
+            else()
+                list(APPEND output_sources ${source_file})
+            endif()
+        endif()
+    ENDFOREACH()
+    set(${out_arg} ${output_sources} PARENT_SCOPE)
+endfunction()
+
+
+function(target_clone_compile_and_link_options original_library target_library)
+    get_target_property(linkOpts ${original_library} LINK_OPTIONS)
+    get_target_property(compileOptions ${original_library} COMPILE_OPTIONS)
+
+
+    if (linkOpts)
+        target_link_options(${target_library} PRIVATE
+                ${linkOpts}
+                )
+    endif()
+    if (compileOptions)
+        target_compile_options(${target_library} PRIVATE
+                ${compileOptions}
+                )
+    endif()
+endfunction()
+
+function(target_clone original_library target_library libray_type)
+    get_target_property(sourceFiles ${original_library} SOURCES)
+    get_target_property(sourceDir ${original_library} SOURCE_DIR)
+    to_absolute_path(sourceFiles sourceDir absolute_sources_files)
+    add_library(${target_library} ${libray_type}
+            ${absolute_sources_files}
+            )
+
+
+    get_target_property(linkLibs ${original_library} LINK_LIBRARIES)
+    get_target_property(includeDirs ${original_library} INCLUDE_DIRECTORIES)
+    target_include_directories(${target_library} PRIVATE
+            ${includeDirs}
+            )
+
+
+    target_link_libraries(${target_library} PRIVATE
+            ${linkLibs}
+            )
+    get_target_property(compileDefinitions ${original_library} COMPILE_DEFINITIONS)
+    if (compileDefinitions)
+        target_compile_definitions(${target_library} PRIVATE
+                ${compileDefinitions}
+                )
+    endif()
+    target_clone_compile_and_link_options(${original_library} ${target_library})
+endfunction()

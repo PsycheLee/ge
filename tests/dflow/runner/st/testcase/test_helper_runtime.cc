@@ -5567,8 +5567,6 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlow) {
 }
 
 TEST_F(STEST_helper_runtime, UpdateAbnormalInstanceInTrimmingModel) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   auto base_path = EnvPath().GetAirBasePath();
   std::string cmd = "mkdir -p " + base_path + "/build_st/dflow/bin";
   (void)system(cmd.c_str());

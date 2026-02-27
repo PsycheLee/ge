@@ -549,7 +549,6 @@ TEST_F(ConstantFoldingTest, test_cast_float32toint32) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
 
   auto node_ptr = compute_graph->FindNode("cast");
-  std::cout<<"1111111111111111 "<<node_ptr->GetType()<<std::endl;
   auto op_desc_ptr = node_ptr->GetOpDesc();
   //op_desc_ptr->SetOpKernelLibName("aicpu_ascend_kernel");
   GE_DUMP(compute_graph, "test_cast");
