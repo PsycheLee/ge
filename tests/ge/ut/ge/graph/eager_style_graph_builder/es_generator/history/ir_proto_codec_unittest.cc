@@ -24,17 +24,35 @@
 using namespace ge;
 using namespace ge::es::history;
 namespace {
+const std::vector<std::string> kXDtypes = {"DT_FLOAT", "DT_FLOAT16", "DT_INT8", "DT_INT16", "DT_INT32", "DT_INT64"};
+
+const std::vector<std::string> kAllDtypes = {
+    "DT_FLOAT", "DT_FLOAT16", "DT_INT8", "DT_INT32", "DT_UINT8", "DT_INT16", "DT_UINT16", "DT_UINT32",
+    "DT_INT64", "DT_UINT64", "DT_DOUBLE", "DT_BOOL", "DT_STRING", "DT_COMPLEX64", "DT_COMPLEX128",
+    "DT_QINT8", "DT_QINT16", "DT_QINT32", "DT_QUINT8", "DT_QUINT16", "DT_RESOURCE", "DT_BFLOAT16", "DT_COMPLEX32"};
+
+const std::vector<std::string> kNumberDtypes = {
+    "DT_FLOAT", "DT_FLOAT16", "DT_INT8", "DT_INT32", "DT_UINT8", "DT_INT16", "DT_UINT16", "DT_UINT32",
+    "DT_INT64", "DT_UINT64", "DT_DOUBLE", "DT_COMPLEX64", "DT_COMPLEX128", "DT_QINT8", "DT_QINT32", "DT_QUINT8",
+    "DT_BFLOAT16", "DT_COMPLEX32"};
+
+const std::vector<std::string> kRealNumberAndVariantDtypes = {
+    "DT_FLOAT", "DT_FLOAT16", "DT_INT8", "DT_INT32", "DT_UINT8", "DT_INT16", "DT_UINT16", "DT_UINT32",
+    "DT_INT64", "DT_UINT64", "DT_DOUBLE", "DT_BFLOAT16", "DT_VARIANT"};
+
 nlohmann::json PhonyAllOpJson() {
+  const auto all_dtypes = nlohmann::json(kAllDtypes);
+  const auto number_dtypes = nlohmann::json(kNumberDtypes);
   return {
       {"op_type", "phony_all"},
       {"inputs", nlohmann::json::array({
-                     {{"name", "x"}, {"type", "INPUT"}},
-                     {{"name", "xo"}, {"type", "OPTIONAL_INPUT"}},
-                     {{"name", "dx"}, {"type", "DYNAMIC_INPUT"}},
+                     {{"name", "x"}, {"type", "INPUT"}, {"dtype", nlohmann::json(kXDtypes)}},
+                     {{"name", "xo"}, {"type", "OPTIONAL_INPUT"}, {"dtype", all_dtypes}},
+                     {{"name", "dx"}, {"type", "DYNAMIC_INPUT"}, {"dtype", nlohmann::json(kRealNumberAndVariantDtypes)}},
                  })},
       {"outputs", nlohmann::json::array({
-                      {{"name", "y"}, {"type", "OUTPUT"}},
-                      {{"name", "dy"}, {"type", "DYNAMIC_OUTPUT"}},
+                      {{"name", "y"}, {"type", "OUTPUT"}, {"dtype", number_dtypes}},
+                      {{"name", "dy"}, {"type", "DYNAMIC_OUTPUT"}, {"dtype", all_dtypes}},
                  })},
       {"subgraphs", nlohmann::json::array({
                  {{"name", "g"}, {"type", "STATIC"}},
@@ -72,18 +90,23 @@ void ExpectPhonyAllInputs(const IrOpProto &proto) {
   ASSERT_EQ(proto.inputs.size(), 3U);
   EXPECT_EQ(proto.inputs[0].name, "x");
   EXPECT_EQ(proto.inputs[0].type, kIrInputRequired);
+  EXPECT_EQ(proto.inputs[0].dtype, kXDtypes);
   EXPECT_EQ(proto.inputs[1].name, "xo");
   EXPECT_EQ(proto.inputs[1].type, kIrInputOptional);
+  EXPECT_EQ(proto.inputs[1].dtype, kAllDtypes);
   EXPECT_EQ(proto.inputs[2].name, "dx");
   EXPECT_EQ(proto.inputs[2].type, kIrInputDynamic);
+  EXPECT_EQ(proto.inputs[2].dtype, kRealNumberAndVariantDtypes);
 }
 
 void ExpectPhonyAllOutputs(const IrOpProto &proto) {
   ASSERT_EQ(proto.outputs.size(), 2U);
   EXPECT_EQ(proto.outputs[0].name, "y");
   EXPECT_EQ(proto.outputs[0].type, kIrOutputRequired);
+  EXPECT_EQ(proto.outputs[0].dtype, kNumberDtypes);
   EXPECT_EQ(proto.outputs[1].name, "dy");
   EXPECT_EQ(proto.outputs[1].type, kIrOutputDynamic);
+  EXPECT_EQ(proto.outputs[1].dtype, kAllDtypes);
 }
 
 void ExpectPhonyAllSubgraphs(const IrOpProto &proto) {
@@ -232,9 +255,9 @@ void ExpectRuntimeErrorWithMessage(F &&fn, const std::string &expected) {
 }  // namespace
 
 REG_OP(phony_all)
-  .INPUT(x, TensorType::ALL())
-  .OPTIONAL_INPUT(xo, TensorType::ALL())
-  .DYNAMIC_INPUT(dx, TensorType::ALL())
+  .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT16, DT_INT32, DT_INT64}))
+  .OPTIONAL_INPUT(xo, "T")
+  .DYNAMIC_INPUT(dx, TensorType({RealNumberType(), DT_VARIANT}))
   .GRAPH(g)
   .DYNAMIC_GRAPH(dg)
   .REQUIRED_ATTR(ri, Int)
@@ -252,7 +275,8 @@ REG_OP(phony_all)
   .ATTR(ls, ListString, {"a", "b"})
   .REQUIRED_ATTR(rlb, ListBool)
   .OUTPUT(y, TensorType::NumberType())
-  .DYNAMIC_OUTPUT(dy, TensorType::All())
+  .DYNAMIC_OUTPUT(dy, "T")
+  .DATATYPE(T, TensorType::ALL())
   .OP_END_FACTORY_REG(phony_all);
 
 class IrProtoCodecUT : public ::testing::Test {};
