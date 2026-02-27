@@ -36,7 +36,7 @@ constexpr uint32_t kUBAlignedLen = 32U;
 std::string GetConfigString(const Om2LaunchKernelConfig &cfg) {
   std::ostringstream oss;
   oss << "{" << static_cast<uint32_t>(cfg.schedule_mode) << "U, " << cfg.engine_type << ", " << cfg.block_dim_offset
-      << "U, " << (cfg.is_block_taks_prefetch ? "true" : "false") << ", " << (cfg.is_data_dump ? "true" : "false")
+      << "U, " << (cfg.is_block_task_prefetch ? "true" : "false") << ", " << (cfg.is_data_dump ? "true" : "false")
       << ", " << cfg.time_out << "U"
       << "}";
   return oss.str();
@@ -421,14 +421,14 @@ void KernelTaskCodeGenerator::AssembleLaunchKernelConfig(const OpDescPtr &op_des
   if (Om2CodegenUtils::IsAllKernel(task_type)) {
     const auto &kernel_def = task_def.kernel_with_handle();
     cfg.block_dim_offset = kernel_def.block_dim_offset();
-    cfg.is_block_taks_prefetch = kernel_def.is_block_task_prefetch();
+    cfg.is_block_task_prefetch = kernel_def.is_block_task_prefetch();
     launch_param.block_dim = kernel_def.block_dim() == 0U ? 1U : kernel_def.block_dim();
     cfg.schedule_mode = static_cast<uint8_t>(kernel_def.schedule_mode() & k2BitsMask);
     // soft sync op场景tiling
   } else {
     const auto &kernel_def = task_def.kernel();
     cfg.block_dim_offset = kernel_def.block_dim_offset();
-    cfg.is_block_taks_prefetch = kernel_def.is_block_task_prefetch();
+    cfg.is_block_task_prefetch = kernel_def.is_block_task_prefetch();
     launch_param.block_dim = kernel_def.block_dim() == 0U ? 1U : kernel_def.block_dim();
     auto kernel_type = static_cast<ccKernelType>(kernel_def.context().kernel_type());
     if (Om2CodegenUtils::IsAICoreKernel(kernel_type)) {  // 其他场景下，可能会从RunInfo中获取，待后续补齐
