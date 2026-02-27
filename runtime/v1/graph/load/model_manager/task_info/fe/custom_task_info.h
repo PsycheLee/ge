@@ -20,6 +20,7 @@
 #include "graph/utils/attr_utils.h"
 #include "framework/omg/parser/parser_types.h"
 #include "framework/common/types.h"
+#include "kernel/memory/sink_only_allocator.h"
 #include "register/op_tiling_registry.h"
 
 namespace ge {
@@ -47,6 +48,8 @@ class CustomTaskInfo : public TaskInfo {
   uint32_t GetStreamId() const override { return stream_id_; }
 
  private:
+  void UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs);
+
   Status ConstructCustomKernelContextInputsOutputs(const ge::OpDescPtr &op_desc,
                                    std::vector<std::unique_ptr<uint8_t[]>> &inputs, std::vector<std::unique_ptr<uint8_t[]>> &outputs) const;
   DavinciModel *davinci_model_;
@@ -54,6 +57,9 @@ class CustomTaskInfo : public TaskInfo {
   uint32_t stream_id_{0U};
   OpDescPtr op_desc_;
 
+  void *args_{nullptr};
+  ArgsPlacement args_placement_{ArgsPlacement::kArgsPlacementHbm};
+  PisToArgs args_total_;
   std::vector<uint64_t> input_data_addrs_;
   std::vector<uint64_t> output_data_addrs_;
   std::vector<uint64_t> workspace_addrs_;
@@ -62,6 +68,7 @@ class CustomTaskInfo : public TaskInfo {
   std::vector<uint64_t> workspace_mem_types_;
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
   gert::KernelContextHolder eager_context_holder_;
+  shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
 };
 }  // namespace ge
 #endif  // CANN_GRAPH_ENGINE_EAGER _TASK_INFO_H

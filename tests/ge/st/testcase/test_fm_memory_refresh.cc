@@ -518,10 +518,8 @@ class TestBaseCustomOp : public EagerExecuteOp {
     GE_ASSERT_TRUE(input_shape2.GetDim(0) == 2);
 
     // allocator 申请workspace有问题，taskinfo传入的是MemoryBlockManager但是在eager_op_execution_context里是按照GertAllocator来使用的
-    /*
       auto workspaces = ctx->MallocWorkSpace(1024);
       GE_ASSERT_NOTNULL(workspaces);
-    */
 
     auto output_tensor = ctx->MallocOutputTensor(0, gert::StorageShape({2, 2 ,2}, {2, 2, 2}),
         gert::StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT, 10240);
