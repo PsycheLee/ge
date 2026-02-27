@@ -106,7 +106,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/graph_metadef/depends/faker/plugin_manager_stub.cc"
 )
 
-add_dependencies(graph_engine_test mdat)
+add_dependencies(graph_engine_test mdat fmk_parser)
 
 target_compile_definitions(graph_engine_test PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>

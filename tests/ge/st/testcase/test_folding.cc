@@ -574,7 +574,7 @@ TEST_F(ConstantFoldingTest, test_cast_float32toint32) {
 }
 
 TEST_F(ConstantFoldingTest, test_cast_float32tofloat16_inf) {
-  dlog_setlevel(0, 0, 0);
+  // dlog_setlevel(0, 0, 0);
   float value = 65505; 
   GeTensor weight;
   weight.SetData((uint8_t *const)(&value), sizeof(value));
@@ -621,7 +621,7 @@ TEST_F(ConstantFoldingTest, test_cast_float32tofloat16_inf) {
     const auto cast_node = graph->FindNode("cast");
     EXPECT_EQ(cast_node, nullptr);
   };
-  dlog_setlevel(3, 3, 0);
+  // dlog_setlevel(3, 3, 0);
 }
 
 TEST_F(ConstantFoldingTest, test_ConstantFolding_Notchanged) {

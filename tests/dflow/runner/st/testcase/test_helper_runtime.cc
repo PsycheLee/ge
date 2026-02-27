@@ -5587,6 +5587,7 @@ TEST_F(STEST_helper_runtime, UpdateAbnormalInstanceInTrimmingModel) {
     CHAIN(NODE("add_2", add_2)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
   };
 
+  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   auto graph = ToComputeGraph(g1);
   auto output_node = graph->FindNode("Node_Output");
   output_node->GetOpDesc()->SetSrcIndex({0});
