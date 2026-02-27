@@ -1,0 +1,51 @@
+# 样例使用指导
+
+## 功能描述
+
+本样例是一个图引擎推理onnx离线模型的基础示例，演示了如何利用**GE API**和**ACL API**实现onnx离线模型的异步推理流程。
+
+## 目录结构
+
+```
+├── src
+│   ├──model_inference.cpp               // 模型推理实现文件
+│   ├──model_inference.h                 // 模型推理头文件
+│   ├──random_input_data_generator.cpp         // 构造随机数据
+|   |──random_input_data_generator.h           // 构造随机数据头文件
+|   |run_graph_async.h                  // 主函数
+├── CMakeLists.txt                       // 编译脚本
+```
+
+## 环境要求
+- 已完成[昇腾AI软件栈在开发环境上的部署](../../docs/build.md#2-安装软件包)
+
+## 实现步骤
+1. 图构建：使用aclgrphParseONNX解析模型文件，构建GE计算图。
+2. 图编译与加载：通过GE API(ge::Graph, ge::Session)进行图的编译(Compile)和加载(Load)。
+3. 数据准备与执行：根据模型输入结构构造随机数据，使用GE API进行推理。
+4. 模型执行结束后，会执行提前注册的callback函数，处理输出数据
+
+## 构建验证
+
+假设toolkit的安装目录为install_path, 例如`/home/HwHiAiUser/Ascend/cann/`
+
+1. 配置环境变量。
+   ```bash
+   source ${install_path}/set_env.sh
+   ```
+2. 执行如下命令，创建data目录，并下载ResNet-50网络的模型文件（\*.onnx）：单击[Link](https://github.com/onnx/models/blob/main/Computer_Vision/resnet50_Opset16_timm/resnet50_Opset16.onnx)下载该文件，放入data目录。
+   ```shell
+   mkdir data
+   ```
+3. 执行如下命令，编译生成可执行文件
+   ```
+   mkdir build && cd build
+   cmake ..
+   make
+   ```
+   执行后，在**build**目录下产生run_graph_exec可执行文件
+
+4. 执行如下命令，运行一个简单的使用GE引擎推理模型的样例。
+   ```shell
+   ./run_graph_async
+   ```
