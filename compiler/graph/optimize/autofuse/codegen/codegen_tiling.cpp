@@ -280,7 +280,7 @@ std::string GenAscirTilingFunc(const ascir::FusedScheduledResult &fused_schedule
   std::string graph_name = CamelToLowerSneak(GenValidName(fused_schedule_result.fused_graph_name.GetString()));
 
   std::stringstream shape_args;
-  for (const auto vars : fused_schedule_result.origin_vars) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_name = std::string(vars.Str().get());
       shape_args << var_name << ", ";
