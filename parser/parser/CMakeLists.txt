@@ -45,6 +45,7 @@ set(SRC_LIST
     "common/op_def/shape_n_operator.cc"
     "common/op_def/var_is_initialized_op_operator.cc"
     "common/op_def/variable_operator.cc"
+    "tfa/ge_api_wrapper.cc"
 )
 
 ############ libfmk_parser.so ############
