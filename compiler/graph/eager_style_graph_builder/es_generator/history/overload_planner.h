@@ -166,7 +166,6 @@ class OverloadPlanner {
                                  const std::vector<std::string> *removed_inputs,
                                  Signature &sig) const;
     void AppendAttrParams(const IrOpProto &current, Signature &sig, std::vector<Warning> *warnings) const;
-    ParamCxxKind AttrTypeToParamKind(const std::string &av_type, bool &supported) const;
     bool UseTensorLikeInputs(const IrOpProto &current) const;
     bool IsInputNameDuplicated(const IrOpProto &current, const std::string &name) const;
     std::string DynamicOutputParamName(const IrOpProto &current, const std::string &output_name) const;

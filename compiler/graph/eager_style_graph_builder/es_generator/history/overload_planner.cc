@@ -12,10 +12,10 @@
 
 #include <algorithm>
 #include <list>
-#include <nlohmann/json.hpp>
 #include <sstream>
 #include <vector>
 
+#include "attr_type_traits.h"
 #include "ambiguity_checker.h"
 #include "../utils.h"
 
@@ -110,103 +110,6 @@ std::string JoinStrings(const std::vector<std::string> &items) {
     ss << item;
   }
   return ss.str();
-}
-
-template<typename T>
-std::string JoinNumbers(const std::vector<T> &items) {
-  std::stringstream ss;
-  bool first = true;
-  for (const auto &item: items) {
-    if (first) {
-      first = false;
-    } else {
-      ss << ", ";
-    }
-    ss << std::to_string(item);
-  }
-  return ss.str();
-}
-
-std::string JoinBools(const std::vector<bool> &items) {
-  std::stringstream ss;
-  bool first = true;
-  for (const auto item: items) {
-    if (first) {
-      first = false;
-    } else {
-      ss << ", ";
-    }
-    ss << (item ? "true" : "false");
-  }
-  return ss.str();
-}
-
-std::string DefaultExprFromJson(const std::string &av_type, const std::string &json_value) {
-  if (json_value.empty()) {
-    return "";
-  }
-  nlohmann::json j;
-  try {
-    j = nlohmann::json::parse(json_value);
-  } catch (...) {
-    return "";
-  }
-
-  if (av_type == "Int") {
-    return "=" + std::to_string(j.get<int64_t>());
-  }
-  if (av_type == "Float") {
-    return "=" + std::to_string(j.get<double>());
-  }
-  if (av_type == "Bool") {
-    return std::string("=") + (j.get<bool>() ? "true" : "false");
-  }
-  if (av_type == "String") {
-    return "=\"" + j.get<std::string>() + "\"";
-  }
-  if (av_type == "Type") {
-    return "=ge::" + j.get<std::string>();
-  }
-  if (av_type == "Tensor") {
-    if (j.is_string() && j.get<std::string>() == "Tensor()") {
-      return "=EsMakeUnique<ge::Tensor>(ge::Tensor())";
-    }
-    return "";
-  }
-  if (av_type == "ListInt") {
-    const auto values = j.get<std::vector<int64_t> >();
-    return "={" + JoinNumbers(values) + "}";
-  }
-  if (av_type == "ListFloat") {
-    const auto values = j.get<std::vector<double> >();
-    return "={" + JoinNumbers(values) + "}";
-  }
-  if (av_type == "ListBool") {
-    const auto values = j.get<std::vector<bool> >();
-    return "={" + JoinBools(values) + "}";
-  }
-  if (av_type == "ListType") {
-    std::vector<std::string> values;
-    for (const auto &v: j.get<std::vector<std::string> >()) {
-      values.emplace_back("ge::" + v);
-    }
-    return "={" + JoinStrings(values) + "}";
-  }
-  if (av_type == "ListListInt") {
-    std::vector<std::string> groups;
-    for (const auto &inner: j.get<std::vector<std::vector<int64_t> > >()) {
-      groups.emplace_back("{" + JoinNumbers(inner) + "}");
-    }
-    return "={" + JoinStrings(groups) + "}";
-  }
-  if (av_type == "ListString") {
-    std::vector<std::string> values;
-    for (const auto &v: j.get<std::vector<std::string> >()) {
-      values.emplace_back("\"" + v + "\"");
-    }
-    return "={" + JoinStrings(values) + "}";
-  }
-  return "";
 }
 
 std::string BuildWarningContext(const IrOpProto &current, const std::vector<std::string> &new_inputs) {
@@ -556,6 +459,11 @@ bool OverloadPlanner::DiffAttrs(const IrOpProto &current,
       diff.detail = "new attr '" + current.attrs[i].name + "' is required";
       return false;
     }
+    const auto parsed = AttrTypeTraits::ParseDefaultExpr(current.attrs[i].av_type, current.attrs[i].default_value);
+    if (!parsed.success) {
+      diff.detail = "new optional attr '" + current.attrs[i].name + "' has invalid default_value: " + parsed.error;
+      return false;
+    }
   }
   return true;
 }
@@ -839,9 +747,11 @@ void OverloadPlanner::AppendAttrParams(const IrOpProto &current,
   std::list<Param> required_params;
   std::list<Param> optional_params;
   for (const auto &attr: current.attrs) {
-    bool supported = true;
     Param param;
-    param.kind = AttrTypeToParamKind(attr.av_type, supported);
+    bool supported = AttrTypeTraits::TryGetParamKindByHistoryType(attr.av_type, param.kind);
+    if (!supported) {
+      param.kind = ParamCxxKind::kNullptrT;
+    }
     if (!supported && warnings != nullptr) {
       std::string detail = current.op_type.empty() ? "" : ("op " + current.op_type + ", ");
       detail += "attr '" + attr.name + "' type '" + attr.av_type + "'";
@@ -851,10 +761,14 @@ void OverloadPlanner::AppendAttrParams(const IrOpProto &current,
     param.ir_name = attr.name;
     param.name = AttrName(attr.name, current.inputs);
     if (!attr.required) {
-      const auto default_expr = DefaultExprFromJson(attr.av_type, attr.default_value);
-      if (!default_expr.empty()) {
+      const auto parsed = AttrTypeTraits::ParseDefaultExpr(attr.av_type, attr.default_value);
+      if (parsed.success) {
         param.has_default = true;
-        param.default_expr = default_expr;
+        param.default_expr = parsed.default_expr;
+      } else if (!attr.default_value.empty() && warnings != nullptr) {
+        std::string detail = current.op_type.empty() ? "" : ("op " + current.op_type + ", ");
+        detail += "attr '" + attr.name + "' type '" + attr.av_type + "'; " + parsed.error;
+        warnings->emplace_back(Warning{WarningCode::kInvalidAttrDefaultValue, detail});
       }
       optional_params.emplace_back(std::move(param));
       continue;
@@ -863,48 +777,6 @@ void OverloadPlanner::AppendAttrParams(const IrOpProto &current,
   }
   sig.params.insert(sig.params.end(), required_params.begin(), required_params.end());
   sig.params.insert(sig.params.end(), optional_params.begin(), optional_params.end());
-}
-
-ParamCxxKind OverloadPlanner::AttrTypeToParamKind(const std::string &av_type, bool &supported) const {
-  supported = true;
-  if (av_type == "Int") {
-    return ParamCxxKind::kInt64;
-  }
-  if (av_type == "Float") {
-    return ParamCxxKind::kFloat;
-  }
-  if (av_type == "Bool") {
-    return ParamCxxKind::kBool;
-  }
-  if (av_type == "String") {
-    return ParamCxxKind::kCString;
-  }
-  if (av_type == "Type") {
-    return ParamCxxKind::kDataType;
-  }
-  if (av_type == "Tensor") {
-    return ParamCxxKind::kTensorUniquePtr;
-  }
-  if (av_type == "ListInt") {
-    return ParamCxxKind::kListIntRef;
-  }
-  if (av_type == "ListFloat") {
-    return ParamCxxKind::kListFloatRef;
-  }
-  if (av_type == "ListBool") {
-    return ParamCxxKind::kListBoolRef;
-  }
-  if (av_type == "ListType") {
-    return ParamCxxKind::kListTypeRef;
-  }
-  if (av_type == "ListListInt") {
-    return ParamCxxKind::kListListIntRef;
-  }
-  if (av_type == "ListString") {
-    return ParamCxxKind::kListStringRef;
-  }
-  supported = false;
-  return ParamCxxKind::kNullptrT;
 }
 
 // 支持input类型为TensorLike场景: 1、IrInputs都是可选 2、IrInputs个数大于1且不都是向量

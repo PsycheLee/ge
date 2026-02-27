@@ -16,6 +16,7 @@
 #include "generator_interface.h"
 #include "c_generator.h"
 #include "cpp_generator_utils.h"
+#include "history/attr_type_traits.h"
 #include "history/history_registry_interface.h"
 #include "history/ir_proto_codec.h"
 
@@ -283,36 +284,71 @@ namespace es {
     return ss.str();
   }
 
+  static ge::es::history::ParamCxxKind ResolveAttrKind(const IrAttrInfo &attr,
+                                                       const ge::es::history::Signature &sig) {
+    ge::es::history::ParamCxxKind attr_kind = ge::es::history::ParamCxxKind::kNullptrT;
+    const auto *attr_param =
+        cpp_gen::FindParamByRoleAndIrName(sig, ge::es::history::ParamRole::kAttr, attr.name);
+    if (attr_param != nullptr) {
+      return attr_param->kind;
+    }
+    (void)ge::es::history::AttrTypeTraits::TryGetParamKindByIrTypeInfo(attr.type_info.av_type,
+                                                                        attr.type_info.is_list_type,
+                                                                        attr_kind);
+    return attr_kind;
+  }
+
+  static std::string BuildAttrPassExpr(const std::string &attr_name,
+                                       ge::es::history::AttrPassStrategy strategy) {
+    std::stringstream ss;
+    switch (strategy) {
+      case ge::es::history::AttrPassStrategy::kListBoolDataAndSize:
+        ss << "static_cast<const bool *>(static_cast<const void *>(" << attr_name
+           << ".data())), static_cast<int64_t>(" << attr_name << ".size())";
+        break;
+      case ge::es::history::AttrPassStrategy::kListListIntDataSizeCounts:
+        ss << "ListListTypeToPtrAndCounts<int64_t>(" << attr_name << ").first.data(), static_cast<int64_t>("
+           << attr_name << ".size()), "
+           << "ListListTypeToPtrAndCounts<int64_t>(" << attr_name << ").second.data()";
+        break;
+      case ge::es::history::AttrPassStrategy::kListTypeDataAndSize:
+        ss << "DataTypesToEsCDataTypes(" << attr_name << ").data(), static_cast<int64_t>("
+           << attr_name << ".size())";
+        break;
+      case ge::es::history::AttrPassStrategy::kListStringDataAndSize:
+        ss << "const_cast<const char **>(" << attr_name << ".data()), static_cast<int64_t>("
+           << attr_name << ".size())";
+        break;
+      case ge::es::history::AttrPassStrategy::kListDataAndSize:
+        ss << attr_name << ".data(), static_cast<int64_t>(" << attr_name << ".size())";
+        break;
+      case ge::es::history::AttrPassStrategy::kDataTypeCast:
+        ss << "static_cast<C_DataType>(" << attr_name << ")";
+        break;
+      case ge::es::history::AttrPassStrategy::kTensorRelease:
+        ss << "static_cast<EsCTensor *>(static_cast<void *>(" + attr_name + ".release()))";
+        break;
+      case ge::es::history::AttrPassStrategy::kDirect:
+      default:
+        ss << attr_name;
+        break;
+    }
+    return ss.str();
+  }
+
   static std::string GenIrAttrsPassIn(const OpDescPtr &op, const ge::es::history::Signature &sig) {
     std::stringstream ss;
     for (const auto &attr: GetAllIrAttrsNamesAndTypeInOrder(op)) {
       const auto *attr_param =
           cpp_gen::FindParamByRoleAndIrName(sig, ge::es::history::ParamRole::kAttr, attr.name);
       const std::string attr_name = attr_param == nullptr ? AttrName(attr.name, op) : attr_param->name;
-      ss << ", ";
-      if (attr.type_info.is_list_type) {
-        if (strcmp(attr.type_info.av_type, "VT_LIST_BOOL") == 0) {
-          ss << "static_cast<const bool *>(static_cast<const void *>(" << attr_name
-              << ".data())), static_cast<int64_t>(" << attr_name << ".size())";
-        } else if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
-          ss << "ListListTypeToPtrAndCounts<int64_t>(" << attr_name << ").first.data(), static_cast<int64_t>("
-              << attr_name << ".size()), "
-              << "ListListTypeToPtrAndCounts<int64_t>(" << attr_name << ").second.data()";
-        } else if (strcmp(attr.type_info.av_type, "VT_LIST_DATA_TYPE") == 0) {
-          ss << "DataTypesToEsCDataTypes(" << attr_name << ").data(), static_cast<int64_t>(" << attr_name << ".size())";
-        } else if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
-          ss << "const_cast<const char **>(" << attr_name << ".data()), static_cast<int64_t>(" << attr_name <<
-              ".size())";
-        } else {
-          ss << attr_name << ".data(), static_cast<int64_t>(" << attr_name << ".size())";
-        }
-      } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
-        ss << "static_cast<C_DataType>(" << attr_name << ")";
-      } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0) {
-        ss << "static_cast<EsCTensor *>(static_cast<void *>(" + attr_name + ".release()))";
-      } else {
-        ss << attr_name;
+      const auto attr_kind = ResolveAttrKind(attr, sig);
+      auto strategy = ge::es::history::AttrTypeTraits::GetAttrPassStrategy(attr_kind);
+      if (strategy == ge::es::history::AttrPassStrategy::kDirect && attr.type_info.is_list_type) {
+        strategy = ge::es::history::AttrPassStrategy::kListDataAndSize;
       }
+      ss << ", ";
+      ss << BuildAttrPassExpr(attr_name, strategy);
     }
     return ss.str();
   }

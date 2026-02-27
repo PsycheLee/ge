@@ -61,6 +61,28 @@ bool HasDeletedNullptrGuardForInput(const OverloadPlan &plan, const std::string 
   }
   return false;
 }
+
+bool HasWarningCode(const OverloadPlan &plan, WarningCode code) {
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == code) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasNonDeletedInputWithKind(const OverloadPlan &plan, const std::string &input_name, ParamCxxKind kind) {
+  for (const auto &sig : plan.signatures) {
+    if (sig.is_deleted) {
+      continue;
+    }
+    const auto *param = FindParamByName(sig, input_name);
+    if (param != nullptr && param->kind == kind) {
+      return true;
+    }
+  }
+  return false;
+}
 } // namespace
 
 class OverloadPlannerUT : public ::testing::Test {
@@ -223,8 +245,8 @@ TEST_F(OverloadPlannerUT, PlanUpgradeToA2WhenA1StillAmbiguousWithScalarLiteral) 
 }
 
 TEST_F(OverloadPlannerUT, PlanRejectedModesShouldNotLeakInternalWarnings) {
-  // 场景：Try0/A1 会失败并升级到 A2，同时 current 含不支持的属性类型。
-  // 期望：仅保留最终采用模式(A2)产生的内部 warning，不泄漏被拒绝模式的 warning。
+  // 场景：新增可选属性中包含不支持类型且 default_value 不可解析。
+  // 期望：在进入模式升级前就按不兼容回退 A0，同时仍保留不支持类型告警。
   const IrAttr a = {"a", "Int", false, "0"};
   const IrAttr b = {"b", "Int", false, "0"};
   const IrAttr unsupported = {"bad_attr", "UnknownType", false, ""};
@@ -239,6 +261,7 @@ TEST_F(OverloadPlannerUT, PlanRejectedModesShouldNotLeakInternalWarnings) {
 
   bool has_upgrade_to_a1 = false;
   bool has_upgrade_to_a2 = false;
+  bool has_fallback_to_a0 = false;
   int unsupported_warning_count = 0;
   for (const auto &warning : plan.warnings) {
     if (warning.code == WarningCode::kUpgradeToA1) {
@@ -247,13 +270,19 @@ TEST_F(OverloadPlannerUT, PlanRejectedModesShouldNotLeakInternalWarnings) {
     if (warning.code == WarningCode::kUpgradeToA2) {
       has_upgrade_to_a2 = true;
     }
+    if (warning.code == WarningCode::kFallbackToA0) {
+      has_fallback_to_a0 = true;
+      EXPECT_NE(warning.detail.find("bad_attr"), std::string::npos);
+      EXPECT_NE(warning.detail.find("invalid default_value"), std::string::npos);
+    }
     if (warning.code == WarningCode::kUnsupportedAttrType) {
       ++unsupported_warning_count;
       EXPECT_NE(warning.detail.find("bad_attr"), std::string::npos);
     }
   }
-  EXPECT_TRUE(has_upgrade_to_a1);
-  EXPECT_TRUE(has_upgrade_to_a2);
+  EXPECT_FALSE(has_upgrade_to_a1);
+  EXPECT_FALSE(has_upgrade_to_a2);
+  EXPECT_TRUE(has_fallback_to_a0);
   EXPECT_EQ(unsupported_warning_count, 1);
 }
 
@@ -269,6 +298,61 @@ TEST_F(OverloadPlannerUT, PlanOnlyNewOptionalAttrKeepsSingleLatestSignature) {
   EXPECT_EQ(param.kind, ParamCxxKind::kInt64);
   EXPECT_TRUE(param.has_default);
   EXPECT_EQ(param.default_expr, "=7");
+}
+
+TEST_F(OverloadPlannerUT, PlanFallbackToA0WhenNewOptionalAttrMissingDefaultValue) {
+  // 场景：新增可选属性但 default_value 缺失，判定为不兼容，回退 A0。
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});
+  const IrAttr axis = {"axis", "Int", false, ""};
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}}, {axis});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_FALSE(plan.warnings.empty());
+  bool has_fallback = false;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code != WarningCode::kFallbackToA0) {
+      continue;
+    }
+    has_fallback = true;
+    EXPECT_NE(warning.detail.find("new optional attr 'axis' has invalid default_value"), std::string::npos);
+    EXPECT_NE(warning.detail.find("missing default_value"), std::string::npos);
+    EXPECT_EQ(FormatWarning(warning),
+              "Context: op Foo. "
+              "Cause: incompatible schema change in history chain at step 1: "
+              "new optional attr 'axis' has invalid default_value: missing default_value. "
+              "Action: fall back to A0 single-signature plan to avoid ambiguous or incompatible overloads.");
+  }
+  EXPECT_TRUE(has_fallback);
+}
+
+TEST_F(OverloadPlannerUT, PlanEmitsStructuredWarningWhenOptionalAttrDefaultTypeMismatch) {
+  // 场景：可选属性 default_value 可解析 JSON 但类型不匹配。
+  // 期望：默认值不写入签名，且产出结构化 warning。
+  const IrAttr axis = {"axis", "Int", false, "\"not_int\""};
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}}, {axis});
+  const auto plan = planner_.Plan(current, HistoryContext{});
+
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  ASSERT_EQ(plan.signatures[0].params.size(), 2U);
+  EXPECT_EQ(plan.signatures[0].params[1].name, "axis");
+  EXPECT_FALSE(plan.signatures[0].params[1].has_default);
+
+  ASSERT_FALSE(plan.warnings.empty());
+  bool has_invalid_default_warning = false;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code != WarningCode::kInvalidAttrDefaultValue) {
+      continue;
+    }
+    has_invalid_default_warning = true;
+    EXPECT_NE(warning.detail.find("attr 'axis' type 'Int'"), std::string::npos);
+    EXPECT_NE(warning.detail.find("default_value type mismatch for Int"), std::string::npos);
+    EXPECT_EQ(FormatWarning(warning),
+              "Context: op Foo, attr 'axis' type 'Int'. "
+              "Cause: default_value type mismatch for Int. "
+              "Action: attr default_value cannot be parsed; emit this attr without default in C++ signature.");
+  }
+  EXPECT_TRUE(has_invalid_default_warning);
 }
 
 TEST_F(OverloadPlannerUT, PlanA0WhenOptionalInputAndOptionalAttrAreBothAppended) {
@@ -496,41 +580,11 @@ TEST_F(OverloadPlannerUT, PlanUpgradeToA2AcrossMultiVersionBoundaries) {
                                   {a});
   const auto plan = planner_.Plan(current, BuildHistory({v1, v2}));
 
-  bool has_upgrade_to_a1 = false;
-  bool has_upgrade_to_a2 = false;
-  bool has_fallback_a0 = false;
-  for (const auto &warning : plan.warnings) {
-    if (warning.code == WarningCode::kUpgradeToA1) {
-      has_upgrade_to_a1 = true;
-    }
-    if (warning.code == WarningCode::kUpgradeToA2) {
-      has_upgrade_to_a2 = true;
-    }
-    if (warning.code == WarningCode::kFallbackToA0) {
-      has_fallback_a0 = true;
-    }
-  }
-  EXPECT_TRUE(has_upgrade_to_a1);
-  EXPECT_TRUE(has_upgrade_to_a2);
-  EXPECT_FALSE(has_fallback_a0);
-
-  bool has_xo2_tensor_holder = false;
-  bool has_xo3_tensor_holder = false;
-  for (const auto &sig : plan.signatures) {
-    if (sig.is_deleted) {
-      continue;
-    }
-    if (const auto *xo2 = FindParamByName(sig, "xo2"); xo2 != nullptr) {
-      EXPECT_EQ(xo2->kind, ParamCxxKind::kTensorHolderRef);
-      has_xo2_tensor_holder = true;
-    }
-    if (const auto *xo3 = FindParamByName(sig, "xo3"); xo3 != nullptr) {
-      EXPECT_EQ(xo3->kind, ParamCxxKind::kTensorHolderRef);
-      has_xo3_tensor_holder = true;
-    }
-  }
-  EXPECT_TRUE(has_xo2_tensor_holder);
-  EXPECT_TRUE(has_xo3_tensor_holder);
+  EXPECT_TRUE(HasWarningCode(plan, WarningCode::kUpgradeToA1));
+  EXPECT_TRUE(HasWarningCode(plan, WarningCode::kUpgradeToA2));
+  EXPECT_FALSE(HasWarningCode(plan, WarningCode::kFallbackToA0));
+  EXPECT_TRUE(HasNonDeletedInputWithKind(plan, "xo2", ParamCxxKind::kTensorHolderRef));
+  EXPECT_TRUE(HasNonDeletedInputWithKind(plan, "xo3", ParamCxxKind::kTensorHolderRef));
   EXPECT_TRUE(HasDeletedNullptrGuardForInput(plan, "xo2"));
   EXPECT_TRUE(HasDeletedNullptrGuardForInput(plan, "xo3"));
 }

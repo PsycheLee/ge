@@ -11,6 +11,7 @@
 #include "ambiguity_checker.h"
 
 #include <algorithm>
+#include <map>
 
 namespace ge {
 namespace es {
@@ -23,6 +24,32 @@ bool HasTokenIntersection(const std::set<std::string> &a, const std::set<std::st
     }
   }
   return false;
+}
+
+const std::map<ParamCxxKind, std::set<std::string>> &GetTypicalTokenTable() {
+  static const std::map<ParamCxxKind, std::set<std::string>> kTable = {
+    {ParamCxxKind::kEsTensorLikeRef, {"tensor", "nullptr", "0", "0.0"}},
+    {ParamCxxKind::kTensorHolderRef, {"tensor"}},
+    {ParamCxxKind::kTensorHoldersVecRef, {"tensor_vec"}},
+    {ParamCxxKind::kDataType, {"dtype"}},
+    {ParamCxxKind::kTensorUniquePtr, {"tensor_ptr", "nullptr"}},
+    {ParamCxxKind::kListIntRef, {"list_int"}},
+    {ParamCxxKind::kListFloatRef, {"list_float"}},
+    {ParamCxxKind::kListBoolRef, {"list_bool"}},
+    {ParamCxxKind::kListTypeRef, {"list_type"}},
+    {ParamCxxKind::kListListIntRef, {"list_list_int"}},
+    {ParamCxxKind::kListStringRef, {"list_string"}},
+    {ParamCxxKind::kGraphUniquePtr, {"graph_ptr", "nullptr"}},
+    {ParamCxxKind::kGraphsVec, {"graph_vec"}},
+    {ParamCxxKind::kGraphBuilderRef, {"graph_builder"}},
+    {ParamCxxKind::kGraphBuilderPtr, {"graph_builder", "nullptr"}},
+    {ParamCxxKind::kInt64, {"int", "number", "0"}},
+    {ParamCxxKind::kFloat, {"float", "number", "0", "0.0"}},
+    {ParamCxxKind::kBool, {"bool", "0"}},
+    {ParamCxxKind::kCString, {"string", "\"xx\""}},
+    {ParamCxxKind::kNullptrT, {"nullptr"}}
+  };
+  return kTable;
 }
 }  // namespace
 
@@ -73,50 +100,9 @@ bool AmbiguityChecker::HasPotentialAmbiguityByTypicalArgs(const Signature &a, co
 }
 
 std::set<std::string> AmbiguityChecker::TypicalTokens(ParamCxxKind kind) {
-  switch (kind) {
-    case ParamCxxKind::kEsTensorLikeRef:
-      return {"tensor", "nullptr", "0", "0.0"};
-    case ParamCxxKind::kTensorHolderRef:
-      return {"tensor"};
-    case ParamCxxKind::kTensorHoldersVecRef:
-      return {"tensor_vec"};
-    case ParamCxxKind::kDataType:
-      return {"dtype"};
-    case ParamCxxKind::kTensorUniquePtr:
-      return {"tensor_ptr", "nullptr"};
-    case ParamCxxKind::kListIntRef:
-      return {"list_int"};
-    case ParamCxxKind::kListFloatRef:
-      return {"list_float"};
-    case ParamCxxKind::kListBoolRef:
-      return {"list_bool"};
-    case ParamCxxKind::kListTypeRef:
-      return {"list_type"};
-    case ParamCxxKind::kListListIntRef:
-      return {"list_list_int"};
-    case ParamCxxKind::kListStringRef:
-      return {"list_string"};
-    case ParamCxxKind::kGraphUniquePtr:
-      return {"graph_ptr", "nullptr"};
-    case ParamCxxKind::kGraphsVec:
-      return {"graph_vec"};
-    case ParamCxxKind::kGraphBuilderRef:
-      return {"graph_builder"};
-    case ParamCxxKind::kGraphBuilderPtr:
-      return {"graph_builder", "nullptr"};
-    case ParamCxxKind::kInt64:
-      return {"int", "number", "0"};
-    case ParamCxxKind::kFloat:
-      return {"float", "number", "0", "0.0"};
-    case ParamCxxKind::kBool:
-      return {"bool", "0"};
-    case ParamCxxKind::kCString:
-      return {"string", "\"xx\""};
-    case ParamCxxKind::kNullptrT:
-      return {"nullptr"};
-    default:
-      return {};
-  }
+  const auto &table = GetTypicalTokenTable();
+  const auto iter = table.find(kind);
+  return iter == table.end() ? std::set<std::string>{} : iter->second;
 }
 }  // namespace history
 }  // namespace es

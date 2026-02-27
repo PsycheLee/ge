@@ -62,6 +62,8 @@ std::string FormatWarning(const Warning &warning) {
           "force new inputs as TensorHolder and add nullptr-guard overloads.";
     case WarningCode::kUnsupportedAttrType:
       return prefix + "Action: unsupported attr type in C++ signature; emit std::nullptr_t placeholder for this attr.";
+    case WarningCode::kInvalidAttrDefaultValue:
+      return prefix + "Action: attr default_value cannot be parsed; emit this attr without default in C++ signature.";
     default:
       return "unknown overload planning warning";
   }

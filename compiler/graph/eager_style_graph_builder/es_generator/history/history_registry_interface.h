@@ -110,7 +110,8 @@ enum class WarningCode {
   kFallbackToA0,
   kUpgradeToA1,
   kUpgradeToA2,
-  kUnsupportedAttrType
+  kUnsupportedAttrType,
+  kInvalidAttrDefaultValue
 };
 
 struct Warning {

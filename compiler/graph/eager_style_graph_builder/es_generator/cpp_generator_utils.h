@@ -11,6 +11,7 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_CPP_GENERATOR_UTILS_H_
 
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -202,50 +203,30 @@ inline bool ValidateLoweredSignature(const std::string &op_type,
 
 inline std::string ParamTypeName(const ge::es::history::Param &param) {
   using ge::es::history::ParamCxxKind;
-  switch (param.kind) {
-    case ParamCxxKind::kEsTensorLikeRef:
-      return "const EsTensorLike &";
-    case ParamCxxKind::kTensorHolderRef:
-      return "const EsTensorHolder &";
-    case ParamCxxKind::kTensorHoldersVecRef:
-      return "const std::vector<EsTensorHolder> &";
-    case ParamCxxKind::kDataType:
-      return "ge::DataType";
-    case ParamCxxKind::kTensorUniquePtr:
-      return "std::unique_ptr<ge::Tensor>";
-    case ParamCxxKind::kListIntRef:
-      return "const std::vector<int64_t> &";
-    case ParamCxxKind::kListFloatRef:
-      return "const std::vector<float> &";
-    case ParamCxxKind::kListBoolRef:
-      return "const std::vector<uint8_t> &";
-    case ParamCxxKind::kListTypeRef:
-      return "const std::vector<ge::DataType> &";
-    case ParamCxxKind::kListListIntRef:
-      return "const std::vector<std::vector<int64_t>> &";
-    case ParamCxxKind::kListStringRef:
-      return "const std::vector<const char *> &";
-    case ParamCxxKind::kGraphUniquePtr:
-      return "std::unique_ptr<ge::Graph>";
-    case ParamCxxKind::kGraphsVec:
-      return "std::vector<std::unique_ptr<ge::Graph>>";
-    case ParamCxxKind::kGraphBuilderRef:
-      return "const EsGraphBuilder &";
-    case ParamCxxKind::kGraphBuilderPtr:
-      return "const EsGraphBuilder *";
-    case ParamCxxKind::kInt64:
-      return "int64_t";
-    case ParamCxxKind::kFloat:
-      return "float";
-    case ParamCxxKind::kBool:
-      return "bool";
-    case ParamCxxKind::kCString:
-      return "const char *";
-    case ParamCxxKind::kNullptrT:
-      return "std::nullptr_t";
-    default:
-      return "std::nullptr_t";
-  }
+  static const std::map<ParamCxxKind, const char *> kTypeNameTable = {
+    {ParamCxxKind::kEsTensorLikeRef, "const EsTensorLike &"},
+    {ParamCxxKind::kTensorHolderRef, "const EsTensorHolder &"},
+    {ParamCxxKind::kTensorHoldersVecRef, "const std::vector<EsTensorHolder> &"},
+    {ParamCxxKind::kDataType, "ge::DataType"},
+    {ParamCxxKind::kTensorUniquePtr, "std::unique_ptr<ge::Tensor>"},
+    {ParamCxxKind::kListIntRef, "const std::vector<int64_t> &"},
+    {ParamCxxKind::kListFloatRef, "const std::vector<float> &"},
+    {ParamCxxKind::kListBoolRef, "const std::vector<uint8_t> &"},
+    {ParamCxxKind::kListTypeRef, "const std::vector<ge::DataType> &"},
+    {ParamCxxKind::kListListIntRef, "const std::vector<std::vector<int64_t>> &"},
+    {ParamCxxKind::kListStringRef, "const std::vector<const char *> &"},
+    {ParamCxxKind::kGraphUniquePtr, "std::unique_ptr<ge::Graph>"},
+    {ParamCxxKind::kGraphsVec, "std::vector<std::unique_ptr<ge::Graph>>"},
+    {ParamCxxKind::kGraphBuilderRef, "const EsGraphBuilder &"},
+    {ParamCxxKind::kGraphBuilderPtr, "const EsGraphBuilder *"},
+    {ParamCxxKind::kInt64, "int64_t"},
+    {ParamCxxKind::kFloat, "float"},
+    {ParamCxxKind::kBool, "bool"},
+    {ParamCxxKind::kCString, "const char *"},
+    {ParamCxxKind::kNullptrT, "std::nullptr_t"}
+  };
+  const auto iter = kTypeNameTable.find(param.kind);
+  return iter == kTypeNameTable.end() ? "std::nullptr_t" : iter->second;
 }
 } // namespace cpp_gen
 } // namespace es

@@ -41,6 +41,7 @@ add_library(gen_esb_impl STATIC
         history/history_registry_writer.cc
         history/history_registry_utils.cc
         history/ir_proto_codec.cc
+        history/attr_type_traits.cc
         history/ambiguity_checker.cc
         history/overload_planner.cc
         )
