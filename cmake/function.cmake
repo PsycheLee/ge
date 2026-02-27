@@ -297,3 +297,31 @@ function(add_version_info_targets)
         add_custom_target(version_${pkg_name}_info ALL DEPENDS ${CMAKE_BINARY_DIR}/version.${pkg_name}.info)
     endforeach()
 endfunction()
+
+function(target_clone original_library target_library libray_type)
+    get_target_property(sourceFiles ${original_library} SOURCES)
+    get_target_property(sourceDir ${original_library} SOURCE_DIR)
+    to_absolute_path(sourceFiles sourceDir absolute_sources_files)
+    add_library(${target_library} ${libray_type}
+            ${absolute_sources_files}
+            )
+
+
+    get_target_property(linkLibs ${original_library} LINK_LIBRARIES)
+    get_target_property(includeDirs ${original_library} INCLUDE_DIRECTORIES)
+    target_include_directories(${target_library} PRIVATE
+            ${includeDirs}
+            )
+
+
+    target_link_libraries(${target_library} PRIVATE
+            ${linkLibs}
+            )
+    get_target_property(compileDefinitions ${original_library} COMPILE_DEFINITIONS)
+    if (compileDefinitions)
+        target_compile_definitions(${target_library} PRIVATE
+                ${compileDefinitions}
+                )
+    endif()
+    target_clone_compile_and_link_options(${original_library} ${target_library})
+endfunction()
