@@ -25,20 +25,20 @@ using AicpuExtInfo = aicpu::FWKAdapter::ExtInfo;
 constexpr int64_t kDimEndFlag = std::numeric_limits<int64_t>::min();
 constexpr uint32_t kAddressLen = static_cast<uint32_t>(sizeof(uint64_t));
 
-struct LaunchKernelConfig {
+struct Om2LaunchKernelConfig {
   uint8_t schedule_mode{0U};
   uint32_t local_memory_size{0U};  // ACL接口暂未支持
-  std::string engineType{"ACL_RT_ENGINE_TYPE_AIC"};
+  std::string engine_type{"ACL_RT_ENGINE_TYPE_AIC"};
   uint32_t block_dim_offset{0U};
   bool is_block_taks_prefetch{false};
   bool is_data_dump{false};  // 待补齐Data Dump能力后做
   uint16_t time_out{0U};
 };
 
-struct LaunchKernelParam {
+struct Om2LaunchKernelParam {
   uint32_t block_dim{0U};
   uint32_t stream_id{0U};
-  LaunchKernelConfig launch_config;
+  Om2LaunchKernelConfig launch_config;
 };
 
 
@@ -63,7 +63,7 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
   Status AssembleAicpuArgsCode(TaskDistributionContext &context, const std::string iow_addr_var_name, const std::string args_var_name, std::string &aicpu_args_code);
   Status GenArgsCode(TaskDistributionContext &context);
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
-                                  LaunchKernelParam &launch_param);
+                                  Om2LaunchKernelParam &launch_param);
   Status InitAicpuTaskExtInfo(uint8_t *ext_info, size_t ext_info_len, const OpDescPtr op_desc,
                               const domi::TaskDef &task_def, int32_t &session_info_offset);
   Status UpdateShapeAndType(const std::vector<int64_t> &dims, const DataType data_type,

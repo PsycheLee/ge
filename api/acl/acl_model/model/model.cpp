@@ -109,7 +109,7 @@ aclError aclmdlDestroyDescImpl(aclmdlDesc *modelDesc)
 }
 
 namespace acl {
-static gert::Shape ContructRtShapeFromShape(const ge::Shape &ge_shape) {
+static gert::Shape ConstructRtShapeFromShape(const ge::Shape &ge_shape) {
     gert::Shape rt_shape;
     rt_shape.SetDimNum(ge_shape.GetDimNum());
     for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
@@ -928,8 +928,8 @@ static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *con
         input_tensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
         (void)input_tensor[i].MutableTensorData().SetAddr(dataBuffer->data, nullptr);
         input_tensor[i].MutableTensorData().SetSize(dataBuffer->length);
-        input_tensor[i].MutableOriginShape() = ContructRtShapeFromShape(input_desc[i].GetOriginShape());
-        input_tensor[i].MutableStorageShape() = ContructRtShapeFromShape(input_desc[i].GetShape());
+        input_tensor[i].MutableOriginShape() = ConstructRtShapeFromShape(input_desc[i].GetOriginShape());
+        input_tensor[i].MutableStorageShape() = ConstructRtShapeFromShape(input_desc[i].GetShape());
         input_tensor[i].SetStorageFormat(input_desc[i].GetFormat());
         input_tensor[i].SetOriginFormat(input_desc[i].GetOriginFormat());
         input_tensor[i].SetDataType(input_desc[i].GetDataType());
@@ -948,11 +948,11 @@ static aclError Om2ModelExecute(const uint32_t modelId, const aclmdlDataset *con
         output_tensor[i].MutableTensorData().SetPlacement(gert::kOnDeviceHbm);
         (void)output_tensor[i].MutableTensorData().SetAddr(dataBuffer->data, nullptr);
         output_tensor[i].MutableTensorData().SetSize(dataBuffer->length);
-        output_tensor[i].MutableOriginShape() = ContructRtShapeFromShape(output_desc[i].GetOriginShape());
-        output_tensor[i].MutableStorageShape() = ContructRtShapeFromShape(output_desc[i].GetShape());
-        input_tensor[i].SetStorageFormat(output_desc[i].GetFormat());
-        input_tensor[i].SetOriginFormat(output_desc[i].GetOriginFormat());
-        input_tensor[i].SetDataType(output_desc[i].GetDataType());
+        output_tensor[i].MutableOriginShape() = ConstructRtShapeFromShape(output_desc[i].GetOriginShape());
+        output_tensor[i].MutableStorageShape() = ConstructRtShapeFromShape(output_desc[i].GetShape());
+        output_tensor[i].SetStorageFormat(output_desc[i].GetFormat());
+        output_tensor[i].SetOriginFormat(output_desc[i].GetOriginFormat());
+        output_tensor[i].SetDataType(output_desc[i].GetDataType());
         output_vec[i] = &(output_tensor[i]);
     }
 
