@@ -742,33 +742,6 @@ void DeployContext::SetModelQueuesAttrs(const std::string &model_name,
   }
 }
 
-Status DeployContext::SetRankTableInfo(const DeployState &deploy_state,
-                                       int32_t device_id,
-                                       int32_t device_type,
-                                       const std::string &rank_id,
-                                       deployer::ExecutorRequest_BatchLoadModelMessage &request) {
-  if (!deploy_state.GetHcomRoleTable().empty()) {
-    request.set_role_table(deploy_state.GetHcomRoleTable());
-  }
-  if (!deploy_state.GetHcomRankTable().empty()) {
-    request.set_rank_table(deploy_state.GetHcomRankTable());
-    request.set_rank_id(rank_id);
-    const auto &it = deploy_state.local_comm_groups_.find(std::make_pair(device_id, device_type));
-    if (it == deploy_state.local_comm_groups_.cend()) {
-      return SUCCESS;
-    }
-
-    for (const auto &group : it->second) {
-      auto comm_group = request.add_comm_groups();
-      comm_group->set_group_name(group.group_name);
-      comm_group->mutable_group_rank_list()->Add(group.group_rank_list.begin(), group.group_rank_list.end());
-      GELOGI("Add group success, rank_id = %s, group_name = %s, rank_list = %s",
-             rank_id.c_str(), group.group_name.c_str(), ToString(group.group_rank_list).c_str());
-    }
-  }
-  return SUCCESS;
-}
-
 void DeployContext::SetVarMemoryInfo(int32_t device_id,
                                      uint64_t session_id,
                                      deployer::ExecutorRequest_BatchLoadModelMessage &request) {
