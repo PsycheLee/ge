@@ -208,6 +208,41 @@ TEST_F(OverloadPlannerUT, PlanUpgradeToA2WhenA1StillAmbiguousWithScalarLiteral) 
             "force new inputs as TensorHolder and add nullptr-guard overloads.");
 }
 
+TEST_F(OverloadPlannerUT, PlanRejectedModesShouldNotLeakInternalWarnings) {
+  // 场景：Try0/A1 会失败并升级到 A2，同时 current 含不支持的属性类型。
+  // 期望：仅保留最终采用模式(A2)产生的内部 warning，不泄漏被拒绝模式的 warning。
+  const IrAttr a = {"a", "Int", false, "0"};
+  const IrAttr b = {"b", "Int", false, "0"};
+  const IrAttr unsupported = {"bad_attr", "UnknownType", false, ""};
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo1", ge::kIrInputRequired, {}}}, {a});
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo1", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}}
+                                  },
+                                  {a, b, unsupported});
+  const auto plan = planner_.Plan(current, BuildHistory({v1}));
+
+  bool has_upgrade_to_a1 = false;
+  bool has_upgrade_to_a2 = false;
+  int unsupported_warning_count = 0;
+  for (const auto &warning : plan.warnings) {
+    if (warning.code == WarningCode::kUpgradeToA1) {
+      has_upgrade_to_a1 = true;
+    }
+    if (warning.code == WarningCode::kUpgradeToA2) {
+      has_upgrade_to_a2 = true;
+    }
+    if (warning.code == WarningCode::kUnsupportedAttrType) {
+      ++unsupported_warning_count;
+      EXPECT_NE(warning.detail.find("bad_attr"), std::string::npos);
+    }
+  }
+  EXPECT_TRUE(has_upgrade_to_a1);
+  EXPECT_TRUE(has_upgrade_to_a2);
+  EXPECT_EQ(unsupported_warning_count, 1);
+}
+
 TEST_F(OverloadPlannerUT, PlanOnlyNewOptionalAttrKeepsSingleLatestSignature) {
   // 场景：仅新增可选属性（带默认值），应直接合并为 A0，不生成重载。
   const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}});

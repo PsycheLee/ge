@@ -240,6 +240,19 @@ void AppendPlanWarning(std::vector<Warning> *warnings,
                        const std::string &reason = "") {
   warnings->emplace_back(Warning{code, BuildWarningDetail(context, reason)});
 }
+
+void AppendWarningsUnique(std::vector<Warning> &dst, const std::vector<Warning> &src) {
+  for (const auto &warning : src) {
+    const bool exists = std::any_of(dst.begin(),
+                                    dst.end(),
+                                    [&warning](const Warning &item) {
+                                      return item.code == warning.code && item.detail == warning.detail;
+                                    });
+    if (!exists) {
+      dst.emplace_back(warning);
+    }
+  }
+}
 } // namespace
 
 // 规划总入口：
@@ -339,11 +352,15 @@ bool OverloadPlanner::TryAdoptModeSignatures(const IrOpProto &current,
                                              const MultiBaselineMode mode,
                                              std::vector<Warning> *warnings,
                                              std::vector<Signature> &accepted_signatures) const {
-  auto mode_signatures = BuildMultiBaselineSignatures(current, versions, boundaries, mode, warnings);
+  std::vector<Warning> mode_warnings;
+  auto mode_signatures = BuildMultiBaselineSignatures(current, versions, boundaries, mode, &mode_warnings);
   if (HasPotentialAmbiguity(mode_signatures)) {
     return false;
   }
   accepted_signatures = std::move(mode_signatures);
+  if (warnings != nullptr) {
+    AppendWarningsUnique(*warnings, mode_warnings);
+  }
   return true;
 }
 
@@ -486,6 +503,12 @@ bool OverloadPlanner::DiffInputs(const IrOpProto &current,
     return false;
   }
   for (size_t i = 0U; i < baseline.inputs.size(); ++i) {
+    // 当前策略：兼容窗口内要求输入类型严格一致（含 required/optional 标记一致）。
+    // TTODO(es_compat): 若后续需要支持“required -> optional”兼容，
+    // 需要在这里放宽 input.type 比较，并同步调整：
+    // 1) EvaluateMergeSafety（避免 owner_builder 位置/默认值带来的语义漂移）
+    // 2) BuildBaselinePlanInput（required 强制策略）
+    // 3) 相关 UT（含二义性与历史链多版本场景）
     if (current.inputs[i].name != baseline.inputs[i].name || current.inputs[i].type != baseline.inputs[i].type) {
       diff.detail = "input mismatch at index " + std::to_string(i);
       return false;
@@ -510,6 +533,9 @@ bool OverloadPlanner::DiffAttrs(const IrOpProto &current,
     return false;
   }
   for (size_t i = 0U; i < baseline.attrs.size(); ++i) {
+    // 当前策略：历史属性 required 标记需保持不变。
+    // TTODO(es_compat): 若后续需要支持“required -> optional”兼容，
+    // 需要在这里放宽 required 比较，并同步验证默认值/调用二义性影响。
     if (current.attrs[i].name != baseline.attrs[i].name ||
         current.attrs[i].av_type != baseline.attrs[i].av_type ||
         current.attrs[i].required != baseline.attrs[i].required) {

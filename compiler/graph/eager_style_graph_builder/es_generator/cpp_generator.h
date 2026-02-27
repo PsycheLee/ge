@@ -256,37 +256,69 @@ namespace es {
     warnings->emplace_back("cpp_generator: op " + op_type + " " + detail);
   }
 
-  static std::string GenDynamicOutputPassIn(const OpDescPtr &op, const cpp_gen::LoweredSignature &lowered,
-                                            std::vector<std::string> *warnings) {
+  static std::string JoinNames(const std::vector<std::string> &names) {
     std::stringstream ss;
-    for (const auto &dyn_out: lowered.dynamic_outputs) {
-      ss << ", ";
-      if (dyn_out.param == nullptr) {
-        AppendGeneratorWarning(warnings, op->GetType(),
-                               "missing dynamic_output_num param for ir_name '" + dyn_out.ir_name + "', use 0");
-        ss << "static_cast<int64_t>(0)";
+    bool first = true;
+    for (const auto &name : names) {
+      if (first) {
+        first = false;
       } else {
-        ss << dyn_out.param->name;
+        ss << ", ";
       }
+      ss << name;
     }
     return ss.str();
   }
 
-  static std::string GenSubgraphPassIn(const OpDescPtr &op, const cpp_gen::LoweredSignature &lowered,
-                                       std::vector<std::string> *warnings) {
+  static bool ValidateLoweredSignature(const OpDescPtr &op,
+                                       const cpp_gen::LoweredSignature &lowered,
+                                       std::vector<std::string> *warnings,
+                                       std::string &detail) {
+    std::vector<std::string> missing_dynamic_outputs;
+    std::vector<std::string> missing_subgraphs;
+    for (const auto &dyn_out : lowered.dynamic_outputs) {
+      if (dyn_out.param == nullptr) {
+        missing_dynamic_outputs.emplace_back(dyn_out.ir_name);
+      }
+    }
+    for (const auto &subgraph : lowered.subgraphs) {
+      if (subgraph.param == nullptr) {
+        missing_subgraphs.emplace_back(subgraph.ir_name);
+      }
+    }
+
+    if (missing_dynamic_outputs.empty() && missing_subgraphs.empty()) {
+      return true;
+    }
+
+    std::stringstream ss;
+    if (!missing_dynamic_outputs.empty()) {
+      ss << "missing dynamic_output_num params for [" << JoinNames(missing_dynamic_outputs) << "]";
+    }
+    if (!missing_subgraphs.empty()) {
+      if (ss.tellp() > 0) {
+        ss << ", ";
+      }
+      ss << "missing subgraph params for [" << JoinNames(missing_subgraphs) << "]";
+    }
+    detail = ss.str();
+    AppendGeneratorWarning(warnings, op->GetType(), detail + ", emit deleted overload");
+    return false;
+  }
+
+  static std::string GenDynamicOutputPassIn(const cpp_gen::LoweredSignature &lowered) {
+    std::stringstream ss;
+    for (const auto &dyn_out: lowered.dynamic_outputs) {
+      ss << ", ";
+      ss << dyn_out.param->name;
+    }
+    return ss.str();
+  }
+
+  static std::string GenSubgraphPassIn(const cpp_gen::LoweredSignature &lowered) {
     std::stringstream ss;
     for (const auto &subgraph: lowered.subgraphs) {
       ss << ", ";
-      if (subgraph.param == nullptr) {
-        AppendGeneratorWarning(warnings, op->GetType(),
-                               "missing subgraph param for ir_name '" + subgraph.ir_name + "', use empty subgraph");
-        if (subgraph.type == kStatic) {
-          ss << "static_cast<EsCGraph *>(nullptr)";
-        } else {
-          ss << "static_cast<EsCGraph **>(nullptr), static_cast<int64_t>(0)";
-        }
-        continue;
-      }
       const std::string subgraph_name = subgraph.param->name;
       if (subgraph.type == kStatic) {
         ss << "static_cast<EsCGraph *>(static_cast<void *>(" << subgraph_name << ".release()))";
@@ -371,21 +403,30 @@ namespace es {
       GenGuardSignature(op, sig, hss);
       return;
     }
+    const auto lowered = cpp_gen::LowerSignature(op, sig);
+    std::string invalid_detail;
+    if (!ValidateLoweredSignature(op, lowered, &warnings, invalid_detail)) {
+      auto blocked_sig = sig;
+      blocked_sig.is_deleted = true;
+      blocked_sig.is_deprecated = true;
+      blocked_sig.deprecate_msg = "Invalid overload signature blocked: " + invalid_detail;
+      GenGuardSignature(op, blocked_sig, hss);
+      return;
+    }
     GenReturnType(op, hss);
     GenFuncDeclareBySig(op->GetTypePtr(), sig, hss);
-    GenFuncBody(op, sig, warnings, hss);
+    GenFuncBody(op, sig, lowered, hss);
   }
 
   static void GenPassInputs(const OpDescPtr &op,
                             const ge::es::history::Signature &sig,
                             const cpp_gen::LoweredSignature &lowered,
-                            std::vector<std::string> &warnings,
                             std::stringstream &hss) {
     bool first = true;
     hss << GenInputPassIn(lowered, sig, first);
     hss << GenOwnerBuilderPassIn(lowered, first);
-    hss << GenDynamicOutputPassIn(op, lowered, &warnings);
-    hss << GenSubgraphPassIn(op, lowered, &warnings);
+    hss << GenDynamicOutputPassIn(lowered);
+    hss << GenSubgraphPassIn(lowered);
     hss << GenIrAttrsPassIn(op, sig);
   }
 
@@ -467,15 +508,16 @@ namespace es {
           << std::endl;
     }
   }
-  static void GenFuncBody(const OpDescPtr &op, const ge::es::history::Signature &sig,
-                          std::vector<std::string> &warnings, std::stringstream &hss) {
+  static void GenFuncBody(const OpDescPtr &op,
+                          const ge::es::history::Signature &sig,
+                          const cpp_gen::LoweredSignature &lowered,
+                          std::stringstream &hss) {
     hss << " {" << std::endl;
-    const auto lowered = cpp_gen::LowerSignature(op, sig);
     GenResolveBuilderForTensorLike(sig, hss);
     GenDynamicInputs(lowered, hss);
     AppendSubgraphArgDefs(lowered, hss);
     hss << "  auto out = " << CGenerator::FuncName(op->GetType()) << "(";
-    GenPassInputs(op, sig, lowered, warnings, hss);
+    GenPassInputs(op, sig, lowered, hss);
     hss << ");" << std::endl;
     GenOutputReturn(op, hss);
     hss << "}" << std::endl;
