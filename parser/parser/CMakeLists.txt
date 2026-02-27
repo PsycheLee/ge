@@ -47,60 +47,6 @@ set(SRC_LIST
     "common/op_def/variable_operator.cc"
 )
 
-############ libfmk_parser.a ############
-add_library(fmk_parser_static
-        ${SRC_LIST}
-        $<TARGET_OBJECTS:parser_graph_library_proto_obj>
-        )
-
-target_compile_options(fmk_parser_static PRIVATE
-        ${AIR_COMMON_COMPILE_OPTION}
-        )
-
-target_compile_definitions(fmk_parser_static PRIVATE
-        PROTOBUF_INLINE_NOT_IN_HEADERS=0
-        google=ascend_private
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-        FUNC_VISIBILITY
-        )
-
-target_include_directories(fmk_parser_static PRIVATE
-        ${PARSER_DIR}
-        ${PARSER_DIR}/parser
-        ${CMAKE_BINARY_DIR}
-        ${CMAKE_BINARY_DIR}/proto/parser_protos
-        ${AIR_CODE_DIR}/inc/parser
-        ${AIR_CODE_DIR}/parser/parser
-        ${AIR_CODE_DIR}/parser/
-        )
-
-target_link_options(fmk_parser_static PRIVATE
-        -Wl,-Bsymbolic
-        )
-
-target_link_libraries(fmk_parser_static
-        PRIVATE
-        intf_pub
-        air_headers
-        json
-        -lstdc++fs
-        PUBLIC
-        static_mmpa
-        -Wl,--no-as-needed
-        ascend_protobuf
-        error_manager
-        parser_common
-        graph
-        register
-        _caffe_parser
-        c_sec
-        unified_dlog
-        -Wl,--as-needed
-        -lrt
-        -ldl
-        parser_headers
-        )
-
 ############ libfmk_parser.so ############
 add_library(fmk_parser SHARED
     ${SRC_LIST}

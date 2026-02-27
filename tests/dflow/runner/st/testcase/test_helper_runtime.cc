@@ -1418,6 +1418,7 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithFileConstant) {
       "\"value_bin_file\":\"./test_copy_one_weight.bin\"}]}";
   map<AscendString, AscendString> options{{a, b}};
   options["ge.exec.graphExecTimeout"] = "600000";
+  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   Session session(options);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;
@@ -1520,6 +1521,7 @@ TEST_F(STEST_helper_runtime, TestDeployModelNoTiling) {
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   map<AscendString, AscendString> options;
   options["ge.exec.graphExecTimeout"] = "600000";
+  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   Session session(options);
   session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;

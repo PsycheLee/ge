@@ -37,7 +37,7 @@ class AtcCommonSTest : public AtcTest {
   void SetUp() override {
     GeRunningEnvFaker::SetEnvForOfflineSoPack();
     auto base_path = EnvPath().GetAirBasePath();
-    std::string command = "find " + base_path + " -name " + "libfmk_parser.so";
+    std::string command = "find " + base_path + "/build_st -name " + "libfmk_parser.so";
     char retmsg[1024];
     (void)gert::SuperSystem(command.c_str(), retmsg, sizeof(retmsg));
     std::string fmk_path = retmsg;
