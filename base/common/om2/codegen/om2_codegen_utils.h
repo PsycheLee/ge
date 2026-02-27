@@ -14,8 +14,16 @@
 #include "ge_common/ge_api_types.h"
 #include "graph/op_desc.h"
 #include "framework/common/taskdown_common.h"
+#include "fwk_adpt_struct.h"
 
 namespace ge {
+const std::map<int32_t, int32_t> kTopicTypeToRtsFlagMap {
+    {static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_ONLY), 0},
+    {static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_FIRST), RT_KERNEL_DEVICE_FIRST},
+    {static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_TOPIC_HOST_ONLY), RT_KERNEL_HOST_ONLY},
+    {static_cast<int32_t>(aicpu::FWKAdapter::FWK_ADPT_TOPIC_HOST_FIRST), RT_KERNEL_HOST_FIRST}
+};
+
 class Om2CodegenUtils {
  public:
   static std::string GetKernelNameWithExtension(const std::string &kernel_name);
@@ -34,6 +42,7 @@ class Om2CodegenUtils {
   static bool OpNeedPrint(const OpDescPtr &op_desc);
   static bool IsSoftSyncOp(const OpDescPtr &op_desc);
   static bool IsBlockingAicpuOp(const OpDescPtr &op_desc);
+  static int32_t TopicTypeToRtsFlag(const int32_t topic_type);
 };
 }  // namespace ge
 #endif  // AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H
