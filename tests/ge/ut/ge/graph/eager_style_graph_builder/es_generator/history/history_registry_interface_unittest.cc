@@ -71,6 +71,16 @@ TEST_F(HistoryRegistryInterfaceUT, LoadHistoryChainPassesVersionMetaDirectly) {
   EXPECT_EQ(ctx.versions[0].branch_name, "master");
 }
 
+TEST_F(HistoryRegistryInterfaceUT, LoadHistoryChainPassesVersionMetaDirectlyV2) {
+  std::vector<std::string> warnings;
+  HistoryContext ctx = LoadHistoryChain(fixture_root_, "8.0.RC1", "phony_1i_1o", warnings);
+  EXPECT_TRUE(warnings.empty());
+  ASSERT_EQ(ctx.versions.size(), 1U);
+  EXPECT_EQ(ctx.versions[0].release_version, "8.0.RC1");
+  EXPECT_EQ(ctx.versions[0].release_date, "2024-09-30");
+  EXPECT_EQ(ctx.versions[0].branch_name, "master");
+}
+
 TEST_F(HistoryRegistryInterfaceUT, LoadHistoryChainEmptyWindowReturnsEmpty) {
   std::vector<VersionMeta> window;
   std::vector<std::string> warnings;
