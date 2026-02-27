@@ -180,16 +180,16 @@ ge::Status HcomPlugin::ProfilingModeParser(const std::map<string, string> &optio
       iter = options.find(ge::OPTION_EXEC_PROFILING_OPTIONS);
       if (iter != options.end()) {
         HCCL_INFO("Initialize: (OPTION_EXEC_PROFILING_OPTIONS[%s])", iter->second.c_str());
-        if (iter->second.find("task_trace") != iter->second.npos) {
+        if (iter->second.find("task_time") != iter->second.npos) {
           ret = HcomSetProfilingMode(HcomProfilingMode::PROFILING_OPEN, iter->second.c_str());
           CHK_PRT_RET(ret != HCCL_SUCCESS,
                       HCCL_ERROR("[Init][HcomPlugin]errNo[0x%016llx] Initialize: enable"
                                  "profiling mode failed.",
                                  HCOM_ERROR_CODE(ret)),
                       ge::INTERNAL_ERROR);
-          HCCL_INFO("option task_trace is setted. ");
+          HCCL_INFO("option task_time is set. ");
         } else {
-          HCCL_WARNING("profiling options profiling task_trace is not found.");
+          HCCL_WARNING("profiling options profiling task_time is not found.");
         }
       } else {
         HCCL_INFO("option profiling mode is false. ");
