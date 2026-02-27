@@ -52,7 +52,7 @@ bool IsNodeSupportZeroCopy(const ge::Node *const node) {
     GELOGD("dsa engine op[%s] not support zero copy", node->GetName().c_str());
     return false;
   }
-  if (op_engine == ge::kEngineNameCustom) {
+  if (op_engine == ge::kCustomOpKernelLibName) {
     GELOGD("custom engine op[%s] not support zero copy", node->GetName().c_str());
     return false;
   }

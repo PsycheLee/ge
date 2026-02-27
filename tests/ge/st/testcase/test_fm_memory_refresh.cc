@@ -237,7 +237,6 @@ Status GenerateTaskForMemCopyAync(const Node &node,
   if ((node.GetType() != MEMCPYASYNC) && (node.GetType() != IDENTITY)) {
     return SUCCESS;
   }
-
   domi::TaskDef task_def;
   task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   auto kernel_def = task_def.mutable_memcpy_async();
@@ -326,7 +325,7 @@ Status GenerateTaskForCustomOp(const Node &node,
   task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
   task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
   task_def.set_sqe_num(5);
-  // 复用aicore?
+
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
   tasks.push_back(task_def);
@@ -497,12 +496,14 @@ void ConstructIOTensor(std::vector<ge::Tensor> &inputs,
 }
 
 void *output_addr = nullptr;
+void **args_table = nullptr;
 class TestBaseCustomOp : public EagerExecuteOp {
  public:
   graphStatus Execute(gert::EagerOpExecutionContext *ctx) override {
     auto input_tensor0 = ctx->GetInputTensor(0);
     GE_ASSERT_NOTNULL(input_tensor0);
     auto input_shape0 = input_tensor0->GetShape().GetStorageShape();
+    std::cout << "intput shape dimnum " << input_shape0.GetDimNum() << std::endl;
     GE_ASSERT_TRUE(input_shape0.GetDimNum() == 3);
     GE_ASSERT_TRUE(input_shape0.GetDim(0) == 2);
     auto input_tensor1 = ctx->GetInputTensor(1);
@@ -515,11 +516,13 @@ class TestBaseCustomOp : public EagerExecuteOp {
     auto input_shape2 = input_tensor2->GetShape().GetStorageShape();
     GE_ASSERT_TRUE(input_shape2.GetDimNum() == 3);
     GE_ASSERT_TRUE(input_shape2.GetDim(0) == 2);
+
+    // allocator 申请workspace有问题，taskinfo传入的是MemoryBlockManager但是在eager_op_execution_context里是按照GertAllocator来使用的
     /*
-    allocator 申请workspace有问题，需要定位
-    auto workspaces = ctx->MallocWorkSpace(1024);
-    GE_ASSERT_NOTNULL(workspaces);
+      auto workspaces = ctx->MallocWorkSpace(1024);
+      GE_ASSERT_NOTNULL(workspaces);
     */
+
     auto output_tensor = ctx->MallocOutputTensor(0, gert::StorageShape({2, 2 ,2}, {2, 2, 2}),
         gert::StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT, 10240);
     GE_ASSERT_NOTNULL(output_tensor);
@@ -529,6 +532,18 @@ class TestBaseCustomOp : public EagerExecuteOp {
     GE_ASSERT_TRUE(output_shape.GetDim(0) == 2);
     output_addr = output_tensor->GetAddr();
     GE_ASSERT_NOTNULL(output_addr);
+
+    rtSetTaskTag("custom_op");
+    void *input_0 = const_cast<void*>(ctx->GetInputTensor(0)->GetAddr());
+    void *input_1 = const_cast<void*>(ctx->GetInputTensor(1)->GetAddr());
+    void *input_2 = const_cast<void*>(ctx->GetInputTensor(2)->GetAddr());
+    void *output_0 = const_cast<void*>(ctx->GetOutputTensor(0)->GetAddr());
+    args_table[0] = static_cast<void*>(input_0);
+    args_table[1] = static_cast<void*>(input_1);
+    args_table[2] = static_cast<void*>(input_2);
+    args_table[3] = static_cast<void*>(output_0);
+
+    rtsLaunchKernelWithHostArgs(nullptr, 0, nullptr, nullptr, &args_table[0], 32, nullptr, 0);
     return SUCCESS;
   }
 };
@@ -3871,90 +3886,15 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   ReInitGe();
 }
 
-REG_OP(CustomOp)
-  .INPUT(x1, TensorType::BasicType())
-  .INPUT(x2, TensorType::BasicType())
-  .INPUT(x3, TensorType::BasicType())
-  .OUTPUT(y, TensorType::BasicType())
-  .OP_END_FACTORY_REG(CustomOp)
-
-void SetNoStorage(const ge::OpDescPtr &op_desc, Format format, DataType dt, std::initializer_list<int64_t> shape) {
-  for (size_t i = 0; i < op_desc->GetInputsSize(); ++i) {
-    op_desc->MutableInputDesc(i)->SetFormat(format);
-    op_desc->MutableInputDesc(i)->SetOriginFormat(format);
-    op_desc->MutableInputDesc(i)->SetShape(GeShape(shape));
-    op_desc->MutableInputDesc(i)->SetOriginShape(GeShape(shape));
-    op_desc->MutableInputDesc(i)->SetDataType(dt);
-    op_desc->MutableInputDesc(i)->SetOriginDataType(dt);
+void ConstructCustomInputOutputTensor(size_t input_num, size_t output_num,
+                                      std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
+  for (size_t i = 0; i < input_num; i++) {
+    std::vector<float32_t> input_data(2 * 2 * 2 , 0);
+    TensorDesc desc(Shape({2, 2, 2}));
+    ge::Tensor input_tensor{desc};
+    input_tensor.SetData(reinterpret_cast<uint8_t *>(input_data.data()), input_data.size() * sizeof(float32_t));
+    inputs.emplace_back(input_tensor);
   }
-  for (size_t i = 0; i < op_desc->GetOutputsSize(); ++i) {
-    op_desc->MutableOutputDesc(i)->SetFormat(format);
-    op_desc->MutableOutputDesc(i)->SetOriginFormat(format);
-    op_desc->MutableOutputDesc(i)->SetShape(GeShape(shape));
-    op_desc->MutableOutputDesc(i)->SetOriginShape(GeShape(shape));
-    op_desc->MutableOutputDesc(i)->SetDataType(dt);
-    op_desc->MutableOutputDesc(i)->SetOriginDataType(dt);
-  }
-}
-
-ge::ComputeGraphPtr BuildCustomOpGraph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("custom_op", "CustomOp"));
-    CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("custom_op")->NODE("NetOutput", "NetOutput"));
-    CHAIN(NODE("data2", "Data")->EDGE(0, 2)->NODE("custom_op"));
-  };
-  auto graph = ToComputeGraph(g1);
-  auto data0 = graph->FindNode("data0");
-  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
-  AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
-  // data0->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
-  // data0->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
-
-  auto data1 = graph->FindNode("data1");
-  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
-  AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
-  // data1->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
-  // data1->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
-
-  auto data2 = graph->FindNode("data2");
-  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
-  AttrUtils::SetInt(data2->GetOpDesc(), "index", 2);
-  // data2->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
-  // data2->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
-
-  auto custom_op = graph->FindNode("custom_op");
-  SetNoStorage(custom_op->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {2, 2, 2});
-  custom_op->GetOpDesc()->SetOpKernelLibName("DNN_VM_CUSTOM_OP_STORE");
-  custom_op->GetOpDesc()->SetOpEngineName("DNN_VM_CUSTOM");
-
-  auto net_output = graph->FindNode("NetOutput");
-  net_output->GetOpDesc()->SetSrcName({"custom_op"});
-  net_output->GetOpDesc()->SetSrcIndex({0});
-  // net_output->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
-  // net_output->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
-  SetGraphOutShapeRange(graph);
-  return graph;
-}
-
-void ConstructCustomInputOutputTensor(std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs,
-                                size_t output_num = 1U) {
-  std::vector<float32_t> input_data_1(2 * 2 * 2 , 0);
-  TensorDesc desc_1(Shape({2, 2, 2}));
-  ge::Tensor input_tensor_1{desc_1};
-  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(float32_t));
-  inputs.emplace_back(input_tensor_1);
-
-  std::vector<float32_t> input_data_2(2 * 2 * 2 , 0);
-  TensorDesc desc_2(Shape({2, 2, 2}));
-  ge::Tensor input_tensor_2{desc_2};
-  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(float32_t));
-  inputs.emplace_back(input_tensor_2);
-
-  std::vector<float32_t> input_data_3(2 * 2 * 2 , 0);
-  TensorDesc desc_3(Shape({2, 2, 2}));
-  ge::Tensor input_tensor_3{desc_3};
-  input_tensor_3.SetData(reinterpret_cast<uint8_t *>(input_data_3.data()), input_data_3.size() * sizeof(float32_t));
-  inputs.emplace_back(input_tensor_3);
 
   for (size_t i = 0; i < output_num; ++i) {
     std::vector<uint8_t> output_data_1(32, 0xff);
@@ -3966,8 +3906,30 @@ void ConstructCustomInputOutputTensor(std::vector<ge::Tensor> &inputs, std::vect
   return;
 }
 
-TEST_F(FmMemoryRefreshTest, fm_reuse_ok_with_customop_when_single_execution) {
+/**
+ * 用例描述：fm外部设置，fm地址段不支持刷新，单次执行模型，args table正确
+ *
+ * 预置条件：
+ * 1.构造计算图1，自定义算子直联Data和输出
+ *  data0  data1  data2
+ *     \    |      /
+ *     \    |     /
+ *       customop
+ *          |
+ *          |
+ *       netoutput
+ *
+ * 测试步骤
+ * 1.构造单个计算图1，设置fm地址段
+ * 2.编译后执行计算图1
+ * 3.判断argstable的一致性和正确性及args更新策略
+ * 预期结果
+ * 1.argstable的一致性和正确性均为成功，custom_op的args table为Execute流程分配，不走model args table的统一更新
+ * 2.从dump图看产生了MemcpyAsyncTaskInfo
+ */
+TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_data) {
   MockForGenerateTask("DNN_VM_CUSTOM_OP_STORE", GenerateTaskForCustomOp);
+  MockForGenerateTask("RTSLib", GenerateTaskForMemCopyAync);
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
 
   const char_t * const kEnvValue = "SET_CAPA_VALUE";
@@ -3978,14 +3940,13 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_with_customop_when_single_execution) {
 
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
+  args_table = new void*[4];
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
-  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
   options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
   Session session(options);
-  auto compute_graph = BuildCustomOpGraph();
+  auto compute_graph = ShareGraph::BuildOnlyCustomOpKnowShapeGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
   CustomOpFactory::RegisterCustomOpCreator("CustomOp", []()->std::unique_ptr<BaseCustomOp> {
@@ -3999,7 +3960,6 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_with_customop_when_single_execution) {
       output->AppendDim(input_shape->GetDim(dim));
     }
     output->SetDimNum(input_shape->GetDimNum());
-    std::cout << "output dim num -------" << input_shape->GetDimNum() << std::endl;
     return GRAPH_SUCCESS;
   };
   const auto infer_data_type_func = [](gert::InferDataTypeContext *context) -> graphStatus {
@@ -4030,15 +3990,11 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_with_customop_when_single_execution) {
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
- /*
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
   EXPECT_NE(summary, nullptr);
   size_t weight_size, feature_size;
   EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
   EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
-  bool is_refreshable = false;
-  EXPECT_EQ(SUCCESS, summary->GetFeatureMemoryBaseRefreshable(is_refreshable));
-  EXPECT_TRUE(is_refreshable == true);
 
   std::vector<std::pair<uint32_t, uint32_t>> io_indexes;
   EXPECT_EQ(summary->GetIOIndexesWithSameAddr(io_indexes), SUCCESS);
@@ -4048,28 +4004,154 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_with_customop_when_single_execution) {
   std::vector<uint8_t> feature_mem(feature_size, 0);
   EXPECT_EQ(SUCCESS, session.SetGraphConstMemoryBase(graph_id, weight_mem.data(), weight_size));
   EXPECT_EQ(SUCCESS, session.UpdateGraphFeatureMemoryBase(graph_id, feature_mem.data(), feature_size));
-*/
 
   std::vector<ge::Tensor> inputs;
   std::vector<ge::Tensor> outputs;
-  ConstructCustomInputOutputTensor(inputs, outputs);
+  ConstructCustomInputOutputTensor(3, 1, inputs, outputs);
   ge::diagnoseSwitch::DisableDumper();
   runtime_stub.Clear();
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
-/*
   CHECK_GRAPH(PreRunAfterBuild) {
     args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
   };
 
   EXPECT_EQ(SUCCESS, args_checker->SetFmAddr((uint64_t)feature_mem.data(), feature_size));
-  EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1}, inputs));
+  EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1, 2}, inputs));
   EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
   EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
-  EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsUpdated({"add_1", "add_2"}));
-*/
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsNotUpdated({"custom_op"}));
 
+  delete [] args_table;
+  runtime_stub.Clear();
+  mmSetEnv(kEnvValue, "", 1);
+  ReInitGe();
+}
+
+/**
+ * 用例描述：fm外部设置，fm地址段不支持刷新，单次执行模型，args table正确
+ *
+ * 预置条件：
+ * 1.构造计算图1，自定义算子不在模型边界
+ *
+ *  data0  data1    data2  data3    data4  data5
+ *     \    |         \     /          /    /
+ *     \    |         \   /          /     /
+ *         add0       add1          add2
+ *              \       |         /
+ *                \     |       /
+ *                  customop           data6
+ *                    |             /
+ *                     |          /
+ *                       add3
+ *                        |
+ *                      netoutput
+ *
+ *
+ * 测试步骤
+ * 1.构造单个计算图1，设置fm地址段
+ * 2.编译后执行计算图1
+ * 3.判断argstable的一致性和正确性及args更新策略
+ * 预期结果
+ * 1.argstable的一致性和正确性均为成功，custom_op的args table为Execute流程分配，不走model args table的统一更新
+ * 2.从dump图看产生了未插入MemcpyAsyncTaskInfo
+ */
+TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_add) {
+  MockForGenerateTask("DNN_VM_CUSTOM_OP_STORE", GenerateTaskForCustomOp);
+  MockForGenerateTask("RTSLib", GenerateTaskForMemCopyAync);
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+
+  const char_t * const kEnvValue = "SET_CAPA_VALUE";
+  char_t npu_collect_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
+
+  gert::GertRuntimeStub runtime_stub;
+  std::unique_ptr<ArgsChecker> args_checker;
+  args_table = new void*[4];
+
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+  auto compute_graph = ShareGraph::BuildCustomOpWithAddKnowShapeGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  CustomOpFactory::RegisterCustomOpCreator("CustomOp", []()->std::unique_ptr<BaseCustomOp> {
+    return std::make_unique<TestBaseCustomOp>();
+  });
+
+ const auto infer_shape_func = [](gert::InferShapeContext *context) -> graphStatus {
+    const auto input_shape = context->GetInputShape(0U);
+    auto output = context->GetOutputShape(0);
+    for (size_t dim = 0UL; dim < input_shape->GetDimNum(); dim++) {
+      output->AppendDim(input_shape->GetDim(dim));
+    }
+    output->SetDimNum(input_shape->GetDimNum());
+    return GRAPH_SUCCESS;
+  };
+  const auto infer_data_type_func = [](gert::InferDataTypeContext *context) -> graphStatus {
+    const auto date_type = context->GetInputDataType(0U);
+    EXPECT_EQ(context->SetOutputDataType(0, date_type), SUCCESS);
+    return GRAPH_SUCCESS;
+  };
+  const auto infer_shape_range_func = [](gert::InferShapeRangeContext *context) -> graphStatus {
+    auto input_shape_range = context->GetInputShapeRange(0U);
+    auto output_shape_range = context->GetOutputShapeRange(0U);
+    output_shape_range->SetMin(const_cast<gert::Shape *>(input_shape_range->GetMin()));
+    output_shape_range->SetMax(const_cast<gert::Shape *>(input_shape_range->GetMax()));
+    return GRAPH_SUCCESS;
+  };
+
+  gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2(true);
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  ASSERT_NE(space_registry, nullptr);
+  auto op_impl_func = space_registry->CreateOrGetOpImpl("CustomOp");
+
+  op_impl_func->infer_shape = infer_shape_func;
+  op_impl_func->infer_datatype = infer_data_type_func;
+  op_impl_func->infer_shape_range = infer_shape_range_func;
+  op_impl_func->output_shape_depend_compute = 1UL;
+
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t weight_size, feature_size;
+  EXPECT_EQ(SUCCESS, summary->GetConstMemorySize(weight_size));
+  EXPECT_EQ(SUCCESS, summary->GetFeatureMemorySize(feature_size));
+
+  std::vector<std::pair<uint32_t, uint32_t>> io_indexes;
+  EXPECT_EQ(summary->GetIOIndexesWithSameAddr(io_indexes), SUCCESS);
+  EXPECT_EQ(io_indexes.size(), 0U);
+
+  std::vector<uint8_t> weight_mem(weight_size, 0);
+  std::vector<uint8_t> feature_mem(feature_size, 0);
+  EXPECT_EQ(SUCCESS, session.SetGraphConstMemoryBase(graph_id, weight_mem.data(), weight_size));
+  EXPECT_EQ(SUCCESS, session.UpdateGraphFeatureMemoryBase(graph_id, feature_mem.data(), feature_size));
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructCustomInputOutputTensor(7, 1, inputs, outputs);
+  ge::diagnoseSwitch::DisableDumper();
+  runtime_stub.Clear();
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+
+  CHECK_GRAPH(PreRunAfterBuild) {
+    args_checker = std::make_unique<ArgsChecker>(graph, graph_id, session.GetSessionId(), runtime_stub);
+  };
+
+  EXPECT_EQ(SUCCESS, args_checker->SetFmAddr((uint64_t)feature_mem.data(), feature_size));
+  EXPECT_EQ(SUCCESS, args_checker->SetModelInputAddr({0, 1, 2, 3, 4, 5, 6}, inputs));
+  EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
+  EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
+  EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsNotUpdated({"custom_op"}));
+
+  delete [] args_table;
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
   ReInitGe();
@@ -8521,6 +8603,7 @@ Graph BuildDataNetoutputGraph() {
   auto graph = ToGeGraph(simple_d2o);
   return graph;
 }
+
 
 Status GenerateTaskForMemcpyAddrAsync(const Node &node, RunContext &run_context,
                                       std::vector<domi::TaskDef> &tasks, std::string (*builder)(size_t)) {
