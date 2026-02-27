@@ -26,7 +26,10 @@ class CppGenerator : public ICodeGenerator {
   void GenOp(const OpDescPtr &op) override {
     std::vector<std::string> warnings;
     const auto current = ge::es::history::IrProtoCodec::FromOpDesc(op);
-    ge::es::history::HistoryContext history; //TTODO:替换为LoadHistoryChain
+    const auto &history = es::history::LoadHistoryChain(history_registry_,
+                                                        release_version_,
+                                                        op->GetType(),
+                                                        warnings);
     const auto plan = ge::es::history::PlanCppOverloads(current, history, warnings);
     GenOpWithPlan(op, plan, warnings);
   }

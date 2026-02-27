@@ -42,6 +42,21 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir,
                                 const std::string &op_type,
                                 std::vector<std::string> &warnings);
 
+/**
+ * 加载历史原型链
+ *
+ * @param pkg_dir 历史原型库分包目录
+ * @param baseline_version 基线版本, 按照基线版本选取窗口内的历史原型，
+ *                         若为空，则使用当前日期作为锚点选取窗口内的历史原型
+ * @param op_type 算子类型
+ * @param warnings 记录跳过原因或校验失败原因
+ * @return 通过校验的版本及对应 IrOpProto
+ */
+HistoryContext LoadHistoryChain(const std::string &pkg_dir,
+                                const std::string &baseline_version,
+                                const std::string &op_type,
+                                std::vector<std::string> &warnings);
+
 enum class ParamCxxKind {
   kEsTensorLikeRef,
   kTensorHolderRef,

@@ -35,6 +35,16 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir, const std::vector<Ve
   }
   return ctx;
 }
+
+HistoryContext LoadHistoryChain(const std::string &pkg_dir,
+                                const std::string &baseline_version,
+                                const std::string &op_type,
+                                std::vector<std::string> &warnings) {
+  auto all_versions = HistoryRegistryReader::LoadIndex(pkg_dir);
+  auto window_versions = HistoryRegistryReader::SelectWindowVersions(all_versions, baseline_version);
+  return LoadHistoryChain(pkg_dir, window_versions, op_type, warnings);
+}
+
 OverloadPlan PlanCppOverloads(const IrOpProto &current,
                               const HistoryContext &history,
                               std::vector<std::string> &warnings) {
