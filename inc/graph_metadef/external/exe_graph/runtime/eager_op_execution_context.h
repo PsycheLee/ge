@@ -11,6 +11,8 @@
 #ifndef METADEF_CXX_INC_EXE_GRAPH_RUNTIME_EAGER_OP_EXECUTION_CONTEXT_H_
 #define METADEF_CXX_INC_EXE_GRAPH_RUNTIME_EAGER_OP_EXECUTION_CONTEXT_H_
 
+#include "op_desc.h"
+
 #include <type_traits>
 #include "tensor.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
@@ -106,7 +108,8 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
  private:
   enum class AdditionalInputIndex : uint32_t {
     kDeviceAllocator = 0,
-    kStream
+    kStream,
+    kOpDesc
   };
 
   enum class AdditionalOutputIndex : uint32_t {
@@ -130,6 +133,7 @@ class EagerOpExecutionContext : public ExtendedKernelContext {
     }
     return compute_node_info->GetOutputsNum();
   }
+
 };
 
 static_assert(std::is_standard_layout<EagerOpExecutionContext>::value,
