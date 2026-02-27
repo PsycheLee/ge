@@ -1121,6 +1121,7 @@ set(BASE_COMMON_TEST_FILES
     "common/error_registry_unittest.cc"
     "common/zip_archive_unittest.cc"
     "common/om2_codegen_unittest.cc"
+    "common/program_generator_unittest.cc"
 )
 
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
