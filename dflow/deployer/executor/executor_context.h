@@ -159,9 +159,6 @@ class ExecutorContext {
   std::string rank_id_;
   std::string cluster_spec_;
   std::string role_table_;
-  std::string event_table_;
-  uint8_t *var_mem_base_ = nullptr;
-  uint64_t var_mem_size_ = 0U;
   std::string base_dir_;
 };
 }  // namespace ge
