@@ -511,7 +511,6 @@ std::string DNNEngineManager::GetCompositeEngine(const NodePtr &func_node, uint3
   std::string graph_composite_engine_name = kInvalidCompositeEngineName;
   std::vector<ComputeGraphPtr> subgraphs;
   if (NodeUtils::GetDirectSubgraphs(func_node, subgraphs) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get subgraphs of node %s failed", op_desc->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Get subgraphs of node %s failed", op_desc->GetName().c_str());
     return "";
   }
@@ -637,7 +636,6 @@ Status DNNEngineManager::ParserJsonFile() {
   Status status = ReadJsonFile(path, &scheduler_json_file);
   if (status != SUCCESS) {
     GELOGE(FAILED, "[Read][JsonFile]Failed, file %s", path.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Read json file %s failed", path.c_str());
     return FAILED;
   }
   if (scheduler_json_file.is_null()) {
