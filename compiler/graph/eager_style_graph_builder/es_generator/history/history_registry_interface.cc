@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "history_registry_reader.h"
-
+#include "overload_planner.h"
 namespace ge {
 namespace es {
 namespace history {
@@ -33,6 +33,14 @@ HistoryContext LoadHistoryChain(const std::string &pkg_dir, const std::vector<Ve
     ctx.proto_chain.push_back(std::move(proto));
   }
   return ctx;
+}
+OverloadPlan PlanCppOverloads(const IrOpProto &current,
+                              const HistoryContext &history,
+                              std::vector<std::string> &warnings) {
+  OverloadPlanner planner;
+  auto plan = planner.Plan(current, history);
+  warnings.insert(warnings.end(), plan.warnings.begin(), plan.warnings.end());
+  return plan;
 }
 }  // namespace history
 }  // namespace es
