@@ -306,6 +306,8 @@ Status BufferPoolMemoryPass::AllocateSpaceInBatch(
     Status ret = AllocateSpaceInBufferPool(buffer_pool, calc_node_in_pool.second);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Alloc][InBufferPool]Pool id:%ld, pool size:%ld.", pool_id, buffer_pool_size);
+      REPORT_INNER_ERR_MSG("E19999", "Failed to allocate space in buffer pool, id:%ld, pool size:%ld.",
+                         pool_id, buffer_pool_size);
       return ret;
     }
     GELOGI("[Alloc][InBufferPool]Alloc space in buffer pool successfully, pool id:%ld.", pool_id);

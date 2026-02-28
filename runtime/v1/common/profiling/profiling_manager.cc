@@ -198,6 +198,7 @@ Status ProfilingManager::ProfParseParam(const std::map<std::string, std::string>
   // device id
   if (ProfParseDeviceId(config_para, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Parse][DeviceId]Failed");
+    REPORT_INNER_ERR_MSG("E19999", "Parse device id failed");
     return FAILED;
   }
 

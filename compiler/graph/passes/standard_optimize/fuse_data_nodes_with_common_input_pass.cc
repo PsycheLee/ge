@@ -100,6 +100,9 @@ Status FuseDataNodesWithCommonInputPass::FuseDataNodes(
             return FAILED;
           }
           if (GraphUtils::ReplaceNodeDataAnchors(first_node, node, {}, {0}) != SUCCESS) {
+            REPORT_INNER_ERR_MSG("E19999", "Replace data edge from node:%s(%s) to node:%s(%s) failed",
+                              node->GetName().c_str(), node->GetType().c_str(),
+                              first_node->GetName().c_str(), first_node->GetType().c_str());
             return FAILED;
           }
           if (GraphUtils::RemoveNodeWithoutRelink(subgraph, node) != SUCCESS) {
