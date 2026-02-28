@@ -3293,3 +3293,19 @@ graphStatus ComputeGraph::TopologicalSorting(TopoSortingMode topo_sorting_mode) 
   return impl_->TopologicalSortingGraph(shared_from_this(), topo_sorting_mode);
 }
 }  // namespace ge
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+ge::ComputeGraphPtr GeApiWrapper_MakeComputeGraphPtr(const std::string &graph_name) {
+  return ge::MakeShared<ge::ComputeGraph>(graph_name);
+}
+
+size_t GeApiWrapper_GetAllNodesSize(ge::ComputeGraphPtr &graph_ptr) {
+  return graph_ptr->GetAllNodesSize();
+}
+
+#ifdef __cplusplus
+}
+#endif
