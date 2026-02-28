@@ -22,7 +22,7 @@ usage() {
 Usage: $0 [OPTIONS]
 
 选项:
-  -t, --target TARGET   指定要构建和运行的目标 (sample 或 sample_and_run 或 sample_and_run_python)
+  -t, --target TARGET   指定要构建和运行的目标 (sample_and_run_python)
   -h, --help            显示此帮助信息
 
 默认行为:
