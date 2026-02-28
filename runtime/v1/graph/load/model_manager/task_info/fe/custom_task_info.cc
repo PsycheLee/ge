@@ -63,13 +63,13 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   }
   workspace_addrs_ = ModelUtils::GetWorkspaceDataAddrsValue(rts_param, op_desc_, workspace_mem_types_);
   for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
-    task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], true, {0}});
+    task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], false, {0}});
   }
   for (size_t i = 0UL; i < output_data_addrs_.size(); i++) {
-    task_run_param.parsed_output_addrs.push_back({output_data_addrs_[i], output_mem_types_[i], true, {0}});
+    task_run_param.parsed_output_addrs.push_back({output_data_addrs_[i], output_mem_types_[i], false, {0}});
   }
   for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
-    task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], true, {0}});
+    task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], false, {0}});
   }
 
   // task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(args_size_),
