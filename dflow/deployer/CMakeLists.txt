@@ -232,6 +232,7 @@ target_link_libraries(model_deployer PRIVATE
         error_manager
         dgw_client
         dl
+        -lz
         -Wl,--as-needed
         json
         )
