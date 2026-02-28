@@ -64,7 +64,7 @@ struct TaskDistributionImplContext {
   std::vector<AstNode *> &nodes;
 };
 
-enum class MemoryAppType : int32_t {
+enum class Om2MemoryAppType : int32_t {
   kMemoryTypeFix,  // const and var and fix fm
   kMemoryTypeFeatureMap,
   kMemoryTypeModelIo,
@@ -74,7 +74,7 @@ enum class MemoryAppType : int32_t {
 struct AddrGenInfo {
   std::vector<AstNode *> nodes;
   std::string var_name;
-  MemoryAppType mem_type;
+  Om2MemoryAppType mem_type;
 };
 } // namespace ge
 

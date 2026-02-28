@@ -17,6 +17,7 @@
 #include "graph/utils/args_format_desc_utils.h"
 #include "framework/common/taskdown_common.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
+#include "common/kernel_handles_manager/kernel_handle_utils.h"
 
 namespace ge {
 using AicpuShapeAndType = aicpu::FWKAdapter::ShapeAndType;
@@ -30,7 +31,7 @@ struct Om2LaunchKernelConfig {
   uint32_t local_memory_size{0U};  // ACL接口暂未支持
   std::string engine_type{"ACL_RT_ENGINE_TYPE_AIC"};
   uint32_t block_dim_offset{0U};
-  bool is_block_taks_prefetch{false};
+  bool is_block_task_prefetch{false};
   bool is_data_dump{false};  // 待补齐Data Dump能力后做
   uint16_t time_out{0U};
 };
@@ -41,16 +42,6 @@ struct Om2LaunchKernelParam {
   Om2LaunchKernelConfig launch_config;
 };
 
-
-
-struct ArgsFormatInfo {
-  std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
-  std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
-  std::vector<ArgDesc> arg_descs;
-  // header for shape infos
-  std::vector<std::vector<int64_t>> shape_infos;
-  size_t level1_addr_cnt{0UL};
-};
 class KernelTaskCodeGenerator : public TaskCodeGenerator {
  public:
   KernelTaskCodeGenerator() : host_args_offset_(0UL), cust_value_var_index_(0), place_holder_var_index_(0) {}
@@ -60,6 +51,14 @@ class KernelTaskCodeGenerator : public TaskCodeGenerator {
   int64_t ParseOpIndex(const domi::TaskDef &task_def) override;
 
  private:
+  struct ArgsFormatInfo {
+    std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
+    std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
+    std::vector<ArgDesc> arg_descs;
+    // header for shape infos
+    std::vector<std::vector<int64_t>> shape_infos;
+    size_t level1_addr_cnt{0UL};
+  };
   Status AssembleAicpuArgsCode(TaskDistributionContext &context, const std::string iow_addr_var_name, const std::string args_var_name, std::string &aicpu_args_code);
   Status GenArgsCode(TaskDistributionContext &context);
   void AssembleLaunchKernelConfig(const OpDescPtr &op_desc, const domi::TaskDef &task_def,
