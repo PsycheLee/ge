@@ -49,7 +49,6 @@ target_link_options(intf_pub_base INTERFACE
 target_link_libraries(intf_pub_base INTERFACE
     $<$<BOOL:${ENABLE_GCOV}>:-lgcov>
     -lpthread
-    -lgcc -lrt -ldl
 )
 
 ########## intf_pub ##########
