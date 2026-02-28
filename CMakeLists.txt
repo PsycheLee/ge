@@ -171,6 +171,8 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_compile_options(-Wno-error)
 endif()
 
+add_definitions(-DHCOM_SELECT_ALG_COMPAT_MODE)
+
 set(CMAKE_VERBOSE_MAKEFILE True)
 
 set(INSTALL_BASE_DIR "")
