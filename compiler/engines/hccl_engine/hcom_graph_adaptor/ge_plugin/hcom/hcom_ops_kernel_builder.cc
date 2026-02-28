@@ -331,7 +331,7 @@ HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi:
   void *counts = nullptr;
   CHK_RET(GetCountsFromOpDesc(node, counts, opType));
 
-  CHK_RET(HcomSelectAlg(comm, group.c_str(), count, counts, dataType, reduction, opType, aivCoreLimit, ifAiv, algName));
+  CHK_RET(HcomSelectAlg(comm, group.c_str(), count, counts, dataType, reduction, opType, aivCoreLimit, &ifAiv, algName));
 
   // 非AIV算法不设置核数
   if (!ifAiv) {
@@ -503,7 +503,7 @@ HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, const std::strin
   // 获取 counts
   CHK_RET(GetCountsFromOpDesc(node, counts, opType));
   // 判断是否走 Aiv
-  CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, counts, dataType, reduction, opType, aivCoreLimit, ifAiv,
+  CHK_RET(HcomSelectAlg(hcomComm, sGroup.c_str(), count, counts, dataType, reduction, opType, aivCoreLimit, &ifAiv,
                         algName));
   HCCL_INFO("[%s] hcomComm[%d], group[%s], count[%u], dataType[%u], reduction[%u], opType[%u], ifAiv[%d], algName[%s]",
             __func__, hcomComm, sGroup.c_str(), count, dataType, reduction, opType, ifAiv, algName);
@@ -800,7 +800,8 @@ HcclResult HcomOpsKernelBuilder::SetOpMemAttr(ge::Node &node, const std::string 
   // 板卡推理不需要设置申请内存为p2p
   u32 memType = 0;
   u32 p2pMemType = RT_MEMORY_P2P_DDR;
-  CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, nullptr, withoutImplCompile));
+  bool isTsMem = false;
+  CHK_RET(HcomGetMemType(sGroup.c_str(), socVersion.c_str(), false, &memType, &isTsMem, withoutImplCompile));
   if (memType == p2pMemType) {
     vector<int64_t> memTypeInput(node.GetOpDesc()->GetInputsSize(), p2pMemType);
     vector<int64_t> memTypeOutput(node.GetOpDesc()->GetOutputsSize(), p2pMemType);
