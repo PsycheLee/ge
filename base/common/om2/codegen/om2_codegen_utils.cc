@@ -133,14 +133,6 @@ bool Om2CodegenUtils::IsSeparatelyCleanTask(const OpDescPtr &op_desc, const std:
   return is_need_atomic_clean;
 }
 
-bool Om2CodegenUtils::OpNeedDump(const OpDescPtr &op_desc) {
-  std::vector<std::string> original_names;
-  if (ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names) &&
-    !original_names.empty()) {
-    return true;
-  }
-  return false;
-}
 bool Om2CodegenUtils::OpNeedPrint(const OpDescPtr &op_desc) {
   const std::string kOpDfxOptions = "_op_dfx_options";
   const std::string kOpDfxPrintf = "printf";

@@ -77,7 +77,7 @@ std::string GenShapeData(const std::vector<int64_t>& shape) {
 }  // namespace
 
 Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &context) {
-  if (Om2CodegenUtils::OpNeedDump(context.op_desc) || Om2CodegenUtils::OpNeedPrint(context.op_desc)) {
+  if (Om2CodegenUtils::OpNeedPrint(context.op_desc)) {
     GELOGE(FAILED, "Unsupport scenario for dfx.");
     return FAILED;
   }
