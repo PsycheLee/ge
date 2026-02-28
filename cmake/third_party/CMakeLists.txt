@@ -71,7 +71,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${CMAKE_THIRD_PARTY_LIB_DIR}/ascend_protobuf_static
         ${CMAKE_THIRD_PARTY_LIB_DIR}/symengine/lib/cmake/symengine
         ${CMAKE_THIRD_PARTY_LIB_DIR}/boost/lib/cmake/Boost-1.87.0
-        ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
+#        ${CMAKE_THIRD_PARTY_LIB_DIR}/zlib
     )
 endif()
 
@@ -109,7 +109,7 @@ elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
     else()
         set(FORCE_REBUILD_CANN_3RD false)
     endif()
-    find_package(zlib_bin MODULE REQUIRED)
+#    find_package(zlib_bin MODULE REQUIRED)
     find_package(openssl MODULE REQUIRED)
     # 以下独立判断是否重新编译
     find_package(ascend_protobuf_shared MODULE REQUIRED)
@@ -126,7 +126,7 @@ elseif(CMAKE_BUILD_COMPONENT STREQUAL "ge-executor")
             protobuf_static_build
             protoc_build
             protoc_grpc_build
-            zlib_bin_build
+#            zlib_bin_build
             boost_build
             symengine_build
     )
@@ -147,7 +147,7 @@ else()
     else()
         set(FORCE_REBUILD_CANN_3RD false)
     endif()
-    find_package(zlib_bin MODULE REQUIRED)
+#    find_package(zlib_bin MODULE REQUIRED)
     find_package(openssl MODULE REQUIRED)
     # 以下独立判断是否重新编译
     find_package(boost MODULE REQUIRED)
@@ -167,7 +167,7 @@ else()
             protobuf_static_build
             protoc_build
             protoc_grpc_build
-            zlib_bin_build
+#            zlib_bin_build
             boost_build
             symengine_build
     )
