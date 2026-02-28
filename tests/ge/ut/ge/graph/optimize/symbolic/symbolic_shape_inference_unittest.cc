@@ -26,7 +26,6 @@
 #include "graph/utils/tensor_adapter.h"
 #include "graph/operator_reg.h"
 #include <common_error_codes.h>
-#include <adxl/adxl_types.h>
 
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
@@ -2998,7 +2997,7 @@ TEST_F(SymbolicShapeInferenceUT, AippOpTest) {
   ge::Tensor tensor0{td0};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), adxl::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferenceUT, MulitBatchOpTest) {
