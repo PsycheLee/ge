@@ -705,8 +705,8 @@ class GFlagUtils {
     return true;
   }
 
-  Status CheckOm2UserOptionsValid() {
-    for (const auto &opt : ge::flgs::GetUserOptions()) {
+  static Status CheckOm2UserOptionsValid(std::unordered_map<std::string, std::string> &user_options) {
+    for (const auto &opt : user_options) {
       GELOGI("start to check option[%s], value[%s]", opt.first.c_str(), opt.second.c_str());
       if (om2_black_map.find(opt.first) != om2_black_map.end()) {
         REPORT_PREDEFINED_ERR_MSG(
@@ -874,7 +874,7 @@ class GFlagUtils {
     GE_CHK_BOOL_EXEC(CheckAttrCompressionParamValid(FLAGS_enable_attr_compression) == SUCCESS,
                      return FAILED, "[Check][AttrCompression]failed!");
     if (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM2_MODEL)) {
-      GE_ASSERT_SUCCESS(CheckOm2UserOptionsValid(), "[Check][OM2][UserOptions] failed!");
+      GE_ASSERT_SUCCESS(CheckOm2UserOptionsValid(ge::flgs::GetUserOptions()), "[Check][OM2][UserOptions] failed!");
     }
     return SUCCESS;
   }
