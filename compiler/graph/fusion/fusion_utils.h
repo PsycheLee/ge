@@ -44,7 +44,8 @@ class FusionUtils {
                                       const std::unique_ptr<MatchResult> &match_result,
                                       const std::unique_ptr<Graph> &replacement);
 
-  static void UpdateToFusionStatisticRecorder(fe::FusionInfo &fusion_info, const int &match_times, const int &effect_times);
+  static void UpdateToFusionStatisticRecorder(const uint64_t session_id, const std::string graph_id, const std::string pass_name,
+                                              const int match_times, const int effect_times);
 
  private:
   static std::unordered_map<ComputeGraphPtr, CycleDetectorSharedPtr> graph_2_cycle_detectors_;
