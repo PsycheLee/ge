@@ -15,6 +15,7 @@
 #include <atomic>
 #include <iostream>
 #include "random_input_data_generator.h"
+#include "args_parser.h"
 
 using namespace gerec;
 
@@ -25,28 +26,34 @@ void FreeHostTensors(const std::shared_ptr<std::vector<gert::Tensor>> &tensors) 
 }
 
 // 构建DCN_v2.pb模型配置
-ModelConfig BuildModelConfig(const std::string &model_path, const ModelType &model_type) {
-  std::vector<TensorSpec> inputs = {TensorSpec{"X", ge::DT_FLOAT, {{1,3,224,224}, {1,3,224,224}},
-      {ge::FORMAT_ND, ge::FORMAT_ND, {}}}};
-  std::vector<TensorSpec> outputs = {
-      {"Gemm:0", ge::DT_FLOAT, {{1,1000}, {1,1000}}, {ge::FORMAT_ND, ge::FORMAT_ND, {}}}};
-
-  // 构建DCN_v2模型解析参数
-  int input_size = 1;
+ModelConfig BuildModelConfig(const Args &args) {
+  std::vector<TensorSpec> inputs;
+  for (size_t i = 0UL; i < args.input_shapes.size(); i++) {
+    const std::string input_name = "Input_" + std::to_string(i);
+    inputs.emplace_back(TensorSpec{input_name, ge::DT_FLOAT, args.input_shapes[i],
+        {ge::FORMAT_ND, ge::FORMAT_ND, {}}});
+  }
+  std::vector<TensorSpec> outputs;
+  for (size_t i = 0UL; i < args.output_shapes.size(); i++) {
+    const std::string output_name = "Output_" + std::to_string(i);
+    outputs.emplace_back(TensorSpec{output_name, ge::DT_FLOAT, args.output_shapes[i],
+        {ge::FORMAT_ND, ge::FORMAT_ND, {}}});
+  }
+  // 构建模型解析参数, 当前默认为空
   std::map<ge::AscendString, ge::AscendString> parser = {};
-
   ModelConfig cfg;
-  cfg.model_path = model_path;
-  cfg.model_type = model_type;
+  cfg.model_path = args.model_path;
+  cfg.model_type = static_cast<ModelType>(args.model_type);
   cfg.input_specs = std::move(inputs);
   cfg.output_specs = std::move(outputs);
   cfg.parser_params = std::move(parser);
   return cfg;
 }
 
-void PrintTensorData(const gert::Tensor &tensor) {
-  const float *output_data = tensor.GetData();
-  const output_size = tensor.GetSize();
+void PrintTensorData(gert::Tensor &tensor) {
+  // 当前写死的float类型，如果模型有变更这里可能要修改
+  float *output_data = tensor.GetData();
+  const size_t output_size = tensor.GetSize();
   std::cout << "[";
   for (size_t i = 0UL; i < output_size / sizeof(float); i++) {
     std::cout << output_data[i];
@@ -60,10 +67,8 @@ void PrintTensorData(const gert::Tensor &tensor) {
   std::cout << "]" << std::endl;
 }
 
-ge::Status RunInference(const ModelConfig &cfg) {
-  auto model_inference = gerec::ModelInference::Builder(cfg.model_path, cfg.model_type)
-                         .GraphParserParams(cfg.parser_params)
-                         .Build();
+ge::Status RunInference() {
+  ModelInference model_inference(cfg);
   // 初始化GE资源
   uint64_t device_id = 0;
   if (model_inference->Init() != ge::SUCCESS) {
@@ -79,12 +84,8 @@ ge::Status RunInference(const ModelConfig &cfg) {
   std::shared_ptr<std::vector<gert::Tensor>> all_inputs = nullptr;
   std::shared_ptr<std::vector<gert::Tensor>> all_outputs = nullptr;
   if (PrepareHostData(cfg, all_inputs, all_outputs) != ge::SUCCESS) {
-    for (const auto &t : all_inputs) {
-      FreeHostTensors(t);
-    }
-    for (const auto &t : all_outputs) {
-      FreeHostTensors(t);
-    }
+    FreeHostTensors(all_inputs);
+    FreeHostTensors(all_outputs);
     return ge::FAILED;
   }
   // 编译执行
@@ -92,6 +93,7 @@ ge::Status RunInference(const ModelConfig &cfg) {
     std::cerr << "Run Graph Async failed at " << i << std::endl;
     return ge::FAILED;
   }
+  PrintTensorData(all_outputs[0]);
   FreeHostTensors(all_inputs);
   FreeHostTensors(all_outputs);
   std::cout << "Run inferences success" << std::endl;
@@ -99,9 +101,16 @@ ge::Status RunInference(const ModelConfig &cfg) {
 }
 
 int main(int argc, char *argv[]) {
-  const std::string model_path = "./data/resnet50_Opset16.onnx";
-  const ModelType model_type = ModelType::kOnnx;
-  ModelConfig cfg = BuildModelConfig(model_path, model_type);
+  Args args;
+  if (!ParseArgs(args, argc, argv)) {
+    std::cerr << "ERROR: invalid arguments" << std::endl;
+    return EXIT_FAILURE;
+  }
+  if (args.help) {
+    PrintHelpInfo();
+    return EXIT_SUCCESS;
+  }
+  ModelConfig cfg = BuildModelConfig(args);
   ge::Status status = RunInference(cfg);
   if (status != ge::SUCCESS) {
     std::cerr << "RunInference failed" << std::endl;

@@ -43,7 +43,7 @@
    cmake ..
    make
    ```
-   执行后，在**build**目录下产生run_graph_exec可执行文件
+   执行后，在**build**目录下产生run_graph_async可执行文件
 
 4. 执行如下命令，运行一个简单的使用GE引擎推理模型的样例。
    ```shell
