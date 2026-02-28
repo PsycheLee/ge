@@ -7,18 +7,27 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef RANDOM_INPUT_DATA_GENERATOR_H
-#define RANDOM_INPUT_DATA_GENERATOR_H
-#include <acl.h>
-#include <map>
+
+#ifndef ARGS_PARSER_H
+#define ARGS_PARSER_H
+
 #include <string>
 #include <vector>
-#include <random>
 #include "model_inference.h"
 
 namespace gerec {
-ge::Status PrepareHostData(const ModelConfig &cfg,
-    std::shared_ptr<std::vector<gert::Tensor>> &all_inputs,
-    std::shared_ptr<std::vector<gert::Tensor>> &all_outputs);
+struct Args {
+  std::string model_path;
+  ModelType model_type;
+  std::vector<gert::StorageShape> input_shapes;
+  std::vector<gert::StorageShape> output_shapes;
+  int64_t device_id;
+  bool help{false};
+};
+
+bool ParseArgs(Args &args, int argc, char **argv);
+void PrintHelpInfo();
 }
-#endif // RANDOM_INPUT_DATA_GENERATOR_H
+
+
+#endif
