@@ -247,7 +247,7 @@ aclError aclStub::aclFinalizeCallbackUnRegister(aclRegisterCallbackType type,
 
 const char *aclStub::aclrtGetSocName()
 {
-    return "";
+    return "Ascend910";
 }
 
 aclError aclStub::aclDumpSetCallbackRegister(aclDumpSetCallbackFunc cbFunc)
