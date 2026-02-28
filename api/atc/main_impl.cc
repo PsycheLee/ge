@@ -397,6 +397,11 @@ DEFINE_string(is_weight_clip, "1",
 
 DEFINE_string(oo_level, "O3", "Optional; The optimization level of the graph optimizer");
 
+std::unordered_set<std::string> om2_black_map = {"input_hint_shape", "dynamic_batch_size", "dynamic_image_size",
+  "dynamic_dims", "om", "singleop", "check_report", "json", "host_env_os", "host_env_cpu", "virtual_type",
+  "insert_op_conf", "external_weight", "op_name_map", "enable_small_channel", "quant_dumpable", "ac_parallel_enable",
+  "tiling_schedule_optimize", "dump_mode", "display_model_info", "atomic_clean_policy", "status_check"};
+
 namespace ge {
 class GFlagUtils {
  public:
@@ -694,6 +699,20 @@ class GFlagUtils {
     return true;
   }
 
+  static bool CheckOm2UserOptionsValid() {
+    for (const auto &opt : ge::flgs::GetUserOptions()) {
+      GELOGI("start to check option[%s], value[%s]", opt.first.c_str(), opt.second.c_str());
+      if (om2_black_map.find(opt.first) != om2_black_map.end()) {
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10054", std::vector<const char *>({"parameter"}),
+            std::vector<const char *>({opt.first.c_str()}));
+        GELOGE(FAILED, "[Check][Option]option [%s] is not supported in om2 mode.", opt.first.c_str());
+        return false;
+      }
+    }
+    return true;
+  }
+  
   static Status CheckFlags() {
     const bool is_mode_om = ((FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM_MODEL)) ||
                              (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO)) ||
@@ -846,6 +865,9 @@ class GFlagUtils {
 
     GE_ASSERT_SUCCESS(CheckAllowHF32ParamValid(FLAGS_allow_hf32), "[Check][AllowHF32]failed!");
     GE_ASSERT_SUCCESS(CheckQuantDumpableParamValid(FLAGS_quant_dumpable), "[Check][QuantDumpable] failed!");
+    if (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM2_MODEL)) {
+      GE_ASSERT_SUCCESS(CheckOm2UserOptionsValid());
+    }
     return SUCCESS;
   }
 
