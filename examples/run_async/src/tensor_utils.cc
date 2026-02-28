@@ -1,9 +1,18 @@
+/**
+* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
 
-
-#include "random_input_data_generator.h"
+#include "tensor_utils.h"
 #include <complex>
 
 namespace gerec {
+namespace {
 uint32_t GetDataTypeSize(ge::DataType dt) {
   static const std::unordered_map<ge::DataType, uint32_t> type_size_map = {
       {ge::DT_FLOAT, 4}, {ge::DT_FLOAT16, 2}, {ge::DT_INT8, 1},
@@ -32,7 +41,8 @@ ge::Status AllocateBufferForHostTensor(gert::Tensor &tensor) {
   tensor.SetData(std::move(td));
   return ge::SUCCESS;
 }
-    
+}
+
 ge::Status GenRandomDataForHostTensor(gert::Tensor &tensor) {
   void *host_buf = tensor.GetAddr();
   const uint32_t elem_count = tensor.GetShapeSize();
@@ -75,22 +85,30 @@ ge::Status GenRandomDataForHostTensor(gert::Tensor &tensor) {
   return ge::SUCCESS;
 }
 
-ge::Status PrepareHostData(const ModelConfig &cfg, std::shared_ptr<std::vector<gert::Tensor>> &all_inputs,
-    std::shared_ptr<std::vector<gert::Tensor>> &all_outputs) {
-  all_inputs = std::make_shared<std::vector<gert::Tensor>>();
-  all_outputs = std::make_shared<std::vector<gert::Tensor>>();
-  for (const TensorSpec &spec : cfg.input_specs) {
-    auto tensor = gert::Tensor(spec.shape, spec.format, spec.dtype);
-    if (AllocateBufferForHostTensor(tensor) != ge::SUCCESS) return ge::FAILED;
-    if (GenRandomDataForHostTensor(tensor) != ge::SUCCESS) return ge::FAILED;
-    all_inputs->push_back(std::move(tensor));
-  }
-
-  for (const auto &spec : cfg.output_specs) {
-    auto tensor = gert::Tensor(spec.shape, spec.format, spec.dtype);
-    if (AllocateBufferForHostTensor(tensor) != ge::SUCCESS) return ge::FAILED;
-    all_inputs->push_back(std::move(tensor));
+ge::Status ConstructHostTensor(const gert::StorageShape &shape, gert::Tensor &tensor) {
+  tensor.GetShape() = shape;
+  tensor.MutableFormat() = StorageFormat(ge::FORMAT_ND, ge::FORMAT_ND, {});
+  tensor.SetDataType(ge::DT_FLOAT);
+  if (AllocateBufferForHostTensor(tensor) != ge::SUCCESS) {
+    return ge::FAILED;
   }
   return ge::SUCCESS;
+}
+
+void PrintTensorData(gert::Tensor &tensor) {
+  // 当前写死的float类型，如果模型有变更这里可能要修改
+  float *output_data = tensor.GetData();
+  const size_t output_size = tensor.GetSize();
+  std::cout << "[";
+  for (size_t i = 0UL; i < output_size / sizeof(float); i++) {
+    std::cout << output_data[i];
+    if (i < output_size / sizeof(float) - 1) {
+      std::cout << ", ";
+    }
+    if (i % 50 == 0) {
+      std::cout << std::endl;
+    }
+  }
+  std::cout << "]" << std::endl;
 }
 }

@@ -31,62 +31,26 @@ enum class ModelType {
   kEnd
 };
 
-struct TensorSpec {
-  std::string name;
-  ge::DataType dtype;
-  gert::StorageShape shape;
-  gert::StorageFormat format;
-};
-
-struct InferenceParams {
-  std::string model_path_;
-  ModelType model_type_;
-  uint64_t device_id_;
-  std::map<ge::AscendString, ge::AscendString> parser_params_;
-};
-
-struct ModelConfig {
-  std::string model_path;
-  ModelType model_type;
-  uint64_t device_id;
-  std::vector<TensorSpec> input_specs;
-  std::vector<TensorSpec> output_specs;
-  std::map<ge::AscendString, ge::AscendString> parser_params;
-};
-
 class ModelInference {
-public:
-  class Builder;
-  explicit ModelInference(const InferenceParams &inference_params);
+ public:
+  explicit ModelInference(const std::string &model_path, ModelType model_type, uint64_t device_id);
   ~ModelInference();
   ge::Status Init();
   ge::Status Compile();
   ge::Status RunGraph(const std::shared_ptr<std::vector<gert::Tensor>> &host_inputs,
                       const std::shared_ptr<std::vector<gert::Tensor>> &host_outputs);
-
-  class Builder {
-  public:
-    explicit Builder(const std::string& model_path, const ModelType& model_type, uint64_t device_id);
-    Builder &GraphParserParams(const std::map<ge::AscendString, ge::AscendString> &parser_params);
-    std::unique_ptr<ModelInference> Build();
-
-  private:
-    InferenceParams infer_params_;
-  };
-
-private:
-ge::Status ConstructInputOutputDeviceTensor(
-    const std::shared_ptr<std::vector<gert::Tensor>> &host_inputs,
-    const std::shared_ptr<std::vector<gert::Tensor>> &host_outputs,
-    std::vector<gert::Tensor> &device_inputs,
-    std::vector<gert::Tensor> &device_outputs);
+ private:
+  ge::Status ConstructInputOutputDeviceTensor(
+      const std::shared_ptr<std::vector<gert::Tensor>> &host_inputs,
+      const std::shared_ptr<std::vector<gert::Tensor>> &host_outputs,
+      std::vector<gert::Tensor> &device_inputs,
+      std::vector<gert::Tensor> &device_outputs);
   std::unique_ptr<ge::Graph> ParseGraph();
   std::string model_path_;
-  ModelType model_type_;
+  ModelType model_type_{ModelType::kAir};
   uint64_t device_id_{0UL};
   uint32_t graph_id_{0UL};
   std::shared_ptr<ge::Session> session_;
-  std::map<ge::AscendString, ge::AscendString> parser_params_;
   aclrtStream stream_;
 };
 } // namespace gerec

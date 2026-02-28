@@ -57,7 +57,7 @@ endfunction()
 
 add_library(model_inference SHARED
         src/model_inference.cc
-        src/random_input_data_generator.cc
+        src/tensor_utils.cc
 )
 
 setup_target(model_inference)
