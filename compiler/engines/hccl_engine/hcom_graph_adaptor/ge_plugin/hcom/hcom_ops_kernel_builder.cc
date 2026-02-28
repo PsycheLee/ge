@@ -462,10 +462,11 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, std::string sGroup, std::string sCollectiveType,
+HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, const std::string& sCollectiveType,
                                                 bool &ifAiv) {
   auto const opDescPtr = node.GetOpDesc();
   int64_t hcomComm = 0;
+  std::string sGroup;
   CHK_RET(GetCommFromOpDesc(opDescPtr, hcomComm, sGroup));
 
   u32 rankSize = 0;
