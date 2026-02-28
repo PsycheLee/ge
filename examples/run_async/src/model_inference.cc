@@ -15,43 +15,24 @@
 #include <onnx_parser.h>
 
 namespace gerec {
-ModelInference::Builder::Builder(const std::string& model_path, const ModelType& model_type, uint64_t device_id) {
-  infer_params_.model_path_ = model_path;
-  infer_params_.model_type_ = model_type;
-  infer_params_.device_id_ = device_id;
-}
-
-ModelInference::Builder &ModelInference::Builder::GraphParserParams(
-    const std::map<ge::AscendString, ge::AscendString> &parser_params) {
-  infer_params_.parser_params_ = parser_params;
-  return *this;
-}
-
-std::unique_ptr<ModelInference> ModelInference::Builder::Build() {
-  return std::make_unique<ModelInference>(infer_params_);
-}
-
-ModelInference::ModelInference(const InferenceParams &inference_params)
-  : model_path_(inference_params.model_path_),
-    model_type_(inference_params.model_type_),
-    device_id_(inference_params.device_id_),
-    parser_params_(inference_params.parser_params_) {
-}
-
+namespace {
 inline void FreeDevice(std::vector<gert::Tensor> &device_tensors) {
   for (auto &t : device_tensors) {
-    if (t.GetAddr() != nullptr) aclrtFree(t.GetAddr());
+    if (t.GetAddr() != nullptr) {
+      aclrtFree(t.GetAddr());
+    }
   }
 }
 
 inline bool CopySingle(const std::vector<gert::Tensor> &src, std::vector<gert::Tensor> &dst, aclrtMemcpyKind kind) {
-  if (src.size() != dst.size()) return false;
+  if (src.size() != dst.size()) {
+    return false;
+  }
   for (size_t i = 0; i < src.size(); ++i) {
     size_t bytes = src[i].GetSize();
     aclError acl_ret = aclrtMemcpy(dst[i].GetAddr(), bytes, src[i].GetAddr(), bytes, kind);
     if (acl_ret != ACL_ERROR_NONE) {
-      std::cerr << "CopySingle failed at index " << i
-          << ", ret=" << acl_ret << std::endl;
+      std::cerr << "CopySingle failed at index " << i << ", ret=" << acl_ret << std::endl;
       return false;
     }
   }
@@ -85,6 +66,29 @@ inline bool MakeDeviceTensorFromHost(const std::vector<gert::Tensor> &host_tenso
   }
   return true;
 }
+ge::Status ConstructInputOutputDeviceTensor(
+    const std::vector<gert::Tensor> &host_inputs,
+    const std::vector<gert::Tensor> &host_outputs,
+    std::vector<gert::Tensor> &device_inputs,
+    std::vector<gert::Tensor> &device_outputs) {
+  if (!MakeDeviceTensorFromHost(host_inputs, device_inputs)) {
+    return ge::FAILED;
+  }
+  if (!MakeDeviceTensorFromHost(host_outputs, device_outputs)) {
+    FreeDevice(device_inputs);
+    return ge::FAILED;
+  }
+  if (!CopyH2D(host_inputs, device_inputs)) {
+    FreeDevice(device_inputs);
+    FreeDevice(device_outputs);
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
+}
+
+ModelInference::ModelInference(const std::string &model_path, ModelType model_type, uint64_t device_id)
+    : model_path_(model_path), model_type_(model_type), device_id_(device_id) {}
 
 ModelInference::~ModelInference() {
   ge::GEFinalize();
@@ -141,18 +145,18 @@ std::unique_ptr<ge::Graph> ModelInference::ParseGraph() {
   }
   // 解析onnx模型
   if (model_type_ == ModelType::kOnnx) {
-    ge::graphStatus pstat = ge::aclgrphParseONNX(model_path_.c_str(), parser_params_, *graph);
-    if (pstat != ge::GRAPH_SUCCESS) {
-      std::cerr << "Failed to parse onnx graph, status=" << pstat << std::endl;
+    ge::graphStatus ge_ret = ge::aclgrphParseONNX(model_path.c_str(), {}, *graph);
+    if (ge_ret != ge::GRAPH_SUCCESS) {
+      std::cerr << "Failed to parse onnx graph, status=" << ge_ret << std::endl;
       return nullptr;
     }
     return graph;
   }
   // 读取tensorflow模型
   if (model_type_ == ModelType::kTensorflow) {
-    ge::graphStatus pstat = ge::aclgrphParseTensorFlow(model_path_.c_str(), parser_params_, *graph);
-    if (pstat != ge::GRAPH_SUCCESS) {
-      std::cerr << "Failed to parse TF graph, status=" << pstat << std::endl;
+    ge::graphStatus ge_ret = ge::aclgrphParseTensorFlow(model_path.c_str(), {}, *graph);
+    if (ge_ret != ge::GRAPH_SUCCESS) {
+      std::cerr << "Failed to parse TF graph, status=" << ge_ret << std::endl;
       return nullptr;
     }
     return graph;
@@ -178,28 +182,8 @@ ge::Status ModelInference::Compile() {
   return ge::SUCCESS;
 }
 
-ge::Status ModelInference::ConstructInputOutputDeviceTensor(
-    const std::shared_ptr<std::vector<gert::Tensor>> &host_inputs,
-    const std::shared_ptr<std::vector<gert::Tensor>> &host_outputs,
-    std::vector<gert::Tensor> &device_inputs,
-    std::vector<gert::Tensor> &device_outputs) {
-  if (!MakeDeviceTensorFromHost(*host_inputs, device_inputs)) {
-    return ge::FAILED;
-  }
-  if (!MakeDeviceTensorFromHost(*host_outputs, device_outputs)) {
-    FreeDevice(device_inputs);
-    return ge::FAILED;
-  }
-  if (!CopyH2D(*host_inputs, device_inputs)) {
-    FreeDevice(device_inputs);
-    FreeDevice(device_outputs);
-    return ge::FAILED;
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status ModelInference::RunGraph(const std::shared_ptr<std::vector<gert::Tensor>> &host_inputs,
-                                    const std::shared_ptr<std::vector<gert::Tensor>> &host_outputs) {
+ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs,
+                                    const std::vector<gert::Tensor> &host_outputs) {
   if (!session_) {
     std::cerr << "Session not initialized!" << std::endl;
     return ge::FAILED;

@@ -8,12 +8,14 @@
 
 ```
 ├── src
-│   ├──model_inference.cpp               // 模型推理实现文件
-│   ├──model_inference.h                 // 模型推理头文件
-│   ├──random_input_data_generator.cpp         // 构造随机数据
-|   |──random_input_data_generator.h           // 构造随机数据头文件
-|   |run_graph_async.h                  // 主函数
-├── CMakeLists.txt                       // 编译脚本
+│   ├──model_inference.cc               // 模型推理实现文件
+│   ├──model_inference.h                // 模型推理头文件
+│   ├──tensor_utils.cc         // 构造tensor数据实现文件
+|   |──tensor_utils.h          // 构造tensor数据头文件
+|   |──args_parser.cc          // 解析输入信息实现文件
+|   |──args_parser.h           // 解析输入信息头文件
+|   |run_graph_async.h         // 主函数
+├── CMakeLists.txt             // 编译脚本
 ```
 
 ## 环境要求
@@ -33,19 +35,17 @@
    ```bash
    source ${install_path}/set_env.sh
    ```
-2. 执行如下命令，创建data目录，并下载ResNet-50网络的模型文件（\*.onnx）：单击[Link](https://github.com/onnx/models/blob/main/Computer_Vision/resnet50_Opset16_timm/resnet50_Opset16.onnx)下载该文件，放入data目录。
-   ```shell
-   mkdir data
-   ```
+2. 下载模型到环境，当前样例使用的ResNet-50网络的模型文件（\*.onnx）， 下载方法：单击[Link](https://github.com/onnx/models/blob/main/Computer_Vision/resnet50_Opset16_timm/resnet50_Opset16.onnx)下载该文件。
+
 3. 执行如下命令，编译生成可执行文件
    ```
    mkdir build && cd build
    cmake ..
    make
    ```
-   执行后，在**build**目录下产生run_graph_exec可执行文件
+   执行后，在**build**目录下产生run_graph_async可执行文件
 
 4. 执行如下命令，运行一个简单的使用GE引擎推理模型的样例。
    ```shell
-   ./run_graph_async
+   ./run_graph_async --model_path="./data/resnet50_Opset16.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --output_shapes="0:[1,1000]"
    ```
