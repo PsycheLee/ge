@@ -748,7 +748,7 @@ main() {
 
     # executor_c st
     if [ "X$ENABLE_ST" = "Xon" ]; then
-      bash scripts/test/run_autofuse_test.sh -s -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
+      bash scripts/test/run_autofuse_test.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
 
