@@ -117,10 +117,14 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
   GELOGI("[%s][%s] Infer Custom op shape.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
 
   const auto is_infer_shape_v2_registered_func = OperatorFactoryImpl::GetIsInferShapeV2RegisteredFunc();
+  // 日志：获取InferShapeV2注册判断函数，打印函数获取状态
   GELOGI("[InferShapeV2 Check] Get IsInferShapeV2RegisteredFunc result: %s",
-           is_infer_shape_v2_registered_func != nullptr ? "success" : "failed (func is null)");
+             is_infer_shape_v2_registered_func != nullptr ? "success" : "failed (func is null)");
   if ((is_infer_shape_v2_registered_func != nullptr) && is_infer_shape_v2_registered_func(op_desc))  {
     GELOGI("[Call][InferFunc] call V2 func for op [%s][%s]", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    graphStatus v2_status = CallInferFuncV2(op_desc, op);
+    GELOGI("[Call][InferFunc] V2 func execute finished, status: %s",
+         v2_status == GRAPH_SUCCESS ? "GRAPH_SUCCESS" : "GRAPH_FAILED");
     return CallInferFuncV2(op_desc, op);
   }
 
@@ -129,11 +133,12 @@ graphStatus OpDescUtilsEx::InferCustomOpShape(const OpDescPtr &op_desc, Operator
 
   for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
     auto output_tensor = op_desc->MutableOutputDesc(index);
-    GE_ASSERT_NOTNULL(output_tensor);
+    // 日志：打印当前处理的输出张量索引
     GELOGI("[Default Infer Logic] Process output tensor index: %zu", index);
+    GE_ASSERT_NOTNULL(output_tensor);
     if (output_tensor->IsOriginShapeInitialized()) {
-      // 继承框架的Shape
       GELOGI("[Default Infer Logic] Tensor index %zu: origin shape is initialized, inherit framework params.", index);
+      // 继承框架的Shape
       output_tensor->SetShape(output_tensor->GetOriginShape());
       output_tensor->SetDataType(output_tensor->GetOriginDataType());
       output_tensor->SetFormat(output_tensor->GetOriginFormat());
