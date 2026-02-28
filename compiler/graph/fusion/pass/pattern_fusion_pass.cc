@@ -37,12 +37,6 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
     auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph);
     int32_t effect_times = 0;
     int32_t match_times = 0;
-    const uint32_t graph_id = compute_graph->GetGraphID();
-    auto pattern_graph = pattern->GetGraph();
-    AscendString pattern_name;
-    GE_ASSERT_GRAPH_SUCCESS(pattern_graph.GetName(pattern_name));
-    fe::FusionInfo fusion_info(compute_graph->GetSessionID(), to_string(graph_id),
-      pass_name, match_times, effect_times);
     auto match_config =  std::make_unique<PatternMatcherConfig>(*match_config_);
     GE_ASSERT_NOTNULL(match_config);
     PatternMatcher matcher(std::move(pattern), graph, std::move(match_config));
@@ -76,8 +70,11 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
       GELOGI("Replace [%s] to [%s] success", match_result->ToAscendString().GetString(), FusionUtils::ToString(replacement).c_str());
       effect_times++;
     }
-    FusionUtils::UpdateToFusionStatisticRecorder(fusion_info, match_times, effect_times);
-    GELOGD("GraphId[%d], GraphFusionPass[%s]: pattern=%s, matched_times=%d, effected_times=%d", graph_id, pass_name.c_str(), pattern_name.GetString(), match_times, effect_times);
+    AscendString pattern_name;
+    GE_ASSERT_GRAPH_SUCCESS(pattern->GetGraph().GetName(pattern_name));
+    FusionUtils::RecordFusionStatistic(compute_graph->GetSessionID(), to_string(compute_graph->GetGraphID()),
+      pass_name, match_times, effect_times);
+    GELOGD("GraphId[%d], GraphFusionPass[%s]: pattern=%s, matched_times=%d, effected_times=%d", compute_graph->GetGraphID(), pass_name.c_str(), pattern_name.GetString(), match_times, effect_times);
   }
   return is_changed ? SUCCESS : NOT_CHANGED;
 }
