@@ -40,6 +40,22 @@ namespace {
 const uint32_t CONST_OP_NORMAL_WEIGHT_SIZE = 1U;
 const char* const kMultiThreadCompile = "MULTI_THREAD_COMPILE";
 const char* const kDisEnableFlag = "0";
+constexpr size_t kDtPrefixLen = 3U;
+const std::array<std::pair<const char *, TensorType>, 14U> kTensorTypePairs = {
+  std::make_pair("ALL", TensorType::ALL()),
+  std::make_pair("QuantifiedType", TensorType::QuantifiedType()),
+  std::make_pair("OrdinaryType", TensorType::OrdinaryType()),
+  std::make_pair("BasicType", TensorType::BasicType()),
+  std::make_pair("NumberType", TensorType::NumberType()),
+  std::make_pair("RealNumberType", TensorType::RealNumberType()),
+  std::make_pair("ComplexDataType", TensorType::ComplexDataType()),
+  std::make_pair("IntegerDataType", TensorType::IntegerDataType()),
+  std::make_pair("SignedDataType", TensorType::SignedDataType()),
+  std::make_pair("UnsignedDataType", TensorType::UnsignedDataType()),
+  std::make_pair("FloatingDataType", TensorType::FloatingDataType()),
+  std::make_pair("IndexNumberType", TensorType::IndexNumberType()),
+  std::make_pair("UnaryDataType", TensorType::UnaryDataType()),
+  std::make_pair("FLOAT", TensorType::FLOAT())};
 void GetConstantOpName(std::string &op_name) {
   thread_local int64_t const_count = 0;
   std::string compile_thread;
@@ -79,6 +95,98 @@ std::string InputsNamesStr(const OpDescPtr &op_desc) {
   }
   ss << "]";
   return ss.str();
+}
+
+std::vector<ge::DataType> GetDtypesFromSymDeclaration(const SymDtype *const sym) {
+  GE_ASSERT_NOTNULL(sym);
+  if (sym->IsOrderedList()) {
+    return sym->GetOrderedTensorTypeList().GetOrderedDtypes();
+  }
+  TensorType tensor_type = sym->GetTensorType();
+  if (tensor_type.tensor_type_impl_ == nullptr) {
+    return {};
+  }
+  const auto &dtype_set = tensor_type.tensor_type_impl_->GetMutableDateTypeSet();
+  return std::vector<ge::DataType>(dtype_set.begin(), dtype_set.end());
+}
+
+void AppendUniqueDtypes(const std::vector<ge::DataType> &src, std::vector<ge::DataType> &dst) {
+  for (const auto dtype : src) {
+    if (std::find(dst.begin(), dst.end(), dtype) == dst.end()) {
+      dst.emplace_back(dtype);
+    }
+  }
+}
+
+void AppendTensorTypeDtypes(const TensorType &tensor_type, std::vector<ge::DataType> &dtypes) {
+  if (tensor_type.tensor_type_impl_ == nullptr) {
+    return;
+  }
+  const auto &dtype_set = tensor_type.tensor_type_impl_->GetMutableDateTypeSet();
+  const std::vector<ge::DataType> src(dtype_set.begin(), dtype_set.end());
+  AppendUniqueDtypes(src, dtypes);
+}
+
+bool IsIdentifierChar(const char ch) {
+  const auto uchar = static_cast<unsigned char>(ch);
+  return std::isalnum(uchar) || ch == '_';
+}
+
+void AppendKnownTensorTypeDtypes(const std::string &sym_id, std::vector<ge::DataType> &dtypes) {
+  for (size_t pos = sym_id.find('('); pos != std::string::npos; pos = sym_id.find('(', pos + 1U)) {
+    if ((pos == 0U) || !IsIdentifierChar(sym_id[pos - 1U])) {
+      continue;
+    }
+    size_t begin = pos - 1U;
+    while (begin > 0U) {
+      if (!IsIdentifierChar(sym_id[begin-1])) {
+        break;
+      }
+      --begin;
+    }
+    std::string type_name = sym_id.substr(begin, pos - begin);
+
+    for (const auto &pair : kTensorTypePairs) {
+      if (type_name == pair.first) {
+        AppendTensorTypeDtypes(pair.second, dtypes);
+        break;
+      }
+    }
+  }
+}
+
+void AppendExplicitDtypeTokens(const std::string &sym_id, std::vector<ge::DataType> &dtypes) {
+  for (size_t pos = 0U, end = 0U; (pos = sym_id.find("DT_", pos)) != std::string::npos; pos = end) {
+    end = pos + kDtPrefixLen;
+    while (end < sym_id.size()) {
+      if (!IsIdentifierChar(sym_id[end])) {
+        break;
+      }
+      ++end;
+    }
+    const std::string token = sym_id.substr(pos, end - pos);
+    const ge::DataType dtype = TypeUtils::SerialStringToDataType(token);
+    if (std::find(dtypes.begin(), dtypes.end(), dtype) == dtypes.end()) {
+      dtypes.emplace_back(dtype);
+    }
+  }
+}
+
+std::vector<ge::DataType> ParseDtypesFromSymId(const std::string &sym_id) {
+  std::vector<ge::DataType> dtypes;
+  AppendKnownTensorTypeDtypes(sym_id, dtypes);
+  AppendExplicitDtypeTokens(sym_id, dtypes);
+  return dtypes;
+}
+
+std::vector<ge::DataType> CollectSymSupportedDtypes(const SymDtype *const sym) {
+  GE_ASSERT_NOTNULL(sym);
+  std::vector<ge::DataType> dtypes = GetDtypesFromSymDeclaration(sym);
+  if (dtypes.empty()) {
+    // 未通过DATATYPE声明的Sym，通过解析sym_id字符串获取dtype，e.g.TensorType({TensorType::RealNumberType(), DT_VARIANT}).
+    dtypes = ParseDtypesFromSymId(sym->Id());
+  }
+  return dtypes;
 }
 }
 
@@ -1102,6 +1210,46 @@ graphStatus OpDescUtils::GetIrInputRawDescRange(const OpDescPtr &op,
 graphStatus OpDescUtils::GetIrOutputDescRange(const OpDescPtr &op,
                                               std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range) {
   return ge::GetIrOutputDescRange(op, ir_output_2_range);
+}
+
+graphStatus OpDescUtils::GetIrInputsSupportedDtypes(const OpDescPtr &op_desc,
+                                                    std::vector<std::vector<ge::DataType>> &inputs_dtypes) {
+  GE_CHECK_NOTNULL(op_desc);
+  GE_CHECK_NOTNULL(op_desc->impl_);
+  const auto &sym_store = op_desc->impl_->GetIRMeta().GetIRDataTypeSymbolStore();
+
+  inputs_dtypes.clear();
+  inputs_dtypes.resize(op_desc->GetIrInputs().size());
+  for (const auto &sym_holder : sym_store.GetSymbols()) {
+    GE_CHECK_NOTNULL(sym_holder);
+    const auto ir_input_indexes = sym_holder->GetIrInputIndexes();
+    if (ir_input_indexes.empty()) {
+      continue;
+    }
+    const auto dtypes = CollectSymSupportedDtypes(sym_holder.get());
+    for (const auto idx : ir_input_indexes) {
+      AppendUniqueDtypes(dtypes, inputs_dtypes[idx]);
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+graphStatus OpDescUtils::GetIrOutputsSupportedDtypes(const OpDescPtr &op_desc,
+                                                     std::vector<std::vector<ge::DataType>> &outputs_dtypes) {
+  GE_CHECK_NOTNULL(op_desc);
+  GE_CHECK_NOTNULL(op_desc->impl_);
+  const auto &sym_store = op_desc->impl_->GetIRMeta().GetIRDataTypeSymbolStore();
+
+  outputs_dtypes.clear();
+  outputs_dtypes.resize(op_desc->GetIrOutputs().size());
+  const auto &out_syms = sym_store.GetOutSymbols();
+  GE_ASSERT_EQ(out_syms.size(), outputs_dtypes.size());
+  for (size_t i = 0U; i < out_syms.size(); ++i) {
+    const auto dtypes = CollectSymSupportedDtypes(out_syms[i]);
+    AppendUniqueDtypes(dtypes, outputs_dtypes[i]);
+  }
+
+  return ge::GRAPH_SUCCESS;
 }
 
 graphStatus OpDescUtils::GetPromoteIrInputList(const OpDescPtr &op_desc,

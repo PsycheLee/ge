@@ -115,6 +115,10 @@ class OpDescUtils {
                                                std::vector<std::vector<size_t>> &promote_index_list);
   static ge::graphStatus GetPromoteInstanceInputList(const OpDescPtr &op_desc,
                                                      std::vector<std::vector<size_t>> &promote_index_list);
+  static ge::graphStatus GetIrInputsSupportedDtypes(const OpDescPtr &op_desc,
+                                                    std::vector<std::vector<ge::DataType>> &inputs_dtypes);
+  static ge::graphStatus GetIrOutputsSupportedDtypes(const OpDescPtr &op_desc,
+                                                    std::vector<std::vector<ge::DataType>> &outputs_dtypes);
  private:
   static GeTensorPtr MutableWeights(ge::OpDesc& op_desc);
   static GeTensorPtr MutableWeights(const ge::OpDescPtr op_desc);
