@@ -205,10 +205,10 @@ Status FusionUtils::UpdateToCycleDetector(const ComputeGraphPtr &curr_graph,
   return SUCCESS;
 }
 
-void FusionUtils::UpdateToFusionStatisticRecorder(fe::FusionInfo &fusion_info, const int &match_times, const int &effect_times) {
+void FusionUtils::RecordFusionStatistic(const uint64_t session_id, const std::string graph_id, const std::string pass_name,
+  const int match_times, const int effect_times) {
   fe::FusionStatisticRecorder &fusion_statistic_instance = fe::FusionStatisticRecorder::Instance();
-  fusion_info.SetMatchTimes(match_times);
-  fusion_info.SetEffectTimes(effect_times);
+  auto fusion_info = fe::FusionInfo(session_id, graph_id, pass_name, match_times, effect_times);
   fusion_statistic_instance.UpdateGraphFusionMatchTimes(fusion_info);
   fusion_statistic_instance.UpdateGraphFusionEffectTimes(fusion_info);
 }
