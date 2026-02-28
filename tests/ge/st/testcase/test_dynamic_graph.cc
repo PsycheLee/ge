@@ -293,6 +293,7 @@ void FakeFuzzCompileEngine() {
         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"));
 }
 
+// todo test
 /*
 void FakeFuzzCompileEngineForUbFusion() {
   auto fuzz_compile_optimzer = MakeShared<FakeFuzzCompileOptimizer>();
@@ -362,6 +363,7 @@ Graph BuildFuzzCompileUnknownRankGraph() {
   return ToGeGraph(g1);
 }
 
+// todo test
 /*
 Graph BuildFuzzCompileOriginGraphWithUBfusion() {
    std::vector<int64_t> shape = {2,2,3,2};  // NCHW
