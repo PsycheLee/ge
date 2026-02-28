@@ -869,11 +869,8 @@ rtError_t rtMallocHost(void **host_ptr, uint64_t size, uint16_t moduleId) {
 ADD_STUB_RETURN_VALUE(rtFreeHost, rtError_t);
 rtError_t rtFreeHost(void *host_ptr) {
   const rtError_t ret = GET_STUB_RETURN_VALUE(rtFreeHost, rtError_t, RT_ERROR_NONE);
-  if (ret != RT_ERROR_NONE) {
-    return ret;
-  }
   delete[](uint8_t *) host_ptr;
-  return RT_ERROR_NONE;
+  return ret;
 }
 
 rtError_t rtStreamCreate(rtStream_t *stream, int32_t priority) {
