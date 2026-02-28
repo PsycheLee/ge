@@ -1179,10 +1179,9 @@ Status GraphFusion::RunOnePassFusion(ge::ComputeGraph &graph, const FusionPassOr
       FE_LOGI("Begin running the open-source registration pass, pass name:%s, pass type:%s",
                pass_or_rule.name.c_str(), GetPassTypeString(pass_type).c_str());
       ge::GraphPtr ge_graph = ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph.shared_from_this());
-      ge::CustomPassContext context;
+      auto context = ge::CustomPassContext::Builder().SetPassName(ge_pass->first.c_str()).Build();
       FE_CHECK_NOTNULL(ge_pass->second);
-      context.SetPassName(ge_pass->first.c_str());
-      ret = ge_pass->second()->Run(ge_graph, context);
+      ret = ge_pass->second()->Run(ge_graph, *context);
       if (ret != SUCCESS) {
         int64_t run_count_attr;
         (void)ge::AttrUtils::GetInt(graph, "run_count", run_count_attr);
@@ -1228,10 +1227,9 @@ Status GraphFusion::RunOnePassFusionByType(ge::ComputeGraph &graph, const Fusion
     FE_LOGI("Begin running the open-source registration pass, pass name:%s, pass type:%s",
               pass_or_rule.name.c_str(), GetPassTypeString(pass_type).c_str());
     ge::GraphPtr ge_graph = ge::GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph.shared_from_this());
-    ge::CustomPassContext context;
+    auto context = ge::CustomPassContext::Builder().SetPassName(ge_pass->first.c_str()).Build();
     FE_CHECK_NOTNULL(ge_pass->second);
-    context.SetPassName(ge_pass->first.c_str());
-    ret = ge_pass->second()->Run(ge_graph, context);
+    ret = ge_pass->second()->Run(ge_graph, *context);
   } else {
     auto pattern_fusion_base_pass_ptr = std::unique_ptr<PatternFusionBasePass>(
         dynamic_cast<PatternFusionBasePass *>(pass_or_rule.pass_desc.create_fn()));

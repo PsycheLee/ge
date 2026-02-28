@@ -185,6 +185,16 @@ CustomPassContext::CustomPassContext() {
 
 CustomPassContext::~CustomPassContext() = default;
 
+CustomPassContext::Builder &CustomPassContext::Builder::SetPassName(const AscendString &pass_name) {
+  builder_pass_name_ = pass_name;
+  return *this;
+}
+
+std::unique_ptr<CustomPassContext> CustomPassContext::Builder::Build() {
+  auto custom_pass_context = std::make_unique<CustomPassContext>();
+  custom_pass_context->impl_->SetPassName(builder_pass_name_);
+  return custom_pass_context;
+}
 void CustomPassContext::SetErrorMessage(const AscendString &error_message) {
   if (impl_ != nullptr) {
     impl_->SetErrorMessage(error_message);

@@ -343,4 +343,10 @@ TEST_F(UtestRegisterPass, CustomPassContext_GetPassName_without_SetPassName) {
   auto custom_pass = CustomPassContext();
   EXPECT_STREQ(custom_pass.GetPassName().GetString(), "");
 }
+
+TEST_F(UtestRegisterPass, CustomPassContext_Builder) {
+  auto custom_pass = CustomPassContext::Builder().SetPassName("TestPassName").Build();
+  string pass_name = "TestPassName";
+  EXPECT_EQ(custom_pass->GetPassName().GetString(), pass_name);
+}
 } // namespace ge

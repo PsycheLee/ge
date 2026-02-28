@@ -79,6 +79,14 @@ class CustomPassContext {
   CustomPassContext();
   virtual ~CustomPassContext();
 
+  class Builder {
+   public:
+    Builder &SetPassName(const AscendString &pass_name);
+    std::unique_ptr<CustomPassContext> Build();
+   private:
+    AscendString builder_pass_name_ = "unknown";
+  };
+
   void SetErrorMessage(const AscendString &error_message);
 
   void SetPassName(const AscendString &pass_name);
