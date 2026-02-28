@@ -43,20 +43,32 @@
 
         您可以从以下链接中获取Qwen网络的模型文件，并以运行用户将获取的文件上传至开发环境的"样例目录/model"目录下。如果目录不存在，需要自行创建。
 
-        -   Qwen网络的模型文件（\*.air）：单击[Link](https://xxx)下载该文件。
+        -   Qwen网络的模型文件（qwen.tar.gz）：单击[Link](https://xxx)下载该文件。
+        -   解压模型到"样例目录/model/":
+        ```
+        tar -xzvf llm_model.tar.gz -C 样例目录/model/
+        ```
 
     2.  将Qwen原始模型转换为适配昇腾AI处理器的离线模型（\*.om文件）。
 
-        切换到样例目录，执行如下命令(以Atlas A2系列产品为例)：
+        切换到"样例目录/model", 执行模型转换脚本：
 
         ```
-        atc xxx
+        cd "样例目录/model"
+        atc \
+        --model=./llm_model/llm.air \
+        --output=./qwen \
+        --soc_version=Ascend910B4-1 \
+        --log=error \
+        --framework=1 \
+        --precision_mode=must_keep_origin_dtype \
+        --op_select_implmode=high_precision \
+        --external_weight=0
         ```
 
         -   --model：原始模型文件路径。
         -   --framework：原始框架类型。0：表示Caffe；1：表示MindSpore；3：表示TensorFlow；5：表示ONNX。
         -   --soc\_version：昇腾AI处理器的版本。版本获取可参考[Link](https://hiascend.com/document/redirect/CannCommunityAtcSocVersion)。
-        -   --output\_type：指定输出的数据类型为float32。
         -   --output：生成的qwen.om文件存放在“样例目录/model“目录下。建议使用命令中的默认设置，否则在编译代码前，您还需要修改sample\_qwen\_llm.cpp 中的omModelPath参数值。
 
             ```
@@ -88,7 +100,7 @@
         export NPU_HOST_LIB=$DDK_PATH/devlib
         ```
 
-4.  切换到"样例目录/scripts",编译程序。
+4.  切换到"样例目录/scripts", 编译程序。
 
     ```
     bash build.sh
@@ -102,6 +114,30 @@
 6.  执行结果
 
 执行成功后，在屏幕上的关键提示信息示例如下：
-
+```
+[root@localhost scripts]# bash run.sh
+[INFO] The sample starts to run
+[INFO]  SAMPLE start to execute.
+[INFO]  acl init success
+[INFO]  set device success
+[INFO]  create context success
+[INFO]  create stream success
+[INFO]  load model ../model/qwen.om success.
+[INFO]  Start to Process.
+[INFO]  The first five inputs information:
+[INFO]    Input[0], tensorName=arg0_1, size=30720 bytes, dtype=3, format=0, dims=3 1 2560
+[INFO]    Input[1], tensorName=arg1_1, size=4784 bytes, dtype=3, format=0, dims=1196
+[INFO]    Input[2], tensorName=arg2_1, size=20971520 bytes, dtype=0, format=0, dims=1 2560 2048
+[INFO]    Input[3], tensorName=arg3_1, size=2560 bytes, dtype=12, format=0, dims=1 2560
+[INFO]    Input[4], tensorName=arg16_1, size=4898816 bytes, dtype=27, format=0, dims=1196 2048
+[INFO]  Start to execute model.
+[INFO]  The first five outputs information:
+[INFO]    Output[0], tensorName=output_0_Cast_134_0, size=8 bytes, dtype=9, format=2, dims=1 1
+[INFO]    Output[1], tensorName=output_1_MatMul_196_to_v3_0, size=777912320 bytes, dtype=27, format=2, dims=1 2560 151936
+[INFO]    Output[2], tensorName=output_2_RotaryMul_1_0, size=5242880 bytes, dtype=27, format=0, dims=1 8 2560 128
+[INFO]    Output[3], tensorName=output_3_RotaryMul_3_0, size=5242880 bytes, dtype=27, format=0, dims=1 8 2560 128
+[INFO]    Output[4], tensorName=output_4_RotaryMul_5_0, size=5242880 bytes, dtype=27, format=0, dims=1 8 2560 128
+[INFO]  SAMPLE PASSED.
+```
 
 **说明：**
