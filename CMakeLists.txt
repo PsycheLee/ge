@@ -214,6 +214,7 @@ else ()
 endif ()
 
 include(version.cmake)
+
 if(BUILD_COMPONENT)
     check_pkg_build_deps(${BUILD_COMPONENT})
 endif()

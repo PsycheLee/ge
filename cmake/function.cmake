@@ -213,6 +213,7 @@ function(set_package name)
     if(NOT name)
         message(FATAL_ERROR "The name parameter is not set in set_package.")
     endif()
+    
     if(NOT VERSION)
         message(FATAL_ERROR "The VERSION parameter is not set in set_package(${name}).")
     endif()
