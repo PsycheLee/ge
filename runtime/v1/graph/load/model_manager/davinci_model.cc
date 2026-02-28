@@ -1338,6 +1338,9 @@ int32_t DavinciModel::GetTaskNumOfStream(const uint32_t stream_id) const {
 Status DavinciModel::GetTaskNumOfTaskdef(
     const domi::TaskDef &task_def, int32_t &task_num,
     std::map<std::pair<int64_t, int32_t>, std::set<uint32_t>> &taskdef_task_num) const {
+  // 日志：函数入口，打印当前处理的TaskDef类型（task_def.type()对应任务类型枚举）
+  GELOGD("[GetTaskNumOfTaskdef] Start process TaskDef, task type: %d", task_def.type());
+
   const auto &task_info = TaskInfoFactory::Instance().Create(static_cast<ModelTaskType>(task_def.type()));
   GE_ASSERT_NOTNULL(task_info);
   const int64_t op_index = task_info->ParseOpIndex(task_def);
@@ -1395,7 +1398,12 @@ Status DavinciModel::InitStreamInfoOfTask(const ComputeGraphPtr &compute_graph) 
   // <<node id, task num>, <stream id>>
   std::map<std::pair<int64_t, int32_t>, std::set<uint32_t>> taskdef_task_num;
   for (int32_t i = 0; i < task_size; ++i) {
+    GELOGD("[InitStreamInfoOfTask] Process task index: %d, total task size: %d", i, task_size);
+
     const auto &task_def = model_task_def->task(i);
+    // 日志：打印当前task的基础信息（索引、stream ID、task类型）
+    GELOGD("[InitStreamInfoOfTask] Task index %d: stream_id=%u, task_type=%d",
+           i, task_def.stream_id(), task_def.type());
     int32_t task_num = 0;
     GE_ASSERT_SUCCESS(GetTaskNumOfTaskdef(task_def, task_num, taskdef_task_num));
     stream_task_num_[task_def.stream_id()] += task_num;
