@@ -95,4 +95,13 @@ REG_OPTION(OPTION_EXPORT_COMPILE_STAT)
     .HELP(
         "The option of configuring statistics of the graph compiler, 0: Not Generate; 1: Generated when the program "
         "exits(default); 2: Generated when graph compilation complete.");
+
+REG_OPTION("ge.hccl_sub_comm_config")
+    .LEVELS(OoLevel::kO3)
+    .CHECKER(ExportCompileStatChecker)
+    .VISIBILITY({OoEntryPoint::kSession, OoEntryPoint::kIrBuild, OoEntryPoint::kAtc})
+    .SHOW_NAME(OoEntryPoint::kAtc, "hccl_sub_comm_config", OoCategory::kDebug)
+    .HELP(
+        "The option of configuring statistics of the graph compiler, 0: Not Generate; 1: Generated when the program "
+        "exits(default); 2: Generated when graph compilation complete.");
 }  // namespace ge
