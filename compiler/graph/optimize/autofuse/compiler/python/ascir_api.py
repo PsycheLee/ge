@@ -875,7 +875,7 @@ def Split(owner_graph: ascir.HintGraph,
            size: Optional[List[ascir.SizeExpr]] = None,
            stride: Optional[List[ascir.SizeExpr]] = None
            ) -> ascir.OpsOperatorOutput:
-    return _common_in_1_dynamic_out_1_normal_op("Concat", owner_graph, x, axis=axis, size=size, stride=stride)
+    return _common_in_1_dynamic_out_1_normal_op("Split", owner_graph, x, axis=axis, size=size, stride=stride)
 
 def Where(owner_graph: ascir.HintGraph,
           x1: ascir.OpsOperatorOutput,
