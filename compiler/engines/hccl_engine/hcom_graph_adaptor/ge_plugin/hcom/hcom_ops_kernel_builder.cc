@@ -462,11 +462,13 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, std::string sGroup, std::string sCollectiveType,
+HcclResult HcomOpsKernelBuilder::JudgeIsAivMode(ge::Node &node, const std::string& sCollectiveType,
                                                 bool &ifAiv) {
   auto const opDescPtr = node.GetOpDesc();
   int64_t hcomComm = 0;
+  std::string sGroup;
   CHK_RET(GetCommFromOpDesc(opDescPtr, hcomComm, sGroup));
+  HCCL_INFO("[%s] hcomComm[%d], group[%s]", __func__, hcomComm, sGroup.c_str());
 
   u32 rankSize = 0;
   CHK_RET(HcomGetRankSize(sGroup.c_str(), &rankSize));
@@ -526,7 +528,7 @@ HcclResult HcomOpsKernelBuilder::SetAttachedStreamInfoList(ge::Node &node, const
   std::string superKernel{};
   DevType devType = HcomGetDeviceType();
   if (devType != DevType::DEV_TYPE_910_95) {
-    CHK_PRT(JudgeIsAivMode(node, group, node.GetOpDesc()->GetType(), ifAiv));
+    CHK_PRT(JudgeIsAivMode(node, node.GetOpDesc()->GetType(), ifAiv));
     HCCL_INFO("%s JudgeIsAivMode ifAiv[%d] should not set attach stream info", __func__, ifAiv);
   } else {
     // 950按照原先流程
