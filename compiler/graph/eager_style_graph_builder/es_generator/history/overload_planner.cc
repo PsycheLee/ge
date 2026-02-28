@@ -61,6 +61,44 @@ std::vector<std::string> CollectInputNames(const IrOpProto &proto) {
   return names;
 }
 
+bool IsSameInput(const IrInput &lhs, const IrInput &rhs) {
+  return lhs.name == rhs.name && lhs.type == rhs.type && lhs.dtype == rhs.dtype;
+}
+
+bool IsSameOutput(const IrOutput &lhs, const IrOutput &rhs) {
+  return lhs.name == rhs.name && lhs.type == rhs.type && lhs.dtype == rhs.dtype;
+}
+
+bool IsSameAttr(const IrAttr &lhs, const IrAttr &rhs) {
+  return lhs.name == rhs.name && lhs.av_type == rhs.av_type &&
+      lhs.required == rhs.required && lhs.default_value == rhs.default_value;
+}
+
+bool IsSameSubgraph(const IrSubgraph &lhs, const IrSubgraph &rhs) {
+  return lhs.name == rhs.name && lhs.type == rhs.type;
+}
+
+template <typename T, typename EqualFn>
+bool IsSameVector(const std::vector<T> &lhs, const std::vector<T> &rhs, EqualFn equal_fn) {
+  if (lhs.size() != rhs.size()) {
+    return false;
+  }
+  for (size_t i = 0U; i < lhs.size(); ++i) {
+    if (!equal_fn(lhs[i], rhs[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool IsSameProto(const IrOpProto &lhs, const IrOpProto &rhs) {
+  return lhs.op_type == rhs.op_type &&
+      IsSameVector(lhs.inputs, rhs.inputs, IsSameInput) &&
+      IsSameVector(lhs.outputs, rhs.outputs, IsSameOutput) &&
+      IsSameVector(lhs.attrs, rhs.attrs, IsSameAttr) &&
+      IsSameVector(lhs.subgraphs, rhs.subgraphs, IsSameSubgraph);
+}
+
 void AppendUniqueStrings(std::vector<std::string> &dst, const std::vector<std::string> &src) {
   for (const auto &item: src) {
     if (std::find(dst.begin(), dst.end(), item) != dst.end()) {
@@ -210,12 +248,24 @@ OverloadPlan PlanCppOverloads(const IrOpProto &current,
 
 std::vector<const IrOpProto *> OverloadPlanner::BuildVersionChain(const IrOpProto &current,
                                                                   const HistoryContext &history) const {
-  std::vector<const IrOpProto *> versions;
-  versions.reserve(history.proto_chain.size() + 1U);
+  std::vector<const IrOpProto *> raw_versions;
+  raw_versions.reserve(history.proto_chain.size() + 1U);
   for (const auto &proto: history.proto_chain) {
-    versions.push_back(&proto);
+    raw_versions.push_back(&proto);
   }
-  versions.push_back(&current);
+  raw_versions.push_back(&current);
+
+  // 历史库按“全量算子快照”归档时，同一算子在多个版本里可能完全一致。
+  // 为避免后续重载规划把相邻重复版本当作独立 baseline 参与组合，导致重复签名/误判二义，
+  // 在规划入口仅折叠“相邻等价原型”，保留真实演进拐点。
+  std::vector<const IrOpProto *> versions;
+  versions.reserve(raw_versions.size());
+  for (const auto *proto : raw_versions) {
+    if (!versions.empty() && IsSameProto(*versions.back(), *proto)) {
+      continue;
+    }
+    versions.push_back(proto);
+  }
   return versions;
 }
 

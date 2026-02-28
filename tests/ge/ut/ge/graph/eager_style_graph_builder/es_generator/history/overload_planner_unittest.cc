@@ -538,6 +538,61 @@ TEST_F(OverloadPlannerUT, PlanBuildsMultiVersionSignaturesAcrossHistoryChain) {
   EXPECT_TRUE(has_upgrade_to_a1);
 }
 
+TEST_F(OverloadPlannerUT, PlanIgnoresDuplicateLatestProtoInHistoryChain) {
+  // 场景：history 的最新原型与 current 完全一致（常见于全量快照归档）。
+  // 期望：重复 latest 不应参与重载组合，行为与“仅一份 latest”一致。
+  const IrAttr a = {"a", "Int", false, "0"};
+  const IrAttr b = {"b", "Int", false, "0"};
+  const auto v1 = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo1", ge::kIrInputRequired, {}}}, {a});
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputRequired, {}},
+                                    {"xo1", ge::kIrInputRequired, {}},
+                                    {"xo2", ge::kIrInputOptional, {}}
+                                  },
+                                  {a, b});
+  const auto plan = planner_.Plan(current, BuildHistory({v1, current}));
+
+  ASSERT_EQ(plan.signatures.size(), 3U);
+  EXPECT_TRUE(HasWarningCode(plan, WarningCode::kUpgradeToA1));
+  EXPECT_TRUE(HasWarningCode(plan, WarningCode::kUpgradeToA2));
+  EXPECT_FALSE(HasWarningCode(plan, WarningCode::kFallbackToA0));
+  EXPECT_TRUE(HasNonDeletedInputWithKind(plan, "xo2", ParamCxxKind::kTensorHolderRef));
+  EXPECT_TRUE(HasDeletedNullptrGuardForInput(plan, "xo2"));
+}
+
+TEST_F(OverloadPlannerUT, PlanIgnoresDuplicateMiddleProtoInHistoryChain) {
+  // 场景：历史链中间版本重复（v2、v2），真实演进是 v1 -> v2 -> current。
+  // 期望：重复节点被折叠，不应扩大 baseline 集合，也不应影响 A1 结果。
+  const auto v1 = BuildProto({{"x", ge::kIrInputOptional, {}}});
+  const auto v2 = BuildProto({{"x", ge::kIrInputOptional, {}}, {"xo2", ge::kIrInputOptional, {}}});
+  const auto current = BuildProto({
+                                    {"x", ge::kIrInputOptional, {}},
+                                    {"xo2", ge::kIrInputOptional, {}},
+                                    {"xo3", ge::kIrInputOptional, {}}
+                                  });
+  const auto plan = planner_.Plan(current, BuildHistory({v1, v2, v2}));
+
+  ASSERT_EQ(plan.signatures.size(), 5U);
+  EXPECT_TRUE(HasWarningCode(plan, WarningCode::kUpgradeToA1));
+  EXPECT_FALSE(HasWarningCode(plan, WarningCode::kFallbackToA0));
+  EXPECT_TRUE(plan.signatures[3].is_deleted);
+  EXPECT_TRUE(plan.signatures[4].is_deleted);
+}
+
+TEST_F(OverloadPlannerUT, PlanCollapsesAllDuplicateHistoryProtosToSingleA0) {
+  // 场景：history 中所有版本都与 current 完全一致。
+  // 期望：等价于“无有效历史差异”，最终仅生成一个 A0 签名。
+  const auto current = BuildProto({{"x", ge::kIrInputRequired, {}}, {"xo", ge::kIrInputOptional, {}}});
+  const auto plan = planner_.Plan(current, BuildHistory({current, current}));
+
+  ASSERT_EQ(plan.signatures.size(), 1U);
+  EXPECT_TRUE(plan.warnings.empty());
+  ASSERT_EQ(plan.signatures[0].params.size(), 2U);
+  EXPECT_EQ(plan.signatures[0].params[0].name, "x");
+  EXPECT_EQ(plan.signatures[0].params[1].name, "xo");
+  EXPECT_TRUE(plan.signatures[0].params[1].has_default);
+}
+
 TEST_F(OverloadPlannerUT, PlanA0AcrossMultiVersionTailOptionalInputsWhenNoAttrRisk) {
   // 场景：多版本历史链中连续追加可选输入，且无属性风险、无 owner_builder 位置风险。
   // 期望：所有版本可安全 merge，最终仅生成单个 A0 签名。
