@@ -26,7 +26,6 @@
 #include "graph/utils/tensor_adapter.h"
 #include "graph/operator_reg.h"
 #include <common_error_codes.h>
-#include <adxl/adxl_types.h>
 
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
