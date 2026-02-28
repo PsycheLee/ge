@@ -628,7 +628,7 @@ HcclResult HcomOpsKernelInfoStore::CleanIntervalMemoryOpKernel(const ge::GETaskI
     CHK_RET(GetCrackParamsInfoFromTaskInfo(task, inputAddr, crackAddr, crackSize, crackNum, privateDefBufSize,
                                            inputOffset));
     for (size_t i = 0; i < crackNum; i++) {
-      HCCL_INFO("[GetCrackParams] crackAddr[%d] %lld crackSize[%d] %lld.", i, crackAddr[i], i, crackSize[i]);
+      HCCL_INFO("[GetCrackParams] crackAddr[%d] %lld crackSize[%d] %lld.", i, crackAddr[i], i, crackSize[i]); 
     }
 
     // 下发缝隙清0任务
