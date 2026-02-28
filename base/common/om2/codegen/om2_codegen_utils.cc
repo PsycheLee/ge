@@ -97,8 +97,8 @@ bool Om2CodegenUtils::IsAICoreKernel(const ge::ccKernelType kernel_type) {
 }
 
 bool Om2CodegenUtils::IsSuppoprtAddrRefreshable(const uint64_t mem_type) {
-  return (mem_type == static_cast<uint64_t>(MemoryAppType::kMemoryTypeFeatureMap)) ||
-         (mem_type == static_cast<uint64_t>(MemoryAppType::kMemoryTypeModelIo));
+  return (mem_type == static_cast<uint64_t>(Om2MemoryAppType::kMemoryTypeFeatureMap)) ||
+         (mem_type == static_cast<uint64_t>(Om2MemoryAppType::kMemoryTypeModelIo));
 }
 
 bool Om2CodegenUtils::IsUnsupportedNodeType(const std::string &type) {
