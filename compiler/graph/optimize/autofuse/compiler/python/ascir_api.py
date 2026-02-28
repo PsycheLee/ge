@@ -134,6 +134,25 @@ def _common_dynamic_in_1_out_1_normal_op(
     op_instance.infer_dtype()
     return op_instance.y
 
+def _common_in_1_dynamic_out_1_normal_op(
+        op_type: str,
+        owner_graph: ascir.HintGraph,
+        x: ascir.OpsOperatorOutput,
+        *,
+        axis: List[ascir.Axis],
+        size: Optional[List[ascir.SizeExpr]] = None,
+        stride: Optional[List[ascir.SizeExpr]] = None,
+) -> ascir.OpsOperatorOutput:
+    name = _generate_op_name(owner_graph, op_type.lower())
+    op_class = getattr(ascir.ops, op_type)  # 动态类型推导, 返回例如ascir.ops.Concat
+    op_instance = op_class(name)
+    meta = _get_metadata(owner_graph)
+    meta.ops.append(op_instance)
+    op_instance.attr.sched.axis = axis
+    op_instance.x = x
+    _infer_or_set_view(op_instance.y, axis, size, stride)
+    op_instance.infer_dtype()
+    return op_instance.y
 
 def _common_in_2_out_1_normal_op(
         op_type: str,
@@ -849,6 +868,14 @@ def Concat(owner_graph: ascir.HintGraph,
            ) -> ascir.OpsOperatorOutput:
     return _common_dynamic_in_1_out_1_normal_op("Concat", owner_graph, x, axis=axis, size=size, stride=stride)
 
+def Split(owner_graph: ascir.HintGraph,
+           x: ascir.OpsOperatorOutput,
+           *,
+           axis: List[ascir.Axis],
+           size: Optional[List[ascir.SizeExpr]] = None,
+           stride: Optional[List[ascir.SizeExpr]] = None
+           ) -> ascir.OpsOperatorOutput:
+    return _common_in_1_dynamic_out_1_normal_op("Concat", owner_graph, x, axis=axis, size=size, stride=stride)
 
 def Where(owner_graph: ascir.HintGraph,
           x1: ascir.OpsOperatorOutput,

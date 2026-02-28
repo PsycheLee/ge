@@ -1360,6 +1360,77 @@ class TestAutofuseLoadConcatStore():
         schedule_results = fuser.schedule(hint_graph)
 
 
+class TestAutofuseLoadSplitStore():
+    @staticmethod
+    def construct_graph():
+        try:
+            NpuKernel0Graph = ascir.HintGraph(100)
+        except Exception as e:
+            assert e.args[0] == 'argument 1 must be str, not int'
+        NpuKernel0Graph = ascir.HintGraph('LoadSplitStore')
+        s0 = NpuKernel0Graph.create_size("s0")
+        s1 = NpuKernel0Graph.create_size("s1")
+        z0 = NpuKernel0Graph.create_axis("z0", s0)
+        z1 = NpuKernel0Graph.create_axis("z1", s1 / 2)
+        arg1 = ascir.ops.Data('arg1', NpuKernel0Graph)
+        arg1.y.dtype = ascir.dtypes.float16
+        arg2 = ascir.ops.Data('arg2', NpuKernel0Graph)
+        arg2.y.dtype = ascir.dtypes.float16
+        load = ascir.ops.Load('load1')
+        load = ascir.ops.Load('load2')
+        try:
+            load.infer_dtype()
+        except Exception as e:
+            assert e.args[0] == 'node load1 Load need set input before call infer dype'
+        load.attr.sched.axis = [s0, s1]
+        load.x = arg1.y
+        load.y.axis = [s0, s1]
+        load.y.strides = [s1, ascir.SizeExpr(1)]
+        load.y.size = [s0, s1]
+        load.infer_dtype()
+        assert load.y.dtype == ascir.dtypes.float16
+        split = ascir.ops.Split('split')
+        split.attr.sched.axis = [s0, s1]
+        split.x = load
+        split.y[0].axis = [z0, z1]
+        split.y[0].strides = [z1, ascir.SizeExpr(1)]
+        split.y[0].size = [z0, z1]
+        store = ascir.ops.Store('store')
+        store.attr.sched.axis = [z0, z1]
+        store.x = split.y[0]
+        store.y.axis = [z0, z1]
+        store.y.strides = [z1, ascir.SizeExpr(1)]
+        store.y.size = [z0, z1]
+        buf0 = ascir.ops.Output('buf0')
+        buf0.x = store.y
+        buf0.y.dtype = ascir.dtypes.float16
+        split.y[1].axis = [z0, z1]
+        split.y[1].strides = [z1, ascir.SizeExpr(1)]
+        split.y[1].size = [z0, z1]
+        store1 = ascir.ops.Store('store1')
+        store1.attr.sched.axis = [z0, z1]
+        store1.x = split.y[1]
+        store1.y.axis = [z0, z1]
+        store1.y.strides = [z1, ascir.SizeExpr(1)]
+        store1.y.size = [z0, z1]
+        buf1 = ascir.ops.Output('buf1')
+        buf1.x = store.y
+        buf1.y.dtype = ascir.dtypes.float16
+        NpuKernel0Graph.infer_dtypes()
+        return NpuKernel0Graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_graph = ascir.utils.debug_str(graph)
+        assert debug_graph != ""
+
+    def test_optimize_graph(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.schedule(hint_graph)
+
 class TestWorkspaceOptimize():
     @staticmethod
     def construct_graph():
