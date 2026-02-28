@@ -1812,4 +1812,18 @@ bool EnableSliceSchedule() {
       (ge::GetAutofuseFlagValue(kSliceScheduleOption) == "true"));
   return kSliceSheduleEnable;
 }
+
+Status CheckOm2UserOptionsValid(std::unordered_map<std::string, std::string> &user_options) {
+  for (const auto &opt : user_options) {
+    GELOGI("start to check option[%s], value[%s]", opt.first.c_str(), opt.second.c_str());
+    if (om2_black_map.find(opt.first) != om2_black_map.end()) {
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10005", std::vector<const char *>({"parameter"}),
+          std::vector<const char *>({opt.first.c_str()}));
+      GELOGE(ge::PARAM_INVALID, "[Check][Option]option [%s] is not supported in om2 mode.", opt.first.c_str());
+      return ge::PARAM_INVALID;
+    }
+  }
+  return ge::SUCCESS;
+}
 }  // namespace ge

@@ -48,7 +48,10 @@ static const std::unordered_set<std::string> kBoolOptions = {"", "true", "false"
 static const std::unordered_set<std::string> kStateOptions = {"", "0", "1"};
 constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
 constexpr char const *kSliceScheduleOption = "--experimental_enable_jit_executor_v2";
-
+std::unordered_set<std::string> om2_black_map = {"input_hint_shape", "dynamic_batch_size", "dynamic_image_size",
+  "dynamic_dims", "om", "singleop", "check_report", "json", "host_env_os", "host_env_cpu", "virtual_type",
+  "insert_op_conf", "external_weight", "op_name_map", "enable_small_channel", "quant_dumpable", "ac_parallel_enable",
+  "tiling_schedule_optimize", "dump_mode", "display_model_info", "atomic_clean_policy", "status_check"};
 /*
 * @brief 获取环境变量AUTOFUSE_FLAGS中对应option的值，比如AUTOFUSE_FLAGS="--enable_autofuse=true", 
 * 那么调用GetAutofuseFlagValue("--enable_autofuse"),便会返回true字符串
@@ -156,5 +159,6 @@ std::string SupportedHostEnvCpuList(std::unordered_set<std::string> &supported_o
 std::string SupportedHostEnvOsList(std::unordered_map<std::string, std::unordered_set<std::string>>
                                    &opp_supported_os_cpu);
 bool EnableSliceSchedule();
+Status CheckOm2UserOptionsValid(std::unordered_map<std::string, std::string> &user_options);
 }
 #endif  // FRAMEWORK_DOMI_ATC_IR_COMMON_H_
