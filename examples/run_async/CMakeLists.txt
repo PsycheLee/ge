@@ -36,6 +36,8 @@ set(ASCEND_LIBS
         ascendcl
         ge_runner
         fmk_parser
+        fmk_onnx_parser
+
 )
 
 # 检查库是否存在
@@ -57,7 +59,8 @@ endfunction()
 
 add_library(model_inference SHARED
         src/model_inference.cc
-        src/random_input_data_generator.cc
+        src/tensor_utils.cc
+        src/args_parser.cc
 )
 
 setup_target(model_inference)
