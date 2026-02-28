@@ -1374,10 +1374,7 @@ class TestAutofuseLoadSplitStore():
         z1 = NpuKernel0Graph.create_axis("z1", s1 / 2)
         arg1 = ascir.ops.Data('arg1', NpuKernel0Graph)
         arg1.y.dtype = ascir.dtypes.float16
-        arg2 = ascir.ops.Data('arg2', NpuKernel0Graph)
-        arg2.y.dtype = ascir.dtypes.float16
-        load = ascir.ops.Load('load1')
-        load = ascir.ops.Load('load2')
+        load = ascir.ops.Load('load')
         try:
             load.infer_dtype()
         except Exception as e:
