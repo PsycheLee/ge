@@ -70,6 +70,7 @@ class ProgramGenerator {
   AstContext ast_ctx_;
   ArgsInfo args_info_{};
   uint32_t aicpu_task_num_ = 0U;
+  uint64_t args_table_index_ = 0U;
   std::set<int64_t> model_io_offsets_;
 };
 }  // namespace ge

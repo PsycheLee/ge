@@ -110,7 +110,6 @@ Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &contex
 
 Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
   GELOGD("[OM2] start to generate task distribute code.");
-  static int32_t args_index = 0;
   std::stringstream code_stream;
   const auto op_index = context.op_index;
   const auto &kernel_name = context.task_def.kernel().kernel_name();
@@ -141,7 +140,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
                 << ");\n";
     // gen kernel launch code
     code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(" + args_var_names.str() +
-        "), args_table_.GetArgsInfo(" << args_index
+        "), args_table_.GetArgsInfo(" << context.args_table_index
         << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
         << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
@@ -162,7 +161,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
     code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
                 << ");\n";
-    code_stream << "  OM2_CHK_STATUS((AicpuKernelTaskDistribute("+ args_var_name +", args_table_.GetArgsInfo(" << args_index
+    code_stream << "  OM2_CHK_STATUS((AicpuKernelTaskDistribute("+ args_var_name +", args_table_.GetArgsInfo(" << context.args_table_index
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
@@ -172,7 +171,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   }
 
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
-  args_index++;
+  ++context.args_table_index;
   return SUCCESS;
 }
 
@@ -783,10 +782,11 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
     // addr to ptr offset
     std::string io_desc_var_name = "op" + std::to_string(op_index) + "_io_desc" + std::to_string(i);
     auto host_args_offset = context.args_info.host_args_len + host_args_offset_;
-    auto host_args_offset_str = host_args_offset == 0 ? "" : " + " + std::to_string(host_args_offset);
+    auto host_args_offset_str = std::to_string(host_args_offset);
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-      "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddr(" + host_args_offset_str + ");"));
-    args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_NOTNULL( " + io_desc_var_name + ")"));
+      "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddr(" + host_args_offset_str + "));"));
+    args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(
+        RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_NOTNULL(" + io_desc_var_name + ")"));
     GELOGD("[OM2] Set ptr_offset idx:[%zu], io index:[%zu]", args_addr_nodes_.size(), level2_addr_idx[i]);
 
     // copy shape_infos
