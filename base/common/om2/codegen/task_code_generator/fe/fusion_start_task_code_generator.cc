@@ -18,14 +18,14 @@ Status FusionStartTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCon
   context.nodes.push_back(RAW_CODE_STMT(
     "  // ============================= FUSION_START ==============================="));
   uint32_t stream_id = context.task_def.stream_id();
-  context.nodes.push_back(RAW_CODE_STMT("  OM2_CHK_STATUS(KernelFusionStartDistribute(" + std::to_string(stream_id)
-     + "));"));
+  context.nodes.push_back(RAW_CODE_STMT("  OM2_CHK_STATUS(KernelFusionStartDistribute(stream_list_[" + std::to_string(stream_id)
+     + "]));"));
   return SUCCESS;
 }
 
 Status FusionStartTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
   std::stringstream code_stream;
-  code_stream << R"(aclError KernelFusionStartDistribute(uint32_t stream_id) {
+  code_stream << R"(aclError KernelFusionStartDistribute(aclrtStream stream) {
   (void)rtKernelFusionStart(stream_id);
   return ACL_SUCCESS;
 }
