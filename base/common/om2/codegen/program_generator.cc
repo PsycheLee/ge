@@ -1266,6 +1266,7 @@ Status ProgramGenerator::GenerateKernelRegSource(Program &program) {
 }
 
 Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"rt_external_kernel.h\""));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "namespace om2 {"));
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace {")));
