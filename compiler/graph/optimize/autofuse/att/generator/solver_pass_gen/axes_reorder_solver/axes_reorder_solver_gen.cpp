@@ -1230,10 +1230,13 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   // 直接使用 ModelInfo 中的 TilingScheduleConfig
   codes += GenInput(tiling_schedule_config_.trade_off_config, all_cons);
   // 支持二次Tiling：使用调整后的核数比例（需在创建solver之前设置）
-  codes += "    // 支持二次Tiling：使用调整后的核数比例（需在创建solver之前设置）\n";
-  codes += "    if (g_secondary_tiling_ratio > 0.0) {\n";
-  codes += "      input.corenum_threshold = g_secondary_tiling_ratio;\n";
-  codes += "    }\n";
+  // 注意：g_secondary_tiling_ratio 只在 enable_group_parallel_ 为 true 时才声明
+  if (enable_group_parallel_) {
+    codes += "    // 支持二次Tiling：使用调整后的核数比例（需在创建solver之前设置）\n";
+    codes += "    if (g_secondary_tiling_ratio > 0.0) {\n";
+    codes += "      input.corenum_threshold = g_secondary_tiling_ratio;\n";
+    codes += "    }\n";
+  }
   codes += "    OP_LOGD(OP_NAME, \"input.corenum_threshold=%lf\", input.corenum_threshold);\n";
   codes += "    " + class_name + " solver(input);\n";
   codes += GenSolverRunInvoke(class_name);
