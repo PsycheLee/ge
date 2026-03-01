@@ -167,8 +167,26 @@ ASTPtr Parser::ParseTerm() {
 ASTPtr Parser::Parse() {
   tokens_ = Tokenize(expr_);
   GELOGD("tokenize success, tokens are: ");
-  for (auto &token : tokens_) {
-    GELOGD("%s", token.c_str());
+  const int32_t kMaxLen = 800;
+  std::string buf;
+  for (auto &t : tokens_) {
+    if (buf.size() + t.size() > kMaxLen) {
+      if (!buf.empty()) {
+        GELOGD("%s", buf.c_str());
+        buf.clear();
+      }
+      if (t.size() > kMaxLen) {
+        GELOGD("%s", t.c_str());
+        continue;
+      }
+    }
+    if (!buf.empty()) {
+      buf += " ";
+    }
+    buf += t;
+  }
+  if (!buf.empty()) {
+    GELOGD("%s", buf.c_str());
   }
   return ParseExpr();
 }

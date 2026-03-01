@@ -972,8 +972,9 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
   // 3. ModelInfo 惩罚配置（trade_off_config.is_enable == true）
   // 4. 默认配置
   GELOGI("[DFX] GenInput: enable_multicore_ub_tradeoff=%d, enable_group_parallel_=%d, group_num_=%zu, "
-         "trade_off_config.is_enable=%d",
-         enable_multicore_ub_tradeoff_, enable_group_parallel_, group_num_, trade_off_config.is_enable);
+         "trade_off_config.is_enable=%d, ub_ratio=%s, core_num_ratio=%s",
+         enable_multicore_ub_tradeoff_, enable_group_parallel_, group_num_, trade_off_config.is_enable,
+         Str(trade_off_config.ub_ratio).c_str(), Str(trade_off_config.core_num_ratio).c_str());
   if (enable_multicore_ub_tradeoff_) {
     // 场景1: 用户配置使能（最高优先级）
     ub_threshold_str = std::to_string(ub_threshold_);

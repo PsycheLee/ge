@@ -117,7 +117,7 @@ class STestGenConcatV2 : public ::testing::Test {
 
   void TearDown() override {
     // 清理测试生成的临时文件
-    // autofuse::test::CleanupTestArtifacts();
+    autofuse::test::CleanupTestArtifacts();
     ge::RuntimeStub::UnInstall(&stub_v_2);
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");

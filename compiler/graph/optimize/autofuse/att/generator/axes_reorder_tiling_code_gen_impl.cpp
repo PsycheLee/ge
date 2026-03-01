@@ -83,14 +83,16 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
 
-  // 统计同一ScheduleResult中的Group个数
-  size_t group_num = 0;
-  for (const auto &info : tiling_model_info_) {
-    if (info.schedule_group_ident.asc_graph_id == model_info.schedule_group_ident.asc_graph_id &&
-        info.schedule_group_ident.impl_graph_id == model_info.schedule_group_ident.impl_graph_id) {
-      group_num++;
-    }
+  // 获取同一ScheduleResult中的Group个数
+  auto key = std::make_pair(model_info.schedule_group_ident.asc_graph_id, model_info.schedule_group_ident.impl_graph_id);
+  size_t group_num = 1UL;  // 默认值为1
+  auto it = schedule_result_group_nums_.find(key);
+  if (it != schedule_result_group_nums_.end()) {
+    group_num = it->second;
   }
+  GELOGI("[DFX] GenSolverTiling: asc_graph_id=%zu, impl_graph_id=%zu, group_num=%zu, group_ids_in_map=%zu",
+         model_info.schedule_group_ident.asc_graph_id, model_info.schedule_group_ident.impl_graph_id,
+         group_num, schedule_result_group_nums_.size());
   solver_pass_manager.SetGroupNum(group_num);
 
   tiling_func_.AddLine(solver_pass_manager.GenAxesReorderClass());
@@ -109,13 +111,12 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
 
-  // 统计同一ScheduleResult中的Group个数
-  size_t group_num = 0;
-  for (const auto &info : tiling_model_info_) {
-    if (info.schedule_group_ident.asc_graph_id == model_info.schedule_group_ident.asc_graph_id &&
-        info.schedule_group_ident.impl_graph_id == model_info.schedule_group_ident.impl_graph_id) {
-      group_num++;
-    }
+  // 获取同一ScheduleResult中的Group个数
+  auto key = std::make_pair(model_info.schedule_group_ident.asc_graph_id, model_info.schedule_group_ident.impl_graph_id);
+  size_t group_num = 1UL;  // 默认值为1
+  auto it = schedule_result_group_nums_.find(key);
+  if (it != schedule_result_group_nums_.end()) {
+    group_num = it->second;
   }
   solver_pass_manager.SetGroupNum(group_num);
 
