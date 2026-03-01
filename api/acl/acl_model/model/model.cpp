@@ -2213,7 +2213,7 @@ aclError aclmdlLoadFromFileImpl(const char *modelPath, uint32_t *modelId)
     if (isSupportOm2) {
         const aclError ret = acl::Om2ModelLoadFromFileWithMem(modelPath, modelId);
         if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from file failed, path [%s]", modelPath);
+            ACL_LOG_ERROR("Load OM2 model from file failed, path [%s], errorCode is [%u]", modelPath, ret);
         }
         ACL_LOG_INFO("Successfully execute aclmdlLoadFromFile, modelId[%u], modelPath[%s]", *modelId, modelPath);
         return ret;
@@ -2272,7 +2272,7 @@ aclError aclmdlLoadFromMemImpl(const void *model, size_t modelSize, uint32_t *mo
     if (isSupportOm2) {
         auto ret = acl::Om2ModelLoadFromMemWithMem(model, modelSize, modelId);
         if (ret != ACL_SUCCESS) {
-            ACL_LOG_ERROR("Load OM2 model from memory failed");
+            ACL_LOG_ERROR("Load OM2 model from memory failed, errorCode is [%u]", ret);
         }
         ACL_LOG_INFO("Successfully execute aclmdlLoadFromMem, modelId[%u]", *modelId);
         return ret;
