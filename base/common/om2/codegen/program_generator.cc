@@ -22,7 +22,6 @@
 #include "graph/utils/tensor_utils.h"
 
 namespace ge {
-namespace {
 
 void WriteInterfaceHeader(Program &program, AstNode *node) {
   program[static_cast<size_t>(GeneratedFileIndex::kInterfaceHeaderFile)].push_back(node);
@@ -94,7 +93,7 @@ Status GetStreamFlags(const GeModelPtr &ge_model, std::vector<std::string> &stre
   return ge::GRAPH_SUCCESS;
 }
 
-void GenKernelRegConsts(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenKernelRegConsts(Program &program) {
   std::string code = R"(constexpr uint32_t kMaxJsonFileLen = 512U;
 struct BinaryBuffer {
   std::unique_ptr<uint8_t[]> data;
@@ -116,10 +115,10 @@ struct CustAicpuRegisterInfo {
   const char *func_name;
   const char *kernel_file;
 };)";
-  WriteKernelRegSource(program, RAW_CODE_STMT(code));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, code));
 }
 
-void GenKernelRegCommonFuncs(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenKernelRegCommonFuncs(Program &program) {
   std::stringstream code;
   EMIT_CODE(code, R"(BinaryBuffer ReadBinaryFileToBuffer(const std::string &file_path) {
   BinaryBuffer result;
@@ -171,10 +170,10 @@ aclError GenerateJsonFile(const AicpuRegisterInfo &register_info, std::string &j
   ofs << json_data;
   return ACL_SUCCESS;
 })");
-  WriteKernelRegSource(program, RAW_CODE_STMT(code.str()));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
 }
 
-void GenKernelRegFuncsImpl(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenKernelRegFuncsImpl(Program &program) {
   std::string code = R"(void AssembleAicpuLoadOptions(aclrtBinaryLoadOptions &load_options, int32_t cpu_kernel_mode) {
   aclrtBinaryLoadOption option;
   load_options.numOpt = 1;
@@ -223,7 +222,7 @@ aclError RegisterCustAicpuKernel(aclrtBinHandle &bin_handle, aclrtFuncHandle &fu
   OM2_CHK_STATUS(aclrtRegisterCpuFunc(bin_handle, register_info.func_name, register_info.kernel_name, &func_handle));
   return ACL_SUCCESS;
 })";
-  WriteKernelRegSource(program, RAW_CODE_STMT(code));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, code));
 }
 
 Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, const OpDescPtr &op_desc,
@@ -283,42 +282,35 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
   return SUCCESS;
 }
 
-Status GenRegisterKernelsImpl(Om2CodegenContext &context, Program &program) {
-  const ComputeGraphPtr compute_graph = context.ge_model->GetGraph();
-  std::unordered_map<int64_t, OpDescPtr> op_list;
-  for (const auto &node : compute_graph->GetDirectNode()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    op_list[op_desc->GetId()] = op_desc;
-  }
-  const auto &model_task_def = context.ge_model->GetModelTaskDefPtr();
+Status ProgramGenerator::GenRegisterKernelsImpl(Program &program) {
+  const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   std::vector<AstNode *> ast_nodes;
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
-    auto &task_code_generator = context.task_code_generator_list.at(i);
+    auto &task_code_generator = task_code_generator_list_.at(i);
     GE_ASSERT_NOTNULL(task_code_generator, "Task code generator from type %d and task index %zu has not been created.",
                       task_def->type(), i);
     auto op_index = task_code_generator->ParseOpIndex(*task_def);
     if (op_index != kInvalidOpIndex &&
         Om2CodegenUtils::RequireBinaryKernel(static_cast<ModelTaskType>(task_def->type()))) {
-      const OpDescPtr op_desc = op_list.at(op_index);
-      GE_ASSERT_SUCCESS(
-          GenBinRegisterCode(context.ast_ctx, ast_nodes, op_desc, *task_def, context.func_handle_indices));
+      const OpDescPtr op_desc = FindOpDescByIndex(op_index);
+      GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %ld.", op_index);
+      GE_ASSERT_SUCCESS(GenBinRegisterCode(ast_ctx_, ast_nodes, op_desc, *task_def, func_handle_indices_));
     }
   }
-  context.runtime_param.kernel_bin_num = context.func_handle_indices.size();
-  WriteKernelRegSource(program, RAW_CODE_STMT("aclError Om2Model::RegisterKernels() {"));
+  runtime_param_.kernel_bin_num = func_handle_indices_.size();
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, "aclError Om2Model::RegisterKernels() {"));
   program[static_cast<size_t>(GeneratedFileIndex::kKernelRegistryFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kKernelRegistryFile)].end(), ast_nodes.begin(), ast_nodes.end());
-  WriteKernelRegSource(program, RAW_CODE_STMT("  return ACL_SUCCESS;"));
-  WriteKernelRegSource(program, RAW_CODE_STMT("}"));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, "  return ACL_SUCCESS;"));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, "}"));
   GELOGD("[OM2] Om2Model::RegisterKernels() func is successfully generated.");
   return SUCCESS;
 }
 
-Status GenAicpuArgsCommon(Om2CodegenContext &context, Program &program) {
+Status ProgramGenerator::GenAicpuArgsCommon(Program &program) {
   std::string getHostArgsFunc = R"(constexpr uint32_t kAicpuArgsExtInfoAddrOffset = 12U;
 constexpr uint32_t kAicpuArgsio_addr_offset = 20U;
 
@@ -371,13 +363,12 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *a
   return ACL_SUCCESS;
 }  
 )";
-  WriteLoadAndRunSource(program, RAW_CODE_STMT(getHostArgsFunc));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, getHostArgsFunc));
   return SUCCESS;
 }
 
-Status GenConstInputs(Om2CodegenContext &context, std::vector<AstNode *> &const_input_ast_nodes,
-                      const OpDescPtr &op_desc,
-                      std::unordered_map<int64_t, std::string> &weight_offset_to_varname) {
+Status ProgramGenerator::GenConstInputs(std::vector<AstNode *> &const_input_ast_nodes, const OpDescPtr &op_desc,
+                                        std::unordered_map<int64_t, std::string> &weight_offset_to_varname) {
   const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
   for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
     if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
@@ -393,7 +384,7 @@ Status GenConstInputs(Om2CodegenContext &context, std::vector<AstNode *> &const_
         continue;
       }
       std::string input_ptr_name = "const_" + std::to_string(weight_offset_to_varname.size());
-      const_input_ast_nodes.push_back(RAW_CODE_STMT("  auto " + input_ptr_name + " = GET_ADDR(total_weight_mem_ptr_, " +
+      const_input_ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  auto " + input_ptr_name + " = GET_ADDR(total_weight_mem_ptr_, " +
         std::to_string(data_offset) + ");"));
       weight_offset_to_varname[data_offset] = input_ptr_name;
     }
@@ -447,34 +438,34 @@ Status BuildOpInputEdges(const ComputeGraphPtr &compute_graph,
   return SUCCESS;
 }
 
-Status GenArgsTableImpl(Om2CodegenContext &context, std::vector<AstNode *> &ast_nodes) {
+Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
   std::string InitHead =
       R"(aclError Om2ArgsTable::Init() {
-  args_size_ = )" + std::to_string(context.args_info.host_args_len) + R"(;
+  args_size_ = )" + std::to_string(args_info_.host_args_len) + R"(;
   host_args_.clear();)";
-  ast_nodes.push_back(RAW_CODE_STMT(InitHead));
-  ast_nodes.push_back(RAW_CODE_STMT("  host_args_.resize(args_size_);"));
-  ast_nodes.push_back(RAW_CODE_STMT(
+  ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, InitHead));
+  ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, "  host_args_.resize(args_size_);"));
+  ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_,
     "  OM2_CHK_STATUS(aclrtMalloc(&dev_args_, args_size_, ACL_MEM_MALLOC_HUGE_FIRST));"));
   
   std::stringstream code_stream;
   EMIT_CODE(code_stream, "  args_info_ = {");
-  for (size_t i = 0UL; i < context.args_info.args_offset.size(); ++i) {
+  for (size_t i = 0UL; i < args_info_.args_offset.size(); ++i) {
     EMIT_CODE(code_stream,
-              "    {GetHostArgAddr(" + std::to_string(context.args_info.args_offset[i]) + "), GetDevArgAddr(" + std::
-              to_string(context.args_info.args_offset[i]) + "), "
-              + std::to_string(context.args_info.args_sizes[i]) + "},");
+              "    {GetHostArgAddr(" + std::to_string(args_info_.args_offset[i]) + "), GetDevArgAddr(" + std::
+              to_string(args_info_.args_offset[i]) + "), "
+              + std::to_string(args_info_.args_sizes[i]) + "},");
   }
   EMIT_CODE(code_stream, "  };");
 
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
-  for (size_t i = 0UL; i < context.args_info.io_addr_offset.size(); ++i) {
-    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(context.args_info.io_addr_offset[i]) +"),");
+  for (size_t i = 0UL; i < args_info_.io_addr_offset.size(); ++i) {
+    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info_.io_addr_offset[i]) +"),");
   }
   EMIT_CODE(code_stream, "  };");
   EMIT_CODE(code_stream, "  return ACL_SUCCESS;");
   EMIT_CODE(code_stream, "}");
-  ast_nodes.push_back(RAW_CODE_STMT(code_stream.str()));
+  ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, code_stream.str()));
 
   // GetHostArgs
   std::string getHostArgsFunc = R"(Om2ArgsTable::~Om2ArgsTable() {
@@ -506,11 +497,95 @@ aclError Om2ArgsTable::CopyArgsToDevice() {
   return ACL_SUCCESS;
 }
 )";
-  ast_nodes.push_back(RAW_CODE_STMT(getHostArgsFunc));
+  ast_nodes.push_back(RAW_CODE_STMT(ast_ctx_, getHostArgsFunc));
   return SUCCESS;
 }
 
-void GenInterfaceHeaderMacros(Om2CodegenContext &context, Program &program) {
+Status ProgramGenerator::Init(const GeModelPtr &model) {
+  ge_model_ = model;
+  runtime_param_ = {};
+  op_list_.clear();
+  task_code_generator_list_.clear();
+  func_handle_indices_.clear();
+  args_info_ = {};
+  aicpu_task_num_ = 0U;
+  model_io_offsets_.clear();
+
+  GE_ASSERT_NOTNULL(ge_model_);
+  GE_ASSERT_SUCCESS(PrepareGraphData());
+  GE_ASSERT_SUCCESS(InitRuntimeParams());
+  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators());
+  return SUCCESS;
+}
+
+Status ProgramGenerator::PrepareGraphData() {
+  const auto compute_graph = ge_model_->GetGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_TRUE(!Om2CodegenUtils::IsUnsupportedNodeType(op_desc->GetType()),
+                   "[OM2] Unsupported node type %s, op_name=%s", op_desc->GetType().c_str(),
+                   op_desc->GetName().c_str());
+    op_list_[op_desc->GetId()] = op_desc;
+  }
+  return SUCCESS;
+}
+
+Status ProgramGenerator::InitRuntimeParams() {
+  (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_MEMORY_SIZE, runtime_param_.mem_size);
+  (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_WEIGHT_SIZE, runtime_param_.weight_size);
+  (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_STREAM_NUM, runtime_param_.stream_num);
+  (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_NOTIFY_NUM, runtime_param_.notify_num);
+  (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_EVENT_NUM, runtime_param_.event_num);
+  (void)AttrUtils::GetInt(ge_model_, ATTR_MODEL_LABEL_NUM, runtime_param_.label_num);
+  return SUCCESS;
+}
+
+Status ProgramGenerator::CreateTaskCodeGenerators() {
+  const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
+  GE_ASSERT_NOTNULL(model_task_def);
+  const size_t task_size = static_cast<size_t>(model_task_def->task_size());
+  task_code_generator_list_.resize(task_size);
+  for (size_t i = 0UL; i < task_size; ++i) {
+    domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
+    auto task_type = static_cast<ModelTaskType>(task_def->type());
+    auto &task_code_generator = task_code_generator_list_.at(i);
+    task_code_generator = TaskCodeGeneratorFactory::Instance().Create(task_type);
+    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
+      const auto op_index =
+          (task_code_generator == nullptr) ? kInvalidOpIndex : task_code_generator->ParseOpIndex(*task_def);
+      if (task_code_generator == nullptr || op_index == kInvalidOpIndex) {
+        GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+               task_def->DebugString().c_str());
+      } else {
+        const auto op_desc = FindOpDescByIndex(op_index);
+        if (op_desc == nullptr) {
+          GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%ld, task def %s",
+                 static_cast<int32_t>(task_type), op_index, task_def->DebugString().c_str());
+        } else {
+          GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op_index=%ld, task def %s",
+                 static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index,
+                 task_def->DebugString().c_str());
+        }
+      }
+      return FAILED;
+    }
+    GE_ASSERT_NOTNULL(task_code_generator, "Failed to create task code generator from type %d, task index %zu",
+                      task_def->type(), i);
+    GELOGD("[OM2] TaskCodeGenerator for type %d is successfully created.", task_type);
+  }
+  return SUCCESS;
+}
+
+OpDescPtr ProgramGenerator::FindOpDescByIndex(int64_t op_index) const {
+  const auto it = op_list_.find(op_index);
+  return (it == op_list_.end()) ? nullptr : it->second;
+}
+
+void ProgramGenerator::GenInterfaceHeaderMacros(Program &program) {
   std::string macros = R"(#define OM2_CHK_STATUS(expr, ...)            \
 do {                                       \
   const aclError _chk_status = (expr);     \
@@ -540,10 +615,10 @@ do {                                       \
 
 #define OM2_MAKE_GUARD(var, callback) const ::om2::ScopeGuard const_guard_##var(callback)
 )";
-  WriteInterfaceHeader(program, RAW_CODE_STMT(macros));
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, macros));
 }
 
-void GenInterfaceHeaderCommonFunc(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenInterfaceHeaderCommonFunc(Program &program) {
   std::string funcs = R"(template<typename T>
 inline T *PtrAdd(T *const ptr, const size_t max_buf_len, const size_t idx) {
   if ((ptr != nullptr) && (idx < max_buf_len)) {
@@ -581,14 +656,14 @@ inline std::vector<uint64_t> FlattenHostArgs(Args&&... args) {
   return buf;
 }
 )";
-  WriteInterfaceHeader(program, RAW_CODE_STMT(funcs));
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, funcs));
 }
 
-Status GenInterfaceHeaderCommonPart(Om2CodegenContext &context, Program &program) {
+Status ProgramGenerator::GenInterfaceHeaderCommonPart(Program &program) {
   size_t input_num = 0U;
-  GE_ASSERT_SUCCESS(GetModelInputNumber(context.ge_model, input_num));
+  GE_ASSERT_SUCCESS(GetModelInputNumber(ge_model_, input_num));
   size_t output_num = 0U;
-  GE_ASSERT_SUCCESS(GetModelOutputNumber(context.ge_model, output_num));
+  GE_ASSERT_SUCCESS(GetModelOutputNumber(ge_model_, output_num));
   std::string content = R"(constexpr int32_t INPUT_NUM = )" + std::to_string(input_num) + R"(;
 constexpr int32_t OUTPUT_NUM = )" +
                         std::to_string(output_num) + R"(;
@@ -638,11 +713,11 @@ class ScopeGuard {
  private:
   std::function<void()> on_exit_scope_;
 };)";
-  WriteInterfaceHeader(program, RAW_CODE_STMT(content));
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, content));
   return SUCCESS;
 }
 
-void GenInterfaceHeaderOm2ArgsTableClass(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenInterfaceHeaderOm2ArgsTableClass(Program &program) {
   std::string om2ArgsTableStr = R"(class Om2ArgsTable {
  public:
   Om2ArgsTable() = default;
@@ -659,10 +734,10 @@ void GenInterfaceHeaderOm2ArgsTableClass(Om2CodegenContext &context, Program &pr
   void *dev_args_;
   std::vector<void *> iow_args_addrs_;
 };)";
-  WriteInterfaceHeader(program, RAW_CODE_STMT(om2ArgsTableStr));
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, om2ArgsTableStr));
 }
 
-void GenInterfaceHeaderOm2ModelClass(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenInterfaceHeaderOm2ModelClass(Program &program) {
   std::stringstream code;
   EMIT_CODE(code, R"(
 class Om2Model {
@@ -678,20 +753,20 @@ class Om2Model {
  private:
   void *host_weight_mem_ptr_;
   aclmdlRI model_handle_;)");
-  if (context.runtime_param.kernel_bin_num > 0U) {
+  if (runtime_param_.kernel_bin_num > 0U) {
     EMIT_CODE(code, "  std::vector<aclrtBinHandle> bin_handles_;");
     EMIT_CODE(code, "  std::vector<aclrtFuncHandle> func_handles_;");
   }
-  if (context.runtime_param.stream_num > 0U) {
+  if (runtime_param_.stream_num > 0U) {
     EMIT_CODE(code, "  std::vector<aclrtStream> stream_list_;");
   }
-  if (context.runtime_param.notify_num > 0U) {
+  if (runtime_param_.notify_num > 0U) {
     EMIT_CODE(code, "  std::vector<aclrtNotify> notify_list_;");
   }
-  if (context.runtime_param.event_num > 0U) {
+  if (runtime_param_.event_num > 0U) {
     EMIT_CODE(code, "  std::vector<aclrtEvent> event_list_;");
   }
-  if (context.runtime_param.label_num > 0U) {
+  if (runtime_param_.label_num > 0U) {
     EMIT_CODE(code, "  std::vector<aclrtLabel> label_list_;");
     EMIT_CODE(code, "  aclrtLabelList aclrt_label_list_;");
   }
@@ -704,11 +779,11 @@ class Om2Model {
   uint64_t kernel_id_;
   std::vector<void *> dev_ext_info_mem_ptrs_;
 };)");
-  WriteInterfaceHeader(program, RAW_CODE_STMT(code.str()));
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model class definition is generated.");
 }
 
-void GenInterfaceHeaderExternalApi(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenInterfaceHeaderExternalApi(Program &program) {
   std::string content = R"(#ifdef __cplusplus
 extern "C" {
 #endif
@@ -722,10 +797,10 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
 }
 #endif
 )";
-  WriteInterfaceHeader(program, RAW_CODE_STMT(content));
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, content));
 }
 
-void GenOm2ModelConstructor(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenOm2ModelConstructor(Program &program) {
   std::stringstream code;
   EMIT_CODE(
       code,
@@ -734,37 +809,37 @@ void GenOm2ModelConstructor(Om2CodegenContext &context, Program &program) {
   for (size_t i = 0; i < bin_num; ++i) {
     bin_info_map_[std::string(bin_files[i])] = BinDataInfo{bin_data[i], bin_size[i]};
   })");
-  if (context.runtime_param.kernel_bin_num > 0U) {
-    EMIT_CODE(code, "  bin_handles_.resize(" + std::to_string(context.runtime_param.kernel_bin_num) + ");");
-    EMIT_CODE(code, "  func_handles_.resize(" + std::to_string(context.runtime_param.kernel_bin_num) + ");");
+  if (runtime_param_.kernel_bin_num > 0U) {
+    EMIT_CODE(code, "  bin_handles_.resize(" + std::to_string(runtime_param_.kernel_bin_num) + ");");
+    EMIT_CODE(code, "  func_handles_.resize(" + std::to_string(runtime_param_.kernel_bin_num) + ");");
   }
-  if (context.runtime_param.stream_num > 0U) {
-    EMIT_CODE(code, "  stream_list_.resize(" + std::to_string(context.runtime_param.stream_num) + ");");
+  if (runtime_param_.stream_num > 0U) {
+    EMIT_CODE(code, "  stream_list_.resize(" + std::to_string(runtime_param_.stream_num) + ");");
   }
-  if (context.runtime_param.notify_num > 0U) {
-    EMIT_CODE(code, "  notify_list_.resize(" + std::to_string(context.runtime_param.notify_num) + ");");
+  if (runtime_param_.notify_num > 0U) {
+    EMIT_CODE(code, "  notify_list_.resize(" + std::to_string(runtime_param_.notify_num) + ");");
   }
-  if (context.runtime_param.event_num > 0U) {
-    EMIT_CODE(code, "  event_list_.resize(" + std::to_string(context.runtime_param.event_num) + ");");
+  if (runtime_param_.event_num > 0U) {
+    EMIT_CODE(code, "  event_list_.resize(" + std::to_string(runtime_param_.event_num) + ");");
   }
-  if (context.runtime_param.label_num > 0U) {
-    EMIT_CODE(code, "  label_list_.resize(" + std::to_string(context.runtime_param.label_num) + ");");
+  if (runtime_param_.label_num > 0U) {
+    EMIT_CODE(code, "  label_list_.resize(" + std::to_string(runtime_param_.label_num) + ");");
   }
   EMIT_CODE(code, "}");
-  WriteResourcesSource(program, RAW_CODE_STMT(code.str()));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model constructor implementation is generated.");
 }
 
-void GenOm2ModelDestructor(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenOm2ModelDestructor(Program &program) {
   std::string content = R"(Om2Model::~Om2Model() {
   (void)ReleaseResources();
 })";
-  WriteResourcesSource(program, RAW_CODE_STMT(content));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, content));
   GELOGD("[OM2] Om2Model destructor implementation is generated.");
 }
 
-Status GenInitResourcesImpl(Om2CodegenContext &context, Program &program) {
-  auto model_task_def = context.ge_model->GetModelTaskDefPtr();
+Status ProgramGenerator::GenInitResourcesImpl(Program &program) {
+  auto model_task_def = ge_model_->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
 
   std::stringstream code;
@@ -784,12 +859,12 @@ Status GenInitResourcesImpl(Om2CodegenContext &context, Program &program) {
                       std::to_string(model_task_def->weight_size()) + R"(, ACL_MEMCPY_HOST_TO_DEVICE));
 )");
   EMIT_CODE(code, "  // 4. 创建其他资源");
-  if (context.runtime_param.stream_num > 0U) {
+  if (runtime_param_.stream_num > 0U) {
     EMIT_CODE(code, "  // 创建下沉Stream并绑定模型");
-    std::vector<std::string> stream_flags_list(context.runtime_param.stream_num);
-    GE_ASSERT_SUCCESS(GetStreamFlags(context.ge_model, stream_flags_list));
+    std::vector<std::string> stream_flags_list(runtime_param_.stream_num);
+    GE_ASSERT_SUCCESS(GetStreamFlags(ge_model_, stream_flags_list));
     std::stringstream create_and_bind_stream_content;
-    for (uint32_t i = 0U; i < context.runtime_param.stream_num; ++i) {
+    for (uint32_t i = 0U; i < runtime_param_.stream_num; ++i) {
       const std::string &flag_var_name = "stream" + std::to_string(i) + "_flag";
       create_and_bind_stream_content << "  uint32_t " << flag_var_name << " = " << stream_flags_list[i] << ";"
                                      << std::endl;
@@ -801,21 +876,21 @@ Status GenInitResourcesImpl(Om2CodegenContext &context, Program &program) {
     EMIT_CODE(code, create_and_bind_stream_content.str());
     EMIT_CODE(code, "  is_stream_list_bind_ = true;");
   }
-  if (context.runtime_param.notify_num > 0U) {
+  if (runtime_param_.notify_num > 0U) {
     EMIT_CODE(code, "  // 创建Notify");
-    EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(context.runtime_param.notify_num) + "; ++i) {");
+    EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(runtime_param_.notify_num) + "; ++i) {");
     EMIT_CODE(code, "    OM2_CHK_STATUS(aclrtCreateNotify(&notify_list_[i], ACL_NOTIFY_DEVICE_USE_ONLY));");
     EMIT_CODE(code, "  }");
   }
-  if (context.runtime_param.event_num > 0U) {
+  if (runtime_param_.event_num > 0U) {
     EMIT_CODE(code, "  // 创建Event");
-    EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(context.runtime_param.event_num) + "; ++i) {");
+    EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(runtime_param_.event_num) + "; ++i) {");
     EMIT_CODE(code, "    OM2_CHK_STATUS(aclrtCreateEventWithFlag(&event_list_[i], ACL_EVENT_SYNC));");
     EMIT_CODE(code, "  }");
   }
-  if (context.runtime_param.label_num > 0U) {
+  if (runtime_param_.label_num > 0U) {
     EMIT_CODE(code, "  // 创建Label");
-    EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(context.runtime_param.label_num) + "; ++i) {");
+    EMIT_CODE(code, "  for (size_t i = 0; i < " + std::to_string(runtime_param_.label_num) + "; ++i) {");
     EMIT_CODE(code, "    OM2_CHK_STATUS(aclrtCreateLabel(&label_list_[i]));");
     EMIT_CODE(code, "  }");
     EMIT_CODE(code,
@@ -824,19 +899,19 @@ Status GenInitResourcesImpl(Om2CodegenContext &context, Program &program) {
   EMIT_CODE(code, "  args_table_.Init();");
   EMIT_CODE(code, "  return ACL_SUCCESS;");
   EMIT_CODE(code, "}");
-  WriteResourcesSource(program, RAW_CODE_STMT(code.str()));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD(
       "[OM2] Om2Model::InitResources() implementation is generated, resource summary: "
       "kernel_bins=%u, streams=%u, notifies=%u, events=%u, labels=%u",
-      context.runtime_param.kernel_bin_num, context.runtime_param.stream_num, context.runtime_param.notify_num,
-      context.runtime_param.event_num, context.runtime_param.label_num);
+      runtime_param_.kernel_bin_num, runtime_param_.stream_num, runtime_param_.notify_num,
+      runtime_param_.event_num, runtime_param_.label_num);
   return SUCCESS;
 }
 
-void GenReleaseResourcesImpl(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
   std::stringstream code;
   EMIT_CODE(code, "aclError Om2Model::ReleaseResources() {");
-  if (context.runtime_param.label_num > 0U) {
+  if (runtime_param_.label_num > 0U) {
     EMIT_CODE(code, R"(
   for (auto label : label_list_) {
     if (label != nullptr) {
@@ -845,19 +920,19 @@ void GenReleaseResourcesImpl(Om2CodegenContext &context, Program &program) {
   }
   OM2_CHK_STATUS(aclrtDestroyLabelList(aclrt_label_list_));)");
   }
-  if (context.runtime_param.event_num > 0U) {
+  if (runtime_param_.event_num > 0U) {
     EMIT_CODE(code, R"(
   for (auto event : event_list_) {
     OM2_CHK_STATUS(aclrtDestroyEvent(event));
   })");
   }
-  if (context.runtime_param.notify_num > 0U) {
+  if (runtime_param_.notify_num > 0U) {
     EMIT_CODE(code, R"(
   for (auto notify : notify_list_) {
     OM2_CHK_STATUS(aclrtDestroyNotify(notify));
   })");
   }
-  if (context.runtime_param.stream_num > 0U) {
+  if (runtime_param_.stream_num > 0U) {
     EMIT_CODE(code, R"(
   if (is_stream_list_bind_) {
     for (auto stream : stream_list_) {
@@ -868,7 +943,7 @@ void GenReleaseResourcesImpl(Om2CodegenContext &context, Program &program) {
     OM2_CHK_STATUS(aclrtDestroyStream(stream));
   })");
   }
-  if (context.runtime_param.kernel_bin_num > 0U) {
+  if (runtime_param_.kernel_bin_num > 0U) {
     EMIT_CODE(code, R"(
   for (auto bin_handle : bin_handles_) {
     OM2_CHK_STATUS(aclrtBinaryUnLoad(bin_handle));
@@ -885,21 +960,15 @@ void GenReleaseResourcesImpl(Om2CodegenContext &context, Program &program) {
   }
   return ACL_SUCCESS;
 })");
-  WriteResourcesSource(program, RAW_CODE_STMT(code.str()));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model::ReleaseResources() implementation is generated.");
 }
 
-Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_code,
-                   std::vector<AstNode *> &dist_impl_code) {
-  load_impl_code.push_back(RAW_CODE_STMT("aclError Om2Model::Load() {"));
-  std::unordered_map<int64_t, OpDescPtr> op_list;
-  const ComputeGraphPtr compute_graph = context.ge_model->GetGraph();
-  for (const auto &node : compute_graph->GetDirectNode()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    op_list[op_desc->GetId()] = op_desc;
-  }
-  const auto &model_task_def = context.ge_model->GetModelTaskDefPtr();
+Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
+                                     std::vector<AstNode *> &dist_impl_code) {
+  load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "aclError Om2Model::Load() {"));
+  const ComputeGraphPtr compute_graph = ge_model_->GetGraph();
+  const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
   GE_ASSERT_NOTNULL(model_task_def);
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   std::vector<AstNode *> distribution_code;
@@ -912,64 +981,59 @@ Status GenLoadImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
     auto task_type = static_cast<ModelTaskType>(task_def->type());
-    // TODO: 适配所有task类型后去除
-    if (!Om2CodegenUtils::IsSupportedTask(task_type)) {
-      GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-             task_def->DebugString().c_str());
-      return FAILED;
-    }
-    auto &task_code_generator = context.task_code_generator_list.at(i);
+    auto &task_code_generator = task_code_generator_list_.at(i);
     GE_ASSERT_NOTNULL(task_code_generator, "Task code generator from type %d and task index %zu has not been created.",
                       task_def->type(), i);
     const auto op_index = task_code_generator->ParseOpIndex(*task_def);
     if (model_task_types.find(task_type) == model_task_types.end()) {
-      TaskDistributionImplContext task_codegen_ctx = {.ast_ctx = context.ast_ctx, .nodes = dist_impl_code};
+      TaskDistributionImplContext task_codegen_ctx = {.ast_ctx = ast_ctx_, .nodes = dist_impl_code};
       GE_ASSERT_SUCCESS(task_code_generator->GenDistributionImplCode(task_codegen_ctx));
       model_task_types.insert(task_type);
     }
     if (op_index == kInvalidOpIndex) {
       TaskDistributionContext task_dist_ctx = {
-        context.ast_ctx, distribution_code, nullptr,
-        *task_def, op_index, context.func_handle_indices, op_id_to_input_edges, weight_offset_to_varname,
-        context.runtime_param, context.aicpu_task_num, context.args_info, context.model_io_offsets
+        ast_ctx_, distribution_code, nullptr,
+        *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
+        runtime_param_, aicpu_task_num_, args_info_, model_io_offsets_
       };
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     } else {
-      const OpDescPtr op_desc = op_list.at(op_index);
-      GE_ASSERT_SUCCESS(GenConstInputs(context, const_input_ast_nodes, op_desc, weight_offset_to_varname));
+      const OpDescPtr op_desc = FindOpDescByIndex(op_index);
+      GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %ld.", op_index);
+      GE_ASSERT_SUCCESS(GenConstInputs(const_input_ast_nodes, op_desc, weight_offset_to_varname));
       TaskDistributionContext task_dist_ctx = {
-        context.ast_ctx, distribution_code, op_desc,
-        *task_def, op_index, context.func_handle_indices, op_id_to_input_edges, weight_offset_to_varname,
-        context.runtime_param, context.aicpu_task_num, context.args_info, context.model_io_offsets
+        ast_ctx_, distribution_code, op_desc,
+        *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
+        runtime_param_, aicpu_task_num_, args_info_, model_io_offsets_
       };
       auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type)
                              ? task_def->kernel_with_handle().context().kernel_type()
                              : task_def->kernel().context().kernel_type();
       if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
-        context.aicpu_task_num++;
+        aicpu_task_num_++;
       }
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     }
     GELOGI("[OM2] Task launch code is generated, op_index=%ld, task_type=%d", op_index, task_type);
   }
-  load_impl_code.push_back(RAW_CODE_STMT("  dev_ext_info_mem_ptrs_.resize(" + std::to_string(context.aicpu_task_num) + ");"));
+  load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "  dev_ext_info_mem_ptrs_.resize(" + std::to_string(aicpu_task_num_) + ");"));
   load_impl_code.insert(load_impl_code.end(), const_input_ast_nodes.begin(), const_input_ast_nodes.end());
   load_impl_code.insert(load_impl_code.end(), distribution_code.begin(), distribution_code.end());
   std::stringstream code;
   EMIT_CODE(code, "  OM2_CHK_STATUS(aclmdlRIBuildEnd(model_handle_, nullptr));");
   EMIT_CODE(code, "  return ACL_SUCCESS;");
   EMIT_CODE(code, "}");
-  load_impl_code.push_back(RAW_CODE_STMT(code.str()));
+  load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, code.str()));
   GELOGD("[OM2] Om2Model::Load() implementation is generated.");
   return SUCCESS;
 }
 
-Status GenRunImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_code) {
+Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   std::stringstream input_memcpy_tensor_data_content;
   std::stringstream output_memcpy_tensor_data_content;
   std::stringstream input_memcpy_tensor_data_async_content;
   std::stringstream output_memcpy_tensor_data_async_content;
-  auto compute_graph = context.ge_model->GetGraph();
+  auto compute_graph = ge_model_->GetGraph();
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
@@ -983,7 +1047,7 @@ Status GenRunImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_
       }
       auto output_offsets = op_desc->GetOutputOffset();
       GE_ASSERT_TRUE(!output_offsets.empty());
-      context.model_io_offsets.emplace(output_offsets[0]);
+      model_io_offsets_.emplace(output_offsets[0]);
       const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
       input_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
                                        << output_offsets[0] << ");" << std::endl;
@@ -1014,7 +1078,7 @@ Status GenRunImpl(Om2CodegenContext &context, std::vector<AstNode *> &load_impl_
         GE_IF_BOOL_EXEC(tensor_desc == nullptr,
                         GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                         continue);
-        context.model_io_offsets.emplace(input_offsets[i]);
+        model_io_offsets_.emplace(input_offsets[i]);
         const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
         output_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
                                           << input_offsets[i] << ");" << std::endl;
@@ -1082,12 +1146,12 @@ aclError Om2Model::Run(
   return ACL_SUCCESS;
 }
 )";
-  load_impl_code.push_back(RAW_CODE_STMT(content));
+  load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, content));
   GELOGD("[OM2] Om2Model::Run() and Om2Model::RunAsync() implementation is generated.");
   return SUCCESS;
 }
 
-void GenExternalApiImpl(Om2CodegenContext &context, Program &program) {
+void ProgramGenerator::GenExternalApiImpl(Program &program) {
   std::string content =
       R"(aclError Om2ModelCreate(om2::Om2ModelHandle *model_handle, const char **bin_files, const void **bin_data, size_t *bin_size, int bin_num, void *host_weight_mem_ptr, uint64_t *session_id) {
   if (*model_handle != nullptr) {
@@ -1128,11 +1192,10 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle) {
   delete static_cast<om2::Om2Model*>(*model_handle);
   return ACL_SUCCESS;
 })";
-  WriteLoadAndRunSource(program, RAW_CODE_STMT(content));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, content));
 }
-}  // namespace
 
-Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
+Status ProgramGenerator::GenerateInterfaceHeader(Program &program) {
   std::string include_header = R"(#include <iostream>
 #include <cstddef>
 #include <ctime>
@@ -1151,90 +1214,89 @@ Status GenerateInterfaceHeader(Om2CodegenContext &context, Program &program) {
 #include "acl/acl_base.h"
 #include "exe_graph/runtime/tensor.h"
 )";
-  WriteInterfaceHeader(program, RAW_CODE_STMT(include_header));
-  GenInterfaceHeaderMacros(context, program);
-  GenInterfaceHeaderCommonFunc(context, program);
-  WriteInterfaceHeader(program, RAW_CODE_STMT("namespace om2 {"));
-  GE_ASSERT_SUCCESS(GenInterfaceHeaderCommonPart(context, program));
-  GenInterfaceHeaderOm2ArgsTableClass(context, program);
-  GenInterfaceHeaderOm2ModelClass(context, program);
-  WriteInterfaceHeader(program, RAW_CODE_STMT("} // namespace om2"));
-  GenInterfaceHeaderExternalApi(context, program);
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, include_header));
+  GenInterfaceHeaderMacros(program);
+  GenInterfaceHeaderCommonFunc(program);
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, "namespace om2 {"));
+  GE_ASSERT_SUCCESS(GenInterfaceHeaderCommonPart(program));
+  GenInterfaceHeaderOm2ArgsTableClass(program);
+  GenInterfaceHeaderOm2ModelClass(program);
+  WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, "} // namespace om2"));
+  GenInterfaceHeaderExternalApi(program);
   return SUCCESS;
 }
 
-Status GenerateResourcesSource(Om2CodegenContext &context, Program &program) {
-  WriteResourcesSource(program, RAW_CODE_STMT("#include \"" + context.ge_model->GetName() + "_interface.h\"\n"));
-  WriteResourcesSource(program, RAW_CODE_STMT(("namespace om2 {")));
-  GenOm2ModelConstructor(context, program);
-  GenOm2ModelDestructor(context, program);
-  GE_ASSERT_SUCCESS(GenInitResourcesImpl(context, program));
-  GenReleaseResourcesImpl(context, program);
-  WriteResourcesSource(program, RAW_CODE_STMT(("} // namespace om2")));
+Status ProgramGenerator::GenerateResourcesSource(Program &program) {
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace om2 {")));
+  GenOm2ModelConstructor(program);
+  GenOm2ModelDestructor(program);
+  GE_ASSERT_SUCCESS(GenInitResourcesImpl(program));
+  GenReleaseResourcesImpl(program);
+  WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
   GELOGD("[OM2] Interface header file code is generated.");
   return SUCCESS;
 }
 
-Status GenerateArgsManagerSource(Om2CodegenContext &context, Program &program) {
-  WriteArgManagerSource(program, RAW_CODE_STMT("#include \"" + context.ge_model->GetName() + "_interface.h\"\n"));
-  WriteArgManagerSource(program, RAW_CODE_STMT(("namespace om2 {")));
+Status ProgramGenerator::GenerateArgsManagerSource(Program &program) {
+  WriteArgManagerSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
+  WriteArgManagerSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace om2 {")));
   std::vector<AstNode *> args_table_impl_ast_nodes;
-  GE_ASSERT_SUCCESS(GenArgsTableImpl(context, args_table_impl_ast_nodes));
+  GE_ASSERT_SUCCESS(GenArgsTableImpl(args_table_impl_ast_nodes));
   program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)].end(), args_table_impl_ast_nodes.begin(),
       args_table_impl_ast_nodes.end());
-  WriteArgManagerSource(program, RAW_CODE_STMT(("} // namespace om2")));
+  WriteArgManagerSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
   GELOGD("[OM2] Args Manager source file code is generated.");
   return SUCCESS;
 }
 
-Status GenerateKernelRegSource(Om2CodegenContext &context, Program &program) {
-  WriteKernelRegSource(program, RAW_CODE_STMT("#include \"" + context.ge_model->GetName() + "_interface.h\"\n"));
-  WriteKernelRegSource(program, RAW_CODE_STMT(("namespace om2 {")));
-  WriteKernelRegSource(program, RAW_CODE_STMT(("namespace {")));
-  GenKernelRegConsts(context, program);
-  GenKernelRegCommonFuncs(context, program);
-  GenKernelRegFuncsImpl(context, program);
-  WriteKernelRegSource(program, RAW_CODE_STMT(("} // namespace")));
-  GE_ASSERT_SUCCESS(GenRegisterKernelsImpl(context, program));
-  WriteKernelRegSource(program, RAW_CODE_STMT(("} // namespace om2")));
+Status ProgramGenerator::GenerateKernelRegSource(Program &program) {
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace om2 {")));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace {")));
+  GenKernelRegConsts(program);
+  GenKernelRegCommonFuncs(program);
+  GenKernelRegFuncsImpl(program);
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace")));
+  GE_ASSERT_SUCCESS(GenRegisterKernelsImpl(program));
+  WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
   GELOGD("[OM2] Kernel Reg source file code is generated.");
   return SUCCESS;
 }
 
-Status GenerateLoadAndRunSource(Om2CodegenContext &context, Program &program) {
-  WriteLoadAndRunSource(program, RAW_CODE_STMT("#include \"" + context.ge_model->GetName() + "_interface.h\"\n"));
-  WriteLoadAndRunSource(program, RAW_CODE_STMT("namespace om2 {"));
-  WriteLoadAndRunSource(program, RAW_CODE_STMT(("namespace {")));
-  WriteLoadAndRunSource(program, RAW_CODE_STMT("constexpr const size_t max_launch_cfg_num = 8UL;"));
-  WriteLoadAndRunSource(program, RAW_CODE_STMT("constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();"));
+Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "namespace om2 {"));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace {")));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "constexpr const size_t max_launch_cfg_num = 8UL;"));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, "constexpr int64_t kDImEndFlag = std::numeric_limits<int64_t>::min();"));
   std::vector<AstNode *> run_impl_code;
   std::vector<AstNode *> load_impl_code;
   std::vector<AstNode *> dist_impl_code;
-  GE_ASSERT_SUCCESS(GenRunImpl(context, run_impl_code));
-  GE_ASSERT_SUCCESS(GenLoadImpl(context, load_impl_code, dist_impl_code));
+  GE_ASSERT_SUCCESS(GenRunImpl(run_impl_code));
+  GE_ASSERT_SUCCESS(GenLoadImpl(load_impl_code, dist_impl_code));
   program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].end(), dist_impl_code.begin(),
       dist_impl_code.end());
-  if (context.aicpu_task_num > 0UL) {
-    GE_ASSERT_SUCCESS(GenAicpuArgsCommon(context, program));
+  if (aicpu_task_num_ > 0UL) {
+    GE_ASSERT_SUCCESS(GenAicpuArgsCommon(program));
   }
-  WriteLoadAndRunSource(program, RAW_CODE_STMT(("} // namespace")));
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace")));
   program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].end(), load_impl_code.begin(),
       load_impl_code.end());
   program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].end(), run_impl_code.begin(),
       run_impl_code.end());
-  WriteLoadAndRunSource(program, RAW_CODE_STMT(("} // namespace om2")));
-  GenExternalApiImpl(context, program);
+  WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
+  GenExternalApiImpl(program);
   GELOGD("[OM2] Load and run source file code is generated.");
   return SUCCESS;
 }
 
-Status GenerateCMakeLists(Om2CodegenContext &context, Program &program) {
-  const auto &ge_model = context.ge_model;
-  const std::string model_name = ge_model->GetName();
+Status ProgramGenerator::GenerateCMakeLists(Program &program) {
+  const std::string model_name = ge_model_->GetName();
   const std::string lib_name = model_name + "_om2";
 
   std::string cmakelists_content = R"(cmake_minimum_required(VERSION 3.10)
@@ -1283,8 +1345,24 @@ target_link_options()" + lib_name + R"( PRIVATE
   -Wl,--no-as-needed
 ))";
 
-  WriteCmakeLists(program, RAW_CODE_STMT(cmakelists_content));
+  WriteCmakeLists(program, RAW_CODE_STMT(ast_ctx_, cmakelists_content));
   GELOGD("[OM2] CMakeLists file code is generated.");
+  return SUCCESS;
+}
+
+Status ProgramGenerator::GenProgramCode(Program &program) {
+  func_handle_indices_.clear();
+  args_info_ = {};
+  aicpu_task_num_ = 0U;
+  model_io_offsets_.clear();
+  runtime_param_.kernel_bin_num = 0U;
+
+  GE_ASSERT_SUCCESS(GenerateInterfaceHeader(program));
+  GE_ASSERT_SUCCESS(GenerateResourcesSource(program));
+  GE_ASSERT_SUCCESS(GenerateKernelRegSource(program));
+  GE_ASSERT_SUCCESS(GenerateLoadAndRunSource(program));
+  GE_ASSERT_SUCCESS(GenerateArgsManagerSource(program));
+  GE_ASSERT_SUCCESS(GenerateCMakeLists(program));
   return SUCCESS;
 }
 }  // namespace ge
