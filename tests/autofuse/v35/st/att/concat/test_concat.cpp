@@ -211,18 +211,18 @@ Status BuildConcatGroupAscendGraphS0WithVectorFuncV1(ge::AscGraph &graph) {
 // 两个Group测试用例的图构建函数
 Status BuildTwoGroupTestAscGraph_Z0_0(ge::AscGraph &graph) {
   auto Z0_0 = ge::Symbol("Z0_0");
-  auto Z1 = ge::Symbol(32, "Z1");
+  auto Z1 = ge::Symbol("Z1");
   auto z0_0 = graph.CreateAxis("z0_0", Z0_0);
   auto z1 = graph.CreateAxis("z1", Z1);
 
-  // 先z1做Tile切分
-  auto [z1T, z1t] = graph.TileSplit(z1.id);
+  // 先z0_0和z1合轴成z0z1
+  auto z0z1 = graph.MergeAxis({z0_0.id, z1.id});
 
-  // z1T和z0合轴成z0z1T
-  auto z0z1T = *graph.MergeAxis({z1T->id, z0_0.id});
+  // 对z0z1做Tile切分
+  auto [z0z1T, z0z1t] = graph.TileSplit(z0z1->id);
 
   // 对z0z1T做Block切分
-  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
+  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T->id);
 
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0_0, z1});
 
@@ -232,23 +232,23 @@ Status BuildTwoGroupTestAscGraph_Z0_0(ge::AscGraph &graph) {
       auto abs1 = Abs("abs1", load1).TQue(Position::kPositionVecOut, 1, 1);
       auto store1 = Store("store1", abs1);
 
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0z1TB, *z0z1Tb, *z1t},
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0z1TB, *z0z1Tb, *z0z1t},
                                                                     {load1, abs1, store1}, 1));
 
-      *load1.axis = {z0z1Tb->id, z1t->id};
-      *load1.repeats = {z0z1Tb->size, z1t->size};
-      *load1.strides = {z1t->size, CreateExpr(1)};
-      *load1.vectorized_axis = {z1t->id};
+      *load1.axis = {z0z1Tb->id, z0z1t->id};
+      *load1.repeats = {z0z1Tb->size, z0z1t->size};
+      *load1.strides = {z0z1t->size, CreateExpr(1)};
+      *load1.vectorized_axis = {z0z1t->id};
 
-      *abs1.axis = {z0z1Tb->id, z1t->id};
-      *abs1.repeats = {z0z1Tb->size, z1t->size};
-      *abs1.strides = {z1t->size, CreateExpr(1)};
-      *abs1.vectorized_axis = {z1t->id};
+      *abs1.axis = {z0z1Tb->id, z0z1t->id};
+      *abs1.repeats = {z0z1Tb->size, z0z1t->size};
+      *abs1.strides = {z0z1t->size, CreateExpr(1)};
+      *abs1.vectorized_axis = {z0z1t->id};
 
-      *store1.axis = {z0z1Tb->id, z1t->id};
-      *store1.repeats = {z0z1Tb->size, z1t->size};
-      *store1.strides = {z1t->size, CreateExpr(1)};
-      *store1.vectorized_axis = {z1t->id};
+      *store1.axis = {z0z1Tb->id, z0z1t->id};
+      *store1.repeats = {z0z1Tb->size, z0z1t->size};
+      *store1.strides = {z0z1t->size, CreateExpr(1)};
+      *store1.vectorized_axis = {z0z1t->id};
 
       auto output1 = Output("output1", store1);
     }
@@ -268,18 +268,18 @@ Status BuildTwoGroupTestAscGraph_Z0_0(ge::AscGraph &graph) {
 
 Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
   auto Z0_1 = ge::Symbol("Z0_1");
-  auto Z1 = ge::Symbol(32, "Z1");
+  auto Z1 = ge::Symbol("Z1");
   auto z0_1 = graph.CreateAxis("z0_1", Z0_1);
   auto z1 = graph.CreateAxis("z1", Z1);
 
-  // 先z1做Tile切分
-  auto [z1T, z1t] = graph.TileSplit(z1.id);
+  // 先z0_1和z1合轴成z0z1
+  auto z0z1 = graph.MergeAxis({z0_1.id, z1.id});
 
-  // z1T和z0合轴成z0z1T
-  auto z0z1T = *graph.MergeAxis({z1T->id, z0_1.id});
+  // 对z0z1做Tile切分
+  auto [z0z1T, z0z1t] = graph.TileSplit(z0z1->id);
 
   // 对z0z1T做Block切分
-  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
+  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T->id);
 
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0_1, z1});
 
@@ -289,23 +289,23 @@ Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
       auto abs1 = Abs("abs1", load1).TQue(Position::kPositionVecOut, 1, 1);
       auto store1 = Store("store1", abs1);
 
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0z1TB, *z0z1Tb, *z1t},
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0z1TB, *z0z1Tb, *z0z1t},
                                                                     {load1, abs1, store1}, 1));
 
-      *load1.axis = {z0z1Tb->id, z1t->id};
-      *load1.repeats = {z0z1Tb->size, z1t->size};
-      *load1.strides = {z1t->size, CreateExpr(1)};
-      *load1.vectorized_axis = {z1t->id};
+      *load1.axis = {z0z1Tb->id, z0z1t->id};
+      *load1.repeats = {z0z1Tb->size, z0z1t->size};
+      *load1.strides = {z0z1t->size, CreateExpr(1)};
+      *load1.vectorized_axis = {z0z1t->id};
 
-      *abs1.axis = {z0z1Tb->id, z1t->id};
-      *abs1.repeats = {z0z1Tb->size, z1t->size};
-      *abs1.strides = {z1t->size, CreateExpr(1)};
-      *abs1.vectorized_axis = {z1t->id};
+      *abs1.axis = {z0z1Tb->id, z0z1t->id};
+      *abs1.repeats = {z0z1Tb->size, z0z1t->size};
+      *abs1.strides = {z0z1t->size, CreateExpr(1)};
+      *abs1.vectorized_axis = {z0z1t->id};
 
-      *store1.axis = {z0z1Tb->id, z1t->id};
-      *store1.repeats = {z0z1Tb->size, z1t->size};
-      *store1.strides = {z1t->size, CreateExpr(1)};
-      *store1.vectorized_axis = {z1t->id};
+      *store1.axis = {z0z1Tb->id, z0z1t->id};
+      *store1.repeats = {z0z1Tb->size, z0z1t->size};
+      *store1.strides = {z0z1t->size, CreateExpr(1)};
+      *store1.vectorized_axis = {z0z1t->id};
 
       auto output1 = Output("output1", store1);
     }
@@ -426,6 +426,7 @@ ret = std::system("./tiling_func_main_concat");
 
 TEST_F(STestGenConcatV2, test_vector_function_parse_with_auto_tuning)
 {
+setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=0", 1);
 EXPECT_EQ(GenTilingImplForGraphS0WithVectorFunc(true), ge::SUCCESS);
 std::ofstream oss;
 oss.open("tiling_func_main_concat.cpp", std::ios::out);
@@ -434,8 +435,8 @@ const std::string kRunTilingFuncMainLocal = R"(
 using namespace optiling;
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  MY_ASSERT_EQ(tilingData.get_z0t_size(), 10);
-  MY_ASSERT_EQ(tilingData.get_block_dim(), 1);
+  MY_ASSERT_EQ(tilingData.get_z0t_size(), 1);
+  MY_ASSERT_EQ(tilingData.get_block_dim(), 10);
   MY_ASSERT_EQ(tilingData.get_ub_size(), 245760);
   std::cout << "====================================================" << std::endl;
 }
