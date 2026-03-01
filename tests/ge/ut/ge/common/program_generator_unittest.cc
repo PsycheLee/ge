@@ -76,7 +76,7 @@ Status BuildProgram(ProgramGenerator &generator, Program &program) {
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[OM2] No subgraphs found in ge_root_model");
   GE_ASSERT_SUCCESS(generator.Init(name_to_ge_model.begin()->second));
-  GE_ASSERT_SUCCESS(generator.GenProgramCode(program));
+  GE_ASSERT_SUCCESS(generator.PrepareProgramGeneration());
   return SUCCESS;
 }
 }  // namespace
@@ -91,6 +91,7 @@ TEST_F(ProgramGeneratorUt, GenerateCMakeLists_Ok) {
   ProgramGenerator generator;
   Program program;
   ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
+  ASSERT_EQ(generator.GenerateCMakeLists(program), SUCCESS);
 
   auto &cmakelists_nodes = program[static_cast<size_t>(GeneratedFileIndex::kCMakeListsFile)];
   ASSERT_FALSE(cmakelists_nodes.empty());
@@ -148,6 +149,7 @@ TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
   ProgramGenerator generator;
   Program program;
   ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
+  ASSERT_EQ(generator.GenerateResourcesSource(program), SUCCESS);
 
   auto &resources_nodes = program[static_cast<size_t>(GeneratedFileIndex::kResourcesFile)];
   ASSERT_FALSE(resources_nodes.empty());
@@ -220,6 +222,7 @@ TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
   ProgramGenerator generator;
   Program program;
   ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
+  ASSERT_EQ(generator.GenerateInterfaceHeader(program), SUCCESS);
 
   auto &header_nodes = program[static_cast<size_t>(GeneratedFileIndex::kInterfaceHeaderFile)];
   ASSERT_FALSE(header_nodes.empty());
@@ -421,13 +424,16 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
   ProgramGenerator generator;
   Program program;
   ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
+  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
+  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
 
   auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
   ASSERT_FALSE(load_and_run_nodes.empty());
 
   std::stringstream output;
   EmitCodeFromNodes(load_and_run_nodes, output);
-  const std::string expected = R"(#include "g1_interface.h"
+  const std::string expected = R"(#include "rt_external_kernel.h"
+#include "g1_interface.h"
 
 namespace om2 {
 namespace {
