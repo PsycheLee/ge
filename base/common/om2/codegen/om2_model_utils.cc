@@ -84,7 +84,7 @@ Status Om2ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, 
     input_ptr_name = src_edges.output_var_names[src_anchor_idx];
   } else {
     input_ptr_name = "op" + std::to_string(op_index) + "_input" + std::to_string(non_const_idx);
-    input_nodes.push_back(RAW_CODE_STMT(
+    input_nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
       "  auto " + input_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
       std::to_string(input_offsets[non_const_idx]) + ");"));
     src_edges.output_var_names[src_anchor_idx] = input_ptr_name;
@@ -221,7 +221,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
     (void)AttrUtils::GetInt(tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     if (calc_type == static_cast<int32_t>(MemorySizeCalcType::ALWAYS_EMPTY)) {
       if (has_optional_addr) {
-        output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT("  auto " + output_ptr_name + " = nullptr;"));
+        output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  auto " + output_ptr_name + " = nullptr;"));
         output_addr_nodes.back().var_name = output_ptr_name;
         current_edges.output_var_names[i] = output_ptr_name;  // Record even for optional output
       }
@@ -255,7 +255,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
     if (context.model_io_offsets.find(v_output_offset[i]) != context.model_io_offsets.end()) {
       output_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
     }
-    output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(
+    output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
       "  auto " + output_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
       std::to_string(v_output_offset[i]) + ");"));
     current_edges.output_var_names[i] = output_ptr_name;  // Record output variable name
@@ -335,7 +335,7 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
     const auto op_index = context.op_index;
     std::string ws_ptr_name = "op" + std::to_string(op_index) + "_ws" + std::to_string(i);
     workspace_addr_nodes.emplace_back();
-    workspace_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(
+    workspace_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
       "  auto " + ws_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
       std::to_string(v_workspace_offset[i]) + ");"));
     workspace_addr_nodes.back().var_name = ws_ptr_name;
