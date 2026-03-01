@@ -26,7 +26,7 @@ Status FusionStartTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionCon
 Status FusionStartTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
   std::stringstream code_stream;
   code_stream << R"(aclError KernelFusionStartDistribute(aclrtStream stream) {
-  (void)rtKernelFusionStart(stream_id);
+  (void)rtKernelFusionStart(stream);
   return ACL_SUCCESS;
 }
 )";
