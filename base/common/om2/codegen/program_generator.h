@@ -26,7 +26,6 @@ namespace ge {
 class ProgramGenerator {
  public:
   Status Init(const GeModelPtr &ge_model);
-  Status PrepareProgramGeneration();
   Status GenerateInterfaceHeader(Program &program);
   Status GenerateResourcesSource(Program &program);
   Status GenerateKernelRegSource(Program &program);
@@ -70,6 +69,7 @@ class ProgramGenerator {
   AstContext ast_ctx_;
   ArgsInfo args_info_{};
   uint32_t aicpu_task_num_ = 0U;
+  uint64_t args_table_index_ = 0U;
   std::set<int64_t> model_io_offsets_;
 };
 }  // namespace ge

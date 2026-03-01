@@ -75,7 +75,6 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   GE_ASSERT_SUCCESS(ge::CreateDir(runtime_ws_dir), "Failed to create om2 work dir: [%s]", runtime_ws_dir.c_str());
 
   Program program;
-  GE_ASSERT_SUCCESS(generator.PrepareProgramGeneration());
   GE_ASSERT_SUCCESS(generator.GenerateKernelRegSource(program));
   GE_ASSERT_SUCCESS(generator.GenerateInterfaceHeader(program));
   GE_ASSERT_SUCCESS(generator.GenerateResourcesSource(program));
