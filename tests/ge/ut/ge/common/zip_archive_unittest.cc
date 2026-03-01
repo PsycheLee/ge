@@ -208,10 +208,10 @@ TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMemNoCompressionLargeFile) {
   {
     ZipArchiveWriter zip_writer(archive_path);
     const std::string file_path = CreateTempFile("fake_test.txt", file_size);
-    ASSERT_TRUE(zip_writer.IsGood());
+    ASSERT_TRUE(zip_writer.IsMemFileOpened());
     EXPECT_TRUE(zip_writer.WriteFile("fake_test.txt", file_path, false));
-    ASSERT_TRUE(zip_writer.WriteEndOfFile());
-    ASSERT_FALSE(zip_writer.IsGood());
+    ASSERT_TRUE(zip_writer.SaveModelDataToFile());
+    ASSERT_FALSE(zip_writer.IsMemFileOpened());
   }
   // 测试从内存读取与解压功能
   {
@@ -231,15 +231,15 @@ TEST_F(ZipArchiveUt, TestRaiiZipArchive_Ok_ExtractToMemNoCompressionLargeFile) {
 
 TEST_F(ZipArchiveUt, TestZipArchiveWriter_Fail_InvalidArchiveName) {
   ZipArchiveWriter zip_writer("");
-  EXPECT_FALSE(zip_writer.IsGood());
+  EXPECT_FALSE(zip_writer.IsMemFileOpened());
   ZipArchiveWriter zip_writer2(".");
-  EXPECT_FALSE(zip_writer.IsGood());
+  EXPECT_FALSE(zip_writer.IsMemFileOpened());
 }
 
 TEST_F(ZipArchiveUt, TestZipArchiveWriter_Fail_InvaidFileOrDataBuffIsNull) {
   const auto zipfile_path = PathUtils::Join({test_work_dir, "invalid_case.zip"});
   ZipArchiveWriter zip_writer(zipfile_path);
-  ASSERT_TRUE(zip_writer.IsGood());
+  ASSERT_TRUE(zip_writer.IsMemFileOpened());
   ASSERT_FALSE(zip_writer.WriteFile("data/fake_config.json", "fake_config.json"));
   ASSERT_FALSE(zip_writer.WriteFile("data/fake_config.json", ""));
   ASSERT_FALSE(zip_writer.WriteFile("", ""));
@@ -251,9 +251,9 @@ TEST_F(ZipArchiveUt, TestZipArchiveWriter_Fail_InvaidFileOrDataBuffIsNull) {
 TEST_F(ZipArchiveUt, TestZipArchiveWriter_Fail_StateAfterFinalization) {
   const auto zipfile_path = PathUtils::Join({test_work_dir, "invalid_case.zip"});
   ZipArchiveWriter zip_writer(zipfile_path);
-  EXPECT_TRUE(zip_writer.IsGood());
-  EXPECT_TRUE(zip_writer.WriteEndOfFile());
-  EXPECT_FALSE(zip_writer.IsGood());
+  EXPECT_TRUE(zip_writer.IsMemFileOpened());
+  EXPECT_TRUE(zip_writer.SaveModelDataToFile());
+  EXPECT_FALSE(zip_writer.IsMemFileOpened());
   EXPECT_FALSE(zip_writer.WriteFile("test.txt", CreateTempFile("fake_test.txt")));
 }
 
@@ -266,11 +266,11 @@ TEST_F(ZipArchiveUt, TestZipArchiveWriter_Ok_WriteBytesAndFileSucc) {
   const std::string arc_name2 = "ok/ok/file2.txt";
 
   ZipArchiveWriter zip_writer(zipfile_path);
-  ASSERT_TRUE(zip_writer.IsGood());
+  ASSERT_TRUE(zip_writer.IsMemFileOpened());
   EXPECT_TRUE(zip_writer.WriteBytes(arc_name, buffer.data(), buffer.size()));
   EXPECT_TRUE(zip_writer.WriteFile(arc_name2, file_path));
-  ASSERT_TRUE(zip_writer.WriteEndOfFile());
-  ASSERT_FALSE(zip_writer.IsGood());
+  ASSERT_TRUE(zip_writer.SaveModelDataToFile());
+  ASSERT_FALSE(zip_writer.IsMemFileOpened());
 
   // 解压并校验内容
   CheckExtractedFiles(zipfile_path, {arc_name, arc_name2});
@@ -286,13 +286,13 @@ TEST_F(ZipArchiveUt, TestZipArchiveWriter_Ok_RepeatedAddSameFile) {
 
   // 重复添加相同文件
   ZipArchiveWriter zip_writer(zipfile_path);
-  ASSERT_TRUE(zip_writer.IsGood());
+  ASSERT_TRUE(zip_writer.IsMemFileOpened());
   EXPECT_TRUE(zip_writer.WriteBytes(arc_name, buffer.data(), buffer.size()));
   EXPECT_TRUE(zip_writer.WriteBytes(arc_name, buffer.data(), buffer.size()));
   EXPECT_TRUE(zip_writer.WriteFile(arc_name2, file_path));
   EXPECT_TRUE(zip_writer.WriteFile(arc_name2, file_path));
-  ASSERT_TRUE(zip_writer.WriteEndOfFile());
-  ASSERT_FALSE(zip_writer.IsGood());
+  ASSERT_TRUE(zip_writer.SaveModelDataToFile());
+  ASSERT_FALSE(zip_writer.IsMemFileOpened());
 
   // 解压并校验内容
   CheckExtractedFiles(zipfile_path, {arc_name, arc_name2});
