@@ -56,6 +56,7 @@ struct TaskDistributionContext {
   Om2RuntimeParam runtime_param;
   uint64_t aicpu_task_index;
   ArgsInfo &args_info;
+  uint64_t &args_table_index;
   std::set<int64_t> model_io_offsets;
 };
 

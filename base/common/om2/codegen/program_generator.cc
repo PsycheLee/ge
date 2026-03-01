@@ -966,6 +966,7 @@ void ProgramGenerator::GenReleaseResourcesImpl(Program &program) {
 
 Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
                                      std::vector<AstNode *> &dist_impl_code) {
+  args_table_index_ = 0U;
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "aclError Om2Model::Load() {"));
   const ComputeGraphPtr compute_graph = ge_model_->GetGraph();
   const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
@@ -994,7 +995,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, nullptr,
         *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
-        runtime_param_, aicpu_task_num_, args_info_, model_io_offsets_
+        runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_offsets_
       };
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     } else {
@@ -1004,7 +1005,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, op_desc,
         *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
-        runtime_param_, aicpu_task_num_, args_info_, model_io_offsets_
+        runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_offsets_
       };
       auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type)
                              ? task_def->kernel_with_handle().context().kernel_type()
