@@ -77,10 +77,10 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   Program program;
   GE_ASSERT_SUCCESS(generator.PrepareProgramGeneration());
   GE_ASSERT_SUCCESS(generator.GenerateKernelRegSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateResourcesSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateArgsManagerSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateLoadAndRunSource(program));
   GE_ASSERT_SUCCESS(generator.GenerateInterfaceHeader(program));
+  GE_ASSERT_SUCCESS(generator.GenerateResourcesSource(program));
+  GE_ASSERT_SUCCESS(generator.GenerateLoadAndRunSource(program));
+  GE_ASSERT_SUCCESS(generator.GenerateArgsManagerSource(program));
   GE_ASSERT_SUCCESS(generator.GenerateCMakeLists(program));
 
   std::vector<std::string> all_file_paths;
