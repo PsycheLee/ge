@@ -61,16 +61,9 @@ Status Om2PackageHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, 
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[OM2] No subgraphs found in ge_root_model");
 
-  // 支持全内存打包、加载后，可以删除重命名的操作
-  GE_DISMISSABLE_GUARD(rm_om2_if_failed, [&output_file]() { (void)remove(output_file.c_str()); });
-
   if (!is_unknown_shape) {
     auto &model_root = name_to_ge_model.begin()->second;
-    const auto ret = SaveToOmModel(model_root, output_file, model, ge_root_model);
-    if (ret == SUCCESS) {
-      GE_DISMISS_GUARD(rm_om2_if_failed);
-    }
-    return ret;
+    return SaveToOmModel(model_root, output_file, model, ge_root_model);
   }
 
   // todo 动态 shape 场景暂时不支持
@@ -85,9 +78,9 @@ Status Om2PackageHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::st
   GE_ASSERT_NOTNULL(ge_model, "ge_model is nullptr");
   GE_ASSERT_TRUE(!output_file.empty(), "[OM2] Empty path of the output file is invalid");
 
-  auto zip_writer = std::make_shared<ZipArchiveWriter>(output_file);
+  auto zip_writer = MakeShared<ZipArchiveWriter>(output_file);
   GE_ASSERT_NOTNULL(zip_writer);
-  GE_ASSERT_TRUE(zip_writer->IsGood());
+  GE_ASSERT_TRUE(zip_writer->IsMemFileOpened());
 
   // 1. Codegen and shared library
   GE_ASSERT_SUCCESS(SaveCodegenArtifacts(zip_writer, ge_model, 0UL));
@@ -101,7 +94,7 @@ Status Om2PackageHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::st
   GE_ASSERT_SUCCESS(SaveManifest(zip_writer, ge_model, ge_root_model));
 
   // Complete packaging
-  GE_ASSERT_TRUE(zip_writer->WriteEndOfFile());
+  GE_ASSERT_TRUE(zip_writer->SaveModelDataToFile());
   GELOGI("[OM2] Successfully created OM2 model");
 
   return SUCCESS;
