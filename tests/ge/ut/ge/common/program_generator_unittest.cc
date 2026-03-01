@@ -60,34 +60,6 @@ GeRootModelPtr CreateGeRootModelWithAicoreOp() {
   return ge_root_model;
 }
 
-void InitRuntimeParams(const GeModelPtr &ge_model, Om2RuntimeParam &runtime_param) {
-  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, runtime_param.mem_size);
-  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_WEIGHT_SIZE, runtime_param.weight_size);
-  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_STREAM_NUM, runtime_param.stream_num);
-  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_NOTIFY_NUM, runtime_param.notify_num);
-  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_EVENT_NUM, runtime_param.event_num);
-  (void)AttrUtils::GetInt(ge_model, ATTR_MODEL_LABEL_NUM, runtime_param.label_num);
-}
-
-Status CreateTaskCodeGenerators(const ge::GeModelPtr &ge_model,
-                                std::vector<TaskCodeGeneratorPtr> &task_code_generator_list) {
-  const auto &model_task_def = ge_model->GetModelTaskDefPtr();
-  const size_t task_size = static_cast<size_t>(model_task_def->task_size());
-  task_code_generator_list.resize(task_size);
-  for (size_t i = 0UL; i < task_size; ++i) {
-    domi::TaskDef *const task_def = model_task_def->mutable_task(static_cast<int32_t>(i));
-    auto task_type = static_cast<ModelTaskType>(task_def->type());
-    auto &task_code_generator = task_code_generator_list.at(i);
-    task_code_generator = TaskCodeGeneratorFactory::Instance().Create(task_type);
-    GE_ASSERT_NOTNULL(task_code_generator, "Failed to create task code generator from type %d, task index %zu",
-                      task_def->type(), i);
-    GELOGD("[OM2] TaskCodeGenerator for type %d is successfully created.", task_type);
-  }
-  return SUCCESS;
-}
-
-
-
 void EmitCodeFromNodes(const std::vector<AstNode *> &nodes, std::stringstream &output) {
   CppEmitter emitter;
   for (const auto *node : nodes) {
@@ -99,16 +71,12 @@ void EmitCodeFromNodes(const std::vector<AstNode *> &nodes, std::stringstream &o
   }
 }
 
-Status BuildOm2CodegenContext(Om2CodegenContext &context) {
-//  auto ge_root_model = CreateGeRootModel();
+Status BuildProgram(ProgramGenerator &generator, Program &program) {
   auto ge_root_model = CreateGeRootModelWithAicoreOp();
   const auto &name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   GE_ASSERT_TRUE(!name_to_ge_model.empty(), "[OM2] No subgraphs found in ge_root_model");
-  auto &ge_model = name_to_ge_model.begin()->second;
-  context.ge_model = ge_model;
-  InitRuntimeParams(ge_model, context.runtime_param);
-  context.runtime_ws_dir = "/tmp/runtime/";
-  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators(ge_model, context.task_code_generator_list));
+  GE_ASSERT_SUCCESS(generator.Init(name_to_ge_model.begin()->second));
+  GE_ASSERT_SUCCESS(generator.GenProgramCode(program));
   return SUCCESS;
 }
 }  // namespace
@@ -120,11 +88,9 @@ class ProgramGeneratorUt : public testing::Test {
 };
 
 TEST_F(ProgramGeneratorUt, GenerateCMakeLists_Ok) {
-  Om2CodegenContext context;
-  ASSERT_EQ(BuildOm2CodegenContext(context), SUCCESS);
-
+  ProgramGenerator generator;
   Program program;
-  ASSERT_EQ(GenerateCMakeLists(context, program), SUCCESS);
+  ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
 
   auto &cmakelists_nodes = program[static_cast<size_t>(GeneratedFileIndex::kCMakeListsFile)];
   ASSERT_FALSE(cmakelists_nodes.empty());
@@ -179,11 +145,9 @@ target_link_options(g1_om2 PRIVATE
 }
 
 TEST_F(ProgramGeneratorUt, GenerateResourcesSource_Ok) {
-  Om2CodegenContext context;
-  ASSERT_EQ(BuildOm2CodegenContext(context), SUCCESS);
-
+  ProgramGenerator generator;
   Program program;
-  ASSERT_EQ(GenerateResourcesSource(context, program), SUCCESS);
+  ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
 
   auto &resources_nodes = program[static_cast<size_t>(GeneratedFileIndex::kResourcesFile)];
   ASSERT_FALSE(resources_nodes.empty());
@@ -253,11 +217,9 @@ aclError Om2Model::ReleaseResources() {
 }
 
 TEST_F(ProgramGeneratorUt, GenerateInterfaceHeader_Ok) {
-  Om2CodegenContext context;
-  ASSERT_EQ(BuildOm2CodegenContext(context), SUCCESS);
-
+  ProgramGenerator generator;
   Program program;
-  ASSERT_EQ(GenerateInterfaceHeader(context, program), SUCCESS);
+  ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
 
   auto &header_nodes = program[static_cast<size_t>(GeneratedFileIndex::kInterfaceHeaderFile)];
   ASSERT_FALSE(header_nodes.empty());
@@ -456,12 +418,9 @@ aclError Om2ModelDestroy(om2::Om2ModelHandle* model_handle);
 }
 
 TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
-  Om2CodegenContext context;
-  ASSERT_EQ(BuildOm2CodegenContext(context), SUCCESS);
-  context.func_handle_indices["name"] = 0;
-
+  ProgramGenerator generator;
   Program program;
-  ASSERT_EQ(GenerateLoadAndRunSource(context, program), SUCCESS);
+  ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
 
   auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
   ASSERT_FALSE(load_and_run_nodes.empty());
@@ -531,23 +490,6 @@ aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *a
   return ACL_SUCCESS;
 }
 
-aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
-  OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
-  return ACL_SUCCESS;
-}
-
 } // namespace
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
@@ -557,7 +499,7 @@ aclError Om2Model::Load() {
   auto op2_output0 = GET_ADDR(total_dev_mem_ptr_, 1024);
   LaunchKernelCfgHolder op2_cfg_holder;
   AssembleLaunchConfig(op2_cfg_holder, {0U, ACL_RT_ENGINE_TYPE_AIC, 0U, false, false, 0U});
-  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(op2_input0, op2_input1, op2_output0), args_table_.GetArgsInfo(0), func_handles_[0], 8, stream_list_[0], &op2_cfg_holder.cfg)));
+  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(op2_input0, op2_input1, op2_output0), args_table_.GetArgsInfo(3), func_handles_[0], 8, stream_list_[0], &op2_cfg_holder.cfg)));
 
   OM2_CHK_STATUS(aclmdlRIBuildEnd(model_handle_, nullptr));
   return ACL_SUCCESS;
