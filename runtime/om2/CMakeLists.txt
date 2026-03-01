@@ -14,6 +14,7 @@ add_library(om2_executor SHARED
         ${OM2_EXECUTOR_SRCS}
         # 此处仅添加执行时依赖的源文件
         ${AIR_CODE_DIR}/base/common/helper/om2/zip_archive.cc
+        ${AIR_CODE_DIR}/base/common/helper/om2/zip_mem_ioapi.cc
         ${AIR_CODE_DIR}/base/common/helper/om2/om2_utils.cc
 )
 

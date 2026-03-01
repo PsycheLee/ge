@@ -10,7 +10,6 @@
 #include "common/helper/om2/zip_archive.h"
 
 #include <fstream>
-#include <iostream>
 #include <array>
 #include <vector>
 
@@ -98,7 +97,7 @@ uint64_t ReadLE64(const uint8_t *p) {
   return static_cast<uint64_t>(ReadLE32(p)) | (static_cast<uint64_t>(ReadLE32(p + 4)) << 32);
 }
 
-bool ParseCentralDirEntry(const OpaqueMemFile &buffer, const uint64_t pos_in_central_dir, ZipEntryInfo &entry_info) {
+bool ParseCentralDirEntry(const MemoryFileReadonly &buffer, const uint64_t pos_in_central_dir, ZipEntryInfo &entry_info) {
   GE_ASSERT_TRUE(pos_in_central_dir + kCdHeaderFixedSize <= buffer.length, "Invalid central directory position");
   const uint8_t *entry_buff = buffer.buffer + pos_in_central_dir;
 
@@ -147,7 +146,7 @@ bool ParseCentralDirEntry(const OpaqueMemFile &buffer, const uint64_t pos_in_cen
   return true;
 }
 
-bool LocateFileDataOffset(const OpaqueMemFile &buffer, const uint64_t local_file_header_offset,
+bool LocateFileDataOffset(const MemoryFileReadonly &buffer, const uint64_t local_file_header_offset,
                           uint64_t &raw_data_offset) {
   GE_ASSERT_TRUE(local_file_header_offset + kLfHeaderFixedSize <= buffer.length, "Invalid local file header position");
   const uint8_t *header_buff = buffer.buffer + local_file_header_offset;
@@ -162,85 +161,6 @@ bool LocateFileDataOffset(const OpaqueMemFile &buffer, const uint64_t local_file
 
   return true;
 }
-
-// The following functions are the minizip file functions, used for extracting ZIP files directly from memory.
-voidpf ZCALLBACK OpenFileFunc(voidpf opaque, const void *filename, int mode) {
-  (void)filename;
-  (void)mode;
-  return opaque;
-}
-
-unsigned long ZCALLBACK ReadFileFunc(voidpf opaque, voidpf stream, void *buf, unsigned long size) {
-  (void)opaque;
-  auto *file_buffer = static_cast<OpaqueMemFile *>(stream);
-  if (!file_buffer || file_buffer->position >= file_buffer->length) {
-    return 0;
-  }
-
-  const size_t remain = file_buffer->length - file_buffer->position;
-  const size_t actual_read = (size > remain) ? remain : size;
-
-  if (memcpy_s(buf, actual_read, file_buffer->buffer + file_buffer->position, actual_read) != EOK) {
-    return 0;
-  }
-  file_buffer->position += actual_read;
-  return actual_read;
-}
-
-unsigned long ZCALLBACK WriteFileFunc(voidpf opaque, voidpf stream, const void *buf, unsigned long size) {
-  (void)opaque;
-  (void)stream;
-  (void)buf;
-  (void)size;
-  return 0;
-}
-
-ZPOS64_T ZCALLBACK TellFileFunc(voidpf opaque, voidpf stream) {
-  (void)opaque;
-  const auto *file_buffer = static_cast<OpaqueMemFile *>(stream);
-  return (file_buffer) ? file_buffer->position : static_cast<ZPOS64_T>(-1);
-}
-
-long ZCALLBACK SeekFileFunc(voidpf opaque, voidpf stream, ZPOS64_T offset, int origin) {
-  (void)opaque;
-  auto *file_buffer = static_cast<OpaqueMemFile *>(stream);
-  if (!file_buffer) {
-    return -1;
-  }
-
-  ZPOS64_T new_pos = 0;
-  switch (origin) {
-    case ZLIB_FILEFUNC_SEEK_CUR:
-      new_pos = file_buffer->position + offset;
-      break;
-    case ZLIB_FILEFUNC_SEEK_END:
-      new_pos = file_buffer->length + offset;
-      break;
-    case ZLIB_FILEFUNC_SEEK_SET:
-      new_pos = offset;
-      break;
-    default:
-      return -1;
-  }
-
-  if (new_pos > file_buffer->length) {
-    return -1;
-  }
-  file_buffer->position = new_pos;
-  return 0;
-}
-
-int ZCALLBACK CloseFileFunc(voidpf opaque, voidpf stream) {
-  (void)opaque;
-  (void)stream;
-  return 0;
-}
-
-int ZCALLBACK ErrorFileFunc(voidpf opaque, voidpf stream) {
-  (void)opaque;
-  return (stream == nullptr) ? 1 : 0;
-}
-
 }  // namespace
 RAIIZipArchive::RAIIZipArchive(const uint8_t *data, const size_t length) : mem_file_{data, length, 0} {
   if (mem_file_.buffer == nullptr || mem_file_.length == 0) {
@@ -248,17 +168,9 @@ RAIIZipArchive::RAIIZipArchive(const uint8_t *data, const size_t length) : mem_f
     return;
   }
 
-  zlib_filefunc64_def file_funcs = {
-      .zopen64_file = OpenFileFunc,
-      .zread_file = ReadFileFunc,
-      .zwrite_file = WriteFileFunc,
-      .ztell64_file = TellFileFunc,
-      .zseek64_file = SeekFileFunc,
-      .zclose_file = CloseFileFunc,
-      .zerror_file = ErrorFileFunc,
-      .opaque = &mem_file_,
-  };
-  // Parse ZIP archive using custom read functions
+  zlib_filefunc64_def file_funcs;
+  FillMemFileFuncReadonly(&file_funcs, &mem_file_);
+  // // file_funcs 是局部变量，unzOpen2_64内部会拷贝函数指针
   zip_handle_ = unzOpen2_64(nullptr, &file_funcs);
   if (zip_handle_ == nullptr) {
     GELOGE(FAILED, "Failed to open ZIP file from memory");
@@ -400,10 +312,14 @@ ZipArchiveWriter::ZipArchiveWriter(const std::string &archive_path)
 
 ZipArchiveWriter::~ZipArchiveWriter() {
   (void)WriteEndOfFile();
+  if (mem_file_.buffer != nullptr) {
+    std::free(mem_file_.buffer);
+    mem_file_ = {};
+  }
 }
 
 bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::string &src_file_path, const bool compress) {
-  GE_ASSERT_TRUE(IsGood(), "Invalid status of archive [%s]", archive_path_.c_str());
+  GE_ASSERT_TRUE(IsMemFileOpened(), "Invalid status of archive [%s]", archive_path_.c_str());
   GE_ASSERT_TRUE(!entry_name.empty(), "Entry name cannot be empty");
   const std::string arc_name_with_prefix = base_name_ + "/" + entry_name;
   if (files_written_.count(arc_name_with_prefix)) {
@@ -448,7 +364,7 @@ bool ZipArchiveWriter::WriteFile(const std::string &entry_name, const std::strin
 
 bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *data, const size_t data_size,
                                   const bool compress) {
-  GE_ASSERT_TRUE(IsGood(), "Invalid status of archive [%s]", archive_path_.c_str());
+  GE_ASSERT_TRUE(IsMemFileOpened(), "Invalid status of archive [%s]", archive_path_.c_str());
   GE_ASSERT_TRUE(!entry_name.empty(), "Entry name cannot be empty");
   GE_ASSERT_NOTNULL(data, "Pointer data is null, arc_name is [%s]", entry_name.c_str());
   GE_ASSERT_TRUE(data_size > 0, "Data size must be greater than zero, arc_name is [%s]", entry_name.c_str());
@@ -487,16 +403,25 @@ bool ZipArchiveWriter::WriteBytes(const std::string &entry_name, const void *dat
 }
 
 bool ZipArchiveWriter::WriteEndOfFile() {
-  if (IsGood()) {
+  if (IsMemFileOpened()) {
     GE_MAKE_GUARD(zip_close_guard, [this]() { zip_handle_ = nullptr; });
     return zipClose(zip_handle_, nullptr) == ZIP_OK;
   }
-  return false;
+  return true;
+}
+
+bool ZipArchiveWriter::SaveModelDataToFile() {
+  GE_ASSERT_TRUE(WriteEndOfFile());
+  GE_ASSERT_SUCCESS(SaveBinToFile(reinterpret_cast<const char *>(mem_file_.buffer), mem_file_.length, archive_path_));
+  return true;
 }
 
 bool ZipArchiveWriter::InitArchive() {
   GE_ASSERT_TRUE(!base_name_.empty(), "The base_name_ of is empty");
-  zip_handle_ = zipOpen64(archive_path_.c_str(), APPEND_STATUS_CREATE);
+  // file_funcs 是局部变量，zipOpen2_64内部会拷贝函数指针
+  zlib_filefunc64_def file_funcs;
+  FillMemFileFuncWithBuffer(&file_funcs, &mem_file_);
+  zip_handle_ = zipOpen2_64(archive_path_.c_str(), APPEND_STATUS_CREATE, nullptr, &file_funcs);
   GE_ASSERT_NOTNULL(zip_handle_, "Failed to open archive [%s]", archive_path_.c_str());
   return true;
 }
