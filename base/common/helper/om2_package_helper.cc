@@ -296,7 +296,7 @@ Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> 
   const std::string artifacts_base_dir = FormatOm2Path(OM2_RUNTIME_DIR_FORMAT, std::to_string(model_index).c_str());
   for (const auto &src_file_path : output_files) {
     const std::string entry_name = artifacts_base_dir + StringUtils::GetFileName(src_file_path);
-    GE_ASSERT_TRUE(zip_writer->WriteFile(entry_name, src_file_path, true), "Failed to write file [%s]",
+    GE_ASSERT_TRUE(zip_writer->WriteFile(entry_name, src_file_path, false), "Failed to write file [%s]",
                    src_file_path.c_str());
   }
   GELOGI("[OM2] Successfully saved all codegen artifacts");
