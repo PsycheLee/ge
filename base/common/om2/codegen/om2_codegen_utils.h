@@ -9,6 +9,7 @@
 
 #ifndef AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H
 #define AIR_CXX_BASE_COMMON_OM2_CODEGEN_OM2_CODEGEN_UTILS_H
+#include <unordered_map>
 #include <string>
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "ge_common/ge_api_types.h"
