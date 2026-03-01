@@ -77,7 +77,7 @@ std::string GenShapeData(const std::vector<int64_t>& shape) {
 }  // namespace
 
 Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &context) {
-  if (Om2CodegenUtils::OpNeedDump(context.op_desc) || Om2CodegenUtils::OpNeedPrint(context.op_desc)) {
+  if (Om2CodegenUtils::OpNeedPrint(context.op_desc)) {
     GELOGE(FAILED, "Unsupport scenario for dfx.");
     return FAILED;
   }
@@ -222,23 +222,6 @@ aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *a
                               uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
   OM2_CHK_NOTNULL(args_info);
   OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, io_addrs.data(), io_addrs.size() * sizeof(uint64_t)));
-  OM2_CHK_STATUS(
-    aclrtLaunchKernelV2(
-      func_handle,
-      block_dim,
-      args_info->dev_addr,
-      args_info->size,
-      config,
-      stream
-    )
-  );
-  return ACL_SUCCESS;
-}
-
-aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *args_info, aclrtFuncHandle func_handle,
-                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
-  OM2_CHK_NOTNULL(args_info);
-  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
   OM2_CHK_STATUS(
     aclrtLaunchKernelV2(
       func_handle,

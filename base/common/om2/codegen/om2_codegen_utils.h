@@ -38,7 +38,6 @@ class Om2CodegenUtils {
   static bool IsUnsupportedNodeType(const std::string &type);
   static bool IsNeedAtomicCleanTask(const OpDescPtr &op_desc);
   static bool IsSeparatelyCleanTask(const OpDescPtr &op_desc, const std::string &kernel_name);
-  static bool OpNeedDump(const OpDescPtr &op_desc);
   static bool OpNeedPrint(const OpDescPtr &op_desc);
   static bool IsSoftSyncOp(const OpDescPtr &op_desc);
   static bool IsBlockingAicpuOp(const OpDescPtr &op_desc);

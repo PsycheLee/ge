@@ -353,7 +353,24 @@ aclError AssembleAicpuArgs(uint8_t *args, size_t args_len, void *ext_info_addr, 
   memcpy_s(tmp_args.get() + kAicpuArgsio_addr_offset, addrs_size, io_addr.data(), addrs_size);
   memcpy_s(target_args_ptr, args_len, tmp_args.get(), args_len);
   return ACL_SUCCESS;
-})";
+}
+aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *args_info, aclrtFuncHandle func_handle,
+                              uint32_t block_dim, aclrtStream stream, aclrtLaunchKernelCfg *config) {
+  OM2_CHK_NOTNULL(args_info);
+  OM2_CHK_STATUS(memcpy_s(args_info->host_addr, args_info->size, args.data(), args.size()));
+  OM2_CHK_STATUS(
+    aclrtLaunchKernelV2(
+      func_handle,
+      block_dim,
+      args_info->dev_addr,
+      args_info->size,
+      config,
+      stream
+    )
+  );
+  return ACL_SUCCESS;
+}  
+)";
   WriteLoadAndRunSource(program, RAW_CODE_STMT(getHostArgsFunc));
   return SUCCESS;
 }
