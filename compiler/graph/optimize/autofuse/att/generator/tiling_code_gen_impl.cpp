@@ -472,7 +472,7 @@ struct ScoreTilingCase {
 
    // 读取编译态缓存配置
    const auto &att_config = AutoFuseConfig::GetAttStrategyConfig();
-   config_.cache_enabled_at_compile_time = (att_config.enable_tiling_cache == "true");
+   config_.cache_enabled_at_compile_time = (!config_.is_cube) && (att_config.enable_tiling_cache == "true");
 
    for (const auto &model_info : tiling_model_info) {
      const auto &hardware_cons = model_info.hardware_cons;
@@ -2486,6 +2486,22 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("namespace optiling {");
    if (!is_uniq_group_) {
       GenTilingHeadMultiGroup();
+   }
+   // 支持二次Tiling：生成全局变量定义（放在tiling_head_中，确保在使用前声明）
+   for (const auto &asc_graph_map_iter : namespace_map) {
+     const auto &asc_graph_id = asc_graph_map_iter.first;
+     const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
+     for (const auto &result_id_and_groups : asc_graph_namespace_map) {
+       const auto &result_id = result_id_and_groups.first;
+       if (enable_group_parallels_[asc_graph_id][result_id]) {
+         tiling_head_.AddLine("// 支持二次Tiling：全局变量，用于传递调整后的核数比例");
+         tiling_head_.AddLine("thread_local double g_secondary_tiling_ratio = 0.0;");
+         break;
+       }
+     }
+     if (tiling_head_.GetOutputStr().find("g_secondary_tiling_ratio") != std::string::npos) {
+       break;
+     }
    }
    if (config_.enable_autofuse_pgo) {
       tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "

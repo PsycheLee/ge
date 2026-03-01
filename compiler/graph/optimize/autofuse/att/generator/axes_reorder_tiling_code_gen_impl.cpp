@@ -82,6 +82,17 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
   solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
+
+  // 统计同一ScheduleResult中的Group个数
+  size_t group_num = 0;
+  for (const auto &info : tiling_model_info_) {
+    if (info.schedule_group_ident.asc_graph_id == model_info.schedule_group_ident.asc_graph_id &&
+        info.schedule_group_ident.impl_graph_id == model_info.schedule_group_ident.impl_graph_id) {
+      group_num++;
+    }
+  }
+  solver_pass_manager.SetGroupNum(group_num);
+
   tiling_func_.AddLine(solver_pass_manager.GenAxesReorderClass());
   return ge::SUCCESS;
 }
@@ -97,6 +108,17 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
+
+  // 统计同一ScheduleResult中的Group个数
+  size_t group_num = 0;
+  for (const auto &info : tiling_model_info_) {
+    if (info.schedule_group_ident.asc_graph_id == model_info.schedule_group_ident.asc_graph_id &&
+        info.schedule_group_ident.impl_graph_id == model_info.schedule_group_ident.impl_graph_id) {
+      group_num++;
+    }
+  }
+  solver_pass_manager.SetGroupNum(group_num);
+
   solver_pass_manager.SetEnableEqualOrder(IsEnableEqualOrderTiling(model_info));
 
   GenGetSetTilingImpl(model_info);
