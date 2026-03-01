@@ -15,12 +15,22 @@
 namespace ge {
 
 Status FusionEndTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  (void)context;
+  context.nodes.push_back(RAW_CODE_STMT(
+    "  // ============================= FUSION_END ==============================="));
+  uint32_t stream_id = context.task_def.stream_id();
+  context.nodes.push_back(RAW_CODE_STMT("  OM2_CHK_STATUS(KernelFusionEndDistribute(" + std::to_string(stream_id)
+     + "));"));
   return SUCCESS;
 }
 
 Status FusionEndTaskCodeGenerator::GenDistributionImplCode(TaskDistributionImplContext &context) {
-  (void)context;
+  std::stringstream code_stream;
+  code_stream << R"(aclError KernelFusionEndDistribute(uint32_t stream_id) {
+  (void)rtKernelFusionEnd(stream_id);
+  return ACL_SUCCESS;
+}
+)";
+  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
   return SUCCESS;
 }
 
