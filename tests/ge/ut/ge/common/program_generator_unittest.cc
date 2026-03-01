@@ -425,7 +425,7 @@ TEST_F(ProgramGeneratorUt, GenerateLoadAndRunSource_Ok) {
   Program program;
   ASSERT_EQ(BuildProgram(generator, program), SUCCESS);
   ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
-  ASSERT_EQ(generator.GenerateKernelRegSource(program), SUCCESS);
+  ASSERT_EQ(generator.GenerateLoadAndRunSource(program), SUCCESS);
 
   auto &load_and_run_nodes = program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)];
   ASSERT_FALSE(load_and_run_nodes.empty());
@@ -505,7 +505,7 @@ aclError Om2Model::Load() {
   auto op2_output0 = GET_ADDR(total_dev_mem_ptr_, 1024);
   LaunchKernelCfgHolder op2_cfg_holder;
   AssembleLaunchConfig(op2_cfg_holder, {0U, ACL_RT_ENGINE_TYPE_AIC, 0U, false, false, 0U});
-  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(op2_input0, op2_input1, op2_output0), args_table_.GetArgsInfo(3), func_handles_[0], 8, stream_list_[0], &op2_cfg_holder.cfg)));
+  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(op2_input0, op2_input1, op2_output0), args_table_.GetArgsInfo(0), func_handles_[0], 8, stream_list_[0], &op2_cfg_holder.cfg)));
 
   OM2_CHK_STATUS(aclmdlRIBuildEnd(model_handle_, nullptr));
   return ACL_SUCCESS;
