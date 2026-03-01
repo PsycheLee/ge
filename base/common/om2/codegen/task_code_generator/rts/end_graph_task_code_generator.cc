@@ -16,7 +16,7 @@ Status EndGraphTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContex
   code_stream << "  // EndGraph\n";
   code_stream << "  OM2_CHK_STATUS(EndGraphTaskDistribute(model_handle_, stream_list_[" << context.task_def.stream_id()
               << "]));\n";
-  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   return SUCCESS;
 }
 
@@ -28,7 +28,7 @@ aclError EndGraphTaskDistribute(aclmdlRI mdl, aclrtStream stream) {
   return ACL_SUCCESS;
 }
 )";
-  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   return SUCCESS;
 }
 REGISTER_TASK_CODE_GENERATOR(MODEL_TASK_END_GRAPH, EndGraphTaskCodeGenerator);

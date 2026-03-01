@@ -118,7 +118,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? context.task_def.kernel_with_handle().context().kernel_type()
                                                       : context.task_def.kernel().context().kernel_type();
   GE_ASSERT_SUCCESS(CheckTaskSupport(context));
-  context.nodes.push_back(RAW_CODE_STMT(
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
   GE_ASSERT_SUCCESS(GenArgsCode(context));
@@ -171,7 +171,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     return FAILED;
   }
 
-  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   args_index++;
   return SUCCESS;
 }
@@ -235,7 +235,7 @@ aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *a
   return ACL_SUCCESS;
 }
 )";
-  context.nodes.push_back(RAW_CODE_STMT(code_stream.str()));
+  context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, code_stream.str()));
   return SUCCESS;
 }
 
@@ -752,7 +752,7 @@ void KernelTaskCodeGenerator::AppendPlaceholder(TaskDistributionContext &context
   const auto op_index = context.op_index;
   AddrGenInfo addr_gen_info;
   addr_gen_info.var_name = "op" + std::to_string(op_index) + "_place_holder" + std::to_string(place_holder_var_index_);
-  addr_gen_info.nodes.push_back(RAW_CODE_STMT("  uint64_t " + addr_gen_info.var_name + " = 0UL);"));
+  addr_gen_info.nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  uint64_t " + addr_gen_info.var_name + " = 0UL);"));
   AppendIoAddrNodes(context, addr_gen_info);
   place_holder_var_index_++;
 }
@@ -762,7 +762,7 @@ void KernelTaskCodeGenerator::GenCustomValue(TaskDistributionContext &context, c
   AddrGenInfo addr_gen_info;
   addr_gen_info.var_name = "op" + std::to_string(op_index) + "_custom_value" + std::to_string(place_holder_var_index_);
   addr_gen_info.nodes.push_back(
-    RAW_CODE_STMT("  auto " + addr_gen_info.var_name + " = " + std::to_string(custom_value) + ";"));
+    RAW_CODE_STMT(context.ast_ctx, "  auto " + addr_gen_info.var_name + " = " + std::to_string(custom_value) + ";"));
   AppendIoAddrNodes(context, addr_gen_info);
   cust_value_var_index_++;
 }
@@ -784,16 +784,16 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
     std::string io_desc_var_name = "op" + std::to_string(op_index) + "_io_desc" + std::to_string(i);
     auto host_args_offset = context.args_info.host_args_len + host_args_offset_;
     auto host_args_offset_str = host_args_offset == 0 ? "" : " + " + std::to_string(host_args_offset);
-    args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(
+    args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
       "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddr(" + host_args_offset_str + ");"));
-    args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT("  OM2_CHK_NOTNULL( " + io_desc_var_name + ")"));
+    args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_NOTNULL( " + io_desc_var_name + ")"));
     GELOGD("[OM2] Set ptr_offset idx:[%zu], io index:[%zu]", args_addr_nodes_.size(), level2_addr_idx[i]);
 
     // copy shape_infos
     AddrGenInfo addr_gen_info;
     addr_gen_info.var_name = "op" + std::to_string(op_index) + "_shape_info" + std::to_string(i);
     addr_gen_info.nodes.push_back(
-        RAW_CODE_STMT("  std::vector<int64_t> " + addr_gen_info.var_name + " = " + GenShapeData(shape_info) + ";"));
+        RAW_CODE_STMT(context.ast_ctx, "  std::vector<int64_t> " + addr_gen_info.var_name + " = " + GenShapeData(shape_info) + ";"));
     AppendIoAddrNodes(context, addr_gen_info, shape_info.size() * kAddressLen);
 
     auto addr_type = dynamic_args_desc[i].addr_type;
