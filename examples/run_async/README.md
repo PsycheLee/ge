@@ -35,7 +35,7 @@
    ```bash
    source ${install_path}/set_env.sh
    ```
-2. 下载模型到环境，当前样例使用的ResNet-50网络的模型文件（\*.onnx）， 下载方法：单击[Link](https://github.com/onnx/models/blob/main/Computer_Vision/resnet50_Opset16_timm/resnet50_Opset16.onnx)下载该文件。
+2. 下载模型到环境，当前样例使用的model目录下的ResNet-50网络的模型文件（\*.onnx）。
 
 3. 执行如下命令，编译生成可执行文件
    ```
@@ -47,5 +47,5 @@
 
 4. 执行如下命令，运行一个简单的使用GE引擎推理模型的样例。
    ```shell
-   ./run_graph_async --model_path="./data/resnet50_Opset16.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --output_shapes="0:[1,1000]"
+   ./run_graph_async --model_path="./model/resnet50_Opset16.onnx" --model_type=2 --device_id=1 --input_shapes="0:[1,3,224,224]" --output_shapes="0:[1,1000]"
    ```
