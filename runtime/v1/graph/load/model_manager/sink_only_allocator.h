@@ -13,7 +13,7 @@
 
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "exe_graph/runtime/gert_mem_block.h"
-#include "graph/load/model_manager/memory_block_manager.h"
+#include "memory_block_manager.h"
 
 namespace gert::memory {
   class SinkOnlyGertMemBlock : public GertMemBlock {
