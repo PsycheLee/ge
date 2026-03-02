@@ -1040,7 +1040,7 @@ inline __aicore__ void CompareExtendInt32(const AscendC::LocalTensor<uint8_t> &d
     const AscendC::LocalTensor<int32_t> &geSrc1 = src0;
     CompareExtendInt32GtGe<CMPMODE::GE>(dst, geSrc0, geSrc1, repeat_times, last_axis, input_last_dim_stride,
                                         output_last_dim_stride, tmp_buf);
-  } if (mode == CMPMODE::NE) {
+  } else if (mode == CMPMODE::NE) {
     CompareExtendInt32Ne(dst, src0, src1, repeat_times, last_axis, input_last_dim_stride, output_last_dim_stride,
                          tmp_buf);
   }
