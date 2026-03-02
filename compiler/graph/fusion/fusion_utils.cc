@@ -39,7 +39,7 @@ std::string SwitchToString(const std::map<string, bool> &pass_name_2_switches) {
 Status ReadJsonFile(const std::string &file_real_path, nlohmann::json &json_obj) {
   std::ifstream file_stream(file_real_path);
   GE_MAKE_GUARD(file_guard, [&file_stream]() { file_stream.close(); });
-
+  std::cout<<"syy3333333"<<std::endl;
   try {
     GE_WARN_ASSERT(file_stream.is_open(), "Failed to open json file[%s], File is already opened",
                    file_real_path.c_str());
@@ -48,27 +48,33 @@ Status ReadJsonFile(const std::string &file_real_path, nlohmann::json &json_obj)
     GELOGW("Failed to read json file[%s], err msg: %s", file_real_path.c_str(), e.what());
     return FAILED;
   }
+  std::cout<<"syy44444444"<<std::endl;
   // check whether write file error.
   GE_CHK_BOOL_RET_STATUS(file_stream.good(), FAILED, "Failed to read json file[%s], error msg = %s",
                          file_real_path.c_str(), strerror(errno));
+  std::cout<<"syy5555555555"<<std::endl;
   GELOGD("Read json file[%s] success", file_real_path.c_str());
   return SUCCESS;
 }
 
 void CollectFusionSwitchMap(const nlohmann::json &fusion_switch_config_json,
                             std::map<std::string, bool> &fusion_switch_map) {
+  std::cout<<"Entering CollectFusionSwitchMap"<<std::endl;
   if (fusion_switch_config_json == nullptr ||
       fusion_switch_config_json.find(kSwitchKey) == fusion_switch_config_json.end() ||
       fusion_switch_config_json[kSwitchKey].find(kGraphFusionKey) == fusion_switch_config_json[kSwitchKey].end()) {
+    std::cout<<"syy22222"<<std::endl;
     return;
   }
   if (!fusion_switch_config_json[kSwitchKey][kGraphFusionKey].is_object()) {
     GELOGW("The third level of json file should be object.");
+    std::cout<<"Third level of json file should be object."<<std::endl;
     return;
   }
   for (auto &item_json : fusion_switch_config_json[kSwitchKey][kGraphFusionKey].items()) {
     string key_inner = item_json.key();
     string value_inner = item_json.value();
+    std::cout<<"key: "<<key_inner<<" "<<"value: "<<value_inner<<std::endl;
     if (!key_inner.empty()) {
       fusion_switch_map.emplace(key_inner, value_inner == kSwitchOn);
     }
@@ -76,15 +82,21 @@ void CollectFusionSwitchMap(const nlohmann::json &fusion_switch_config_json,
 }
 
 Status ParseFusionSwitchFile(const string &fusion_switch_json_file, std::map<string, bool> &pass_name_2_switch) {
+  std::cout<<"Entering ParseFusionSwitchFile"<<std::endl;
   nlohmann::json fusion_config_json;
+  if (!(ReadJsonFile(fusion_switch_json_file, fusion_config_json) == SUCCESS)) {
+    std::cout<<"Failed to read json from file "<<fusion_switch_json_file<<std::endl;
+  }
   GE_WARN_ASSERT(ReadJsonFile(fusion_switch_json_file, fusion_config_json) == SUCCESS,
                  "Failed to read json from file %s.", fusion_switch_json_file.c_str());
 
   if (fusion_config_json != nullptr && !fusion_config_json.is_object()) {
     GELOGE(GRAPH_FAILED, "[GraphOpt][Init][CheckCfgFileFormat] Top level of fusion config file should be object.");
+    std::cout<<"Top level of fusion config file should be object."<<std::endl;
     return FAILED;
   }
   // no need check json format, it was check in fe init stage
+  std::cout<<"syy11111"<<std::endl;
   CollectFusionSwitchMap(fusion_config_json, pass_name_2_switch);
   return SUCCESS;
 }
@@ -126,6 +138,15 @@ std::string FusionUtils::ToString(const std::unique_ptr<Graph> &graph) {
   return ss.str();
 }
 
+  std::string GetAscendPath() {
+  const char *ascend_custom_path_ptr = std::getenv("ASCEND_OPP_PATH");
+  string ascend_path = "";
+  if (ascend_custom_path_ptr != nullptr) {
+    ascend_path = RealPath(ascend_custom_path_ptr);
+  }
+  return ascend_path;
+}
+
 std::string FusionUtils::GetFusionSwitchFileFromOption() {
   std::string fusion_switch_file_path;
   ge::graphStatus status = GetContext().GetOption(FUSION_SWITCH_FILE, fusion_switch_file_path);
@@ -138,19 +159,30 @@ std::string FusionUtils::GetFusionSwitchFileFromOption() {
 }
 
 std::map<string, bool> FusionUtils::ParseFusionSwitch() {
+  std::cout<<"Entering ParseFusionSwitch()"<<std::endl;
   const auto fusion_switch_file_path = GetFusionSwitchFileFromOption();
   if (fusion_switch_file_path.empty()) {
+    std::cout<<"Fusion switch config file path is empty."<<std::endl;
     return {};
   }
+  std::cout<<"custom fusion_switch_file_path: "<<fusion_switch_file_path<<std::endl;
   const auto fusion_switch_real_path = RealPath(fusion_switch_file_path.c_str());
   if (fusion_switch_real_path.empty()) {
     GELOGD("Fusion switch config real path of %s is empty", fusion_switch_file_path.c_str());
+    std::cout<<"Fusion switch config real path is empty."<<std::endl;
     return {};
   }
   GELOGD("Fusion switch config real path is %s", fusion_switch_real_path.c_str());
+  //读取内置配置文件路径
+  const auto built_in_fusion_switch_file_path =
+          GetAscendPath() + "/lib64/plugin/opskernel/fusion_pass/config/fusion_config.json";
+  std::cout<<"built_in_fusion_switch_file_path: "<<built_in_fusion_switch_file_path<<std::endl;
   std::map<string, bool> pass_name_2_switches;
   // 可能存在一种较老的配置格式导致解析失败，因此处不再考虑兼容老的配置格式，因此返回warning
+  std::cout<<"custom fusion config"<<std::endl;
   GE_WARN_ASSERT(ParseFusionSwitchFile(fusion_switch_real_path, pass_name_2_switches) == SUCCESS);
+  std::cout<<"built in fusion config"<<std::endl;
+  GE_WARN_ASSERT(ParseFusionSwitchFile(built_in_fusion_switch_file_path, pass_name_2_switches) == SUCCESS);
   GELOGD("[FusionSwitch] is %s", SwitchToString(pass_name_2_switches).c_str());
   return pass_name_2_switches;
 }
