@@ -32,7 +32,20 @@ bool IsGraphInput(const NodePtr &node, size_t &input_index) {
   return true;
 }
 
-Status RefreshGraphInputShapes(ComputeGraphPtr &graph, const std::vector<Shape> &input_shape) {
+Status RefreshGraphInputInfo(const ComputeGraphPtr &graph, const std::vector<Shape> &input_shape, const std::vector<DataType> &input_dtype) {
+  const bool is_shape_empty = input_shape.empty();
+  const bool is_dtype_empty = input_dtype.empty();
+  //都为空，不刷新直接返回
+  if (is_shape_empty && is_dtype_empty) {
+    return SUCCESS;
+  }
+  //input_dtype不为空的时候，size大小应该等于input_shape size
+  GE_ASSERT_TRUE((!is_dtype_empty && input_shape.size() == input_dtype.size()),
+               "Input_shape size [%zu], input_dtype size [%zu]! "
+               "When both non-empty, should have the same size.",
+               input_shape.size(),
+               input_dtype.size());
+
   std::map<size_t, NodePtr> index_2_input_node;
   for (const auto &node : graph->GetDirectNode()) {
     size_t input_index = 0u;
@@ -44,7 +57,7 @@ Status RefreshGraphInputShapes(ComputeGraphPtr &graph, const std::vector<Shape> 
     }
   }
   GE_ASSERT_TRUE(index_2_input_node.size() == input_shape.size(),
-                 "Input shape size %zu, not equal with input nodes count %zu", input_shape.size(),
+                 "Input shape size is %zu, not equal with input nodes count %zu", input_shape.size(),
                  index_2_input_node.size());
 
   for (const auto &idx_2_node : index_2_input_node) {
@@ -58,18 +71,27 @@ Status RefreshGraphInputShapes(ComputeGraphPtr &graph, const std::vector<Shape> 
     input_desc->SetOriginShape(ge_shape);
     output_desc->SetShape(ge_shape);
     output_desc->SetOriginShape(ge_shape);
-    GELOGI("Update Graph[%s] Data node [%s][%s] input index[%zu] shape from [%s] to [%s]", graph->GetName().c_str(),
+    if (!is_dtype_empty) {
+      const auto origin_dtype = input_desc->GetDataType();
+      auto target_dtype = input_dtype[input_index];
+      input_desc->SetDataType(target_dtype);
+      output_desc->SetDataType(target_dtype);
+      GELOGI("Update Graph[%s] Data node [%s][%s] input index[%zu] data type from [%d] to [%d].", graph->GetName().c_str(),
+           data_node->GetNamePtr(), data_node->GetTypePtr(), input_index, origin_dtype, target_dtype);
+    }
+    GELOGI("Update Graph[%s] Data node [%s][%s] input index[%zu] shape from [%s] to [%s].", graph->GetName().c_str(),
            data_node->GetNamePtr(), data_node->GetTypePtr(), input_index, origin_shape.ToString().c_str(),
            ge_shape.ToString().c_str());
   }
   return SUCCESS;
 }
+
 } // namespace
 
-Status GeUtils::InferShape(const Graph &graph, const std::vector<Shape> &input_shape) {
+Status GeUtils::InferShape(const Graph &graph, const std::vector<Shape> &input_shape, const std::vector<DataType> &input_dtype) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
-  GE_ASSERT_SUCCESS(RefreshGraphInputShapes(compute_graph, input_shape));
+  GE_ASSERT_SUCCESS(RefreshGraphInputInfo(compute_graph, input_shape, input_dtype));
   GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(compute_graph), "Failed to recover ir definitions");
 
   GEPass ge_passes(compute_graph);
