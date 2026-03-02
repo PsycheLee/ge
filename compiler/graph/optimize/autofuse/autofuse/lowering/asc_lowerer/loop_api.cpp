@@ -214,7 +214,6 @@ LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &p
   std::vector<Expression> dims;
   GE_WARN_ASSERT(GetBufferShape(dst, dims) == GRAPH_SUCCESS,
     "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
-  
   std::vector<GatherInput> inputs;
   std::vector<std::vector<Expression>> input_dims;
   inputs.emplace_back(GatherInput{params, {}});
