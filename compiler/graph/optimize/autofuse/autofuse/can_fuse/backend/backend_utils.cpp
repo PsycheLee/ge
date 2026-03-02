@@ -315,6 +315,13 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node,
     GELOGD("node %s(Concat) is simplest op.", node->GetNamePtr());
     return true;
   }
+
+  // Gather不是SimplestLoad算子，它会改变数据的物理布局，不应该被刷新output
+  if ((load_node->GetType() == kGatherType) || (load_node->GetType() == "GatherV2") || (load_node->GetType() == "GatherV2D")) {
+    GELOGD("load node %s(%s) is Gather op, not simplest op.", load_node->GetNamePtr(), load_node->GetType().c_str());
+    return false;
+  }
+
   // 如果load后有broadcast说明是有view算子的(transpose刷新过轴，不当作view来处理)
   if (is_condition_with_node_type) {
     NodePtr finded_node = nullptr;
