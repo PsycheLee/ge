@@ -64,12 +64,56 @@ Status RefreshGraphInputShapes(ComputeGraphPtr &graph, const std::vector<Shape> 
   }
   return SUCCESS;
 }
+
+  Status RefreshGraphInputDataTypes(ComputeGraphPtr &graph, const std::vector<DataType> &input_dtype) {
+  std::map<size_t, NodePtr> index_2_input_node;
+  for (const auto &node : graph->GetDirectNode()) {
+    size_t input_index = 0u;
+    if (IsGraphInput(node, input_index)) {
+      GE_ASSERT_TRUE(input_index < input_dtype.size(),
+                     "Data node[%s][%s] index[%ld] is out of range of given input_dtype size[%zu]", node->GetNamePtr(),
+                     node->GetTypePtr(), input_index, input_dtype.size());
+      index_2_input_node[input_index] = node;
+    }
+  }
+  GE_ASSERT_TRUE(index_2_input_node.size() == input_dtype.size(),
+                 "Input dtype list size %zu does not match graph input node count %zu",
+                 input_dtype.size(), index_2_input_node.size());
+  for (const auto &idx_2_node : index_2_input_node) {
+    const auto data_node = idx_2_node.second;
+    const auto input_index = idx_2_node.first;
+    auto input_desc = data_node->GetOpDesc()->MutableInputDesc(0);
+    auto output_desc = data_node->GetOpDesc()->MutableInputDesc(0);
+    const auto origin_dtype = input_desc->GetDataType();
+    const auto target_dtype = input_dtype[input_index];
+    input_desc->SetDataType(target_dtype);
+    output_desc->SetDataType(target_dtype);
+    GELOGI("Update Graph[%s] Data node [%s][%s] input index[%zu] data type from [%d] to [%d]",
+           graph->GetName().c_str(), data_node->GetNamePtr(), data_node->GetTypePtr(), input_index,
+           origin_dtype,target_dtype);
+  }
+  return SUCCESS;
+}
+
 } // namespace
 
-Status GeUtils::InferShape(const Graph &graph, const std::vector<Shape> &input_shape) {
+/*
+  * infershape入口函数
+  * @param graph 目标图
+  * @param input_shape 输入节点的shape信息
+  * @param input_dtype 输入节点的data_type信息
+  * @return
+ */
+Status GeUtils::InferShape(const Graph &graph, const std::vector<Shape> &input_shape,
+                           const std::vector<DataType> &input_dtype) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
-  GE_ASSERT_SUCCESS(RefreshGraphInputShapes(compute_graph, input_shape));
+  if (!input_shape.empty()) {
+    GE_ASSERT_SUCCESS(RefreshGraphInputShapes(compute_graph, input_shape));
+  }
+  if (!input_dtype.empty()) {
+    GE_ASSERT_SUCCESS(RefreshGraphInputDataTypes(compute_graph, input_dtype));
+  }
   GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(compute_graph), "Failed to recover ir definitions");
 
   GEPass ge_passes(compute_graph);
