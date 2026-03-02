@@ -27,14 +27,14 @@ ge::Status AllocateBufferForHostTensor(gert::Tensor &tensor) {
   const uint32_t elem_count = tensor.GetShapeSize();
   const uint32_t elem_size = GetDataTypeSize(tensor.GetDataType());
   if (elem_count > (std::numeric_limits<uint32_t>::max() / elem_size)) {
-    std::cerr << "Multiplication overflow: datalen exceeds uint32_t limits" << std::endl;
+    std::cout << "Multiplication overflow: datalen exceeds uint32_t limits" << std::endl;
     return ge::FAILED;
   }
   const uint32_t data_len = elem_count * elem_size;
   void *host_buf = nullptr;
   aclError ret = aclrtMallocHost(&host_buf, data_len);
   if (ret != ACL_ERROR_NONE || host_buf == nullptr) {
-    std::cerr << "aclrtMallocHost failed, ret=" << ret << std::endl;
+    std::cout << "aclrtMallocHost failed, ret=" << ret << std::endl;
     return ge::FAILED;
   }
   gert::TensorData td(host_buf, nullptr, data_len, gert::kOnHost);
@@ -74,12 +74,12 @@ ge::Status GenRandomDataForHostTensor(gert::Tensor &tensor) {
     }
     case ge::DT_FLOAT: {
       auto *ptr = reinterpret_cast<float *>(host_buf);
-      std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+      std::uniform_real_distribution<float> dist(-10.0f, 10.0f);
       for (uint32_t i = 0; i < elem_count; ++i) ptr[i] = dist(rng);
       break;
     }
     default:
-      std::cerr << "Unsupported dtype in GenRandomDataForHostTensor: " << tensor.GetDataType() << std::endl;
+      std::cout << "Unsupported dtype in GenRandomDataForHostTensor: " << tensor.GetDataType() << std::endl;
       return ge::FAILED;
   }
   return ge::SUCCESS;
@@ -105,7 +105,7 @@ void PrintTensorData(gert::Tensor &tensor) {
     if (i < output_size / sizeof(float) - 1) {
       std::cout << ", ";
     }
-    if (i % 50 == 0) {
+    if ((i + 1) % 50 == 0) {
       std::cout << std::endl;
     }
   }
