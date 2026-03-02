@@ -212,6 +212,18 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   };
   REG_FUSION_PASS(TransDataToReluPass).Stage(CustomPassStage::kAfterInferShape);
 
+  std::string built_in_json_str = "{\n"
+    "      \"Switch\": {\n"
+    "          \"GraphFusion\": {\n"
+    "          }\n"
+    "      }\n"
+    "  }";
+  system("mkdir -p ./lib64/plugin/opskernel/fusion_pass/config/");
+  std::ofstream built_in_json_file("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  if (!built_in_json_file.is_open()) {std::cout<<"[test] open built_in json failed!"<<std::endl;}
+  built_in_json_file << built_in_json_str << std::endl;
+  setenv("ASCEND_OPP_PATH", GetCodeDir().c_str(), 1);
+
   auto target_compute_graph = gert::ShareGraph::LstmpGraph();
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
@@ -241,6 +253,8 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   }
   EXPECT_FALSE(has_relu); // 图没有被改
   remove("./fusion_switch_config.json");
+  remove("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  unsetenv("ASCEND_OPP_PATH");
 }
 
 TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_ConfigAllOff_PassToOn) {
@@ -335,6 +349,18 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   };
   REG_FUSION_PASS(TransDataToReluPass).Stage(CustomPassStage::kAfterInferShape);
 
+  std::string built_in_json_str = "{\n"
+  "      \"Switch\": {\n"
+  "          \"GraphFusion\": {\n"
+  "          }\n"
+  "      }\n"
+  "  }";
+  system("mkdir -p ./lib64/plugin/opskernel/fusion_pass/config/");
+  std::ofstream built_in_json_file("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  if (!built_in_json_file.is_open()) {std::cout<<"[test] open built_in json failed!"<<std::endl;}
+  built_in_json_file << built_in_json_str << std::endl;
+  setenv("ASCEND_OPP_PATH", GetCodeDir().c_str(), 1);
+
   auto target_compute_graph = gert::ShareGraph::LstmpGraph();
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
@@ -364,8 +390,56 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   }
   EXPECT_FALSE(has_relu); // 图没有被改
   remove("./fusion_switch_config.json");
+  remove("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  unsetenv("ASCEND_OPP_PATH");
 }
 
+TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Built_In_ConfigToOff) {
+  setenv("ASCEND_OPP_PATH", (GetCodeDir() + "/tests/ge/ut/ge/fusion/builtin_config").c_str(), true);
+  // define pass
+  class TransDataToReluPass : public PatternFusionPass {
+   protected:
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
+      // build pattern graph
+      auto pattern_graph = ge::es::EsGraphBuilder("pattern");
+      auto esb_graph = pattern_graph.GetCGraphBuilder();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
+      esb_graph->SetGraphOutput(transdata, 0);
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset()));
+      patterns.emplace_back(pattern.release());
+      return patterns;
+    }
+    bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
+      return true;
+    }
+    std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
+      auto replace_graph = ge::es::EsGraphBuilder("replacement");
+      auto esb_graph = replace_graph.GetCGraphBuilder();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto relu = EsRelu(data);
+      esb_graph->SetGraphOutput(relu, 0);
+      return replace_graph.BuildAndReset();
+    }
+  };
+  REG_FUSION_PASS(TransDataToReluPass).Stage(CustomPassStage::kAfterInferShape);
+
+  auto target_compute_graph = gert::ShareGraph::LstmpGraph();
+  auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "after_replace");
+  bool has_relu = false;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Relu") {
+      has_relu = true;
+    }
+  }
+  EXPECT_FALSE(has_relu); // 图没有被改
+  unsetenv("ASCEND_OPP_PATH");
+}
 /**
  * shape to relu
  */
