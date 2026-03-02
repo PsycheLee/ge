@@ -1648,6 +1648,23 @@ Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, c
   } else {
     GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(node));
   }
+
+  // [GATHER_SHAPE_DEBUG] 添加日志：UpdateSubgraphOutputAttr 后检查 Gather 节点的输出形状
+  if (node->GetType() == "Gather" || node->GetType() == "GatherV2" || node->GetType() == "GatherV2D") {
+    const auto node_op_desc = node->GetOpDesc();
+    if (node_op_desc != nullptr && node_op_desc->GetOutputsSize() > 0) {
+      const auto output_desc = node_op_desc->MutableOutputDesc(0);
+      if (output_desc != nullptr) {
+        const auto sym_attr = output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+        if (sym_attr != nullptr) {
+          GELOGI("[GATHER_SHAPE_DEBUG] UpdateSubgraphOutputAttr: node=%s(%s), output_symbolic_shape=%s",
+                node->GetName().c_str(), node->GetType().c_str(),
+                AutofuseUtils::VectorToStr(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str());
+        }
+      }
+    }
+  }
+
   return SUCCESS;
 }
 

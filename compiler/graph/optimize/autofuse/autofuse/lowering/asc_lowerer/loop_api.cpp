@@ -214,7 +214,15 @@ LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &p
   std::vector<Expression> dims;
   GE_WARN_ASSERT(GetBufferShape(dst, dims) == GRAPH_SUCCESS,
     "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
-  
+
+  // [GATHER_SHAPE_DEBUG] 添加日志：GatherLoad 获取到的输出形状
+  GELOGI("[GATHER_SHAPE_DEBUG] GatherLoad: node=%s, dst=%s, output_dims=%s, dims_size=%zu, axis=%ld, expected=[2,2,2,300,300]",
+        dst->GetOwnerNode()->GetName().c_str(),
+        BufferName(dst).c_str(),
+        AutofuseUtils::VectorToStr(dims).c_str(),
+        dims.size(),
+        axis);
+
   std::vector<GatherInput> inputs;
   std::vector<std::vector<Expression>> input_dims;
   inputs.emplace_back(GatherInput{params, {}});
