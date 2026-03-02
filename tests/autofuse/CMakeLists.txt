@@ -34,7 +34,7 @@ if (EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
         set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
     endif ()
 endif ()
-set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../compiler/graph/optimize/autofuse)
+set(CODE_ROOT_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
 
 set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
@@ -49,8 +49,8 @@ if (ENABLE_OPEN_SRC)
                 "Please using build_third_party.sh compile first.")
     endif ()
     #    include(../../cmake/test_utils.cmake)
-    set(GE_METADEF_DIR ${CODE_ROOT_DIR}/../../../../graph_metadef)
-    set(GE_METADEF_INC_DIR ${CODE_ROOT_DIR}/../../../../inc/graph_metadef)
+    set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
 else ()
     set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
     set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
@@ -372,7 +372,7 @@ target_include_directories(optimize PUBLIC
         ${CODE_ROOT_DIR}/autofuse
 )
 
-target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2 -Wall)
+target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -Wall)
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(optimize PUBLIC

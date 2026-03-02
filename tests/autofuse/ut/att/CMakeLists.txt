@@ -1,7 +1,7 @@
 set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 
-set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../)
+set(TOP_DIR ${AIR_CODE_DIR})
 set(ATT_DIR ${TOP_DIR}/compiler/graph/optimize/autofuse/att)
 
 cmake_minimum_required(VERSION 3.14)

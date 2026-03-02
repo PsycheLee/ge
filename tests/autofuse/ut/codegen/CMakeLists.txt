@@ -8,7 +8,7 @@ target_compile_definitions(test_codegen PRIVATE
 )
 target_include_directories(test_codegen PRIVATE
         ${CODE_ROOT_DIR}
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
+        ${AIR_CODE_DIR}/tests/autofuse/depends/runtime/src
 )
 target_link_libraries(test_codegen PRIVATE
     -Wl,--no-as-needed
