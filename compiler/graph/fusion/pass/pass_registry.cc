@@ -36,7 +36,7 @@ void PassRegistry::RegisterFusionPass(FusionPassRegistrationData &reg_data) {
   auto pass_name = reg_data.GetPassName().GetString();
   auto iter = name_2_fusion_pass_regs_.find(pass_name);
   if (iter != name_2_fusion_pass_regs_.cend()) {
-    GELOGI("Fusion Pass has already registered, detail:[%s]", iter->second.ToString().GetString());
+    REPORT_INNER_ERR_MSG("E19999", "Fusion Pass has already registered, detail:[%s]", iter->second.ToString().GetString());
   } else {
     name_2_fusion_pass_regs_.emplace(pass_name, reg_data);
     RegisterPassOption(pass_name);
