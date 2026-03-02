@@ -2484,7 +2484,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
-   // 支持二次Tiling：在第一个namespace optiling中定义全局变量
+   // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
    tiling_func_.AddLine("// 支持二次Tiling：全局变量，用于传递调整后的核数比例");
    tiling_func_.AddLine("extern thread_local double g_secondary_tiling_ratio;");
    if (!is_uniq_group_) {
@@ -2510,8 +2510,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
  }
 
 void TilingCodeGenImpl::GenSecondaryTilingGlobalVar(const FusedGraphNamespaceMap &namespace_map) {
-   // g_secondary_tiling_ratio的声明已在autofuse_tiling_func_common.h中
-   // 定义在GenDoGroupTilingFunction生成的代码中（第一个group）
+   // g_secondary_tiling_ratio的定义已在第一个namespace optiling中定义（GenTilingHead中）
    (void)namespace_map;
 }
 
@@ -2754,7 +2753,8 @@ ge::Status TilingCodeGenImpl::GenUpdatePerf(const size_t asc_graph_id, const siz
   } else {
     tiling_func_.AddLine(GenPerfUpdateCode(groups_perf, groups_block_num, "  "));
   }
-  GenBestPerfUpdateCode(asc_graph_id, impl_graph_id, assign_max_block_num, "  ");
+  GenBestPerfUpdateCode(asc_graph_id, impl_graph_id, assign_max_block_num, "    ");
+  tiling_func_.AddLine("  }");  // 闭合 GetScheduleResult 函数
   return ge::SUCCESS;
 }
 
@@ -3889,7 +3889,7 @@ ge::Status TilingCodeGenImpl::ValidateGroupModeForceTilingCase(
    tiling_func_.AddLine("#include \"" + kDefaultTilingHeadFileName + "\"");
    tiling_func_.AddLine("namespace optiling {");
 
-   // 支持二次Tiling：定义全局变量
+   // 支持二次Tiling：定义全局变量（多Group场景）
    tiling_func_.AddLine("// 支持二次Tiling：全局变量，用于传递调整后的核数比例");
    tiling_func_.AddLine("thread_local double g_secondary_tiling_ratio = 0.0;");
 
