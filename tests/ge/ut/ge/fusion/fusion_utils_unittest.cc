@@ -52,6 +52,7 @@ TEST_F(UtestFusionUtils, GetFusionSwitchFilePathFromOption) {
 }
 
 TEST_F(UtestFusionUtils, ParseFusionSwitch) {
+  setenv("ASCEND_OPP_PATH", (GetCodeDir() + "/tests/ge/ut/ge/fusion/builtin_config").c_str(), true);
   // No option config
   EXPECT_TRUE(FusionUtils::ParseFusionSwitch().empty());
   std::string json_str = "{\n"
@@ -76,6 +77,7 @@ TEST_F(UtestFusionUtils, ParseFusionSwitch) {
   EXPECT_EQ(pass_name_2_switches["CUSTOM_PASS2"], true);
   EXPECT_EQ(pass_name_2_switches["CUSTOM_PASS3"], false);
   remove("./fusion_switch_config.json");
+  unsetenv("ASCEND_OPP_PATH");
 }
 } // namespace fusion
 } // namespace ge
