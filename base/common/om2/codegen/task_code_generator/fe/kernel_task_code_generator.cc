@@ -109,7 +109,7 @@ Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &contex
 }
 
 Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext &context) {
-  GELOGD("[OM2] start to generate task distribute code.");
+  GELOGE("[OM2] start to generate task distribute code.");
   std::stringstream code_stream;
   const auto op_index = context.op_index;
   const auto &kernel_name = context.task_def.kernel().kernel_name();
