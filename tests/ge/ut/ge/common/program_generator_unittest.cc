@@ -1606,11 +1606,11 @@ aclError KernelTaskDistribute(const std::vector<uint64_t>& io_addrs, ArgsInfo *a
 aclError Om2Model::Load() {
   dev_ext_info_mem_ptrs_.resize(0);
   // ============================= add1 ===============================
-  auto op2_io_desc0 = GET_ADDR(GetDevArgAddr(0));
+  auto op2_io_desc0 = GetDevArgAddr(0);
   OM2_CHK_NOTNULL(op2_io_desc0)
-  auto op2_io_desc1 = GET_ADDR(GetDevArgAddr(56));
+  auto op2_io_desc1 = GetDevArgAddr(56);
   OM2_CHK_NOTNULL(op2_io_desc1)
-  auto op2_io_desc2 = GET_ADDR(GetDevArgAddr(112));
+  auto op2_io_desc2 = GetDevArgAddr(112);
   OM2_CHK_NOTNULL(op2_io_desc2)
   std::vector<int64_t> op2_shape_info0 = {48, 4294967300, 1, 1, 224, 224};
   auto op2_input0 = GET_ADDR(total_dev_mem_ptr_, 1024);

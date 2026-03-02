@@ -784,7 +784,7 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
     auto host_args_offset = context.args_info.host_args_len + host_args_offset_;
     auto host_args_offset_str = std::to_string(host_args_offset);
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-      "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddr(" + host_args_offset_str + "));"));
+      "  auto " + io_desc_var_name + " = GetDevArgAddr(" + host_args_offset_str + ");"));
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(
         RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_NOTNULL(" + io_desc_var_name + ")"));
     GELOGD("[OM2] Set ptr_offset idx:[%zu], io index:[%zu]", args_addr_nodes_.size(), level2_addr_idx[i]);
