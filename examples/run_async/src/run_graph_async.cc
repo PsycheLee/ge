@@ -31,11 +31,11 @@ ge::Status PrepareHostData(const Args &args, std::vector<gert::Tensor> &host_inp
   for (size_t i = 0UL; i < args.input_shapes.size(); i++) {
     gert::Tensor tensor;
     if (ConstructHostTensor(args.input_shapes[i], tensor) != ge::SUCCESS) {
-      std::cerr << "Construct host tensor " << i << " failed" << std::endl;
+      std::cout << "Construct host tensor " << i << " failed" << std::endl;
       return ge::FAILED;
     }
     if (GenRandomDataForHostTensor(tensor) != ge::SUCCESS) {
-      std::cerr << "Generate random data for host tensor " << i << " failed" << std::endl;
+      std::cout << "Generate random data for host tensor " << i << " failed" << std::endl;
       return ge::FAILED;
     }
     host_inputs.emplace_back(std::move(tensor));
@@ -43,7 +43,7 @@ ge::Status PrepareHostData(const Args &args, std::vector<gert::Tensor> &host_inp
   for (size_t i = 0UL; i < args.output_shapes.size(); i++) {
     gert::Tensor tensor;
     if (ConstructHostTensor(args.output_shapes[i], tensor) != ge::SUCCESS) {
-      std::cerr << "Construct host tensor " << i << " failed" << std::endl;
+      std::cout << "Construct host tensor " << i << " failed" << std::endl;
       return ge::FAILED;
     }
     host_outputs.emplace_back(std::move(tensor));
@@ -55,12 +55,12 @@ ge::Status RunInference(const Args &args) {
   ModelInference model_inference(args.model_path, args.model_type, args.device_id);
   // 初始化GE资源
   if (model_inference.Init() != ge::SUCCESS) {
-    std::cerr << "Init ModelInference failed" << std::endl;
+    std::cout << "Init ModelInference failed" << std::endl;
     return ge::FAILED;
   }
   // 编译模型
   if (model_inference.Compile() != ge::SUCCESS) {
-    std::cerr << "Compile Model failed" << std::endl;
+    std::cout << "Compile Model failed" << std::endl;
     return ge::FAILED;
   }
   // 构造host输入输出
@@ -72,9 +72,9 @@ ge::Status RunInference(const Args &args) {
     return ge::FAILED;
   }
   // 编译执行
-
+  PrintTensorData(host_inputs[0]);
   if (model_inference.RunGraph(host_inputs, host_outputs) != ge::SUCCESS) {
-    std::cerr << "Run Graph Async failed" << std::endl;
+    std::cout << "Run Graph Async failed" << std::endl;
     return ge::FAILED;
   }
   PrintTensorData(host_outputs[0]);
@@ -87,7 +87,7 @@ ge::Status RunInference(const Args &args) {
 int main(int argc, char *argv[]) {
   Args args;
   if (!ParseArgs(args, argc, argv)) {
-    std::cerr << "ERROR: invalid arguments" << std::endl;
+    std::cout << "ERROR: invalid arguments" << std::endl;
     return EXIT_FAILURE;
   }
   if (args.help) {
@@ -97,7 +97,7 @@ int main(int argc, char *argv[]) {
 
   ge::Status status = RunInference(args);
   if (status != ge::SUCCESS) {
-    std::cerr << "RunInference failed" << std::endl;
+    std::cout << "RunInference failed" << std::endl;
     return EXIT_FAILURE;
   }
   return EXIT_SUCCESS;
