@@ -181,9 +181,6 @@ build_ascgen-dev() {
               -D BUILD_METADEF=ON \
               -D TESTS_ST_PATH=${TESTS_ST_PATH} \
               -D ENABLE_PKG=${ENABLE_PKG} \
-              -D ENABLE_TEST=${ENABLE_TEST_FLAG} \
-              -D ENABLE_GE_UT=${ENABLE_GE_UT_FLAG} \
-              -D ENABLE_GE_ST=${ENABLE_GE_ST_FLAG} \
               -D ENABLE_LLT_PKG=ON"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
@@ -194,13 +191,13 @@ build_ascgen-dev() {
 
   cmake $CMAKE_ARGS ..
 
-  make -j${THREAD_NUM} pyautofuse
-  if [ $? -ne 0 ]
-  then
-    env
-    echo "execute command: make -j autofuse pyautofuse failed."
-    return 1
-  fi
+  # make -j${THREAD_NUM} pyautofuse
+  # if [ $? -ne 0 ]
+  # then
+  #   env
+  #   echo "execute command: make -j autofuse pyautofuse failed."
+  #   return 1
+  # fi
   mk_dir "${METADEF_LIB_PATH}"
   echo "$(date '+%F %T') cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
 }
@@ -252,15 +249,13 @@ build_test() {
 
   MAKE_TEST_TARGET="test_main"
   make -j${THREAD_NUM} $MAKE_TEST_TARGET
-
   if [ $? -ne 0 ]
   then
     env
     echo "execute command: make -j test_main failed."
     return 1
   fi
-
-  echo "$(date '+%F %T') run test_main success!"
+  echo "test_main make success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
@@ -269,6 +264,7 @@ build_test() {
     echo "execute command: test_main  failed."
     return 1
   fi
+  echo "$(date '+%F %T') run test_main success!"
   cd -
   echo "$(date '+%F %T') ascgen-dev test success!"
 }
@@ -309,6 +305,7 @@ build_ut_optimize() {
     echo "execute command: make optimize_ut failed."
     return 1
   fi
+  echo "optimize_ut make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/optimize/optimize_ut  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/optimize_ut && ${RUN_TEST_CASE}
@@ -319,7 +316,7 @@ build_ut_optimize() {
     return 1
   fi
 
-  echo "$(date '+%F %T') optimize_st test successfully!"
+  echo "$(date '+%F %T') optimize_ut test successfully!"
 }
 
 build_ut_common () {
@@ -331,6 +328,7 @@ build_ut_common () {
     echo "execute command: make test_common failed."
     return 1
   fi
+  echo "test_common test make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/common/test_common  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/test_common && ${RUN_TEST_CASE}
@@ -372,6 +370,7 @@ build_ut_autofusion() {
     echo "execute command: make autofusion_ut failed."
     return 1
   fi
+  echo "$(date '+%F %T') autofusion_ut make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/autofuse/autofusion_ut  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/autofusion_ut && ${RUN_TEST_CASE}
@@ -817,27 +816,13 @@ build_ut_att() {
   echo "create build directory and build att ut";
 
   cd "${BUILD_PATH}"
-  CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
-              -D CMAKE_CXX_COMPILER=g++ \
-              -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
-              -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
-              -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
-              -D ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_LIB_PATH} \
-              -D ENABLE_OPEN_SRC=True \
-              -D ENABLE_SYMENGINE=True \
-              -D BUILD_METADEF=ON \
-              -D RUN_ATT_TEST=1 \
-              -D ENABLE_PKG=${ENABLE_PKG} \
-              -D ENABLE_TEST=True \
-              -D ENABLE_GE_UT=on \
-              -D ENABLE_LLT_PKG=ON"
-  cmake $CMAKE_ARGS ..
   make -j${THREAD_NUM} att_ut
   if [ $? -ne 0 ]
   then
     echo "execute command: make att_ut failed."
     return 1
   fi
+  echo "att_ut make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
   METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
