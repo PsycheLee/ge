@@ -122,10 +122,12 @@ static uLong ZCALLBACK MemReadFileFunc(voidpf opaque, voidpf stream, void *buf, 
   }
 
   if (bytes_to_read > 0) {
-    if (memcpy_s(buf, size, mem_file->buffer + mem_file->position, bytes_to_read) != EOK) {
+    const auto ret = memcpy_s(buf, size, mem_file->buffer + mem_file->position, bytes_to_read);
+    if (ret != EOK) {
       GELOGE(ge::FAILED,
-             "[MEMZIP] Failed to copy: dest_ptr[%p], dest_max[%zu], src_base_ptr[%p], src_position[%zu], src_size[%zu]",
-             buf, size, mem_file->buffer, mem_file->position, bytes_to_read);
+             "[MEMZIP] Failed to copy, ret=%d: dest_ptr[%p], dest_max[%zu], src_base_ptr[%p], src_position[%zu], "
+             "src_size[%zu]",
+             ret, buf, size, mem_file->buffer, mem_file->position, bytes_to_read);
       return 0;
     }
     mem_file->position += bytes_to_read;
@@ -148,10 +150,12 @@ static uLong ZCALLBACK MemReadFileFuncReadonly(voidpf opaque, voidpf stream, voi
   }
 
   if (bytes_to_read > 0) {
-    if (memcpy_s(buf, size, mem_file->buffer + mem_file->position, bytes_to_read) != EOK) {
+    const auto ret = memcpy_s(buf, size, mem_file->buffer + mem_file->position, bytes_to_read);
+    if (ret != EOK) {
       GELOGE(ge::FAILED,
-             "[MEMZIP] Failed to copy: dest_ptr[%p], dest_max[%zu], src_base_ptr[%p], src_position[%zu], src_size[%zu]",
-             buf, size, mem_file->buffer, mem_file->position, bytes_to_read);
+             "[MEMZIP] Failed to copy, ret=%d: dest_ptr[%p], dest_max[%zu], src_base_ptr[%p], src_position[%zu], "
+             "src_size[%zu]",
+             ret, buf, size, mem_file->buffer, mem_file->position, bytes_to_read);
       return 0;
     }
     mem_file->position += bytes_to_read;
@@ -182,10 +186,12 @@ static uLong ZCALLBACK MemWriteFileFunc(voidpf opaque, voidpf stream, const void
     }
   }
   // 这里需要注意下destMax不能超2G
-  if (memcpy_s(mem_file->buffer + mem_file->position, size, buf, size) != EOK) {
+  const auto ret = memcpy_s(mem_file->buffer + mem_file->position, size, buf, size);
+  if (ret != EOK) {
     GELOGE(ge::FAILED,
-           "[MEMZIP] Failed to copy: dest_base_ptr[%p], dest_position[%zu], dest_max[%zu], src_ptr[%p], src_size[%zu]",
-           mem_file->buffer, mem_file->position, mem_file->capacity - mem_file->position, buf, size);
+           "[MEMZIP] Failed to copy, ret=%d: dest_base_ptr[%p], dest_position[%zu], dest_max[%zu], src_ptr[%p], "
+           "src_size[%zu]",
+           ret, mem_file->buffer, mem_file->position, mem_file->capacity - mem_file->position, buf, size);
     return 0;
   }
 
@@ -234,7 +240,7 @@ static long ZCALLBACK MemSeek64FileFunc(voidpf opaque, voidpf stream, ZPOS64_T o
   (void)opaque;
 
   if (mem_file == nullptr) {
-    GELOGE(ge::FAILED, "Get invalid memory file");
+    GELOGE(ge::FAILED, "[MEMZIP] Get invalid memory file");
     return MEM_ZIP_ERROR;
   }
 
@@ -253,7 +259,8 @@ static long ZCALLBACK MemSeek64FileFunc(voidpf opaque, voidpf stream, ZPOS64_T o
   }
 
   if (new_position > mem_file->length) {
-    GELOGE(ge::FAILED, "Failed to seek, expected new position=%zu, file length=%zu", new_position, mem_file->length);
+    GELOGE(ge::FAILED, "[MEMZIP] Failed to seek, expected new position=%zu, file length=%zu", new_position,
+           mem_file->length);
     return MEM_ZIP_ERROR;
   }
 
