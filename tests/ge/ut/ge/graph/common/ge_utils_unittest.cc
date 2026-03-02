@@ -10,15 +10,12 @@
 
 #include <string>
 #include <gtest/gtest.h>
-#include "common/ge_inner_error_codes.h"
 #include "framework/common/types.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "api/gelib/gelib.h"
 #include "ge/ge_api.h"
-
-#include "common/env_path.h"
 #include "common/share_graph.h"
 #include "ge/ge_utils.h"
 
@@ -59,7 +56,7 @@ TEST_F(UtestGeUtils, CheckNodeSupportOnAicore_NotSupport) {
   EXPECT_STREQ(unsupported_reason.GetString(), "Can not get op info by op type Add");
 }
 
-TEST_F(UtestGeUtils, InferShape_SUCCESS) {
+TEST_F(UtestGeUtils, InferShape_NoExtraParam_SUCCESS) {
   auto compute_graph = gert::ShareGraph::AicoreGraph();
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
 
@@ -67,26 +64,76 @@ TEST_F(UtestGeUtils, InferShape_SUCCESS) {
     auto input_shape = op.GetInputDesc(0).GetShape();
     auto output_desc = op.GetOutputDesc(0);
     output_desc.SetShape(input_shape);
-    op.UpdateOutputDesc((int)0, output_desc);
+    op.UpdateOutputDesc((int) 0, output_desc);
     return GRAPH_SUCCESS;
   };
-  for (const auto &node : compute_graph->GetDirectNode()) {
-    auto output_shape_before_infer = node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  for (const auto &node: compute_graph->GetDirectNode()) {
     node->GetOpDesc()->AddInferFunc(stub_infer_func);
   }
 
-  std::vector<Shape> input_shapes = {Shape({1,2,3,4}), Shape({1,2,3,4})};
-  EXPECT_EQ(GeUtils::InferShape(*graph, input_shapes), SUCCESS);
-  auto add = compute_graph->FindFirstNodeMatchType(ADD);
-  auto output_shape_after_infer = add->GetOpDesc()->GetOutputDesc(0).GetShape();
-  EXPECT_EQ(output_shape_after_infer.ToString(), "1,2,3,4");
+  EXPECT_EQ(GeUtils::InferShape(*graph), SUCCESS);
+  auto add_node = compute_graph->FindFirstNodeMatchType(ADD);
+  ASSERT_NE(add_node, nullptr);
+  auto origin_input_shape = add_node->GetOpDesc()->GetInputDesc(0).GetShape();
+  auto output_shape_after_infer = add_node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  EXPECT_EQ(output_shape_after_infer.ToString(), origin_input_shape.ToString());
 }
 
-TEST_F(UtestGeUtils, InferShape_input_shape_count_not_match) {
+TEST_F(UtestGeUtils, InferShape_WithShapeAndDtype_SUCCESS) {
+  auto compute_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+
+  const auto stub_infer_func = [](Operator &op) {
+    auto input_shape = op.GetInputDesc(0).GetShape();
+    auto input_dtype = op.GetInputDesc(0).GetDataType();
+    auto output_desc = op.GetOutputDesc(0);
+    output_desc.SetShape(input_shape);
+    output_desc.SetDataType(input_dtype);
+    op.UpdateOutputDesc((int) 0, output_desc);
+    return GRAPH_SUCCESS;
+  };
+  for (const auto &node: compute_graph->GetDirectNode()) {
+    auto output_shape_before_infer = node->GetOpDesc()->GetOutputDesc(0).GetShape();
+    node->GetOpDesc()->AddInferFunc(stub_infer_func);
+  }
+  std::vector<Shape> input_shapes = {Shape({1, 2, 3, 4}), Shape({1, 2, 3, 4})};
+  std::vector<DataType> input_dtypes = {DT_FLOAT16, DT_FLOAT16};
+  GeUtils::InputInfo input_info(input_shapes, input_dtypes);
+  EXPECT_EQ(GeUtils::InferShape(*graph, input_info), SUCCESS);
+  auto add = compute_graph->FindFirstNodeMatchType(ADD);
+  auto output_shape_after_infer = add->GetOpDesc()->GetOutputDesc(0).GetShape();
+  auto output_dtype_after_infer = add->GetOpDesc()->GetInputDesc(0).GetDataType();
+  EXPECT_EQ(output_shape_after_infer.ToString(), "1,2,3,4");
+  EXPECT_EQ(output_dtype_after_infer, DT_FLOAT16);
+}
+
+TEST_F(UtestGeUtils, InferShape_OnlyWithShape_Failed) {
+  auto compute_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+
+  std::vector<Shape> input_shapes = {Shape({1,2,3,4}), Shape({1,2,3,4})};
+  std::vector<DataType> input_dtypes = {};
+  GeUtils::InputInfo input_info(input_shapes, input_dtypes);
+  EXPECT_NE(GeUtils::InferShape(*graph, input_info), SUCCESS);
+}
+
+TEST_F(UtestGeUtils, InferShape_ShapeSizeNotSameWithDtypeSize_Failed) {
+  auto compute_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+
+  std::vector<Shape> input_shapes = {Shape({1,2,3,4}), Shape({1,2,3,4})};
+  std::vector<DataType> input_dtypes = {DT_FLOAT16};
+  GeUtils::InputInfo input_info(input_shapes, input_dtypes);
+  EXPECT_NE(GeUtils::InferShape(*graph, input_info), SUCCESS);
+}
+
+TEST_F(UtestGeUtils, InferShape_input_info_count_not_match) {
   auto compute_graph = gert::ShareGraph::AicoreGraph();
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
 
   std::vector<Shape> input_shapes = {Shape({1,2,3,4})};
-  EXPECT_NE(GeUtils::InferShape(*graph, input_shapes), SUCCESS);
+  std::vector<DataType> input_dtypes = {DT_FLOAT16};
+  GeUtils::InputInfo input_info(input_shapes, input_dtypes);
+  EXPECT_NE(GeUtils::InferShape(*graph, input_info), SUCCESS);
 }
 }  // namespace ge
