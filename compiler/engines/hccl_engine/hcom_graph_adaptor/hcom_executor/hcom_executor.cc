@@ -109,7 +109,7 @@ HcclResult HcomExecutor::InitGroup() {
     u32 curRank = 0;
     CHK_RET(HcomGetRankId(HCCL_WORLD_GROUP, &curRank));
     if (!HcomFindGroup(groupName.c_str()) && find(ranks.begin(), ranks.end(), curRank) != ranks.end()) {
-      if (!strncmp(groupName.c_str(), HCCL_WORLD_GROUP, sizeof(HCCL_WORLD_GROUP))) {
+      if (strncmp(groupName.c_str(), HCCL_WORLD_GROUP, sizeof(HCCL_WORLD_GROUP)) == 0) {
         HCCL_WARNING("[HcomOpsKernelInfoStore][InitHcom]cur groupname is HCCL_WORLD_GROUP.");
         continue;
       }
@@ -444,7 +444,7 @@ HcclResult HcomExecutor::MessageProcessThreadLoop(MsgQueueType queType) {
     StatusCallback statusCallback = message.GetStatusCallback();
     if (message.GetMessageType() == ExecutorMessageType::MSG_OPBASED) {
       ret = ExecuteOperation(message.GetOperationMessage());
-      HCOM_EXECUTOR_ERR_BREAK(ret, HCCL_ERROR("[Process][ThreadLoop]execute operation error, ret[%d]", ret),
+      HCOM_EXECUTOR_ERR_BREAK(ret != HCCL_SUCCESS, HCCL_ERROR("[Process][ThreadLoop]execute operation error, ret[%d]", ret),
                               statusCallback, parralMap_[queType].shutDown = true);
     } else if (message.GetMessageType() == ExecutorMessageType::MSG_ALLTOALL) {
       ret = ExecuteAlltoAll(message.GetAlltoAllMessage(), message.isGatherAlltoAll_);
@@ -452,21 +452,21 @@ HcclResult HcomExecutor::MessageProcessThreadLoop(MsgQueueType queType) {
         HcomAllToAllVParams opInfo = message.GetAlltoAllMessage();
         DeleteGatherAlltoAllMem(opInfo);
       }
-      HCOM_EXECUTOR_ERR_BREAK(ret, HCCL_ERROR("[Process][ThreadLoop]execute AllToAll error, ret[%d]", ret),
+      HCOM_EXECUTOR_ERR_BREAK(ret != HCCL_SUCCESS, HCCL_ERROR("[Process][ThreadLoop]execute AllToAll error, ret[%d]", ret),
                               statusCallback, parralMap_[queType].shutDown = true);
     } else if (message.GetMessageType() == ExecutorMessageType::MSG_ALLTOALLVC) {
       ret = ExecuteAlltoAllVC(message.GetAlltoAllVCMessage());
-      HCOM_EXECUTOR_ERR_BREAK(ret, HCCL_ERROR("[Process][ThreadLoop]execute AllToAllVC error, ret[%d]", ret),
+      HCOM_EXECUTOR_ERR_BREAK(ret != HCCL_SUCCESS, HCCL_ERROR("[Process][ThreadLoop]execute AllToAllVC error, ret[%d]", ret),
                               statusCallback, parralMap_[queType].shutDown = true);
     }
 
     // 每个Hcom算子需申请一个event同步
     ret = EnqueueEvent(parralMap_[queType].stream, statusCallback, queType);
-    HCOM_EXECUTOR_ERR_BREAK(ret, HCCL_ERROR("[Process][ThreadLoop]enqueue event error, ret[%d]", ret), statusCallback,
+    HCOM_EXECUTOR_ERR_BREAK(ret != HCCL_SUCCESS, HCCL_ERROR("[Process][ThreadLoop]enqueue event error, ret[%d]", ret), statusCallback,
                             parralMap_[queType].shutDown = true);
 
     ret = hcclStreamSynchronize(parralMap_[queType].stream);
-    HCOM_EXECUTOR_ERR_BREAK(ret, HCCL_ERROR("[Process][ThreadLoop]hcclStreamSynchronize error, ret[%d]", ret),
+    HCOM_EXECUTOR_ERR_BREAK(ret != HCCL_SUCCESS, HCCL_ERROR("[Process][ThreadLoop]hcclStreamSynchronize error, ret[%d]", ret),
                             statusCallback, parralMap_[queType].shutDown = true);
   }
 
@@ -514,7 +514,7 @@ HcclResult HcomExecutor::CallbackNotifyThreadLoop(MsgQueueType queType) {
     ret = hrtEventDestroy(eventInfo.event);
     status = (ret != HCCL_SUCCESS || bTimeout) ? HCCL_E_RUNTIME : HCCL_SUCCESS;
     HCOM_EXECUTOR_ERR_BREAK(
-        status,
+        status != HCCL_SUCCESS,
         HCCL_ERROR("[Callback][NotifyThreadLoop]event execute failed, event destroy ret[%d], is timeout[%d s]", ret,
                    bTimeout),
         eventInfo.callback, parralMap_[queType].shutDown = true);
@@ -794,7 +794,7 @@ void HcomExecutor::GatherMemCopyThread(void *baseAddr, u64 offset, std::vector<u
 
   void *addr = nullptr;
   u64 length = 0;
-  auto destMax = [&]() -> u64 { return tmpMemSize < offset ? 0 : tmpMemSize - offset; };
+  auto destMax = [tmpMemSize, offset]() -> u64 { return tmpMemSize < offset ? 0 : tmpMemSize - offset; };
 
   for (u32 index = 0; index < count; index++) {
     addr = reinterpret_cast<void *>(addrInfo[beginIndex + NUM_TWO * index]);
