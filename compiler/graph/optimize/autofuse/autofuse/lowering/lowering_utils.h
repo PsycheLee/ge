@@ -11,7 +11,10 @@
 #ifndef AUTOFUSE_LOWERING_LOWERING_UTILS_H_
 #define AUTOFUSE_LOWERING_LOWERING_UTILS_H_
 #include <vector>
+#include <string>
+#include <sstream>
 #include <set>
+#include <algorithm>
 #include "graph/node.h"
 #include "graph/utils/op_desc_utils.h"
 #include "asc_lowerer/asc_overrides.h"
@@ -26,6 +29,59 @@ struct LoweringConfig {
   size_t max_buffer_readers = 4U;
 };
 
+constexpr int32_t kNumSix = 6;
+class AutofuseStringUtils {
+  public:
+    static std::vector<std::string> Split(const std::string& str, char delimiter) {
+      std::vector<std::string> tokens;
+      std::string token;
+      std::istringstream token_stream(str);
+      while (std::getline(token_stream, token, delimiter)) {
+        if (!token.empty()) {
+          tokens.emplace_back(std::move(token));
+        }
+      }
+      return tokens;
+    }
+
+    static bool IsAllDigit(const std::string& str) {
+      return !str.empty() && std::all_of(str.begin(), str.end(), ::isdigit);
+    }
+
+    static bool IsConcatOperator(const std::string& op) {
+      return op.size() >= kNumSix && op.substr(0, kNumSix) == "Concat";
+    }
+
+    static std::string Join(const std::vector<std::string>& parts, const std::string& delimiter) {
+      std::string result;
+      for (size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0) {
+          result += delimiter;
+        }
+        result += parts[i];
+      }
+      return result;
+    }
+};
+
+class OperatorFormatter {
+  public:
+    enum class PrefixType {
+      FusedNumber,   // autofuse_fused_N
+      PureNumber,    // autofuse_N
+      PureString     // autofuse_字符
+    };
+
+    static std::pair<PrefixType, size_t> ParsePrefix(const std::vector<std::string>& parts);
+
+    static std::string FormatContinuous(const std::vector<std::string>& op_parts);
+
+    static std::string FormatGlobal(const std::vector<std::string>& op_parts);
+
+    static std::string FormatWithConcat(const std::vector<std::string>& op_parts);
+    // main process func
+    static std::string SimplifyProcess(const std::string& node_name);
+};
 
 class LoweringUtils {
  public:
