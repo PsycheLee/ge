@@ -37,6 +37,8 @@ class GatherFusionStrategy : public FusionStrategy {
 
  private:
   static bool IsForwardFuseGather(const NodePtr &node1, const NodePtr &node2);
+  // 检查节点的输入路径中是否有broadcast节点
+  static bool HasBroadcastInInputPath(const NodePtr &node);
 };
 }  // namespace ge
 

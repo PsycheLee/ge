@@ -15,6 +15,8 @@
 #include "utils/auto_fuse_config.h"
 #include "utils/not_fuse_reason_code.h"
 #include "backend/backend_spec.h"
+#include <set>
+#include <map>
 
 namespace ge {
 
@@ -196,6 +198,57 @@ bool GatherFusionStrategy::CheckGatherWithView(const NodePtr &node1, const NodeP
   // node2与gather直连路径中不包含View类算子
   NodeFuseInfo node_fuse_info;
   GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+
+  // 检查是否存在既有水平融合又有垂直融合的复杂场景
+  // 1. Gather直连的输出节点集合（垂直融合）
+  std::set<NodePtr> gather_direct_outputs;
+  for (const auto &out_data : node1->GetOutDataNodes()) {
+    gather_direct_outputs.insert(out_data);
+  }
+
+  // 2. 找到与Gather共享输入的其他节点
+  std::set<NodePtr> shared_input_nodes;
+  std::map<NodePtr, std::set<int32_t>> shared_input_to_gather_input_map;
+
+  // 遍历Gather的所有输入
+  for (uint32_t i = 0; i < node1->GetAllInDataAnchors().size(); i++) {
+    auto in_anchor = node1->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_anchor);
+    auto peer_out = in_anchor->GetPeerOutAnchor();
+    if (peer_out == nullptr) continue;
+
+    // 找到所有使用这个输入的其他节点（除了Gather本身）
+    for (const auto &peer_in : peer_out->GetPeerInDataAnchors()) {
+      auto other_node = peer_in->GetOwnerNode();
+      if (other_node == nullptr || other_node == node1) continue;
+
+      // 记录共享输入的节点
+      shared_input_nodes.insert(other_node);
+      shared_input_to_gather_input_map[other_node].insert(i);
+    }
+  }
+
+  // 3. 检查这些共享输入的节点是否输出到Gather的直连输出节点（形成水平+垂直融合）
+  bool has_complex_fusion = false;
+  for (const auto &shared_node : shared_input_nodes) {
+    // 检查shared_node的输出是否连接到gather的直连输出节点
+    for (const auto &shared_out : shared_node->GetOutDataNodes()) {
+      if (gather_direct_outputs.find(shared_out) != gather_direct_outputs.end()) {
+        // 发现：shared_node既与Gather共享输入（水平），又输出到Gather的输出节点（垂直）
+        has_complex_fusion = true;
+
+        // 4. 在这种复杂场景下，检查shared_node（elem）是否有连接broadcast节点
+        if (HasBroadcastInInputPath(shared_node)) {
+          GELOGI("Gather %s and node %s have both horizontal and vertical fusion (share inputs and output "
+                 "to same nodes), but node %s has broadcast in its input path. Reject fusion to prevent "
+                 "broadcast from being incorrectly copied to Gather.",
+                 node1->GetNamePtr(), shared_node->GetNamePtr(), shared_node->GetNamePtr());
+          return false;
+        }
+      }
+    }
+  }
+
   for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
     std::vector<ViewOpAttrInfo> attr_infos;
     if (!BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos)) {
@@ -203,6 +256,36 @@ bool GatherFusionStrategy::CheckGatherWithView(const NodePtr &node1, const NodeP
     }
   }
   return true;
+}
+
+bool GatherFusionStrategy::HasBroadcastInInputPath(const NodePtr &node) {
+  if (node == nullptr) {
+    return false;
+  }
+
+  // 检查节点的每个输入
+  for (uint32_t i = 0; i < node->GetAllInDataAnchors().size(); i++) {
+    auto in_anchor = node->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_anchor);
+    auto peer_out = in_anchor->GetPeerOutAnchor();
+    if (peer_out == nullptr) continue;
+
+    auto in_node = peer_out->GetOwnerNode();
+    if (in_node == nullptr) continue;
+
+    // 如果输入节点是Broadcast类型，返回true
+    if (in_node->GetType() == kBroadcastType) {
+      GELOGD("Found broadcast node %s in input path of node %s", in_node->GetNamePtr(), node->GetNamePtr());
+      return true;
+    }
+
+    // 递归检查输入节点的输入路径
+    if (HasBroadcastInInputPath(in_node)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 REGISTER_FUSION_STRATEGY(GatherFusionStrategy, loop::FuseType::kGather);
