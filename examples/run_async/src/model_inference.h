@@ -46,7 +46,6 @@ class ModelInference {
   uint64_t device_id_{0UL};
   uint32_t graph_id_{0UL};
   std::shared_ptr<ge::Session> session_;
-  aclrtStream stream_;
 };
 } // namespace gerec
 
