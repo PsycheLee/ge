@@ -171,10 +171,10 @@ inline __aicore__ void CompareScalarExtend(const AscendC::LocalTensor<T> &dst,  
 
 // 只支持int32入参
 template <typename InT, typename OutT>
-inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
-                                                  const InT scalar_src1, const uint32_t cal_cnt,
-                                                  LocalTensor<uint8_t> &tmp_buf) {
-  // 计算tmp_buf_size - 32B(scalar占用)
+inline __aicore__ void CompareScalarExtendInt32(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
+                                                const InT scalar_src1, CMPMODE mode, const uint32_t cal_cnt,
+                                                LocalTensor<uint8_t> &tmp_buf) {
+// 计算tmp_buf_size - 32B(scalar占用)
   uint32_t tmp_buf_size = tmp_buf.GetSize() * sizeof(uint8_t) - ONE_BLK_SIZE;  // 单位:sizeof uint8_t
   uint32_t loop_cnt;
   uint32_t repeat_times = MAX_REPEAT_TIME;
@@ -204,10 +204,32 @@ inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT> &dst, 
   for (uint32_t i = 0; i < loop_cnt; i++) {
     AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], mask, repeat_times, binary_param);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, one_step_num);
-    AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, one_step_num);
-    AscendC::PipeBarrier<PIPE_V>();
+    if (mode == CMPMODE::GE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)1, one_step_num);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::LE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)(-1), one_step_num);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::GE || mode == CMPMODE::GT) {
+      AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, one_step_num);
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Mins(inter_buf, inter_buf, (int32_t)1, one_step_num);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::LE || mode == CMPMODE::LT || mode == CMPMODE::NE) {
+      AscendC::Maxs(inter_buf, inter_buf, (int32_t)(-1), one_step_num);
+      AscendC::PipeBarrier<PIPE_V>();
+      if (mode == CMPMODE::NE) {
+        AscendC::Mins(inter_buf, inter_buf, (int32_t)1, one_step_num);
+      } else {
+        AscendC::Mins(inter_buf, inter_buf, (int32_t)0, one_step_num);
+      }
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Mul(inter_buf, inter_buf, inter_buf, one_step_num);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
     LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
     AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, one_step_num);
     LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
@@ -222,10 +244,32 @@ inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT> &dst, 
   if (remain_rpt_times != 0) {
     AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], mask, remain_rpt_times, binary_param);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, remain_nums);
-    AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, remain_nums);
-    AscendC::PipeBarrier<PIPE_V>();
+    if (mode == CMPMODE::GE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)1, remain_nums);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::LE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)(-1), remain_nums);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::GE || mode == CMPMODE::GT) {
+      AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, remain_nums);
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Mins(inter_buf, inter_buf, (int32_t)1, remain_nums);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::LE || mode == CMPMODE::LT || mode == CMPMODE::NE) {
+      AscendC::Maxs(inter_buf, inter_buf, (int32_t)(-1), remain_nums);
+      AscendC::PipeBarrier<PIPE_V>();
+      if (mode == CMPMODE::NE) {
+        AscendC::Mins(inter_buf, inter_buf, (int32_t)1, remain_nums);
+      } else {
+        AscendC::Mins(inter_buf, inter_buf, (int32_t)0, remain_nums);
+      }
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Mul(inter_buf, inter_buf, inter_buf, remain_nums);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
     LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
     AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, remain_nums);
     LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
@@ -242,10 +286,32 @@ inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT> &dst, 
   if (calc_tail != 0) {
     AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], mask, 1, binary_param);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, calc_tail);
-    AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, calc_tail);
-    AscendC::PipeBarrier<PIPE_V>();
+    if (mode == CMPMODE::GE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)1, calc_tail);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::LE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)(-1), calc_tail);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::GE || mode == CMPMODE::GT) {
+      AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, calc_tail);
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Mins(inter_buf, inter_buf, (int32_t)1, calc_tail);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
+    if (mode == CMPMODE::LE || mode == CMPMODE::LT || mode == CMPMODE::NE) {
+      AscendC::Maxs(inter_buf, inter_buf, (int32_t)(-1), calc_tail);
+      AscendC::PipeBarrier<PIPE_V>();
+      if (mode == CMPMODE::NE) {
+        AscendC::Mins(inter_buf, inter_buf, (int32_t)1, calc_tail);
+      } else {
+        AscendC::Mins(inter_buf, inter_buf, (int32_t)0, calc_tail);
+      }
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Mul(inter_buf, inter_buf, inter_buf, calc_tail);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
     LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
     AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, calc_tail);
     LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
@@ -262,8 +328,9 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<OutT> &dst, const L
                                            LocalTensor<uint8_t> &tmp_buf) {
   // 如果输入是int32, 且model是GE, 则走特化处理方法
   if constexpr (AscendC::IsSameType<InT, int32_t>::value) {
-    if (mode == CMPMODE::GT) {
-      return CompareScalarExtendGtInt32(dst, src, constant_y, cal_cnt, tmp_buf);
+    if (mode == CMPMODE::GT || mode == CMPMODE::GE || mode == CMPMODE::LE || mode == CMPMODE::LT ||
+        mode == CMPMODE::NE) {
+      return CompareScalarExtendInt32(dst, src, constant_y, mode, cal_cnt, tmp_buf);
     }
   }
 
@@ -490,9 +557,9 @@ inline __aicore__ void CompareExtendEQ(const AscendC::LocalTensor<T> &dst,      
 }
 
 template <typename InT, typename OutT>
-inline __aicore__ void CompareExtendGtInt32(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
-                                            const LocalTensor<InT> &src1, const uint32_t cal_cnt,
-                                            LocalTensor<uint8_t> &tmp_buf) {
+inline __aicore__ void CompareExtendGtGeInt32(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
+                                              const LocalTensor<InT> &src1, CMPMODE mode, const uint32_t cal_cnt,
+                                              LocalTensor<uint8_t> &tmp_buf) {
   uint32_t buf_max_cnt = tmp_buf.GetSize() * sizeof(uint8_t) / sizeof(int32_t);
   uint32_t loop_cnt = cal_cnt / buf_max_cnt;
   LocalTensor<int32_t> inter_buf = tmp_buf.ReinterpretCast<int32_t>();
@@ -501,6 +568,10 @@ inline __aicore__ void CompareExtendGtInt32(const LocalTensor<OutT> &dst, const 
   for (uint32_t i = 0; i < loop_cnt; i++) {
     AscendC::Sub(inter_buf, src0[offset], src1[offset], buf_max_cnt);
     AscendC::PipeBarrier<PIPE_V>();
+    if (mode == CMPMODE::GE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)1, buf_max_cnt);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
     AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, buf_max_cnt);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Mins(inter_buf, inter_buf, (int32_t)1, buf_max_cnt);
@@ -518,6 +589,10 @@ inline __aicore__ void CompareExtendGtInt32(const LocalTensor<OutT> &dst, const 
   if (tail_cnt > 0) {
     AscendC::Sub(inter_buf, src0[offset], src1[offset], tail_cnt);
     AscendC::PipeBarrier<PIPE_V>();
+    if (mode == CMPMODE::GE) {
+      AscendC::Adds(inter_buf, inter_buf, (int32_t)1, tail_cnt);
+      AscendC::PipeBarrier<PIPE_V>();
+    }
     AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, tail_cnt);
     AscendC::PipeBarrier<PIPE_V>();
     AscendC::Mins(inter_buf, inter_buf, (int32_t)1, tail_cnt);
@@ -533,15 +608,83 @@ inline __aicore__ void CompareExtendGtInt32(const LocalTensor<OutT> &dst, const 
 }
 
 template <typename InT, typename OutT>
+inline __aicore__ void CompareExtendNeInt32(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
+                                            const LocalTensor<InT> &src1, const uint32_t cal_cnt,
+                                            LocalTensor<uint8_t> &tmp_buf) {
+  uint32_t buf_max_cnt = tmp_buf.GetSize() * sizeof(uint8_t) / sizeof(int32_t);
+  uint32_t loop_cnt = cal_cnt / buf_max_cnt;
+  LocalTensor<int32_t> inter_buf = tmp_buf.ReinterpretCast<int32_t>();
+  uint32_t offset = 0;
+  uint32_t max_rpt_cnts = buf_max_cnt * sizeof(int32_t) / ONE_REPEAT_BYTE_SIZE;
+  for (uint32_t i = 0; i < loop_cnt; i++) {
+    AscendC::Sub(inter_buf, src0[offset], src1[offset], buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)(-1), buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mul(inter_buf, inter_buf, inter_buf, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    LocalTensor<half> half_buf = inter_buf.ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    offset += buf_max_cnt;
+  }
+  uint32_t tail_cnt = cal_cnt - offset;
+  if (tail_cnt > 0) {
+    AscendC::Sub(inter_buf, src0[offset], src1[offset], tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)(-1), tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mul(inter_buf, inter_buf, inter_buf, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, tail_cnt);
+    LocalTensor<half> half_buf = inter_buf.ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, tail_cnt);
+  }
+}
+
+template <typename InT, typename OutT>
+inline __aicore__ void CompareExtendInt32(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
+                                          const LocalTensor<InT> &src1, CMPMODE mode, const uint32_t cal_cnt,
+                                          LocalTensor<uint8_t> &tmp_buf) {
+  if (mode == CMPMODE::GT || mode == CMPMODE::GE) {
+    CompareExtendGtGeInt32(dst, src0, src1, mode, cal_cnt, tmp_buf);
+  } else if (mode == CMPMODE::LE) {
+    const AscendC::LocalTensor<InT> &gtSrc0 = src1;
+    const AscendC::LocalTensor<InT> &gtSrc1 = src0;
+    CompareExtendGtGeInt32(dst, gtSrc0, gtSrc1, CMPMODE::GT, cal_cnt, tmp_buf);
+  } else if (mode == CMPMODE::LT) {
+    const AscendC::LocalTensor<InT> &geSrc0 = src1;
+    const AscendC::LocalTensor<InT> &geSrc1 = src0;
+    CompareExtendGtGeInt32(dst, geSrc0, geSrc1, CMPMODE::GE, cal_cnt, tmp_buf);
+  } else if (mode == CMPMODE::NE) {
+    CompareExtendNeInt32(dst, src0, src1, cal_cnt, tmp_buf);
+  }
+}
+
+template <typename InT, typename OutT>
 inline __aicore__ void CompareExtend(const LocalTensor<OutT> &dst, const LocalTensor<InT> &src0,
                                      const LocalTensor<InT> &src1, CMPMODE mode, const uint32_t cal_cnt,
                                      LocalTensor<uint8_t> &tmp_buf) {
   if constexpr (AscendC::IsSameType<InT, int32_t>::value && AscendC::IsSameType<OutT, uint8_t>::value) {
-    if (mode != CMPMODE::GT && mode != CMPMODE::EQ) {
-      ASSERT(false && "CompareExtend mode only support EQ/GT when DataType is int32.");
+    if (mode != CMPMODE::GT && mode != CMPMODE::GE && mode != CMPMODE::LE && mode != CMPMODE::LT &&
+        mode != CMPMODE::NE && mode != CMPMODE::EQ) {
+      ASSERT(false && "CompareExtend mode only support EQ/GT/GE/LE/LT/NE when DataType is int32.");
     }
-    if (mode == CMPMODE::GT) {
-      return CompareExtendGtInt32(dst, src0, src1, cal_cnt, tmp_buf);
+    if (mode == CMPMODE::GT || mode == CMPMODE::GE || mode == CMPMODE::LE || mode == CMPMODE::LT ||
+        mode == CMPMODE::NE) {
+      return CompareExtendInt32(dst, src0, src1, mode, cal_cnt, tmp_buf);
     }
   }
   constexpr int32_t one_block_cnt = ONE_BLK_SIZE / sizeof(half);
