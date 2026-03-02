@@ -2487,7 +2487,26 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    if (!is_uniq_group_) {
       GenTilingHeadMultiGroup();
    }
-   // 支持二次Tiling：生成全局变量定义（放在tiling_head_中，确保在使用前声明）
+   // 支持二次Tiling：生成全局变量定义
+   GenSecondaryTilingGlobalVar(namespace_map);
+   if (config_.enable_autofuse_pgo) {
+      tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
+                           "AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
+   }
+   tiling_head_.AddLine("using namespace std;");
+   // 生成ArrangeBlockOffsets函数声明
+   GenArrangeBlockOffsetsDeclarations(namespace_map);
+   GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
+   tiling_func_.AddLine("} // namespace optiling");
+   if (config_.gen_tiling_data) {
+     tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+   }
+   tiling_res[kTilingHeadIdentify] += tiling_head_.GetOutputStr();
+   tiling_res[kTilingSolverIdentify] += tiling_func_.GetOutputStr();
+   return ge::SUCCESS;
+ }
+
+void TilingCodeGenImpl::GenSecondaryTilingGlobalVar(const FusedGraphNamespaceMap &namespace_map) {
    for (const auto &asc_graph_map_iter : namespace_map) {
      const auto &asc_graph_id = asc_graph_map_iter.first;
      const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
@@ -2503,11 +2522,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
        break;
      }
    }
-   if (config_.enable_autofuse_pgo) {
-      tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
-                           "AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
-   }
-   tiling_head_.AddLine("using namespace std;");
+}
+
+void TilingCodeGenImpl::GenArrangeBlockOffsetsDeclarations(const FusedGraphNamespaceMap &namespace_map) {
    for (const auto &asc_graph_map_iter : namespace_map) {
      const auto &asc_graph_id = asc_graph_map_iter.first;
      const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
@@ -2519,15 +2536,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
         }
      }
    }
-   GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
-   tiling_func_.AddLine("} // namespace optiling");
-   if (config_.gen_tiling_data) {
-     tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
-   }
-   tiling_res[kTilingHeadIdentify] += tiling_head_.GetOutputStr();
-   tiling_res[kTilingSolverIdentify] += tiling_func_.GetOutputStr();
-   return ge::SUCCESS;
- }
+}
  
  ge::Status TilingCodeGenImpl::ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map,
                                                  FusedGraphNamespaceMap &namespace_map) {
@@ -2757,6 +2766,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
       return ge::SUCCESS;  // 单Group或未使能Group并行，不需要生成DoGroupTiling
     }
 
+    // 生成函数声明
     std::string func_decl = std::string(kInlineStr) + "bool DoGroupTiling" + std::to_string(impl_graph_id) + "(";
     func_decl += config_.tiling_data_type_name + " &tiling_data, ";
     func_decl += "const uint32_t ori_block_dim, ";
@@ -2767,15 +2777,10 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     tiling_func_.AddLine(func_decl);
     tiling_func_.AddLine("  // 设置每个Group的block_dim和ub_size");
 
-    // 声明每个Group的tiling_data引用
+    // 声明每个Group的tiling_data引用并设置block_dim和ub_size
     for (const auto &group_info : graph_info) {
       std::string group_var = group_info.second.second + "_tiling_data";
       tiling_func_.AddLine("  auto &" + group_var + " = tiling_data." + group_var + ";");
-    }
-
-    // 设置每个Group的block_dim和ub_size
-    for (const auto &group_info : graph_info) {
-      std::string group_var = group_info.second.second + "_tiling_data";
       tiling_func_.AddLine("  " + group_var + ".set_block_dim(ori_block_dim);");
       tiling_func_.AddLine("  " + group_var + ".set_ub_size(tiling_data.get_ub_size());");
     }
@@ -2786,7 +2791,17 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     tiling_func_.AddLine("    g_secondary_tiling_ratio = secondary_ratio;");
     tiling_func_.AddLine("  }");
 
-    // 调用所有Group的GetTiling
+    // 生成调用所有Group的GetTiling部分
+    GenDoGroupTilingGetTilingCalls(graph_info);
+
+    // 失败处理
+    GenDoGroupTilingFailureHandler(graph_info);
+
+    return ge::SUCCESS;
+  }
+
+void TilingCodeGenImpl::GenDoGroupTilingGetTilingCalls(
+    const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
     tiling_func_.AddLine("  // 调用所有Group的GetTiling");
     std::string get_tiling_condition = "  if (";
     size_t group_index = 0;
@@ -2820,7 +2835,10 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     tiling_func_.AddLine("    g_secondary_tiling_ratio = 0.0;");
     tiling_func_.AddLine("    return true;");
     tiling_func_.AddLine("  }");
+}
 
+void TilingCodeGenImpl::GenDoGroupTilingFailureHandler(
+    const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
     // 失败处理
     tiling_func_.AddLine("  // 失败时清零");
     tiling_func_.AddLine("  g_secondary_tiling_ratio = 0.0;");
@@ -2830,9 +2848,50 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     }
     tiling_func_.AddLine("  return false;");
     tiling_func_.AddLine("}");
+}
 
-    return ge::SUCCESS;
+void TilingCodeGenImpl::GenGroupParallelFirstTiling(
+    const size_t impl_graph_id,
+    const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
+  (void)graph_info;  // 避免未使用参数警告
+  tiling_func_.AddLine("  // ========== 首次Tiling ==========");
+  tiling_func_.AddLine("  std::vector<int32_t> tiling_case_ids(group_num, tiling_case_id);");
+  tiling_func_.AddLine("  std::vector<uint32_t> first_tiling_keys(group_num);");
+  tiling_func_.AddLine("  if (!DoGroupTiling" + std::to_string(impl_graph_id) +
+                       "(tiling_data, ori_block_dim, tiling_case_ids, workspace_map, first_tiling_keys)) {");
+  tiling_func_.AddLine("    return false;");
+  tiling_func_.AddLine("  }");
+}
+
+void TilingCodeGenImpl::GenGroupParallelSecondTiling(
+    const size_t impl_graph_id,
+    const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
+  const size_t group_num = graph_info.size();
+  (void)group_num;  // 避免未使用变量警告
+  tiling_func_.AddLine("    // ========== 二次Tiling ==========");
+  tiling_func_.AddLine("    double original_ratio = 1.0 / group_num;");
+  tiling_func_.AddLine("    double adjusted_ratio = original_ratio * ori_block_dim / first_total_block_dim;");
+  tiling_func_.AddLine("    adjusted_ratio = std::min(1.0, adjusted_ratio);");
+  tiling_func_.AddLine("    std::vector<int32_t> first_keys_as_int(group_num);");
+  size_t group_index = 0;
+  for ([[maybe_unused]] const auto &group_info : graph_info) {
+    tiling_func_.AddLine(
+        "    first_keys_as_int[" + std::to_string(group_index) + "] = static_cast<int32_t>(first_tiling_keys[" +
+        std::to_string(group_index) + "]);");
+    group_index++;
   }
+  tiling_func_.AddLine("    std::vector<uint32_t> dummy_keys(group_num);");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Begin to second tiling for result" + std::to_string(impl_graph_id) +
+                       " core_usage_ratio=%lf, adjusted_ratio=%lf.\", original_ratio, adjusted_ratio);");
+  tiling_func_.AddLine("    if (!DoGroupTiling" + std::to_string(impl_graph_id) +
+                       "(tiling_data, ori_block_dim, first_keys_as_int, workspace_map, dummy_keys, adjusted_ratio)) {");
+  for (const auto &group_info : graph_info) {
+    tiling_func_.AddLine("      " + group_info.second.second + "_tiling_data.set_block_dim(0);");
+  }
+  tiling_func_.AddLine("      return false;");
+  tiling_func_.AddLine("    }");
+  tiling_func_.AddLine("  }");
+}
 
   ge::Status TilingCodeGenImpl::GenScheduleGroupDoTiling(std::string &check_cond, const std::string &hardware_param,
                                                          const std::string &schedule_result_prefix) {
@@ -2884,13 +2943,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
       tiling_func_.AddLine("  constexpr size_t group_num = " + std::to_string(group_num) + ";");
 
       // ========== 首次Tiling ==========
-      tiling_func_.AddLine("  // ========== 首次Tiling ==========");
-      tiling_func_.AddLine("  std::vector<int32_t> tiling_case_ids(group_num, tiling_case_id);");
-      tiling_func_.AddLine("  std::vector<uint32_t> first_tiling_keys(group_num);");
-      tiling_func_.AddLine("  if (!DoGroupTiling" + std::to_string(impl_graph_id) +
-                           "(tiling_data, ori_block_dim, tiling_case_ids, workspace_map, first_tiling_keys)) {");
-      tiling_func_.AddLine("    return false;");
-      tiling_func_.AddLine("  }");
+      GenGroupParallelFirstTiling(impl_graph_id, graph_info);
 
       // 声明每个Group的tiling_data引用
       for (const auto &group_info : graph_info) {
@@ -2912,29 +2965,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
       tiling_func_.AddLine("  if (core_usage_ratio < kSecondaryTilingThreshold) {");
 
       // ========== 二次Tiling ==========
-      tiling_func_.AddLine("    // ========== 二次Tiling ==========");
-      tiling_func_.AddLine("    double original_ratio = 1.0 / group_num;");
-      tiling_func_.AddLine("    double adjusted_ratio = original_ratio * ori_block_dim / first_total_block_dim;");
-      tiling_func_.AddLine("    adjusted_ratio = std::min(1.0, adjusted_ratio);");
-      tiling_func_.AddLine("    std::vector<int32_t> first_keys_as_int(group_num);");
-      size_t group_index = 0;
-      for ([[maybe_unused]] const auto &group_info : graph_info) {
-        tiling_func_.AddLine(
-            "    first_keys_as_int[" + std::to_string(group_index) + "] = static_cast<int32_t>(first_tiling_keys[" +
-            std::to_string(group_index) + "]);");
-        group_index++;
-      }
-      tiling_func_.AddLine("    std::vector<uint32_t> dummy_keys(group_num);");
-      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Begin to second tiling for result" + std::to_string(impl_graph_id) +
-                           " core_usage_ratio=%lf, adjusted_ratio=%lf.\", original_ratio, adjusted_ratio);");
-      tiling_func_.AddLine("    if (!DoGroupTiling" + std::to_string(impl_graph_id) +
-                           "(tiling_data, ori_block_dim, first_keys_as_int, workspace_map, dummy_keys, adjusted_ratio)) {");
-      for (const auto &group_info : graph_info) {
-        tiling_func_.AddLine("      " + group_info.second.second + "_tiling_data.set_block_dim(0);");
-      }
-      tiling_func_.AddLine("      return false;");
-      tiling_func_.AddLine("    }");
-      tiling_func_.AddLine("  }");
+      GenGroupParallelSecondTiling(impl_graph_id, graph_info);
 
       // ========== perf计算和更新 ==========
       tiling_func_.AddLine("  // ========== perf计算和更新 ==========");

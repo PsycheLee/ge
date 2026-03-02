@@ -247,6 +247,21 @@ class TilingCodeGenImpl {
   // 生成目标函数
   virtual ge::Status GenGetObj(const ModelInfo &model_info);
 
+  // 辅助函数：生成二次Tiling全局变量声明
+  void GenSecondaryTilingGlobalVar(const FusedGraphNamespaceMap &namespace_map);
+  // 辅助函数：生成ArrangeBlockOffsets函数声明
+  void GenArrangeBlockOffsetsDeclarations(const FusedGraphNamespaceMap &namespace_map);
+  // 辅助函数：生成DoGroupTiling函数的调用GetTiling部分
+  void GenDoGroupTilingGetTilingCalls(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  // 辅助函数：生成DoGroupTiling函数的失败处理部分
+  void GenDoGroupTilingFailureHandler(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  // 辅助函数：生成Group并行场景的首次Tiling部分
+  void GenGroupParallelFirstTiling(const size_t impl_graph_id,
+                                   const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  // 辅助函数：生成Group并行场景的二次Tiling部分
+  void GenGroupParallelSecondTiling(const size_t impl_graph_id,
+                                    const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+
   ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;
   ge::CodePrinter tiling_head_;
