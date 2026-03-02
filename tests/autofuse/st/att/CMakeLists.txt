@@ -8,7 +8,7 @@ message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH
 message(STATUS "Using environment variable ASCEND_INSTALL_LIB_PATH: ${ASCEND_INSTALL_LIB_PATH}")
 set(CMAKE_BUILD_TYPE Debug)
 
-set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../)
+set(TOP_DIR ${AIR_CODE_DIR})
 set(ATT_DIR ${TOP_DIR}/compiler/graph/optimize/autofuse/att)
 
 add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")

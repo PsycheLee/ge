@@ -37,7 +37,6 @@ set(COMMON_COMPILE_OPTIONS
         -fno-common
         -Wextra
         -Wfloat-equal
-        -O2
         -DSTUB_LOG
         )
 set(COMMON_LINK_OPTIONS
