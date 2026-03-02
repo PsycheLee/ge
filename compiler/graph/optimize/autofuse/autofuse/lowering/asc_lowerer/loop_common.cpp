@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <sstream>
 #include <utility>
 #include <vector>
 
@@ -63,6 +64,11 @@ graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> 
     return GRAPH_FAILED;
   }
   dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  // [GATHER_SHAPE_DEBUG] 添加日志：GetBufferShape 获取到的形状
+  GELOGI("[GATHER_SHAPE_DEBUG] GetBufferShape: buffer=%s, dims=%s, dims_size=%zu",
+        BufferName(buffer).c_str(),
+        VectorToStr(dims).c_str(),
+        dims.size());
   return GRAPH_SUCCESS;
 }
 
