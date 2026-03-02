@@ -26,6 +26,7 @@ inline void FreeDevice(std::vector<gert::Tensor> &device_tensors) {
 
 inline bool CopySingle(const std::vector<gert::Tensor> &src, std::vector<gert::Tensor> &dst, aclrtMemcpyKind kind) {
   if (src.size() != dst.size()) {
+    std::cerr << "src size: " << src.size() << " is not equal to dst size: " << dst.size() << std::endl;
     return false;
   }
   for (size_t i = 0; i < src.size(); ++i) {
@@ -61,11 +62,15 @@ inline bool MakeDeviceTensorFromHost(const std::vector<gert::Tensor> &host_tenso
     }
     gert::TensorData td(dev, nullptr, bytes, gert::kOnDeviceHbm);
     gert::Tensor dt;
+    dt.SetDataType(ht.GetDataType());
+    dt.GetShape() = ht.GetShape();
+    dt.MutableFormat() = ht.GetFormat();
     dt.SetData(std::move(td));
     device_tensors.emplace_back(std::move(dt));
   }
   return true;
 }
+
 ge::Status ConstructInputOutputDeviceTensor(
     const std::vector<gert::Tensor> &host_inputs,
     const std::vector<gert::Tensor> &host_outputs,
@@ -221,7 +226,6 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
     FreeDevice(device_outputs);
     return ge::FAILED;
   }
-
   FreeDevice(device_inputs);
   FreeDevice(device_outputs);
   return ge::SUCCESS;

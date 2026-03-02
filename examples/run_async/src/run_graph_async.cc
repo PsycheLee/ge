@@ -72,7 +72,7 @@ ge::Status RunInference(const Args &args) {
     return ge::FAILED;
   }
   // 编译执行
-
+  PrintTensorData(host_inputs[0]);
   if (model_inference.RunGraph(host_inputs, host_outputs) != ge::SUCCESS) {
     std::cerr << "Run Graph Async failed" << std::endl;
     return ge::FAILED;
