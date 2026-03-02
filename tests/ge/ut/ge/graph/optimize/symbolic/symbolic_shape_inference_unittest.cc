@@ -25,6 +25,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/operator_reg.h"
+#include <common_error_codes.h>
 
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
