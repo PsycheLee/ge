@@ -212,13 +212,32 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   };
   REG_FUSION_PASS(TransDataToReluPass).Stage(CustomPassStage::kAfterInferShape);
 
+  std::string built_in_json_str = "{\n"
+    "      \"Switch\": {\n"
+    "          \"GraphFusion\": {\n"
+    "          }\n"
+    "      }\n"
+    "  }";
+  system("mkdir -p ./lib64/plugin/opskernel/fusion_pass/config/");
+  std::ofstream built_in_json_file("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  if (!built_in_json_file.is_open()) {std::cout<<"[test] open built_in json failed!"<<std::endl;}
+  built_in_json_file << built_in_json_str << std::endl;
+
+  char *ascend_opp_path_ptr1 = std::getenv("ASCEND_OPP_PATH");
+  std::cout<<"[test before set env] ascend_opp_path_ptr: "<<ascend_opp_path_ptr1<<std::endl;
+
+  setenv("ASCEND_OPP_PATH", GetCodeDir().c_str(), 1);
+
+  char *ascend_opp_path_ptr2 = std::getenv("ASCEND_OPP_PATH");
+  std::cout<<"[test after set env] ascend_opp_path_ptr: "<<ascend_opp_path_ptr2<<std::endl;
+
   auto target_compute_graph = gert::ShareGraph::LstmpGraph();
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
   std::string fusion_config_json_str = "{\n"
       "      \"Switch\":{\n"
       "          \"GraphFusion\":{\n"
-      "            \"TransDataToReluPass\" : \"off\"\n"
+      "            \"TransDataToReluPass\" : \"on\"\n"
       "          },\n"
       "          \"UBFusion\":{\n"
       "          }\n"
@@ -241,6 +260,11 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   }
   EXPECT_FALSE(has_relu); // 图没有被改
   remove("./fusion_switch_config.json");
+  remove("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  unsetenv("ASCEND_OPP_PATH");
+
+  char *ascend_opp_path_ptr3 = std::getenv("ASCEND_OPP_PATH");
+  std::cout<<"[test after unset env] ascend_opp_path_ptr: "<<ascend_opp_path_ptr3<<std::endl;
 }
 
 TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_ConfigAllOff_PassToOn) {
@@ -335,6 +359,18 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   };
   REG_FUSION_PASS(TransDataToReluPass).Stage(CustomPassStage::kAfterInferShape);
 
+  std::string built_in_json_str = "{\n"
+  "      \"Switch\": {\n"
+  "          \"GraphFusion\": {\n"
+  "          }\n"
+  "      }\n"
+  "  }";
+  system("mkdir -p ./lib64/plugin/opskernel/fusion_pass/config/");
+  std::ofstream built_in_json_file("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  if (!built_in_json_file.is_open()) {std::cout<<"[test] open built_in json failed!"<<std::endl;}
+  built_in_json_file << built_in_json_str << std::endl;
+  setenv("ASCEND_OPP_PATH", GetCodeDir().c_str(), 1);
+
   auto target_compute_graph = gert::ShareGraph::LstmpGraph();
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
 
@@ -364,6 +400,8 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   }
   EXPECT_FALSE(has_relu); // 图没有被改
   remove("./fusion_switch_config.json");
+  remove("./lib64/plugin/opskernel/fusion_pass/config/fusion_config.json");
+  unsetenv("ASCEND_OPP_PATH");
 }
 
 /**
