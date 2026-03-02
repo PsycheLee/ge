@@ -21,10 +21,14 @@ class GeUtils {
   /**
    * 給定输入shape, 对传入的graph做全图shape推导
    * 本接口只做shape推导，不对图做任何其他优化（如常量折叠、死边消除等）
-   * @param graph
+   * @param graph 目标图
+   * @param input_shape 输入节点的shape信息
+   * @param input_dtype 输入节点的data_type信息
    * @return
    */
-  static Status InferShape(const Graph &graph, const std::vector<Shape> &input_shape);
+    static Status InferShape(const Graph &graph,
+          const std::vector<Shape> &input_shape = {},
+          const std::vector<DataType> &input_dtype = {});
 
   /**
    * 對传入的node做校验，校验其是否支持在aicore上执行
