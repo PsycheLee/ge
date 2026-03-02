@@ -507,7 +507,7 @@ Status KernelExTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
     GELOGE(FAILED, "[Call][GetEventByStream] Call GetEventByStream failed");
     return FAILED;
   }
-  uint32_t timeout = 0xffffffff;
+  int32_t timeout = 0x7fffffff;
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_BLOCKING_OP_TIMEOUT, timeout);
   GE_CHK_RT_RET(aclrtStreamWaitEventWithTimeout(stream_, rt_event, timeout));
   GE_CHK_RT_RET(aclrtResetEvent(rt_event, stream_));

@@ -43,7 +43,7 @@ BlockInfo InitBlockInfo(const ge::OpDescPtr &op_desc, const bool &is_memcpy_task
   rtEvent_t rt_event = nullptr;
   uint32_t event_id = 0;
   bool is_blocking_aicpu_op = false;
-  uint32_t async_timeout = 0xFFFFFFFF;
+  uint32_t async_timeout = 0x7FFFFFFF;
   if (!is_memcpy_task) {
     (void) ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
     if (op_desc->HasAttr(ge::ATTR_NAME_BLOCKING_OP_TIMEOUT)) {
