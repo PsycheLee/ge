@@ -13,6 +13,7 @@
 
 namespace ge {
 namespace es {
+inline const char *kEsCodeGenDefaultMode = "codegen";
 inline const char *kEsCodeGenDefaultOutputDir = "./";
 inline const char *kEsCodeGenDefaultModelName = "all";
 inline const char *kEsCodeGenDefaultPrefixGuard = "";

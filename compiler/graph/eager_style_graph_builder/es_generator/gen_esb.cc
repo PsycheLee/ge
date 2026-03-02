@@ -254,31 +254,32 @@ void ExecuteCodeGeneration(const std::string &output_dir, GeneratorManager &mana
  * @param options gen_esb 参数
  */
 void DisplayGenerationParameters(const GenEsbOptions &options) {
-  if (options.extract_history) {
+  if (options.mode == ge::es::kEsCodeGenDefaultMode) {
+    std::cout << "Module name: " << options.module_name << std::endl;
+    if (!options.h_guard_prefix.empty()) {
+      std::cout << "Header guard prefix: " << options.h_guard_prefix << std::endl;
+    }
+    if (!options.exclude_ops.empty()) {
+      std::cout << "Exclude ops: " << options.exclude_ops << std::endl;
+    }
+    if (!options.history_registry.empty()) {
+      std::cout << "History registry: " << options.history_registry << std::endl;
+    }
     if (!options.release_version.empty()) {
       std::cout << "Release version: " << options.release_version << std::endl;
-    }
-    if (!options.release_date.empty()) {
-      std::cout << "Release date: " << options.release_date << std::endl;
-    }
-    if (!options.branch_name.empty()) {
-      std::cout << "Branch name: " << options.branch_name << std::endl;
     }
     return;
   }
 
-  std::cout << "Module name: " << options.module_name << std::endl;
-  if (!options.h_guard_prefix.empty()) {
-    std::cout << "Header guard prefix: " << options.h_guard_prefix << std::endl;
-  }
-  if (!options.exclude_ops.empty()) {
-    std::cout << "Exclude ops: " << options.exclude_ops << std::endl;
-  }
-  if (!options.history_registry.empty()) {
-    std::cout << "History registry: " << options.history_registry << std::endl;
-  }
+  // extract_history mode
   if (!options.release_version.empty()) {
     std::cout << "Release version: " << options.release_version << std::endl;
+  }
+  if (!options.release_date.empty()) {
+    std::cout << "Release date: " << options.release_date << std::endl;
+  }
+  if (!options.branch_name.empty()) {
+    std::cout << "Branch name: " << options.branch_name << std::endl;
   }
 }
 
@@ -336,10 +337,10 @@ void GenEsImpl(const GenEsbOptions &options) {
   DisplayGenerationParameters(options);
 
   // 3. 执行 ES 生成任务
-  if (options.extract_history) {
-    GenerateHistoryRegistry(processed_output_dir, options.release_version, options.release_date, options.branch_name);
-  } else {
+  if (options.mode == ge::es::kEsCodeGenDefaultMode) {
     GenerateCode(processed_output_dir, options);
+  } else {
+    GenerateHistoryRegistry(processed_output_dir, options.release_version, options.release_date, options.branch_name);
   }
 }
 }  // namespace es

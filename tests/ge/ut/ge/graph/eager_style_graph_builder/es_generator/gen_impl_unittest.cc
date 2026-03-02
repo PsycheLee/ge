@@ -73,7 +73,7 @@ class GenImplLLT : public ::testing::Test {
 class GenImplLLTExtractHistory : public ::testing::Test {
  protected:
   void SetUp() override {
-    opts.extract_history = true;
+    opts.mode = "extract_history";
     opts.output_dir = "./test_history_gen_output_" + std::to_string(getpid()) + "/";
   }
 
