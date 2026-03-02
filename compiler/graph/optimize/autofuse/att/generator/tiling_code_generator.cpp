@@ -283,15 +283,14 @@ ge::Status TilingCodeGenerator::GenScheduleGroupTilingBodies(
         GenTilingParams params = {op_type, group_graphs.second, cur_config, cache_reuse_info};
         // 创建impl并设置Group个数
         TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(params.op_type, params.config, params.all_model_infos, {}, false);
-        GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(params.config.type));
+        GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", params.config.type);
         auto key = std::make_pair(group_graphs.second[0].schedule_group_ident.asc_graph_id,
-                                group_graphs.second[0].schedule_group_ident.impl_graph_id);
+                                  group_graphs.second[0].schedule_group_ident.impl_graph_id);
         std::map<std::pair<size_t, size_t>, size_t> schedule_result_group_nums;
         schedule_result_group_nums[key] = group_num;
         impl->SetScheduleResultGroupNums(schedule_result_group_nums);
         GE_ASSERT_SUCCESS(impl->GenTiling(tiling_res, params.cache_reuse_info, cache_capacity, enable_group_parallels),
-                      "Gen tiling body impl failed, type[%d].",
-                      static_cast<int32_t>(params.config.type));
+                          "Gen tiling body impl failed, type[%d].", params.config.type);
         tiling_res[config.tiling_data_type_name] += tiling_res[cur_config.tiling_data_type_name];
       }
     }
