@@ -561,7 +561,7 @@ Status ProgramGenerator::CreateTaskCodeGenerators() {
           (task_code_generator == nullptr) ? kInvalidOpIndex : task_code_generator->ParseOpIndex(*task_def);
       if (task_code_generator == nullptr || op_index == kInvalidOpIndex) {
         REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                           task_def.DebugString().c_str());
+                           task_def->DebugString().c_str());
         GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
                task_def->DebugString().c_str());
       } else {
