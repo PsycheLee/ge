@@ -252,15 +252,13 @@ build_test() {
 
   MAKE_TEST_TARGET="test_main"
   make -j${THREAD_NUM} $MAKE_TEST_TARGET
-
   if [ $? -ne 0 ]
   then
     env
     echo "execute command: make -j test_main failed."
     return 1
   fi
-
-  echo "$(date '+%F %T') run test_main success!"
+  echo "test_main make success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
@@ -269,6 +267,7 @@ build_test() {
     echo "execute command: test_main  failed."
     return 1
   fi
+  echo "$(date '+%F %T') run test_main success!"
   cd -
   echo "$(date '+%F %T') ascgen-dev test success!"
 }
@@ -309,6 +308,7 @@ build_ut_optimize() {
     echo "execute command: make optimize_ut failed."
     return 1
   fi
+  echo "optimize_ut make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/optimize/optimize_ut  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/optimize_ut && ${RUN_TEST_CASE}
@@ -319,7 +319,7 @@ build_ut_optimize() {
     return 1
   fi
 
-  echo "$(date '+%F %T') optimize_st test successfully!"
+  echo "$(date '+%F %T') optimize_ut test successfully!"
 }
 
 build_ut_common () {
@@ -331,6 +331,7 @@ build_ut_common () {
     echo "execute command: make test_common failed."
     return 1
   fi
+  echo "test_common test make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/common/test_common  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/test_common && ${RUN_TEST_CASE}
@@ -372,6 +373,7 @@ build_ut_autofusion() {
     echo "execute command: make autofusion_ut failed."
     return 1
   fi
+  echo "$(date '+%F %T') autofusion_ut make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/autofuse/autofusion_ut  ${OUTPUT_PATH}
   RUN_TEST_CASE=${OUTPUT_PATH}/autofusion_ut && ${RUN_TEST_CASE}
@@ -838,6 +840,7 @@ build_ut_att() {
     echo "execute command: make att_ut failed."
     return 1
   fi
+  echo "att_ut make successfully!"
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
   METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
