@@ -264,6 +264,7 @@ class Om2ModelExecutor::Impl {
     GE_ASSERT_SUCCESS(run_model_info.create_func(&run_model_info.model_handle, bin_files.data(), bin_data.data(),
                                                  bin_sizes.data(), bin_data.size(), weight_buf_.get(), &new_session_id));
     weight_buf_.release();
+    kernel_bin_info_.clear();
     return ge::GRAPH_SUCCESS;
   }
 
