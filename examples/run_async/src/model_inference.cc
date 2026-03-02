@@ -26,14 +26,14 @@ inline void FreeDevice(std::vector<gert::Tensor> &device_tensors) {
 
 inline bool CopySingle(const std::vector<gert::Tensor> &src, std::vector<gert::Tensor> &dst, aclrtMemcpyKind kind) {
   if (src.size() != dst.size()) {
-    std::cerr << "src size: " << src.size() << " is not equal to dst size: " << dst.size() << std::endl;
+    std::cout << "src size: " << src.size() << " is not equal to dst size: " << dst.size() << std::endl;
     return false;
   }
   for (size_t i = 0; i < src.size(); ++i) {
     size_t bytes = src[i].GetSize();
     aclError acl_ret = aclrtMemcpy(dst[i].GetAddr(), bytes, src[i].GetAddr(), bytes, kind);
     if (acl_ret != ACL_ERROR_NONE) {
-      std::cerr << "CopySingle failed at index " << i << ", ret=" << acl_ret << std::endl;
+      std::cout << "CopySingle failed at index " << i << ", ret=" << acl_ret << std::endl;
       return false;
     }
   }
@@ -57,7 +57,7 @@ inline bool MakeDeviceTensorFromHost(const std::vector<gert::Tensor> &host_tenso
     void *dev = nullptr;
     aclError acl_ret = aclrtMalloc(&dev, bytes, ACL_MEM_MALLOC_NORMAL_ONLY);
     if (acl_ret != ACL_ERROR_NONE) {
-      std::cerr << "aclrtMalloc failed, ret=" << acl_ret << std::endl;
+      std::cout << "aclrtMalloc failed, ret=" << acl_ret << std::endl;
       return false;
     }
     gert::TensorData td(dev, nullptr, bytes, gert::kOnDeviceHbm);
@@ -97,13 +97,7 @@ ModelInference::ModelInference(const std::string &model_path, ModelType model_ty
 
 ModelInference::~ModelInference() {
   ge::GEFinalize();
-  if (stream_ != nullptr) {
-    // 确保所有任务执行完成
-    aclrtSynchronizeStream(stream_);
-    aclrtDestroyStream(stream_);
-    stream_ = nullptr;
-  }
-  aclrtResetDevice(device_id_);
+  aclFinalize();
 }
 
 ge::Status ModelInference::Init() {
@@ -111,29 +105,23 @@ ge::Status ModelInference::Init() {
       {ge::AscendString("ge.exec.precision_mode"), ge::AscendString("allow_fp32_to_fp16")}
   };
   std::map<ge::AscendString, ge::AscendString> global_options = {
-      {ge::AscendString("ge.graphRunMode"), ge::AscendString("0")}
+      {ge::AscendString("ge.graphRunMode"), ge::AscendString("0")},
+      {ge::AscendSTring("ge.exec.deviceId", ge::AscendString(std::to_string(device_id_)))}
   };
   // 初始化GE资源
   ge::Status ret = ge::GEInitialize(global_options);
   if (ret != ge::SUCCESS) {
-    std::cerr << "GEInitialize failed!" << std::endl;
+    std::cout << "GEInitialize failed!" << std::endl;
     return ge::FAILED;
+  }
+  aclError acl_ret = aclInit(nullptr);
+  if (acl_ret != ACL_ERROR_NONE) {
+    std::cout << "Failed to init ACL, error=" << acl_ret << std::endl;
+    return EXIT_FAILURE;
   }
   std::cout << "GE Initialize success!" << std::endl;
   // 创建session资源，此资源可以共享
   session_ = std::make_shared<ge::Session>(session_options);
-  // 执行时初始化device资源
-  aclError acl_ret = aclrtSetDevice(device_id_);
-  if (acl_ret != ACL_ERROR_NONE) {
-    std::cerr << "aclrtSetDevice failed, ret=" << acl_ret << std::endl;
-    return ge::FAILED;
-  }
-  // 创建流
-  acl_ret = aclrtCreateStream(&stream_);
-  if (acl_ret != ACL_ERROR_NONE) {
-    std::cerr << "aclrtCreateStream failed, ret=" << acl_ret << std::endl;
-    return ge::FAILED;
-  }
   std::cout << "ModelInference Init success." << std::endl;
   return ge::SUCCESS;
 }
@@ -143,7 +131,7 @@ std::unique_ptr<ge::Graph> ModelInference::ParseGraph() {
   // 加载air模型
   if (model_type_ == ModelType::kAir) {
     if (graph->LoadFromFile(model_path_.c_str()) != ge::GRAPH_SUCCESS) {
-      std::cerr << "Failed to parse Air graph" << std::endl;
+      std::cout << "Failed to parse Air graph" << std::endl;
       return nullptr;
     }
     return graph;
@@ -152,7 +140,7 @@ std::unique_ptr<ge::Graph> ModelInference::ParseGraph() {
   if (model_type_ == ModelType::kOnnx) {
     ge::graphStatus ge_ret = ge::aclgrphParseONNX(model_path_.c_str(), {}, *graph);
     if (ge_ret != ge::GRAPH_SUCCESS) {
-      std::cerr << "Failed to parse onnx graph, status=" << ge_ret << std::endl;
+      std::cout << "Failed to parse onnx graph, status=" << ge_ret << std::endl;
       return nullptr;
     }
     return graph;
@@ -161,7 +149,7 @@ std::unique_ptr<ge::Graph> ModelInference::ParseGraph() {
   if (model_type_ == ModelType::kTensorflow) {
     ge::graphStatus ge_ret = ge::aclgrphParseTensorFlow(model_path_.c_str(), {}, *graph);
     if (ge_ret != ge::GRAPH_SUCCESS) {
-      std::cerr << "Failed to parse TF graph, status=" << ge_ret << std::endl;
+      std::cout << "Failed to parse TF graph, status=" << ge_ret << std::endl;
       return nullptr;
     }
     return graph;
@@ -174,12 +162,12 @@ ge::Status ModelInference::Compile() {
   uint32_t graph_id_ = 0;
   auto ret = session_->AddGraph(graph_id_, *graph);
   if (ret != ge::SUCCESS) {
-    std::cerr << "AddGraph failed for graph " << graph_id_ << std::endl;
+    std::cout << "AddGraph failed for graph " << graph_id_ << std::endl;
     return ge::FAILED;
   }
   ret = session_->CompileGraph(graph_id_);
   if (ret != ge::SUCCESS) {
-    std::cerr << "Compile failed for graph " << graph_id_ << std::endl;
+    std::cout << "Compile failed for graph " << graph_id_ << std::endl;
     return ge::FAILED;
   }
   std::cout << "Graph[" << graph_id_ << "] compiled successfully!" << std::endl;
@@ -190,32 +178,49 @@ ge::Status ModelInference::Compile() {
 ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs,
                                     std::vector<gert::Tensor> &host_outputs) {
   if (!session_) {
-    std::cerr << "Session not initialized!" << std::endl;
+    std::cout << "Session not initialized!" << std::endl;
     return ge::FAILED;
   }
+  // 执行时初始化device资源
+  aclError acl_ret = aclrtSetDevice(device_id_);
+  if (acl_ret != ACL_ERROR_NONE) {
+    std::cout << "aclrtSetDevice failed, ret=" << acl_ret << std::endl;
+    return ge::FAILED;
+  }
+  // 创建流
+  aclrtStream stream;
+  acl_ret = aclrtCreateStream(&stream);
+  if (acl_ret != ACL_ERROR_NONE) {
+    std::cout << "aclrtCreateStream failed, ret=" << acl_ret << std::endl;
+    return ge::FAILED;
+  }
+
   // 加载模型
-  ge::Status ret = session_->LoadGraph(graph_id_, {}, stream_);
+  ge::Status ret = session_->LoadGraph(graph_id_, {}, stream);
   if (ret != ge::SUCCESS) {
-    std::cerr << "LoadGraph failed!" << std::endl;
+    std::cout << "LoadGraph failed!" << std::endl;
     return ge::FAILED;
   }
   std::cout << "LoadGraph [" << graph_id_ << "] success!" << std::endl;
   // h2d拷贝
   std::vector<gert::Tensor> device_inputs;
   std::vector<gert::Tensor> device_outputs;
-  if (ConstructInputOutputDeviceTensor(host_inputs, host_outputs, device_inputs, device_outputs))
+  if (ConstructInputOutputDeviceTensor(host_inputs, host_outputs, device_inputs, device_outputs) != ge::SUCCESS) {
+    std::cout << "Construct device tensor failed" << std::endl;
+    return ge::FAILED;
+  }
   // 模型异步执行
-  auto ret = session_->ExecuteGraphWithStreamAsync(graph_id_, stream_, device_inputs, device_outputs);
+  ret = session_->ExecuteGraphWithStreamAsync(graph_id_, stream, device_inputs, device_outputs);
   if (ret != ge::SUCCESS) {
-    std::cerr << "ExecuteGraphWithStreamAsync failed!. status: " << ret << std::endl;
+    std::cout << "ExecuteGraphWithStreamAsync failed!. status: " << ret << std::endl;
     FreeDevice(device_inputs);
     FreeDevice(device_outputs);
     return ge::FAILED;
   }
   // 流同步
-  aclError acl_ret = aclrtSynchronizeStream(stream_);
+  acl_ret = aclrtSynchronizeStream(stream);
   if (acl_ret != ACL_ERROR_NONE) {
-    std::cerr << "Synchronize stream failed after executeGraphWithStreamAsync, ret=" << acl_ret << std::endl;
+    std::cout << "Synchronize stream failed after executeGraphWithStreamAsync, ret=" << acl_ret << std::endl;
     FreeDevice(device_inputs);
     FreeDevice(device_outputs);
     return ge::FAILED;
@@ -228,6 +233,10 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
   }
   FreeDevice(device_inputs);
   FreeDevice(device_outputs);
+  if (stream != nullptr) {
+    aclrtDestroyStream(stream);
+  }
+  aclrtResetDevice(device_id_);
   return ge::SUCCESS;
 }
 } // namespace gerec
