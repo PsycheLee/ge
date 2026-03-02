@@ -202,9 +202,11 @@ public:
                                                                             ge::Status &error_code);
     virtual ge::Status IsOm2Model(const void *data, size_t size, bool &is_support);
     virtual ge::Status IsOm2Model(const char *file_path, bool &is_support);
+    virtual ge::Status GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
+                                        std::vector<ge::TensorDesc> &output_desc, bool new_model_desc);
 
-    // fe function
-    virtual uint32_t InitializePlatformInfo();
+        // fe function
+        virtual uint32_t InitializePlatformInfo();
     virtual uint32_t GetPlatformInfos(
         const std::string SoCVersion, fe::PlatFormInfos &platformInfo, fe::OptionalInfos &optionalInfo);
     virtual uint32_t InitRuntimePlatformInfos(const std::string &SoCVersion);
@@ -441,6 +443,8 @@ public:
                  std::unique_ptr<gert::Om2ModelExecutor>(ge::ModelData &model_data, ge::Status &error_code));
     MOCK_METHOD3(IsOm2Model, ge::Status(const void *data, size_t size, bool &is_support));
     MOCK_METHOD2(IsOm2Model, ge::Status(const char *file_path, bool &is_support));
+    MOCK_METHOD3(GetModelDescInfo, ge::Status(std::vector<ge::TensorDesc> &input_desc,
+                                              std::vector<ge::TensorDesc> &output_desc, bool new_model_desc));
 
     // fe function
     MOCK_METHOD0(InitializePlatformInfo, uint32_t());
