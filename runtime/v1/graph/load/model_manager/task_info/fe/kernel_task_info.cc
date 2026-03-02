@@ -758,7 +758,7 @@ Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
 
   uint32_t timeout = 0xffffffff;
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_BLOCKING_OP_TIMEOUT, timeout);
-  GE_CHK_RT_RET(aclrtStreamWaitEventWithTimeout(stream_, rt_event, timeout));
+  GE_CHK_RT_RET(rtStreamWaitEventWithTimeout(stream_, rt_event, timeout));
   GE_CHK_RT_RET(aclrtResetEvent(rt_event, stream_));
 
   return SUCCESS;
