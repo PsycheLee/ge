@@ -366,6 +366,53 @@ TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Config
   remove("./fusion_switch_config.json");
 }
 
+TEST_F(UtestFusionPassExecutor, PatternFusionPassReg_Run_BeforeInferShape_Built_In_ConfigToOff) {
+  auto orign_ascend_opp_path = getenv("ASCEND_HOME_PATH");
+  setenv("ASCEND_HOME_PATH", "./builtin_config", true);
+  // define pass
+  class TransDataToReluPass : public PatternFusionPass {
+   protected:
+    std::vector<PatternUniqPtr> Patterns() override {
+      std::vector<PatternUniqPtr> patterns;
+      // build pattern graph
+      auto pattern_graph = ge::es::EsGraphBuilder("pattern");
+      auto esb_graph = pattern_graph.GetCGraphBuilder();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto transdata = EsTransData(data, "0", "29", 0, 0, 0);
+      esb_graph->SetGraphOutput(transdata, 0);
+      auto pattern = std::make_unique<Pattern>(std::move(*pattern_graph.BuildAndReset()));
+      patterns.emplace_back(pattern.release());
+      return patterns;
+    }
+    bool MeetRequirements(const std::unique_ptr<MatchResult> &match_result) override {
+      return true;
+    }
+    std::unique_ptr<Graph> Replacement(const unique_ptr<MatchResult> &match_result) override {
+      auto replace_graph = ge::es::EsGraphBuilder("replacement");
+      auto esb_graph = replace_graph.GetCGraphBuilder();
+      auto data = EsCreateGraphInput(esb_graph, 0);
+      auto relu = EsRelu(data);
+      esb_graph->SetGraphOutput(relu, 0);
+      return replace_graph.BuildAndReset();
+    }
+  };
+  REG_FUSION_PASS(TransDataToReluPass).Stage(CustomPassStage::kAfterInferShape);
+
+  auto target_compute_graph = gert::ShareGraph::LstmpGraph();
+  auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+
+  FusionPassExecutor pass_executor;
+  EXPECT_EQ(pass_executor.RunPasses(target_compute_graph, CustomPassStage::kAfterInferShape), SUCCESS);
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "after_replace");
+  bool has_relu = false;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Relu") {
+      has_relu = true;
+    }
+  }
+  EXPECT_FALSE(has_relu); // 图没有被改
+  setenv("ASCEND_HOME_PATH", orign_ascend_opp_path, true);
+}
 /**
  * shape to relu
  */
