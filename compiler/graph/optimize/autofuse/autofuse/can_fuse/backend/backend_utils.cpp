@@ -315,6 +315,13 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node,
     GELOGD("node %s(Concat) is simplest op.", node->GetNamePtr());
     return true;
   }
+
+  // Gather不是SimplestLoad算子，它会改变数据的物理布局，不应该被刷新output
+  if ((load_node->GetType() == kGatherType) || (load_node->GetType() == "GatherV2") || (load_node->GetType() == "GatherV2D")) {
+    GELOGD("load node %s(%s) is Gather op, not simplest op.", load_node->GetNamePtr(), load_node->GetType().c_str());
+    return false;
+  }
+
   // 如果load后有broadcast说明是有view算子的(transpose刷新过轴，不当作view来处理)
   if (is_condition_with_node_type) {
     NodePtr finded_node = nullptr;
@@ -1250,7 +1257,7 @@ Status BackendUtils::FusedApplyViewOp(const NodePtr &data_node, const NodePtr &l
 }
 
 // 把一个node的输出Tensor信息转移到其他节点
-Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node, 
+Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node,
                                                      const bool is_vertical, const std::vector<int64_t> &broadcast_info) {
   auto src_op_desc = src_node->GetOpDesc();
   GE_ASSERT_NOTNULL(src_op_desc);
@@ -1648,6 +1655,7 @@ Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, c
   } else {
     GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(node));
   }
+
   return SUCCESS;
 }
 

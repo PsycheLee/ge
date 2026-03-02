@@ -18,6 +18,7 @@
 #include "graph/symbolizer/symbolic.h"
 #include "symbolizer/symbolic_utils.h"
 #include "loop_common.h"
+#include "autofuse/utils/autofuse_utils.h"
 
 namespace ge {
 namespace loop {
