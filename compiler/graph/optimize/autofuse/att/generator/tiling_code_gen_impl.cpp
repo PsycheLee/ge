@@ -2918,14 +2918,15 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
       tiling_func_.AddLine("    adjusted_ratio = std::min(1.0, adjusted_ratio);");
       tiling_func_.AddLine("    std::vector<int32_t> first_keys_as_int(group_num);");
       size_t group_index = 0;
-      for (const auto &group_info : graph_info) {
-        (void)group_info;  // 避免未使用警告
-        tiling_func_.AddLine("    first_keys_as_int[" + std::to_string(group_index) + "] = static_cast<int32_t>(first_tiling_keys[" +
-                             std::to_string(group_index) + "]);");
+      for ([[maybe_unused]] const auto &group_info : graph_info) {
+        tiling_func_.AddLine(
+            "    first_keys_as_int[" + std::to_string(group_index) + "] = static_cast<int32_t>(first_tiling_keys[" +
+            std::to_string(group_index) + "]);");
         group_index++;
       }
       tiling_func_.AddLine("    std::vector<uint32_t> dummy_keys(group_num);");
-      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"core_usage_ratio=%lf, adjusted_ratio=%lf.\", original_ratio, adjusted_ratio);");
+      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Begin to second tiling for result" + std::to_string(impl_graph_id) +
+                           " core_usage_ratio=%lf, adjusted_ratio=%lf.\", original_ratio, adjusted_ratio);");
       tiling_func_.AddLine("    if (!DoGroupTiling" + std::to_string(impl_graph_id) +
                            "(tiling_data, ori_block_dim, first_keys_as_int, workspace_map, dummy_keys, adjusted_ratio)) {");
       for (const auto &group_info : graph_info) {

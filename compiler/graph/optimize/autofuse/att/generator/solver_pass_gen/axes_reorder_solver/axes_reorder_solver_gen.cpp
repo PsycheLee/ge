@@ -1236,10 +1236,11 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   if (enable_group_parallel_) {
     codes += "    // 支持二次Tiling：使用调整后的核数比例（需在创建solver之前设置）\n";
     codes += "    if (g_secondary_tiling_ratio > 0.0) {\n";
+    codes += "      OP_LOGI(OP_NAME, \"CorenumThreshold update from %lf to %lf\", input.corenum_threshold, "
+        "g_secondary_tiling_ratio);\n";
     codes += "      input.corenum_threshold = g_secondary_tiling_ratio;\n";
     codes += "    }\n";
   }
-  codes += "    OP_LOGD(OP_NAME, \"input.corenum_threshold=%lf\", input.corenum_threshold);\n";
   codes += "    " + class_name + " solver(input);\n";
   codes += GenSolverRunInvoke(class_name);
   codes += GenEmptyTensorCheckInSolver();
