@@ -71,6 +71,16 @@ size_t GetGroupNumAndSetToSolver(
 }
 }
 
+void AxesReorderTilingCodeGenImpl::ConfigureSolverPassManagerCommon(SolverPassManager &solver_pass_manager) {
+  solver_pass_manager.SetUBThreshold(config_.ub_threshold);
+  solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
+  solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff);
+  solver_pass_manager.SetEnableAutofusePGO(config_.enable_autofuse_pgo);
+  solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
+  solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
+  solver_pass_manager.SetHighPerfTiling(config_.high_precision);
+}
+
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
   const bool is_enable_equal_order_tiling = IsAnyModelEnableEqualOrderTiling(tiling_model_info_);
   std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead(is_enable_equal_order_tiling);
@@ -90,14 +100,8 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId(), model_info.sub_case_tag},
                                         config_.tiling_data_type_name);
-  solver_pass_manager.SetUBThreshold(config_.ub_threshold);
+  ConfigureSolverPassManagerCommon(solver_pass_manager);
   solver_pass_manager.SetReservedUbSize(model_info.reserved_ub_size);
-  solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
-  solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff);
-  solver_pass_manager.SetEnableAutofusePGO(config_.enable_autofuse_pgo);
-  solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
-  solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
-  solver_pass_manager.SetHighPerfTiling(config_.high_precision);
 
   // 获取同一ScheduleResult中的Group个数并设置到SolverPassManager
   size_t group_num = GetGroupNumAndSetToSolver(model_info, schedule_result_group_nums_, solver_pass_manager);
@@ -113,13 +117,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId(), model_info.sub_case_tag},
                                         config_.tiling_data_type_name);
-  solver_pass_manager.SetUBThreshold(config_.ub_threshold);
-  solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
-  solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff);
-  solver_pass_manager.SetEnableAutofusePGO(config_.enable_autofuse_pgo);
-  solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
-  solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
-  solver_pass_manager.SetHighPerfTiling(config_.high_precision);
+  ConfigureSolverPassManagerCommon(solver_pass_manager);
 
   // 获取同一ScheduleResult中的Group个数并设置到SolverPassManager
   GetGroupNumAndSetToSolver(model_info, schedule_result_group_nums_, solver_pass_manager);
