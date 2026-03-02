@@ -82,22 +82,26 @@ void GeModelBuilder::SetTaskDef(TaskDefFaker &task_def, int64_t node_id) {
 }
 void GeModelBuilder::SetTaskDefs() {
   for (const auto &faker : append_task_def_fakers_) {
+    std::cout<< "ldm test append_task_def_fakers_" << std::endl;
     SetTaskDef(*faker, -1);
   }
   for (const auto &node : compute_graph_->GetDirectNode()) {
     auto iter = node_name_or_types_to_task_def_faker_.find(node->GetName());
     if (iter != node_name_or_types_to_task_def_faker_.end()) {
+      std::cout<< "ldm test node_name:" << node->GetName() << std::endl;
       SetTaskDef(*iter->second, node->GetOpDesc()->GetId());
       continue;
     }
 
     iter = node_name_or_types_to_task_def_faker_.find(node->GetType());
     if (iter != node_name_or_types_to_task_def_faker_.end()) {
+      std::cout<< "ldm test node_type:" << node->GetType() << std::endl;
       SetTaskDef(*iter->second, node->GetOpDesc()->GetId());
       continue;
     }
 
     if (all_task_def_faker_ != nullptr) {
+      std::cout<< "ldm test all_task_def_faker_ != nullptr" << std::endl;
       SetTaskDef(*all_task_def_faker_, node->GetOpDesc()->GetId());
       continue;
     }
