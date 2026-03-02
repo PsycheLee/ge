@@ -979,16 +979,17 @@ std::string AxesReorderSolverGen::GenInput(const TradeOffConfig &trade_off_confi
     // 场景1: 用户配置使能（最高优先级）
     ub_threshold_str = std::to_string(ub_threshold_);
     core_num_threshold_str = std::to_string(corenum_threshold_);
-  } else if (enable_group_parallel_ && group_num_ > 1) {
-    // 场景2: Group并行场景，按照Group数均分核数
-    double group_ratio = 1.0 / static_cast<double>(group_num_);
-    ub_threshold_str = std::to_string(kDefaultSolverUbThreshold);
-    core_num_threshold_str = std::to_string(group_ratio);
-    GELOGI("[DFX] Group parallel mode: group_num=%zu, corenum_threshold=%lf", group_num_, group_ratio);
   } else if (trade_off_config.is_enable) {
-    // 场景3: ModelInfo 级别的 TilingScheduleConfig（惩罚配置）
-    ub_threshold_str = Str(trade_off_config.ub_ratio);
-    core_num_threshold_str = Str(trade_off_config.core_num_ratio);
+    if (enable_group_parallel_ && group_num_ > 1) {
+      // 场景2: Group并行场景，按照Group数均分核数
+      double group_ratio = 1.0 / static_cast<double>(group_num_);
+      ub_threshold_str = Str(trade_off_config.ub_ratio);
+      core_num_threshold_str = std::to_string(group_ratio);
+    } else {
+      // 场景3: ModelInfo 级别的 TilingScheduleConfig（惩罚配置）
+      ub_threshold_str = Str(trade_off_config.ub_ratio);
+      core_num_threshold_str = Str(trade_off_config.core_num_ratio);
+    }
   } else {
     // 场景4: 默认配置
     ub_threshold_str = std::to_string(kDefaultSolverUbThreshold);

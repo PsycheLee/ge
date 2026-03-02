@@ -9,6 +9,10 @@
  */
 
 #include <iostream>
+#include <fstream>
+#include <vector>
+#include <utility>
+#include <cstring>
 #include "gtest/gtest.h"
 #include "base/att_const_values.h"
 #include "gen_model_info.h"
@@ -68,11 +72,11 @@ int main() {
 
   // Group0: z0_0 = 2, z1 = 32
   tilingData.graph0_result0_g0_tiling_data.set_Z0_0(2);
-  tilingData.graph0_result0_g0_tiling_data.set_Z1(32);
+  tilingData.graph0_result0_g0_tiling_data.set_Z1(256);
 
   // Group1: z0_1 = 128, z1 = 32
   tilingData.graph0_result0_g1_tiling_data.set_Z0_1(128);
-  tilingData.graph0_result0_g1_tiling_data.set_Z1(32);
+  tilingData.graph0_result0_g1_tiling_data.set_Z1(256);
 
   std::cout << "=== Two Group Test with Different Axis Names ===" << std::endl;
   std::cout << "Group0: z0_0 = 2, z1 = 32" << std::endl;
@@ -89,6 +93,83 @@ int main() {
 )RAW";
 
 using namespace att;
+
+namespace {
+// 辅助函数：从日志中解析block_dim值
+// 返回格式：{{first_g0, first_g1}, {second_g0, second_g1}}
+std::pair<std::vector<uint32_t>, std::vector<uint32_t>> ParseBlockDimFromLog(const std::string& filename) {
+  std::ifstream file(filename);
+  if (!file.is_open()) {
+    std::cerr << "无法打开文件: " << filename << std::endl;
+    return {};
+  }
+
+  std::vector<uint32_t> first_tiling_blocks;
+  std::vector<uint32_t> second_tiling_blocks;
+  std::string line;
+
+  while (std::getline(file, line)) {
+    // 查找 "The value of block_dim is X in" 格式的行
+    const char* search_str = "The value of block_dim is ";
+    size_t pos = line.find(search_str);
+    if (pos != std::string::npos) {
+      size_t value_start = pos + strlen(search_str);
+      size_t value_end = line.find(" in", value_start);
+      if (value_end != std::string::npos) {
+        std::string value_str = line.substr(value_start, value_end - value_start);
+        try {
+          uint32_t block_dim = std::stoul(value_str);
+          if (first_tiling_blocks.size() < 2) {
+            first_tiling_blocks.push_back(block_dim);
+          } else {
+            second_tiling_blocks.push_back(block_dim);
+          }
+        } catch (...) {
+          // 忽略解析错误
+        }
+      }
+    }
+  }
+
+  file.close();
+  return {first_tiling_blocks, second_tiling_blocks};
+}
+
+// 辅助函数：验证二次tiling核数大于首次tiling且大于总核数的80%
+bool VerifySecondaryTilingCoreUsage(const std::string& filename, uint32_t total_cores = 64) {
+  auto [first_blocks, second_blocks] = ParseBlockDimFromLog(filename);
+
+  if (first_blocks.size() < 2 || second_blocks.size() < 2) {
+    std::cerr << "无法从日志中解析出足够的block_dim值，first.size()="
+              << first_blocks.size() << ", second.size()=" << second_blocks.size() << std::endl;
+    return false;
+  }
+
+  uint32_t first_total = first_blocks[0] + first_blocks[1];
+  uint32_t second_total = second_blocks[0] + second_blocks[1];
+  uint32_t threshold = static_cast<uint32_t>(total_cores * 0.8);
+
+  std::cout << "首次tiling核数: Group0=" << first_blocks[0] << ", Group1=" << first_blocks[1]
+            << ", 总和=" << first_total << std::endl;
+  std::cout << "二次tiling核数: Group0=" << second_blocks[0] << ", Group1=" << second_blocks[1]
+            << ", 总和=" << second_total << std::endl;
+  std::cout << "总核数阈值(80%): " << threshold << std::endl;
+
+  bool condition1 = second_total > first_total;
+  bool condition2 = second_total > threshold;
+
+  if (!condition1) {
+    std::cerr << "验证失败: 二次tiling核数(" << second_total
+              << ") 不大于首次tiling核数(" << first_total << ")" << std::endl;
+  }
+  if (!condition2) {
+    std::cerr << "验证失败: 二次tiling核数(" << second_total
+              << ") 不大于总核数的80%(" << threshold << ")" << std::endl;
+  }
+
+  return condition1 && condition2;
+}
+}
 
 class STestGenConcatV2 : public ::testing::Test {
  public:
@@ -557,4 +638,8 @@ TEST_F(STestGenConcatV2, two_group_different_z0_axis_name)
   // 验证输出
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Two Group Test"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Test passed"), true);
+
+  // 验证二次tiling核数大于首次tiling且大于总核数的80%
+  EXPECT_TRUE(VerifySecondaryTilingCoreUsage("./info.log", 64))
+      << "二次tiling核数应该大于首次tiling且大于总核数(64)的80%";
 }
