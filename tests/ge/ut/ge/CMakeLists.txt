@@ -115,6 +115,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/helper/pre_model_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/om_file_helper.cc"
     "${AIR_CODE_DIR}/base/common/helper/om2/zip_archive.cc"
+    "${AIR_CODE_DIR}/base/common/helper/om2/zip_mem_ioapi.cc"
     "${AIR_CODE_DIR}/base/common/helper/om2_package_helper.cc"
     "${AIR_CODE_DIR}/base/common/tbe_handle_store/kernel_store.cc"
     "${AIR_CODE_DIR}/base/common/context/local_context.cc"

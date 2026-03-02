@@ -15,19 +15,18 @@
 #include <unordered_set>
 
 #include "common/ge_common/ge_types.h"
+#include "zip_mem_ioapi.h"
 
+#ifdef __cplusplus
 extern "C" {
+#endif
 #include "minizip/zip.h"
 #include "minizip/unzip.h"
+#ifdef __cplusplus
 }
+#endif
 
 namespace ge {
-struct OpaqueMemFile {
-  const uint8_t *buffer;
-  size_t length;
-  size_t position;
-};
-
 class RAIIZipArchive {
  public:
   /**
@@ -60,7 +59,7 @@ class RAIIZipArchive {
   UniqueByteBuffer FastReadRawDataToMem(const std::string &entry_name, size_t pos_in_central_dir, size_t buff_size) const;
 
  private:
-  OpaqueMemFile mem_file_{};
+  MemoryFileReadonly mem_file_{};
   unzFile zip_handle_ = nullptr;
 };
 
@@ -78,18 +77,20 @@ class ZipArchiveWriter {
    * @return true on success, false if any error occurs.
    */
   bool WriteBytes(const std::string &entry_name, const void *data, size_t data_size, bool compress = true);
-  bool WriteEndOfFile();
-  bool IsGood() const {
-    return zip_handle_ != nullptr;
+  bool SaveModelDataToFile();
+  bool IsMemFileOpened() const {
+    return (zip_handle_ != nullptr) && (mem_file_.buffer != nullptr);
   }
 
  private:
   bool InitArchive();
+  bool WriteEndOfFile();
 
  private:
   std::string archive_path_;
   std::string base_name_;
   zipFile zip_handle_{};
+  MemoryFile mem_file_{};
   std::unordered_set<std::string> files_written_;
 };
 }  // namespace ge
