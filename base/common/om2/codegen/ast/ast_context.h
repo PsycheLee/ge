@@ -67,7 +67,16 @@ class StringRef {
   }
 
   bool operator==(const StringRef &other) const {
-    return length_ == other.length_ && (std::memcmp(data_, other.data_, length_) == 0);
+    if (length_ != other.length_) {
+      return false;
+    }
+    if (length_ == 0) {
+      return true;
+    }
+    if (data_ == nullptr || other.data_ == nullptr) {
+      return false;
+    }
+    return std::memcmp(data_, other.data_, length_) == 0;
   }
 
  private:

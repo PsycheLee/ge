@@ -16,16 +16,6 @@
 namespace ge {
 class CppEmitter final : public CodeEmitter {
  public:
-  Status Emit(const VarDecl &node, std::string &output) override;
-  Status Emit(const FunctionDecl &node, std::string &output) override;
-
-  Status Emit(const CallExpr &node, std::string &output) override;
-  Status Emit(const BinaryExpr &node, std::string &output) override;
-  Status Emit(const UnaryExpr &node, std::string &output) override;
-  Status Emit(const IdentifierExpr &node, std::string &output) override;
-
-  Status Emit(const DeclStmt &node, std::string &output) override;
-  Status Emit(const ExprStmt &node, std::string &output) override;
   Status Emit(const RawCodeStmt &node, std::string &output) override;
 };
 
