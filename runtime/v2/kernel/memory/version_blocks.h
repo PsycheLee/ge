@@ -96,7 +96,9 @@ class VersionBlocks : public BaseVersionBlocks {
 
   std::list<StreamedVersionBlock>::iterator Begin() {
     auto iter = blocks_.begin();
-    (this->*F)(iter);
+    if (F != nullptr) {
+      (this->*F)(iter);
+    }
     return iter;
   }
   std::list<StreamedVersionBlock>::iterator End() {
@@ -104,7 +106,9 @@ class VersionBlocks : public BaseVersionBlocks {
   }
   void Next(std::list<StreamedVersionBlock>::iterator &iter) {
     ++iter;
-    (this->*F)(iter);
+    if (F != nullptr) {
+      (this->*F)(iter);
+    }
   }
 };
 }  // namespace memory
