@@ -211,7 +211,8 @@ GeRootModelPtr CreateGeRootModelWithAicpuOp() {
   graph->TopologicalSorting();
   gert::GeModelBuilder builder(graph);
   gert::AiCpuCCTaskDefFaker aicpu_task_def_faker;
-  auto ge_root_model = builder.AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(false))
+  auto ge_root_model = builder.AddTaskDef("add1", aicpu_task_def_faker.SetNeedMemcpy(false))
+                              .AddTaskDef("add2", aicpu_task_def_faker.SetNeedMemcpy(false))
                               .BuildGeRootModel();
   auto &compute_graph = ge_root_model->GetRootGraph();
 
@@ -1389,7 +1390,7 @@ aclError AicpuKernelTaskDistribute(const std::vector<uint8_t>& args, ArgsInfo *a
 
 } // namespace
 aclError Om2Model::Load() {
-  dev_ext_info_mem_ptrs_.resize(3);
+  dev_ext_info_mem_ptrs_.resize(2);
   // ============================= add1 ===============================
   auto op2_input0 = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto op2_input1 = GET_ADDR(total_dev_mem_ptr_, 1024);
@@ -1415,18 +1416,6 @@ aclError Om2Model::Load() {
   LaunchKernelCfgHolder op3_cfg_holder;
   AssembleLaunchConfig(op3_cfg_holder, {0U, ACL_RT_ENGINE_TYPE_AIC, 0U, false, false, 0U});
   OM2_CHK_STATUS((AicpuKernelTaskDistribute(op3_args, args_table_.GetArgsInfo(1), func_handles_[0], 8, stream_list_[0], &op3_cfg_holder.cfg)));
-
-  // ============================= add2 ===============================
-  auto op3_output0 = GET_ADDR(total_dev_mem_ptr_, 1024);
-  std::vector<uint64_t> op3_iow_addr = FlattenHostArgs(op2_input0, op2_output0, op3_output0);
-  const char* op3_args_str = "\104\000\000\000\003\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000";
-  const char* op3_ext_info_str = "\001\000\000\000\210\000\000\000\000\000\000\000\005\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\005\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\002\000\000\000\104\000\000\000\000\000\000\000\005\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\005\000\000\000\021\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\006\000\000\000\010\000\000\000\001\000\000\000\000\000\000\000\003\000\000\000\004\000\000\000\001\000\000\000\007\000\000\000\004\000\000\000\001\000\000\000";
-  std::vector<uint8_t> op3_args(68);
-  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(op3_ext_info_str)), 285, 228, session_id_, &kernel_id_, dev_ext_info_mem_ptrs_, 2);
-  AssembleAicpuArgs(reinterpret_cast<uint8_t*>(const_cast<char*>(op3_args_str)), 68, dev_ext_info_mem_ptrs_[2], 285, op3_iow_addr, op3_args.data());
-  LaunchKernelCfgHolder op3_cfg_holder;
-  AssembleLaunchConfig(op3_cfg_holder, {0U, ACL_RT_ENGINE_TYPE_AIC, 0U, false, false, 0U});
-  OM2_CHK_STATUS((AicpuKernelTaskDistribute(op3_args, args_table_.GetArgsInfo(2), func_handles_[0], 8, stream_list_[0], &op3_cfg_holder.cfg)));
 
   OM2_CHK_STATUS(aclmdlRIBuildEnd(model_handle_, nullptr));
   return ACL_SUCCESS;

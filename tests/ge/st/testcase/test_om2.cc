@@ -210,7 +210,8 @@ GeRootModelPtr CreateGeRootModelWithAicpuOp() {
   graph->TopologicalSorting();
   gert::GeModelBuilder builder(graph);
   gert::AiCpuCCTaskDefFaker aicpu_task_def_faker;
-  auto ge_root_model = builder.AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(false))
+  auto ge_root_model = builder.AddTaskDef("add1", aicpu_task_def_faker.SetNeedMemcpy(false))
+                              .AddTaskDef("add2", aicpu_task_def_faker.SetNeedMemcpy(false))
                               .BuildGeRootModel();
   auto &compute_graph = ge_root_model->GetRootGraph();
 
@@ -461,38 +462,37 @@ TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicoreOpOfDynamicIo) {
 }
 
 TEST_F(Om2St, ConvertOm2Model_Ok_GenOm2WithAicpuOp) {
-  (void)CreateGeRootModelWithAicpuOp();
-  // Om2PackageHelper om2_packager;
-  // const auto ge_root_model = CreateGeRootModelWithAicpuOp();
-  // ASSERT_NE(ge_root_model, nullptr);
-  // ModelBufferData model_data;
-  // const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + ".om2"});
-  // ASSERT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
-  // ASSERT_EQ(mmAccess2(output_file.c_str(), M_F_OK), EOK);
+  Om2PackageHelper om2_packager;
+  const auto ge_root_model = CreateGeRootModelWithAicpuOp();
+  ASSERT_NE(ge_root_model, nullptr);
+  ModelBufferData model_data;
+  const std::string output_file = PathUtils::Join({test_work_dir, kZipFileBaseName + ".om2"});
+  ASSERT_EQ(om2_packager.SaveToOmRootModel(ge_root_model, output_file, model_data, false), SUCCESS);
+  ASSERT_EQ(mmAccess2(output_file.c_str(), M_F_OK), EOK);
 
-  // uint32_t model_buf_size = 0;
-  // const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
-  // RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
-  // ASSERT_TRUE(archive.IsGood());
-  // const auto file_names = archive.ListFiles();
-  // const std::set<std::string> expect_files = {
-  //     "fake_test/data/model_0/runtime/g1_kernel_reg.cpp",
-  //     "fake_test/data/model_0/runtime/g1_resources.cpp",
-  //     "fake_test/data/model_0/runtime/g1_args_manager.cpp",
-  //     "fake_test/data/model_0/runtime/g1_load_and_run.cpp",
-  //     "fake_test/data/model_0/runtime/g1_interface.h",
-  //     "fake_test/data/model_0/runtime/CMakeLists.txt",
-  //     "fake_test/data/model_0/runtime/libg1_om2.so",
-  //     "fake_test/data/constants/constant_0",
-  //     "fake_test/data/constants/model_0_constants_config.json",
-  //     "fake_test/data/kernels_npu_arch/add1_faked_kernel.o",
-  //     "fake_test/data/model_0/model_meta.json",
-  //     "fake_test/manifest.json",
-  // };
-  // EXPECT_EQ(file_names.size(), expect_files.size());
-  // for (const auto &file_name : file_names) {
-  //   EXPECT_EQ(expect_files.count(file_name), 1);
-  // }
+  uint32_t model_buf_size = 0;
+  const auto model_buf = GetBinDataFromFile(output_file, model_buf_size);
+  RAIIZipArchive archive(reinterpret_cast<const uint8_t *>(model_buf.get()), model_buf_size);
+  ASSERT_TRUE(archive.IsGood());
+  const auto file_names = archive.ListFiles();
+  const std::set<std::string> expect_files = {
+      "fake_test/data/model_0/runtime/g1_kernel_reg.cpp",
+      "fake_test/data/model_0/runtime/g1_resources.cpp",
+      "fake_test/data/model_0/runtime/g1_args_manager.cpp",
+      "fake_test/data/model_0/runtime/g1_load_and_run.cpp",
+      "fake_test/data/model_0/runtime/g1_interface.h",
+      "fake_test/data/model_0/runtime/CMakeLists.txt",
+      "fake_test/data/model_0/runtime/libg1_om2.so",
+      "fake_test/data/constants/constant_0",
+      "fake_test/data/constants/model_0_constants_config.json",
+      "fake_test/data/kernels_npu_arch/add1_faked_kernel.o",
+      "fake_test/data/model_0/model_meta.json",
+      "fake_test/manifest.json",
+  };
+  EXPECT_EQ(file_names.size(), expect_files.size());
+  for (const auto &file_name : file_names) {
+    EXPECT_EQ(expect_files.count(file_name), 1);
+  }
 }
 
 }  // namespace ge
