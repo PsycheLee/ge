@@ -9,10 +9,11 @@
 # -----------------------------------------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.14)
-if (ENABLE_OPEN_SRC)
-    find_package(c_base MODULE REQUIRED)
-    find_package(c_mmpa MODULE REQUIRED)
-endif()
+# if (ENABLE_OPEN_SRC)
+#     find_package(c_base MODULE REQUIRED)
+#     find_package(c_mmpa MODULE REQUIRED)
+# endif()
+#
 
 set(INSTALL_LIBRARY_DIR lib)
 set(ACL_RUNTIME_SRC_LIST
@@ -49,13 +50,13 @@ if (${TARGET_SYSTEM_NAME} STREQUAL "Linux")
             ${TOP_DIR}/runtime/src/acl/aclrt_c/common
             ${TOP_DIR}/runtime/pkg_inc/base
         else()
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
         endif()
         ${CMAKE_CURRENT_SOURCE_DIR}/model
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../inc
@@ -112,13 +113,13 @@ elseif (${TARGET_SYSTEM_NAME} STREQUAL "LiteOS")
             ${TOP_DIR}/inc/external
             ${TOP_DIR}/runtime/src/acl/aclrt_c/common
         else()
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
-            $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${CANN_GE_DIR}/inc>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_OPENSDK_DIR}/include/runtime/runtime>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/msprof>
+            # $<$<BOOL:${ENABLE_OPEN_SRC}>:${ASCEND_INSTALL_PATH}/include/experiment/slog>
         endif()
         ${CMAKE_CURRENT_SOURCE_DIR}/model
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../inc
