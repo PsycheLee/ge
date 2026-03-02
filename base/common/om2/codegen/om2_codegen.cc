@@ -52,18 +52,22 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
 }  // namespace
 
 Om2Codegen::~Om2Codegen() {
+  CleanOm2WorkDir();
+}
+
+void Om2Codegen::CleanOm2WorkDir() const {
   if (!is_code_compiled_ || mmAccess2(ws_dir_.c_str(), M_F_OK) != EN_OK) {
     return;
   }
 
-  // 临时环境变量，调试用，正式方案清除
+  // 临时环境变量，调试用
   const char *keep_ws = std::getenv("OM2_KEEP_WORKSPACE");
   if (keep_ws != nullptr && std::strcmp(keep_ws, "1") == 0) {
     GELOGI("[OM2] Keep workspace directory (OM2_KEEP_WORKSPACE=1): %s", ws_dir_.c_str());
     return;
   }
 
-  Om2Utils::RmOm2WorkspaceDir(ws_dir_);
+  (void)Om2Utils::RmOm2WorkspaceDir(ws_dir_);
 }
 
 Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<std::string> &output_file_paths) {

@@ -355,6 +355,10 @@ ge::Status aclStub::IsOm2Model(const void *data, size_t size, bool &is_support) 
 ge::Status aclStub::IsOm2Model(const char *file_path, bool &is_support) {
   return SUCCESS;
 }
+ge::Status aclStub::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc, std::vector<ge::TensorDesc> &output_desc,
+                                     bool new_model_desc) {
+  return SUCCESS;
+}
 
 Status aclStub::GetMemAndWeightSize(const std::string &path, size_t &mem_size, size_t &weight_size)
 {
@@ -2403,10 +2407,8 @@ namespace gert {
     ge::graphStatus Om2ModelExecutor::GetModelDescInfo(std::vector<ge::TensorDesc> &input_desc,
                                                        std::vector<ge::TensorDesc> &output_desc,
                                                        bool new_model_desc) const {
-      (void)input_desc;
-      (void)output_desc;
-      (void)new_model_desc;
-      return ge::GRAPH_SUCCESS;
+
+      return MockFunctionTest::aclStubInstance().GetModelDescInfo(input_desc, output_desc, new_model_desc);
     }
     ge::graphStatus Om2ModelExecutor::GetModelAttrs(std::vector<std::string> &dynamic_output_shape) const {
         (void)dynamic_output_shape;

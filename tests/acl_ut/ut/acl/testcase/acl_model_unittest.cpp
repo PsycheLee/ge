@@ -449,6 +449,25 @@ TEST_F(UTEST_ACL_Model, desc)
     EXPECT_NE(ret, ACL_SUCCESS);
 }
 
+TEST_F(UTEST_ACL_Model, aclmdlGetDesc_Ok_GetDescFromOm2) {
+    uint32_t modelId = std::numeric_limits<uint32_t>::max() / 2U + 1;
+    auto om2_executor = std::unique_ptr<gert::Om2ModelExecutor>(new (std::nothrow) gert::Om2ModelExecutor);
+    ASSERT_NE(om2_executor, nullptr);
+    std::shared_ptr<gert::RtSession> rtSession = nullptr;
+    acl::AclResourceManager::GetInstance().AddOm2Executor(modelId, std::move(om2_executor), rtSession);
+    
+    aclmdlDesc* desc = aclmdlCreateDesc();
+    EXPECT_NE(desc, nullptr);
+    
+    aclError ret = aclmdlGetDesc(desc, modelId);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    
+    ret = aclmdlDestroyDesc(desc);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+    
+    acl::AclResourceManager::GetInstance().DeleteOm2Executor(modelId);
+}
+
 TEST_F(UTEST_ACL_Model, aclmdlGetDesc)
 {
     aclError ret = aclmdlGetDesc(nullptr, 1);

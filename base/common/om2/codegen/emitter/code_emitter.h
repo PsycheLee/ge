@@ -14,30 +14,11 @@
 #include "ge_common/ge_api_types.h"
 
 namespace ge {
-class VarDecl;
-class FunctionDecl;
-class CallExpr;
-class BinaryExpr;
-class UnaryExpr;
-class IdentifierExpr;
-class DeclStmt;
-class ExprStmt;
 class RawCodeStmt;
 
 class CodeEmitter {
  public:
   virtual ~CodeEmitter() = default;
-
-  virtual Status Emit(const VarDecl &node, std::string &output) = 0;
-  virtual Status Emit(const FunctionDecl &node, std::string &output) = 0;
-
-  virtual Status Emit(const CallExpr &node, std::string &output) = 0;
-  virtual Status Emit(const BinaryExpr &node, std::string &output) = 0;
-  virtual Status Emit(const UnaryExpr &node, std::string &output) = 0;
-  virtual Status Emit(const IdentifierExpr &node, std::string &output) = 0;
-
-  virtual Status Emit(const DeclStmt &node, std::string &output) = 0;
-  virtual Status Emit(const ExprStmt &node, std::string &output) = 0;
   virtual Status Emit(const RawCodeStmt &node, std::string &output) = 0;
 };
 

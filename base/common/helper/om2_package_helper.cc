@@ -293,6 +293,8 @@ Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> 
                                               const size_t model_index) {
   GELOGI("[OM2] Begin to save codegen artifacts");
   Om2Codegen codegen;
+  GE_MAKE_GUARD(clean_om2_work_dir, [&codegen]() { codegen.CleanOm2WorkDir(); });
+
   std::vector<std::string> output_files;
   GE_ASSERT_SUCCESS(codegen.Om2CodegenAndCompile(ge_model, output_files));
   GE_ASSERT_TRUE(!output_files.empty());

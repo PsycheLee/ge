@@ -22,7 +22,7 @@
 
 namespace ge {
 namespace {
-constexpr uint32_t kMaxFileNameLength = 1024U;  // same as UNZ_MAXFILENAMEINZIP
+constexpr uint32_t kMaxFileNameLength = 4096U;  // same as UNZ_MAXFILENAMEINZIP
 constexpr int64_t kBufSize = 16384UL;           // same as UNZ_BUFSIZE
 constexpr uint32_t kMaxWriteSize = std::numeric_limits<uint32_t>::max();
 std::string ParentDirectory(const std::string &filepath) {
@@ -191,7 +191,7 @@ std::vector<std::string> RAIIZipArchive::ListFiles() const {
   GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to go to the first file in the archive, ret = %d", uz_ret);
 
   do {
-    std::vector<char_t> name_buff(kMaxFileNameLength);
+    std::vector<char_t> name_buff(kMaxFileNameLength, '\0');
     uz_ret = unzGetCurrentFileInfo64(zip_handle_, nullptr, name_buff.data(), name_buff.size(), nullptr, 0, nullptr, 0);
     GE_ASSERT_TRUE(uz_ret == UNZ_OK, "Failed to get the current file information, ret = %d", uz_ret);
     // ignore directory
