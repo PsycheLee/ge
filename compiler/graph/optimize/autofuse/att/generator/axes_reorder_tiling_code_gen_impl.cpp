@@ -54,7 +54,23 @@ bool IsAnyModelEnableEqualOrderTiling(const TilingModelInfo &model_info) {
   }
   return false;
 }
+
+// 辅助函数：获取Group个数并设置到SolverPassManager
+size_t GetGroupNumAndSetToSolver(
+    const ModelInfo &model_info,
+    const std::map<std::pair<size_t, size_t>, size_t> &schedule_result_group_nums,
+    SolverPassManager &solver_pass_manager) {
+  const auto key = std::make_pair(model_info.schedule_group_ident.asc_graph_id,
+                                  model_info.schedule_group_ident.impl_graph_id);
+  size_t group_num = 1UL; // 默认值为1
+  if (const auto it = schedule_result_group_nums.find(key); it != schedule_result_group_nums.end()) {
+    group_num = it->second;
+  }
+  solver_pass_manager.SetGroupNum(group_num);
+  return group_num;
 }
+}
+
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
   const bool is_enable_equal_order_tiling = IsAnyModelEnableEqualOrderTiling(tiling_model_info_);
   std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead(is_enable_equal_order_tiling);
@@ -83,17 +99,11 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
 
-  // 获取同一ScheduleResult中的Group个数
-  auto key = std::make_pair(model_info.schedule_group_ident.asc_graph_id, model_info.schedule_group_ident.impl_graph_id);
-  size_t group_num = 1UL;  // 默认值为1
-  auto it = schedule_result_group_nums_.find(key);
-  if (it != schedule_result_group_nums_.end()) {
-    group_num = it->second;
-  }
+  // 获取同一ScheduleResult中的Group个数并设置到SolverPassManager
+  size_t group_num = GetGroupNumAndSetToSolver(model_info, schedule_result_group_nums_, solver_pass_manager);
   GELOGI("[DFX] GenSolverTiling: asc_graph_id=%zu, impl_graph_id=%zu, group_num=%zu, group_ids_in_map=%zu",
          model_info.schedule_group_ident.asc_graph_id, model_info.schedule_group_ident.impl_graph_id,
          group_num, schedule_result_group_nums_.size());
-  solver_pass_manager.SetGroupNum(group_num);
 
   tiling_func_.AddLine(solver_pass_manager.GenAxesReorderClass());
   return ge::SUCCESS;
@@ -111,14 +121,8 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
 
-  // 获取同一ScheduleResult中的Group个数
-  auto key = std::make_pair(model_info.schedule_group_ident.asc_graph_id, model_info.schedule_group_ident.impl_graph_id);
-  size_t group_num = 1UL;  // 默认值为1
-  auto it = schedule_result_group_nums_.find(key);
-  if (it != schedule_result_group_nums_.end()) {
-    group_num = it->second;
-  }
-  solver_pass_manager.SetGroupNum(group_num);
+  // 获取同一ScheduleResult中的Group个数并设置到SolverPassManager
+  GetGroupNumAndSetToSolver(model_info, schedule_result_group_nums_, solver_pass_manager);
 
   solver_pass_manager.SetEnableEqualOrder(IsEnableEqualOrderTiling(model_info));
 
