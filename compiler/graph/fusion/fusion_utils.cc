@@ -126,6 +126,23 @@ std::string FusionUtils::ToString(const std::unique_ptr<Graph> &graph) {
   return ss.str();
 }
 
+  std::string GetAscendPath() {
+  const char *ascend_custom_path_ptr = std::getenv("ASCEND_INSTALL_PATH");
+  string ascend_path = "";
+  if (ascend_custom_path_ptr != nullptr) {
+    ascend_path = RealPath(ascend_custom_path_ptr);
+  } else {
+    const char *ascend_home_path_ptr = std::getenv("ASCEND_HOME");
+    if (ascend_home_path_ptr != nullptr) {
+      ascend_path = RealPath(ascend_home_path_ptr);
+    }
+  }
+  if (ascend_path == "") {
+    GELOGE(GRAPH_FAILED, "Failed to get ascend_path");
+  }
+  return ascend_path;
+}
+
 std::string FusionUtils::GetFusionSwitchFileFromOption() {
   std::string fusion_switch_file_path;
   ge::graphStatus status = GetContext().GetOption(FUSION_SWITCH_FILE, fusion_switch_file_path);
@@ -148,9 +165,14 @@ std::map<string, bool> FusionUtils::ParseFusionSwitch() {
     return {};
   }
   GELOGD("Fusion switch config real path is %s", fusion_switch_real_path.c_str());
+  //补充内置配置文件路径的读取
+  const auto built_in_fusion_switch_file_path =
+          GetAscendPath() + "ascend-toolkit/latest/x86_64-linux/lib64/plugin/opskernel/fusion_pass/config/fusion_config.json";
+
   std::map<string, bool> pass_name_2_switches;
   // 可能存在一种较老的配置格式导致解析失败，因此处不再考虑兼容老的配置格式，因此返回warning
   GE_WARN_ASSERT(ParseFusionSwitchFile(fusion_switch_real_path, pass_name_2_switches) == SUCCESS);
+  GE_WARN_ASSERT(ParseFusionSwitchFile(built_in_fusion_switch_file_path, pass_name_2_switches) == SUCCESS);
   GELOGD("[FusionSwitch] is %s", SwitchToString(pass_name_2_switches).c_str());
   return pass_name_2_switches;
 }
