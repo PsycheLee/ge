@@ -260,6 +260,14 @@ class TilingCodeGenImpl {
   // 辅助函数：生成Group并行场景的二次Tiling部分
   void GenGroupParallelSecondTiling(const size_t impl_graph_id,
                                     const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  // 辅助函数：生成perf更新代码（消除GenUpdatePerf和GenGetScheduleResultPerfAndTail的重复）
+  static std::string GenPerfUpdateCode(const std::vector<std::string> &groups_perf,
+                                       const std::vector<std::string> &groups_block_num,
+                                       const std::string &indent);
+  // 辅助函数：生成best perf更新代码
+  void GenBestPerfUpdateCode(const size_t asc_graph_id, const size_t impl_graph_id,
+                             const std::vector<std::string> &assign_max_block_num,
+                             const std::string &indent);
 
   ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;

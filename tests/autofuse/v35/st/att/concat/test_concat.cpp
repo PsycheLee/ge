@@ -95,6 +95,27 @@ int main() {
 using namespace att;
 
 namespace {
+// 辅助函数：从单行文本中提取block_dim值
+bool ExtractBlockDimFromLine(const std::string& line, uint32_t& block_dim) {
+  const char* search_str = "The value of block_dim is ";
+  size_t pos = line.find(search_str);
+  if (pos == std::string::npos) {
+    return false;
+  }
+  size_t value_start = pos + strlen(search_str);
+  size_t value_end = line.find(" in", value_start);
+  if (value_end == std::string::npos) {
+    return false;
+  }
+  std::string value_str = line.substr(value_start, value_end - value_start);
+  try {
+    block_dim = std::stoul(value_str);
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
 // 辅助函数：从日志中解析block_dim值
 // 返回格式：{{first_g0, first_g1}, {second_g0, second_g1}}
 std::pair<std::vector<uint32_t>, std::vector<uint32_t>> ParseBlockDimFromLog(const std::string& filename) {
@@ -109,24 +130,12 @@ std::pair<std::vector<uint32_t>, std::vector<uint32_t>> ParseBlockDimFromLog(con
   std::string line;
 
   while (std::getline(file, line)) {
-    // 查找 "The value of block_dim is X in" 格式的行
-    const char* search_str = "The value of block_dim is ";
-    size_t pos = line.find(search_str);
-    if (pos != std::string::npos) {
-      size_t value_start = pos + strlen(search_str);
-      size_t value_end = line.find(" in", value_start);
-      if (value_end != std::string::npos) {
-        std::string value_str = line.substr(value_start, value_end - value_start);
-        try {
-          uint32_t block_dim = std::stoul(value_str);
-          if (first_tiling_blocks.size() < 2) {
-            first_tiling_blocks.push_back(block_dim);
-          } else {
-            second_tiling_blocks.push_back(block_dim);
-          }
-        } catch (...) {
-          // 忽略解析错误
-        }
+    uint32_t block_dim = 0;
+    if (ExtractBlockDimFromLine(line, block_dim)) {
+      if (first_tiling_blocks.size() < 2) {
+        first_tiling_blocks.push_back(block_dim);
+      } else {
+        second_tiling_blocks.push_back(block_dim);
       }
     }
   }
@@ -289,53 +298,8 @@ Status BuildConcatGroupAscendGraphS0WithVectorFuncV1(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-// 两个Group测试用例的图构建函数
-Status BuildTwoGroupTestAscGraph_Z0_0(ge::AscGraph &graph) {
-  auto Z0_0 = ge::Symbol("Z0_0");
-  auto Z1 = ge::Symbol("Z1");
-  auto z0_0 = graph.CreateAxis("z0_0", Z0_0);
-  auto z1 = graph.CreateAxis("z1", Z1);
-
-  // 先z0_0和z1合轴成z0z1
-  auto z0z1 = graph.MergeAxis({z0_0.id, z1.id});
-
-  // 对z0z1做Tile切分
-  auto [z0z1T, z0z1t] = graph.TileSplit(z0z1->id);
-
-  // 对z0z1T做Block切分
-  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T->id);
-
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0_0, z1});
-
-  LOOP(*z0z1TB) {
-    LOOP(*z0z1Tb) {
-      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      auto abs1 = Abs("abs1", load1).TQue(Position::kPositionVecOut, 1, 1);
-      auto store1 = Store("store1", abs1);
-
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0z1TB, *z0z1Tb, *z0z1t},
-                                                                    {load1, abs1, store1}, 1));
-
-      *load1.axis = {z0z1Tb->id, z0z1t->id};
-      *load1.repeats = {z0z1Tb->size, z0z1t->size};
-      *load1.strides = {z0z1t->size, CreateExpr(1)};
-      *load1.vectorized_axis = {z0z1t->id};
-
-      *abs1.axis = {z0z1Tb->id, z0z1t->id};
-      *abs1.repeats = {z0z1Tb->size, z0z1t->size};
-      *abs1.strides = {z0z1t->size, CreateExpr(1)};
-      *abs1.vectorized_axis = {z0z1t->id};
-
-      *store1.axis = {z0z1Tb->id, z0z1t->id};
-      *store1.repeats = {z0z1Tb->size, z0z1t->size};
-      *store1.strides = {z0z1t->size, CreateExpr(1)};
-      *store1.vectorized_axis = {z0z1t->id};
-
-      auto output1 = Output("output1", store1);
-    }
-  }
-
-  // 设置GM属性
+// 辅助函数：设置GM属性
+Status SetGmHardwareAttr(ge::AscGraph &graph) {
   auto load_asc_node = graph.FindNode("load1");
   GE_ASSERT_NOTNULL(load_asc_node);
   load_asc_node->inputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -347,14 +311,19 @@ Status BuildTwoGroupTestAscGraph_Z0_0(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
-  auto Z0_1 = ge::Symbol("Z0_1");
+// 两个Group测试用例的图构建通用函数
+// z0_symbol_name: 大写的Symbol名称（如"Z0_0", "Z0_1"）
+// z0_axis_name: 小写的axis名称（如"z0_0", "z0_1"）
+Status BuildTwoGroupTestAscGraphCommon(ge::AscGraph &graph, const std::string &z0_symbol_name,
+                                       const std::string &z0_axis_name) {
+  auto Z0 = ge::Symbol(z0_symbol_name.c_str());
   auto Z1 = ge::Symbol("Z1");
-  auto z0_1 = graph.CreateAxis("z0_1", Z0_1);
+  auto z0_axis = graph.CreateAxis(z0_axis_name, Z0);
   auto z1 = graph.CreateAxis("z1", Z1);
 
-  // 先z0_1和z1合轴成z0z1
-  auto z0z1 = graph.MergeAxis({z0_1.id, z1.id});
+  // 先z0和z1合轴成z0z1
+  std::vector<int64_t> merge_ids = {z0_axis.id, z1.id};
+  auto z0z1 = graph.MergeAxis(merge_ids);
 
   // 对z0z1做Tile切分
   auto [z0z1T, z0z1t] = graph.TileSplit(z0z1->id);
@@ -362,7 +331,8 @@ Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
   // 对z0z1T做Block切分
   auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T->id);
 
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0_1, z1});
+  std::vector<ge::Axis> axes = {z0_axis, z1};
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, axes);
 
   LOOP(*z0z1TB) {
     LOOP(*z0z1Tb) {
@@ -370,7 +340,8 @@ Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
       auto abs1 = Abs("abs1", load1).TQue(Position::kPositionVecOut, 1, 1);
       auto store1 = Store("store1", abs1);
 
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0z1TB, *z0z1Tb, *z0z1t},
+      std::vector<ge::Axis> output_axes = {*z0z1TB, *z0z1Tb, *z0z1t};
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(output_axes,
                                                                     {load1, abs1, store1}, 1));
 
       *load1.axis = {z0z1Tb->id, z0z1t->id};
@@ -392,16 +363,15 @@ Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
     }
   }
 
-  // 设置GM属性
-  auto load_asc_node = graph.FindNode("load1");
-  GE_ASSERT_NOTNULL(load_asc_node);
-  load_asc_node->inputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+  return SetGmHardwareAttr(graph);
+}
 
-  auto store_asc_node = graph.FindNode("store1");
-  GE_ASSERT_NOTNULL(store_asc_node);
-  store_asc_node->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
+Status BuildTwoGroupTestAscGraph_Z0_0(ge::AscGraph &graph) {
+  return BuildTwoGroupTestAscGraphCommon(graph, "Z0_0", "z0_0");
+}
 
-  return ge::SUCCESS;
+Status BuildTwoGroupTestAscGraph_Z0_1(ge::AscGraph &graph) {
+  return BuildTwoGroupTestAscGraphCommon(graph, "Z0_1", "z0_1");
 }
 }
 }
@@ -545,27 +515,20 @@ ret = std::system("./tiling_func_main_concat");
 EXPECT_EQ(ret, 0);
 }
 
-// 测试用例：两个Group，每个Group有一个AscGraph
-// - 每个AscGraph有两个轴：z0（动态）和z1（固定32）
-// - 两个Group的z0轴名不同：Group0为z0_0，Group1为z0_1
-// - 调度策略：先z1做Tile切分，然后z1T和z0合轴成z0z1T，再Block切分
-// - 图结构：Load -> Abs -> Store
-TEST_F(STestGenConcatV2, two_group_different_z0_axis_name)
-{
-  // 构建图
+// 辅助函数：构建两Group测试的ScheduleResult
+void BuildTwoGroupScheduleResult(ascir::FusedScheduledResult &fused_scheduled_result,
+                                  const std::string &graph_name) {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
   std::vector<ascir::ScheduledResult> schedule_results;
 
-  const std::string kFirstGraphName = "graph_two_group_test";
-  ge::AscGraph graph_0(kFirstGraphName.c_str());
+  ge::AscGraph graph_0(graph_name.c_str());
   ge::AscGraph graph_1("graph_1");
 
   ASSERT_EQ(ge::ascir::cg::BuildTwoGroupTestAscGraph_Z0_0(graph_0), ge::SUCCESS);
   ASSERT_EQ(ge::ascir::cg::BuildTwoGroupTestAscGraph_Z0_1(graph_1), ge::SUCCESS);
 
-  // 使用辅助函数构建schedule_group
   graph_0.SetTilingKey(0U);
   std::vector<ge::AscGraph> graphs_0 = {graph_0};
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs_0);
@@ -576,19 +539,21 @@ TEST_F(STestGenConcatV2, two_group_different_z0_axis_name)
   GraphConstructUtils::UpdateGraphsVectorizedStride(graphs_1);
   schedule_group2.impl_graphs.emplace_back(graph_1);
 
-  // 组装schedule_result
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result1.enable_group_parallel = true;
   schedule_results.emplace_back(schedule_result1);
 
-  // 配置options
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+}
+
+// 辅助函数：生成tiling函数和数据
+void GenerateTwoGroupTilingFuncAndData(const ascir::FusedScheduledResult &fused_scheduled_result,
+                                        const std::string &op_name,
+                                        const std::string &graph_name) {
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
-  std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
-  ascir::FusedScheduledResult fused_scheduled_result;
-  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
 
   // 生成tiling函数
   auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
@@ -614,32 +579,55 @@ TEST_F(STestGenConcatV2, two_group_different_z0_axis_name)
   EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
 
   oss.open("Concat_tiling_data.h", std::ios::out);
-  oss << tiling_res[kFirstGraphName + "TilingData"];
+  oss << tiling_res[graph_name + "TilingData"];
   oss.close();
+}
 
-  // 准备stub文件
+// 辅助函数：准备测试环境
+void PrepareTwoGroupTestEnv() {
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/autofuse/st/att/testcase/op_log.h ./ -f").c_str());
   ret = autofuse::test::CopyStubFiles(TOP_DIR, "tests/autofuse/st/att/testcase/stub/");
   EXPECT_EQ(ret, 0);
   EXPECT_EQ(ResultCheckerUtils::ReplaceLogMacrosGeneric("Concat_tiling_func.cpp"), true);
 
-  // 生成测试main函数
+  std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   oss << kRunTilingFuncMainTwoGroup;
   oss.close();
+}
 
-  // 编译并运行测试
-  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+// 辅助函数：编译和运行测试
+void CompileAndRunTwoGroupTest() {
+  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
+}
 
-  // 验证输出
+// 辅助函数：验证测试输出
+void VerifyTwoGroupTestOutput() {
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Two Group Test"), true);
   EXPECT_EQ(ResultCheckerUtils::IsFileContainsString("./info.log", "Test passed"), true);
-
-  // 验证二次tiling核数大于首次tiling且大于总核数的80%
   EXPECT_TRUE(VerifySecondaryTilingCoreUsage("./info.log", 64))
       << "二次tiling核数应该大于首次tiling且大于总核数(64)的80%";
+}
+
+// 测试用例：两个Group，每个Group有一个AscGraph
+// - 每个AscGraph有两个轴：z0（动态）和z1（固定32）
+// - 两个Group的z0轴名不同：Group0为z0_0，Group1为z0_1
+// - 调度策略：先z1做Tile切分，然后z1T和z0合轴成z0z1T，再Block切分
+// - 图结构：Load -> Abs -> Store
+TEST_F(STestGenConcatV2, two_group_different_z0_axis_name)
+{
+  const std::string kFirstGraphName = "graph_two_group_test";
+  const std::string kOpName = "Concat";
+
+  ascir::FusedScheduledResult fused_scheduled_result;
+  BuildTwoGroupScheduleResult(fused_scheduled_result, kFirstGraphName);
+
+  GenerateTwoGroupTilingFuncAndData(fused_scheduled_result, kOpName, kFirstGraphName);
+  PrepareTwoGroupTestEnv();
+  CompileAndRunTwoGroupTest();
+  VerifyTwoGroupTestOutput();
 }

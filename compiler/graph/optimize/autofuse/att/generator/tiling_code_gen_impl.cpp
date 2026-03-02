@@ -2704,101 +2704,111 @@ void TilingCodeGenImpl::GenArrangeBlockOffsetsDeclarations(const FusedGraphNames
     }
   }
 
-  ge::Status TilingCodeGenImpl::GenUpdatePerf(const size_t asc_graph_id, const size_t impl_graph_id,
-                                              const std::vector<std::string> &groups_perf,
-                                              const std::vector<std::string> &groups_block_num,
-                                              const std::vector<std::string> &assign_max_block_num) {
-    if (!IsScheduleResultEnableParallel(asc_graph_id, impl_graph_id)) {
-      tiling_func_.AddLine(GenSumAllGroupsPerf(groups_perf));
-    } else {
-      if (groups_perf.size() == 1UL) {
-        tiling_func_.AddLine("  cur_perf = " + groups_perf[0] + ";");
-      } else {
-        std::string update_code("    cur_perf = 0.0;\n");
-        (void)update_code.append("    bool has_update = false;\n")
-            .append("    auto cur_tmp_perf = ")
-            .append(groups_perf[0])
-            .append(";\n")
-            .append("    auto cur_block = ")
-            .append(groups_block_num[0])
-            .append(";\n");
-        for (size_t id = 1UL; id < groups_perf.size(); ++id) {
-          (void)update_code.append("    has_update = UpdateCurPerfAndBlockByGroup({")
-              .append(groups_block_num[id])
-              .append(", ")
-              .append(groups_perf[id])
-              .append("}, ori_block_dim, cur_block, cur_perf, cur_tmp_perf);\n");
-        }
-        (void)update_code.append("    OP_LOGD(OP_NAME, \"Begin to add group perf %lf\", cur_tmp_perf);\n")
-            .append("    cur_perf += cur_tmp_perf;\n");
-        tiling_func_.AddLine(update_code);
-      }
-    }
-    tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of graph" + std::to_string(asc_graph_id) + "_result" +
-                         std::to_string(impl_graph_id) + " is %lf\", cur_perf);");
-    tiling_func_.AddLine("    if (IsEqual(best_perf, -1) || cur_perf < best_perf) {");
-    tiling_func_.AddLine("      best_perf = cur_perf;");
-    for (const auto &code : assign_max_block_num) {
-      tiling_func_.AddLine(code);
-    }
-    tiling_func_.AddLine("      tiling_data.set_block_dim(cur_block_dim);");
-    std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
-    tiling_func_.AddLine("      tiling_data.set_" + tiling_key_prefix + "tiling_key(" + std::to_string(impl_graph_id) +
-                         ");");
-    tiling_func_.AddLine(
-        "      OP_LOGI(OP_NAME, \"Update best perf to %lf, tiling key = %u, block dim = %u\", best_perf, "
-        "tiling_data.get_" +
-        tiling_key_prefix + "tiling_key(), cur_block_dim);");
-    GenUpdateWorkspace(asc_graph_id, impl_graph_id);
-    tiling_func_.AddLine("      return true;");
-    tiling_func_.AddLine("    }");
-    tiling_func_.AddLine("    return true;");
-    tiling_func_.AddLine("  }");
-    return ge::SUCCESS;
+std::string TilingCodeGenImpl::GenPerfUpdateCode(const std::vector<std::string> &groups_perf,
+                                                 const std::vector<std::string> &groups_block_num,
+                                                 const std::string &indent) {
+  if (groups_perf.size() == 1UL) {
+    return indent + "cur_perf = " + groups_perf[0] + ";\n";
+  }
+  std::string update_code(indent + "cur_perf = 0.0;\n");
+  (void)update_code.append(indent + "bool has_update = false;\n")
+                   .append(indent + "auto cur_tmp_perf = ")
+                   .append(groups_perf[0])
+                   .append(";\n")
+                   .append(indent + "auto cur_block = ")
+                   .append(groups_block_num[0])
+                   .append(";\n");
+  for (size_t id = 1UL; id < groups_perf.size(); ++id) {
+    (void)update_code.append(indent + "has_update = UpdateCurPerfAndBlockByGroup({")
+                     .append(groups_block_num[id])
+                     .append(", ")
+                     .append(groups_perf[id])
+                     .append("}, ori_block_dim, cur_block, cur_perf, cur_tmp_perf);\n");
+  }
+  (void)update_code.append(indent + "OP_LOGD(OP_NAME, \"Begin to add group perf %lf\", cur_tmp_perf);\n")
+                   .append(indent + "cur_perf += cur_tmp_perf;\n");
+  return update_code;
+}
+
+void TilingCodeGenImpl::GenBestPerfUpdateCode(const size_t asc_graph_id, const size_t impl_graph_id,
+                                              const std::vector<std::string> &assign_max_block_num,
+                                              const std::string &indent) {
+  std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
+  tiling_func_.AddLine(indent + "OP_LOGI(OP_NAME, \"The value of graph" + std::to_string(asc_graph_id) + "_result" +
+                       std::to_string(impl_graph_id) + " is %lf\", cur_perf);");
+  tiling_func_.AddLine(indent + "if (IsEqual(best_perf, -1) || cur_perf < best_perf) {");
+  tiling_func_.AddLine(indent + "  best_perf = cur_perf;");
+  for (const auto &code : assign_max_block_num) {
+    tiling_func_.AddLine(code);
+  }
+  tiling_func_.AddLine(indent + "  tiling_data.set_block_dim(cur_block_dim);");
+  tiling_func_.AddLine(indent + "  tiling_data.set_" + tiling_key_prefix + "tiling_key(" + std::to_string(impl_graph_id) +
+                       ");");
+  tiling_func_.AddLine(
+      indent + "  OP_LOGI(OP_NAME, \"Update best perf to %lf, tiling key = %u, block dim = %u\", best_perf, "
+      "tiling_data.get_" +
+      tiling_key_prefix + "tiling_key(), cur_block_dim);");
+  GenUpdateWorkspace(asc_graph_id, impl_graph_id);
+  tiling_func_.AddLine(indent + "  return true;");
+  tiling_func_.AddLine(indent + "}");
+  tiling_func_.AddLine(indent + "return true;");
+}
+
+ge::Status TilingCodeGenImpl::GenUpdatePerf(const size_t asc_graph_id, const size_t impl_graph_id,
+                                            const std::vector<std::string> &groups_perf,
+                                            const std::vector<std::string> &groups_block_num,
+                                            const std::vector<std::string> &assign_max_block_num) {
+  if (!IsScheduleResultEnableParallel(asc_graph_id, impl_graph_id)) {
+    tiling_func_.AddLine(GenSumAllGroupsPerf(groups_perf));
+  } else {
+    tiling_func_.AddLine(GenPerfUpdateCode(groups_perf, groups_block_num, "  "));
+  }
+  GenBestPerfUpdateCode(asc_graph_id, impl_graph_id, assign_max_block_num, "  ");
+  return ge::SUCCESS;
+}
+
+ge::Status TilingCodeGenImpl::GenDoGroupTilingFunction(
+    const size_t asc_graph_id,
+    const size_t impl_graph_id,
+    const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
+  // 检查是否需要生成二次Tiling支持（多Group且enable_group_parallel）
+  if (!IsScheduleResultEnableParallel(asc_graph_id, impl_graph_id) || graph_info.size() <= 1) {
+    return ge::SUCCESS;  // 单Group或未使能Group并行，不需要生成DoGroupTiling
   }
 
-  ge::Status TilingCodeGenImpl::GenDoGroupTilingFunction(
-      const size_t asc_graph_id,
-      const size_t impl_graph_id,
-      const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
-    // 检查是否需要生成二次Tiling支持（多Group且enable_group_parallel）
-    if (!IsScheduleResultEnableParallel(asc_graph_id, impl_graph_id) || graph_info.size() <= 1) {
-      return ge::SUCCESS;  // 单Group或未使能Group并行，不需要生成DoGroupTiling
-    }
+  // 生成函数声明
+  std::string func_decl = std::string(kInlineStr) + "bool DoGroupTiling" + std::to_string(impl_graph_id) + "(";
+  func_decl += config_.tiling_data_type_name + " &tiling_data, ";
+  func_decl += "const uint32_t ori_block_dim, ";
+  func_decl += "const std::vector<int32_t> &case_ids_or_keys, ";
+  func_decl += "std::unordered_map<int64_t, uint64_t> &workspace_map, ";
+  func_decl += "std::vector<uint32_t> &output_tiling_keys, ";
+  func_decl += "double secondary_ratio = 0.0) {";
+  tiling_func_.AddLine(func_decl);
+  tiling_func_.AddLine("  // 设置每个Group的block_dim和ub_size");
 
-    // 生成函数声明
-    std::string func_decl = std::string(kInlineStr) + "bool DoGroupTiling" + std::to_string(impl_graph_id) + "(";
-    func_decl += config_.tiling_data_type_name + " &tiling_data, ";
-    func_decl += "const uint32_t ori_block_dim, ";
-    func_decl += "const std::vector<int32_t> &case_ids_or_keys, ";
-    func_decl += "std::unordered_map<int64_t, uint64_t> &workspace_map, ";
-    func_decl += "std::vector<uint32_t> &output_tiling_keys, ";
-    func_decl += "double secondary_ratio = 0.0) {";
-    tiling_func_.AddLine(func_decl);
-    tiling_func_.AddLine("  // 设置每个Group的block_dim和ub_size");
-
-    // 声明每个Group的tiling_data引用并设置block_dim和ub_size
-    for (const auto &group_info : graph_info) {
-      std::string group_var = group_info.second.second + "_tiling_data";
-      tiling_func_.AddLine("  auto &" + group_var + " = tiling_data." + group_var + ";");
-      tiling_func_.AddLine("  " + group_var + ".set_block_dim(ori_block_dim);");
-      tiling_func_.AddLine("  " + group_var + ".set_ub_size(tiling_data.get_ub_size());");
-    }
-
-    // 二次Tiling比例设置
-    tiling_func_.AddLine("  // 如果是二次Tiling，设置调整后的比例");
-    tiling_func_.AddLine("  if (secondary_ratio > 0.0) {");
-    tiling_func_.AddLine("    g_secondary_tiling_ratio = secondary_ratio;");
-    tiling_func_.AddLine("  }");
-
-    // 生成调用所有Group的GetTiling部分
-    GenDoGroupTilingGetTilingCalls(graph_info);
-
-    // 失败处理
-    GenDoGroupTilingFailureHandler(graph_info);
-
-    return ge::SUCCESS;
+  // 声明每个Group的tiling_data引用并设置block_dim和ub_size
+  for (const auto &group_info : graph_info) {
+    std::string group_var = group_info.second.second + "_tiling_data";
+    tiling_func_.AddLine("  auto &" + group_var + " = tiling_data." + group_var + ";");
+    tiling_func_.AddLine("  " + group_var + ".set_block_dim(ori_block_dim);");
+    tiling_func_.AddLine("  " + group_var + ".set_ub_size(tiling_data.get_ub_size());");
   }
+
+  // 二次Tiling比例设置
+  tiling_func_.AddLine("  // 如果是二次Tiling，设置调整后的比例");
+  tiling_func_.AddLine("  if (secondary_ratio > 0.0) {");
+  tiling_func_.AddLine("    g_secondary_tiling_ratio = secondary_ratio;");
+  tiling_func_.AddLine("  }");
+
+  // 生成调用所有Group的GetTiling部分
+  GenDoGroupTilingGetTilingCalls(graph_info);
+
+  // 失败处理
+  GenDoGroupTilingFailureHandler(graph_info);
+
+  return ge::SUCCESS;
+}
 
 void TilingCodeGenImpl::GenDoGroupTilingGetTilingCalls(
     const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
@@ -3018,48 +3028,10 @@ void TilingCodeGenImpl::GenGroupParallelSecondTiling(
       groups_block_num.emplace_back(GenGetCurBlockDim(group_info.second.second));
     }
 
-    if (groups_perf.size() > 1) {
-      std::string update_code("  cur_perf = 0.0;\n");
-      (void)update_code.append("  bool has_update = false;\n")
-          .append("  auto cur_tmp_perf = ")
-          .append(groups_perf[0])
-          .append(";\n")
-          .append("  auto cur_block = ")
-          .append(groups_block_num[0])
-          .append(";\n");
-      for (size_t id = 1UL; id < groups_perf.size(); ++id) {
-        (void)update_code.append("  has_update = UpdateCurPerfAndBlockByGroup({")
-            .append(groups_block_num[id])
-            .append(", ")
-            .append(groups_perf[id])
-            .append("}, ori_block_dim, cur_block, cur_perf, cur_tmp_perf);\n");
-      }
-      (void)update_code.append("  OP_LOGD(OP_NAME, \"Begin to add group perf %lf\", cur_tmp_perf);\n")
-          .append("  cur_perf += cur_tmp_perf;\n");
-      tiling_func_.AddLine(update_code);
-    } else {
-      tiling_func_.AddLine("  cur_perf = cur_tmp_perf;");
-    }
-
-    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"The value of graph" + std::to_string(asc_graph_id) + "_result" +
-                         std::to_string(impl_graph_id) + " is %lf\", cur_perf);");
-    tiling_func_.AddLine("  if (IsEqual(best_perf, -1) || cur_perf < best_perf) {");
-    tiling_func_.AddLine("    best_perf = cur_perf;");
-    for (const auto &code : assign_max_block_num) {
-      tiling_func_.AddLine(code);
-    }
-    tiling_func_.AddLine("    tiling_data.set_block_dim(cur_block_dim);");
-    std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
-    tiling_func_.AddLine("    tiling_data.set_" + tiling_key_prefix + "tiling_key(" + std::to_string(impl_graph_id) +
-                         ");");
-    tiling_func_.AddLine(
-        "    OP_LOGI(OP_NAME, \"Update best perf to %lf, tiling key = %u, block dim = %u\", best_perf, "
-        "tiling_data.get_" +
-        tiling_key_prefix + "tiling_key(), cur_block_dim);");
-    GenUpdateWorkspace(asc_graph_id, impl_graph_id);
-    tiling_func_.AddLine("    return true;");
-    tiling_func_.AddLine("  }");
-    tiling_func_.AddLine("  return true;");
+    // 使用公共函数生成perf更新代码
+    tiling_func_.AddLine(GenPerfUpdateCode(groups_perf, groups_block_num, "  "));
+    // 使用公共函数生成best perf更新代码
+    GenBestPerfUpdateCode(asc_graph_id, impl_graph_id, assign_max_block_num, "  ");
     tiling_func_.AddLine("}");  // 闭合 GetScheduleResult 函数
 
     return ge::SUCCESS;
