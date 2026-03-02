@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -23,6 +23,8 @@
 #include "slice_forward_fusion_pass.h"
 #include "transpose_with_broadcast_eliminate_pass.h"
 #include "cast_remove_pass.h"
+#include "redundant_control_edge_remove_pass.h"
+#include "slices_to_split_pass.h"
 
 namespace ge {
 constexpr uint32_t kMaxIterations = 3U;
@@ -41,6 +43,8 @@ graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph, con
     GE_ASSERT_GRAPH_SUCCESS(CascadeReshapeRemovePass().Run(graph, changed));
     GE_ASSERT_GRAPH_SUCCESS(TransposeWithBroadcastEliminatePass().Run(graph, changed));
     GE_ASSERT_GRAPH_SUCCESS(CastRemovePass().Run(graph, changed));
+    GE_ASSERT_GRAPH_SUCCESS(SlicesToSplitPass().Run(graph, changed));
+    GE_ASSERT_GRAPH_SUCCESS(RedundantControlEdgeRemovePass().Run(graph, changed));
     GE_ASSERT_GRAPH_SUCCESS(ConcatSliceSimplificationPass().Run(graph, graph_passes, changed));
   }
   GE_ASSERT_GRAPH_SUCCESS(graph->TopologicalSorting());
