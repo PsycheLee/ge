@@ -249,8 +249,7 @@ TEST_F(EagerOpExecutionContextUT, MallocOutputError) {
   auto output_tensor =
       context->MallocOutputTensor(0, {origin_shape, storage_shape}, {ge::FORMAT_ND, ge::FORMAT_ND, ExpandDimsType()},
                                   ge::DT_FLOAT16, 30);
-  EXPECT_NE(output_tensor->GetAddr(), nullptr);
-
+  EXPECT_EQ(output_tensor, nullptr);
 }
 
 TEST_F(EagerOpExecutionContextUT, MallocFreeWorkSpaceOk) {
