@@ -372,7 +372,7 @@ target_include_directories(optimize PUBLIC
         ${CODE_ROOT_DIR}/autofuse
 )
 
-target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2 -Wall)
+target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -Wall)
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(optimize PUBLIC
