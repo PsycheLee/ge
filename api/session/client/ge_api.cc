@@ -325,6 +325,7 @@ Session::~Session() {
 // Add Graph
 Status Session::AddGraph(uint32_t graph_id, const Graph &graph) {
   std::map<AscendString, AscendString> options;
+  
   return AddGraph(graph_id, graph, options);
 }
 
