@@ -9,13 +9,30 @@
  */
 #include "sink_only_allocator.h"
 #include <checker.h>
-#include "core/utils/tensor_utils.h"
+#include "exe_graph/runtime/gert_tensor_data.h"
 
 namespace gert::memory {
   const std::string kMallocPurpose = "davinci_model_load";
+  std::vector<GertMemBlock*> allocated_blocks_;
+  std::mutex blocks_mutex_; // 多线程保护容器操作
   SinkOnlyAllocator::SinkOnlyAllocator()
     : GertAllocator(-1, kTensorPlacementEnd) {}
   SinkOnlyAllocator::~SinkOnlyAllocator() noexcept = default;
+  // {
+  //   // GELOGI("SinkOnlyAllocator::~SinkOnlyAllocator start to free all sinkOnlyGertMemBlock objects");
+  //   // std::lock_guard<std::mutex> lock(blocks_mutex_); // 线程安全
+  //   // // 遍历释放所有 sinkOnlyGertMemBlock 对象（仅释放对象本身，底层内存由其他位置处理）
+  //   // size_t freed_count = 0;
+  //   // for (auto block : allocated_blocks_) {
+  //   //   if (block != nullptr) {
+  //   //     delete block;
+  //   //     freed_count++;
+  //   //     GELOGI("SinkOnlyAllocator::~SinkOnlyAllocator: freed sinkOnlyGertMemBlock %p", block);
+  //   //   }
+  //   // }
+  //   // allocated_blocks_.clear(); // 清空容器
+  //   // GELOGI("SinkOnlyAllocator::~SinkOnlyAllocator: total freed %zu sinkOnlyGertMemBlock objects", freed_count);
+  // }
 
   GertTensorData SinkOnlyAllocator::MallocTensorData(size_t size) {
     GELOGI("SinkOnlyAllocator::MallocTensorData start, input size: %zu (bytes)", size);
@@ -47,6 +64,9 @@ namespace gert::memory {
       return nullptr;
     }
     auto sinkOnlyGertMemBlock = new SinkOnlyGertMemBlock(ptr);
+    GELOGI("SinkOnlyAllocator::Malloc: created sinkOnlyGertMemBlock %p", sinkOnlyGertMemBlock);
+    // std::lock_guard<std::mutex> lock(blocks_mutex_);
+    // allocated_blocks_.push_back(sinkOnlyGertMemBlock);
     return sinkOnlyGertMemBlock;
   }
 

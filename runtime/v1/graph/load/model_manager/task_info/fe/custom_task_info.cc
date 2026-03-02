@@ -19,7 +19,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/custom_op_factory.h"
 #include "graph/custom_op.h"
-#include "kernel/memory/sink_only_allocator.h"
+#include "graph/load/model_manager/sink_only_allocator.h"
 
 namespace {
 bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_num) {

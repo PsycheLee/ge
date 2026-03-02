@@ -53,6 +53,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/model_args_manager.cc
     graph/load/model_manager/aicpu_resources.cc
     graph/load/model_manager/model_utils.cc
+    graph/load/model_manager/sink_only_allocator.cc
     graph/load/model_manager/task_info/args_format/args_format_utils.cc
     graph/load/model_manager/kernel/kernel_register_info_builder.cc
     graph/load/model_manager/kernel/model_kernel_handles_manager.cc
