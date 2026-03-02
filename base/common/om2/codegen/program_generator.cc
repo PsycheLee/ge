@@ -1015,7 +1015,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       }
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     }
-    GELOGI("[OM2] Task launch code is generated, op_index=%ld, task_type=%d", op_index, task_type);
+    GELOGE(FAILED, "[OM2] Task launch code is generated, op_index=%ld, task_type=%d", op_index, task_type);
   }
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "  dev_ext_info_mem_ptrs_.resize(" + std::to_string(aicpu_task_num_) + ");"));
   load_impl_code.insert(load_impl_code.end(), const_input_ast_nodes.begin(), const_input_ast_nodes.end());
