@@ -35,10 +35,12 @@ bool PathUtils::CopyFile(const std::string &src, const std::string &dst) {
 // 使用run包里的so，下面符号会优先使用libmetadef.so里的，导致打桩失效，这里需要重新打桩编译到ut/st中
 std::string RealPath(const char_t *path) {
   std::string res;
+  std::cout<<"Enter RealPath: "<<path<<std::endl;
   char_t resolved_path[MMPA_MAX_PATH] = {};
   if (mmRealPath(path, &(resolved_path[0U]), MMPA_MAX_PATH) == EN_OK) {
     res = &(resolved_path[0]);
   }
+  std::cout<<"[RealPath] ResolvedPath: "<<res<<std::endl;
   return res;
 }
 
