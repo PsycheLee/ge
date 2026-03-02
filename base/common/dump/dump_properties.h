@@ -187,6 +187,14 @@ class DumpProperties {
 
   DumpProcEvent GetOpProcEvent(const std::string &op_name, const std::pair<std::string, std::string> &range) const;
 
+  std::string GetBaseModelName(const std::string &model) const;
+  
+  const std::set<std::string>* FindDumpLayers(const std::string &name) const;
+  
+  const ModelOpBlacklist* FindBlacklist(const std::string &name) const;
+  
+  std::string FindRangeModelName(const std::string &name) const;
+
   std::string enable_dump_;
   std::string enable_dump_debug_;
 
