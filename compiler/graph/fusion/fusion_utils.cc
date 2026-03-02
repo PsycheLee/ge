@@ -200,39 +200,19 @@ namespace ge {
             return detector;
         }
 
-        bool FusionUtils::WillCauseCycleIfFuse(const std::unique_ptr<MatchResult> &match_result) {
-            const auto matched_nodes = ToNodePtrs(match_result->GetMatchedNodes());
-            if (matched_nodes.empty()) {
-                return false;
-            }
+  auto detector = GetOrCreateCycleDetector(curr_graph);
+  GE_ASSERT_NOTNULL(detector);
+  detector->Update(curr_graph, replacement_nodes);
+  return SUCCESS;
+}
 
-            const auto owner_graph = (*matched_nodes.begin())->GetOwnerComputeGraph();
-            GE_ASSERT_NOTNULL(owner_graph);
-            auto detector = GetOrCreateCycleDetector(owner_graph);
-            GE_ASSERT_NOTNULL(detector);
-            if (detector->HasDetectedCycle({matched_nodes})) {
-                return true;
-            }
-            return false;
-        }
+void FusionUtils::RecordFusionStatistic(const uint64_t session_id, const std::string graph_id, const std::string pass_name,
+  const int match_times, const int effect_times) {
+  fe::FusionStatisticRecorder &fusion_statistic_instance = fe::FusionStatisticRecorder::Instance();
+  auto fusion_info = fe::FusionInfo(session_id, graph_id, pass_name, match_times, effect_times);
+  fusion_statistic_instance.UpdateGraphFusionMatchTimes(fusion_info);
+  fusion_statistic_instance.UpdateGraphFusionEffectTimes(fusion_info);
+}
 
-        Status FusionUtils::UpdateToCycleDetector(const ComputeGraphPtr &curr_graph,
-                                                  const std::unique_ptr<MatchResult> &match_result,
-                                                  const unique_ptr<Graph> &replacement) {
-            (void) match_result;
-            auto replacement_graph = GraphUtilsEx::GetComputeGraph(*replacement);
-            std::vector<NodePtr> replacement_nodes;
-            for (const auto &node: replacement_graph->GetDirectNode()) {
-                if (OpTypeUtils::IsDataNode(node->GetTypePtr()) || (strcmp(node->GetTypePtr(), NETOUTPUT) == 0)) {
-                    continue;
-                }
-                replacement_nodes.emplace_back(node);
-            }
-
-            auto detector = GetOrCreateCycleDetector(curr_graph);
-            GE_ASSERT_NOTNULL(detector);
-            detector->Update(curr_graph, replacement_nodes);
-            return SUCCESS;
-        }
-    } // namespace fusion
-} // namespace ge
+} // namespace fusion
+}  // namespace ge
