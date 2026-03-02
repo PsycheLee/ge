@@ -9,7 +9,7 @@
   */
 
 #include <gtest/gtest.h>
-#include "kernel/memory/sink_only_allocator.h"
+#include "graph/load/model_manager/sink_only_allocator.h"
 #include <kernel/memory/single_stream_l2_allocator.h>
 #include "graph/load/model_manager/memory_block_manager.h"
 
