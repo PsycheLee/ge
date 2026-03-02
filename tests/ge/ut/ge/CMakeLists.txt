@@ -51,6 +51,7 @@ include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/inc/framework)
 include_directories(${AIR_CODE_DIR}/runtime/v2)
+include_directories(${AIR_CODE_DIR}/runtime/om2)
 
 include_directories(${PARSER_DIR})
 include_directories(${AIR_CODE_DIR}/parser)
@@ -798,6 +799,7 @@ set(SINGLE_OP_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/task_context.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/hybrid_davinci_model.cc"
     "${AIR_CODE_DIR}/runtime/v1/common/dump/dump_callback.cc"
+    "${AIR_CODE_DIR}/runtime/om2/om2_model_executor.cc"
 )
 
 set(LABEL_MAKER_SRC_FILES
@@ -854,6 +856,7 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/cpu_queue_schedule_unittest.cc"
     "graph/load/model_parser_base_unittest.cc"
     "executor/ge_executor_unittest.cc"
+    "executor/om2_model_executor_unittest.cc"
     "executor/executor_utils_unittest.cc"
     "executor/runtime/model_rt_var_manager_unittest.cc"
     "graph/load/model_helper_unittest.cc"
@@ -1637,6 +1640,7 @@ target_link_libraries(ge_single_op PRIVATE
     json
     c_sec
     ascendcl_stub
+    minizip_static
 )
 
 # ut binary
