@@ -72,13 +72,13 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], false, {0}});
   }
 
-  // task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(args_size_),
-  //                                       static_cast<uint32_t>(sizeof(uintptr_t)))), args_placement_});
-  // GELOGI(
-  //      "Get args size[%u] of op[%s], is known node[%d], task_type: %d, placement: %d.",
-  //      args_size_, op_desc_->GetName().c_str(),
-  //      static_cast<int32_t>(davinci_model->IsFeatureBaseRefreshable()), static_cast<int32_t>(task_type_),
-  //      args_placement_);
+  task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(1024),
+                                        static_cast<uint32_t>(sizeof(uintptr_t)))), args_placement_});
+  GELOGI(
+       "Get args size[%u] of op[%s], is known node[%d], task_type: %d, placement: %d.",
+       1024, op_desc_->GetName().c_str(),
+       static_cast<int32_t>(davinci_model->IsFeatureBaseRefreshable()), static_cast<int32_t>(static_cast<ModelTaskType>(task_def.type())),
+       args_placement_);
   return SUCCESS;
 }
 
