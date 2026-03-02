@@ -3293,3 +3293,31 @@ graphStatus ComputeGraph::TopologicalSorting(TopoSortingMode topo_sorting_mode) 
   return impl_->TopologicalSortingGraph(shared_from_this(), topo_sorting_mode);
 }
 }  // namespace ge
+
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+ge::ComputeGraphPtr GeApiWrapper_MakeComputeGraphPtr(const char_t *graph_name) {
+  return ge::MakeShared<ge::ComputeGraph>(graph_name);
+}
+
+size_t GeApiWrapper_GetAllNodesSize(ge::ComputeGraphPtr &graph_ptr) {
+  if (graph_ptr == nullptr) {
+    return 0
+  }
+  return graph_ptr->GetAllNodesSize();
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
