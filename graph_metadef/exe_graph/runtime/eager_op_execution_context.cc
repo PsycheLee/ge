@@ -76,7 +76,7 @@ Tensor *EagerOpExecutionContext::MakeOutputRefInput(size_t output_index, size_t 
   GE_ASSERT_NOTNULL(op_desc);
 
   auto input_name = op_desc->GetInputNameByIndex(input_index);
-  auto output_name = op_desc->GetOutputNameByIndex(input_index);
+  auto output_name = op_desc->GetOutputNameByIndex(output_index);
   GE_ASSERT_EQ(input_name, output_name);
 
   Tensor *output_tensor = const_cast<Tensor *>(GetOutputPointer<Tensor>(output_index));
