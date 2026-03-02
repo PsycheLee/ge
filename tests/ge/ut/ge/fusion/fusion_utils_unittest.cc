@@ -66,6 +66,19 @@ TEST_F(UtestFusionUtils, ParseFusionSwitch) {
   std::ofstream json_file("./fusion_switch_config.json");
   json_file << json_str << std::endl;
 
+  char *ascend_built_in_path_ptr = std::getenv("ASCEND_OPP_PATH");
+  const std::string built_in_file_path = std::string(ascend_built_in_path_ptr) + "/lib64/plugin/opskernel/fusion_pass/config/fusion_config.json";
+  std::cout<<"ascend_built_in_path_ptr: "<<ascend_built_in_path_ptr<<std::endl;
+  std::string built_in_json_str = "{\n"
+      "      \"Switch\": {\n"
+      "          \"GraphFusion\": {\n"
+      "            \"CUSTOM_PASS4\" : \"off\"\n"
+      "          }\n"
+      "      }\n"
+      "  }";
+  std::ofstream built_in_json_file(built_in_file_path);
+  json_file << built_in_json_str << std::endl;
+
   // with option config
   std::string config_file_path = GetCodeDir() + "/fusion_switch_config.json";
   std::cout << "cur path " << config_file_path << std::endl;
@@ -76,6 +89,7 @@ TEST_F(UtestFusionUtils, ParseFusionSwitch) {
   EXPECT_EQ(pass_name_2_switches["CUSTOM_PASS2"], true);
   EXPECT_EQ(pass_name_2_switches["CUSTOM_PASS3"], false);
   remove("./fusion_switch_config.json");
+  unsetenv("ASCEND_OPP_PATH");
 }
 } // namespace fusion
 } // namespace ge
