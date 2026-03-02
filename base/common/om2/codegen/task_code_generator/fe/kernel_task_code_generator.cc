@@ -165,6 +165,8 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                       context.task_def.DebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.DebugString().c_str());
     return FAILED;
@@ -289,6 +291,8 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                       context.task_def.DebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.DebugString().c_str());
     return FAILED;
@@ -363,6 +367,8 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
                                std::to_string(ext_info_size) + ", " + iow_addr_var_name + ", " + args_var_name + ".data());");
   } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                       context.task_def.DebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.DebugString().c_str());
     return FAILED;
@@ -577,6 +583,8 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
             type);
           return ACL_ERROR_GE_PARAM_INVALID;
         } else if (deploy_type_flag == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
+          REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
+                            aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
           GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
                        node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
           return FAILED;
@@ -584,6 +592,8 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
         break;
       }
       case aicpu::FWKAdapter::FWK_ADPT_EXT_ASYNCWAIT: {
+        REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
+                          aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
         GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
                        node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
         return FAILED;
