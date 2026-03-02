@@ -350,6 +350,13 @@ Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t i
   GE_ASSERT_NOTNULL(attr_group);
   dims = attr_group->symbolic_tensor.GetOriginSymbolShape().GetDims();
 
+  // [GATHER_SHAPE_DEBUG] 添加日志：从 peer_node 获取的形状
+  if (peer_node->GetType() == "Gather" || peer_node->GetType() == "GatherV2" || peer_node->GetType() == "GatherV2D") {
+    GELOGI("[GATHER_SHAPE_DEBUG] GetPreNodeAttrs: peer_node=%s(%s), output_dims=%s, dims_size=%zu",
+          peer_node->GetName().c_str(), peer_node->GetType().c_str(),
+          AutofuseUtils::VectorToStr(dims).c_str(), dims.size());
+  }
+
   if (peer_node->GetType() == kAscBackendType) {
     ComputeGraphPtr graph;
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));

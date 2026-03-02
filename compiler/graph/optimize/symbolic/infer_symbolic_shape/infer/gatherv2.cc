@@ -9,14 +9,28 @@
  */
 
 #include <cstdlib>
+#include <sstream>
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
+#include "autofuse/utils/autofuse_utils.h"
 
 namespace ge {
 namespace {
+
+// 辅助函数：将 SymbolShape 转换为字符串
+static std::string SymbolShapeToString(const gert::SymbolShape &shape) {
+  std::stringstream ss;
+  ss << "[";
+  for (int64_t i = 0; i < shape.GetDimNum(); i++) {
+    if (i > 0) ss << ", ";
+    ss << std::string(shape.GetDim(i).Str().get());
+  }
+  ss << "]";
+  return ss.str();
+}
 
 struct GatherInfo {
   int64_t axis;
@@ -77,6 +91,13 @@ graphStatus GatherCommonInfer(gert::InferSymbolShapeContext* context, const gert
   for (int64_t i = axis + 1; i < in_real_dim_cnt; i++) {
     out_shape->AppendDim(real_in_shape.GetDim(i));
   }
+  // [GATHER_SHAPE_DEBUG] 添加日志：符号形状推断后的输出形状
+  GELOGI("[GATHER_SHAPE_DEBUG] InferSymbolShape: node=%s(%s), params_shape=%s, indices_shape=%s, axis=%ld, batch_dims=%ld, output_shape=%s",
+        context->GetNodeName(), context->GetNodeType(),
+        SymbolShapeToString(*in_shape).c_str(),
+        SymbolShapeToString(*indies_shape).c_str(),
+        axis, batch_dims,
+        SymbolShapeToString(*out_shape).c_str());
   return GRAPH_SUCCESS;
 }
 
