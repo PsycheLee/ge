@@ -359,6 +359,7 @@ target_compile_definitions(davinci_executor PRIVATE
 
 target_include_directories(davinci_executor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${ASCEND_INSTALL_PATH}/pkg_inc
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
@@ -404,7 +405,6 @@ target_link_libraries(davinci_executor
     c_sec
     unified_dlog
     json
-    exe_graph
     -Wl,--as-needed
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
     -ldl

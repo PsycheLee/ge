@@ -46,8 +46,8 @@ namespace gert::memory {
       GELOGE(ge::FAILED, "SinkOnlyAllocator addr_[%lld] is null! index_: %" PRId64, (long long)(index_ - 1), index_);
       return {};
     }
-    // GertTensorData tensor_data(addr_ptr, size, kTensorPlacementEnd, -1);
-    return {};
+    GertTensorData tensor_data(addr_ptr, size, kTensorPlacementEnd, -1);
+    return tensor_data;
   }
 
   GertMemBlock *SinkOnlyAllocator::Malloc(size_t size) {
