@@ -117,6 +117,8 @@ class SymDtype : public SymDtypeExpression {
 
   const std::string &DebugString() const;
 
+  std::vector<size_t> GetDirectIrInputIndexes() const;
+
   std::vector<size_t> GetIrInputIndexes() const override;
 
   TensorType GetTensorType() const {
