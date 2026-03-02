@@ -256,8 +256,7 @@ class TilingCodeGenImpl {
   // 辅助函数：生成DoGroupTiling函数的失败处理部分
   void GenDoGroupTilingFailureHandler(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
   // 辅助函数：生成Group并行场景的首次Tiling部分
-  void GenGroupParallelFirstTiling(const size_t impl_graph_id,
-                                   const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
+  void GenGroupParallelFirstTiling(const size_t impl_graph_id);
   // 辅助函数：生成Group并行场景的二次Tiling部分
   void GenGroupParallelSecondTiling(const size_t impl_graph_id,
                                     const std::map<size_t, std::pair<std::string, std::string>> &graph_info);

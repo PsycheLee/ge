@@ -2850,10 +2850,7 @@ void TilingCodeGenImpl::GenDoGroupTilingFailureHandler(
     tiling_func_.AddLine("}");
 }
 
-void TilingCodeGenImpl::GenGroupParallelFirstTiling(
-    const size_t impl_graph_id,
-    const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
-  (void)graph_info;  // 避免未使用参数警告
+void TilingCodeGenImpl::GenGroupParallelFirstTiling(const size_t impl_graph_id) {
   tiling_func_.AddLine("  // ========== 首次Tiling ==========");
   tiling_func_.AddLine("  std::vector<int32_t> tiling_case_ids(group_num, tiling_case_id);");
   tiling_func_.AddLine("  std::vector<uint32_t> first_tiling_keys(group_num);");
@@ -2866,8 +2863,6 @@ void TilingCodeGenImpl::GenGroupParallelFirstTiling(
 void TilingCodeGenImpl::GenGroupParallelSecondTiling(
     const size_t impl_graph_id,
     const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
-  const size_t group_num = graph_info.size();
-  (void)group_num;  // 避免未使用变量警告
   tiling_func_.AddLine("    // ========== 二次Tiling ==========");
   tiling_func_.AddLine("    double original_ratio = 1.0 / group_num;");
   tiling_func_.AddLine("    double adjusted_ratio = original_ratio * ori_block_dim / first_total_block_dim;");
@@ -2943,7 +2938,7 @@ void TilingCodeGenImpl::GenGroupParallelSecondTiling(
       tiling_func_.AddLine("  constexpr size_t group_num = " + std::to_string(group_num) + ";");
 
       // ========== 首次Tiling ==========
-      GenGroupParallelFirstTiling(impl_graph_id, graph_info);
+      GenGroupParallelFirstTiling(impl_graph_id);
 
       // 声明每个Group的tiling_data引用
       for (const auto &group_info : graph_info) {
@@ -2997,7 +2992,7 @@ void TilingCodeGenImpl::GenGroupParallelSecondTiling(
           groups_block_num.emplace_back(GenGetCurBlockDim(group_info.second.second));
         }
       }
-      GE_ASSERT_TRUE(groups_perf.size() > 0UL, "groups_perf size of asc_graph_id %zu impl_graph_id %zu is 0",
+      GE_ASSERT_TRUE(!groups_perf.empty(), "groups_perf size of asc_graph_id %zu impl_graph_id %zu is 0",
                      asc_graph_id, impl_graph_id);
       GE_ASSERT_EQ(groups_block_num.size(), groups_perf.size());
       tiling_func_.AddLine("  if (" + (check_cond.empty() ? "true" : check_cond) + ") {");
