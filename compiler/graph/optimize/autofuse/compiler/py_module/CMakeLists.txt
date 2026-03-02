@@ -6,10 +6,10 @@ Python3_add_library(pyautofuse MODULE
 target_compile_options(pyautofuse PRIVATE -Wno-error=variadic-macros -Wall)
 
 target_include_directories(pyautofuse PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../optimize
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../codegen
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../autofuse
+        ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/optimize
+        ${CODE_ROOT_DIR}/codegen
+        ${CODE_ROOT_DIR}/autofuse
 )
 
 target_compile_definitions(pyautofuse PRIVATE
