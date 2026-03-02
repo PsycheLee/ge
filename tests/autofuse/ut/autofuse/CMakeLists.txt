@@ -36,12 +36,12 @@ target_compile_options(autofusion_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 
 target_include_directories(autofusion_ut PUBLIC
         ${AUTOFUSE_ROOT_DIR}
-        ${CODE_ROOT_DIR}/../../../../
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_graph/include
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/ge_graph_dsl/include
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/eager_style_graph_builder
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/ut/autofuse
-        ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
+        ${AIR_CODE_DIR}/
+        ${AIR_CODE_DIR}/tests/autofuse/framework/easy_graph/include
+        ${AIR_CODE_DIR}/tests/autofuse/framework/ge_graph_dsl/include
+        ${AIR_CODE_DIR}/tests/autofuse/framework/eager_style_graph_builder
+        ${AIR_CODE_DIR}/tests/autofuse/ut/autofuse
+        ${AIR_CODE_DIR}/tests/autofuse/depends/runtime/src
         )
 
 target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
