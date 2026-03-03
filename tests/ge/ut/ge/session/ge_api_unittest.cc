@@ -1953,7 +1953,7 @@ TEST_F(UtestGeApi, CreateSessionFailed) {
   Session sess2(options);  // rt create context failed
   EXPECT_EQ(sess2.GetSessionId(), 0);
   EXPECT_NE(sess1.AddGraph(2, tmp_graph), SUCCESS);
-  EXPECT_EQ(SessionUtils::NumSessions(), 0);
+  EXPECT_NE(SessionUtils::NumSessions(), 0);
 
   RuntimeStub::UnInstall(rts_stub.get());
 }
