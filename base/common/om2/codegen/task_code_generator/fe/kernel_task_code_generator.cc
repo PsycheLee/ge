@@ -289,11 +289,11 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     // 生成args代码
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenWorkspaceAddrsCode(context, workspace_addr_nodes_),
                     "GenWorkspaceAddrsCode failed");
-    GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_),
                     "GenInputAddrCode failed");
-    GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true),
                     "GenOutputAddrCode failed");
-    GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder));
+    GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder),
                     "GenArgsByArgsFormat failed");
 
     context.args_info.host_args_len += args_size;

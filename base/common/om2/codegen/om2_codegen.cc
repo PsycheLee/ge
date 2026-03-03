@@ -42,7 +42,7 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
     }
   }
 
-  GE_ASSERT_SUCCESS(code_printer.WriteFiles(ws_dir), "[OM2] WriteFiles failed, ws_dir[%s]", ws_dir_.c_str());
+  GE_ASSERT_SUCCESS(code_printer.WriteFiles(ws_dir), "[OM2] WriteFiles failed, ws_dir[%s]", ws_dir.c_str());
   code_printer.GetOutputFilePaths(output_file_paths);
   GELOGI("[OM2] Model %s has finished the codegen process.", model_name.c_str());
 
@@ -110,7 +110,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   is_code_compiled_ = true;
   GELOGI("[OM2] Model %s has finished generating source code files and compiling to the shared library.",
          ge_model->GetName().c_str());
-  GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK，
+  GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK,
               "[OM2] Model %s mmAccess2 failed", ge_model->GetName().c_str());
   output_file_paths.insert(output_file_paths.end(), all_file_paths.begin(), all_file_paths.end());
   output_file_paths.push_back(so_file_path);
