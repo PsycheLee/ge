@@ -200,7 +200,7 @@ Status CustomTaskInfo::Distribute() {
   auto allocator = davinci_model_->GetAllocator();
   eager_context_holder_ = gert::KernelRunContextBuilder()
       .Inputs(GetHolersRawPtr(inputs_holder))
-      .Inputs({sink_only_allocator_.get(), stream_, op_desc_.get()})
+      .Inputs({sink_only_allocator_.get(), stream_})
       .Outputs(GetHolersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);

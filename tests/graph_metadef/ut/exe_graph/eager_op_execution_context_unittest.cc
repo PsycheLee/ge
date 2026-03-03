@@ -16,9 +16,19 @@
 #include "register/kernel_registry.h"
 #include "runtime/rt.h"
 #include "faker/kernel_run_context_faker.h"
+#include "operator_reg.h"
 
 //#include "faker/kernel_run_context_facker.h"
 //#include "stub/gert_runtime_stub.h"
+
+namespace ge {
+REG_OP(node)
+.INPUT(x, TensorType::ALL())
+.INPUT(y, TensorType::ALL())
+.OUTPUT(x, TensorType::ALL())
+.OUTPUT(z, TensorType::ALL())
+.OP_END_FACTORY_REG(node);
+}
 
 namespace gert {
 class EagerOpExecutionContextUT : public testing::Test {
@@ -38,7 +48,6 @@ class EagerOpExecutionContextUT : public testing::Test {
     std::vector<gert::Tensor> input_tensors;
     std::vector<gert::Tensor> output_tensors;
     std::shared_ptr<std::vector<gert::GertMemBlock *>> workspace_mems;
-    std::shared_ptr<ge::OpDesc> op_desc;
     int32_t stream_int;
     FakeKernelContextHolder context_holder;
     void Finalize() {
@@ -79,13 +88,6 @@ class EagerOpExecutionContextUT : public testing::Test {
     in_2_out_2_case_.workspace_mems = std::make_shared<std::vector<gert::GertMemBlock *>>();
     in_2_out_2_case_.workspace_mems->reserve(1UL);
 
-    auto op_desc = ge::OpDescBuilder("in_2_out_2_0", "in_2_out_2")
-                       .AddInput("in_0")
-                       .AddInput("in_1")
-                       .AddOutput("in_0")
-                       .AddOutput("out_1")
-                       .Build();
-    in_2_out_2_case_.op_desc = op_desc;
     in_2_out_2_case_.context_holder = EagerOpExecutionContextFaker()
                                           .IrInstanceNum({1, 1})
                                           //.IrOutputInstanceNum({1, 1})
@@ -98,7 +100,6 @@ class EagerOpExecutionContextUT : public testing::Test {
                                           .OutputTensor({&in_2_out_2_case_.output_tensors[0], &in_2_out_2_case_.output_tensors[1]})
                                           .OutputMem(in_2_out_2_case_.workspace_mems)
                                           .Allocator(&in_2_out_2_case_.gert_allocator)
-                                          .OpDesc(in_2_out_2_case_.op_desc.get())
                                           .Stream(static_cast<void *>(&in_2_out_2_case_.stream_int))
                                           .Build();
   }
@@ -128,13 +129,7 @@ class EagerOpExecutionContextUT : public testing::Test {
     dynamic_input_case_.stream_int = 1;
     dynamic_input_case_.workspace_mems = std::make_shared<std::vector<gert::GertMemBlock *>>();
     dynamic_input_case_.workspace_mems->reserve(1UL);
-    auto op_desc = ge::OpDescBuilder("dynamic_input_0", "dynamic_input_")
-                       .AddInput("in_0")
-                       .AddInput("in_1")
-                       .AddOutput("out_0")
-                       .AddOutput("out_1")
-                       .Build();
-    dynamic_input_case_.op_desc = op_desc;
+
     dynamic_input_case_.context_holder = EagerOpExecutionContextFaker()
                                           .IrInstanceNum({0, 2})
                                           //.IrOutputInstanceNum({1, 1})
@@ -147,11 +142,11 @@ class EagerOpExecutionContextUT : public testing::Test {
                                           .OutputTensor({&dynamic_input_case_.output_tensors[0], &dynamic_input_case_.output_tensors[1]})
                                           .OutputMem(dynamic_input_case_.workspace_mems)
                                           .Allocator(&dynamic_input_case_.gert_allocator)
-
                                           .Stream(static_cast<void *>(&dynamic_input_case_.stream_int))
                                           .Build();
   }
 };
+
 TEST_F(EagerOpExecutionContextUT, GetInputTensor) {
   auto context = in_2_out_2_case_.context_holder.GetContext<EagerOpExecutionContext>();
 
@@ -286,5 +281,6 @@ TEST_F(EagerOpExecutionContextUT, MakeOutputRefInputError) {
 }
 
 
-
 }
+
+

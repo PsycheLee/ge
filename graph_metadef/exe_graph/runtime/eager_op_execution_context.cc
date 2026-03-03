@@ -9,8 +9,11 @@
  */
 
 #include "exe_graph/runtime/eager_op_execution_context.h"
+
+#include "op_desc_utils.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "common/checker.h"
+#include "graph/operator_factory.h"
 #include "graph/utils/math_util.h"
 
 namespace gert {
@@ -47,9 +50,14 @@ Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageS
       GetInputValue<GertAllocator *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kDeviceAllocator));
   GE_ASSERT_NOTNULL(gert_allocator);
 
-  auto op_desc =
-    GetInputValue<ge::OpDesc *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kOpDesc));
-  GE_ASSERT_NOTNULL(op_desc);
+  auto node_type = GetNodeType();
+  auto node_op = ge::OperatorFactory::CreateOperator("_", node_type);
+  if (node_op.IsEmpty()) {
+    GELOGE(ge::FAILED, "get op from OperatorFactory fail. opType: %s", node_type);
+    return nullptr;
+  }
+  GELOGD("get op from OperatorFactory success. opType is %s", node_type);
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
   auto output_name = op_desc->GetOutputNameByIndex(index);
   GE_ASSERT_EQ(op_desc->GetInputIndexByName(output_name), -1);
 
@@ -71,9 +79,15 @@ Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageS
 Tensor *EagerOpExecutionContext::MakeOutputRefInput(size_t output_index, size_t input_index) const {
   auto additional_start_index = GetAdditionalInputStartIndex();
   GE_ASSERT_TRUE(additional_start_index >= 0);
-  auto op_desc =
-      GetInputValue<ge::OpDesc *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kOpDesc));
-  GE_ASSERT_NOTNULL(op_desc);
+
+  auto node_type = GetNodeType();
+  auto node_op = ge::OperatorFactory::CreateOperator("_", node_type);
+  if (node_op.IsEmpty()) {
+    GELOGE(ge::FAILED, "get op from OperatorFactory fail. opType: %s", node_type);
+    return nullptr;
+  }
+  GELOGD("get op from OperatorFactory success. opType is %s", node_type);
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
 
   auto input_name = op_desc->GetInputNameByIndex(input_index);
   auto output_name = op_desc->GetOutputNameByIndex(output_index);
