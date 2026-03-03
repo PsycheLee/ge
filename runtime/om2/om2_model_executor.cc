@@ -109,6 +109,11 @@ ge::Status SetTensorDesc(ge::JsonFile::json &tensor_array_json, std::vector<ge::
   }
   return ge::SUCCESS;
 }
+
+uint64_t GetNextSessionId() {
+  static std::atomic<uint64_t> atomic_session_id(0);
+  return atomic_session_id.fetch_add(1);
+}
 }  // namespace
 
 class Om2ModelExecutor::Impl {
@@ -206,8 +211,7 @@ class Om2ModelExecutor::Impl {
       bin_data[i] = kernel_bin_info[i].data.get();
       bin_sizes[i] = kernel_bin_info[i].data_size;
     }
-    static uint64_t session_id = 0;
-    uint64_t new_session_id = session_id++;
+    uint64_t new_session_id = GetNextSessionId();
     GE_ASSERT_SUCCESS(run_model_info_.create_func(&run_model_info_.model_handle, bin_files.data(), bin_data.data(),
                                                   bin_sizes.data(), bin_data.size(), weight_buf.get(),
                                                   &new_session_id));
