@@ -3,9 +3,7 @@
 ## 1、功能描述
 本样例使用操作符重载进行构图，旨在帮助构图开发者快速理解操作符重载的定义。
 与 `operator_overload` 不同，本目录在执行阶段使用 `Session::RunGraphWithStreamAsync` 接口。
-同时支持两种 I/O 用例：
-- `nocopy`：由 GE 内部完成输入输出搬运
-- `copy`：样例显式执行 `aclrtMalloc + aclrtMemcpy`
+本样例仅保留 `copy` 模式：显式执行 `aclrtMalloc + aclrtMemcpy`。
 关于异步执行更多信息，请参考 [异步执行](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/850/graph/graphdevg/atlasag_25_0035.html)。
 
 ## 2、目录结构
@@ -50,7 +48,7 @@ bash run_sample.sh
 除了基本的图构建和dump功能外，esb_sample还支持构建图并实际执行计算。
 
 ```bash
-bash run_sample.sh -t sample_and_run -m nocopy
+bash run_sample.sh -t sample_and_run
 ```
 该命令会：
 1. 自动生成ES接口
@@ -64,16 +62,7 @@ bash run_sample.sh -t sample_and_run -m nocopy
 可通过data文件查看计算结果
 
 #### 运行模式说明
-
-`run_sample.sh` 支持通过 `-m` 选择运行模式：
-
-```bash
-# 用例1：不显式拷贝（GE 内部搬运）
-bash run_sample.sh -t sample_and_run -m nocopy
-
-# 用例2：显式拷贝（样例手动 aclrtMemcpy）
-bash run_sample.sh -t sample_and_run -m copy
-```
+异步样例固定为 `copy` 模式（显式拷贝）
 ### 3.3、日志打印
 可执行程序执行过程中如果需要日志打印来辅助定位，可以在bash run_sample.sh之前设置如下环境变量来让日志打印到屏幕
 ```bash
