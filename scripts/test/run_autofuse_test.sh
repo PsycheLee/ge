@@ -194,13 +194,6 @@ build_ascgen-dev() {
 
   cmake $CMAKE_ARGS ..
 
-  make -j${THREAD_NUM} pyautofuse
-  if [ $? -ne 0 ]
-  then
-    env
-    echo "execute command: make -j autofuse pyautofuse failed."
-    return 1
-  fi
   mk_dir "${METADEF_LIB_PATH}"
   echo "$(date '+%F %T') cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
 }
@@ -914,6 +907,7 @@ build_ut() {
       build_ut_common || { echo "test ut common failed."; exit 1; }
       ;;
     "ascendc_api")
+      py_module_ut || { echo "run py module ut failed."; exit 1; }
       build_test_ascendc_api_test || { echo "failed to build and run ascendc_api ."; exit 1; }
       ;;
     "framework")
@@ -922,7 +916,6 @@ build_ut() {
       build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
       build_ut_common || { echo "test ut common failed."; exit 1; }
       build_test || { echo "test build failed."; exit 1; }
-      py_module_ut || { echo "run py module ut failed."; exit 1; }
       ;;
     "all")
       build_ut_att || { echo "failed to build and run att ut."; exit 1; }
