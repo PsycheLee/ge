@@ -36,11 +36,15 @@ class AtcCommonSTest : public AtcTest {
   void SetUp() override {
     GeRunningEnvFaker::SetEnvForOfflineSoPack();
     const ::testing::TestInfo *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
-    test_case_name = test_info->test_case_name();  // Om2PackageHelperUt
+    test_case_name = test_info->test_case_name();
     test_work_dir = EnvPath().GetOrCreateCaseTmpPath(test_case_name);
   }
 
-  void TearDown() override {}
+  void TearDown() override {
+    // 用于重置Flags_<option_name>
+    AtcTest::TearDown();
+    EnvPath().RemoveRfCaseTmpPath(test_case_name);
+  }
 
  public:
   std::string test_case_name;
