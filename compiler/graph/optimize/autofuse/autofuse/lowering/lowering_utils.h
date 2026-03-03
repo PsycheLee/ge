@@ -12,6 +12,9 @@
 #define AUTOFUSE_LOWERING_LOWERING_UTILS_H_
 #include <vector>
 #include <set>
+#include <string>
+#include <unordered_map>
+#include <utility>
 #include "graph/node.h"
 #include "graph/utils/op_desc_utils.h"
 #include "asc_lowerer/asc_overrides.h"
@@ -59,6 +62,51 @@ class LoweringUtils {
   static graphStatus CheckSpecialFuseType(loop::KernelBox &kernel_box, std::shared_ptr<ge::loop::AscOverrides> &asc_graph);
 
   static graphStatus SetStreamLabelForOpDesc(loop::KernelBox &kernel_box, OpDescPtr &asc_desc);
+};
+
+/**
+ * @brief 全局图节点融合原因存储工具类
+ * 核心流程（按Graph逐个处理）：
+ * 1. 开始处理单个Graph（设置当前Graph名称）
+ * 2. 按顺序存储该Graph下的所有Node（NodeName + NodeType）
+ * 3. 任意时机存储部分Node的不能融合原因（仅关联Node，无需Graph）
+ * 4. 汇总：仅展示该Graph下「已存储原因」的Node（Name + Type + Reason）
+ * 5. 切换到下一个Graph，重复1-4
+ */
+class GraphFusionReasonStore {
+  public:
+    // ====================== 1. Graph 处理控制接口 ======================
+    static void StartProcessGraph(const std::string& graph_name);
+    static void EndProcessGraph();
+
+    // ====================== 2. 当前Graph的Node-Type 存储接口 ======================
+    static void AddCurrentGraphNode(const std::string& node_name, const std::string& node_type);
+
+    // ====================== 3. Node 不能融合原因存储接口（全局，任意时机调用） ======================
+    static void StoreNodeFusionReason(const std::string& node_name, const std::string& reason);
+
+    // ====================== 4. 结果汇总/展示接口（仅展示有原因的Node） ======================
+    static void ShowGraphNodeReasons(const std::string& graph_name);
+    static void ShowAllGraphNodeReasons();
+
+    // ====================== 辅助接口 ======================
+    static void ClearGraphData(const std::string& graph_name);
+
+  private:
+    // 单个Node的基础信息（Type + 存储顺序）
+    struct NodeInfo {
+        std::string node_type;
+        int insert_order;
+    };
+    // 内部存储结构
+    struct Storage {
+        std::string current_graph_;                                      // 当前正在处理的Graph名称
+        std::vector<std::string> graph_process_order_;                   // Graph的处理顺序（按StartProcessGraph的调用顺序）
+        std::unordered_map<std::string, std::unordered_map<std::string, NodeInfo>> graph_node_info_;  // Graph→Node→(Type + Order)
+        std::unordered_map<std::string, std::string> node_fusion_reason_;// Node→不能融合原因（全局）
+        int global_node_order_ = 0;                                      // 全局Node插入顺序计数器（保证跨Graph的顺序唯一性）
+    };
+    static Storage& GetGlobalStorage();
 };
 } // namespace ge
 
