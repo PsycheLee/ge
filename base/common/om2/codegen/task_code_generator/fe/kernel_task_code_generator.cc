@@ -1,11 +1,12 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "kernel_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
@@ -136,12 +137,10 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   // aicore
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
     GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
-    const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
+    const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
     Om2LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
-    code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
-    code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
-                << ");\n";
+    code_stream << EmitLaunchConfigSetupCode(op_index, param.launch_config);
     // gen kernel launch code
     code_stream << "  OM2_CHK_STATUS((KernelTaskDistribute(FlattenHostArgs(" + args_var_names.str() +
         "), args_table_.GetArgsInfo(" << context.args_table_index
@@ -159,18 +158,15 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     std::string aicpu_args_code;
     GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(context, ioaddr_var_name, args_var_name, aicpu_args_code));
     code_stream << aicpu_args_code;
-    const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
+    const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
     Om2LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
-    code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
-    code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(param.launch_config)
-                << ");\n";
+    code_stream << EmitLaunchConfigSetupCode(op_index, param.launch_config);
     code_stream << "  OM2_CHK_STATUS((AicpuKernelTaskDistribute("+ args_var_name +", args_table_.GetArgsInfo(" << context.args_table_index
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.ShortDebugString().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.ShortDebugString().c_str());
     return FAILED;
@@ -250,17 +246,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
   uint32_t args_size = 0U;
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
   uint32_t kernel_type = 0U;
-  if (Om2CodegenUtils::IsAllKernel(task_type)) {
-    const domi::KernelDefWithHandle &kernel_def = context.task_def.kernel_with_handle();
-    args_size = static_cast<uint32_t>(kernel_def.args().size());
-    kernel_context = kernel_def.context();
-    kernel_type = kernel_context.kernel_type();
-  } else {
-    const domi::KernelDef &kernel_def = context.task_def.kernel();
-    args_size = static_cast<uint32_t>(kernel_def.args().size());
-    kernel_context = kernel_def.context();
-    kernel_type = kernel_context.kernel_type();
-  }
+  GE_ASSERT_SUCCESS(GetKernelTaskMeta(context.task_def, kernel_context, args_size, kernel_type));
 
   // 需要确认以下是否这样处理合适，IsAllKernel是否代表是Aicore
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
@@ -295,8 +281,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.ShortDebugString().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.ShortDebugString().c_str());
     return FAILED;
@@ -313,17 +298,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
   uint32_t args_size = 0U;
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
   uint32_t kernel_type = 0U;
-  if (Om2CodegenUtils::IsAllKernel(task_type)) {
-    const domi::KernelDefWithHandle &kernel_def = context.task_def.kernel_with_handle();
-    args_size = static_cast<uint32_t>(kernel_def.args().size());
-    kernel_context = kernel_def.context();
-    kernel_type = kernel_context.kernel_type();
-  } else {
-    const domi::KernelDef &kernel_def = context.task_def.kernel();
-    args_size = static_cast<uint32_t>(kernel_def.args().size());
-    kernel_context = kernel_def.context();
-    kernel_type = kernel_context.kernel_type();
-  }
+  GE_ASSERT_SUCCESS(GetKernelTaskMeta(context.task_def, kernel_context, args_size, kernel_type));
   if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
     auto args = context.task_def.kernel().args();
     auto ext_info = context.task_def.kernel().kernel_ext_info();
@@ -346,22 +321,12 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
       return ret;
     }
 
-    std::ostringstream args_str;
-    for(size_t i = 0; i < args_buffer.size(); i++) {
-      args_str << "\\";
-      args_str << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(args_buffer[i]);
-    }
-
-    std::ostringstream ext_info_str;
-    for(size_t i = 0; i < ext_info_buffer.size(); i++) {
-      ext_info_str << "\\";
-      ext_info_str << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(ext_info_buffer[i]);
-    }
-
+    const std::string args_str = SerializeBytesToOctalString(args_buffer);
+    const std::string ext_info_str = SerializeBytesToOctalString(ext_info_buffer);
     const std::string &args_str_var_name = "op" + std::to_string(context.op_index) + "_args_str";
     const std::string &ext_info_str_var_name = "op" + std::to_string(context.op_index) + "_ext_info_str";
-    EMIT_CODE(aicpu_args_code_stream, "  const char* " + args_str_var_name + " = \"" + args_str.str() + "\";");
-    EMIT_CODE(aicpu_args_code_stream, "  const char* " + ext_info_str_var_name + " = \"" + ext_info_str.str() + "\";");
+    EMIT_CODE(aicpu_args_code_stream, "  const char* " + args_str_var_name + " = \"" + args_str + "\";");
+    EMIT_CODE(aicpu_args_code_stream, "  const char* " + ext_info_str_var_name + " = \"" + ext_info_str + "\";");
     EMIT_CODE(aicpu_args_code_stream, "  std::vector<uint8_t> " + args_var_name + "(" + std::to_string(args_size) + ");");
     EMIT_CODE(aicpu_args_code_stream, "  AssembleAicpuExtInfo(reinterpret_cast<uint8_t*>(const_cast<char*>(" + ext_info_str_var_name + ")), " + std::to_string(ext_info_size) + ", " +
                                std::to_string(session_info_offset) +
@@ -371,8 +336,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
                                std::to_string(ext_info_size) + ", " + iow_addr_var_name + ", " + args_var_name + ".data());");
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.ShortDebugString().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.ShortDebugString().c_str());
     return FAILED;
@@ -380,6 +344,40 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
   aicpu_args_code = aicpu_args_code_stream.str();
   GELOGD("[OM2] AssembleAicpuArgsCode end.");
   return SUCCESS;
+}
+
+Status KernelTaskCodeGenerator::GetKernelTaskMeta(const domi::TaskDef &task_def, domi::KernelContext &kernel_context,
+                                                  uint32_t &args_size, uint32_t &kernel_type) const {
+  if (Om2CodegenUtils::IsAllKernel(static_cast<ModelTaskType>(task_def.type()))) {
+    const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
+    args_size = static_cast<uint32_t>(kernel_def.args().size());
+    kernel_context = kernel_def.context();
+  } else {
+    const domi::KernelDef &kernel_def = task_def.kernel();
+    args_size = static_cast<uint32_t>(kernel_def.args().size());
+    kernel_context = kernel_def.context();
+  }
+  kernel_type = kernel_context.kernel_type();
+  return SUCCESS;
+}
+
+std::string KernelTaskCodeGenerator::SerializeBytesToOctalString(const std::vector<uint8_t> &buffer) {
+  std::ostringstream code_stream;
+  for (size_t i = 0; i < buffer.size(); ++i) {
+    code_stream << "\\";
+    code_stream << std::oct << std::setw(3) << std::setfill('0') << static_cast<int>(buffer[i]);
+  }
+  return code_stream.str();
+}
+
+std::string KernelTaskCodeGenerator::EmitLaunchConfigSetupCode(size_t op_index,
+                                                               const Om2LaunchKernelConfig &launch_config) {
+  std::stringstream code_stream;
+  const std::string cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
+  code_stream << "  LaunchKernelCfgHolder " << cfg_holder_var_name << ";\n";
+  code_stream << "  AssembleLaunchConfig(" << cfg_holder_var_name << ", " << GetConfigString(launch_config)
+              << ");\n";
+  return code_stream.str();
 }
 
 int64_t KernelTaskCodeGenerator::ParseOpIndex(const domi::TaskDef &task_def) {

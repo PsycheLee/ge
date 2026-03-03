@@ -1,11 +1,12 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-* This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "common/om2/codegen/om2_model_utils.h"
 #include "common/checker.h"
@@ -56,6 +57,29 @@ bool Om2ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
     return false;
   }
   return true;
+}
+
+Status Om2ModelUtils::GetValidatedTensorMemType(const GeTensorDescPtr &tensor_desc,
+                                                const std::vector<int64_t> &mem_types,
+                                                size_t index,
+                                                uint64_t &memory_type) {
+  int64_t tensor_mem_type = -1;
+  const bool tensor_has_mem_type = AttrUtils::GetInt(tensor_desc, ATTR_NAME_TENSOR_MEM_TYPE, tensor_mem_type);
+  memory_type = RT_MEMORY_DEFAULT;
+  if (tensor_has_mem_type) {
+    memory_type = static_cast<uint64_t>(tensor_mem_type);
+  } else if (mem_types.size() > index) {
+    memory_type = static_cast<uint64_t>(mem_types[index]);
+  }
+
+  if (memory_type != RT_MEMORY_HBM && memory_type != RT_MEMORY_DEFAULT) {
+    REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
+    GELOGE(ge::FAILED,
+           "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
+           memory_type);
+    return FAILED;
+  }
+  return SUCCESS;
 }
 
 Status Om2ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, size_t input_idx,
@@ -140,24 +164,8 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
                      context.op_desc->GetName().c_str(), i);
       input_ptr_name = context.weight_offset_to_varname[data_offset];
     } else {
-      int64_t tensor_mem_type = -1;
-      const bool tensor_has_mem_type = AttrUtils::GetInt(tensor_desc, ATTR_NAME_TENSOR_MEM_TYPE, tensor_mem_type);
-      uint64_t memory_type(RT_MEMORY_DEFAULT);
-      if (tensor_has_mem_type) {
-        memory_type = static_cast<uint64_t>(tensor_mem_type);
-      } else if (v_memory_type.size() > i) {
-        memory_type = static_cast<uint64_t>(v_memory_type[i]);
-      } else {  // do nothing, use default type
-      }
-
-      // 临时校验，全部类型支持后移除
-      if (memory_type != RT_MEMORY_HBM && memory_type != RT_MEMORY_DEFAULT) {
-        REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
-        GELOGE(ge::FAILED,
-               "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
-               memory_type);
-        return FAILED;
-      }
+      uint64_t memory_type = RT_MEMORY_DEFAULT;
+      GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, v_memory_type, i, memory_type));
       GE_IF_BOOL_EXEC(non_const_index >= input_offsets.size(), return FAILED);
       const int64_t input_offset = input_offsets[non_const_index];
       if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
@@ -233,24 +241,8 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
 
     int64_t tensor_size = 0;
     GE_CHK_STATUS_EXEC(TensorUtils::GetSize(*tensor_desc, tensor_size), return FAILED);
-    int64_t tensor_mem_type = -1;
-    const bool tensor_has_mem_type = AttrUtils::GetInt(tensor_desc, ATTR_NAME_TENSOR_MEM_TYPE, tensor_mem_type);
-    uint64_t memory_type(RT_MEMORY_DEFAULT);
-    if (tensor_has_mem_type) {
-      memory_type = static_cast<uint64_t>(tensor_mem_type);
-    } else if (v_memory_type.size() > i) {
-      memory_type = static_cast<uint64_t>(v_memory_type[i]);
-    } else {  // do nothing, use default type
-    }
-
-    // 临时校验，全部类型支持后移除
-    if (memory_type != RT_MEMORY_HBM && memory_type != RT_MEMORY_DEFAULT) {
-      REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
-      GELOGE(ge::FAILED,
-             "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
-             memory_type);
-      return FAILED;
-    }
+    uint64_t memory_type = RT_MEMORY_DEFAULT;
+    GE_ASSERT_SUCCESS(GetValidatedTensorMemType(tensor_desc, v_memory_type, i, memory_type));
     if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[i], 0)) {
       return FAILED;
     }
