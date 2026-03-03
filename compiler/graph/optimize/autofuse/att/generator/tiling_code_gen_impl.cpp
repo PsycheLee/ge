@@ -1506,11 +1506,13 @@ static TilingOption tiling_option_default{};
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenVariableAnnotation(const ArgsManager &args_manager) {
+ ge::Status TilingCodeGenImpl::GenVariableAnnotation(const ModelInfo &model_info, const ArgsManager &args_manager) {
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
    std::string annotations;
    auto variable_names = args_manager.GetContainerNames();
    auto variable_tenary_op = args_manager.GetTenaryOpReplaceVars();
+   // model_info 参数保留但暂不使用（变量名已包含足够信息）
+
    if (config_.do_variable_replace && !variable_names.empty()) {
      annotations += " Tensor used for tiling case " + tiling_id + " is:\n";
      for (const auto &pair : variable_names) {
@@ -1522,6 +1524,7 @@ static TilingOption tiling_option_default{};
     for (const auto &pair : variable_tenary_op) {
       std::string variable_name = Str(pair.first);
       if (CheckPerf("_perf", variable_name) || CheckPerf("_exe_time", variable_name)) {
+        // 变量名已包含算子信息（op_type_in_shapes_out_shapes），注释保持简单
         annotations += "  " + variable_name + ":" + Str(pair.second) + "\n";
       }
     }
@@ -1557,7 +1560,7 @@ static TilingOption tiling_option_default{};
    ArgsManager args_manager(model_info);
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
-   GE_ASSERT_SUCCESS(GenVariableAnnotation(args_manager));
+   GE_ASSERT_SUCCESS(GenVariableAnnotation(model_info, args_manager));
    tiling_func_.AddLine("class TilingCase" + model_info.sub_case_tag + tiling_id + "Impl : public TilingCaseImpl {");
    tiling_func_.AddLine(" public:");
    tiling_func_.AddLine("  TilingCase" + model_info.sub_case_tag + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
