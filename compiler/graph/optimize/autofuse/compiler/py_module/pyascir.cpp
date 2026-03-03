@@ -1130,6 +1130,8 @@ const std::map<std::string, typename IrAttr<OpType>::handler> IrAttr<OpType>::at
      AutoRegAttrHandle<ge::ascir_op::MatMul, kHasRelu, kOffsetX, kTransposeX1, kTransposeX2, kEnableHf32>::RegHandle},
     {"BatchMatMul",
      AutoRegAttrHandle<ge::ascir_op::BatchMatMul, kHasRelu, kOffsetX, kAdjX1, kAdjX2, kEnableHf32>::RegHandle},
+    {"LeakyRelu", AutoRegAttrHandle<ge::ascir_op::LeakyRelu, kValueAttr>::RegHandle},
+    {"Axpy", AutoRegAttrHandle<ge::ascir_op::Axpy, kValueAttr>::RegHandle},
 };
 PyTypeObject &OpsOperatorTypeObject::GetPyType() {
   return pytype;
