@@ -50,6 +50,7 @@ class TilingGroup {
    */
   static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call = false, const bool is_ge_call = false);
   static void NormGroup(AxisGroup &group);
+  static AxisGroup CoalesceTransposeGroups(const AxisGroup &group);
 
  private:
   static Status GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group, bool is_reduce_ar_fullLoad = false);
