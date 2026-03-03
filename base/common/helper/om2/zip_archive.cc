@@ -17,7 +17,7 @@
 #include "common/checker.h"
 #include "common/scope_guard.h"
 #include "mmpa/mmpa_api.h"
-#include "graph/utils/file_utils.h"
+#include "graph_metadef/graph/utils/file_utils.h"
 #include "ge_common/string_util.h"
 
 namespace ge {

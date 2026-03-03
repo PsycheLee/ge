@@ -12,7 +12,7 @@
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
-#include "graph/utils/file_utils.h"
+#include "graph_metadef/graph/utils/file_utils.h"
 
 namespace ge {
 namespace {
