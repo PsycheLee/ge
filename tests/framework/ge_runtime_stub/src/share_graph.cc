@@ -108,6 +108,13 @@ REG_OP(TestNoInferShapeRange)
                            DT_COMPLEX128, DT_COMPLEX64, DT_STRING}))
     .OP_END_FACTORY_REG(TestNoInferShapeRange);
 
+REG_OP(CustomOp)
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .INPUT(x3, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(CustomOp);
+
 IMPLEMT_INFERFUNC(TestNoInferShapeRange, TestNoInferShapeRangeInfer) {
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   const auto &input_desc = op_desc->MutableInputDesc(0);
