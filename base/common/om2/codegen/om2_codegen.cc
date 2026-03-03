@@ -42,7 +42,7 @@ Status WriteProgramToFiles(const Program &program, const std::string &ws_dir, co
     }
   }
 
-  GE_ASSERT_SUCCESS(code_printer.WriteFiles(ws_dir));
+  GE_ASSERT_SUCCESS(code_printer.WriteFiles(ws_dir), "[OM2] WriteFiles failed, ws_dir[%s]", ws_dir_.c_str());
   code_printer.GetOutputFilePaths(output_file_paths);
   GELOGI("[OM2] Model %s has finished the codegen process.", model_name.c_str());
 
@@ -79,15 +79,22 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   GE_ASSERT_SUCCESS(ge::CreateDir(runtime_ws_dir), "Failed to create om2 work dir: [%s]", runtime_ws_dir.c_str());
 
   Program program;
-  GE_ASSERT_SUCCESS(generator.GenerateKernelRegSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateInterfaceHeader(program));
-  GE_ASSERT_SUCCESS(generator.GenerateResourcesSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateLoadAndRunSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateArgsManagerSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateCMakeLists(program));
+  GE_ASSERT_SUCCESS(generator.GenerateKernelRegSource(program),
+               "[OM2] Model %s GenerateKernelRegSource failed", ge_model->GetName().c_str());
+  GE_ASSERT_SUCCESS(generator.GenerateInterfaceHeader(program),
+               "[OM2] Model %s GenerateInterfaceHeader failed", ge_model->GetName().c_str());
+  GE_ASSERT_SUCCESS(generator.GenerateResourcesSource(program),
+               "[OM2] Model %s GenerateResourcesSource failed", ge_model->GetName().c_str());
+  GE_ASSERT_SUCCESS(generator.GenerateLoadAndRunSource(program),
+               "[OM2] Model %s GenerateLoadAndRunSource failed", ge_model->GetName().c_str());
+  GE_ASSERT_SUCCESS(generator.GenerateArgsManagerSource(program),
+               "[OM2] Model %s GenerateArgsManagerSource failed", ge_model->GetName().c_str());
+  GE_ASSERT_SUCCESS(generator.GenerateCMakeLists(program),
+               "[OM2] Model %s GenerateCMakeLists failed", ge_model->GetName().c_str());
 
   std::vector<std::string> all_file_paths;
-  GE_ASSERT_SUCCESS(WriteProgramToFiles(program, runtime_ws_dir, ge_model->GetName(), all_file_paths));
+  GE_ASSERT_SUCCESS(WriteProgramToFiles(program, runtime_ws_dir, ge_model->GetName(), all_file_paths),
+               "[OM2] Model %s WriteProgramToFiles failed", ge_model->GetName().c_str());
 
   std::vector<std::string> cpp_file_paths;
   for (const auto &path : all_file_paths) {
@@ -98,11 +105,13 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   }
 
   const std::string so_file_path = runtime_ws_dir + "lib" + ge_model->GetName() + "_om2.so";
-  GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_paths, so_file_path));
+  GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_paths, so_file_path),
+              "[OM2] Model %s CompileGeneratedCppToSo failed", ge_model->GetName().c_str());
   is_code_compiled_ = true;
   GELOGI("[OM2] Model %s has finished generating source code files and compiling to the shared library.",
          ge_model->GetName().c_str());
-  GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK);
+  GE_ASSERT_TRUE(mmAccess2(so_file_path.c_str(), M_F_OK) == EN_OK，
+              "[OM2] Model %s mmAccess2 failed", ge_model->GetName().c_str());
   output_file_paths.insert(output_file_paths.end(), all_file_paths.begin(), all_file_paths.end());
   output_file_paths.push_back(so_file_path);
   return SUCCESS;

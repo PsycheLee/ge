@@ -120,11 +120,11 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   auto task_type = static_cast<ModelTaskType>(context.task_def.type());
   auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type) ? context.task_def.kernel_with_handle().context().kernel_type()
                                                       : context.task_def.kernel().context().kernel_type();
-  GE_ASSERT_SUCCESS(CheckTaskSupport(context));
+  GE_ASSERT_SUCCESS(CheckTaskSupport(context), "[OM2] check task support failed");
   context.nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
     "  // ============================= " + Om2CodegenUtils::GetOpName(context.op_desc)
     + " ==============================="));
-  GE_ASSERT_SUCCESS(GenArgsCode(context));
+  GE_ASSERT_SUCCESS(GenArgsCode(context), "[OM2] gen args code failed");
   std::stringstream args_var_names;
   for (const auto & args_addr_node : args_addr_nodes_) {
     (void) context.nodes.insert(context.nodes.cend(), args_addr_node.nodes.cbegin(), args_addr_node.nodes.cend());
@@ -135,7 +135,8 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
   }
   // aicore
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
-    GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end());
+    GE_ASSERT_TRUE(context.func_handle_indices.find(kernel_name) != context.func_handle_indices.end(),
+                 "[OM2] kernel_name %s not found in context.func_handle_indices", kernel_name.c_str());
     const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
     Om2LaunchKernelParam param;
     AssembleLaunchKernelConfig(context.op_desc, context.task_def, param);
@@ -151,13 +152,16 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     // aicpu
     std::string op_type = context.op_desc->GetType();
     std::string aicpu_kernel_sign = op_type + kernel_name;
-    GE_ASSERT_TRUE(context.func_handle_indices.find(aicpu_kernel_sign) != context.func_handle_indices.end());
+    GE_ASSERT_TRUE(context.func_handle_indices.find(aicpu_kernel_sign) != context.func_handle_indices.end(),
+                 "[OM2] aicpu_kernel_sign %s not found in context.func_handle_indices", aicpu_kernel_sign.c_str());
 
     const std::string ioaddr_var_name = "op" + std::to_string(op_index) + "_iow_addr";
     code_stream << "  std::vector<uint64_t> " << ioaddr_var_name << " = FlattenHostArgs(" + args_var_names.str() + ");\n";
     const std::string args_var_name = "op" + std::to_string(context.op_index) + "_args";
     std::string aicpu_args_code;
-    GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(context, ioaddr_var_name, args_var_name, aicpu_args_code));
+    GE_ASSERT_SUCCESS(AssembleAicpuArgsCode(context, ioaddr_var_name, args_var_name, aicpu_args_code),
+                    "[OM2] assemble aicpu args code failed, ioaddr_var_name: %s, args_var_name: %s",
+                    ioaddr_var_name.c_str(), args_var_name.c_str());
     code_stream << aicpu_args_code;
     const std::string &cfg_holder_var_name = "op" + std::to_string(op_index) + "_cfg_holder";
     Om2LaunchKernelParam param;
@@ -264,7 +268,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
 
   // 需要确认以下是否这样处理合适，IsAllKernel是否代表是Aicore
   if (Om2CodegenUtils::IsAllKernel(task_type) || Om2CodegenUtils::IsAICoreKernel(static_cast<ccKernelType>(kernel_type))) {
-    GE_ASSERT_TRUE(!kernel_context.args_format().empty());
+    GE_ASSERT_TRUE(!kernel_context.args_format().empty(), "[OM2] kernel_context.args_format is empty");
     ArgsFormatInfo args_format_holder;
     GE_ASSERT_SUCCESS(
         ArgsFormatDesc::Parse(context.op_desc, kernel_context.args_format(), args_format_holder.arg_descs),
@@ -277,20 +281,25 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
         GetExtraArgsSize(context.op_desc, static_cast<ccKernelType>(kernel_type), args_format_holder);
     GELOGD("[OM2] Op:[%s] args size from_task:[%u], extra_size:[%zu]", context.op_desc->GetNamePtr(), args_size,
            extra_args_size);
-    GE_ASSERT_TRUE(!AddOverflow(args_size, static_cast<uint32_t>(extra_args_size), args_size));
+    GE_ASSERT_TRUE(!AddOverflow(args_size, static_cast<uint32_t>(extra_args_size), args_size),
+                 "[OM2] AddOverflow failed, op:[%s].", context.op_desc->GetNamePtr());
     context.args_info.args_sizes.push_back(args_size);
     context.args_info.args_offset.push_back(context.args_info.host_args_len);
 
     // 生成args代码
-    GE_ASSERT_SUCCESS(Om2ModelUtils::GenWorkspaceAddrsCode(context, workspace_addr_nodes_));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenWorkspaceAddrsCode(context, workspace_addr_nodes_),
+                    "GenWorkspaceAddrsCode failed");
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
+                    "GenInputAddrCode failed");
     GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
+                    "GenOutputAddrCode failed");
     GE_ASSERT_SUCCESS(GenArgsByArgsFormat(context, args_format_holder));
+                    "GenArgsByArgsFormat failed");
 
     context.args_info.host_args_len += args_size;
   } else if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
-    GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_));
-    GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true));
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenInputAddrCode(context, input_addr_nodes_), "GenInputAddrCode failed");
+    GE_ASSERT_SUCCESS(Om2ModelUtils::GenOutputAddrCode(context, output_addr_nodes_, true), "GenOutputAddrCode failed");
     args_addr_nodes_.resize(input_addr_nodes_.size() + output_addr_nodes_.size());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
@@ -630,7 +639,9 @@ Status KernelTaskCodeGenerator::ParseArgsFormat(TaskDistributionContext &context
   for (const auto &arg_format : arg_descs) {
     if (arg_format.addr_type == AddrType::INPUT_DESC) {
       GE_ASSERT(arg_format.ir_idx >= 0 &&
-                static_cast<size_t>(arg_format.ir_idx) < args_format_holder.ir_input_2_range.size());
+                static_cast<size_t>(arg_format.ir_idx) < args_format_holder.ir_input_2_range.size(),
+                "arg_format ir index [%zu] is out of range, max_size:[%zu].",
+                static_cast<size_t>(arg_format.ir_idx), args_format_holder.ir_input_2_range.size());
       const auto &ir_range = args_format_holder.ir_input_2_range[static_cast<size_t>(arg_format.ir_idx)];
       std::vector<int64_t> shape_info{0};  // placeholder for offset
       for (size_t idx = 0UL; idx < ir_range.second; ++idx) {
@@ -644,7 +655,9 @@ Status KernelTaskCodeGenerator::ParseArgsFormat(TaskDistributionContext &context
       args_format_holder.shape_infos.push_back(shape_info);
     } else if (arg_format.addr_type == AddrType::OUTPUT_DESC) {
       GE_ASSERT(arg_format.ir_idx >= 0 &&
-                static_cast<size_t>(arg_format.ir_idx) < args_format_holder.ir_output_2_range.size());
+                static_cast<size_t>(arg_format.ir_idx) < args_format_holder.ir_output_2_range.size(),
+                "arg_format ir index [%zu] is out of range, max_size:[%zu].",
+                static_cast<size_t>(arg_format.ir_idx), args_format_holder.ir_input_2_range.size());
       const auto &ir_range = args_format_holder.ir_output_2_range[static_cast<size_t>(arg_format.ir_idx)];
       std::vector<int64_t> shape_info{0};  // placeholder for offset
       args_format_holder.level1_addr_cnt += ir_range.second;
@@ -793,7 +806,8 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
   std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range = args_format_holder.ir_input_2_range;
   std::map<size_t, std::pair<size_t, size_t>> &ir_output_2_range = args_format_holder.ir_output_2_range;
   // append additional level1 addr
-  GE_ASSERT(dynamic_args_desc.size() == args_format_holder.shape_infos.size());
+  GE_ASSERT(dynamic_args_desc.size() == args_format_holder.shape_infos.size(),
+           "dynamic_args_desc.size not equals args_format_holder.shape_infos size");
   const auto op_index = context.op_index;
   for (size_t i = 0UL; i < dynamic_args_desc.size(); ++i) {
     auto &shape_info = args_format_holder.shape_infos[i];
@@ -841,11 +855,13 @@ Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &con
   for (const auto &arg_format : arg_descs) {
     switch (arg_format.addr_type) {
       case AddrType::INPUT_INSTANCE: {
-        GE_ASSERT_SUCCESS(GenInputOutputAddrByInstanceIndex(context, static_cast<size_t>(arg_format.ir_idx), true));
+        GE_ASSERT_SUCCESS(GenInputOutputAddrByInstanceIndex(context, static_cast<size_t>(arg_format.ir_idx), true),
+            "GenInputOutputAddrByInstanceIndex failed, arg_format.ir_idx[%zu]", static_cast<size_t>(arg_format.ir_idx));
         break;
       }
       case AddrType::OUTPUT_INSTANCE: {
-        GE_ASSERT_SUCCESS(GenInputOutputAddrByInstanceIndex(context, static_cast<size_t>(arg_format.ir_idx), false));
+        GE_ASSERT_SUCCESS(GenInputOutputAddrByInstanceIndex(context, static_cast<size_t>(arg_format.ir_idx), false),
+            "GenInputOutputAddrByInstanceIndex failed, arg_format.ir_idx[%zu]", static_cast<size_t>(arg_format.ir_idx));
         break;
       }
       case AddrType::INPUT_DESC:
@@ -856,16 +872,19 @@ Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &con
         break;
       case AddrType::INPUT: {
         GE_ASSERT_SUCCESS(
-            GenInputOutputAddr(context, args_format_holder, static_cast<size_t>(arg_format.ir_idx), true));
+            GenInputOutputAddr(context, args_format_holder, static_cast<size_t>(arg_format.ir_idx), true),
+            "GenInputOutputAddr failed, arg_format.ir_idx[%zu]", static_cast<size_t>(arg_format.ir_idx));
         break;
       }
       case AddrType::OUTPUT: {
         GE_ASSERT_SUCCESS(
-            GenInputOutputAddr(context, args_format_holder, static_cast<size_t>(arg_format.ir_idx), false));
+            GenInputOutputAddr(context, args_format_holder, static_cast<size_t>(arg_format.ir_idx), false),
+            "GenInputOutputAddr failed, arg_format.ir_idx[%zu]", static_cast<size_t>(arg_format.ir_idx));
         break;
       }
       case AddrType::WORKSPACE: {
-        GE_ASSERT_SUCCESS(GenWorkspaceAddr(context, arg_format.ir_idx));
+        GE_ASSERT_SUCCESS(GenWorkspaceAddr(context, arg_format.ir_idx),
+        "GenInputOutputAddr failed, arg_format.ir_idx[%zu]", static_cast<size_t>(arg_format.ir_idx));
         break;
       }
       case AddrType::PLACEHOLDER: {
@@ -890,7 +909,8 @@ Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &con
         return FAILED;
     }
   }
-  GE_ASSERT_SUCCESS(AssembleShapeInfoAddrs(context, dynamic_args_desc, level_addr_idx, args_format_holder));
+  GE_ASSERT_SUCCESS(AssembleShapeInfoAddrs(context, dynamic_args_desc, level_addr_idx, args_format_holder),
+                  "AssembleShapeInfoAddrs failed");
   GELOGD("[OM2] All Args are successfully generated according to the args format.");
 
   return SUCCESS;
