@@ -49,11 +49,11 @@ void WriteArgManagerSource(Program &program, AstNode *node) {
 
 Status GetModelInputNumber(const GeModelPtr &ge_model, size_t &input_num) {
   auto compute_graph = ge_model->GetGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(compute_graph, "compute_graph is null");
   uint32_t input_count = 0U;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc, "op_desc is null");
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       input_count++;
     }
@@ -64,11 +64,11 @@ Status GetModelInputNumber(const GeModelPtr &ge_model, size_t &input_num) {
 
 Status GetModelOutputNumber(const GeModelPtr &ge_model, size_t &output_num) {
   auto compute_graph = ge_model->GetGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(compute_graph, "compute_graph is null");
   uint32_t output_count = 0U;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc, "op_desc is null");
     if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {
       output_count += op_desc->GetAllInputsSize();
     }
@@ -79,7 +79,7 @@ Status GetModelOutputNumber(const GeModelPtr &ge_model, size_t &output_num) {
 
 Status GetStreamFlags(const GeModelPtr &ge_model, std::vector<std::string> &stream_flags_list) {
   auto compute_graph = ge_model->GetGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(compute_graph, "compute_graph is null");
   std::vector<int64_t> huge_stream_list;
   (void)AttrUtils::GetListInt(ge_model, ATTR_MODEL_HUGE_STREAM_LIST, huge_stream_list);
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
@@ -286,7 +286,7 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
 
 Status ProgramGenerator::GenRegisterKernelsImpl(Program &program) {
   const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
-  GE_ASSERT_NOTNULL(model_task_def);
+  GE_ASSERT_NOTNULL(model_task_def, "model_task_def is null");
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   std::vector<AstNode *> ast_nodes;
   for (size_t i = 0UL; i < task_size; ++i) {
@@ -299,7 +299,8 @@ Status ProgramGenerator::GenRegisterKernelsImpl(Program &program) {
         Om2CodegenUtils::RequireBinaryKernel(static_cast<ModelTaskType>(task_def->type()))) {
       const OpDescPtr op_desc = FindOpDescByIndex(op_index);
       GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %ld.", op_index);
-      GE_ASSERT_SUCCESS(GenBinRegisterCode(ast_ctx_, ast_nodes, op_desc, *task_def, func_handle_indices_));
+      GE_ASSERT_SUCCESS(GenBinRegisterCode(ast_ctx_, ast_nodes, op_desc, *task_def, func_handle_indices_),
+                      "[OM2] Failed to gen bin register code");
     }
   }
   runtime_param_.kernel_bin_num = func_handle_indices_.size();
@@ -396,10 +397,10 @@ Status ProgramGenerator::GenConstInputs(std::vector<AstNode *> &const_input_ast_
 
 Status BuildOpInputEdges(const ComputeGraphPtr &compute_graph,
                          std::unordered_map<int64_t, OpInputEdges> &op_id_to_input_edges) {
-  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(compute_graph, "compute_graph is null");
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc, "op_desc is null");
     int64_t op_id = op_desc->GetId();
     OpInputEdges edges;
     const size_t all_inputs_size = op_desc->GetAllInputsSize();
@@ -410,7 +411,7 @@ Status BuildOpInputEdges(const ComputeGraphPtr &compute_graph,
   }
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc, "op_desc is null");
     int64_t op_id = op_desc->GetId();
     const auto &in_anchors = node->GetAllInDataAnchorsPtr();
     for (size_t i = 0; i < in_anchors.size(); ++i) {
@@ -513,21 +514,21 @@ Status ProgramGenerator::Init(const GeModelPtr &model) {
   aicpu_task_num_ = 0U;
   model_io_offsets_.clear();
 
-  GE_ASSERT_NOTNULL(ge_model_);
-  GE_ASSERT_SUCCESS(PrepareGraphData());
-  GE_ASSERT_SUCCESS(InitRuntimeParams());
-  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators());
+  GE_ASSERT_NOTNULL(ge_model_, "ge_model is null");
+  GE_ASSERT_SUCCESS(PrepareGraphData(), "Failed to prepare graph data");
+  GE_ASSERT_SUCCESS(InitRuntimeParams(), "Failed to init runtime params");
+  GE_ASSERT_SUCCESS(CreateTaskCodeGenerators(), "Failed to create task code generators");
   return SUCCESS;
 }
 
 Status ProgramGenerator::PrepareGraphData() {
   const auto compute_graph = ge_model_->GetGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(compute_graph, "compute_graph is null");
 
   for (const auto &node : compute_graph->GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node);
+    GE_ASSERT_NOTNULL(node, "node is null");
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc, "op_desc is null");
     GE_ASSERT_TRUE(!Om2CodegenUtils::IsUnsupportedNodeType(op_desc->GetType()),
                    "[OM2] Unsupported node type %s, op_name=%s", op_desc->GetType().c_str(),
                    op_desc->GetName().c_str());
@@ -548,7 +549,7 @@ Status ProgramGenerator::InitRuntimeParams() {
 
 Status ProgramGenerator::CreateTaskCodeGenerators() {
   const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
-  GE_ASSERT_NOTNULL(model_task_def);
+  GE_ASSERT_NOTNULL(model_task_def, "model_task_def is null");
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   task_code_generator_list_.resize(task_size);
   for (size_t i = 0UL; i < task_size; ++i) {
@@ -670,9 +671,9 @@ inline std::vector<uint64_t> FlattenHostArgs(Args&&... args) {
 
 Status ProgramGenerator::GenInterfaceHeaderCommonPart(Program &program) {
   size_t input_num = 0U;
-  GE_ASSERT_SUCCESS(GetModelInputNumber(ge_model_, input_num));
+  GE_ASSERT_SUCCESS(GetModelInputNumber(ge_model_, input_num), "Failed to get model input number");
   size_t output_num = 0U;
-  GE_ASSERT_SUCCESS(GetModelOutputNumber(ge_model_, output_num));
+  GE_ASSERT_SUCCESS(GetModelOutputNumber(ge_model_, output_num), "Failed to get model output number");
   std::string content = R"(constexpr int32_t INPUT_NUM = )" + std::to_string(input_num) + R"(;
 constexpr int32_t OUTPUT_NUM = )" +
                         std::to_string(output_num) + R"(;
@@ -849,7 +850,7 @@ void ProgramGenerator::GenOm2ModelDestructor(Program &program) {
 
 Status ProgramGenerator::GenInitResourcesImpl(Program &program) {
   auto model_task_def = ge_model_->GetModelTaskDefPtr();
-  GE_ASSERT_NOTNULL(model_task_def);
+  GE_ASSERT_NOTNULL(model_task_def, "model_task_def is null");
 
   std::stringstream code;
   EMIT_CODE(code, R"(aclError Om2Model::InitResources() {
@@ -871,7 +872,7 @@ Status ProgramGenerator::GenInitResourcesImpl(Program &program) {
   if (runtime_param_.stream_num > 0U) {
     EMIT_CODE(code, "  // 创建下沉Stream并绑定模型");
     std::vector<std::string> stream_flags_list(runtime_param_.stream_num);
-    GE_ASSERT_SUCCESS(GetStreamFlags(ge_model_, stream_flags_list));
+    GE_ASSERT_SUCCESS(GetStreamFlags(ge_model_, stream_flags_list), "Failed to get stream flags");
     std::stringstream create_and_bind_stream_content;
     for (uint32_t i = 0U; i < runtime_param_.stream_num; ++i) {
       const std::string &flag_var_name = "stream" + std::to_string(i) + "_flag";
@@ -979,13 +980,13 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "aclError Om2Model::Load() {"));
   const ComputeGraphPtr compute_graph = ge_model_->GetGraph();
   const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
-  GE_ASSERT_NOTNULL(model_task_def);
+  GE_ASSERT_NOTNULL(model_task_def, "model_task_def is null");
   const size_t task_size = static_cast<size_t>(model_task_def->task_size());
   std::vector<AstNode *> distribution_code;
   std::unordered_set<ModelTaskType> model_task_types;
 
   std::unordered_map<int64_t, OpInputEdges> op_id_to_input_edges;
-  GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges));
+  GE_ASSERT_SUCCESS(BuildOpInputEdges(compute_graph, op_id_to_input_edges), "Failed to build op inputs edges");
   std::unordered_map<int64_t, std::string> weight_offset_to_varname;
   std::vector<AstNode *> const_input_ast_nodes;
   for (size_t i = 0UL; i < task_size; ++i) {
@@ -997,7 +998,8 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
     const auto op_index = task_code_generator->ParseOpIndex(*task_def);
     if (model_task_types.find(task_type) == model_task_types.end()) {
       TaskDistributionImplContext task_codegen_ctx = {.ast_ctx = ast_ctx_, .nodes = dist_impl_code};
-      GE_ASSERT_SUCCESS(task_code_generator->GenDistributionImplCode(task_codegen_ctx));
+      GE_ASSERT_SUCCESS(task_code_generator->GenDistributionImplCode(task_codegen_ctx),
+                       "Failed to generate distribution code");
       model_task_types.insert(task_type);
     }
     if (op_index == kInvalidOpIndex) {
@@ -1006,11 +1008,13 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
         *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
         runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_offsets_
       };
-      GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
+      GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx),
+                      "Failed to generate distribution code");
     } else {
       const OpDescPtr op_desc = FindOpDescByIndex(op_index);
       GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %ld.", op_index);
-      GE_ASSERT_SUCCESS(GenConstInputs(const_input_ast_nodes, op_desc, weight_offset_to_varname));
+      GE_ASSERT_SUCCESS(GenConstInputs(const_input_ast_nodes, op_desc, weight_offset_to_varname),
+                     "Failed to generate const_inputs");
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, op_desc,
         *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
@@ -1022,7 +1026,8 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
         aicpu_task_num_++;
       }
-      GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
+      GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx),
+                      "Failed to generate distribution code");
     }
     GELOGI("[OM2] Task launch code is generated, op_index=%ld, task_type=%d", op_index, task_type);
   }
@@ -1044,19 +1049,19 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   std::stringstream input_memcpy_tensor_data_async_content;
   std::stringstream output_memcpy_tensor_data_async_content;
   auto compute_graph = ge_model_->GetGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_NOTNULL(compute_graph, "compute_graph is null");
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc, "op_desc is null");
     if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
       uint32_t tmp_index = input_data_index;
       if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
         GELOGD("[OM2] Get new index %u, old %u", tmp_index, input_data_index);
       }
       auto output_offsets = op_desc->GetOutputOffset();
-      GE_ASSERT_TRUE(!output_offsets.empty());
+      GE_ASSERT_TRUE(!output_offsets.empty(), "op_desc %s output_offsets is empty", op_desc->GetName().c_str());
       model_io_offsets_.emplace(output_offsets[0]);
       const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
       input_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
@@ -1228,7 +1233,7 @@ Status ProgramGenerator::GenerateInterfaceHeader(Program &program) {
   GenInterfaceHeaderMacros(program);
   GenInterfaceHeaderCommonFunc(program);
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, "namespace om2 {"));
-  GE_ASSERT_SUCCESS(GenInterfaceHeaderCommonPart(program));
+  GE_ASSERT_SUCCESS(GenInterfaceHeaderCommonPart(program), "Failed to generate interface header common part");
   GenInterfaceHeaderOm2ArgsTableClass(program);
   GenInterfaceHeaderOm2ModelClass(program);
   WriteInterfaceHeader(program, RAW_CODE_STMT(ast_ctx_, "} // namespace om2"));
@@ -1241,7 +1246,7 @@ Status ProgramGenerator::GenerateResourcesSource(Program &program) {
   WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace om2 {")));
   GenOm2ModelConstructor(program);
   GenOm2ModelDestructor(program);
-  GE_ASSERT_SUCCESS(GenInitResourcesImpl(program));
+  GE_ASSERT_SUCCESS(GenInitResourcesImpl(program),"Failed to generate init resources impl");
   GenReleaseResourcesImpl(program);
   WriteResourcesSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
   GELOGD("[OM2] Interface header file code is generated.");
@@ -1252,7 +1257,7 @@ Status ProgramGenerator::GenerateArgsManagerSource(Program &program) {
   WriteArgManagerSource(program, RAW_CODE_STMT(ast_ctx_, "#include \"" + ge_model_->GetName() + "_interface.h\"\n"));
   WriteArgManagerSource(program, RAW_CODE_STMT(ast_ctx_, ("namespace om2 {")));
   std::vector<AstNode *> args_table_impl_ast_nodes;
-  GE_ASSERT_SUCCESS(GenArgsTableImpl(args_table_impl_ast_nodes));
+  GE_ASSERT_SUCCESS(GenArgsTableImpl(args_table_impl_ast_nodes), "Failed to generate args table impl");
   program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kArgsManagerFile)].end(), args_table_impl_ast_nodes.begin(),
       args_table_impl_ast_nodes.end());
@@ -1269,7 +1274,7 @@ Status ProgramGenerator::GenerateKernelRegSource(Program &program) {
   GenKernelRegCommonFuncs(program);
   GenKernelRegFuncsImpl(program);
   WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace")));
-  GE_ASSERT_SUCCESS(GenRegisterKernelsImpl(program));
+  GE_ASSERT_SUCCESS(GenRegisterKernelsImpl(program), "Failed to generate kernel registers impl");
   WriteKernelRegSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace om2")));
   GELOGD("[OM2] Kernel Reg source file code is generated.");
   return SUCCESS;
@@ -1285,13 +1290,13 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
   std::vector<AstNode *> run_impl_code;
   std::vector<AstNode *> load_impl_code;
   std::vector<AstNode *> dist_impl_code;
-  GE_ASSERT_SUCCESS(GenRunImpl(run_impl_code));
+  GE_ASSERT_SUCCESS(GenRunImpl(run_impl_code), "Failed to generate run impl");
   GE_ASSERT_SUCCESS(GenLoadImpl(load_impl_code, dist_impl_code));
   program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].insert(
       program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].end(), dist_impl_code.begin(),
       dist_impl_code.end());
   if (aicpu_task_num_ > 0UL) {
-    GE_ASSERT_SUCCESS(GenAicpuArgsCommon(program));
+    GE_ASSERT_SUCCESS(GenAicpuArgsCommon(program), "Failed to generate AICPU args common");
   }
   WriteLoadAndRunSource(program, RAW_CODE_STMT(ast_ctx_, ("} // namespace")));
   program[static_cast<size_t>(GeneratedFileIndex::kLoadingAndRunningFile)].insert(
