@@ -30,6 +30,7 @@ target_include_directories(om2_executor PRIVATE
         ${AIR_CODE_DIR}/base/
         ${AIR_CODE_DIR}/inc/
         ${AIR_CODE_DIR}/inc/framework
+        ${AIR_CODE_DIR}/inc/external
 )
 
 target_link_libraries(om2_executor PRIVATE
