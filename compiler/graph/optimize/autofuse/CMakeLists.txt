@@ -40,8 +40,8 @@ set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
 set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 if (ENABLE_OPEN_SRC)
-    set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
-    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
+    set(GE_METADEF_DIR ${CODE_ROOT_DIR}/../../../../graph_metadef)
+    set(GE_METADEF_INC_DIR ${CODE_ROOT_DIR}/../../../../inc/graph_metadef)
 
     if (NOT DEFINED ASCEND_3RD_LIB_PATH)
         set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)

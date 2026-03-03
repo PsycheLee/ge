@@ -9,11 +9,11 @@ add_executable(optimize_ut
 )
 
 target_include_directories(optimize_ut PRIVATE
-        ${AIR_CODE_DIR}/
-        ${AIR_CODE_DIR}/tests/autofuse/ut/optimize
-        ${AIR_CODE_DIR}/tests/autofuse/depends/runtime/src
-        ${AIR_CODE_DIR}/tests/autofuse/framework/easy_asc_graph
         ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/../../../../
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/ut/optimize
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/framework/easy_asc_graph
         ${CODE_ROOT_DIR}/autofuse
 )
 

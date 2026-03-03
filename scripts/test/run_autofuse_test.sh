@@ -20,7 +20,6 @@ PYTHON_LIB_PATH=${BUILD_PATH}/compiler/graph/optimize/autofuse/compiler/py_modul
 PYTHON_MODULE_PATH=${BASEPATH}/compiler/graph/optimize/autofuse/compiler/python/
 TESTS_ST_PATH="${BASEPATH}/tests/autofuse/st/"
 RUN_V35_TESTS="off"
-BUILD_TARGETS=""
 
 # print usage message
 usage() {
@@ -182,6 +181,9 @@ build_ascgen-dev() {
               -D BUILD_METADEF=ON \
               -D TESTS_ST_PATH=${TESTS_ST_PATH} \
               -D ENABLE_PKG=${ENABLE_PKG} \
+              -D ENABLE_TEST=${ENABLE_TEST_FLAG} \
+              -D ENABLE_GE_UT=${ENABLE_GE_UT_FLAG} \
+              -D ENABLE_GE_ST=${ENABLE_GE_ST_FLAG} \
               -D ENABLE_LLT_PKG=ON"
 
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
@@ -192,6 +194,13 @@ build_ascgen-dev() {
 
   cmake $CMAKE_ARGS ..
 
+  make -j${THREAD_NUM} pyautofuse
+  if [ $? -ne 0 ]
+  then
+    env
+    echo "execute command: make -j autofuse pyautofuse failed."
+    return 1
+  fi
   mk_dir "${METADEF_LIB_PATH}"
   echo "$(date '+%F %T') cp metadef libs from ${BUILD_PATH} to ${METADEF_LIB_PATH}"
 }
@@ -238,18 +247,20 @@ build_test_ascendc_api_test() {
 build_test() {
   echo "$(date '+%F %T') create build directory and build ascgen-dev";
   cd "${BUILD_PATH}"
+
   env
-  if [[ "X$BUILD_TARGETS" = "X" ]]; then
-    MAKE_TEST_TARGET="test_main"
-    make -j${THREAD_NUM} $MAKE_TEST_TARGET
-    if [ $? -ne 0 ]
-    then
-      env
-      echo "execute command: make -j test_main failed."
-      return 1
-    fi
-    echo "test_main make success!"
+
+  MAKE_TEST_TARGET="test_main"
+  make -j${THREAD_NUM} $MAKE_TEST_TARGET
+
+  if [ $? -ne 0 ]
+  then
+    env
+    echo "execute command: make -j test_main failed."
+    return 1
   fi
+
+  echo "$(date '+%F %T') run test_main success!"
 
   cd ${BUILD_PATH}/tests/autofuse/ut/
   RUN_TEST_CASE=${BUILD_PATH}/tests/autofuse/ut/test_main && ${RUN_TEST_CASE}
@@ -258,7 +269,6 @@ build_test() {
     echo "execute command: test_main  failed."
     return 1
   fi
-  echo "$(date '+%F %T') run test_main success!"
   cd -
   echo "$(date '+%F %T') ascgen-dev test success!"
 }
@@ -293,14 +303,11 @@ build_test_ascir_st() {
 build_ut_optimize() {
   echo "$(date '+%F %T') create build directory and build optimize ut";
   cd "${BUILD_PATH}"
-  if [[ "X$BUILD_TARGETS" = "X" ]]; then
-    make -j${THREAD_NUM} optimize_ut
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: make optimize_ut failed."
-      return 1
-    fi
-    echo "optimize_ut make successfully!"
+  make -j${THREAD_NUM} optimize_ut
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make optimize_ut failed."
+    return 1
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/optimize/optimize_ut  ${OUTPUT_PATH}
@@ -312,20 +319,17 @@ build_ut_optimize() {
     return 1
   fi
 
-  echo "$(date '+%F %T') optimize_ut test successfully!"
+  echo "$(date '+%F %T') optimize_st test successfully!"
 }
 
 build_ut_common () {
   echo "$(date '+%F %T') create build directory and build test_common";
   cd "${BUILD_PATH}"
-  if [[ "X$BUILD_TARGETS" = "X" ]]; then
-    make -j${THREAD_NUM} test_common
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: make test_common failed."
-      return 1
-    fi
-    echo "test_common test make successfully!"
+  make -j${THREAD_NUM} test_common
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make test_common failed."
+    return 1
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/common/test_common  ${OUTPUT_PATH}
@@ -362,14 +366,11 @@ build_st_optimize() {
 build_ut_autofusion() {
   echo "$(date '+%F %T') create build directory and build autofusion ut";
   cd "${BUILD_PATH}"
-  if [[ "X$BUILD_TARGETS" = "X" ]]; then
-    make -j${THREAD_NUM} autofusion_ut
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: make autofusion_ut failed."
-      return 1
-    fi
-    echo "$(date '+%F %T') autofusion_ut make successfully!"
+  make -j${THREAD_NUM} autofusion_ut
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make autofusion_ut failed."
+    return 1
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/autofuse/autofusion_ut  ${OUTPUT_PATH}
@@ -407,13 +408,11 @@ build_st_autofuse() {
 build_pyautofuse() {
   echo "create build directory and build pyautofuse";
   cd "${BUILD_PATH}"
-  if [[ "X$BUILD_TARGETS" = "X" ]]; then
-    make -j${THREAD_NUM} pyautofuse
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: make pyautofuse failed."
-      return 1
-    fi
+  make -j${THREAD_NUM} pyautofuse
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make pyautofuse failed."
+    return 1
   fi
 }
 
@@ -818,14 +817,26 @@ build_ut_att() {
   echo "create build directory and build att ut";
 
   cd "${BUILD_PATH}"
-  if [[ "X$BUILD_TARGETS" = "X" ]]; then
-    make -j${THREAD_NUM} att_ut
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: make att_ut failed."
-      return 1
-    fi
-    echo "att_ut make successfully!"
+  CMAKE_ARGS="-D CMAKE_C_COMPILER=gcc \
+              -D CMAKE_CXX_COMPILER=g++ \
+              -D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
+              -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
+              -D CMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
+              -D ASCEND_INSTALL_LIB_PATH=${ASCEND_INSTALL_LIB_PATH} \
+              -D ENABLE_OPEN_SRC=True \
+              -D ENABLE_SYMENGINE=True \
+              -D BUILD_METADEF=ON \
+              -D RUN_ATT_TEST=1 \
+              -D ENABLE_PKG=${ENABLE_PKG} \
+              -D ENABLE_TEST=True \
+              -D ENABLE_GE_UT=on \
+              -D ENABLE_LLT_PKG=ON"
+  cmake $CMAKE_ARGS ..
+  make -j${THREAD_NUM} att_ut
+  if [ $? -ne 0 ]
+  then
+    echo "execute command: make att_ut failed."
+    return 1
   fi
 
   cp ${BUILD_PATH}/tests/autofuse/ut/att/att_ut  ${OUTPUT_PATH}
@@ -883,18 +894,6 @@ build_st_att() {
   echo "$(date '+%F %T') att_st test successfully!"
 }
 
-build_framework_targets() {
-  BUILD_TARGETS="att_ut autofusion_ut optimize_ut test_main pyautofuse test_common"
-  echo "ut target make start, target = ${BUILD_TARGETS}"
-  make -j${THREAD_NUM} ${BUILD_TARGETS}
-  if [ $? -ne 0 ]
-  then
-    echo "execute command: make ut target failed."
-    return 1
-  fi
-  echo "ut targets make successfully!"
-}
-
 build_ut() {
   echo "build_ut start, mode = ${MODEL_NAME}."
   case ${MODEL_NAME} in
@@ -915,24 +914,15 @@ build_ut() {
       build_ut_common || { echo "test ut common failed."; exit 1; }
       ;;
     "ascendc_api")
-      build_ut_att || { echo "failed to build and run att ut."; exit 1; }
       build_test_ascendc_api_test || { echo "failed to build and run ascendc_api ."; exit 1; }
       ;;
     "framework")
-      # build_framework_targets || { echo "failed to build ut."; exit 1; }
-      build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
+      build_ut_att || { echo "failed to build and run att ut."; exit 1; }
       build_ut_optimize || { echo "failed to build and run optimize ut."; exit 1; }
-      #build_ut_att || { echo "failed to build and run att ut."; exit 1; }
+      build_ut_autofusion || { echo "failed to build and run autofusion ut."; exit 1; }
       build_ut_common || { echo "test ut common failed."; exit 1; }
       build_test || { echo "test build failed."; exit 1; }
       py_module_ut || { echo "run py module ut failed."; exit 1; }
-      echo "TEST_PRINT_BEGIN"
-      cd ${BUILD_PATH}
-      ls -al
-      echo ""
-      grep -r '../../../'
-      cd -
-      echo "TEST_PRINT_END"
       ;;
     "all")
       build_ut_att || { echo "failed to build and run att ut."; exit 1; }
