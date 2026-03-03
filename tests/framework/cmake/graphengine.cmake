@@ -385,6 +385,7 @@ target_link_libraries(graphengine PUBLIC
     ${STUB_LIBS}
     metadef_graph
     crypto_static
+    minizip_static
     data_flow_base
     aihacb_autofusion_stub -lstdc++fs
 )
