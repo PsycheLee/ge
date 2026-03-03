@@ -156,7 +156,7 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
       "fake_test/data/model_0/runtime/g1_args_manager.cpp",
       "fake_test/data/model_0/runtime/g1_load_and_run.cpp",
       "fake_test/data/model_0/runtime/g1_interface.h",
-      "fake_test/data/model_0/runtime/CMakeLists.txt",
+      "fake_test/data/model_0/runtime/Makefile",
       "fake_test/data/model_0/runtime/libg1_om2.so",
       "fake_test/data/constants/constant_0",
       "fake_test/data/constants/model_0_constants_config.json",

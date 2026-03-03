@@ -30,7 +30,7 @@ void Om2CodePrinter::InitDefaultFileInfo(const std::string &model_name, const st
   SetFileInfo(GeneratedFileIndex::kArgsManagerFile, model_name + "_args_manager.cpp", base_dir);
   SetFileInfo(GeneratedFileIndex::kKernelRegistryFile, model_name + "_kernel_reg.cpp", base_dir);
   SetFileInfo(GeneratedFileIndex::kLoadingAndRunningFile, model_name + "_load_and_run.cpp", base_dir);
-  SetFileInfo(GeneratedFileIndex::kCMakeListsFile, "CMakeLists.txt", base_dir);
+  SetFileInfo(GeneratedFileIndex::kCMakeListsFile, "Makefile", base_dir);
 }
 
 Status Om2CodePrinter::WriteFiles(const std::string &target_path) {
