@@ -2485,8 +2485,11 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
    // 支持二次Tiling：在第一个namespace optiling中extern声明全局变量（定义在GenTilingTail中）
-   tiling_func_.AddLine("// 支持二次Tiling：全局变量，用于传递调整后的核数比例");
-   tiling_func_.AddLine("extern thread_local double g_secondary_tiling_ratio;");
+   // PGO场景不需要此全局变量声明
+   if (!config_.enable_autofuse_pgo) {
+     tiling_func_.AddLine("// 支持二次Tiling：全局变量，用于传递调整后的核数比例");
+     tiling_func_.AddLine("extern thread_local double g_secondary_tiling_ratio;");
+   }
    if (!is_uniq_group_) {
       GenTilingHeadMultiGroup();
    }
