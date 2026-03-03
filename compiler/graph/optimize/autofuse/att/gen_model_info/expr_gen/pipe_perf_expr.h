@@ -38,7 +38,7 @@ private:
 
   // 获取node 性能计算表达式
   ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) const;
+                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, int type_index, bool tail_shape = false) const;
 
   // 获取node loop times
   ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, TenaryOp &cur_exe_time) const;

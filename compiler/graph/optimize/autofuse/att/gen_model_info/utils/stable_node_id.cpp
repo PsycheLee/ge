@@ -10,25 +10,27 @@
 
 #include "stable_node_id.h"
 #include "parser/tuning_space.h"
+#include "base/base_types.h"
 
 namespace att {
 
 namespace {
 // 获取张量形状摘要
-std::string GetShapeSummary(const ge::AscTensor *tensor) {
+std::string GetShapeSummary(const Tensor *tensor) {
   if (!tensor) {
     return "[]";
   }
-  const auto &shape = tensor->attr.shape.GetDims();
-  if (shape.empty()) {
+  const auto &repeat = tensor->repeat;
+  if (repeat.empty()) {
     return "scalar";
   }
+  // 将所有维度连接成一个字符串
   std::string result = "[";
-  for (size_t i = 0; i < shape.size(); ++i) {
+  for (size_t i = 0; i < repeat.size(); ++i) {
     if (i > 0) {
       result += ",";
     }
-    result += std::to_string(shape[i]);
+    result += Str(repeat[i]);
   }
   result += "]";
   return result;
@@ -36,13 +38,12 @@ std::string GetShapeSummary(const ge::AscTensor *tensor) {
 } // namespace
 
 // 从 NodeInfo 构建稳定标识符
-StableNodeId BuildStableNodeId(const att::NodeInfo &node_info) {
+StableNodeId BuildStableNodeId(const att::NodeInfo &node_info, int type_index) {
   StableNodeId id;
   auto node = node_info.node_ptr;
 
   id.op_type = node->GetType();
-  // 不再使用 topo_index（有随机性）
-  // 不再使用 original_name（不需要）
+  id.type_index = type_index;
 
   // 获取输入形状
   for (const auto &tensor : node_info.inputs) {

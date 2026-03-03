@@ -16,43 +16,42 @@
 
 namespace att {
 
+struct NodeInfo;  // 前置声明
+
 // 算子稳定标识符，用于生成稳定的变量名
-// 变量名格式：{op_type}_in{input_shapes}_out{output_shapes}
-// 示例：Mul_in[32,64]_out[32,64]
+// 变量名格式：{op_type}{type_index}_in{input_shapes}_out{output_shapes}
+// 示例：Mul0_in[32,64]_out[32,64]、Mul1_in[16,128]_out[16,128]
 struct StableNodeId {
   std::string op_type;                    // 算子类型 (如 "Data", "Cast", "Mul")
+  int type_index;                          // 同类型算子的序号（按 NodeName 字典序）
   std::vector<std::string> input_shapes;  // 输入张量形状摘要
   std::vector<std::string> output_shapes; // 输出张量形状摘要
 
-  // 生成稳定的变量名前缀：{op_type}_in{shapes}_out{shapes}
-  // 不使用 topo_index（因为它也有随机性）
+  // 生成稳定的变量名前缀：{op_type}{type_index}_in{shapes}_out{shapes}
   std::string GetVarPrefix() const {
-    std::string prefix = op_type;
-    if (!input_shapes.empty()) {
-      prefix += "_in" + GetShapesString(input_shapes);
-    }
-    if (!output_shapes.empty()) {
-      prefix += "_out" + GetShapesString(output_shapes);
-    }
+    std::string prefix = op_type + std::to_string(type_index);
+    // 始终添加 _in 和 _out，即使形状为空
+    prefix += "_in" + (input_shapes.empty() ? "[]" : GetShapesString(input_shapes));
+    prefix += "_out" + (output_shapes.empty() ? "[]" : GetShapesString(output_shapes));
     return prefix;
   }
 
  private:
   static std::string GetShapesString(const std::vector<std::string> &shapes) {
-    if (shapes.empty()) {
-      return "[]";
-    }
-    std::string result = "[";
+    // shapes 每个元素已经是 "[x,y]" 格式，直接用逗号连接
+    std::string result;
     for (size_t i = 0; i < shapes.size(); ++i) {
       if (i > 0) {
         result += ",";
       }
       result += shapes[i];
     }
-    result += "]";
     return result;
   }
 };
+
+// 从 NodeInfo 构建稳定标识符
+StableNodeId BuildStableNodeId(const NodeInfo &node_info, int type_index);
 
 } // namespace att
 
