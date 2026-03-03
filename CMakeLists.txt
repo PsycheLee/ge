@@ -612,7 +612,6 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
         else ()
             message(WARNING "ENV TOOLCHAIN_DIR is not defined, can't build udf device pkg!!!")
         endif ()
-        
         include(cmake/package.cmake)
     endif()
 endif()
