@@ -22,12 +22,15 @@ namespace ge {
 using Program = std::array<std::vector<AstNode *>, static_cast<size_t>(GeneratedFileIndex::kEnd)>;
 
 class Om2Codegen {
- public:
+public:
   ~Om2Codegen();
+
   Status Om2CodegenAndCompile(const GeModelPtr &ge_model, std::vector<std::string> &output_file_paths);
+
+private:
   void CleanOm2WorkDir() const;
 
- private:
+private:
   std::string ws_dir_;
   bool is_code_compiled_ = false;
 };
