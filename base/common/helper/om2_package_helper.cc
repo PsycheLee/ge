@@ -223,7 +223,7 @@ Status Om2PackageHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::st
   // 4. Save meta infos of the compiled model
   GE_ASSERT_SUCCESS(SaveModelInfo(zip_writer, ge_model, 0UL));
   // 5. Save archive manifest
-  GE_ASSERT_SUCCESS(SaveManifest(zip_writer, ge_model, ge_root_model));
+  GE_ASSERT_SUCCESS(SaveManifest(zip_writer, ge_root_model));
 
   // Complete packaging
   GE_ASSERT_TRUE(zip_writer->SaveModelDataToFile());
@@ -307,7 +307,7 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
   return SUCCESS;
 }
 
-Status Om2PackageHelper::SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
+Status Om2PackageHelper::SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_writer,
                                       const GeRootModelPtr &ge_root_model) {
   JsonFile json_file;
   json_file.Set<std::string>(OM2_ARCHIVE_VERSION, OM2_ARCHIVE_VERSION_VALUE);
