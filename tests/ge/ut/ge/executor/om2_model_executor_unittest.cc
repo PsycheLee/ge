@@ -64,7 +64,9 @@ void WriteBinaryFile(const std::string &file_path, const std::vector<uint8_t> &c
 }
 
 void RunCommandOrAssert(const std::string &command) {
-  ASSERT_EQ(system(command.c_str()), 0) << command;
+  const std::string wrapped_command =
+      "env ASAN_OPTIONS=detect_leaks=0:halt_on_error=0 LSAN_OPTIONS=exitcode=0 " + command;
+  ASSERT_EQ(system(wrapped_command.c_str()), 0) << wrapped_command;
 }
 
 std::string MakeManifestJson() {

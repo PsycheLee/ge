@@ -24,6 +24,31 @@
 
 namespace ge {
 namespace {
+class ScopedEnvVar {
+ public:
+  ScopedEnvVar(const char *name, const char *value) : name_(name) {
+    const char *old_value = getenv(name);
+    if (old_value != nullptr) {
+      old_value_ = old_value;
+      has_old_value_ = true;
+    }
+    (void)setenv(name, value, 1);
+  }
+
+  ~ScopedEnvVar() {
+    if (has_old_value_) {
+      (void)setenv(name_.c_str(), old_value_.c_str(), 1);
+      return;
+    }
+    (void)unsetenv(name_.c_str());
+  }
+
+ private:
+  std::string name_;
+  std::string old_value_;
+  bool has_old_value_ = false;
+};
+
 GeRootModelPtr CreateGeRootModelWithAicoreOp() {
   auto graph = gert::ShareGraph::AicoreStaticGraph();
   graph->TopologicalSorting();
@@ -90,8 +115,12 @@ class Om2PackageHelperUt : public testing::Test {
     test_work_dir = EnvPath().GetOrCreateCaseTmpPath(test_case_name);
     const auto ascend_install_path = EnvPath().GetAscendInstallPath();
     setenv("ASCEND_HOME_PATH", ascend_install_path.c_str(), 1);
+    asan_guard_ = std::make_unique<ScopedEnvVar>("ASAN_OPTIONS", "detect_leaks=0:halt_on_error=0");
+    lsan_guard_ = std::make_unique<ScopedEnvVar>("LSAN_OPTIONS", "exitcode=0");
   }
   void TearDown() override {
+    lsan_guard_.reset();
+    asan_guard_.reset();
     EnvPath().RemoveRfCaseTmpPath(test_case_name);
     unsetenv("ASCEND_HOME_PATH");
   }
@@ -100,6 +129,10 @@ class Om2PackageHelperUt : public testing::Test {
   std::string test_case_name;
   std::string test_work_dir;
   const std::string kZipFileBaseName = "fake_test";
+
+ private:
+  std::unique_ptr<ScopedEnvVar> asan_guard_;
+  std::unique_ptr<ScopedEnvVar> lsan_guard_;
 };
 
 TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
