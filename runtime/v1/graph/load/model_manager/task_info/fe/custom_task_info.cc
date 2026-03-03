@@ -175,7 +175,7 @@ Status CustomTaskInfo::ConstructCustomKernelContextInputsOutputs(const ge::OpDes
 }
 
 // inputs layout is input tensors
-std::vector<void *> GetHolersRawPtr(const std::vector<std::unique_ptr<uint8_t[]>> &holders) {
+std::vector<void *> GetHoldersRawPtr(const std::vector<std::unique_ptr<uint8_t[]>> &holders) {
   std::vector<void *> holderRawPtr;
   holderRawPtr.reserve(holders.size());
   for (const auto &holder : holders) {
@@ -188,7 +188,7 @@ Status CustomTaskInfo::Distribute() {
   GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("CustomTaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
   const TaskProfGuarder prof_guarder(this);
-  GE_CHECK_NOTNULL(op_desc_);
+
   AscendString op_type(op_desc_->GetType().c_str());
   auto custom_op_ptr = CustomOpFactory::CreateCustomOp(op_type);
   GE_ASSERT_NOTNULL(custom_op_ptr);
@@ -197,11 +197,10 @@ Status CustomTaskInfo::Distribute() {
   GE_ASSERT_SUCCESS(ConstructCustomKernelContextInputsOutputs(op_desc_, inputs_holder, outputs_holder));
 
   std::vector<void *> ws_vec;
-  auto allocator = davinci_model_->GetAllocator();
   eager_context_holder_ = gert::KernelRunContextBuilder()
-      .Inputs(GetHolersRawPtr(inputs_holder))
-      .Inputs({sink_only_allocator_.get(), stream_, op_desc_.get()})
-      .Outputs(GetHolersRawPtr(outputs_holder))
+      .Inputs(GetHoldersRawPtr(inputs_holder))
+      .Inputs({sink_only_allocator_.get(), stream_})
+      .Outputs(GetHoldersRawPtr(outputs_holder))
       .Outputs({&ws_vec})
       .Build(op_desc_);
   auto eager_context = reinterpret_cast<gert::EagerOpExecutionContext *>(eager_context_holder_.context_);
