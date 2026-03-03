@@ -118,7 +118,8 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   const auto &pipe_vec_cost = std::string(pipe_costs[PipeType::AIV_VEC].Serialize().get());
   // 外抛for循环
   // dma==1时：
-  const auto &iter = pipe_vec_cost.find("((1.245 * eq_compare_node * eq_exe_time * z0t_size) + 37.3699989318848)");
+  // 变量名格式：Eq0_in[shapes]_out[shapes]_compare_node
+  const auto &iter = pipe_vec_cost.find("((1.245 * Eq0_in[z0t_size,2,10],[z0t_size,2,10]_out[z0t_size,2,10]_compare_node * eq_exe_time * z0t_size) + 37.3699989318848)");
   EXPECT_TRUE(iter != std::string::npos);
   for (const auto &pipe_cost : pipe_costs) {
     std::cout << "pipe_cost.first: " << static_cast<int32_t>(pipe_cost.first)
