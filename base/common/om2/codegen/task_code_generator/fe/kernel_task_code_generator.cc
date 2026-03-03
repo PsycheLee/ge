@@ -1,11 +1,12 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
+ */
 
 #include "kernel_task_code_generator.h"
 #include "common/om2/codegen/code_generator_factory.h"
@@ -169,8 +170,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.ShortDebugString().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.ShortDebugString().c_str());
     return FAILED;
@@ -295,8 +295,7 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.ShortDebugString().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.ShortDebugString().c_str());
     return FAILED;
@@ -371,8 +370,7 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
                                std::to_string(ext_info_size) + ", " + iow_addr_var_name + ", " + args_var_name + ".data());");
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.ShortDebugString().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d", static_cast<int32_t>(task_type));
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.ShortDebugString().c_str());
     return FAILED;
