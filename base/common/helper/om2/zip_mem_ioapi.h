@@ -11,10 +11,11 @@
 #ifndef BASE_COMMON_HELPER_ZIP_MEM_IOAPI_H
 #define BASE_COMMON_HELPER_ZIP_MEM_IOAPI_H
 #ifdef __cplusplus
-extern "C" {
-#endif
+
 #include <cstdint>
 #include "minizip/ioapi.h"
+extern "C" {
+#endif
 
 #define MEM_ZIP_OK (0)
 #define MEM_ZIP_ERROR (-1)

@@ -17,15 +17,8 @@
 
 #include "common/ge_common/ge_types.h"
 #include "zip_mem_ioapi.h"
-
-#ifdef __cplusplus
-extern "C" {
-#endif
 #include "minizip/zip.h"
 #include "minizip/unzip.h"
-#ifdef __cplusplus
-}
-#endif
 
 namespace ge {
 class RAIIZipArchive {
