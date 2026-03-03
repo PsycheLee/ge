@@ -942,7 +942,8 @@ Status StreamAllocator::InsertOneEventInTwoNodes(const EventType insert_event_ty
     return SUCCESS;
   }
 
-  if (((cur_node->GetType() == ENTER) || (cur_node->GetType() == REFENTER)) && (next_node->GetType() != STREAMACTIVE)) {
+  if (((cur_node->GetType() == ENTER) || OpTypeUtils::IsConstNode(cur_node->GetType()) || (
+         cur_node->GetType() == REFENTER)) && (next_node->GetType() != STREAMACTIVE)) {
     GELOGD("No need to insert %s between %s and %s.", GetEventTypeStr(insert_event_type).c_str(),
            cur_node->GetName().c_str(), next_node->GetName().c_str());
     return SUCCESS;
