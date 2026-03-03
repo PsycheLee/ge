@@ -270,6 +270,7 @@ void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
 bool IsNodeShouldLowering(const NodePtr &node) {
   std::string super_kernel_scope;
   if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
+    GraphFusionReasonStore::storeNodeFusionReason(node->GetName(), "it is in super kernel scope" + super_kernel_scope);
     GELOGI("Skip lowering node %s, because it is in super kernel scope %s", node->GetName().c_str(),
            super_kernel_scope.c_str());
     return false;
@@ -277,6 +278,7 @@ bool IsNodeShouldLowering(const NodePtr &node) {
   bool disable_autofuse_scope;
   if ((AttrUtils::GetBool(node->GetOpDesc(), "_disable_autofuse_scope", disable_autofuse_scope))
       && disable_autofuse_scope) {
+    GraphFusionReasonStore::storeNodeFusionReason(node->GetName(), "it is in disable autofuse scope");
     GELOGI("Skip lowering node %s, because it is in disable autofuse scope", node->GetName().c_str());
     return false;
   }
@@ -291,10 +293,12 @@ bool IsNodeShouldLowering(const NodePtr &node) {
   });
   // 空 -> 非空 不lowering
   if (is_indata_empty && !is_outdata_empty) {
+    GraphFusionReasonStore::storeNodeFusionReason(node->GetName(), "it is in empty tensor to nonempty tensor");
     GELOGI("Skip lowering node %s, because it is in empty tensor to nonempty tensor", node->GetName().c_str());
     return false;
   }
   if ((node->GetType() != NETOUTPUT) && !CheckIrSpec(node->GetOpDesc())) {
+    GraphFusionReasonStore::storeNodeFusionReason(node->GetName(), "failed to check IR compatibility");
     GELOGI("Skip lowering node %s, because failed to check IR compatibility.", node->GetName().c_str());
     return false;
   }
@@ -515,6 +519,9 @@ graphStatus LoweringManager::LowerImpl(const NodePtr &node) {
   auto op_type = node->GetType();
   auto iter = lowerings_.find(op_type);
   if (iter == lowerings_.end()) {
+    if (!OpTypeUtils::IsConstNode(input_node->GetType()) || !OpTypeUtils::IsDataNode(input_node->GetType())) {
+      GraphFusionReasonStore::storeNodeFusionReason(node->GetName(), "No lowering registered");
+    }
     GELOGI("Skip lowering node %s, because No lowering registered for op %s", node->GetName().c_str(), op_type.c_str());
     return FallbackLowering(node);
   }
@@ -524,11 +531,13 @@ graphStatus LoweringManager::LowerImpl(const NodePtr &node) {
 graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const LoweringConfig &config) {
   GE_ASSERT_NOTNULL(graph);
   GELOGI("Start lowering graph %s", graph->GetName().c_str());
+  GraphFusionReasonStore::startProcessGraph(graph->GetName());
   for (auto &node : graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
+    GraphFusionReasonStore::addCurrentGraphNode(node->GetName(), node->GetType());
     if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
-      GELOGI("Fallback lowering for node %s, type %s, as: This node should not lowering, "
+      GELOGD("Fallback lowering for node %s, type %s, as: This node should not lowering, "
              "or not register lowering func, or unable to imply lowering",
              node->GetName().c_str(), node->GetType().c_str());
       (void)FallbackLowering(node);
@@ -563,6 +572,7 @@ graphStatus LoweringManager::PostPrecessAfterLoweringNode(const NodePtr &node, c
     if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
       GELOGI("Fallback lowering for node %s, type %s as lowered failed after realize inputs", node->GetName().c_str(),
              node->GetType().c_str());
+      GraphFusionReasonStore::storeNodeFusionReason(node->GetName(), "lowered failed after realize inputs");
       (void)FallbackLowering(node);
       return GRAPH_SUCCESS;
     }

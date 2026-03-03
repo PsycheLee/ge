@@ -580,6 +580,8 @@ graphStatus LowerPointwise(const NodePtr &node,
     auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
     GE_ASSERT_NOTNULL(desc);
     auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
+    GE_WARN_ASSERT_FUSION_REASON(sym_attr != nullptr, node, "No symbolic desc attr", 
+                                 "Skip lowering node %s, as: No symbolic desc attr.", node->GetName().c_str());
     GE_WARN_ASSERT(sym_attr != nullptr, "Skip lowering node %s, as: No symbolic desc attr.",
                    node->GetName().c_str());
     indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
