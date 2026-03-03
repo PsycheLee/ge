@@ -12,16 +12,6 @@
 #include <memory>
 #include "graph/graph.h"
 namespace es_showcase {
-  enum class IOMemcpyMode {
-    kNoCopy = 0,
-    kCopy = 1
-  };
-
-  void SetRunIOMemcpyMode(IOMemcpyMode mode);
-  IOMemcpyMode GetRunIOMemcpyMode();
-  void SetRunAclContext(void *ctx);
-  void *GetRunAclContext();
-
   std::unique_ptr<ge::Graph> MakeAddGraphByEs();
   void MakeAddGraphByEsAndDump();
   int MakeAddGraphByEsAndRun();
