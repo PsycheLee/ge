@@ -34,20 +34,8 @@ namespace gert::memory {
   }
 
   GertTensorData SinkOnlyAllocator::MallocTensorData(size_t size) {
-    GELOGI("SinkOnlyAllocator::MallocTensorData start, input size: %zu (bytes)", size);
-    if (static_cast<size_t>(index_) > addr_.size()) {
-      GELOGE(ge::FAILED, "SinkOnlyAllocator index_ out of range! index_: %" PRId64 ", addr_ size: %zu",
-             index_, addr_.size());
-      return {};
-    }
-    uint64_t addr_uint64 = addr_[index_ - 1];
-    auto addr_ptr = reinterpret_cast<void*>(addr_uint64);
-    if (addr_ptr == nullptr) {
-      GELOGE(ge::FAILED, "SinkOnlyAllocator addr_[%lld] is null! index_: %" PRId64, (long long)(index_ - 1), index_);
-      return {};
-    }
-    GertTensorData tensor_data(addr_ptr, size, kTensorPlacementEnd, -1);
-    return tensor_data;
+    (void)size;
+    return {};
   }
 
   GertMemBlock *SinkOnlyAllocator::Malloc(size_t size) {
