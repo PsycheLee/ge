@@ -46,7 +46,7 @@ class AutoSchedule {
   // 生成UBFuse模板（用于Cube模板为kUBFuse的情况）
   void GenUBFuseTemplates() const;
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
-  static Status DelectIllegalCases(const ascir::ImplGraph &impl_graph, std::vector<TilingCase> &tiling_cases);
+  static Status DeleteIllegalCases(const ascir::ImplGraph &impl_graph, std::vector<TilingCase> &tiling_cases);
   Status GenTransposeSingleTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
   Status SelectLoopAxis(ascir::ImplGraph &impl_graph, bool is_reduce_fullload) const;
