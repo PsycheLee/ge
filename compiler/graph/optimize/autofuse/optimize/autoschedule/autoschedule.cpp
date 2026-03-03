@@ -185,10 +185,9 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
 }
 
 // 删除非法的双切分
-Status AutoSchedule::DelectIllegalCases(const ascir::ImplGraph &impl_graph, std::vector<TilingCase> &tiling_cases) {
+Status AutoSchedule::DeleteIllegalCases(const ascir::ImplGraph &impl_graph, std::vector<TilingCase> &tiling_cases) {
   std::vector<ascir::AxisId> input_axis;
   std::vector<ascir::AxisId> output_axis;
-  ge::AscNodePtr transpose_node = nullptr;
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (node->attr.api.compute_type == ge::ComputeType::kComputeTranspose) {
       GE_CHK_STATUS_RET(ScheduleUtils::GetInputForTranspose(*node, input_axis), "Get Transpose input failed.");
@@ -231,11 +230,11 @@ Status AutoSchedule::DelectIllegalCases(const ascir::ImplGraph &impl_graph, std:
   return ge::SUCCESS;
 }
 
-// 生成Transpsoe单切分case
+// 生成Transpose单切分case
 Status AutoSchedule::GenTransposeSingleTilingCase(std::vector<TilingCase> &tiling_cases) {
   const auto all_axis = graph_.GetAllAxis();
   // 当前无法获取可占用ub大小，所以为每个轴生成一个tiling case
-  for (auto & axis : all_axis) {
+  for (auto &axis : all_axis) {
     TilingCase tiling_case;
     tiling_case.ub_tiling_id_x = kDefaultAxisId;
     tiling_case.ub_tiling_id_y = axis->id;
@@ -315,7 +314,7 @@ Status AutoSchedule::PrepareTilingCases(std::vector<TilingCase> &tiling_cases) {
 
   GenTilingCase(tiling_cases);
   if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose)) {
-    DelectIllegalCases(graph_, tiling_cases);
+    DeleteIllegalCases(graph_, tiling_cases);
     GenTransposeSingleTilingCase(tiling_cases);
   }
   GE_CHK_STATUS_RET(PruneTilingCase(tiling_cases), "Failed to prune tiling cases for graph: [%s]",
