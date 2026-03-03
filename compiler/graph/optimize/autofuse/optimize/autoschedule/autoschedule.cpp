@@ -184,6 +184,69 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
   }
 }
 
+// 删除非法的双切分
+Status AutoSchedule::DelectIllegalCases(const ascir::ImplGraph &impl_graph, std::vector<TilingCase> &tiling_cases) {
+  std::vector<ascir::AxisId> input_axis;
+  std::vector<ascir::AxisId> output_axis;
+  ge::AscNodePtr transpose_node = nullptr;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == ge::ComputeType::kComputeTranspose) {
+      GE_CHK_STATUS_RET(ScheduleUtils::GetInputForTranspose(*node, input_axis), "Get Transpose input failed.");
+      output_axis = node->outputs[0].attr.axis;
+    }
+  }
+  GE_ASSERT_TRUE((input_axis.size() == output_axis.size()),
+                 "The output dim cnt [%zu] of Transpose mismatch with input dim cnt [%zu].", output_axis.size(),
+                 input_axis.size());
+  for (auto it = tiling_cases.begin(); it != tiling_cases.end();) {
+    const auto& tiling_case = *it;
+    if (tiling_case.ub_tiling_id_x == kDefaultAxisId || tiling_case.ub_tiling_id_y == kDefaultAxisId) {
+      ++it;
+      continue;
+    }
+
+    auto input_x_pos = std::find(input_axis.begin(), input_axis.end(), tiling_case.ub_tiling_id_x);
+    auto output_y_pos = std::find(output_axis.begin(), output_axis.end(), tiling_case.ub_tiling_id_y);
+    if (input_x_pos == input_axis.end() || output_y_pos == output_axis.end()) {
+      ++it;
+      continue;
+    }
+    // 判断1：input中ub_tiling_id_x后的轴集合是否包含output中ub_tiling_id_y及之后的轴集合
+    std::set<ascir::AxisId> input_axes_after_x(input_x_pos + 1, input_axis.end());
+    std::set<ascir::AxisId> output_axes_from_y(output_y_pos, output_axis.end());
+    bool condition1 = std::includes(input_axes_after_x.begin(), input_axes_after_x.end(),
+                                   output_axes_from_y.begin(), output_axes_from_y.end());
+
+    // 判断2：output中ub_tiling_id_y后的轴集合是否包含input中ub_tiling_id_x及之后的轴集合
+    std::set<ascir::AxisId> output_axes_after_y(output_y_pos + 1, output_axis.end());
+    std::set<ascir::AxisId> input_axes_from_x(input_x_pos, input_axis.end());
+    bool condition2 = std::includes(output_axes_after_y.begin(), output_axes_after_y.end(),
+                                   input_axes_from_x.begin(), input_axes_from_x.end());
+    if (condition1 || condition2) {
+      it = tiling_cases.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  return ge::SUCCESS;
+}
+
+// 生成Transpsoe单切分case
+Status AutoSchedule::GenTransposeSingleTilingCase(std::vector<TilingCase> &tiling_cases) {
+  const auto all_axis = graph_.GetAllAxis();
+  // 当前无法获取可占用ub大小，所以为每个轴生成一个tiling case
+  for (auto & axis : all_axis) {
+    TilingCase tiling_case;
+    tiling_case.ub_tiling_id_x = kDefaultAxisId;
+    tiling_case.ub_tiling_id_y = axis->id;
+    tiling_case.ub_tiling_id_r = kDefaultAxisId;
+    tiling_case.block_tiling_id = 0;
+    tiling_case.transpose_single_tile = true;
+    tiling_cases.push_back(tiling_case);
+  }
+  return ge::SUCCESS;
+}
+
 // 尽量不生成切size=1轴的tiling case
 Status AutoSchedule::PruneTilingCase(std::vector<TilingCase> &tiling_cases) const {
   auto all_axis = graph_.GetAllAxis();
@@ -251,6 +314,10 @@ Status AutoSchedule::PrepareTilingCases(std::vector<TilingCase> &tiling_cases) {
   TilingGroup::NormGroup(axes_group_);
 
   GenTilingCase(tiling_cases);
+  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeTranspose)) {
+    DelectIllegalCases(graph_, tiling_cases);
+    GenTransposeSingleTilingCase(tiling_cases);
+  }
   GE_CHK_STATUS_RET(PruneTilingCase(tiling_cases), "Failed to prune tiling cases for graph: [%s]",
                     graph_.GetName().c_str());
 
@@ -267,7 +334,8 @@ Status AutoSchedule::ProcessOneTilingCase(TilingCase &tiling_case, size_t index,
   GE_ASSERT_TRUE(output.scheduled_graph.CopyFrom(graph_),
                  "Failed to copy graph for tiling case %zu in graph: [%s]", index, graph_.GetName().c_str());
 
-  Scheduler scheduler(output.scheduled_graph, axes_group_, tiling_case, is_last_axis_reduce, reduce_template_,
+  auto axes_group = tiling_case.transpose_single_tile ? TilingGroup::CoalesceTransposeGroups(axes_group_) : axes_group_;
+  Scheduler scheduler(output.scheduled_graph, axes_group, tiling_case, is_last_axis_reduce, reduce_template_,
                       cube_template_);
 
   auto ret = scheduler.DoScheduler();
