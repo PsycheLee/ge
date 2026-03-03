@@ -389,6 +389,7 @@ target_link_libraries(davinci_executor
     adump_headers
     mmpa_headers
     hccl_headers
+    acl_rt
     $<$<TARGET_EXISTS:datagw_headers>:datagw_headers>
     -Wl,--no-as-needed
     graph_base
