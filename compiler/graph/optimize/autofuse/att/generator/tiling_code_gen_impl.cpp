@@ -314,13 +314,6 @@ inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block
    return ge::SUCCESS;
  }
 
- bool CheckPerf(const std::string suffix, const std::string &var_name) {
-   if (var_name.length() < suffix.length()) {
-     return false;
-   }
-   return var_name.substr(var_name.length() - suffix.length()) == suffix;
- }
-
  inline std::string GenCallUpdateBetterTiling(bool is_uniq_group) {
    std::string workspace_param;
    if (is_uniq_group) {
