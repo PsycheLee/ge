@@ -41,7 +41,9 @@
 #include "common/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
+#include "ge_common/ge_api_types.h"
 #include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
@@ -65,6 +67,27 @@ namespace {
 constexpr int32_t kDumpStatus = 0;
 constexpr int32_t kDecimalSystem = 10;
 constexpr int32_t kSocVersionLen = 50;
+
+void RegisterSessionCoreNum(const uint64_t session_id, const std::map<std::string, std::string> &options) {
+  std::string aicore_num;
+  std::string vector_core_num;
+  const auto ai_iter = options.find(ge::AICORE_NUM);
+  if (ai_iter != options.end()) {
+    aicore_num = ai_iter->second;
+  }
+  const auto vec_iter = options.find(ge::kVectorCoreNum);
+  if (vec_iter != options.end()) {
+    vector_core_num = vec_iter->second;
+  }
+
+  GE_IF_BOOL_EXEC(ge::GePlatformInfosManager::GetInstance().SetSessionCoreNum(session_id,
+                                                                               aicore_num,
+                                                                               vector_core_num) != SUCCESS,
+                  GELOGW("Set session core num failed. session id:%lu, aicore:%s, vector:%s",
+                         session_id,
+                         aicore_num.c_str(),
+                         vector_core_num.c_str()););
+}
 
 Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options) {
   auto iter = options.find(OPTION_EXEC_DISABLE_REUSED_MEMORY);
@@ -169,6 +192,7 @@ Status InnerSession::Initialize() {
     return MEMALLOC_FAILED;
   }
   GE_CHK_STATUS_RET(CoreNumUtils::ParseAicoreNumFromOption(options_));
+  RegisterSessionCoreNum(session_id_, options_);
 
   const std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
   if (it == options_.cend()) {
@@ -282,6 +306,7 @@ Status InnerSession::Finalize() {
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
+  GePlatformInfosManager::GetInstance().RemoveSession(session_id_);
   return ret;
 }
 

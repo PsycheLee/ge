@@ -34,7 +34,7 @@
 #include "register/core_num_utils.h"
 #include "common/ge_common/util.h"
 
-#include <ge_platform_infos_manager.h>
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 __attribute__((unused)) void to_json(nlohmann::json &j, const HcomTopoInfo::TopoLevelDesc &desc) {
@@ -1636,8 +1636,7 @@ ge::graphStatus ParseDeviceIdAndCoreType(const char *compile_info, uint32_t &dev
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetPlatformInfos(uint32_t device_id, const std::string &core_type, fe::PlatFormInfos &platform_infos,
-                         fe::PlatFormInfos &platform_infos_bak) {
+ge::graphStatus GetPlatformInfos(uint32_t device_id, const std::string &core_type, fe::PlatFormInfos &platform_infos) {
   GE_ASSERT(fe::PlatformInfoManager::Instance().InitializePlatformInfo() == 0U, "InitializePlatformInfo failed.");
 
   GE_ASSERT(fe::PlatformInfoManager::Instance().GetPlatformInstanceByDevice(device_id, platform_infos) == 0,
@@ -1645,9 +1644,6 @@ ge::graphStatus GetPlatformInfos(uint32_t device_id, const std::string &core_typ
 
   platform_infos.SetCoreNumByCoreType(core_type);
   GELOGD("device id: %u, core type: %s, core num: %u.", device_id, core_type.c_str(), platform_infos.GetCoreNum());
-
-  platform_infos_bak = platform_infos;
-
   return ge::GRAPH_SUCCESS;
 }
 
@@ -1700,11 +1696,7 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   GE_ASSERT_SUCCESS(ParseDeviceIdAndCoreType(compile_info, device_id, core_type));
 
   fe::PlatFormInfos platform_infos;
-  fe::PlatFormInfos platform_infos_bak;
-  GE_ASSERT_SUCCESS(GetPlatformInfos(device_id, core_type, platform_infos, platform_infos_bak));
-
-  const auto pl = ge::GePlatformInfosManager::GetInstance().GetPlatformInfos("4", "8");
-  GE_ASSERT_NOTNULL(pl);
+  GE_ASSERT_SUCCESS(GetPlatformInfos(device_id, core_type, platform_infos));
 
   std::string socVersionStr;
   std::string shortSocVersionStr;
@@ -1713,19 +1705,29 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   fe::PlatformInfo platform_info;
   GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(socVersionStr, platform_info));
 
-  // 如果配置了算子级核数，更新到副本PlatformInfos中，后续用副本，防止影响其他算子
-  bool is_op_core_num_set = false;
-  GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdatePlatformInfosWithOpDesc(platform_info, context_com.op_desc, platform_infos_bak, is_op_core_num_set));
+  std::shared_ptr<const fe::PlatFormInfos> resolved_platform_infos;
+  bool is_core_num_overridden = false;
+  GE_ASSERT_SUCCESS(ge::GePlatformInfosManager::GetInstance().ResolvePlatformInfos(device_id,
+                                                                                    socVersionStr,
+                                                                                    core_type,
+                                                                                    context_com.op_desc,
+                                                                                    platform_info,
+                                                                                    platform_infos,
+                                                                                    resolved_platform_infos,
+                                                                                    is_core_num_overridden));
+  GELOGD("Resolve platform infos for op %s, core num overridden: %d.",
+         context_com.op_desc->GetName().c_str(),
+         is_core_num_overridden);
+  const fe::PlatFormInfos &effective_platform_infos =
+      (resolved_platform_infos == nullptr) ? platform_infos : *resolved_platform_infos;
 
   // tiling parse
   gert::KernelContextHolder tiling_parse_context_holder;
-  if (is_op_core_num_set) {
-    tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info, op_type,
-                                                                   *pl, funcs);
-  } else {
-    tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc, compile_info, op_type,
-                                                                   platform_infos, funcs);
-  }
+  tiling_parse_context_holder = BuildTilingParseContextHolder(context_com.op_desc,
+                                                              compile_info,
+                                                              op_type,
+                                                              effective_platform_infos,
+                                                              funcs);
 
   if (DoTilingParse(funcs, tiling_parse_context_holder) != ge::GRAPH_SUCCESS) {
     GELOGE(ge::GRAPH_FAILED, "Op %s tiling parse failed", op_type);
@@ -1748,12 +1750,8 @@ int TbeOptilingPyInterfaceNew(const char *const op_type, const char *const compi
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   context_com.tiling_data = gert::TilingData::CreateCap(aligned_max_size);
   context_com.workspace_size = gert::ContinuousVector::Create<size_t>(kWorkspaceHolerSize);
-  gert::KernelContextHolder tiling_context_holder;
-  if (is_op_core_num_set) {
-    tiling_context_holder = BuildTilingContext(context_com, tiling_parse_context_holder.context_, platform_infos_bak);
-  } else {
-    tiling_context_holder = BuildTilingContext(context_com, tiling_parse_context_holder.context_, platform_infos);
-  }
+  gert::KernelContextHolder tiling_context_holder =
+      BuildTilingContext(context_com, tiling_parse_context_holder.context_, effective_platform_infos);
 
   if (tiling_context_holder.context_ == nullptr) {
     GELOGE(ge::GRAPH_FAILED, "Output build tiling context failed.");

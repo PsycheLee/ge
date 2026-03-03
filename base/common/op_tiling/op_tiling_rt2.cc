@@ -47,6 +47,7 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "runtime/dev.h"
 #include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -502,17 +503,8 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
                                  const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
                                  const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
-  ParseContextHolderPtr parse_context_holder = nullptr;
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   GE_ASSERT_NOTNULL(op_desc);
-  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, compile_info, platform_infos, parse_context_holder, space_registry));
-
-  // tiling
-  int64_t max_size = -1;
-  if (!ge::AttrUtils::GetInt(op_desc, kMaxTilingSize, max_size) || max_size < 0) {
-    GELOGI("No max tiling size in opdesc.");
-    max_size = static_cast<int64_t>(kMaxTilingDataSize);
-  }
 
   std::array<char_t, static_cast<size_t>(kSocVersionLen)> soc_version{};
   GE_CHK_RT_RET(rtGetSocVersion(soc_version.data(), static_cast<uint32_t>(kSocVersionLen)));
@@ -520,11 +512,44 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   fe::PlatformInfo platform_info;
   GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(soc_version.data(), platform_info));
 
-  fe::PlatFormInfos platform_infos_bak = platform_infos;
+  std::string core_type = kDefaultCoreType;
+  const std::string *const core_type_attr = ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE);
+  if ((core_type_attr != nullptr) && (!core_type_attr->empty())) {
+    core_type = *core_type_attr;
+  }
 
-  // 如果配置了算子级核数，更新到副本PlatformInfos中，后续用副本，防止影响其他算子
-  bool is_op_core_num_set = false;
-  GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdatePlatformInfosWithOpDesc(platform_info, op_desc, platform_infos_bak, is_op_core_num_set));
+  int32_t device_id = -1;
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
+
+  std::shared_ptr<const fe::PlatFormInfos> resolved_platform_infos;
+  bool is_core_num_overridden = false;
+  GE_ASSERT_SUCCESS(ge::GePlatformInfosManager::GetInstance().ResolvePlatformInfos(static_cast<uint32_t>(device_id),
+                                                                                    soc_version.data(),
+                                                                                    core_type,
+                                                                                    op_desc,
+                                                                                    platform_info,
+                                                                                    platform_infos,
+                                                                                    resolved_platform_infos,
+                                                                                    is_core_num_overridden));
+  GELOGD("Resolve platform infos for op %s, core num overridden: %d.",
+         op_desc->GetNamePtr(),
+         is_core_num_overridden);
+  const fe::PlatFormInfos &effective_platform_infos =
+      (resolved_platform_infos == nullptr) ? platform_infos : *resolved_platform_infos;
+
+  ParseContextHolderPtr parse_context_holder = nullptr;
+  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc,
+                                        compile_info,
+                                        effective_platform_infos,
+                                        parse_context_holder,
+                                        space_registry));
+
+  // tiling
+  int64_t max_size = -1;
+  if (!ge::AttrUtils::GetInt(op_desc, kMaxTilingSize, max_size) || max_size < 0) {
+    GELOGI("No max tiling size in opdesc.");
+    max_size = static_cast<int64_t>(kMaxTilingDataSize);
+  }
 
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
@@ -538,7 +563,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   const gert::KernelContextHolder tiling_context_holder =
       context_builder
           .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
-          .PlatformInfo(&platform_infos_bak)
+          .PlatformInfo(&effective_platform_infos)
           .TilingData(tiling_data.get())
           .Deterministic(deterministic)
           .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))

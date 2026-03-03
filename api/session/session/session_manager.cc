@@ -17,6 +17,7 @@
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/manager/session_id_manager.h"
 #include "common/memory/tensor_trans_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 Status SessionManager::Initialize() {
@@ -104,6 +105,7 @@ Status SessionManager::DestroySession(SessionId session_id) {
 
   const SessionPtr &innerSession = it->second;
   const auto ret = innerSession->Finalize();
+  GePlatformInfosManager::GetInstance().RemoveSession(session_id);
   if (ret != SUCCESS) {
     return ret;
   }
