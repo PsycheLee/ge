@@ -1409,7 +1409,9 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
 
 TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success) {
   auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
+  auto dump_checker_acl_stub = std::make_shared<ge::DumpCheckAclRuntimeStub>();
   ge::RuntimeStub::SetInstance(dump_checker_stub);
+  ge::AclRuntimeStub::SetInstance(dump_checker_acl_stub);
   auto &model_mgr = ModelManager::GetInstance();
   model_mgr.model_map_.clear();
   ModelExecutor model_executor;
@@ -1440,6 +1442,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success
   DumpManager::GetInstance().RemoveDumpProperties(10086);
   GetThreadLocalContext().SetGraphOption({});
   ge::RuntimeStub::Reset();
+  ge::AclRuntimeStub::Reset();
 }
 
 TEST_F(DavinciModelTest, davinci_model_execute_dumpok) {
