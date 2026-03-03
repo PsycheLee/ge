@@ -16,6 +16,8 @@
 #include "api_perf_register/utils/vf_perf_utils.h"
 #include "api_perf_register/utils/api_perf_utils.h"
 #include "api_perf_register/api_perf_factory.h"
+#include "utils/stable_node_id.h"
+#include "graph/compute_graph.h"
 
 namespace att {
 namespace {
@@ -39,6 +41,12 @@ void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
 // 替换性能公式中使用的符号
 ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf,
                          std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) {
+  // 构建稳定标识符，使用算子类型+形状替代 NodeName
+  // 变量名格式：{op_type}_in{input_shapes}_out{output_shapes}_{var_name}
+  // 示例：Mul_in[32,64]_out[32,64]_block_perf
+  StableNodeId stable_id = BuildStableNodeId(node);
+  std::string var_prefix = stable_id.GetVarPrefix();
+
   Expr cur_expr;
   Expr perf_expr;
   std::string annotation;
@@ -47,8 +55,14 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
   if (tail_shape) {
     annotation = "_tail";
   }
+
+  // 添加日志输出稳定标识信息
+  GELOGI("Processing performance formula for node type %s, var prefix: %s",
+         node.node_type.c_str(), var_prefix.c_str());
+
   for (const auto &pair : perf_res.tenary_ops) {
-    GetPerfVar(node.node_ptr->GetName() + "_" + Str(pair.first) + annotation,
+    // 使用稳定前缀替代 NodeName
+    GetPerfVar(var_prefix + "_" + Str(pair.first) + annotation,
               cur_expr, tenary_ops);
     tenary_ops[cur_expr] = pair.second;
     tenary_ops[cur_expr].SetVariable(cur_expr);
@@ -63,7 +77,8 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
   for (const auto &pair : perf_res.pipe_res) {
     auto it = PipeType2Str.find(pair.first);
     GE_ASSERT_TRUE(it != PipeType2Str.end());
-    GetPerfVar(node.node_ptr->GetName() + annotation + "_" + it->second + "_perf",
+    // 使用稳定前缀替代 NodeName
+    GetPerfVar(var_prefix + annotation + "_" + it->second + "_perf",
               perf_expr, tenary_ops);
     auto iter = perf_res.tenary_ops.find(pair.second);
     if (iter != perf_res.tenary_ops.end()) {
