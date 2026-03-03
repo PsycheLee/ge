@@ -340,13 +340,13 @@ add_es_library(
 # 产物头文件中同一算子出现多版本重载（旧签名 + 新签名），向前兼容旧版本调用
 ```
 
-### 示例 9：完整商发模式（单次调用，函数内部自动完成代码生成 + 归档&合并）
+### 示例 9：完整商发模式（单次调用，函数内部自动完成代码生成 + 历史原型库归档&合并）
 
 ```cmake
 # GE_ES_EXTRACT_HISTORY=ON + ops 包中存在历史原型库（自动检测）= 完整商发模式
 # add_es_library 内部自动串行执行两次 gen_esb，调用方无需额外处理：
 #   gen_esb 调用1：默认 codegen 模式，以当前日期为锚点自动选取窗口内历史版本 → 对比当前原型 → 生成带重载 C++ API
-#   gen_esb 调用2：--mode=extract_history，先复制旧历史库到 OUTPUT_PATH，再追加当前版本原型 → OUTPUT_PATH 包含完整历史原型库
+#   gen_esb 调用2：--mode=extract_history，直接在 _AUTO_HISTORY_REGISTRY 上追加当前版本原型 → _AUTO_HISTORY_REGISTRY 包含完整历史原型库
 set(GE_ES_EXTRACT_HISTORY  ON)
 set(GE_ES_RELEASE_VERSION  "8.0.RC2")     # 当前新版本号，用于归档步骤
 set(GE_ES_RELEASE_DATE     "2026-02-28")  # 可选
@@ -386,10 +386,10 @@ add_es_library(
 
 2. **历史原型库相关变量**：
    - 历史原型库路径由函数**自动推导**（`${CANN_INSTALL_PATH}/cann/opp/history_registry/<module>`），路径存在且非空时自动启用，调用方无需传参
-   - `GE_ES_EXTRACT_HISTORY=ON` 且 ops 包中存在历史原型库（自动检测到）即为**完整商发模式**，函数内部自动执行两次 gen_esb（代码生成 + 归档&合并），调用方无需任何额外处理（参见示例 9）
+   - `GE_ES_EXTRACT_HISTORY=ON` 且 ops 包中存在历史原型库（自动检测到）即为**完整商发模式**，函数内部自动执行两次 gen_esb（代码生成 + 历史原型库归档&合并），调用方无需任何额外处理（参见示例 9）
    - 纯历史归档模式（仅设置 `GE_ES_EXTRACT_HISTORY=ON`，ops 包中无历史原型库）：gen_esb 输出到 `OUTPUT_PATH`，只生成 JSON，不生成 C++ API
    - 完整商发模式下，代码生成步骤 gen_esb 不传 `--release_version`，以当前日期为锚点自动选取窗口内历史版本对比；归档步骤使用 `GE_ES_RELEASE_VERSION` 作为新版本号写入历史库
-   - 完整商发模式下，归档步骤先将历史原型库整体复制到 `OUTPUT_PATH`，再由 gen_esb 追加当前版本，`OUTPUT_PATH` 最终包含所有历史版本 + 当前版本的完整合并结果
+   - 完整商发模式下，归档步骤直接在 `_AUTO_HISTORY_REGISTRY`（已安装的历史原型库路径）上追加当前版本，gen_esb 读取其中已有的 index.json 并追加新条目，该目录最终包含所有历史版本 + 当前版本的完整合并结果
    - `GE_ES_RELEASE_VERSION` 归档时必须设置，否则归档版本无法识别
    - 历史原型库数据（JSON 文件）通常随 ops 包安装，默认位于 `${CANN_INSTALL_PATH}/cann/opp/history_registry/<package_name>/`
 

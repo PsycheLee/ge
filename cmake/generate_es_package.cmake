@@ -57,7 +57,7 @@ message(STATUS "[add_es_library] Module loaded from: ${_ADD_ES_LIBRARY_CMAKE_DIR
 #
 # 需串行执行两次 gen_esb：
 #   步骤1：消费历史原型库 → 生成带重载 C++ API
-#   步骤2：复制旧历史库到 OUTPUT_PATH，再由 gen_esb 追加当前版本原型
+#   步骤2：直接在 _AUTO_HISTORY_REGISTRY 上追加当前版本原型（无需 copy）
 # 三处调用点（外部 gen_esb 有依赖 / 外部 gen_esb 无依赖 / 源码 gen_esb）的 COMMAND 序列完全相同，
 # 仅 gen_esb 路径、LD_LIBRARY_PATH、EXCLUDE_OPS、DEPENDS、COMMENT 不同，由调用方通过参数传入。
 #
@@ -93,14 +93,13 @@ macro(_es_add_combined_commercial_cmd _gen_esb_exe _lib_dir _excl_ops _comment)
             ""
             ""
             # 步骤2:
-            #   先将旧历史原型库整体复制到 OUTPUT_PATH，再由 gen_esb 向其追加当前版本
-            #   gen_esb 归档模式会读取 OUTPUT_PATH 中已有的 index.json 并追加新条目
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${_AUTO_HISTORY_REGISTRY}" "${ARG_OUTPUT_PATH}"
+            #   直接在 _AUTO_HISTORY_REGISTRY 上追加当前版本原型
+            #   该目录已有旧历史库数据，gen_esb 读取其中的 index.json 并追加新条目
             COMMAND bash ${ES_LOCK_SCRIPT}
-            ${ARG_OUTPUT_PATH}/.extract.lock
+            ${_AUTO_HISTORY_REGISTRY}/.extract.lock
             ${_gen_esb_exe}
             ${OPP_PROTO_PATH}
-            ${ARG_OUTPUT_PATH}
+            ${_AUTO_HISTORY_REGISTRY}
             ${MODULE_NAME}
             "${_lib_dir}"
             ""
@@ -396,7 +395,7 @@ exit 1
     # 完整商发模式（GE_ES_EXTRACT_HISTORY=ON + 自动检测到历史原型库时）：
     #   函数内部自动串行执行两次 gen_esb 调用，调用方无需感知：
     #   1. 代码生成调用：不传 --mode，gen_esb 默认 codegen；不传 --release_version，以当前日期为锚点自动选取窗口内历史版本对比 → 生成带重载 C++ API
-    #   2. 生成历史原型库归档&合并调用：--mode=extract_history --release_version=GE_ES_RELEASE_VERSION（归档当前版本）→ 完整历史原型库到 OUTPUT_PATH
+    #   2. 生成历史原型库归档&合并调用：--mode=extract_history --release_version=GE_ES_RELEASE_VERSION（归档当前版本）→ 完整历史原型库到 _AUTO_HISTORY_REGISTRY
     set(EXTRACT_HISTORY_FLAG "")
     if (GE_ES_EXTRACT_HISTORY)
         set(EXTRACT_HISTORY_FLAG "--mode=extract_history")
@@ -854,7 +853,7 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
     # 历史原型库生成模式（GE_ES_EXTRACT_HISTORY=ON，未检测到历史原型库）：
     #   gen_esb 直接输出到 OUTPUT_PATH（只有 JSON 产物，无 C++ 接口）
     # 代码生成模式（含历史兼容）/ 完整商发模式：
-    #   gen_esb 代码生成步骤输出到 GEN_CODE_DIR；完整商发模式下归档步骤额外输出 JSON 到 OUTPUT_PATH
+    #   gen_esb 代码生成步骤输出到 GEN_CODE_DIR；完整商发模式下归档步骤直接写入 _AUTO_HISTORY_REGISTRY（已存在，无需创建）
     if (GE_ES_EXTRACT_HISTORY AND NOT _AUTO_HISTORY_REGISTRY)
         # 历史原型库生成模式
         set(GEN_ESB_OUTPUT_DIR "${ARG_OUTPUT_PATH}")
@@ -862,10 +861,6 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
     else ()
         # 代码生成模式 / 完整商发模式：代码生成步骤均输出到 GEN_CODE_DIR
         set(GEN_ESB_OUTPUT_DIR "${GEN_CODE_DIR}")
-        if (COMBINED_COMMERCIAL_MODE)
-            # 完整商发模式下，归档步骤需要输出到 OUTPUT_PATH，提前创建目录
-            file(MAKE_DIRECTORY "${ARG_OUTPUT_PATH}")
-        endif ()
     endif ()
 
     # 8.1. 准备依赖列表
