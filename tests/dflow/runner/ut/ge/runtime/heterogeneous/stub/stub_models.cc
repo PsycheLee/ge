@@ -74,6 +74,12 @@ void SetSubGraph(const NodePtr &node, const string &name) {
     builder.AddDataEdge(some_node, 0, net_output, i);
   }
 
+  auto output_op_desc = net_output->GetOpDesc();
+  std::vector<std::string> src_name(num_outputs, "out");
+  output_op_desc->SetSrcName(src_name);
+  std::vector<int64_t> src_index(num_outputs, 0);
+  output_op_desc->SetSrcIndex(src_index);
+
   auto subgraph = builder.GetGraph();
   AttrUtils::SetStr(*subgraph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
   subgraph->SetParentNode(node);
@@ -311,6 +317,7 @@ PneModelPtr StubModels::BuildGraphModel(ComputeGraphPtr root_graph, const std::s
   ge_model->SetGraph(root_graph);
   ge_root_model->SetModelName(root_graph->GetName());
   ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
+
   ModelData model_data{};
   ModelBufferData model_buffer_data;
   auto ret = SaveGeRootModelToModelData(ge_root_model, model_data, model_buffer_data);
