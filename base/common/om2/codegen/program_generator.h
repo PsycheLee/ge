@@ -33,7 +33,7 @@ class ProgramGenerator {
   Status GenerateKernelRegSource(Program &program);
   Status GenerateArgsManagerSource(Program &program);
   Status GenerateLoadAndRunSource(Program &program);
-  Status GenerateCMakeLists(Program &program);
+  Status GenerateMakeFile(Program &program);
 
  private:
   Status PrepareGraphData();

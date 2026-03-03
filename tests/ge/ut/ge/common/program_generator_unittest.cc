@@ -359,62 +359,52 @@ class ProgramGeneratorUt : public testing::Test {
   void TearDown() override {}
 };
 
-TEST_F(ProgramGeneratorUt, GenerateCMakeLists_Ok) {
+TEST_F(ProgramGeneratorUt, GenerateMakefile_Ok) {
   ProgramGenerator generator;
   Program program;
   GeRootModelPtr ge_root_model = CreateGeRootModelWithAicoreOp();
   ASSERT_EQ(BuildProgram(generator, program, ge_root_model), SUCCESS);
-  ASSERT_EQ(generator.GenerateCMakeLists(program), SUCCESS);
+  ASSERT_EQ(generator.GenerateMakeFile(program), SUCCESS);
 
-  auto &cmakelists_nodes = program[static_cast<size_t>(GeneratedFileIndex::kCMakeListsFile)];
-  ASSERT_FALSE(cmakelists_nodes.empty());
+  auto &makefile_nodes = program[static_cast<size_t>(GeneratedFileIndex::kCMakeListsFile)];
+  ASSERT_FALSE(makefile_nodes.empty());
 
   std::stringstream output;
-  EmitCodeFromNodes(cmakelists_nodes, output);
+  EmitCodeFromNodes(makefile_nodes, output);
 
-    const std::string expected = R"(cmake_minimum_required(VERSION 3.10)
-project(g1_om2 LANGUAGES CXX)
+  const std::string expected = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
+USE_STUB_LIB ?= 0
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+CXX := g++
+TARGET := libg1_om2.so
+SRC_FILES := g1_resources.cpp g1_kernel_reg.cpp g1_load_and_run.cpp g1_args_manager.cpp
 
-if (NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Release)
-endif()
+CXXFLAGS := -std=c++17 -O2 -fPIC \
+  -I$(CANN_ROOT)/include \
+  -I$(CANN_ROOT)/pkg_inc \
+  -I$(CANN_ROOT)/pkg_inc/runtime \
+  -I$(CANN_ROOT)/pkg_inc/runtime/runtime \
+  -I$(CANN_ROOT)/pkg_inc/profiling \
+  -I$(CURDIR)/include
 
-set(CANN_ROOT "$ENV{ASCEND_HOME_PATH}")
+ifeq ($(USE_STUB_LIB),1)
+LIB_PATH := $(CANN_ROOT)/devlib
+else
+LIB_PATH := $(CANN_ROOT)/lib64
+endif
 
-include_directories(
-  ${CANN_ROOT}/include
-  ${CANN_ROOT}/pkg_inc
-  ${CANN_ROOT}/pkg_inc/runtime
-  ${CANN_ROOT}/pkg_inc/runtime/runtime
-  ${CANN_ROOT}/pkg_inc/profiling
-  ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
+LDFLAGS := -shared -L$(LIB_PATH) -Wl,--no-as-needed -lascendcl -lruntime -Wl,--as-needed
 
-set(SRC_FILES
-  g1_resources.cpp
-  g1_kernel_reg.cpp
-  g1_load_and_run.cpp
-  g1_args_manager.cpp
-)
+.PHONY: all clean
 
-add_library(g1_om2 SHARED ${SRC_FILES})
+all: $(TARGET)
 
-target_link_directories(g1_om2 PRIVATE
-  ${CANN_ROOT}/lib64
-)
+$(TARGET): $(SRC_FILES)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
-target_link_libraries(g1_om2 PRIVATE
-  ascendcl
-  runtime
-)
-
-target_link_options(g1_om2 PRIVATE
-  -Wl,--no-as-needed
-))";
+clean:
+	rm -f $(TARGET)
+)";
   ASSERT_EQ(output.str(), expected + "\n");
 }
 
