@@ -1521,12 +1521,16 @@ static TilingOption tiling_option_default{};
    }
    if (!variable_tenary_op.empty()) {
     annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
+    const auto &tenary_ops = args_manager.GetTenaryOps();
     for (const auto &pair : variable_tenary_op) {
       std::string variable_name = Str(pair.first);
-      if (CheckPerf("_perf", variable_name) || CheckPerf("_exe_time", variable_name)) {
-        // 变量名已包含算子信息（op_type_in_shapes_out_shapes），注释保持简单
-        annotations += "  " + variable_name + ":" + Str(pair.second) + "\n";
+      // 优先使用描述信息（包含形状），如果没有则使用变量名
+      std::string display_name = variable_name;
+      auto iter = tenary_ops.find(pair.first);
+      if (iter != tenary_ops.end() && !iter->second.GetDescription().empty()) {
+        display_name = iter->second.GetDescription();
       }
+      annotations += "  " + display_name + ":" + Str(pair.second) + "\n";
     }
    }
    if (!annotations.empty()) {

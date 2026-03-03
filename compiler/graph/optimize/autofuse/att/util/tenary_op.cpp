@@ -113,6 +113,14 @@ void TenaryOp::SetVariable(const Expr &expr) {
   variable_ = expr;
 }
 
+void TenaryOp::SetDescription(const std::string &desc) {
+  description_ = desc;
+}
+
+std::string TenaryOp::GetDescription() const {
+  return description_;
+}
+
 Expr TenaryOp::GetVariable() const {
   return variable_;
 }
