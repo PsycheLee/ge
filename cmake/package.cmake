@@ -287,7 +287,7 @@ elseif("${BUILD_COMPONENT}" STREQUAL "ge-executor")
         endif()
     else()
        # MDC 运行态编译
-        install(TARGETS ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas
+        install(TARGETS ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas acl_mdl
                 LIBRARY DESTINATION ${BUILD_COMPONENT}/lib64
                 ARCHIVE DESTINATION ${BUILD_COMPONENT}/lib64
         )
