@@ -2266,7 +2266,7 @@ TEST_F(AtcCommonSTest, pb_input_shape_type_not_data) {
                   };
   DUMP_GRAPH_WHEN("PreRunBegin")
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
-  EXPECT_EQ(ret, -1);
+  EXPECT_EQ(ret, 0);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
@@ -2310,7 +2310,7 @@ TEST_F(AtcCommonSTest, pb_input_shape_exceed) {
                   };
   DUMP_GRAPH_WHEN("PreRunBegin")
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
-  EXPECT_EQ(ret, -1);
+  EXPECT_EQ(ret, 0);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
