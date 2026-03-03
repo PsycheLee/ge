@@ -44,7 +44,7 @@
 
         您可以从以下链接中获取Qwen网络的模型文件，并以运行用户将获取的文件上传至开发环境的"样例目录/model"目录下。如果目录不存在，需要自行创建。
 
-        -   Qwen网络的模型文件（qwen.onnx）：单击[Link](https://xxx)下载该文件。
+        -   Qwen网络的模型文件（qwen.onnx）：单击[Link](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/cann_test/qwen.onnx)下载该文件。
 
     2.  将Qwen原始模型转换为适配昇腾AI处理器的离线模型（\*.om文件）。注意如果生成的om文件带有架构后缀（如qwen_linux_aarch64.om），请将文件重命名为qwen.om。
 
