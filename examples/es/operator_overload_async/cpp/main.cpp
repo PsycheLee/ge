@@ -25,19 +25,11 @@ int main(int argc, char **argv) {
   }
   std::string command = argv[1];
   if (command == "run") {
-    std::string io_mode = "nocopy";
     if (argc >= 3) {
-      io_mode = argv[2];
-    }
-    if (io_mode == "copy") {
-      es_showcase::SetRunIOMemcpyMode(es_showcase::IOMemcpyMode::kCopy);
-    } else if (io_mode == "nocopy") {
-      es_showcase::SetRunIOMemcpyMode(es_showcase::IOMemcpyMode::kNoCopy);
-    } else {
-      std::cerr << "错误: 未知运行模式 '" << io_mode << "'，可选: copy | nocopy\n";
+      std::cerr << "错误: run 命令不需要 mode 参数，当前固定为 copy 模式\n";
       return -1;
     }
-    std::cout << "运行模式: " << io_mode << std::endl;
+    std::cout << "运行模式: copy" << std::endl;
     constexpr int32_t kDeviceId = 0;
     const std::string device_id = std::to_string(kDeviceId);
     std::map<ge::AscendString, ge::AscendString> config = {
@@ -62,16 +54,6 @@ int main(int argc, char **argv) {
       (void)ge::GEFinalize();
       return -1;
     }
-    aclrtContext run_ctx = nullptr;
-    const aclError get_ctx_ret = aclrtGetCurrentContext(&run_ctx);
-    if (get_ctx_ret != ACL_SUCCESS || run_ctx == nullptr) {
-      std::cerr << "aclrtGetCurrentContext 失败, error=" << get_ctx_ret << std::endl;
-      (void)aclrtResetDevice(kDeviceId);
-      (void)aclFinalize();
-      (void)ge::GEFinalize();
-      return -1;
-    }
-    es_showcase::SetRunAclContext(static_cast<void *>(run_ctx));
     int result = -1;
     if (es_showcase::MakeAddGraphByEsAndRun() == 0) {
       result = 0;
@@ -80,7 +62,6 @@ int main(int argc, char **argv) {
       std::cerr << "GE 反初始化失败\n";
       result = -1;
     }
-    es_showcase::SetRunAclContext(nullptr);
     (void)aclrtResetDevice(kDeviceId);
     (void)aclFinalize();
     std::cout << "执行结束" << std::endl;

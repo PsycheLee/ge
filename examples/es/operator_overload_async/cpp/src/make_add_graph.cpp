@@ -15,25 +15,7 @@
 using namespace ge;
 using namespace ge::es;
 namespace {
-es_showcase::IOMemcpyMode g_run_io_memcpy_mode = es_showcase::IOMemcpyMode::kNoCopy;
-void *g_run_acl_context = nullptr;
 constexpr int32_t kRunDeviceId = 0;
-
-bool EnsureRunDeviceReady() {
-  int32_t current_device = -1;
-  const aclError get_device_ret = aclrtGetDevice(&current_device);
-  if (get_device_ret == ACL_SUCCESS && current_device == kRunDeviceId) {
-    return true;
-  }
-  return aclrtSetDevice(kRunDeviceId) == ACL_SUCCESS;
-}
-
-bool EnsureRunContextReady() {
-  if (g_run_acl_context != nullptr) {
-    return aclrtSetCurrentContext(static_cast<aclrtContext>(g_run_acl_context)) == ACL_SUCCESS;
-  }
-  return EnsureRunDeviceReady();
-}
 
 es::EsTensorHolder MakeAddGraph(es::EsTensorHolder input1, es::EsTensorHolder input2) {
   // 操作符重载
@@ -49,11 +31,6 @@ int RunGraphAddWithSession(ge::Session &session, ge::Graph &graph, const std::ve
     std::cout << "AddGraph failed" << std::endl;
     return -1;
   }
-  if (!EnsureRunContextReady()) {
-    std::cout << "EnsureRunContextReady failed before CompileGraph" << std::endl;
-    (void)session.RemoveGraph(graph_id);
-    return -1;
-  }
 
   ret = session.CompileGraph(graph_id);
   if (ret != ge::SUCCESS) {
@@ -61,12 +38,14 @@ int RunGraphAddWithSession(ge::Session &session, ge::Graph &graph, const std::ve
     (void)session.RemoveGraph(graph_id);
     return -1;
   }
-  if (!EnsureRunContextReady()) {
-    std::cout << "EnsureRunContextReady failed before CreateStream" << std::endl;
+
+  const aclError set_device_before_stream_ret = aclrtSetDevice(kRunDeviceId);
+  if (set_device_before_stream_ret != ACL_SUCCESS) {
+    std::cout << "aclrtSetDevice failed before CreateStream, error code: "
+              << set_device_before_stream_ret << std::endl;
     (void)session.RemoveGraph(graph_id);
     return -1;
   }
-
   aclrtStream stream = nullptr;
   const aclError create_stream_ret = aclrtCreateStream(&stream);
   if (create_stream_ret != ACL_SUCCESS) {
@@ -74,74 +53,66 @@ int RunGraphAddWithSession(ge::Session &session, ge::Graph &graph, const std::ve
     (void)session.RemoveGraph(graph_id);
     return -1;
   }
-  if (!EnsureRunContextReady()) {
-    std::cout << "EnsureRunContextReady failed before RunGraphWithStreamAsync" << std::endl;
+
+  const aclError set_device_before_run_ret = aclrtSetDevice(kRunDeviceId);
+  if (set_device_before_run_ret != ACL_SUCCESS) {
+    std::cout << "aclrtSetDevice failed before RunGraphWithStreamAsync, error code: "
+              << set_device_before_run_ret << std::endl;
     (void)aclrtDestroyStream(stream);
     (void)session.RemoveGraph(graph_id);
     return -1;
   }
-
   ret = session.RunGraphWithStreamAsync(graph_id, static_cast<void *>(stream), inputs, outputs);
   if (ret != ge::SUCCESS) {
     std::cout << "RunGraphWithStreamAsync failed" << std::endl;
-    (void)aclrtDestroyStream(stream);
-    (void)session.RemoveGraph(graph_id);
-    return -1;
-  }
-  if (!EnsureRunContextReady()) {
-    std::cout << "EnsureRunContextReady failed before aclrtSynchronizeStream" << std::endl;
+    (void)aclrtSetDevice(kRunDeviceId);
     (void)aclrtDestroyStream(stream);
     (void)session.RemoveGraph(graph_id);
     return -1;
   }
 
+  const aclError set_device_before_sync_ret = aclrtSetDevice(kRunDeviceId);
+  if (set_device_before_sync_ret != ACL_SUCCESS) {
+    std::cout << "aclrtSetDevice failed before aclrtSynchronizeStream, error code: "
+              << set_device_before_sync_ret << std::endl;
+    (void)aclrtDestroyStream(stream);
+    (void)session.RemoveGraph(graph_id);
+    return -1;
+  }
   const aclError sync_ret = aclrtSynchronizeStream(stream);
   if (sync_ret != ACL_SUCCESS) {
     std::cout << "aclrtSynchronizeStream failed, error code: " << sync_ret << std::endl;
+    (void)aclrtSetDevice(kRunDeviceId);
     (void)aclrtDestroyStream(stream);
     (void)session.RemoveGraph(graph_id);
     return -1;
   }
-  (void)EnsureRunContextReady();
+  const aclError set_device_before_destroy_ret = aclrtSetDevice(kRunDeviceId);
+  if (set_device_before_destroy_ret != ACL_SUCCESS) {
+    std::cout << "aclrtSetDevice failed before aclrtDestroyStream, error code: "
+              << set_device_before_destroy_ret << std::endl;
+    (void)session.RemoveGraph(graph_id);
+    return -1;
+  }
   (void)aclrtDestroyStream(stream);
   (void)session.RemoveGraph(graph_id);
 
-  if (g_run_io_memcpy_mode == es_showcase::IOMemcpyMode::kCopy) {
-    std::vector<ge::Tensor> host_outputs;
-    if (!ge::Utils::CopyDeviceOutputsToHost(outputs, host_outputs)) {
-      std::cout << "CopyDeviceOutputsToHost failed" << std::endl;
-      return -1;
-    }
-    ge::Utils::PrintTensorsToFile(host_outputs, output_prefix);
-  } else {
-    ge::Utils::PrintTensorsToFile(outputs, output_prefix);
+  const aclError set_device_before_copy_ret = aclrtSetDevice(kRunDeviceId);
+  if (set_device_before_copy_ret != ACL_SUCCESS) {
+    std::cout << "aclrtSetDevice failed before CopyDeviceOutputsToHost, error code: "
+              << set_device_before_copy_ret << std::endl;
+    return -1;
   }
+  std::vector<ge::Tensor> host_outputs;
+  if (!ge::Utils::CopyDeviceOutputsToHost(outputs, host_outputs)) {
+    std::cout << "CopyDeviceOutputsToHost failed" << std::endl;
+    return -1;
+  }
+  ge::Utils::PrintTensorsToFile(host_outputs, output_prefix);
   return 0;
 }
 }
 namespace es_showcase {
-void SetRunIOMemcpyMode(IOMemcpyMode mode) {
-  g_run_io_memcpy_mode = mode;
-}
-
-IOMemcpyMode GetRunIOMemcpyMode() {
-  return g_run_io_memcpy_mode;
-}
-
-void SetRunAclContext(void *ctx) {
-  g_run_acl_context = ctx;
-}
-
-void *GetRunAclContext() {
-  return g_run_acl_context;
-}
-
-int RunGraphAdd(ge::Graph &graph, const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs,
-                const std::string &output_prefix) {
-  std::map<ge::AscendString, ge::AscendString> options;
-  ge::Session session(options);
-  return RunGraphAddWithSession(session, graph, inputs, outputs, output_prefix);
-}
 std::unique_ptr<ge::Graph> MakeAddGraphByEs() {
   // 1、创建图构建器
   auto graph_builder = std::make_unique<EsGraphBuilder>("MakeAddGraph");
@@ -163,33 +134,20 @@ int MakeAddGraphByEsAndRun() {
   std::unique_ptr<ge::Graph> graph = MakeAddGraphByEs();
   std::vector<ge::Tensor> inputs;
   std::vector<ge::Tensor> outputs;
-  if (GetRunIOMemcpyMode() == IOMemcpyMode::kCopy) {
-    std::map<ge::AscendString, ge::AscendString> options;
-    ge::Session session(options);
-    if (!EnsureRunContextReady()) {
-      std::cout << "EnsureRunContextReady failed before creating copy-mode tensors" << std::endl;
-      return -1;
-    }
-    ge::Tensor input0;
-    ge::Tensor input1;
-    ge::Tensor output0;
-    if (!ge::Utils::CreateDeviceInputTensor<int32_t>({10}, {}, ge::DT_INT32, input0) ||
-        !ge::Utils::CreateDeviceInputTensor<int32_t>({20}, {}, ge::DT_INT32, input1) ||
-        !ge::Utils::CreateDeviceOutputTensor({}, ge::DT_INT32, output0)) {
-      std::cout << "Create device tensor for copy mode failed" << std::endl;
-      return -1;
-    }
-    inputs.push_back(input0);
-    inputs.push_back(input1);
-    outputs.push_back(output0);
-    return RunGraphAddWithSession(session, *graph, inputs, outputs, "AddCopy");
+  std::map<ge::AscendString, ge::AscendString> options;
+  ge::Session session(options);
+  ge::Tensor input0;
+  ge::Tensor input1;
+  ge::Tensor output0;
+  if (!ge::Utils::CreateDeviceInputTensor<int32_t>({10}, {}, ge::DT_INT32, input0) ||
+      !ge::Utils::CreateDeviceInputTensor<int32_t>({20}, {}, ge::DT_INT32, input1) ||
+      !ge::Utils::CreateDeviceOutputTensor({}, ge::DT_INT32, output0)) {
+    std::cout << "Create device tensor for copy mode failed" << std::endl;
+    return -1;
   }
-
-  inputs.push_back(*ge::Utils::StubTensor<int32_t>({10}, {}));
-  inputs.push_back(*ge::Utils::StubTensor<int32_t>({20}, {}));
-  ge::TensorDesc output_desc(ge::Shape(std::vector<int64_t>{}), FORMAT_ND, ge::DT_INT32);
-  output_desc.SetPlacement(ge::kPlacementHost);
-  outputs.emplace_back(output_desc);
-  return RunGraphAdd(*graph, inputs, outputs, "AddNoCopy");
+  inputs.push_back(input0);
+  inputs.push_back(input1);
+  outputs.push_back(output0);
+  return RunGraphAddWithSession(session, *graph, inputs, outputs, "AddCopy");
 }
 }
