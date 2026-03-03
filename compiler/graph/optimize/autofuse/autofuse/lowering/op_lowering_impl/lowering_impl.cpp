@@ -157,49 +157,50 @@ graphStatus LowerConcat(const NodePtr &node) {
   int64_t concat_dim_tensor_index = -1L;
   if (!AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim)) {
     concat_dim_tensor_index = node->GetOpDesc()->GetInputIndexByName("concat_dim");
-    GE_WARN_ASSERT(concat_dim_tensor_index >= 0,
-                   "Skip lowering node %s, as: Concat_dim_tensor_index < 0.",
-                   node->GetNamePtr());
+    LOWERING_WARN_RECORD_REASON(concat_dim_tensor_index >= 0, node, "Concat_dim_tensor_index < 0");
     const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
     ge::Tensor concat_dim_tensor;
-    GE_WARN_ASSERT(op.GetInputConstData("concat_dim", concat_dim_tensor) == ge::SUCCESS,
-                   "Skip lowering node %s, as: Failed to get concat dim", node->GetNamePtr());
+    LOWERING_WARN_RECORD_REASON(op.GetInputConstData("concat_dim", concat_dim_tensor) == ge::SUCCESS, node,
+                                "Failed to get concat dim");
 
     const std::vector<int64_t> dims = concat_dim_tensor.GetTensorDesc().GetShape().GetDims();
-    GE_WARN_ASSERT(dims.empty() || (dims.size() == 1U && dims[0] == 1U),
-                   "Skip lowering node %s, as: Concat dim must be a scalar or [1]", node->GetNamePtr());
-    GE_WARN_ASSERT(concat_dim_tensor.GetData() != nullptr,
-                   "Skip lowering node %s, as: Concat_dim_tensor is null", node->GetNamePtr());
+    LOWERING_WARN_RECORD_REASON(dims.empty() || (dims.size() == 1U && dims[0] == 1U), node,
+                                "Concat dim must be a scalar or [1]");
+    LOWERING_WARN_RECORD_REASON(concat_dim_tensor.GetData() != nullptr, node,
+                                "Concat_dim_tensor is null");
 
     const ge::DataType tensor_dtype = concat_dim_tensor.GetTensorDesc().GetDataType();
     if (tensor_dtype == ge::DT_INT32) {
       concat_dim = *reinterpret_cast<const int32_t *>(concat_dim_tensor.GetData());
     } else {
-      GE_WARN_ASSERT(tensor_dtype == ge::DT_INT64,
-                     "Skip lowering node %s, as: Concat dim tensor type must be int32 or int64",
-                     node->GetNamePtr());
+      LOWERING_WARN_RECORD_REASON(tensor_dtype == ge::DT_INT64, node,
+                                  "Concat dim tensor type must be int32 or int64");
       concat_dim = *reinterpret_cast<const int64_t *>(concat_dim_tensor.GetData());
     }
   }
   std::vector<Expression> output_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims) == GRAPH_SUCCESS, node,
+                              "Failed to get output symbol");
   concat_dim = concat_dim < 0 ? concat_dim + static_cast<int64_t>(output_dims.size()) : concat_dim;
-  GE_WARN_ASSERT(concat_dim >= 0 && concat_dim < static_cast<int64_t>(output_dims.size()),
-                 "Skip lowering node %s, as: Concat dim %ld must in dim range [0, %zu)",
-                 node->GetNamePtr(), concat_dim, output_dims.size());
-  GE_WARN_ASSERT(output_dims[concat_dim].FreeSymbols().size() <= kMaxFreeSymbols,
-                 "Skip lowering node %s, as: Output concat dim has too many free symbols: %zu, exceeds max value: %zu",
-                 node->GetNamePtr(), output_dims[concat_dim].FreeSymbols().size(), kMaxFreeSymbols);
+  LOWERING_WARN_RECORD_REASON(concat_dim >= 0 && concat_dim < static_cast<int64_t>(output_dims.size()), node,
+                              "Concat dim value: " + std::to_string(concat_dim) +
+                              " exceed dim range [0, " + std::to_string(output_dims.size()) + ")");
+  LOWERING_WARN_RECORD_REASON(
+    output_dims[concat_dim].FreeSymbols().size() <= kMaxFreeSymbols, node,
+    "Output concat dim has too many free symbols: " + std::to_string(output_dims[concat_dim].FreeSymbols().size()) +
+    "exceeds max value: " + std::to_string(kMaxFreeSymbols));
 
   std::vector<InDataAnchorPtr> inputs;
   size_t dyn_input_num = 0;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(CollectConcatInputs(node, concat_dim_tensor_index, concat_dim, inputs, dyn_input_num));
+  LOWERING_WARN_RECORD_REASON(
+    CollectConcatInputs(node, concat_dim_tensor_index, concat_dim, inputs, dyn_input_num) == GRAPH_SUCCESS, node,
+    "Failed to collect concat inputs");
   const auto backend_spec = optimize::BackendSpec::GetInstance();
-  GE_WARN_ASSERT(backend_spec != nullptr);
+  LOWERING_WARN_RECORD_REASON(backend_spec != nullptr, node, "Backend instance is nullptr");
   // 每个动态shape的输入会单独分组，太多会导致编译时间过长，函数栈过大等问题，性能大概率也不好
-  GE_WARN_ASSERT((dyn_input_num <= kMaxConcatDynInputNum) || (inputs.size() > backend_spec->concat_max_input_num),
-                 "Skip lowering node %s, as too many dynamic inputs: %zu, exceeds max value: %zu", node->GetNamePtr(),
-                 dyn_input_num, kMaxConcatDynInputNum);
+  LOWERING_WARN_RECORD_REASON(
+    (dyn_input_num <= kMaxConcatDynInputNum) || (inputs.size() > backend_spec->concat_max_input_num), node,
+    "Too many dynamic inputs: " + std::to_string(dyn_input_num) + ", exceeds max value: " + std::to_string(kMaxConcatDynInputNum));
   loop::StoreConcat(node->GetOutDataAnchor(0), inputs, static_cast<size_t>(concat_dim));
   return GRAPH_SUCCESS;
 }
@@ -210,14 +211,13 @@ graphStatus GetMultiples(const NodePtr &node, std::vector<int64_t> &multiples) {
   }
   const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   ge::Tensor multiples_tensor;
-  GE_WARN_ASSERT(op.GetInputConstData("multiples", multiples_tensor) == ge::SUCCESS,
-                 "Skip lowering node %s, as: Failed to get multiples dim", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(op.GetInputConstData("multiples", multiples_tensor) == ge::SUCCESS, node,
+                              "Failed to get multiples dim");
 
   const std::vector<int64_t> dims = multiples_tensor.GetTensorDesc().GetShape().GetDims();
-  GE_WARN_ASSERT(dims.size() == 1U, "Skip lowering node %s, as: Multiples dims(%zu) is not 1.", node->GetNamePtr(),
-                 dims.size());
-  GE_WARN_ASSERT(multiples_tensor.GetData() != nullptr, "Skip lowering node %s, as: Multiples_tensor is null.",
-                 node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(dims.size() == 1U, node,
+                              "Multiples dims is not 1, value is " + std::to_string(dims.size()));
+  LOWERING_WARN_RECORD_REASON(multiples_tensor.GetData() != nullptr, node, "Multiples_tensor is null");
 
   const ge::DataType tensor_dtype = multiples_tensor.GetTensorDesc().GetDataType();
   for (int64_t i = 0L; i < dims[0]; ++i) {
@@ -232,7 +232,7 @@ graphStatus GetMultiples(const NodePtr &node, std::vector<int64_t> &multiples) {
       int64_t axis = *casted_axis;
       multiples.emplace_back(axis);
     } else {
-      GE_WARN_ASSERT(false, "Skip lowering node %s, as: Multiples must be int32 or int64", node->GetNamePtr());
+      LOWERING_WARN_RECORD_REASON(false, node, "Multiples must be int32 or int64");
     }
   }
   return GRAPH_SUCCESS;
@@ -243,9 +243,8 @@ bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &mu
   bool can_lowering_to_brc = true;
   for (auto i = 0U; i < in_dims.size(); i++) {
     auto m_index = i + new_axis_count;
-    GE_WARN_ASSERT(m_index < multiples.size(),
-                   "Skip lowering Tile node, as: multiples index (%zu) out of range (size=%zu)", m_index,
-                   multiples.size());
+    LOWERING_WARN_RECORD_REASON(
+      m_index < multiples.size(), node, "multiples index " + std::to_string(m_index) + " is out of range: size=" + multiples.size());
     if (multiples[m_index] != 1) {
       concat_dims.emplace_front(i);
       can_lowering_to_brc =
@@ -272,16 +271,16 @@ bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &mu
 graphStatus LowerTile(const NodePtr &node) {
   // 1. 获取 multiples
   std::vector<int64_t> multiples;
-  GE_WARN_ASSERT(GetMultiples(node, multiples) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Get multiples param failed.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(GetMultiples(node, multiples) == GRAPH_SUCCESS, node,
+                              "Failed to get multiples param");
 
   // 2. 获取输入Shape
   loop::Index in_dims;
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto input_src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(input_src);
-  GE_WARN_ASSERT(loop::GetBufferShape(input_src, in_dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Get input shape failed.", node->GetNamePtr());
+  LOWERING_WARN_RECORD_REASON(loop::GetBufferShape(input_src, in_dims) == GRAPH_SUCCESS, node,
+                             "Failed to get input shape");
 
   // 3. 如果in_dims长度小，则需要从前往后补轴
   GE_WARN_ASSERT(multiples.size() >= in_dims.size(),
@@ -580,8 +579,8 @@ graphStatus LowerPointwise(const NodePtr &node,
     auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
     GE_ASSERT_NOTNULL(desc);
     auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
-    GE_WARN_ASSERT(sym_attr != nullptr, "Skip lowering node %s, as: No symbolic desc attr.",
-                   node->GetName().c_str());
+    LOWERING_WARN_RECORD_REASON(sym_attr != nullptr, node, "No symbolic desc attr", 
+                                 "Skip lowering node %s, as: No symbolic desc attr.", node->GetName().c_str());
     indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
     dtypes.emplace_back(desc->GetDataType());
   }
@@ -589,7 +588,9 @@ graphStatus LowerPointwise(const NodePtr &node,
   std::vector<loop::LoopVar> vars;
   if (dtypes.size() > 1U) {
     loop::Index broadcasted;
-    GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+    LOWERING_WARN_RECORD_REASON(Broadcast(indices, broadcasted) == GRAPH_SUCCESS, node,
+                                 "Input broadcast failed",
+                                 "Skip lowering node %s, as: No symbolic desc attr.", node->GetName().c_str());
     for (int32_t i = 0; i < static_cast<int32_t>(dtypes.size()); ++i) {
       vars.emplace_back(loop::Broadcast(loop::Load(node->GetInDataAnchor(i)), indices[i], broadcasted));
     }
