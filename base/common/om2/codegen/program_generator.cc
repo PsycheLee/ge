@@ -274,9 +274,9 @@ Status GenBinRegisterCode(AstContext &ast_ctx, std::vector<AstNode *> &nodes, co
         op_type.c_str(), so_name.c_str(), kernel_name.c_str(), op_kernel_lib.c_str(), func_handle_index);
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       task_def.DebugString().c_str());
+                       task_def.ShortDebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-             task_def.DebugString().c_str());
+             task_def.ShortDebugString().c_str());
     return FAILED;
   }
   nodes.push_back(RawCodeStmt::Create(ast_ctx, {{RawCodeStmt::LANG_CPP, code_stream.str()}}));
@@ -561,23 +561,23 @@ Status ProgramGenerator::CreateTaskCodeGenerators() {
           (task_code_generator == nullptr) ? kInvalidOpIndex : task_code_generator->ParseOpIndex(*task_def);
       if (task_code_generator == nullptr || op_index == kInvalidOpIndex) {
         REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                           task_def->DebugString().c_str());
+                           task_def->ShortDebugString().c_str());
         GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-               task_def->DebugString().c_str());
+               task_def->ShortDebugString().c_str());
       } else {
         const auto op_desc = FindOpDescByIndex(op_index);
         if (op_desc == nullptr) {
           REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%ld, task def %s",
-                             static_cast<int32_t>(task_type), op_index, task_def->DebugString().c_str());
+                             static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
           GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%ld, task def %s",
-                 static_cast<int32_t>(task_type), op_index, task_def->DebugString().c_str());
+                 static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
         } else {
           REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%ld, task def %s",
                              static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index,
-                             task_def->DebugString().c_str());
+                             task_def->ShortDebugString().c_str());
           GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op_index=%ld, task def %s",
                  static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index,
-                 task_def->DebugString().c_str());
+                 task_def->ShortDebugString().c_str());
         }
       }
       return FAILED;
