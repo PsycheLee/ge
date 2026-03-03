@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <iostream>
 #include "asc_ir_lowerer.h"
 #include "lowerings.h"
 #include "liftings.h"
@@ -142,6 +143,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   for (const auto &subgraph : graphs) {
     GE_ASSERT_GRAPH_SUCCESS(RemoveDirectNodeUnusedEdges(subgraph));
   }
+  GraphFusionReasonStore::showGraphNodeReasons(graph->GetName(), "  ");
   do_lowered_ = true;
   return GRAPH_SUCCESS;
 }

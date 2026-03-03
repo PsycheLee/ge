@@ -11,6 +11,10 @@
 #include "lowering_utils.h"
 
 #include <map>
+#include <iostream>
+#include <stdexcept>
+#include <algorithm>
+#include <mutex>
 #include "common/ge_common/ge_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "utils/node_utils.h"
@@ -365,4 +369,190 @@ graphStatus LoweringUtils::AssembleConcreteEdges(loop::KernelBox &kernel_box, Au
   return GRAPH_SUCCESS;
 }
 
+// 全局存储实例（C++11 Magic Static 保证线程安全）
+GraphFusionReasonStore::Storage& GraphFusionReasonStore::getGlobalStorage() {
+    static Storage global_storage;
+    return global_storage;
+}
+
+// 开始处理单个Graph
+void GraphFusionReasonStore::startProcessGraph(const std::string& graph_name) {
+    if (graph_name.empty()) {
+        GELOGW("Graph name can not be null");
+        return;
+    }
+
+    Storage& storage = getGlobalStorage();
+    storage.current_graph_ = graph_name;
+
+    // 若该Graph是首次处理，记录处理顺序
+    if (std::find(storage.graph_process_order_.begin(), 
+                  storage.graph_process_order_.end(), graph_name) == storage.graph_process_order_.end()) {
+        storage.graph_process_order_.emplace_back(graph_name);
+    }
+
+    // 初始化该Graph的Node信息（清空原有数据，避免重复处理）
+    storage.graph_node_info_[graph_name].clear();
+}
+
+// 结束当前Graph的处理
+void GraphFusionReasonStore::endProcessGraph() {
+    Storage& storage = getGlobalStorage();
+    if (storage.current_graph_.empty()) {
+        GELOGW("Not any graph is processing");
+        return;
+    }
+    // 仅清空当前Graph标记，保留数据
+    storage.current_graph_.clear();
+}
+
+// 按顺序存储当前Graph下的单个Node（Name + Type）
+void GraphFusionReasonStore::addCurrentGraphNode(const std::string& node_name, const std::string& node_type) {
+    Storage& storage = getGlobalStorage();
+    // 检查是否已设置当前Graph
+    if (storage.current_graph_.empty()) {
+        GELOGW("Current graph must be set, before add Node info");
+        return;
+    }
+    if (node_name.empty() || node_type.empty()) {
+        GELOGW("Node name or node type can not be null");
+        return;
+    }
+
+    // 存储Node信息（Type + 插入顺序）
+    storage.graph_node_info_[storage.current_graph_][node_name] = {node_type, storage.global_node_order_++};
+}
+
+// 批量存储当前Graph下的多个Node
+void GraphFusionReasonStore::batchAddCurrentGraphNodes(const std::vector<std::pair<std::string, std::string>>& nodes) {
+    for (const auto& [node_name, node_type] : nodes) {
+        addCurrentGraphNode(node_name, node_type);
+    }
+}
+
+// 存储单个Node的不能融合原因（全局）
+void GraphFusionReasonStore::storeNodeFusionReason(const std::string& node_name, const std::string& reason) {
+    if (node_name.empty() || reason.empty()) {
+      return;
+    }
+
+    Storage& storage = getGlobalStorage();
+    storage.node_fusion_reason_[node_name] = reason;
+}
+
+// 批量存储Node的不能融合原因
+void GraphFusionReasonStore::batchStoreNodeFusionReasons(const std::unordered_map<std::string, std::string>& node_reasons) {
+    for (const auto& [node_name, reason] : node_reasons) {
+        storeNodeFusionReason(node_name, reason);
+    }
+}
+
+// 展示指定Graph下「有不能融合原因」的Node信息（核心修改：过滤无原因的Node）
+void GraphFusionReasonStore::showGraphNodeReasons(const std::string& graph_name,
+                                                  const std::string& prefix) {
+    (void)prefix;                          
+    const Storage& storage = getGlobalStorage();
+    // 检查Graph是否存在
+    auto graph_it = storage.graph_node_info_.find(graph_name);
+    if (graph_it == storage.graph_node_info_.end()) {
+        GELOGW("Graph [%s] has no valid node!", graph_name.c_str());
+        return;
+    }
+
+    // 按Node的插入顺序排序，并筛选出「有原因记录」的Node
+    std::vector<std::pair<std::string, NodeInfo>> all_nodes(graph_it->second.begin(), graph_it->second.end());
+    std::sort(all_nodes.begin(), all_nodes.end(), 
+              [](const auto& a, const auto& b) { return a.second.insert_order < b.second.insert_order; });
+
+    // 筛选：仅保留有不能融合原因的Node
+    std::vector<std::pair<std::string, NodeInfo>> nodes_with_reason;
+    for (const auto& [node_name, node_info] : all_nodes) {
+        if (storage.node_fusion_reason_.find(node_name) != storage.node_fusion_reason_.end()) {
+            nodes_with_reason.emplace_back(node_name, node_info);
+        }
+    }
+
+    // 若该Graph无有原因的Node，直接提示
+    if (nodes_with_reason.empty()) {
+        GELOGW("Graph [%s] all nodes has beed lowerered!", graph_name.c_str());
+        return;
+    }
+
+    for (const auto& [node_name, node_info] : nodes_with_reason) {
+        // 获取Node的不能融合原因（已筛选，必存在）
+        const std::string& reason = storage.node_fusion_reason_.at(node_name);
+        GELOGI("Not lowering node name %s, node type %s, reason is %s",
+               node_name.c_str(), node_info.node_type.c_str(), reason.c_str());
+    }
+}
+
+// 展示所有已处理Graph下「有不能融合原因」的Node信息
+void GraphFusionReasonStore::showAllGraphNodeReasons(const std::string& prefix) {
+    const Storage& storage = getGlobalStorage();
+    if (storage.graph_process_order_.empty()) {
+        GELOGW("Not any graph record");
+        return;
+    }
+
+    // 按Graph处理顺序逐个展示（仅展示有原因的Node）
+    for (const auto& graph_name : storage.graph_process_order_) {
+        showGraphNodeReasons(graph_name, prefix);
+    }
+}
+
+// 获取指定Graph下「有不能融合原因」的Node结构化信息
+std::vector<std::pair<std::pair<std::string, std::string>, std::string>> 
+GraphFusionReasonStore::getGraphNodeReasons(const std::string& graph_name) {
+    const Storage& storage = getGlobalStorage();
+    std::vector<std::pair<std::pair<std::string, std::string>, std::string>> result;
+
+    auto graph_it = storage.graph_node_info_.find(graph_name);
+    if (graph_it == storage.graph_node_info_.end()) {
+        return result;
+    }
+
+    // 按Node插入顺序排序
+    std::vector<std::pair<std::string, NodeInfo>> all_nodes(graph_it->second.begin(), graph_it->second.end());
+    std::sort(all_nodes.begin(), all_nodes.end(), 
+              [](const auto& a, const auto& b) { return a.second.insert_order < b.second.insert_order; });
+
+    // 筛选：仅保留有原因的Node，组装结果
+    for (const auto& [node_name, node_info] : all_nodes) {
+        auto reason_it = storage.node_fusion_reason_.find(node_name);
+        if (reason_it != storage.node_fusion_reason_.end()) {
+            result.emplace_back(std::make_pair(node_name, node_info.node_type), reason_it->second);
+        }
+    }
+
+    return result;
+}
+
+// 清空指定Graph的所有数据
+void GraphFusionReasonStore::clearGraphData(const std::string& graph_name) {
+    Storage& storage = getGlobalStorage();
+    // 移除Graph的Node信息
+    storage.graph_node_info_.erase(graph_name);
+    // 从Graph处理顺序中移除
+    auto it = std::find(storage.graph_process_order_.begin(), storage.graph_process_order_.end(), graph_name);
+    if (it != storage.graph_process_order_.end()) {
+        storage.graph_process_order_.erase(it);
+    }
+    // 保留Node的原因（可能被其他Graph复用）
+}
+
+// 清空所有Graph的所有数据
+void GraphFusionReasonStore::clearAllData() {
+    Storage& storage = getGlobalStorage();
+    storage.current_graph_.clear();
+    storage.graph_process_order_.clear();
+    storage.graph_node_info_.clear();
+    storage.node_fusion_reason_.clear();
+    storage.global_node_order_ = 0;
+}
+
+// 获取当前正在处理的Graph名称
+std::string GraphFusionReasonStore::getCurrentGraphName() {
+    const Storage& storage = getGlobalStorage();
+    return storage.current_graph_;
+}
 }
