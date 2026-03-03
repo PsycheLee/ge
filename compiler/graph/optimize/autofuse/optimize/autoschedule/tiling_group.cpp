@@ -418,12 +418,11 @@ Status TilingGroup::GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_g
   GELOGD("GenTransposeTilingGroup input_axis %s, output_axis %s", ge::ViewMemberToString(input_axis).c_str(),
          ge::ViewMemberToString(output_axis).c_str());
 
-  // 1. 从尾轴向前取轴，如果轴相同，分别放入x_group和y_group,直到轴不同为止
+  // 1. 从尾轴向前取轴，如果轴相同，放入y_group,直到轴不同为止
   int64_t i = static_cast<int64_t>(input_axis.size()) - 1;
   for (; i >= 0; --i) {
-    // 如果input和output在该位置上的轴一致 => ngroup加入此轴, 当前att不能保证Xgroup和YGroup切同一根轴的结果一样
     if (input_axis[i] == output_axis[i]) {
-      axes_group.n_group.emplace(axes_group.n_group.begin(), input_axis[i]);
+      axes_group.y_group.emplace(axes_group.y_group.begin(), input_axis[i]);
       remaining_axis.erase(input_axis[i]);
     } else {
       break;
@@ -530,7 +529,7 @@ Status TilingGroup::GenSplitTilingGroup(ge::AscNode &node, AxisGroup &axes_group
       axes_group.axes_order.push_back(i);
     }
     return ge::SUCCESS;
-  }  
+  }
 
   axes_group.axes_order.reserve(axes.size());
   for (size_t i = 0UL; i < axes.size(); ++i) {
@@ -558,6 +557,21 @@ void TilingGroup::NormGroup(AxisGroup &group) {
   if (group.r_group.empty()) {
     group.r_group.push_back(kDefaultGroup);
   }
+}
+
+AxisGroup TilingGroup::CoalesceTransposeGroups(const AxisGroup &group) {
+  auto new_group = group;
+  // 先添加x_group中的非默认轴（逆序）
+  for (auto it = new_group.x_group.rbegin(); it != new_group.x_group.rend(); ++it) {
+    if (*it == kDefaultGroup) {
+      continue;
+    }
+    new_group.y_group.emplace(new_group.y_group.begin(), *it);
+  }
+  // 清空x_group并添加默认轴
+  new_group.x_group.clear();
+  new_group.x_group.push_back(kDefaultGroup);
+  return new_group;
 }
 
 // tiling group的生成应该考虑api的能力，特别是当api有明确的轴不可切时，应当放入Ngroup
