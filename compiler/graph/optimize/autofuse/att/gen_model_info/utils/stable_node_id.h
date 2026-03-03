@@ -19,15 +19,21 @@ namespace att {
 struct NodeInfo;  // 前置声明
 
 // 算子稳定标识符，用于生成稳定的变量名
-// 变量名格式：{op_type}{type_index}_in{input_shapes}_out{output_shapes}
-// 示例：Mul0_in[32,64]_out[32,64]、Mul1_in[16,128]_out[16,128]
+// 表达式变量名格式：{op_type}{type_index}
+// 注释显示格式：{op_type}{type_index}_in{input_shapes}_out{output_shapes}
+// 示例：表达式=Mul0，注释=Mul0_in[32,64]_out[32,64]
 struct StableNodeId {
   std::string op_type;                    // 算子类型 (如 "Data", "Cast", "Mul")
   int type_index;                          // 同类型算子的序号（按 NodeName 字典序）
   std::vector<std::string> input_shapes;  // 输入张量形状摘要
   std::vector<std::string> output_shapes; // 输出张量形状摘要
 
-  // 生成稳定的变量名前缀：{op_type}{type_index}_in{shapes}_out{shapes}
+  // 生成表达式变量名前缀（不含特殊字符）：{op_type}{type_index}
+  std::string GetExprVarPrefix() const {
+    return op_type + std::to_string(type_index);
+  }
+
+  // 生成注释显示的完整前缀：{op_type}{type_index}_in{shapes}_out{shapes}
   std::string GetVarPrefix() const {
     std::string prefix = op_type + std::to_string(type_index);
     // 始终添加 _in 和 _out，即使形状为空
