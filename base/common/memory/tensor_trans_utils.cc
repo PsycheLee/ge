@@ -18,7 +18,6 @@
 #include "formats/utils/formats_trans_utils.h"
 #include "graph/utils/type_utils.h"
 #include "rt_error_codes.h"
-#include "runtime/rt.h"
 
 namespace ge {
 namespace {

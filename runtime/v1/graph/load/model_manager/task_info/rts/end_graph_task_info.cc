@@ -12,9 +12,6 @@
 #include "acl/acl_rt.h"
 #include "graph/load/model_manager/davinci_model.h"
 
-namespace {
-constexpr uint32_t kDumpFlag = 2U;
-}  // namespace
 namespace ge {
 Status EndGraphTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                               const PisToArgs &args, const PisToPersistentWorkspace &persistent_workspace,
