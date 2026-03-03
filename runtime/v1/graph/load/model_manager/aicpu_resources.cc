@@ -151,7 +151,7 @@ Status AiCpuResources::ExecuteKernel(const char_t *const so_name,
                                      const std::vector<uint8_t> &task_args) {
   aclrtStream stream = nullptr;
   GE_CHK_RT_RET(aclrtCreateStream(&stream));
-  GE_MAKE_GUARD_RTSTREAM(stream);
+  GE_MAKE_GUARD_ACLRTSTREAM(stream);
   rtArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<const void *>(task_args.data()));
   args_info.argsSize = static_cast<uint32_t>(task_args.size());

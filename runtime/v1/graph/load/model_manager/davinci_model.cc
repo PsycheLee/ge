@@ -741,7 +741,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     GE_ASSERT_SUCCESS(InitCopyHostInputInfos());
     aclrtStream stream = nullptr;
     GE_CHK_RT_RET(aclrtCreateStream(&stream));
-    GE_MAKE_GUARD_RTSTREAM(stream);
+    GE_MAKE_GUARD_ACLRTSTREAM(stream);
     // 加载阶段同老流程走全量model args h2d拷贝
     GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, stream, kModelLoadStage));
     args_manager_.InitDfxStatsticsEnd();
