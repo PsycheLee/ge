@@ -17,6 +17,7 @@
 #include "common/helper/om2/json_file.h"
 #include "common/om2/codegen/om2_codegen.h"
 #include "common/om2/codegen/om2_codegen_utils.h"
+#include "framework/omg/omg_inner_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/tensor_utils.h"
@@ -24,8 +25,20 @@
 namespace ge {
 namespace {
 constexpr auto kAttrKernelName = "_kernelname";
+struct ModelIoNodes {
+  std::map<uint32_t, OpDescPtr> input_ops;
+  std::vector<OpDescPtr> output_ops;
+};
+
+struct ModelMetaExtraInfo {
+  JsonFile::json dynamic_output_shape = JsonFile::json::array();
+  JsonFile::json dynamic_batch_info = JsonFile::json::array();
+  JsonFile::json user_designate_shape_order = JsonFile::json::array();
+  int32_t dynamic_type = 0;
+};
+
 Status GetDynamicBatchInfo(const OpDescPtr &op_desc, JsonFile::json &batch_info,
-                           JsonFile::json &user_designate_shape_order, int32_t dynamic_type) {
+                           JsonFile::json &user_designate_shape_order, int32_t &dynamic_type) {
   uint32_t batch_num = 0U;
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_BATCH_NUM, batch_num)) {
     GELOGI("Not multi-batch Node: %s", op_desc->GetName().c_str());
@@ -53,6 +66,124 @@ Status GetDynamicBatchInfo(const OpDescPtr &op_desc, JsonFile::json &batch_info,
     batch_info.push_back(batch_shape);
   }
   return SUCCESS;
+}
+
+Status FillTensorInfo(JsonFile &tensor_info, const ConstGeTensorDescPtr &tensor_desc, const int64_t tensor_size) {
+  tensor_info.Set("shape", tensor_desc->GetShape().GetDims())
+      .Set("data_type", TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()))
+      .Set("format", TypeUtils::FormatToSerialString(tensor_desc->GetFormat()))
+      .Set("size", tensor_size);
+  std::vector<std::pair<int64_t, int64_t>> range;
+  if (tensor_desc->GetShapeRange(range) == SUCCESS) {
+    tensor_info.Set("shape_range", range);
+  }
+  return SUCCESS;
+}
+
+Status CollectModelIoNodes(const ComputeGraphPtr &graph, ModelIoNodes &io_nodes) {
+  uint32_t data_index = 0U;
+  const std::set<std::string> kDataOpTypes{DATA, AIPPDATA, ANN_DATA};
+  for (const auto &node : graph->GetDirectNode()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (kDataOpTypes.count(op_desc->GetType()) > 0U) {
+      uint32_t tmp_index = data_index++;
+      if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
+        GELOGD("Get new data index %u, old index is %u", tmp_index, data_index - 1U);
+      }
+      io_nodes.input_ops[tmp_index] = op_desc;
+      GELOGD("Find input node [%s], index [%u]", node->GetNamePtr(), tmp_index);
+      continue;
+    }
+    if (op_desc->GetType() == NETOUTPUT) {
+      io_nodes.output_ops.push_back(op_desc);
+      GELOGD("Find output node [%s]", node->GetNamePtr());
+    }
+  }
+  return SUCCESS;
+}
+
+Status BuildInputJsonArray(const std::map<uint32_t, OpDescPtr> &input_ops, JsonFile::json &input_json_array) {
+  for (const auto &[index, op_desc] : input_ops) {
+    const auto &tensor_desc = op_desc->GetInputDescPtr(0);
+    GE_ASSERT_NOTNULL(tensor_desc);
+    int64_t input_size = 0;
+    if (AttrUtils::GetInt(*op_desc->GetOutputDescPtr(0U), ATTR_NAME_SPECIAL_INPUT_SIZE, input_size) &&
+        (input_size > 0)) {
+      GELOGI("data[%s] output has special size [%" PRId64 "]", op_desc->GetName().c_str(), input_size);
+    } else {
+      GE_CHK_STATUS_RET(TensorUtils::GetSize(*tensor_desc, input_size), "[Get][InputSize] failed in op: %s.",
+                        op_desc->GetName().c_str());
+    }
+    JsonFile input_info;
+    input_info.Set("name", op_desc->GetName()).Set("index", index);
+    GE_ASSERT_SUCCESS(FillTensorInfo(input_info, tensor_desc, input_size));
+    std::vector<int64_t> model_input_dims;
+    if (op_desc->HasAttr(ATTR_NAME_INPUT_DIMS)) {
+      (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_DIMS, model_input_dims);
+    } else {
+      model_input_dims = tensor_desc->GetShape().GetDims();
+    }
+    input_info.Set("shape_v2", model_input_dims);
+    input_json_array.push_back(input_info.Raw());
+  }
+  return SUCCESS;
+}
+
+Status BuildOutputJsonArray(const std::vector<OpDescPtr> &output_ops, const std::vector<std::string> &out_node_name,
+                            JsonFile::json &output_json_array, ModelMetaExtraInfo &extra_info) {
+  for (const auto &op_desc : output_ops) {
+    const auto out_size = op_desc->GetInputsSize();
+    const auto src_name = op_desc->GetSrcName();
+    const auto src_index = op_desc->GetSrcIndex();
+    GE_ASSERT_TRUE(src_name.size() >= out_size && src_index.size() >= out_size);
+    for (size_t i = 0UL; i < out_size; ++i) {
+      JsonFile output_info;
+      std::string output_name;
+      if (out_size == out_node_name.size()) {
+        const bool contains_colon = out_node_name[i].find(':') != std::string::npos;
+        output_name = contains_colon ? out_node_name[i] : (out_node_name[i] + ":" + std::to_string(src_index[i]));
+      } else {
+        output_name =
+            std::string("output_") + std::to_string(i) + "_" + src_name[i] + "_" + std::to_string(src_index[i]);
+      }
+      const auto &tensor_desc = op_desc->GetInputDescPtr(i);
+      GE_ASSERT_NOTNULL(tensor_desc);
+      int64_t tensor_size = 0;
+      if (AttrUtils::GetInt(tensor_desc, ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size) && (tensor_size > 0)) {
+        GELOGI("netoutput[%s] [%zu]th input has special size [%" PRId64 "]", op_desc->GetName().c_str(), i, tensor_size);
+      } else {
+        (void)TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size);
+      }
+      output_info.Set("name", output_name).Set("index", i);
+      GE_ASSERT_SUCCESS(FillTensorInfo(output_info, tensor_desc, tensor_size));
+      output_json_array.push_back(output_info.Raw());
+    }
+    std::vector<std::string> shape_info;
+    if (AttrUtils::GetListStr(op_desc, ATTR_NAME_DYNAMIC_OUTPUT_DIMS, shape_info)) {
+      for (const auto &s : shape_info) {
+        extra_info.dynamic_output_shape.push_back(s);
+      }
+    }
+    if (op_desc->GetType() == CASE) {
+      GE_ASSERT_SUCCESS(
+          GetDynamicBatchInfo(op_desc, extra_info.dynamic_batch_info, extra_info.user_designate_shape_order,
+                              extra_info.dynamic_type));
+    }
+  }
+  return SUCCESS;
+}
+
+void FillModelMetaInfo(const GeModelPtr &ge_model, const JsonFile::json &input_json_array,
+                       const JsonFile::json &output_json_array, const ModelMetaExtraInfo &extra_info,
+                       JsonFile &model_meta_info) {
+  model_meta_info.Set("inputs", input_json_array);
+  model_meta_info.Set("outputs", output_json_array);
+  model_meta_info.Set("dynamic_output_shape", extra_info.dynamic_output_shape);
+  model_meta_info.Set("dynamic_batch_info", extra_info.dynamic_batch_info);
+  model_meta_info.Set("user_designate_shape_order", extra_info.user_designate_shape_order);
+  model_meta_info.Set("dynamic_type", extra_info.dynamic_type);
+  model_meta_info.Set("name", ge_model->GetName());
 }
 }  // namespace
 Status Om2PackageHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
@@ -92,7 +223,7 @@ Status Om2PackageHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::st
   // 4. Save meta infos of the compiled model
   GE_ASSERT_SUCCESS(SaveModelInfo(zip_writer, ge_model, 0UL));
   // 5. Save archive manifest
-  GE_ASSERT_SUCCESS(SaveManifest(zip_writer, ge_model, ge_root_model));
+  GE_ASSERT_SUCCESS(SaveManifest(zip_writer, ge_root_model));
 
   // Complete packaging
   GE_ASSERT_TRUE(zip_writer->SaveModelDataToFile());
@@ -155,120 +286,19 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
   GELOGI("Begin to saved model manifest");
   const auto &graph = ge_model->GetGraph();
   GE_ASSERT_NOTNULL(graph);
-  uint32_t data_index = 0U;
-  std::map<uint32_t, OpDescPtr> input_op_list;
-  std::vector<OpDescPtr> output_op_list;
-  const std::set<std::string> kDataOpTypes{DATA, AIPPDATA, ANN_DATA};
-
-  for (const auto &node : graph->GetDirectNode()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    if (kDataOpTypes.count(op_desc->GetType())) {
-      uint32_t tmp_index = data_index++;
-      if (AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, tmp_index)) {
-        GELOGD("Get new data index %u, old index is %u", tmp_index, data_index - 1U);
-      }
-      input_op_list[tmp_index] = op_desc;
-      GELOGD("Find input node [%s], index [%u]", node->GetNamePtr(), tmp_index);
-    } else if (op_desc->GetType() == NETOUTPUT) {
-      output_op_list.push_back(op_desc);
-      GELOGD("Find output node [%s]", node->GetNamePtr());
-    }
-  }
-
-  auto fill_tensor_info = [](JsonFile &tensor_info, const ConstGeTensorDescPtr &tensor_desc, int64_t tensor_size) -> Status {
-    tensor_info.Set("shape", tensor_desc->GetShape().GetDims())
-        .Set("data_type", TypeUtils::DataTypeToSerialString(tensor_desc->GetDataType()))
-        .Set("format", TypeUtils::FormatToSerialString(tensor_desc->GetFormat()))
-        .Set("size", tensor_size);
-    std::vector<std::pair<int64_t, int64_t>> range;
-    if (tensor_desc->GetShapeRange(range) == SUCCESS) {
-      tensor_info.Set("shape_range", range);
-    }
-    return SUCCESS;
-  };
+  ModelIoNodes io_nodes;
+  GE_ASSERT_SUCCESS(CollectModelIoNodes(graph, io_nodes));
 
   JsonFile model_meta_info;
   auto input_json_array = JsonFile::json::array();
-
-  for (const auto &[index, op_desc] : input_op_list) {
-    const auto &tensor_desc = op_desc->GetInputDescPtr(0);
-    GE_ASSERT_NOTNULL(tensor_desc);
-    int64_t input_size = 0;
-    if (AttrUtils::GetInt(*op_desc->GetOutputDescPtr(0U), ATTR_NAME_SPECIAL_INPUT_SIZE, input_size) &&
-        (input_size > 0)) {
-      GELOGI("data[%s] output has special size [%" PRId64 "]", op_desc->GetName().c_str(), input_size);
-    } else {
-      GE_CHK_STATUS_RET(TensorUtils::GetSize(*tensor_desc, input_size), "[Get][InputSize] failed in op: %s.",
-                        op_desc->GetName().c_str());
-    }
-    JsonFile input_info;
-    input_info.Set("name", op_desc->GetName()).Set("index", index);
-    GE_ASSERT_SUCCESS(fill_tensor_info(input_info, tensor_desc, input_size));
-    std::vector<int64_t> model_input_dims;
-    if (op_desc->HasAttr(ATTR_NAME_INPUT_DIMS)) {
-      // When static aipp is set, need to get the model input dims which processed by aipp
-      (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_DIMS, model_input_dims);
-    } else {
-      model_input_dims = tensor_desc->GetShape().GetDims();
-    }
-    input_info.Set("shape_v2", model_input_dims);
-    input_json_array.push_back(input_info.Raw());
-  }
-  model_meta_info.Set("inputs", input_json_array);
+  GE_ASSERT_SUCCESS(BuildInputJsonArray(io_nodes.input_ops, input_json_array));
 
   auto output_json_array = JsonFile::json::array();
   std::vector<std::string> out_node_name;
   (void)AttrUtils::GetListStr(ge_model, ATTR_MODEL_OUT_NODES_NAME, out_node_name);
-
-  auto dynamic_output_shape_info_json = JsonFile::json::array();
-  auto batch_info = JsonFile::json::array();
-  auto user_designate_shape_order = JsonFile::json::array();
-  int32_t dynamic_type = 0;
-  for (const auto &op_desc : output_op_list) {
-    const auto out_size = op_desc->GetInputsSize();
-    const auto src_name = op_desc->GetSrcName();
-    const auto src_index = op_desc->GetSrcIndex();
-    GE_ASSERT_TRUE(src_name.size() >= out_size && src_index.size() >= out_size);
-    for (size_t i = 0UL; i < out_size; ++i) {
-      JsonFile output_info;
-      std::string output_name;
-      if (out_size == out_node_name.size()) {
-        const bool contains_colon = out_node_name[i].find(':') != std::string::npos;
-        output_name = contains_colon ? out_node_name[i] : (out_node_name[i] + ":" + std::to_string(src_index[i]));
-      } else {
-        output_name =
-            std::string("output_") + std::to_string(i) + "_" + src_name[i] + "_" + std::to_string(src_index[i]);
-      }
-      const auto &tensor_desc = op_desc->GetInputDescPtr(i);
-      GE_ASSERT_NOTNULL(tensor_desc);
-      int64_t tensor_size = 0;
-      if (AttrUtils::GetInt(tensor_desc, ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size) && (tensor_size > 0)) {
-        GELOGI("netoutput[%s] [%zu]th input has special size [%" PRId64 "]", op_desc->GetName().c_str(), i, tensor_size);
-      } else {
-        (void)TensorUtils::GetTensorSizeInBytes(*tensor_desc, tensor_size);
-      }
-      // todo FORMAT_FRACTAL_Z 在 ModelIntroduction::CreateOutput 有个特殊处理？
-      output_info.Set("name", output_name).Set("index", i);
-      GE_ASSERT_SUCCESS(fill_tensor_info(output_info, tensor_desc, tensor_size));
-      output_json_array.push_back(output_info.Raw());
-    }
-    std::vector<std::string> shape_info;
-    if (AttrUtils::GetListStr(op_desc, ATTR_NAME_DYNAMIC_OUTPUT_DIMS, shape_info)) {
-      for (const auto &s : shape_info) {
-        dynamic_output_shape_info_json.push_back(s);
-      }
-    }
-    if (op_desc->GetType() == CASE) {
-      GE_ASSERT_SUCCESS(GetDynamicBatchInfo(op_desc, batch_info, user_designate_shape_order, dynamic_type));
-    }
-  }
-  model_meta_info.Set("outputs", output_json_array);
-  model_meta_info.Set("dynamic_output_shape", dynamic_output_shape_info_json);
-  model_meta_info.Set("dynamic_batch_info", batch_info);
-  model_meta_info.Set("user_designate_shape_order", user_designate_shape_order);
-  model_meta_info.Set("dynamic_type", dynamic_type);
-  model_meta_info.Set("name", ge_model->GetName());
+  ModelMetaExtraInfo extra_info;
+  GE_ASSERT_SUCCESS(BuildOutputJsonArray(io_nodes.output_ops, out_node_name, output_json_array, extra_info));
+  FillModelMetaInfo(ge_model, input_json_array, output_json_array, extra_info, model_meta_info);
 
   const auto model_meta_info_str = model_meta_info.Dump();
   const auto model_meta_entry_path = FormatOm2Path(OM2_MODEL_META_PATH_FORMAT, std::to_string(model_index).c_str());
@@ -277,14 +307,12 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
   return SUCCESS;
 }
 
-Status Om2PackageHelper::SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_writer, const GeModelPtr &ge_model,
+Status Om2PackageHelper::SaveManifest(std::shared_ptr<ZipArchiveWriter> &zip_writer,
                                       const GeRootModelPtr &ge_root_model) {
   JsonFile json_file;
   json_file.Set<std::string>(OM2_ARCHIVE_VERSION, OM2_ARCHIVE_VERSION_VALUE);
   json_file.Set(OM2_MODEL_NUM, ge_root_model->GetSubgraphInstanceNameToModel().size());
-  std::string atc_cmdline;
-  (void)AttrUtils::GetStr(ge_model, ATTR_MODEL_ATC_CMDLINE, atc_cmdline);
-  json_file.Set(OM2_ATC_COMMAND, atc_cmdline);
+  json_file.Set(OM2_ATC_COMMAND, domi::GetContext().atc_cmdline);
   const auto manifest_str = json_file.Dump();
   GE_ASSERT_TRUE(zip_writer->WriteBytes(OM2_MANIFEST_PATH, manifest_str.data(), manifest_str.size(), false));
   return SUCCESS;

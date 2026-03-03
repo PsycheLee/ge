@@ -8,7 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <regex>
 #include "om2_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/ge_common/debug/ge_log.h"
@@ -17,7 +16,6 @@
 
 namespace ge {
 namespace {
-const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)");  // 允许字母、数字、_ / . -, 但禁止..
 thread_local uint32_t om2_workdir_count = 0U;
 Status GetWorkspaceBaseDir(std::string &base_dir) {
   base_dir.clear();
@@ -52,17 +50,6 @@ Status GetOm2WorkspaceDir(std::string &ws_dir) {
 
   GELOGI("om2 workspace dir is %s", ws_dir.c_str());
   return ge::GRAPH_SUCCESS;
-}
-
-bool CheckPathInCmdIsValid(const std::string &so_path, const std::vector<std::string> &file_paths,
-                           const std::string &ascend_include_path, const std::string &pkg_inc_path) {
-  for (auto &path : file_paths) {
-    if (!std::regex_match(path, kSafePathRegex)) {
-      return false;
-    }
-  }
-  return std::regex_match(so_path, kSafePathRegex) && std::regex_match(ascend_include_path, kSafePathRegex) &&
-         std::regex_match(pkg_inc_path, kSafePathRegex);
 }
 
 }  // namespace
@@ -105,27 +92,23 @@ Status Om2Utils::CompileGeneratedCppToSo(const std::vector<std::string> &cpp_fil
   for (const auto &cpp_file_path : cpp_file_paths) {
     GE_ASSERT_TRUE(mmAccess2(cpp_file_path.c_str(), M_F_OK) == EN_OK, "Cpp file not exist: %s", cpp_file_path.c_str());
   }
-  std::string ascend_install_path;
-  GE_ASSERT_SUCCESS(Om2Utils::GetAscendHomePath(ascend_install_path), "Failed to get Ascend install path");
+  const auto pos = so_output_path.find_last_of('/');
+  GE_ASSERT_TRUE(pos != std::string::npos, "Invalid so output path: %s", so_output_path.c_str());
+  const std::string work_dir = so_output_path.substr(0, pos);
+  const std::string makefile_path = work_dir + "/Makefile";
+  GE_ASSERT_TRUE(mmAccess2(makefile_path.c_str(), M_F_OK) == EN_OK, "Makefile not exist: %s", makefile_path.c_str());
 
-  std::string inc_path = ascend_install_path + "include";
-  std::string pkg_inc_path = ascend_install_path + "pkg_inc";
-  std::string lib_path = is_release ? (ascend_install_path + "lib64") : (ascend_install_path + "lib64/stub");
-  std::string command =
-      "g++ -std=c++17 -O2 -fPIC -shared "
-      "-I " +
-      inc_path + " -I " + pkg_inc_path + " -I " + pkg_inc_path + "/runtime" + " -I " + pkg_inc_path +
-      "/runtime/runtime" + " -I " + pkg_inc_path + "/profiling" + " -L " + lib_path +
-      " -Wl,--no-as-needed -lascendcl -lruntime -Wl,--as-needed"
-      " -x c++ ";
-  for (const auto &cpp_file_path : cpp_file_paths) {
-    command += cpp_file_path + " ";
+  const std::string build_log_path =
+      "/tmp/om2_make_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid()) + ".log";
+  std::string command = "make -C " + work_dir;
+  if (!is_release) {
+    command += " USE_STUB_LIB=1";
   }
-  command += "-o " + so_output_path;
+  command += " >" + build_log_path + " 2>&1";
   GELOGI("[OM2] Compile generated cpp to so, command: %s", command.c_str());
-  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_output_path, cpp_file_paths, inc_path, pkg_inc_path),
-                 "CheckPathInCmdIsValid failed");
-  GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s", so_output_path.c_str());
+  GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s, build log: %s", so_output_path.c_str(),
+                 build_log_path.c_str());
+  GE_ASSERT_TRUE(mmAccess2(so_output_path.c_str(), M_F_OK) == EN_OK, "Compiled so not exist: %s", so_output_path.c_str());
   return GRAPH_SUCCESS;
 }
 

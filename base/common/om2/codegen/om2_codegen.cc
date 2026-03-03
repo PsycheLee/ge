@@ -85,7 +85,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   GE_ASSERT_SUCCESS(generator.GenerateResourcesSource(program));
   GE_ASSERT_SUCCESS(generator.GenerateLoadAndRunSource(program));
   GE_ASSERT_SUCCESS(generator.GenerateArgsManagerSource(program));
-  GE_ASSERT_SUCCESS(generator.GenerateCMakeLists(program));
+  GE_ASSERT_SUCCESS(generator.GenerateMakeFile(program));
 
   std::vector<std::string> all_file_paths;
   GE_ASSERT_SUCCESS(WriteProgramToFiles(program, runtime_ws_dir, ge_model->GetName(), all_file_paths));
@@ -99,7 +99,7 @@ Status Om2Codegen::Om2CodegenAndCompile(const ge::GeModelPtr &ge_model, vector<s
   }
 
   const std::string so_file_path = runtime_ws_dir + "lib" + ge_model->GetName() + "_om2.so";
-  GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_paths, so_file_path));
+  GE_ASSERT_SUCCESS(Om2Utils::CompileGeneratedCppToSo(cpp_file_paths, so_file_path, false));
   is_code_compiled_ = true;
   GELOGI("[OM2] Model %s has finished generating source code files and compiling to the shared library.",
          ge_model->GetName().c_str());

@@ -1304,58 +1304,45 @@ Status ProgramGenerator::GenerateLoadAndRunSource(Program &program) {
   return SUCCESS;
 }
 
-Status ProgramGenerator::GenerateCMakeLists(Program &program) {
+Status ProgramGenerator::GenerateMakeFile(Program &program) {
   const std::string model_name = ge_model_->GetName();
   const std::string lib_name = model_name + "_om2";
+  std::string cmakelists_content = R"(CANN_ROOT ?= $(ASCEND_HOME_PATH)
+USE_STUB_LIB ?= 0
 
-  std::string cmakelists_content = R"(cmake_minimum_required(VERSION 3.10)
-project()" + lib_name + R"( LANGUAGES CXX)
+CXX := g++
+TARGET := lib)" + lib_name + R"(.so
+SRC_FILES := )" + model_name + R"(_resources.cpp )" + model_name + R"(_kernel_reg.cpp )" + model_name +
+                                     R"(_load_and_run.cpp )" + model_name + R"(_args_manager.cpp
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+CXXFLAGS := -std=c++17 -O2 -fPIC \
+  -I$(CANN_ROOT)/include \
+  -I$(CANN_ROOT)/pkg_inc \
+  -I$(CANN_ROOT)/pkg_inc/runtime \
+  -I$(CANN_ROOT)/pkg_inc/runtime/runtime \
+  -I$(CANN_ROOT)/pkg_inc/profiling \
+  -I$(CURDIR)/include
 
-if (NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Release)
-endif()
+ifeq ($(USE_STUB_LIB),1)
+LIB_PATH := $(CANN_ROOT)/devlib
+else
+LIB_PATH := $(CANN_ROOT)/lib64
+endif
 
-set(CANN_ROOT "$ENV{ASCEND_HOME_PATH}")
+LDFLAGS := -shared -L$(LIB_PATH) -Wl,--no-as-needed -lacl_rt -Wl,--as-needed
 
-include_directories(
-  ${CANN_ROOT}/include
-  ${CANN_ROOT}/pkg_inc
-  ${CANN_ROOT}/pkg_inc/runtime
-  ${CANN_ROOT}/pkg_inc/runtime/runtime
-  ${CANN_ROOT}/pkg_inc/profiling
-  ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
+.PHONY: all clean
 
-set(SRC_FILES
-  )" + model_name + R"(_resources.cpp
-  )" + model_name + R"(_kernel_reg.cpp
-  )" + model_name + R"(_load_and_run.cpp
-  )" + model_name + R"(_args_manager.cpp
-)
+all: $(TARGET)
 
-add_library()" + lib_name + R"( SHARED ${SRC_FILES})
+$(TARGET): $(SRC_FILES)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
-target_link_directories()" + lib_name +
-                                   R"( PRIVATE
-  ${CANN_ROOT}/lib64
-)
-
-target_link_libraries()" + lib_name +
-                                   R"( PRIVATE
-  ascendcl
-  runtime
-)
-
-target_link_options()" + lib_name + R"( PRIVATE
-  -Wl,--no-as-needed
-))";
-
+clean:
+	rm -f $(TARGET)
+)";
   WriteCmakeLists(program, RAW_CODE_STMT(ast_ctx_, cmakelists_content));
-  GELOGD("[OM2] CMakeLists file code is generated.");
+  GELOGD("[OM2] Makefile code is generated.");
   return SUCCESS;
 }
 }  // namespace ge
