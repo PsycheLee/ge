@@ -170,9 +170,9 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.DebugString().c_str());
+                       context.task_def.ShortDebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-             context.task_def.DebugString().c_str());
+             context.task_def.ShortDebugString().c_str());
     return FAILED;
   }
 
@@ -296,9 +296,9 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.DebugString().c_str());
+                       context.task_def.ShortDebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-             context.task_def.DebugString().c_str());
+             context.task_def.ShortDebugString().c_str());
     return FAILED;
   }
 
@@ -372,9 +372,9 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
                                std::to_string(ext_info_size) + ", " + iow_addr_var_name + ", " + args_var_name + ".data());");
   } else {
     REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-                       context.task_def.DebugString().c_str());
+                       context.task_def.ShortDebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
-             context.task_def.DebugString().c_str());
+             context.task_def.ShortDebugString().c_str());
     return FAILED;
   }
   aicpu_args_code = aicpu_args_code_stream.str();
