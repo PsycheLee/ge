@@ -71,4 +71,4 @@ class CustomTaskInfo : public TaskInfo {
   shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
 };
 }  // namespace ge
-#endif  // CANN_GRAPH_ENGINE_EAGER _TASK_INFO_H
+#endif  // CANN_GRAPH_ENGINE_EAGER_TASK_INFO_H
