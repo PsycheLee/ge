@@ -192,6 +192,7 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
 
   for (const auto &[index, op_desc] : input_op_list) {
     const auto &tensor_desc = op_desc->GetInputDescPtr(0);
+    GE_ASSERT_NOTNULL(tensor_desc);
     int64_t input_size = 0;
     if (AttrUtils::GetInt(*op_desc->GetOutputDescPtr(0U), ATTR_NAME_SPECIAL_INPUT_SIZE, input_size) &&
         (input_size > 0)) {
@@ -200,7 +201,6 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
       GE_CHK_STATUS_RET(TensorUtils::GetSize(*tensor_desc, input_size), "[Get][InputSize] failed in op: %s.",
                         op_desc->GetName().c_str());
     }
-    GE_ASSERT_NOTNULL(tensor_desc);
     JsonFile input_info;
     input_info.Set("name", op_desc->GetName()).Set("index", index);
     GE_ASSERT_SUCCESS(fill_tensor_info(input_info, tensor_desc, input_size));
@@ -226,11 +226,12 @@ Status Om2PackageHelper::SaveModelInfo(std::shared_ptr<ZipArchiveWriter> &zip_wr
   int32_t dynamic_type = 0;
   for (const auto &op_desc : output_op_list) {
     const auto out_size = op_desc->GetInputsSize();
+    const auto src_name = op_desc->GetSrcName();
+    const auto src_index = op_desc->GetSrcIndex();
+    GE_ASSERT_TRUE(src_name.size() >= out_size && src_index.size() >= out_size);
     for (size_t i = 0UL; i < out_size; ++i) {
       JsonFile output_info;
       std::string output_name;
-      const auto src_name = op_desc->GetSrcName();
-      const auto src_index = op_desc->GetSrcIndex();
       if (out_size == out_node_name.size()) {
         const bool contains_colon = out_node_name[i].find(':') != std::string::npos;
         output_name = contains_colon ? out_node_name[i] : (out_node_name[i] + ":" + std::to_string(src_index[i]));
@@ -292,6 +293,8 @@ Status Om2PackageHelper::SaveCodegenArtifacts(std::shared_ptr<ZipArchiveWriter> 
                                               const size_t model_index) {
   GELOGI("[OM2] Begin to save codegen artifacts");
   Om2Codegen codegen;
+  GE_MAKE_GUARD(clean_om2_work_dir, [&codegen]() { codegen.CleanOm2WorkDir(); });
+
   std::vector<std::string> output_files;
   GE_ASSERT_SUCCESS(codegen.Om2CodegenAndCompile(ge_model, output_files));
   GE_ASSERT_TRUE(!output_files.empty());

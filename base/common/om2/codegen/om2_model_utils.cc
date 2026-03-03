@@ -152,6 +152,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
 
       // 临时校验，全部类型支持后移除
       if (memory_type != RT_MEMORY_HBM && memory_type != RT_MEMORY_DEFAULT) {
+        REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
         GELOGE(ge::FAILED,
                "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
                memory_type);
@@ -244,6 +245,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
 
     // 临时校验，全部类型支持后移除
     if (memory_type != RT_MEMORY_HBM && memory_type != RT_MEMORY_DEFAULT) {
+      REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
       GELOGE(ge::FAILED,
              "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
              memory_type);
@@ -323,6 +325,7 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
                                                                session_scope_memory);
     // 未来支持所有类型内存后移除
     if (memory_type != RT_MEMORY_HBM) {
+      REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
       GELOGE(ge::FAILED,
              "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
              memory_type);

@@ -78,6 +78,7 @@ std::string GenShapeData(const std::vector<int64_t>& shape) {
 
 Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &context) {
   if (Om2CodegenUtils::OpNeedPrint(context.op_desc)) {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
     GELOGE(FAILED, "Unsupport scenario for dfx.");
     return FAILED;
   }
@@ -87,6 +88,7 @@ Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &contex
   if (Om2CodegenUtils::IsAllKernel(task_type)) {
     kernel_type = context.task_def.kernel_with_handle().context().kernel_type();
     if (Om2CodegenUtils::IsSoftSyncOp(context.op_desc)) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
       GELOGE(FAILED, "Unsupport scenario for static_to_dynamic_softsync_op.");
       return FAILED;
     }
@@ -94,6 +96,7 @@ Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &contex
     const domi::KernelDef &kernel_def = context.task_def.kernel();
     kernel_type = kernel_def.context().kernel_type();
     if (Om2CodegenUtils::IsSeparatelyCleanTask(context.op_desc, kernel_def.kernel_name())) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
       GELOGE(FAILED, "Unsupport scenario for atomic clean task.");
       return FAILED;
     }
@@ -101,6 +104,7 @@ Status KernelTaskCodeGenerator::CheckTaskSupport(TaskDistributionContext &contex
 
   if (static_cast<ccKernelType>(kernel_type) == ge::ccKernelType::AI_CPU) {
     if (Om2CodegenUtils::IsBlockingAicpuOp(context.op_desc)) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario for dfx.");
       GELOGE(FAILED, "Unsupport scenario for blocking_op.");
       return FAILED;
     }
@@ -165,6 +169,8 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
                 << "), func_handles_[" << context.func_handle_indices[kernel_name] << "], " << param.block_dim
                 << ", stream_list_[" << param.stream_id << "], &" << cfg_holder_var_name << ".cfg)));\n";
   } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                       context.task_def.DebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.DebugString().c_str());
     return FAILED;
@@ -289,6 +295,8 @@ Status KernelTaskCodeGenerator::GenArgsCode(TaskDistributionContext &context) {
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), input_addr_nodes_.cbegin(), input_addr_nodes_.cend());
     (void)args_addr_nodes_.insert(args_addr_nodes_.cend(), output_addr_nodes_.cbegin(), output_addr_nodes_.cend());
   } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                       context.task_def.DebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.DebugString().c_str());
     return FAILED;
@@ -363,6 +371,8 @@ Status KernelTaskCodeGenerator::AssembleAicpuArgsCode(TaskDistributionContext &c
                                ", dev_ext_info_mem_ptrs_[" + std::to_string(context.aicpu_task_index) + "], " +
                                std::to_string(ext_info_size) + ", " + iow_addr_var_name + ", " + args_var_name + ".data());");
   } else {
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
+                       context.task_def.DebugString().c_str());
     GELOGE(FAILED, "[OM2] Unsupported task type %d, task def %s", static_cast<int32_t>(task_type),
              context.task_def.DebugString().c_str());
     return FAILED;
@@ -577,6 +587,8 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
             type);
           return ACL_ERROR_GE_PARAM_INVALID;
         } else if (deploy_type_flag == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
+          REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
+                            aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
           GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
                        node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
           return FAILED;
@@ -584,6 +596,8 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
         break;
       }
       case aicpu::FWKAdapter::FWK_ADPT_EXT_ASYNCWAIT: {
+        REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.", node_name.c_str(),
+                          aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
         GELOGE(FAILED, "[OM2] Unsupport scenario. Node[%s], infoType=%d, infoLen=%u.",
                        node_name.c_str(), aicpu_ext_info.infoType, aicpu_ext_info.infoLen);
         return FAILED;
@@ -644,11 +658,17 @@ Status KernelTaskCodeGenerator::ParseArgsFormat(TaskDistributionContext &context
       args_format_holder.shape_infos.push_back(shape_info);
     } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
                arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. addr_type[%d], ir_idx[%d].",
+                     static_cast<int32_t>(AddrType::TILING_CONTEXT),
+                     static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT));
       GELOGE(FAILED, "[OM2] Unsupport scenario. addr_type[%d], ir_idx[%d].", static_cast<int32_t>(AddrType::TILING_CONTEXT),
                      static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT));
       return FAILED;
     } else if ((arg_format.addr_type == AddrType::TILING_CONTEXT) &&
                (arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA))) {
+      REPORT_INNER_ERR_MSG("E19999", "Unsupport scenario. addr_type[%d], ir_idx[%d].",
+                     static_cast<int32_t>(AddrType::TILING_CONTEXT),
+                     static_cast<int32_t>(TilingContextSubType::TILING_DATA));
       GELOGE(FAILED, "[OM2] Unsupport scenario. addr_type[%d], ir_idx[%d].", static_cast<int32_t>(AddrType::TILING_CONTEXT),
                      static_cast<int32_t>(TilingContextSubType::TILING_DATA));
       return FAILED;
@@ -784,10 +804,11 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
     auto host_args_offset = context.args_info.host_args_len + host_args_offset_;
     auto host_args_offset_str = std::to_string(host_args_offset);
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
-      "  auto " + io_desc_var_name + " = GET_ADDR(GetDevArgAddr(" + host_args_offset_str + "));"));
+      "  auto " + io_desc_var_name + " = args_table_.GetDevArgAddr(" + host_args_offset_str + ");"));
     args_addr_nodes_[level2_addr_idx[i]].nodes.push_back(
-        RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_NOTNULL(" + io_desc_var_name + ")"));
+        RAW_CODE_STMT(context.ast_ctx, "  OM2_CHK_NOTNULL(" + io_desc_var_name + ");"));
     GELOGD("[OM2] Set ptr_offset idx:[%zu], io index:[%zu]", args_addr_nodes_.size(), level2_addr_idx[i]);
+    args_addr_nodes_[level2_addr_idx[i]].var_name = io_desc_var_name;
 
     // copy shape_infos
     AddrGenInfo addr_gen_info;
@@ -863,6 +884,7 @@ Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &con
       case AddrType::FFTS_ADDR:
       case AddrType::EVENT_ADDR:
       default:
+        GELOGE(FAILED, "Args Format type %d is currently not supported.", static_cast<int32_t>(arg_format.addr_type));
         GELOGE(FAILED, "[OM2] Args Format type %d is currently not supported.",
                static_cast<int32_t>(arg_format.addr_type));
         return FAILED;

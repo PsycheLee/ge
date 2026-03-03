@@ -33,27 +33,6 @@ class AstNode {
 class Stmt : public AstNode {};
 class Expr : public AstNode {};
 
-class Decl {
- public:
-  enum DeclType { FUNCTION, VARIABLE, INVALID };
-  DeclType decl_type;
-  explicit Decl(const DeclType type) : decl_type(type) {}
-};
-
-class DeclStmt : public Stmt {
- public:
-  static DeclStmt *Create(AstContext &ctx, const std::string &name, const Expr &expr);
-
-  Decl *GetDecl() const {
-    return decl_;
-  }
-
- private:
-  explicit DeclStmt(Decl *decl) : decl_(decl) {};
-
-  Decl *decl_;
-};
-
 class RawCodeStmt final : public Stmt {
  public:
   enum RawCodeLangType : uint8_t {
