@@ -38,50 +38,49 @@ void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
   }
 }
 
-// 替换性能公式中使用的符号
-ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf,
-                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, int type_index, bool tail_shape = false) {
-  // 构建稳定标识符，使用算子类型+序号+形状替代 NodeName
-  // 表达式变量名格式：{op_type}{type_index}_{suffix}（不含特殊字符）
-  // 注释显示格式：{op_type}{type_index}_in{shapes}_out{shapes}_{suffix}
-  // 示例：表达式=Mul0_block_perf，注释=Mul0_in[32,64]_out[32,64]_block_perf
-  StableNodeId stable_id = BuildStableNodeId(node, type_index);
-  std::string expr_prefix = stable_id.GetExprVarPrefix();  // 简洁格式，用于表达式变量名
-  std::string full_desc = stable_id.GetVarPrefix();         // 完整格式，用于描述
-
+// 辅助函数：处理 tenary_ops，生成变量名并更新
+static void ProcessTenaryOps(const StableNodeId &stable_id, const std::string &annotation,
+                             const PerfOutputInfo &perf_res, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
+                             std::vector<Expr> &update_vars, std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  std::string expr_prefix = stable_id.GetExprVarPrefix();
+  std::string full_desc = stable_id.GetVarPrefix();
   Expr cur_expr;
-  Expr perf_expr;
-  std::string annotation;
-  std::vector<Expr> update_vars;
-  std::vector<std::pair<Expr, Expr>> replace_vars;
-  if (tail_shape) {
-    annotation = "_tail";
-  }
-
-  // 添加日志输出稳定标识信息
-  GELOGI("Processing performance formula for node type %s (index %d), expr prefix: %s, full desc: %s",
-         node.node_type.c_str(), type_index, expr_prefix.c_str(), full_desc.c_str());
-
   for (const auto &pair : perf_res.tenary_ops) {
-    // 使用简洁前缀生成表达式变量名（不含特殊字符）
     std::string var_name = expr_prefix + "_" + Str(pair.first) + annotation;
     std::string desc = full_desc + "_" + Str(pair.first) + annotation;
     GetPerfVar(var_name, cur_expr, tenary_ops);
     tenary_ops[cur_expr] = pair.second;
     tenary_ops[cur_expr].SetVariable(cur_expr);
-    tenary_ops[cur_expr].SetDescription(desc);  // 设置描述信息
+    tenary_ops[cur_expr].SetDescription(desc);
     update_vars.emplace_back(cur_expr);
     replace_vars.emplace_back(std::make_pair(pair.first, cur_expr));
   }
+}
+
+// 辅助函数：应用变量替换
+static void ApplyVariableReplacement(const std::vector<Expr> &update_vars,
+                                     const std::vector<std::pair<Expr, Expr>> &replace_vars,
+                                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   for (const auto &var : update_vars) {
     tenary_ops[var].Replace(replace_vars);
     tenary_ops[var].UpdateRelatedVars(replace_vars);
     GELOGD("The value of [%s] is [%s]", Str(var).c_str(), tenary_ops[var].GetTenaryOpStr().c_str());
   }
+}
+
+// 辅助函数：处理 pipe_res，生成各pipe类型的性能变量
+static void ProcessPipeRes(const StableNodeId &stable_id, const std::string &annotation,
+                           const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf,
+                           std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
+                           const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  std::string expr_prefix = stable_id.GetExprVarPrefix();
+  std::string full_desc = stable_id.GetVarPrefix();
+  Expr perf_expr;
   for (const auto &pair : perf_res.pipe_res) {
     auto it = PipeType2Str.find(pair.first);
-    GE_ASSERT_TRUE(it != PipeType2Str.end());
-    // 使用简洁前缀生成表达式变量名（不含特殊字符）
+    if (it == PipeType2Str.end()) {
+      continue;
+    }
     std::string var_name = expr_prefix + annotation + "_" + it->second + "_perf";
     std::string desc = full_desc + annotation + "_" + it->second + "_perf";
     GetPerfVar(var_name, perf_expr, tenary_ops);
@@ -91,15 +90,34 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
     } else {
       tenary_ops[perf_expr] = TenaryOp(pair.second);
     }
+    // 使用传入的 replace_vars 进行变量替换
     node_perf[pair.first] = pair.second.Replace(replace_vars);
     tenary_ops[perf_expr].Replace(replace_vars);
     tenary_ops[perf_expr].UpdateRelatedVars(replace_vars);
     tenary_ops[perf_expr].SetVariable(perf_expr);
-    tenary_ops[perf_expr].SetDescription(desc);  // 设置描述信息
+    tenary_ops[perf_expr].SetDescription(desc);
     GELOGD("The value of [%s] is [%s], related_vars are {%s}.", Str(perf_expr).c_str(),
            tenary_ops[perf_expr].GetTenaryOpStr().c_str(),
            GetVecString(tenary_ops[perf_expr].GetRelatedVars()).c_str());
   }
+}
+
+// 替换性能公式中使用的符号
+ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf,
+                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, int type_index, bool tail_shape = false) {
+  StableNodeId stable_id = BuildStableNodeId(node, type_index);
+  std::string annotation = tail_shape ? "_tail" : "";
+  std::vector<Expr> update_vars;
+  std::vector<std::pair<Expr, Expr>> replace_vars;
+
+  GELOGI("Processing performance formula for node type %s (index %d), expr prefix: %s, full desc: %s",
+         node.node_type.c_str(), type_index, stable_id.GetExprVarPrefix().c_str(),
+         stable_id.GetVarPrefix().c_str());
+
+  ProcessTenaryOps(stable_id, annotation, perf_res, tenary_ops, update_vars, replace_vars);
+  ApplyVariableReplacement(update_vars, replace_vars, tenary_ops);
+  ProcessPipeRes(stable_id, annotation, perf_res, node_perf, tenary_ops, replace_vars);
+
   return ge::SUCCESS;
 }
 
@@ -212,6 +230,24 @@ bool CheckSingleCut(const NodeInfo &node) {
   GELOGD("Cannot find merged outer axis for [%s] within loop axes.", cut_axis->name.c_str());
   return false;
 }
+}
+
+// 辅助函数：收集并排序节点，返回排序后的节点列表
+static std::vector<const NodeInfo*> CollectSortedNodes(const std::vector<NodeInfo> &node_infos) {
+  std::unordered_set<std::string> skip_node_types = {kData, kWorkspace, kOutput, kTbufData, kScalar};
+  std::vector<const NodeInfo*> sorted_nodes;
+  for (const auto &node : node_infos) {
+    if (skip_node_types.count(node.node_type) != 0U) {
+      continue;
+    }
+    sorted_nodes.push_back(&node);
+  }
+  // 按 NodeName 字典序排序，确保序号稳定
+  std::sort(sorted_nodes.begin(), sorted_nodes.end(),
+    [](const NodeInfo* a, const NodeInfo* b) {
+      return a->node_ptr->GetName() < b->node_ptr->GetName();
+    });
+  return sorted_nodes;
 }
 
 std::vector<Expr> GetTensorTailRepeat(const TensorPtr &tensor, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
@@ -455,41 +491,28 @@ ge::Status PipePerfExpr::UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs,
 ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
                                      std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
                                      Expr &head_cost) {
-  std::unordered_set<std::string> skip_node_types = {kData, kWorkspace, kOutput, kTbufData,  kScalar};
-
-  // 收集并排序节点，以生成稳定的序号
-  std::vector<const NodeInfo*> sorted_nodes;
-  for (const auto &node : tuning_space_->node_infos) {
-    if (skip_node_types.count(node.node_type) != 0U) {
-      continue;
-    }
-    sorted_nodes.push_back(&node);
-  }
-  // 按照 NodeName 字典序排序，确保序号稳定
-  std::sort(sorted_nodes.begin(), sorted_nodes.end(),
-    [](const NodeInfo* a, const NodeInfo* b) {
-      return a->node_ptr->GetName() < b->node_ptr->GetName();
-    });
+  std::vector<const NodeInfo*> sorted_nodes = CollectSortedNodes(tuning_space_->node_infos);
 
   // 维护每种算子类型的计数器
   std::map<std::string, int> op_type_counters;
-
   ExeTimePassManager exe_time_mgr(tuning_space_);
+
   for (const auto &node_ptr : sorted_nodes) {
     const NodeInfo &node = *node_ptr;
-    std::string op_type = node.node_ptr->GetType();
-    int type_index = op_type_counters[op_type]++;
+    int type_index = op_type_counters[node.node_ptr->GetType()]++;
 
+    // 获取节点执行时间
     TenaryOp node_exe_times;
     GE_ASSERT_SUCCESS(GetNodeExeTime(node, exe_time_mgr, node_exe_times),
-                       "Get node [%s] exec times failed.", node.name.c_str());
+                      "Get node [%s] exec times failed.", node.name.c_str());
     Expr exe_var = node_exe_times.GetVariable();
     tenary_ops[exe_var] = node_exe_times;
     GELOGD("Get node [%s] exe times %s=[%s]", node.name.c_str(), exe_var.Serialize().get(),
            node_exe_times.GetTenaryOpStr().c_str());
+
+    // 获取节点性能
     std::map<PipeType, Expr> node_perf;
     if (node.node_type == kVectorFunc) {
-      // Vector function需要单独建模
       std::vector<NodePerfInfo> node_perf_infos;
       GE_ASSERT_SUCCESS(ConvertToPerfInfo(node.sub_nodes_infos, node_perf_infos),
                         "Convert to perf info failed, node = %s %s", node.name.c_str(), node.node_type.c_str());
@@ -499,21 +522,23 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
       node_perf[PipeType::AIV_VEC] = res;
     } else {
       GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops, type_index),
-                       "Get node [%s][%s] perf failed.", node.name.c_str(),
-                       node.node_type.c_str());
+                        "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
     }
+
+    // 添加性能到总成本
     if (CheckSingleCut(node)) {
       GELOGD("Node with single cut, add tail perf.");
       Expr tail_exe_time;
       std::map<PipeType, Expr> node_tail_perf;
       GE_ASSERT_SUCCESS(GetNodePerf(node, node_tail_perf, tenary_ops, type_index, true),
-                       "Get node [%s] tail perf failed.", node.name.c_str());
+                        "Get node [%s] tail perf failed.", node.name.c_str());
       GE_ASSERT_SUCCESS(GetTailExeTime(node, exe_var, tail_exe_time));
       GE_ASSERT_SUCCESS(AddTailPerf(tail_exe_time, exe_var, node_perf, node_tail_perf, pipe_costs));
     } else {
       GE_ASSERT_SUCCESS(AddPerf(exe_var, node_perf, pipe_costs));
     }
   }
+
   GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, tenary_ops));
   GE_ASSERT_SUCCESS(GetOpHeadCost(head_cost));
   return ge::SUCCESS;
