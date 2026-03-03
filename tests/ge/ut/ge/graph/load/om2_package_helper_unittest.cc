@@ -9,6 +9,7 @@
  */
 
 #include "framework/common/helper/om2_package_helper.h"
+#include "common/helper/om2/json_file.h"
 #include "file_utils.h"
 #include <gtest/gtest.h>
 #include <filesystem>
@@ -168,6 +169,63 @@ TEST_F(Om2PackageHelperUt, ConvertOm2Model_Ok_GenOm2WithAicoreNode) {
   for (const auto &file_name : file_names) {
     EXPECT_EQ(expect_files.count(file_name), 1);
   }
+
+  size_t manifest_size = 0;
+  const auto manifest_buf = archive.ExtractToMem("fake_test/manifest.json", manifest_size);
+  ASSERT_NE(manifest_buf, nullptr);
+  const JsonFile manifest_json(reinterpret_cast<const uint8_t *>(manifest_buf.get()), manifest_size);
+  ASSERT_TRUE(manifest_json.IsValid());
+  std::string atc_command;
+  ASSERT_TRUE(manifest_json.Get("atc_command", atc_command));
+  EXPECT_EQ(atc_command, "");
+  int model_num = 0;
+  ASSERT_TRUE(manifest_json.Get("model_num", model_num));
+  EXPECT_EQ(model_num, 1);
+  std::string om2_version;
+  ASSERT_TRUE(manifest_json.Get("om2_version", om2_version));
+  EXPECT_EQ(om2_version, "0");
+
+  size_t model_meta_size = 0;
+  const auto model_meta_buf = archive.ExtractToMem("fake_test/data/model_0/model_meta.json", model_meta_size);
+  ASSERT_NE(model_meta_buf, nullptr);
+  const JsonFile model_meta_json(reinterpret_cast<const uint8_t *>(model_meta_buf.get()), model_meta_size);
+  ASSERT_TRUE(model_meta_json.IsValid());
+  EXPECT_EQ(model_meta_json.Raw().at("name"), JsonFile::json("g1"));
+  EXPECT_EQ(model_meta_json.Raw().at("dynamic_batch_info"), JsonFile::json::array());
+  EXPECT_EQ(model_meta_json.Raw().at("dynamic_output_shape"), JsonFile::json::array());
+  EXPECT_EQ(model_meta_json.Raw().at("dynamic_type"), JsonFile::json(0));
+  EXPECT_EQ(model_meta_json.Raw().at("user_designate_shape_order"), JsonFile::json::array());
+
+  const JsonFile::json expected_inputs = JsonFile::json::array({
+                                                                   {{"data_type", "DT_FLOAT"},
+                                                                       {"format", "ND"},
+                                                                       {"index", 0},
+                                                                       {"name", "data1"},
+                                                                       {"shape", JsonFile::json::array({1, 2, 3, 4})},
+                                                                       {"shape_range", JsonFile::json::array()},
+                                                                       {"shape_v2", JsonFile::json::array({1, 2, 3, 4})},
+                                                                       {"size", 0}},
+                                                                   {{"data_type", "DT_FLOAT"},
+                                                                       {"format", "NCHW"},
+                                                                       {"index", 1},
+                                                                       {"name", "data2"},
+                                                                       {"shape", JsonFile::json::array({1, 1, 224, 224})},
+                                                                       {"shape_range", JsonFile::json::array()},
+                                                                       {"shape_v2", JsonFile::json::array({1, 1, 224, 224})},
+                                                                       {"size", 0}},
+                                                               });
+  EXPECT_EQ(model_meta_json.Raw().at("inputs"), expected_inputs);
+
+  const JsonFile::json expected_outputs = JsonFile::json::array({
+                                                                    {{"data_type", "DT_FLOAT"},
+                                                                        {"format", "ND"},
+                                                                        {"index", 0},
+                                                                        {"name", "output_0_reshape1_0"},
+                                                                        {"shape", JsonFile::json::array()},
+                                                                        {"shape_range", JsonFile::json::array()},
+                                                                        {"size", 4}},
+                                                                });
+  EXPECT_EQ(model_meta_json.Raw().at("outputs"), expected_outputs);
 }
 
 TEST_F(Om2PackageHelperUt, ConvertOm2Model_Fail_GenFailedAndRemoveOm2File) {
