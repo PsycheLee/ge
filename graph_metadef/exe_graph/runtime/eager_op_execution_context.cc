@@ -40,28 +40,50 @@ rtStream EagerOpExecutionContext::GetStream() const {
 Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageShape &shape,
                                                     const StorageFormat &format, ge::DataType dtype,
                                                     size_t tensor_size) {
+  GELOGI("MallocOutputTensor start");
   auto additional_start_index = GetAdditionalInputStartIndex();
   GE_ASSERT_TRUE(additional_start_index >= 0);
   auto gert_allocator =
       GetInputValue<GertAllocator *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kDeviceAllocator));
   GE_ASSERT_NOTNULL(gert_allocator);
+
+  auto op_desc =
+    GetInputValue<ge::OpDesc *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kOpDesc));
+  GE_ASSERT_NOTNULL(op_desc);
+  auto output_name = op_desc->GetOutputNameByIndex(index);
+  GE_ASSERT_EQ(op_desc->GetInputIndexByName(output_name), -1);
+
   auto output_tensor = GetOutputPointer<Tensor>(index);
   GE_ASSERT_NOTNULL(output_tensor);
-  SetTensorDesc(shape, format, dtype, output_tensor);
 
+  SetTensorDesc(shape, format, dtype, output_tensor);
   size_t aligned_tensor_size = tensor_size;
   GE_ASSERT_TRUE(!ge::RoundUpOverflow(tensor_size, kMemAlignment, aligned_tensor_size));
+  const TensorData& tensor_data = output_tensor->GetTensorData();
+  if (tensor_data.GetAddr() != nullptr && tensor_data.GetSize() > 0) {
+    return output_tensor;
+  }
   auto gert_tensor_data = gert_allocator->MallocTensorData(aligned_tensor_size);
   output_tensor->SetData(std::move(gert_tensor_data.MutableTensorData()));
   return output_tensor;
 }
 
 Tensor *EagerOpExecutionContext::MakeOutputRefInput(size_t output_index, size_t input_index) const {
+  auto additional_start_index = GetAdditionalInputStartIndex();
+  GE_ASSERT_TRUE(additional_start_index >= 0);
+  auto op_desc =
+      GetInputValue<ge::OpDesc *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kOpDesc));
+  GE_ASSERT_NOTNULL(op_desc);
+
+  auto input_name = op_desc->GetInputNameByIndex(input_index);
+  auto output_name = op_desc->GetOutputNameByIndex(output_index);
+  GE_ASSERT_EQ(input_name, output_name);
+
   Tensor *output_tensor = const_cast<Tensor *>(GetOutputPointer<Tensor>(output_index));
   GE_ASSERT_NOTNULL(output_tensor);
+
   auto input_tensor = GetInputPointer<Tensor>(input_index);
   GE_ASSERT_NOTNULL(input_tensor);
-
   SetTensorDesc(input_tensor->GetShape(), input_tensor->GetFormat(), input_tensor->GetDataType(), output_tensor);
   output_tensor->MutableTensorData().ShareFrom(input_tensor->GetTensorData());
   return output_tensor;
