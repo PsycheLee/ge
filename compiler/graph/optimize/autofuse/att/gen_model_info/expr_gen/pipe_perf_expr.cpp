@@ -42,10 +42,12 @@ void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
 ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf,
                          std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, int type_index, bool tail_shape = false) {
   // 构建稳定标识符，使用算子类型+序号+形状替代 NodeName
-  // 变量名格式：{op_type}{type_index}_in{input_shapes}_out{output_shapes}_{var_name}
-  // 示例：Mul0_in[32,64]_out[32,64]_block_perf
+  // 表达式变量名格式：{op_type}{type_index}_{suffix}（不含特殊字符）
+  // 注释显示格式：{op_type}{type_index}_in{shapes}_out{shapes}_{suffix}
+  // 示例：表达式=Mul0_block_perf，注释=Mul0_in[32,64]_out[32,64]_block_perf
   StableNodeId stable_id = BuildStableNodeId(node, type_index);
-  std::string var_prefix = stable_id.GetVarPrefix();
+  std::string expr_prefix = stable_id.GetExprVarPrefix();  // 简洁格式，用于表达式变量名
+  std::string full_desc = stable_id.GetVarPrefix();         // 完整格式，用于描述
 
   Expr cur_expr;
   Expr perf_expr;
@@ -57,15 +59,17 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
   }
 
   // 添加日志输出稳定标识信息
-  GELOGI("Processing performance formula for node type %s (index %d), var prefix: %s",
-         node.node_type.c_str(), type_index, var_prefix.c_str());
+  GELOGI("Processing performance formula for node type %s (index %d), expr prefix: %s, full desc: %s",
+         node.node_type.c_str(), type_index, expr_prefix.c_str(), full_desc.c_str());
 
   for (const auto &pair : perf_res.tenary_ops) {
-    // 使用稳定前缀替代 NodeName
-    GetPerfVar(var_prefix + "_" + Str(pair.first) + annotation,
-              cur_expr, tenary_ops);
+    // 使用简洁前缀生成表达式变量名（不含特殊字符）
+    std::string var_name = expr_prefix + "_" + Str(pair.first) + annotation;
+    std::string desc = full_desc + "_" + Str(pair.first) + annotation;
+    GetPerfVar(var_name, cur_expr, tenary_ops);
     tenary_ops[cur_expr] = pair.second;
     tenary_ops[cur_expr].SetVariable(cur_expr);
+    tenary_ops[cur_expr].SetDescription(desc);  // 设置描述信息
     update_vars.emplace_back(cur_expr);
     replace_vars.emplace_back(std::make_pair(pair.first, cur_expr));
   }
@@ -77,9 +81,10 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
   for (const auto &pair : perf_res.pipe_res) {
     auto it = PipeType2Str.find(pair.first);
     GE_ASSERT_TRUE(it != PipeType2Str.end());
-    // 使用稳定前缀替代 NodeName
-    GetPerfVar(var_prefix + annotation + "_" + it->second + "_perf",
-              perf_expr, tenary_ops);
+    // 使用简洁前缀生成表达式变量名（不含特殊字符）
+    std::string var_name = expr_prefix + annotation + "_" + it->second + "_perf";
+    std::string desc = full_desc + annotation + "_" + it->second + "_perf";
+    GetPerfVar(var_name, perf_expr, tenary_ops);
     auto iter = perf_res.tenary_ops.find(pair.second);
     if (iter != perf_res.tenary_ops.end()) {
       tenary_ops[perf_expr] = iter->second;
@@ -90,6 +95,7 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
     tenary_ops[perf_expr].Replace(replace_vars);
     tenary_ops[perf_expr].UpdateRelatedVars(replace_vars);
     tenary_ops[perf_expr].SetVariable(perf_expr);
+    tenary_ops[perf_expr].SetDescription(desc);  // 设置描述信息
     GELOGD("The value of [%s] is [%s], related_vars are {%s}.", Str(perf_expr).c_str(),
            tenary_ops[perf_expr].GetTenaryOpStr().c_str(),
            GetVecString(tenary_ops[perf_expr].GetRelatedVars()).c_str());

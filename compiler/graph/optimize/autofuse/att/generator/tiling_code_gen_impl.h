@@ -325,7 +325,7 @@ class TilingCodeGenImpl {
   ge::Status GenTilingFuncCallEntrance();
   ge::Status GenGeneralTiling(const ModelInfo &model_info);
   
-  ge::Status GenVariableAnnotation(const ModelInfo &model_info, const ArgsManager &args_manager);
+  ge::Status GenVariableAnnotation(const ArgsManager &args_manager);
 
   // 辅助函数：生成Group级缓存查询代码
   ge::Status GenGroupCacheLookupCode();
