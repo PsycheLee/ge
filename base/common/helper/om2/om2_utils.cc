@@ -98,12 +98,16 @@ Status Om2Utils::CompileGeneratedCppToSo(const std::vector<std::string> &cpp_fil
   const std::string makefile_path = work_dir + "/Makefile";
   GE_ASSERT_TRUE(mmAccess2(makefile_path.c_str(), M_F_OK) == EN_OK, "Makefile not exist: %s", makefile_path.c_str());
 
+  const std::string build_log_path =
+      "/tmp/om2_make_" + std::to_string(mmGetPid()) + "_" + std::to_string(mmGetTid()) + ".log";
   std::string command = "make -C " + work_dir;
   if (!is_release) {
     command += " USE_STUB_LIB=1";
   }
+  command += " >" + build_log_path + " 2>&1";
   GELOGI("[OM2] Compile generated cpp to so, command: %s", command.c_str());
-  GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s", so_output_path.c_str());
+  GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile so: %s, build log: %s", so_output_path.c_str(),
+                 build_log_path.c_str());
   GE_ASSERT_TRUE(mmAccess2(so_output_path.c_str(), M_F_OK) == EN_OK, "Compiled so not exist: %s", so_output_path.c_str());
   return GRAPH_SUCCESS;
 }
