@@ -281,6 +281,25 @@ void CollectStreamIdToTaskSize(const std::vector<domi::TaskDef> &task_defs,
     }
   }
 }
+
+ge::Status IsInputNode(const ge::NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  if (ge::OpTypeUtils::IsConstNode(node->GetType())) {
+    return true;
+  }
+  if ((node->GetType() == ge::DATA)) {
+    // 根图的Data
+    if (ge::NodeUtils::IsNodeInRootGraph(node)) {
+      return true;
+    }
+  } else {
+    // 其他类型的Data
+    if (ge::OpTypeUtils::IsDataNode(node->GetType())) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 namespace ge {
@@ -942,7 +961,8 @@ Status StreamAllocator::InsertOneEventInTwoNodes(const EventType insert_event_ty
     return SUCCESS;
   }
 
-  if (((cur_node->GetType() == ENTER) || (cur_node->GetType() == REFENTER)) && (next_node->GetType() != STREAMACTIVE)) {
+  if ((IsInputNode(cur_node) || (cur_node->GetType() == ENTER) || (cur_node->GetType() == REFENTER)) && (
+        next_node->GetType() != STREAMACTIVE)) {
     GELOGD("No need to insert %s between %s and %s.", GetEventTypeStr(insert_event_type).c_str(),
            cur_node->GetName().c_str(), next_node->GetName().c_str());
     return SUCCESS;
