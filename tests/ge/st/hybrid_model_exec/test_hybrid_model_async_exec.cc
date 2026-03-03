@@ -1315,6 +1315,7 @@ TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2
 }
 
 TEST_F(HybridModelAsyncTest, ExecuteWithStreamAsync_execute_model_online_BatchH2dOneInputFallback) {
+  dlog_setlevel(0, 0, 0);
   auto graph = ShareGraph::SimpleFooGraph();
   ge::AttrUtils::SetBool(graph, "need_set_stream_core_limits", true);
   auto foo = graph->FindFirstNodeMatchType("Foo");
@@ -1526,7 +1527,7 @@ GeTensorPtr MakeScalarTensor(const T &v) {
 namespace gert {
 namespace {
 LowerResult LoweringFoo(const ge::NodePtr &node, const LowerInput &lower_input) {
-  size_t output_size = 8U;
+  size_t output_size = 512U;
   gert::StorageShape shape;
   auto size_holder = bg::ValueHolder::CreateConst(&output_size, sizeof(output_size));
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {size_holder}, *(lower_input.global_data));
@@ -1538,7 +1539,7 @@ REGISTER_NODE_CONVERTER("_lower_foo", LoweringFoo);
 
 LowerResult LoweringFooWithStreamSync(const ge::NodePtr &node, const LowerInput &lower_input) {
 
-  size_t output_size = 8U;
+  size_t output_size = 512U;
   gert::StorageShape shape;
   auto size_holder = bg::ValueHolder::CreateConst(&output_size, sizeof(output_size));
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {size_holder}, *(lower_input.global_data));
