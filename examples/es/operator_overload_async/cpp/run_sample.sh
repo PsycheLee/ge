@@ -11,7 +11,6 @@
 #
 # 选项：
 #   -t, --target [sample|sample_and_run]  指定要构建和运行的目标（默认: sample）
-#   -m, --mode   [nocopy|copy]            指定运行模式（默认: nocopy）
 #   -h, --help                                    显示帮助信息
 
 
@@ -24,7 +23,6 @@ Usage: $0 [OPTIONS]
 
 选项:
   -t, --target TARGET   指定要构建和运行的目标 (sample 或 sample_and_run)
-  -m, --mode MODE       指定运行模式 (nocopy 或 copy)
   -h, --help            显示此帮助信息
 
 默认行为:
@@ -35,18 +33,12 @@ EOF
 
 # 默认目标
 TARGET="sample"
-# 默认运行模式
-RUN_MODE="nocopy"
 
 # ---------- 解析命令行参数 ----------
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -t|--target)
             TARGET="$2"
-            shift 2
-            ;;
-        -m|--mode)
-            RUN_MODE="$2"
             shift 2
             ;;
         -h|--help)
@@ -66,14 +58,9 @@ if [[ ! " ${VALID_TARGETS[@]} " =~ " ${TARGET} " ]]; then
     echo "错误: 无效目标 '${TARGET}'。有效目标: ${VALID_TARGETS[*]}" >&2
     exit 1
 fi
-VALID_MODES=("nocopy" "copy")
-if [[ ! " ${VALID_MODES[@]} " =~ " ${RUN_MODE} " ]]; then
-    echo "错误: 无效运行模式 '${RUN_MODE}'。有效模式: ${VALID_MODES[*]}" >&2
-    exit 1
-fi
 
 echo "[Info] 目标设置为: ${TARGET}"
-echo "[Info] 运行模式设置为: ${RUN_MODE}"
+echo "[Info] 运行模式设置为: copy输入输出"
 
 set +u
 if [[ -z "${ASCEND_HOME_PATH}" ]]; then
@@ -140,7 +127,7 @@ case "${TARGET}" in
     ;;
   sample_and_run)
     echo "[Info] 开始准备并编译目标: sample_and_run"
-    bash "$0" -t sample -m "${RUN_MODE}"
+    bash "$0" -t sample
     echo "[Info] 设置NPU设备下的环境变量 ${ASCEND_HOME_PATH}/set_env.sh"
     echo "[Info] 检查环境变量和文件"
     if [ -z "${ASCEND_HOME_PATH:-}" ]; then
@@ -162,8 +149,8 @@ case "${TARGET}" in
     set +e
     source "$SETENV_FILE"
     set -e
-      echo "[Info] 运行 ${BUILD_DIR}/sample run ${RUN_MODE}"
-      "${BUILD_DIR}/sample" run "${RUN_MODE}" && echo "[Success] sample_and_run 执行成功, pbtxt和data输出dump 已生成在当前目录"
+      echo "[Info] 运行 ${BUILD_DIR}/sample run"
+      "${BUILD_DIR}/sample" run && echo "[Success] sample_and_run 执行成功, pbtxt和data输出dump 已生成在当前目录"
       ;;
   *)
     echo "错误: 未知目标 ${TARGET}" >&2
