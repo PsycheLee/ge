@@ -477,8 +477,8 @@ void OpDef::SetDefaultND(std::vector<OpParamDef> &defs) const {
 
 std::vector<std::vector<OpParamDef>> OpDef::GetMergeInputsOutputs(const OpAICoreConfig &aicore_config) {
   this->FollowImpl();
-  std::vector<OpParamDef> inputs = this->GetInputs();
-  std::vector<OpParamDef> outputs = this->GetOutputs();
+  std::vector<OpParamDef>& inputs = this->GetInputs();
+  std::vector<OpParamDef>& outputs = this->GetOutputs();
   MergeParam(inputs, aicore_config.GetInputs());
   MergeParam(outputs, aicore_config.GetOutputs());
   SetDefaultND(inputs);
