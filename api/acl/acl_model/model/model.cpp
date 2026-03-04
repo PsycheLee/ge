@@ -405,7 +405,7 @@ static aclError ModelLoadFromMemWithMem(const void *const model, const size_t mo
     ge::GeExecutor geExecutor;
     uint32_t id = 0U;
     ge::ModelData modelData;
-    modelData.model_data = const_cast<void *>(model);
+    modelData.model_data = static_cast<void *>(model);
     modelData.model_len = static_cast<uint64_t>(modelSize);
     modelData.priority = priority;
     modelData.om_path = modelPath;
@@ -1993,7 +1993,7 @@ aclError aclmdlBundleLoadFromMemImpl(const void *model,  size_t modelSize, uint3
 
     std::shared_ptr<uint8_t> data;
     // no delete func
-    data.reset(ge::PtrToPtr<void, uint8_t>(const_cast<void *>(model)), [](const uint8_t* const p) { (void) p; });
+    data.reset(ge::PtrToPtr<void, uint8_t>(static_cast<void *>(model)), [](const uint8_t* const p) { (void) p; });
     ACL_REQUIRES_OK(BundleLoadFromMem(data, modelSize, "", bundleId));
 
     ACL_LOG_INFO("execute aclmdlBundleLoadFromMem success, bundleId[%u]", *bundleId);

@@ -329,7 +329,7 @@ aclError AclOpResourceManager::SetHostMemToConst(const AclOp &aclopHostMemToCons
             (!aclopHostMemToConst.inputDesc[i]->isConst)) {
             isExistConst = true;
             // HostMem needs to be constructed as constTensor
-            ACL_REQUIRES_OK(SetTensorConst(const_cast<aclTensorDesc *>(aclopHostMemToConst.inputDesc[i]),
+            ACL_REQUIRES_OK(SetTensorConst(static_cast<aclTensorDesc *>(aclopHostMemToConst.inputDesc[i]),
                                            aclopHostMemToConst.inputs[i]));
         }
     }
@@ -338,7 +338,7 @@ aclError AclOpResourceManager::SetHostMemToConst(const AclOp &aclopHostMemToCons
             (!aclopHostMemToConst.outputDesc[i]->isConst)) {
             isExistConst = true;
             // HostMem needs to be constructed as constTensor
-            ACL_REQUIRES_OK(SetTensorConst(const_cast<aclTensorDesc *>(aclopHostMemToConst.outputDesc[i]),
+            ACL_REQUIRES_OK(SetTensorConst(static_cast<aclTensorDesc *>(aclopHostMemToConst.outputDesc[i]),
                                            aclopHostMemToConst.outputs[i]));
         }
     }
