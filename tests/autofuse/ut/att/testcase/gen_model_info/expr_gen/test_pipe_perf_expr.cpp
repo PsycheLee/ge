@@ -122,6 +122,24 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   // 注释描述：Eq0_in[z0t_size,2,10],[z0t_size,2,10]_out[z0t_size,2,10]_compare_node
   const auto &iter = pipe_vec_cost.find("((1.245 * Eq0_compare_node * eq_exe_time * z0t_size) + 37.3699989318848)");
   EXPECT_TRUE(iter != std::string::npos);
+
+  // 验证描述信息是否被正确设置
+  bool found_eq_desc = false;
+  for (const auto &pair : exe_times) {
+    std::string var_name = Str(pair.first);
+    std::string desc = pair.second.GetDescription();
+    if (!desc.empty()) {
+      std::cout << "var_name=" << var_name << ", desc=" << desc << std::endl;
+      if (var_name.find("compare_node") != std::string::npos) {
+        found_eq_desc = true;
+        // 验证描述包含形状信息
+        EXPECT_TRUE(desc.find("in[") != std::string::npos || desc.find("out[") != std::string::npos)
+            << "Description should contain shape info: " << desc;
+      }
+    }
+  }
+  EXPECT_TRUE(found_eq_desc) << "Should find Eq node with description";
+
   for (const auto &pipe_cost : pipe_costs) {
     std::cout << "pipe_cost.first: " << static_cast<int32_t>(pipe_cost.first)
               << ", pipe_cost.second: " << pipe_cost.second << std::endl;

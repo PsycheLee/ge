@@ -86,6 +86,7 @@ static void ProcessPipeRes(const StableNodeId &stable_id, const std::string &ann
     GetPerfVar(var_name, perf_expr, tenary_ops);
     auto iter = perf_res.tenary_ops.find(pair.second);
     if (iter != perf_res.tenary_ops.end()) {
+      // 复制 TenaryOp，但需要保留变量、替换和描述设置
       tenary_ops[perf_expr] = iter->second;
     } else {
       tenary_ops[perf_expr] = TenaryOp(pair.second);
@@ -95,10 +96,8 @@ static void ProcessPipeRes(const StableNodeId &stable_id, const std::string &ann
     tenary_ops[perf_expr].Replace(replace_vars);
     tenary_ops[perf_expr].UpdateRelatedVars(replace_vars);
     tenary_ops[perf_expr].SetVariable(perf_expr);
+    // 必须在所有操作之后设置描述，因为 Replace/SetVariable/UpdateRelatedVars 可能影响 tenary_ops
     tenary_ops[perf_expr].SetDescription(desc);
-    GELOGD("The value of [%s] is [%s], related_vars are {%s}.", Str(perf_expr).c_str(),
-           tenary_ops[perf_expr].GetTenaryOpStr().c_str(),
-           GetVecString(tenary_ops[perf_expr].GetRelatedVars()).c_str());
   }
 }
 

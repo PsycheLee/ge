@@ -11,6 +11,7 @@
 #include "stable_node_id.h"
 #include "parser/tuning_space.h"
 #include "base/base_types.h"
+#include "framework/common/debug/ge_log.h"
 
 namespace att {
 

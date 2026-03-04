@@ -314,6 +314,14 @@ inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block
    return ge::SUCCESS;
  }
 
+ // 检查变量名是否以指定后缀结尾
+ bool CheckPerf(const std::string suffix, const std::string &var_name) {
+   if (var_name.length() < suffix.length()) {
+     return false;
+   }
+   return var_name.substr(var_name.length() - suffix.length()) == suffix;
+ }
+
  inline std::string GenCallUpdateBetterTiling(bool is_uniq_group) {
    std::string workspace_param;
    if (is_uniq_group) {
@@ -1511,18 +1519,24 @@ static TilingOption tiling_option_default{};
        annotations += "  " + Str(pair.first) + ":" + pair.second + "\n";
      }
    }
-   if (!variable_tenary_op.empty()) {
+   // 输出性能相关变量（包括 _perf 和 _exe_time 结尾的变量）
+   const auto &tenary_ops = args_manager.GetTenaryOps();
+   if (!tenary_ops.empty()) {
     annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
-    const auto &tenary_ops = args_manager.GetTenaryOps();
-    for (const auto &pair : variable_tenary_op) {
-      std::string variable_name = Str(pair.first);
-      // 优先使用描述信息（包含形状），如果没有则使用变量名
-      std::string display_name = variable_name;
-      auto iter = tenary_ops.find(pair.first);
-      if (iter != tenary_ops.end() && !iter->second.GetDescription().empty()) {
-        display_name = iter->second.GetDescription();
+    // 直接遍历 tenary_ops，找出所有以 _perf 或 _exe_time 结尾的变量
+    for (const auto &op : tenary_ops) {
+      std::string variable_name = Str(op.first);
+      // 只输出以 _perf 或 _exe_time 结尾的性能相关变量
+      if (CheckPerf("_perf", variable_name)) {
+        std::string display_name = variable_name;
+        std::string desc = op.second.GetDescription();
+        if (!desc.empty()) {
+          display_name = desc;  // 使用描述（包含形状信息）
+        }
+        annotations += "  " + display_name + ":" + variable_name + "\n";
+      } else if (CheckPerf("_exe_time", variable_name)) {
+        annotations += "  " + variable_name + ":" + variable_name + "\n";
       }
-      annotations += "  " + display_name + ":" + Str(pair.second) + "\n";
     }
    }
    if (!annotations.empty()) {
