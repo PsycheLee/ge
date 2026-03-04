@@ -18,7 +18,6 @@ class FusionStartTaskCodeGenerator : public TaskCodeGenerator {
 public:
   Status GenTaskDistributionCode(TaskDistributionContext &context) override;
   Status GenDistributionImplCode(TaskDistributionImplContext &context) override;
-
 };
 } // namespace ge
 
