@@ -28,13 +28,13 @@ def build_matmul_graph():
     input_tensor_holder1 = builder.create_input(
         index=0,
         name="input1",
-        data_type=DataType.DT_INT32,
+        data_type=DataType.DT_FLOAT,
         shape=[2, 3]
     )
     input_tensor_holder2 = builder.create_input(
         index=1,
         name="input2",
-        data_type=DataType.DT_INT32,
+        data_type=DataType.DT_FLOAT,
         shape=[2, 3]
     )
     # transpose_x1 和 transpose_x2 为 MatMul 的属性
@@ -78,20 +78,20 @@ def run_graph(graph, device_id="0") -> int:
         print(f"[Info] 图已添加到Session (Graph ID: {graph_id})")
 
         # 4. 准备输入数据
-        input_data1 = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.int32)
-        input_data2 = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.int32)
+        input_data1 = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
+        input_data2 = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
 
         input_tensor1 = Tensor(
             input_data1.flatten().tolist(),
             None,
-            DataType.DT_INT32,
+            DataType.DT_FLOAT,
             Format.FORMAT_ND,
             [2, 3]
         )
         input_tensor2 = Tensor(
             input_data2.flatten().tolist(),
             None,
-            DataType.DT_INT32,
+            DataType.DT_FLOAT,
             Format.FORMAT_ND,
             [2, 3]
         )
