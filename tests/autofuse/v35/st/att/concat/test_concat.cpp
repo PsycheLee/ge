@@ -27,35 +27,6 @@ constexpr int64_t ID_NONE = -1;
 using namespace ge;
 using HintGraph=AscGraph;
 }
-namespace {
-std::string kRunTilingFuncMain = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_graph0_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  tilingData.graph0_result1_g0_tiling_data.set_S0(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-}
 using namespace att;
 
 class STestGenConcat : public ::testing::Test {
@@ -81,9 +52,7 @@ class STestGenConcat : public ::testing::Test {
 
   void TearDown() override {
     // 清理测试生成的临时文件
-    system("rm -rf ./stub ./tiling ./register");
-    system("rm -f ./op_log.h ./autofuse_tiling_func_common.h ./tiling_func_main");
-    system("rm -f ./*_tiling_data.h ./*_tiling_func.cpp ./tiling_func_main_*.cpp");
+    autofuse::test::CleanupTestArtifacts();
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("AUTOFUSE_DFX_FLAGS");
   }
