@@ -111,6 +111,7 @@ macro(_es_add_combined_commercial_cmd _gen_esb_exe _lib_dir _excl_ops _comment)
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${_AUTO_HISTORY_REGISTRY}"
             "${ARG_OUTPUT_PATH}"
+            COMMAND ${CMAKE_COMMAND} -E echo "[ES] 历史原型库生成完毕，已同步至 ${ARG_OUTPUT_PATH}"
             # 步骤3: 动态生成 wrapper 文件的 include 内容
             COMMAND ${CMAKE_COMMAND} -P ${GENERATE_WRAPPER_SCRIPT}
             COMMAND ${CMAKE_COMMAND} -E touch ${CODE_GEN_FLAG}
@@ -402,6 +403,7 @@ exit 1
     set(EXTRACT_HISTORY_FLAG "")
     if (GE_ES_EXTRACT_HISTORY)
         set(EXTRACT_HISTORY_FLAG "--mode=extract_history")
+        message(STATUS "[ES] 历史原型库模式已开启 (GE_ES_EXTRACT_HISTORY=ON)，gen_esb 将追加 --mode=extract_history")
     endif ()
     set(RELEASE_VERSION_ARG "")
     if (GE_ES_RELEASE_VERSION)
