@@ -33,7 +33,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
                             std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
-  HcclResult SetHcclOpParam(const ge::Node &node, OpParam *OpParam, std::string &sCollectiveType,
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphMode *opParam, std::string &sCollectiveType,
                             std::string &sGroup, std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
