@@ -148,7 +148,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
     input_addr_nodes.emplace_back();
     input_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeFix;
     std::string input_ptr_name;
-    // TODO: 需要考虑fileconstant和var场景怎么报错
+    // fileconstant和var场景一阶段暂不支持
     if ((i < v_is_input_const.size()) && v_is_input_const[i]) {
       // Add weights address to input
       int64_t data_offset = 0;
@@ -215,7 +215,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
                  current_edges.output_var_names.size(), outputs_size, current_op_id);
 
   output_addr_nodes.reserve(outputs_size);
-  // TODO: 需要考虑fileconstant和var场景怎么报错
+  // fileconstant和var场景一阶段暂不支持
   for (size_t i = 0U; i < outputs_size; ++i) {
     const GeTensorDescPtr tensor_desc = context.op_desc->MutableOutputDesc(static_cast<uint32_t>(i));
     // skip some addr
