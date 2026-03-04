@@ -555,8 +555,8 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
 
 void KernelTaskInfo::UpdateTaskId() {
   if (davinci_model_ != nullptr) {
-    GE_CHK_RT_EXEC(rtsGetThreadLastTaskId(&task_id_), return);
-    GE_CHK_RT_EXEC(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)), return);
+    GE_CHK_RT_EXEC(aclrtGetThreadLastTaskId(&task_id_), return);
+    GE_CHK_RT_EXEC(aclrtStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)), return);
     GELOGD("UpdateTaskId:UpdateTaskId [%u], stream id [%u]:", task_id_, stream_id_);
   }
 }
@@ -749,7 +749,7 @@ Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
     return SUCCESS;
   }
   GELOGD("Distribute wait task begin");
-  rtEvent_t rt_event = nullptr;
+  aclrtEvent rt_event = nullptr;
   if (davinci_model_->GetEventByStream(stream_, rt_event) != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "Call GetEventByStream failed");
     GELOGE(FAILED, "[Call][GetEventByStream] Call GetEventByStream failed");
@@ -759,7 +759,7 @@ Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
   uint32_t timeout = 0xffffffff;
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_BLOCKING_OP_TIMEOUT, timeout);
   GE_CHK_RT_RET(rtStreamWaitEventWithTimeout(stream_, rt_event, timeout));
-  GE_CHK_RT_RET(rtEventReset(rt_event, stream_));
+  GE_CHK_RT_RET(aclrtResetEvent(rt_event, stream_));
 
   return SUCCESS;
 }
@@ -1360,10 +1360,9 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
         break;
       }
       case AddrType::FFTS_ADDR: {
-        uint64_t mode_addr = 0U;
-        uint32_t len = 0U;
-        GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
-        AppendIoAddr(mode_addr, kAbsoluteMemType);
+        void* mode_addr_ptr = nullptr;
+        GE_CHK_RT_RET(aclrtGetHardwareSyncAddr(&mode_addr_ptr));
+        AppendIoAddr(reinterpret_cast<uint64_t>(mode_addr_ptr), kAbsoluteMemType);
         break;
       }
       case (AddrType::EVENT_ADDR): {
@@ -1597,8 +1596,8 @@ Status KernelTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_ba
 }
 
 Status KernelTaskInfo::Release() {
-  rtContext_t ctx = nullptr;
-  GE_CHK_RT(rtCtxGetCurrent(&ctx));
+  aclrtContext ctx = nullptr;
+  GE_CHK_RT(aclrtGetCurrentContext(&ctx));
 
   args_ = nullptr;
   kernel_name_arg_ = nullptr;
