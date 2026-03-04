@@ -97,7 +97,7 @@ std::vector<NodePtr> ToNodePtrs(const std::vector<GNode> &nodes) {
   return node_ptrs;
 }
 }  // namespace
-std::unordered_map<ComputeGraphPtr, CycleDetectorSharedPtr> FusionUtils::graph_2_cycle_detectors_;
+std::unordered_map<std::weak_ptr<ComputeGraph>, CycleDetectorSharedPtr, WeakPtrHash, WeakPtrEqual> FusionUtils::graph_2_cycle_detectors_;
 Status FusionUtils::MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> &replacement,
                                                    const std::unique_ptr<SubgraphBoundary> &subgraph,
                                                    const std::string &pass_name) {
@@ -160,13 +160,14 @@ void FusionUtils::ResetCycleDetectors() {
 }
 
 CycleDetectorSharedPtr FusionUtils::GetOrCreateCycleDetector(const ComputeGraphPtr &curr_graph) {
-  auto iter = graph_2_cycle_detectors_.find(curr_graph);
+  auto curr_graph_wptr = std::weak_ptr(curr_graph);
+  auto iter = graph_2_cycle_detectors_.find(curr_graph_wptr);
   if (iter != graph_2_cycle_detectors_.end()) {
     return iter->second;
   }
   GE_ASSERT_SUCCESS(curr_graph->TopologicalSorting());
   auto detector = GraphUtils::CreateSharedCycleDetector(curr_graph);
-  graph_2_cycle_detectors_[curr_graph] = detector;
+  graph_2_cycle_detectors_[curr_graph_wptr] = detector;
   return detector;
 }
 

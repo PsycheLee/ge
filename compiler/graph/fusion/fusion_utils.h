@@ -22,6 +22,20 @@
 
 namespace ge {
 namespace fusion {
+struct WeakPtrHash {
+  template<typename T>
+  std::size_t operator()(const std::weak_ptr<T>& wp) const {
+    return std::hash<void*>{}(wp.lock().get());
+  }
+};
+struct WeakPtrEqual {
+  template<typename T>
+  bool operator()(const std::weak_ptr<T>& lhs,
+                  const std::weak_ptr<T>& rhs) const {
+    return !std::owner_less<std::weak_ptr<T>>{}(lhs, rhs) &&
+           !std::owner_less<std::weak_ptr<T>>{}(rhs, lhs);
+  }
+};
 class FusionUtils {
  public:
   static Status MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> &replacement,
@@ -48,7 +62,7 @@ class FusionUtils {
                                               const int match_times, const int effect_times);
 
  private:
-  static std::unordered_map<ComputeGraphPtr, CycleDetectorSharedPtr> graph_2_cycle_detectors_;
+  static std::unordered_map<std::weak_ptr<ComputeGraph>, CycleDetectorSharedPtr, WeakPtrHash, WeakPtrEqual> graph_2_cycle_detectors_;
 };
 
 struct InnerSubgraphBoundary {
