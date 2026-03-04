@@ -26,7 +26,8 @@
 #include "easy_graph/builder/graph_dsl.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/operator_reg.h"
-#include "graph_metadef/external/ge_common/ge_api_types.h"
+#include "external/ge_common/ge_api_types.h"
+#include "stub/gert_runtime_stub.h"
 
 using namespace std;
 using namespace testing;
@@ -60,7 +61,6 @@ bool SetTransDataTensorDesc(const ComputeGraphPtr &root_graph, const std::vector
       std::cout << "========================================" << std::endl;
       std::cout << "can not find " << node_name << std::endl;
       std::cout << "========================================" << std::endl;
-      GE_DUMP(root_graph, "SetTransDataTensorDesc_failed");
       return false;
     }
   }
@@ -79,7 +79,6 @@ bool AddParentIndexForNetoutput(ComputeGraphPtr &root_graph, NetoutputParentInde
       std::cout << "========================================" << std::endl;
       std::cout << "can not find " << name_indexes_pair.first << std::endl;
       std::cout << "========================================" << std::endl;
-      GE_DUMP(root_graph, "AddParentIndexForNetoutput_failed");
       return false;
     }
     auto op_desc = iter->second->GetOpDesc();
@@ -89,7 +88,6 @@ bool AddParentIndexForNetoutput(ComputeGraphPtr &root_graph, NetoutputParentInde
       std::cout << name_indexes_pair.first << " real inputs size: " << op_desc->GetInputsSize()
                 << ", but name_indexes_pair.second.size(): " << name_indexes_pair.second.size() << std::endl;
       std::cout << "========================================" << std::endl;
-      GE_DUMP(root_graph, "AddParentIndexForNetoutput_failed");
       return false;
     }
     for (auto parent_index : name_indexes_pair.second) {
@@ -155,8 +153,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromComputeNodeToNetOutput_Deleted) 
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
-
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
 }
 
 /**
@@ -182,7 +178,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataToNetOutput_ThroughRefOps_De
   setenv("DUMP_GE_GRAPH", "2", 1);
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
 
   auto builder = ut::GraphBuilder("g1");
@@ -191,6 +187,8 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataToNetOutput_ThroughRefOps_De
   auto node2 = builder.AddNode("ReShape1", RESHAPE, 1, 1);
   auto node22 = builder.AddNode("ReShape2", RESHAPE, 1, 1);
   auto node3 = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  AttrUtils::SetInt(relu_node->GetOpDesc(), ATTR_NAME_INDEX, 0);
 
   GraphUtils::AddEdge(relu_node->GetOutDataAnchor(0), node1->GetInDataAnchor(0));
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
@@ -206,7 +204,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataToNetOutput_ThroughRefOps_De
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
 
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -232,7 +229,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataToNetOutput_ThroughSingleRef
   setenv("DUMP_GE_GRAPH", "2", 1);
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
 
   auto builder = ut::GraphBuilder("g1");
@@ -240,6 +237,8 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataToNetOutput_ThroughSingleRef
   auto tensor_move_node = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
   auto reshape_node = builder.AddNode("ReShape", RESHAPE, 1, 1);
   auto netoutput_node = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  AttrUtils::SetInt(data_node->GetOpDesc(), ATTR_NAME_INDEX, 0);
 
   GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), reshape_node->GetInDataAnchor(0));
   GraphUtils::AddEdge(reshape_node->GetOutDataAnchor(0), tensor_move_node->GetInDataAnchor(0));
@@ -254,7 +253,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataToNetOutput_ThroughSingleRef
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
 
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -279,7 +277,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataViaRefOp_WithBranch_Kept) {
   setenv("DUMP_GE_GRAPH", "2", 1);
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
 
   auto builder = ut::GraphBuilder("g1");
@@ -311,7 +309,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromDataViaRefOp_WithBranch_Kept) {
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
 
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -465,9 +462,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromData_NoReuseConfig_Kept) {  // �
   names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
-
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
-  // EXPECT_EQ(ret, SUCCESS);
 }
 
 /**
@@ -491,12 +485,14 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromData_MemReuse_Deleted) {
   setenv("DUMP_GE_GRAPH", "2", 1);
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
   auto builder = ut::GraphBuilder("g1");
   auto data_node = builder.AddNode("Data", DATA, 1, 1);
   auto node1 = builder.AddNode("TensorMove", TENSORMOVE, 1, 1);
   auto node2 = builder.AddNode("NetOutput", NETOUTPUT, 1, 1);
+
+  AttrUtils::SetInt(data_node->GetOpDesc(), ATTR_NAME_INDEX, 0);
 
   GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node1->GetInDataAnchor(0));
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
@@ -510,7 +506,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromData_MemReuse_Deleted) {
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(builder.GetGraph()->FindNode("TensorMove"), nullptr);
 
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -535,7 +530,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromRelu_SourceHasMultiOutputs_Kept)
   setenv("DUMP_GE_GRAPH", "2", 1);
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
   setenv("DUMP_GRAPH_LEVEL", "2", 1);
   setenv("DUMP_GE_GRAPH", "2", 1);
@@ -568,7 +563,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveFromRelu_SourceHasMultiOutputs_Kept)
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_NE(builder.GetGraph()->FindNode("TensorMove"), nullptr);
 
-  GE_DUMP(builder.GetGraph(), "GraphAfterRemoveNode");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -594,7 +588,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSubgraph_FromParentData_Deleted) {
 
   // 1. 设置内存复用选项：设置根图的第 0 个输出复用第 0 个输入
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
 
   // 2. 构造子图 sub_1
@@ -607,8 +601,9 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSubgraph_FromParentData_Deleted) {
   };
 
   // 3. 构造父图 g1
+  const auto data_cfg = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
   DEF_GRAPH(g1) {
-    CHAIN(NODE("data", DATA)
+    CHAIN(NODE("data", data_cfg)
           ->EDGE(0, 0)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
           ->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
   };
@@ -632,8 +627,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSubgraph_FromParentData_Deleted) {
                                  {"sub_netoutput", {0}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "Before_Delete_SubTensorMove");
-
   // 6. 执行 Pass
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
@@ -645,9 +638,73 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSubgraph_FromParentData_Deleted) {
   // 注意：FindNode 在子图中查找
   EXPECT_EQ(sub_graph_1->FindNode("sub_tensormove"), nullptr);
 
-  GE_DUMP(compute_graph, "After_Delete_SubTensorMove");
-
   // 清理环境
+  ge::GetThreadLocalContext().SetGraphOption({});
+}
+
+/**
+ * 父图:
+ * Data -> PartitionedCall -> NetOutput
+ *
+ * 子图 sub_1:
+ * sub_Data(ParentIndex:0) -> sub_tensormove -> sub_NetOutput
+ *
+ * 场景说明：
+ * - sub_tensormove 从子图 Data 跳出到父图时，source path 中会插入 PartitionedCall 节点。
+ *
+ * 预期行为：
+ * - trace 路径日志中包含 partitioned_call 节点；
+ * - partitioned_call 仅打印节点名，不打印 out anchor；
+ * - sub_tensormove 可被删除（保证路径后续规则可正常处理空 anchor）。
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveInSubgraph_PartitionedCallSourcePath_LogWithoutOutAnchor) {
+  dlog_setlevel(0, 0, 0);
+
+  std::map<std::string, std::string> options;
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "0,0";
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  const auto sub_data_cfg = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("sub_data", sub_data_cfg)->NODE("sub_tensormove", TENSORMOVE)->NODE("sub_netoutput", NETOUTPUT));
+  };
+
+  const auto data_cfg = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", data_cfg)
+          ->EDGE(0, 0)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+          ->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto compute_graph = ToComputeGraph(g1);
+  const auto sub_graph_1 = compute_graph->GetSubgraph("sub_1");
+  ASSERT_NE(sub_graph_1, nullptr);
+
+  auto p_call_node = compute_graph->FindNode("partitioned_call");
+  ASSERT_NE(p_call_node, nullptr);
+  sub_graph_1->SetParentGraph(compute_graph);
+  sub_graph_1->SetParentNode(p_call_node);
+
+  NetoutputParentIndexes indexes{{"netoutput", {0}},
+                                 {"sub_netoutput", {0}}};
+  ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
+
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
+  runtime_stub.GetSlogStub().Clear();
+
+  ge::GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  EXPECT_EQ(sub_graph_1->FindNode("sub_tensormove"), nullptr);
+  EXPECT_NE(runtime_stub.GetSlogStub().FindLog(
+      DLOG_INFO, "Trace reach real source: data(out:0)-->partitioned_call-->sub_data(out:0)-->(in:0)sub_tensormove"), -1);
+  EXPECT_EQ(runtime_stub.GetSlogStub().FindLogRegex(
+      DLOG_INFO, "Trace reach real source: .*partitioned_call\\(out:"), -1);
+
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -687,7 +744,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_NestedPCall_FromAdd_Deleted) {
   dlog_setlevel(0, 0, 0);
 
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
   const auto sub_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(sub_sub_1) {
@@ -731,7 +788,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_NestedPCall_FromAdd_Deleted) {
                                  {"sub_sub_netoutput", {0, 1}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
@@ -740,7 +796,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_NestedPCall_FromAdd_Deleted) {
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(sub_graph_1->FindNode("sub_tensor_move"), nullptr);
 
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -780,7 +835,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSub_FromSubSubAdd_Deleted) {
   dlog_setlevel(0, 0, 0);
 
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
   const auto sub_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(sub_sub_1) {
@@ -823,8 +878,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSub_FromSubSubAdd_Deleted) {
                                  {"sub_sub_netoutput", {0, 1}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
-
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
@@ -833,7 +886,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInSub_FromSubSubAdd_Deleted) {
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(sub_graph_1->FindNode("sub_tensor_move"), nullptr);
 
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
   ge::GetThreadLocalContext().SetGraphOption({});
 }
 
@@ -880,7 +932,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInRootAndSub_FromSubSubAdd_Deleted) 
   dlog_setlevel(0, 0, 0);
 
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
   const auto sub_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(sub_sub_1) {
@@ -924,7 +976,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInRootAndSub_FromSubSubAdd_Deleted) 
                                  {"sub_sub_netoutput", {0, 1}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
@@ -934,8 +985,89 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInRootAndSub_FromSubSubAdd_Deleted) 
   EXPECT_EQ(compute_graph->FindNode("tensormove"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("sub_tensormove"), nullptr);
 
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
   ge::GetThreadLocalContext().SetGraphOption({});
+}
+
+/**
+ * 主图 g1：
+ *
+ *   PartitionedCall_1
+ *          |
+ *   PartitionedCall_2
+ *          |
+ *         relu
+ *          |
+ *       netoutput
+ *
+ * 子图 sub_1：
+ *     sub_1_constant
+ *          |
+ *     sub_1_netoutput
+ *
+ * 子图 sub_2：
+ *      sub_2_data
+ *          |
+ *     sub_2_tensormove
+ *          |
+ *     sub_2_netoutput
+ *
+ *
+ * 预期结果：
+ * - sub_2_tensormove的真实输入应追溯至sub_1_constant，sub_2_tensormove 不能删除；
+ */
+TEST_F(UtestTensorMoveDeletePass, TensorMoveInSub2_TraceToSub1Const_NotDeleted) {
+  dlog_setlevel(0, 0, 0);
+
+  // 1. 定义 sub_1： Const -> NetOutput
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("sub_1_constant", CONSTANT)->NODE("sub_1_netoutput", NETOUTPUT));
+  };
+
+  // 2. 定义 sub_2： Data -> TensorMove -> NetOutput
+  // ParentNodeIndex(0) 表示 sub_2_data 对应主图 wrapper 节点的第0个输入
+  const auto sub_2_data_cfg = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_2) {
+    CHAIN(NODE("sub_2_data", sub_2_data_cfg)
+            ->NODE("sub_2_tensormove", TENSORMOVE)
+            ->NODE("sub_2_netoutput", NETOUTPUT));
+  };
+
+  // 3. 定义主图 g1 结构: PartitionedCall_1 -> PartitionedCall_2 -> Relu -> NetOutput
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("PartitionedCall_1", PARTITIONEDCALL, sub_1)
+            ->EDGE(0, 0)->NODE("PartitionedCall_2", PARTITIONEDCALL, sub_2)
+            ->NODE("relu", RELU)
+            ->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto sub_1_graph = ToComputeGraph(sub_1);
+  auto sub_2_graph = ToComputeGraph(sub_2);
+  auto compute_graph = ToComputeGraph(g1);
+
+  const auto sub_graph_1 = compute_graph->GetSubgraph("sub_1");
+  ASSERT_NE(sub_graph_1, nullptr);
+  const auto sub_graph_2 = compute_graph->GetSubgraph("sub_2");
+  ASSERT_NE(sub_graph_2, nullptr);
+
+  NetoutputParentIndexes indexes{
+      {"sub_1_netoutput", {0}}, // sub_1_netoutput 的 input:0 对应 PartitionedCall_1 的 output:0
+      {"sub_2_netoutput", {0}}  // sub_2_netoutput 的 input:0 对应 PartitionedCall_2 的 output:0
+  };
+  ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
+
+  GE_DUMP(compute_graph, "GraphBefore_SiblingTrace");
+
+  ge::GEPass pass(compute_graph);
+  TensorMoveDeletePass tensor_move_delete_pass;
+  ge::NamesToPass names_to_pass;
+  names_to_pass.emplace_back("TensorMoveDeletePass", &tensor_move_delete_pass);
+
+  EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
+
+  // 预期：sub_2_tensormove 应该依然存在 (未被删除)
+  EXPECT_NE(sub_2_graph->FindNode("sub_2_tensormove"), nullptr);
+
+  GE_DUMP(compute_graph, "GraphAfter_SiblingTrace");
 }
 
 /**
@@ -1009,7 +1141,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInRootAndIfSub_ViaTransData_Deleted)
   NetoutputParentIndexes indexes{{"if_sub_netoutput", {0}}, {"then_sub_netoutput", {0}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
@@ -1019,8 +1150,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMoveInRootAndIfSub_ViaTransData_Deleted)
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(compute_graph->FindNode("tensormove"), nullptr);
   EXPECT_EQ(if_sub_graph->FindNode("if_tensormove"), nullptr);
-
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
 }
 
 /**
@@ -1092,7 +1221,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_RootDeleted_SubKept_DueToSourceBran
   NetoutputParentIndexes indexes{{"if_sub_netoutput", {0}}, {"then_sub_netoutput", {0}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
   EXPECT_NE(if_sub_graph->FindNode("if_tensormove"), nullptr);
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
@@ -1105,8 +1233,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_RootDeleted_SubKept_DueToSourceBran
 
   EXPECT_NE(if_sub_graph->FindNode("if_tensormove"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("tensormove"), nullptr);
-
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
 }
 
 /**
@@ -1170,7 +1296,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_RootDeleted_SubInIfKept_DueToIfOp) 
   NetoutputParentIndexes indexes{{"if_sub_netoutput", {0}}, {"then_sub_netoutput", {0}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
@@ -1179,8 +1304,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_RootDeleted_SubInIfKept_DueToIfOp) 
 
   EXPECT_NE(if_sub_graph->FindNode("if_tensormove"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("tensormove"), nullptr);
-
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
 }
 
 /**
@@ -1218,7 +1341,7 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_RootDeleted_SubInIfKept_DueToIfOp) 
 TEST_F(UtestTensorMoveDeletePass, TensorMove_InRootAndSub_ConnectedToIf_Kept) {
   dlog_setlevel(0, 0, 0);
   std::map<std::string, std::string> options;
-  options["ge.exec.outputReuseInputMemIndexes"] = "1,1|0,0";
+  options[OPTION_OUTPUT_REUSE_INPUT_MEM_INDEXES] = "1,1|0,0";
   ge::GetThreadLocalContext().SetGraphOption(options);
   const auto if_sub_data = OP_CFG(DATA).ParentNodeIndex(0);
   DEF_GRAPH(if_sub) {
@@ -1248,7 +1371,6 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_InRootAndSub_ConnectedToIf_Kept) {
   NetoutputParentIndexes indexes{{"if_sub_netoutput", {0, 1}}, {"then_sub_netoutput", {0}}};
   ASSERT_TRUE(AddParentIndexForNetoutput(compute_graph, indexes));
 
-  GE_DUMP(compute_graph, "GraphBeforeRemoveNode222");
   ge::GEPass pass(compute_graph);
   TensorMoveDeletePass tensor_move_delete_pass;
   ge::NamesToPass names_to_pass;
@@ -1262,9 +1384,8 @@ TEST_F(UtestTensorMoveDeletePass, TensorMove_InRootAndSub_ConnectedToIf_Kept) {
   EXPECT_NE(compute_graph->FindNode("tensormove"), nullptr);
 
   ge::GetThreadLocalContext().SetGraphOption({});
-
-  GE_DUMP(compute_graph, "GraphAfterRemoveNode222");
 }
+
 /**
  *       Data
  *        |
