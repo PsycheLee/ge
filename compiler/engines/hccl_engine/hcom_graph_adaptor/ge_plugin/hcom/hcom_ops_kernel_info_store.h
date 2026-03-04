@@ -20,6 +20,7 @@
 #include "acl/acl_rt.h"
 #include "hcom_acl_adapter.h"
 #include "hccl/hcom.h"
+#include "hccl/hccl_graph_mode.h"
 
 namespace hccl {
 constexpr u32 CRACK_MEMORY_SIZE = 32;        // 申请32B内存，当缝隙SIZE小于32B时，用D2D Memcopy进行清零操作
@@ -144,10 +145,10 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
 
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
-                               HcclDataType dataType, rtStream_t streamMain);
+                               HcclDataType dataType, rtStream_t streamMain, ResPackGraphMode &resPack);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
-                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain, ResPackGraphMode &resPack);
+                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
   HcclResult RefreshAllgatherOutputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                         const std::string &sGroup, void *&outputAddr, u64 outputOffset, u64 curSize,
                                         u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,

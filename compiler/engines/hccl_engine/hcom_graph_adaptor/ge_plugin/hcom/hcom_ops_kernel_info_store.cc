@@ -841,9 +841,9 @@ HcclResult HcomOpsKernelInfoStore::CheckHcomOpMemSize(DevType deviceType, u64 co
   return HCCL_SUCCESS;
 }
 bool HcomOpsKernelInfoStore::UsingOpenSource() {
-  DevType devType = HcomGetDeviceType();
+  DevType deviceType = HcomGetDeviceType();
   const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-  const char *expMode = getenv("HCCL_OP_EXPANSION_MODE")
+  const char *expMode = getenv("HCCL_OP_EXPANSION_MODE");
   if (deviceType < DevType::DEV_TYPE_910_95)
     return false;
   if (expMode != nullptr && strcmp(expMode, "AI_CPU"))
@@ -970,18 +970,24 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
   ResPackGraphMode resPack;
-  resPack.tag = tagVec[0].c_str();
+  int ret = sprintf_s(resPack.tag, sizeof(resPack.tag), "%s", tagVec[0].c_str());
+  if (ret <= 0) {
+      HCCL_ERROR("failed to fill resPack.tag");
+      return HCCL_E_INTERNAL;
+  }
   CHK_RET(GetStreamsFromTaskInfo(hcclInfo, resPack.streams));
-  CHE_RET(GetWorkSpaceTaskInfo(hcclInfo, &resPack.scratchMemAddr));
+  CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &resPack.scratchMemAddr, resPack.scratchMemSize));
   if (task.needRefresh) {
     CHK_RET(
         HcomAllGatherLoop(tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType, streamMain, resPack));
   } else {
-    char *groupName = nullptr;
+    const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
       groupName = group.c_str();
     } else {
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupName));
+      char *tmp = nullptr;
+      CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+      groupName = tmp;
     }
     if (UsingOpenSource()) {
       CHK_PRT(HcclAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, resPack));
@@ -1086,11 +1092,13 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
     CHK_RET(GetCommCCLBuf(shapeType, comm, group, commInputPtr, commOutputPtr));
 
     // 执行 hcom 算子
-    char *groupName = nullptr;
+    const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
       groupName = group.c_str();
     } else {
-      CHK_RET(GetGroupNameByOpBaseHcom(comm, &groupName));
+      char *tmp = nullptr;
+      CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
+      groupName = tmp;
     }
     if (UsingOpenSource()) {
       CHK_PRT(HcclAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, resPack));
