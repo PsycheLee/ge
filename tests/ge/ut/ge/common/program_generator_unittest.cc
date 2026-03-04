@@ -393,7 +393,7 @@ else
 LIB_PATH := $(CANN_ROOT)/lib64
 endif
 
-LDFLAGS := -shared -L$(LIB_PATH) -Wl,--no-as-needed -lascendcl -lruntime -Wl,--as-needed
+LDFLAGS := -shared -L$(LIB_PATH) -Wl,--no-as-needed -lacl_rt -Wl,--as-needed
 
 .PHONY: all clean
 
