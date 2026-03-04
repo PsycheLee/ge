@@ -1820,7 +1820,7 @@ Status GenerateOmModel() {
   options.insert(std::pair<std::string, std::string>(std::string(OPTION_HOST_ENV_OS), FLAGS_host_env_os));
   options.insert(std::pair<std::string, std::string>(std::string(OPTION_HOST_ENV_CPU), FLAGS_host_env_cpu));
   options.insert(std::pair<std::string, std::string>("ge.is_weight_clip", FLAGS_is_weight_clip));
-  options.insert(std::(std::string(CLUSTER_CONFIG), FLAGS_cluster_config));
+  options.insert(std::pair<std::string, std::string>(std::string(CLUSTER_CONFIG), FLAGS_cluster_config));
   if (!FLAGS_hccl_sub_comm_config.empty()) {
     options.insert(std::pair<std::string, std::string>(
           std::string(HCCL_SUB_COMM_CONFIG), FLAGS_hccl_sub_comm_config));
