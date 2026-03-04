@@ -63,6 +63,7 @@ target_link_libraries(ut_parser
     cce_headers
     runtime_headers
     msprof_headers
+    ge_common_base
     metadef
     graph
     graph_base
