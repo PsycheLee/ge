@@ -16,9 +16,9 @@
 
 #include "graph/op_desc.h"
 #include "graph/ge_tensor.h"
-#include "common/ge_types.h"
 
 #include "common/common_inner.h"
+#include "common/ge_types.h"
 #include "types/acl_op.h"
 #include "types/op_model.h"
 
