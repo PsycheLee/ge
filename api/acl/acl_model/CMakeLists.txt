@@ -65,6 +65,7 @@ target_compile_definitions(acl_mdl_impl PRIVATE
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
+    _FORTIFY_SOURCE=2
 )
 
 target_link_options(acl_mdl_impl PRIVATE
@@ -143,6 +144,7 @@ target_compile_definitions(acl_mdl PRIVATE
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     $<$<STREQUAL:${ENABLE_ACL_UT},ON>:ONLY_ENABLE_ACL_UT>
+    _FORTIFY_SOURCE=2
 )
 
 target_link_options(acl_mdl PRIVATE
