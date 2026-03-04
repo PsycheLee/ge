@@ -102,10 +102,13 @@ ModelInference::~ModelInference() {
 
 ge::Status ModelInference::Init() {
   std::map<ge::AscendString, ge::AscendString> session_options = {
-      {ge::AscendString("ge.exec.precision_mode"), ge::AscendString("allow_fp32_to_fp16")}
+      {ge::AscendString("ge.exec.precision_mode"), ge::AscendString("allow_fp32_to_fp16")},
+      // 设置dieId
+      {ge::AscendString("ge.session_device_id"), ge::AscendString(std::to_string(device_id_).c_str())}
   };
   std::map<ge::AscendString, ge::AscendString> global_options = {
       {ge::AscendString("ge.graphRunMode"), ge::AscendString("0")},
+      // 设置deviceid就可以
       {ge::AscendString("ge.exec.deviceId"), ge::AscendString(std::to_string(device_id_).c_str())}
   };
   // 初始化GE资源
@@ -182,6 +185,7 @@ ge::Status ModelInference::RunGraph(const std::vector<gert::Tensor> &host_inputs
     return ge::FAILED;
   }
   // 执行时初始化device资源
+  // 设置dieId
   aclError acl_ret = aclrtSetDevice(device_id_);
   if (acl_ret != ACL_ERROR_NONE) {
     std::cout << "aclrtSetDevice failed, ret=" << acl_ret << std::endl;
