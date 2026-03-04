@@ -19,22 +19,23 @@ namespace att {
 struct NodeInfo;  // 前置声明
 
 // 算子稳定标识符，用于生成稳定的变量名
-// 表达式变量名格式：{node_name}
-// 注释显示格式：{node_name}_in{input_shapes}_out{output_shapes}
-// 示例：表达式=load_node，注释=load_node_in[32,64]_out[32,64]
+// 表达式变量名格式：{node_name}_{node_type}
+// 注释显示格式：{node_name}_{node_type}_in{input_shapes}_out{output_shapes}
+// 示例：表达式=load1_Load，注释=load1_Load_in[32,64]_out[32,64]
 struct StableNodeId {
   std::string node_name;                  // 节点名称
+  std::string node_type;                  // 节点类型
   std::vector<std::string> input_shapes;  // 输入张量形状摘要
   std::vector<std::string> output_shapes; // 输出张量形状摘要
 
-  // 生成表达式变量名前缀：直接使用 node_name
+  // 生成表达式变量名前缀：node_name + "_" + node_type
   std::string GetExprVarPrefix() const {
-    return node_name;
+    return node_name + "_" + node_type;
   }
 
-  // 生成注释显示的完整前缀：{node_name}_in{shapes}_out{shapes}
+  // 生成注释显示的完整前缀：{node_name}_{node_type}_in{shapes}_out{shapes}
   std::string GetVarPrefix() const {
-    std::string prefix = node_name;
+    std::string prefix = node_name + "_" + node_type;
     // 始终添加 _in 和 _out，即使形状为空
     prefix += "_in" + (input_shapes.empty() ? "[]" : GetShapesString(input_shapes));
     prefix += "_out" + (output_shapes.empty() ? "[]" : GetShapesString(output_shapes));
