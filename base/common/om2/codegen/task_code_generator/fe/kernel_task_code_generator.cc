@@ -127,7 +127,7 @@ Status KernelTaskCodeGenerator::GenTaskDistributionCode(TaskDistributionContext 
     + " ==============================="));
   GE_ASSERT_SUCCESS(GenArgsCode(context));
   std::stringstream args_var_names;
-  for (const auto & args_addr_node : args_addr_nodes_) {
+  for (const auto &args_addr_node : args_addr_nodes_) {
     (void) context.nodes.insert(context.nodes.cend(), args_addr_node.nodes.cbegin(), args_addr_node.nodes.cend());
     if (!args_var_names.str().empty()) {
       args_var_names << ", ";
