@@ -322,6 +322,19 @@ inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block
    return var_name.substr(var_name.length() - suffix.length()) == suffix;
  }
 
+ // 查找变量被替换后的表达式
+ std::string FindReplacedExpr(const std::string &variable_name,
+                                const std::vector<std::pair<Expr, Expr>> &variable_tenary_op) {
+   // 默认使用原始变量名
+   for (const auto &var_pair : variable_tenary_op) {
+     // variable_tenary_op 中 pair.first 是原始表达式，pair.second 是替换后的表达式
+     if (Str(var_pair.first) == variable_name) {
+       return Str(var_pair.second);
+     }
+   }
+   return variable_name;
+ }
+
  inline std::string GenCallUpdateBetterTiling(bool is_uniq_group) {
    std::string workspace_param;
    if (is_uniq_group) {
@@ -1533,25 +1546,10 @@ static TilingOption tiling_option_default{};
         if (!desc.empty()) {
           display_name = desc;  // 使用描述（包含形状信息）
         }
-        // 查找变量被替换后的表达式
-        std::string replaced_expr = variable_name;  // 默认使用原始变量名
-        for (const auto &var_pair : variable_tenary_op) {
-          // variable_tenary_op 中 pair.first 是原始表达式，pair.second 是替换后的表达式
-          if (Str(var_pair.first) == variable_name) {
-            replaced_expr = Str(var_pair.second);
-            break;
-          }
-        }
+        std::string replaced_expr = FindReplacedExpr(variable_name, variable_tenary_op);
         annotations += "  " + display_name + ":" + replaced_expr + "\n";
       } else if (CheckPerf("_exe_time", variable_name)) {
-        // 查找变量被替换后的表达式
-        std::string replaced_expr = variable_name;  // 默认使用原始变量名
-        for (const auto &var_pair : variable_tenary_op) {
-          if (Str(var_pair.first) == variable_name) {
-            replaced_expr = Str(var_pair.second);
-            break;
-          }
-        }
+        std::string replaced_expr = FindReplacedExpr(variable_name, variable_tenary_op);
         annotations += "  " + variable_name + ":" + replaced_expr + "\n";
       }
     }
