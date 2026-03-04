@@ -1523,7 +1523,7 @@ static TilingOption tiling_option_default{};
    const auto &tenary_ops = args_manager.GetTenaryOps();
    if (!tenary_ops.empty()) {
     annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
-    // 直接遍历 tenary_ops，找出所有以 _perf 或 _exe_time 结尾的变量
+    // 遍历 tenary_ops，找出所有以 _perf 或 _exe_time 结尾的变量
     for (const auto &op : tenary_ops) {
       std::string variable_name = Str(op.first);
       // 只输出以 _perf 或 _exe_time 结尾的性能相关变量
@@ -1533,9 +1533,26 @@ static TilingOption tiling_option_default{};
         if (!desc.empty()) {
           display_name = desc;  // 使用描述（包含形状信息）
         }
-        annotations += "  " + display_name + ":" + variable_name + "\n";
+        // 查找变量被替换后的表达式
+        std::string replaced_expr = variable_name;  // 默认使用原始变量名
+        for (const auto &var_pair : variable_tenary_op) {
+          // variable_tenary_op 中 pair.first 是原始表达式，pair.second 是替换后的表达式
+          if (Str(var_pair.first) == variable_name) {
+            replaced_expr = Str(var_pair.second);
+            break;
+          }
+        }
+        annotations += "  " + display_name + ":" + replaced_expr + "\n";
       } else if (CheckPerf("_exe_time", variable_name)) {
-        annotations += "  " + variable_name + ":" + variable_name + "\n";
+        // 查找变量被替换后的表达式
+        std::string replaced_expr = variable_name;  // 默认使用原始变量名
+        for (const auto &var_pair : variable_tenary_op) {
+          if (Str(var_pair.first) == variable_name) {
+            replaced_expr = Str(var_pair.second);
+            break;
+          }
+        }
+        annotations += "  " + variable_name + ":" + replaced_expr + "\n";
       }
     }
    }
