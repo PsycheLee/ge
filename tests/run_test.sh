@@ -376,6 +376,14 @@ checkopts() {
             ENABLE_GE_AUTOFUSE="on"
             shift 2
             ;;
+          "autofuse_framework")
+            ENABLE_GE_AUTOFUSE="on"
+            shift 2
+            ;;
+          "autofuse_ascendc_api")
+            ENABLE_GE_AUTOFUSE="on"
+            shift 2
+            ;;
           *)
             usage
             exit 1
