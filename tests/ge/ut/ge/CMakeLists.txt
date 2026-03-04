@@ -1065,6 +1065,7 @@ target_link_libraries(ut_libge_distinct_load_utest
     symengine
     gert
     ge_compiler
+    om2_executor
     -Wl,-z,muldefs
     -Wl,--whole-archive
     ge_graph_dsl ge_runtime_stub
