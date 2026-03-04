@@ -199,7 +199,7 @@ bool IsSplitComplete(const NodePtr &node) {
     if (ascir_node->GetType() == kSplitType) {
       fused_split_num++;
     }
-    if (pureSplitIncludedAscirNodeTypes.count(ascir_node->GetType()) == 0U) {
+    if (kPureSplitIncludedAscirNodeTypes.count(ascir_node->GetType()) == 0U) {
       GELOGD("split AscBackend node %s has ascir node %s(%s), has fused with other types of AscBackend",
              node->GetName().c_str(), ascir_node->GetType().c_str(), ascir_node->GetName().c_str());
       return false;
