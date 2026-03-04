@@ -39,12 +39,11 @@ std::string GetShapeSummary(const Tensor *tensor) {
 } // namespace
 
 // 从 NodeInfo 构建稳定标识符
-StableNodeId BuildStableNodeId(const att::NodeInfo &node_info, int type_index) {
+StableNodeId BuildStableNodeId(const att::NodeInfo &node_info) {
   StableNodeId id;
   auto node = node_info.node_ptr;
 
-  id.op_type = node->GetType();
-  id.type_index = type_index;
+  id.node_name = node->GetName();
 
   // 获取输入形状
   for (const auto &tensor : node_info.inputs) {
