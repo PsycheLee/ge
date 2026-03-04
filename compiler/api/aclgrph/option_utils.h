@@ -137,8 +137,7 @@ Status CheckOptionValidValues(const std::map<std::string, std::string> &options,
                               const std::unordered_set<std::string> &valid_values);
 Status CheckOptionValidThreshold(const std::map<std::string, std::string> &options, const std::string &str);
 Status CheckValidValueRange(const std::string &key, const std::string &value, const int64_t min, const int64_t max);
-Status CheckIoReuseMemIndexesOption(const ComputeGraphPtr &compute_graph,
-                                    const std::map<std::string, std::string> &options);
+Status CheckIoReuseMemIndexesOption(const std::map<std::string, std::string> &options);
 Status CheckScreenPrinterOption(const std::map<std::string, std::string> &options);
 Status CheckOptimizationOptionValid(const std::map<std::string, std::string> &options);
 Status CheckOutputReuseMemIndexesOption(const std::map<std::string, std::string> &options,

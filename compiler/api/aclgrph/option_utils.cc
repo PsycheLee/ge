@@ -1627,8 +1627,7 @@ Status CheckInputReuseMemIndexesOption(const std::map<std::string, std::string> 
   return SUCCESS;
 }
 
-Status CheckIoReuseMemIndexesOption(const ComputeGraphPtr &compute_graph,
-                                    const std::map<std::string, std::string> &options) {
+Status CheckIoReuseMemIndexesOption(const std::map<std::string, std::string> &options) {
   bool has_input_set_reuse_mem = false;
   bool has_output_set_reuse_mem = false;
   GE_ASSERT_SUCCESS(CheckInputReuseMemIndexesOption(options, has_input_set_reuse_mem));
