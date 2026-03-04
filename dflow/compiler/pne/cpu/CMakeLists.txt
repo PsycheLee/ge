@@ -56,6 +56,7 @@ target_link_libraries(cpu_compiler PRIVATE
     msprof_headers
     static_mmpa
     ge_proto_common
+    acl_rt
     -Wl,--no-as-needed
     graph
     graph_base

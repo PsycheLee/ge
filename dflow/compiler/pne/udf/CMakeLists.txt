@@ -62,6 +62,7 @@ target_link_libraries(udf_compiler PRIVATE
     static_mmpa
     ge_proto_common
     -Wl,--no-as-needed
+    acl_rt
     graph
     graph_base
     ge_common
