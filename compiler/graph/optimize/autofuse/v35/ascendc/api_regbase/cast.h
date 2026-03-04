@@ -676,4 +676,12 @@ __aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
         AscendC::SetCtrlSpr<60, 60>(ctrl_value);
     }
 }
+
+template <typename InT, typename OutT>
+__aicore__ inline void CastExtend(const AscendC::LocalTensor<OutT> &dst, const InT &src)
+{
+  uint32_t count = dst.GetSize();
+  OutT val = static_cast<OutT>(src);
+  AscendC::Duplicate(dst, val, count);
+}
 #endif
