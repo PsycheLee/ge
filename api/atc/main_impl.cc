@@ -549,6 +549,7 @@ class GFlagUtils {
         "  --tiling_schedule_optimize Enable tiling schedule optimize. 1: enable; 0(default): disable\n"
         "  --quant_dumpable          Ensure that the input and output of quant nodes can be dumped. "
         "1: enable; 0(default): disable.\n"
+        "  --cluster_config          Set the path of cluster configuration file for target execute logic device info to generate hccl tasks."
         "  --hccl_sub_comm_config  Set the path of HCCL sub-communication configuration file.\n"
         "                           Used to configure HCCL sub-communication parameters.\n"
         "  --enable_small_channel    Set enable small channel. 0(default): disable; 1: enable\n"
