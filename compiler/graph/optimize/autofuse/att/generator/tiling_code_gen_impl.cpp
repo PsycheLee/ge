@@ -34,17 +34,6 @@ namespace att {
  constexpr ge::char_t kLogLevelStr[] = "ASCEND_GLOBAL_LOG_LEVEL";
  constexpr ge::char_t kEventEnableStr[] = "ASCEND_GLOBAL_EVENT_ENABLE";
  constexpr ge::char_t kInlineStr[] = "inline ";
- const std::unordered_map<int32_t, std::string> kGeLogLevelMap = {
-     {DLOG_DEBUG, R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"},
-     {DLOG_INFO, R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))"},
-     {DLOG_WARN, R"( GELOGW("[%s]" fmt, name, ##__VA_ARGS__))"},
-     {DLOG_ERROR, R"( GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))"},
- };
- inline bool IsEventEnable() {
-   ge::char_t env_path[MMPA_MAX_PATH] = {};
-   bool enable = (mmGetEnv(kEventEnableStr, env_path, MMPA_MAX_PATH) == EN_OK) && (strcmp(env_path, "1") == 0);
-   return enable;
- }
  
  inline int32_t GotLogLevel() {
    ge::char_t env_path[MMPA_MAX_PATH] = {};
@@ -54,10 +43,6 @@ namespace att {
      got_log_level = std::atoi(env_path);
    }
    return got_log_level;
- }
- 
- inline bool IsLogLevelEnable(const int64_t log_level) {
-   return GotLogLevel() <= log_level;
  }
  
  inline const std::string &AddSlogExtend() {
@@ -79,19 +64,6 @@ namespace att {
    GE_ASSERT_TRUE(min_value <= max_value, "Args manager process failed, min[%u] can not be less than max[%u].",
                   min_value, max_value);
    return ge::SUCCESS;
- }
- 
- inline const std::string &GetGeLogDefine(const int64_t log_level) {
-   // event log is special, it will be enabled when event enable is true
-   const bool is_enable1 = IsEventEnable();
-   // other log is enabled when log level is enabled and log level is not event
-   const bool is_enable2 = IsLogLevelEnable(log_level);
-   const auto iter = kGeLogLevelMap.find(log_level);
-   if ((is_enable1 || is_enable2) && (iter != kGeLogLevelMap.cend())) {
-     return iter->second;
-   }
-   const static std::string NullStr;
-   return NullStr;
  }
  
  void GenLogDefine(ge::CodePrinter &print) {
