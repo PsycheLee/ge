@@ -31,6 +31,7 @@ echo "LD_PRELOAD:${LD_PRELOAD}"
 
 # print usage message
 usage() {
+  echo "in dhw Usage:"
   echo "Usage:"
   echo "sh run_test.sh [-u | --ut] [-s | --st]"
   echo "               [-c | --cov] [-j<N>] [-h | --help] [-v | --verbose]"
@@ -770,6 +771,7 @@ main() {
     fi
     # autofuse_framework st
     if [ "X$ENABLE_ST" = "Xon" ]; then
+      echo "in dhw autofuse_framework st"
       bash scripts/test/run_autofuse_test.sh -s -m framework -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
@@ -782,6 +784,7 @@ main() {
     fi
     # autofuse_ascendc_api st
     if [ "X$ENABLE_ST" = "Xon" ]; then
+      echo "in dhw autofuse_ascendc_api st"
       bash scripts/test/run_autofuse_test.sh -s -m ascendc_api -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
