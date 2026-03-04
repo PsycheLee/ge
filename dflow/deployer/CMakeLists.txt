@@ -75,6 +75,7 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         msprof_headers
         datagw_headers
         -Wl,--no-as-needed
+        acl_rt
         unified_dlog
         runtime
         c_sec
@@ -84,7 +85,6 @@ target_link_libraries(npu_sched_model_loader PRIVATE
         dl
         -Wl,--as-needed
         data_flow_base
-        acl_rt
         )
 
 ########################################## libmodel_deployer #################################
@@ -335,11 +335,11 @@ target_link_libraries(deployer_daemon PRIVATE
         dl
         runtime
         dgw_client
+        acl_rt
         ge_common_base
         data_flow_base
         model_deployer
         ge_executor_shared
-        acl_rt
         acl_mdl
         -Wl,--as-needed
         json
