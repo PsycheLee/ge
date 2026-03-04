@@ -30,35 +30,6 @@ using namespace ge::ascir_op;
 namespace ascir {
 using namespace ge;
 }
-namespace {
-std::string kRunTilingFuncMain = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
-void PrintResult(graph_ndTilingData& tilingData) {
-  std::cout << "====================================================" << std::endl;
-  auto tiling_key = tilingData.get_graph0_tiling_key();
-  std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
-  std::cout << "====================================================" << std::endl;
-}
-
-int main() {
-  graph_ndTilingData tilingData;
-  tilingData.set_block_dim(64);
-  tilingData.set_ub_size(245760);
-  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
-  tilingData.graph0_result1_g0_tiling_data.set_S0(1024);
-  if (GetTiling(tilingData)) {
-    PrintResult(tilingData);
-  } else {
-    std::cout << "addlayernorm tiling func execute failed." << std::endl;
-    return -1;
-  }
-  return 0;
-}
-)";
-}
 
 std::string kRunTilingFuncMainTwoGroup = R"RAW(
 #include <iostream>
