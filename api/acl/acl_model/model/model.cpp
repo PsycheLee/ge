@@ -40,7 +40,6 @@
 #include "types/tensor_desc_internal.h"
 #include "types/data_buffer_internal.h"
 #include "acl_model_impl.h"
-#include "api/acl/common/log_inner.h"
 
 namespace {
 constexpr size_t MIN_OUTPUT_SHAPE_INFO_SIZE = 2U;
@@ -278,7 +277,7 @@ static aclError GetModelOutputShapeInfo(aclmdlDesc *const modelDesc)
     const uint32_t modelId = modelDesc->modelId;
     std::vector<std::string> geDynamicOutputShape;
     ge::Status ret = ge::SUCCESS;
-    auto om2Executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
+    const auto om2Executor = acl::AclResourceManager::GetInstance().GetOm2Executor(modelId);
     if (om2Executor != nullptr) {
         ret = om2Executor->GetModelAttrs(geDynamicOutputShape);
     } else {
