@@ -147,7 +147,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
                                HcclDataType dataType, rtStream_t streamMain);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
-                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
+                               u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain, ResPackGraphMode &resPack);
   HcclResult RefreshAllgatherOutputAddr(DevType deviceType, u32 shapeType, const int64_t &hcomComm,
                                         const std::string &sGroup, void *&outputAddr, u64 outputOffset, u64 curSize,
                                         u64 count, u32 unitSize, u32 rankSize, bool secAddrCopyWithoutOffset,
@@ -208,7 +208,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
                               std::vector<std::int64_t> &crackAddr, rtStream_t stream);
 #endif
-
+  bool UsingOpenSource();
   std::mutex workSpaceMemMutex_;
   std::map<std::string, std::tuple<void *, u64>> workSpaceMemInfo_;  // key:group name,value:workSpace mem ptr and size
   std::mutex taskIDtoTagMutex_;
