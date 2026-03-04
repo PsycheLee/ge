@@ -22,108 +22,109 @@ class TestStableNodeId : public ::testing::Test {
   void TearDown() override {}
 };
 
-// 测试用例 1：测试 GetVarPrefix 格式（包含 type_index 和形状信息）
+// 测试用例 1：测试 GetExprVarPrefix 返回节点名
+TEST_F(TestStableNodeId, TestGetExprVarPrefix) {
+  StableNodeId id;
+  id.node_name = "mul_node";
+  id.input_shapes = {"[32,64]"};
+  id.output_shapes = {"[32,64]"};
+
+  std::string prefix = id.GetExprVarPrefix();
+  EXPECT_EQ(prefix, "mul_node");
+}
+
+// 测试用例 2：测试 GetVarPrefix 格式（包含形状信息）
 TEST_F(TestStableNodeId, TestGetVarPrefixWithShapes) {
   StableNodeId id;
-  id.op_type = "Mul";
-  id.type_index = 0;
+  id.node_name = "mul_node";
   id.input_shapes = {"[32,64]"};
   id.output_shapes = {"[32,64]"};
 
   std::string prefix = id.GetVarPrefix();
-  EXPECT_EQ(prefix, "Mul0_in[32,64]_out[32,64]");
+  EXPECT_EQ(prefix, "mul_node_in[32,64]_out[32,64]");
 }
 
-// 测试用例 2：测试多个输入形状
+// 测试用例 3：测试多个输入形状
 TEST_F(TestStableNodeId, TestMultipleInputShapes) {
   StableNodeId id;
-  id.op_type = "Add";
-  id.type_index = 0;
+  id.node_name = "add_node";
   id.input_shapes = {"[32,64]", "[32,64]"};
   id.output_shapes = {"[32,64]"};
 
   std::string prefix = id.GetVarPrefix();
-  EXPECT_EQ(prefix, "Add0_in[32,64],[32,64]_out[32,64]");
+  EXPECT_EQ(prefix, "add_node_in[32,64],[32,64]_out[32,64]");
 }
 
-// 测试用例 3：测试空形状情况
+// 测试用例 4：测试空形状情况
 TEST_F(TestStableNodeId, TestEmptyShapes) {
   StableNodeId id;
-  id.op_type = "Scalar";
-  id.type_index = 0;
+  id.node_name = "scalar_node";
   // input_shapes 和 output_shapes 默认为空
 
   std::string prefix = id.GetVarPrefix();
-  EXPECT_EQ(prefix, "Scalar0_in[]_out[]");
+  EXPECT_EQ(prefix, "scalar_node_in[]_out[]");
 }
 
-// 测试用例 4：测试单输入单输出
+// 测试用例 5：测试单输入单输出
 TEST_F(TestStableNodeId, TestSingleShape) {
   StableNodeId id;
-  id.op_type = "Reduce";
-  id.type_index = 0;
+  id.node_name = "reduce_node";
   id.input_shapes = {"[1024]"};
   id.output_shapes = {"[1]"};
 
   std::string prefix = id.GetVarPrefix();
-  EXPECT_EQ(prefix, "Reduce0_in[1024]_out[1]");
+  EXPECT_EQ(prefix, "reduce_node_in[1024]_out[1]");
 }
 
-// 测试用例 5：测试多维度形状
+// 测试用例 6：测试多维度形状
 TEST_F(TestStableNodeId, TestMultiDimShapes) {
   StableNodeId id;
-  id.op_type = "Conv2D";
-  id.type_index = 0;
+  id.node_name = "conv2d_node";
   id.input_shapes = {"[1,64,56,56]", "[64,64,3,3]"};
   id.output_shapes = {"[1,64,56,56]"};
 
   std::string prefix = id.GetVarPrefix();
-  EXPECT_EQ(prefix, "Conv2D0_in[1,64,56,56],[64,64,3,3]_out[1,64,56,56]");
+  EXPECT_EQ(prefix, "conv2d_node_in[1,64,56,56],[64,64,3,3]_out[1,64,56,56]");
 }
 
-// 测试用例 6：测试变量名不含随机性信息
-TEST_F(TestStableNodeId, TestNoRandomInfo) {
+// 测试用例 7：测试变量名使用节点名（不含类型前缀）
+TEST_F(TestStableNodeId, TestUseNodeName) {
   StableNodeId id;
-  id.op_type = "Mul";
-  id.type_index = 0;
+  id.node_name = "my_custom_mul";
   id.input_shapes = {"[32,64]"};
   id.output_shapes = {"[32,64]"};
 
-  std::string prefix = id.GetVarPrefix();
+  std::string expr_prefix = id.GetExprVarPrefix();
+  std::string var_prefix = id.GetVarPrefix();
 
-  // 验证不包含索引（topo_index 已移除）
-  EXPECT_TRUE(prefix.find("42") == std::string::npos);
-  EXPECT_TRUE(prefix.find("idx") == std::string::npos);
-
-  // 验证包含算子类型和形状
-  EXPECT_TRUE(prefix.find("Mul") != std::string::npos);
-  EXPECT_TRUE(prefix.find("[32,64]") != std::string::npos);
+  // 验证表达式变量名是节点名
+  EXPECT_EQ(expr_prefix, "my_custom_mul");
+  // 验证完整前缀包含节点名和形状
+  EXPECT_EQ(var_prefix, "my_custom_mul_in[32,64]_out[32,64]");
 }
 
-// 测试用例 7：测试多个同类型算子的序号差异
-TEST_F(TestStableNodeId, TestMultipleSameTypeOp) {
+// 测试用例 8：测试不同节点名产生不同前缀
+TEST_F(TestStableNodeId, TestDifferentNodeNames) {
   StableNodeId id1;
-  id1.op_type = "Mul";
-  id1.type_index = 0;
+  id1.node_name = "load1";
   id1.input_shapes = {"[32,64]"};
   id1.output_shapes = {"[32,64]"};
 
   StableNodeId id2;
-  id2.op_type = "Mul";
-  id2.type_index = 1;
-  id2.input_shapes = {"[16,128]"};
-  id2.output_shapes = {"[16,128]"};
+  id2.node_name = "load2";
+  id2.input_shapes = {"[32,64]"};
+  id2.output_shapes = {"[32,64]"};
 
   std::string prefix1 = id1.GetVarPrefix();
   std::string prefix2 = id2.GetVarPrefix();
 
-  EXPECT_EQ(prefix1, "Mul0_in[32,64]_out[32,64]");
-  EXPECT_EQ(prefix2, "Mul1_in[16,128]_out[16,128]");
+  EXPECT_EQ(prefix1, "load1_in[32,64]_out[32,64]");
+  EXPECT_EQ(prefix2, "load2_in[32,64]_out[32,64]");
 
-  // 验证序号不同
+  // 验证节点名不同
   EXPECT_NE(prefix1, prefix2);
-  EXPECT_TRUE(prefix1.find("Mul0") != std::string::npos);
-  EXPECT_TRUE(prefix2.find("Mul1") != std::string::npos);
+  EXPECT_TRUE(prefix1.find("load1") != std::string::npos);
+  EXPECT_TRUE(prefix2.find("load2") != std::string::npos);
 }
 
 } // namespace test

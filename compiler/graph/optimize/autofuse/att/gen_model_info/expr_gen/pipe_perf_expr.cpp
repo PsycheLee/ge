@@ -103,14 +103,14 @@ static void ProcessPipeRes(const StableNodeId &stable_id, const std::string &ann
 
 // 替换性能公式中使用的符号
 ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf,
-                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, int type_index, bool tail_shape = false) {
-  StableNodeId stable_id = BuildStableNodeId(node, type_index);
+                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) {
+  StableNodeId stable_id = BuildStableNodeId(node);
   std::string annotation = tail_shape ? "_tail" : "";
   std::vector<Expr> update_vars;
   std::vector<std::pair<Expr, Expr>> replace_vars;
 
-  GELOGI("Processing performance formula for node type %s (index %d), expr prefix: %s, full desc: %s",
-         node.node_type.c_str(), type_index, stable_id.GetExprVarPrefix().c_str(),
+  GELOGI("Processing performance formula for node type %s, expr prefix: %s, full desc: %s",
+         node.node_type.c_str(), stable_id.GetExprVarPrefix().c_str(),
          stable_id.GetVarPrefix().c_str());
 
   ProcessTenaryOps(stable_id, annotation, perf_res, tenary_ops, update_vars, replace_vars);
@@ -357,7 +357,7 @@ Perf PipePerfExpr::UpdateTilingScheduleConfigTable(const NodeInfo &node, bool ta
 }
 
 ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, int type_index, bool tail_shape) const {
+                                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape) const {
   std::string tail_annotation;
   if (tail_shape) {
     tail_annotation = "tail ";
@@ -390,7 +390,7 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
     node_perf.clear();
   }
   GELOGD("node[%s, %s] perf res: {%s}", node.name.c_str(), node.node_type.c_str(), perf_res.ToString().c_str());
-  GE_ASSERT_SUCCESS(UpdatePerfRes(node, perf_res, node_perf, tenary_ops, type_index, tail_shape));
+  GE_ASSERT_SUCCESS(UpdatePerfRes(node, perf_res, node_perf, tenary_ops, tail_shape));
   return ge::SUCCESS;
 }
 
@@ -492,13 +492,10 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
                                      Expr &head_cost) {
   std::vector<const NodeInfo*> sorted_nodes = CollectSortedNodes(tuning_space_->node_infos);
 
-  // 维护每种算子类型的计数器
-  std::map<std::string, int> op_type_counters;
   ExeTimePassManager exe_time_mgr(tuning_space_);
 
   for (const auto &node_ptr : sorted_nodes) {
     const NodeInfo &node = *node_ptr;
-    int type_index = op_type_counters[node.node_ptr->GetType()]++;
 
     // 获取节点执行时间
     TenaryOp node_exe_times;
@@ -520,7 +517,7 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
                         "Get vector function perf failed, node = %s %s.", node.name.c_str(), node.node_type.c_str());
       node_perf[PipeType::AIV_VEC] = res;
     } else {
-      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops, type_index),
+      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops),
                         "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
     }
 
@@ -529,7 +526,7 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
       GELOGD("Node with single cut, add tail perf.");
       Expr tail_exe_time;
       std::map<PipeType, Expr> node_tail_perf;
-      GE_ASSERT_SUCCESS(GetNodePerf(node, node_tail_perf, tenary_ops, type_index, true),
+      GE_ASSERT_SUCCESS(GetNodePerf(node, node_tail_perf, tenary_ops, true),
                         "Get node [%s] tail perf failed.", node.name.c_str());
       GE_ASSERT_SUCCESS(GetTailExeTime(node, exe_var, tail_exe_time));
       GE_ASSERT_SUCCESS(AddTailPerf(tail_exe_time, exe_var, node_perf, node_tail_perf, pipe_costs));
