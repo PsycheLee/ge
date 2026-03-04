@@ -10,12 +10,9 @@
 
 #ifndef BASE_COMMON_HELPER_ZIP_MEM_IOAPI_H
 #define BASE_COMMON_HELPER_ZIP_MEM_IOAPI_H
-#ifdef __cplusplus
 
 #include <cstdint>
 #include "minizip/ioapi.h"
-extern "C" {
-#endif
 
 #define MEM_ZIP_OK (0)
 #define MEM_ZIP_ERROR (-1)
@@ -38,8 +35,4 @@ struct MemoryFileReadonly {
 
 void FillMemFileFuncWithBuffer(zlib_filefunc64_def *file_func_def, MemoryFile *mem_file);
 void FillMemFileFuncReadonly(zlib_filefunc64_def *file_func_def, MemoryFileReadonly *mem_file);
-
-#ifdef __cplusplus
-}
-#endif
 #endif  // BASE_COMMON_HELPER_ZIP_MEM_IOAPI_H
