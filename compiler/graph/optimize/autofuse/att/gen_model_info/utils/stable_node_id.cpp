@@ -11,7 +11,6 @@
 #include "stable_node_id.h"
 #include "parser/tuning_space.h"
 #include "base/base_types.h"
-#include "framework/common/debug/ge_log.h"
 
 namespace att {
 
@@ -44,6 +43,8 @@ StableNodeId BuildStableNodeId(const att::NodeInfo &node_info) {
   auto node = node_info.node_ptr;
 
   id.node_name = node->GetName();
+  // 优先使用 node_info.node_type，因为它已经包含了正确的类型信息
+  id.node_type = node_info.node_type.empty() ? node->GetType() : node_info.node_type;
 
   // 获取输入形状
   for (const auto &tensor : node_info.inputs) {

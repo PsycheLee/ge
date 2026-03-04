@@ -118,9 +118,9 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   const auto &pipe_vec_cost = std::string(pipe_costs[PipeType::AIV_VEC].Serialize().get());
   // 外抛for循环
   // dma==1时：
-  // 表达式变量名：eq_compare_node（使用节点名）
-  // 注释描述：eq_in[z0t_size,2,10],[z0t_size,2,10]_out[z0t_size,2,10]_compare_node
-  const auto &iter = pipe_vec_cost.find("((1.245 * eq_compare_node * eq_exe_time * z0t_size) + 37.3699989318848)");
+  // 表达式变量名：eq_Eq_compare_node（节点名_节点类型）
+  // 注释描述：eq_Eq_in[z0t_size,2,10],[z0t_size,2,10]_out[z0t_size,2,10]_compare_node
+  const auto &iter = pipe_vec_cost.find("((1.245 * eq_Eq_compare_node * eq_exe_time * z0t_size) + 37.3699989318848)");
   EXPECT_TRUE(iter != std::string::npos);
 
   // 验证描述信息是否被正确设置
