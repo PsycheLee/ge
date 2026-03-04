@@ -30,6 +30,7 @@
 #include "hcom_op_utils.h"
 #include "offline_build_config_parse.h"
 #include "acl/acl_rt.h"
+#include "hccl/hccl_graph_mode.h"
 
 using namespace std;
 
@@ -284,6 +285,23 @@ HcclResult HcomOpsKernelBuilder::GetCountsFromOpDesc(const ge::Node &node, void 
 
 HcclResult HcomOpsKernelBuilder::TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef,
                                                      const std::string sCollectiveType, const u32 aivCoreLimit) {
+  if (ge::AttrUtils::HasAttr(node, "hccl_aiv_core_num")) {
+    u32 numBlocks = 0;
+    bRet = ge::AttrUtils::GetInt(node, "hccl_aiv_core_num", numBlocks);
+    if (!bRet) {
+      HCCL_ERROR("[Get][TaskDefSetNumBlocks]op[%s]: get count failed. bRet[%d]", sCollectiveType.c_str(), bRet);
+      return HCCL_E_INTERNAL;
+    }
+    domi::KernelHcclDef *kernelDefHccl = taskDef.mutable_kernel_hccl();
+    CHK_PRT_RET((kernelDefHccl == nullptr),
+              HCCL_ERROR("[Generate][Task]node[%s]: kernelDefHccl is null.", node.GetOpDesc()->GetName().c_str()),
+              HCCL_E_PTR);
+
+    kernelDefHccl->set_aiv_block_dim(numBlocks);
+    HCCL_INFO("[TaskDefSetNumBlocks] %s set numBlocks %d success", sCollectiveType.c_str(), numBlocks);
+    return HCCL_SUCCESS;
+  }
+
   DevType devType = HcomGetDeviceType();
   if (devType == DevType::DEV_TYPE_910_95) {
     return HCCL_SUCCESS;
@@ -385,7 +403,9 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   HCCL_INFO("calculate hccl runing parameters start.");
 
   HcclResult ret;
+  OpParam opParam;
   HcomOpParam hcomOpParam;
+  ResResponseGraphMode hcclResResponse;
   HcomResResponse hcomResResponse;
   std::string sCollectiveType;
   std::string sGroup;
@@ -399,30 +419,54 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   std::string rankTableStr;
   std::string rankTableM;
 
+  // 老流程set函数中实现获取comm功能不一定兼容新流程  
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                          sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
-
-  if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
-    CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
+  CHK_RET(SetHcclOpParam(node, &opParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
+                         sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
+  // 基于socVersion判断是否走老流程
+  HCCL_INFO("socVersion is %s, find Ascend950 is %zu", socVersion, socVersion.find("Ascend950"));
+  if (socVersion.find("Ascend950") != std::string::npos && !getenv("HCCL_INDEPENDENT_OP")) { 
+    if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
+      CHK_RET(HcomCalcOpResOfflineGraphMode(&OpParam, &hcclResResponse));
+    } else {
+      CHK_RET(HcomCalcOpOnlineGraphMode(&OpParam, &hcclResResponse));
+    }
+    u32 streamNum = static_cast<u32>(hcclResResponse.streamNum);
+    u32 opMemSize = static_cast<u32>(hcclResResponse.opMemSize);
+    u32 taskNum = static_cast<u32>(hcclResResponse.taskNum);
+    u32 aivCoreNum = static_cast<u32>(hcclResResponse.aivCoreNum);
+    if (ge::AttrUtils::SetInt(node.GetOpDesc(), "hccl_aiv_core_num", aivCoreNum) == false) {
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set aivCore number[%llu] to OpDesc failed.", HCCL_E_PARA,
+               hcomOpParam.opType, aivCoreNum);
+      return HCCL_E_INTERNAL;
+    }
   } else {
-    CHK_RET(HcomCalcOpOnline(&hcomOpParam, &hcomResResponse));
+    if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
+      CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
+    } else {
+      CHK_RET(HcomCalcOpOnline(&hcomOpParam, &hcomResResponse));
+    }
+    u32 streamNum = static_cast<u32>(hcomResResponse.streamNum);
+    u32 opMemSize = static_cast<u32>(hcomResResponse.opMemSize);
+    u32 taskNum = static_cast<u32>(hcomResResponse.taskNum);
   }
+  
 
   std::string nodeName = node.GetName();
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_SEND || sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE ||
       (sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST && nodeName.find(NO_CALCULATION) != std::string::npos)) {
     // 重新刷新从流为0
-    hcomResResponse.streamNum = 0;
+    streamNum = 0;
   }
 
-  if (ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", hcomResResponse.streamNum) == false) {
+  if (ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum) == false) {
     HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%llu] to OpDesc failed.", HCCL_E_PARA,
-               hcomOpParam.opType, hcomResResponse.streamNum);
+               hcomOpParam.opType, streamNum);
     return HCCL_E_INTERNAL;
   }
 
   // 计算清零task数量，累加到hcomResResponse算出的taskNum
-  u32 taskNum = static_cast<u32>(hcomResResponse.taskNum);
   u32 cleanTaskNum = 0;
   CHK_RET(HcomOpUtils::GetTensorCleanTaskNum(node, sCollectiveType, cleanTaskNum));
   taskNum += cleanTaskNum;
@@ -432,8 +476,8 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     return HCCL_E_PARA;
   }
 
-  CHK_RET(SetOpWorkerSpaceForKnowShape(node, hcomResResponse.opMemSize));
-  ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), hcomResResponse.opMemSize);
+  CHK_RET(SetOpWorkerSpaceForKnowShape(node, opMemSize));
+  ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), opMemSize);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set node[%s] mem attr failed.", ret, node.GetName().c_str()),
@@ -442,7 +486,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   HCCL_INFO(
       "[Calc][OpRunningParam] node[%s] calculate hccl runing parameters completed. stream num:[%llu], workspace "
       "size:[%llu]bytes",
-      node.GetName().c_str(), hcomResResponse.streamNum, hcomResResponse.opMemSize);
+      node.GetName().c_str(), streamNum, opMemSize);
   HCCL_INFO("GetAndSetTaskNum success. task num:[%llu]", taskNum);
 
   // 设置output size 大小
@@ -1364,5 +1408,15 @@ HcclResult HcomOpsKernelBuilder::SetHcomOpParam(const ge::Node &node, HcomOpPara
       GetReduceOpEnumStr(hcomOpParam->reduceOp).c_str(), hcomOpParam->geDeterministic, hcomOpParam->socVersion,
       hcomOpParam->groupList, hcomOpParam->groupListSize, hcomOpParam->rankTable);
   return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParam *OpParam,
+                                                std::string &sCollectiveType, std::string &sGroup,
+                                                std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
+                                                std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
+                                                std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
+                                                std::vector<u32> &curRanks, std::string &rankTableStr,
+                                                std::string &rankTable) {
+  OpParam->opType = const_cast<char *>(sCollectiveType.c_str());
 }
 }  // namespace hccl
