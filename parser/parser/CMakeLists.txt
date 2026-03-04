@@ -84,6 +84,7 @@ target_link_libraries(fmk_parser
         intf_pub
         air_headers
         json
+        ge_common_base
         -lstdc++fs
     PUBLIC
         static_mmpa
