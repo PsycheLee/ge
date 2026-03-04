@@ -13,6 +13,7 @@
 #include "zip_mem_ioapi.h"
 #include "mmpa/mmpa_api.h"
 #include "common/math/math_util.h"
+#include "graph_metadef/graph/utils/math_util.h"
 #include "common/debug/ge_log.h"
 
 static voidpf ZCALLBACK MemOpenFileFuncWithBuffer(voidpf opaque, const void *filename, int mode);
@@ -55,14 +56,26 @@ static int MemGrow(MemoryFile *mem_file, const uint64_t new_size) {
     new_capacity *= kMemGrowFactor;
   }
 
-  const auto new_buffer = static_cast<uint8_t *>(std::realloc(mem_file->buffer, new_capacity));
+  const auto new_buffer = static_cast<uint8_t *>(std::malloc(new_capacity));
   if (new_buffer == nullptr) {
     GELOGE(ge::FAILED,
-           "[MEMZIP] Failed to reallocate memory: target_capacity[%lu bytes], old_buffer_ptr[%p], error_msg[%s]",
-           new_capacity, static_cast<void *>(mem_file->buffer), strerror(errno));
+           "[MEMZIP] Failed to allocate memory: target_capacity[%lu bytes], error_msg[%s]",
+           new_capacity, strerror(errno));
     return MEM_ZIP_ERROR;
   }
 
+  if ((mem_file->buffer != nullptr) && (mem_file->length > 0)) {
+    const auto ret = ge::GeMemcpy(new_buffer, new_capacity, mem_file->buffer, mem_file->length);
+    if (ret != ge::SUCCESS) {
+      GELOGE(ge::FAILED,
+             "[MEMZIP] Failed to copy memory: dest_ptr[%p], dest_max[%lu], src_ptr[%p], src_size[%lu], ret=%d",
+             new_buffer, new_capacity, mem_file->buffer, mem_file->capacity, ret);
+      std::free(new_buffer);
+      return MEM_ZIP_ERROR;
+    }
+  }
+
+  std::free(mem_file->buffer);
   mem_file->buffer = new_buffer;
   mem_file->capacity = new_capacity;
   return MEM_ZIP_OK;
@@ -123,8 +136,9 @@ static uLong ZCALLBACK MemReadFileFunc(voidpf opaque, voidpf stream, void *buf, 
   }
 
   if (bytes_to_read > 0) {
-    const auto ret = memcpy_s(buf, size, mem_file->buffer + mem_file->position, bytes_to_read);
-    if (ret != EOK) {
+    const auto ret =
+        ge::GeMemcpy(static_cast<uint8_t *>(buf), size, mem_file->buffer + mem_file->position, bytes_to_read);
+    if (ret != ge::SUCCESS) {
       GELOGE(ge::FAILED,
              "[MEMZIP] Failed to copy, ret=%d: dest_ptr[%p], dest_max[%zu], src_base_ptr[%p], src_position[%zu], "
              "src_size[%zu]",
@@ -151,8 +165,9 @@ static uLong ZCALLBACK MemReadFileFuncReadonly(voidpf opaque, voidpf stream, voi
   }
 
   if (bytes_to_read > 0) {
-    const auto ret = memcpy_s(buf, size, mem_file->buffer + mem_file->position, bytes_to_read);
-    if (ret != EOK) {
+    const auto ret =
+        ge::GeMemcpy(static_cast<uint8_t *>(buf), size, mem_file->buffer + mem_file->position, bytes_to_read);
+    if (ret != ge::SUCCESS) {
       GELOGE(ge::FAILED,
              "[MEMZIP] Failed to copy, ret=%d: dest_ptr[%p], dest_max[%zu], src_base_ptr[%p], src_position[%zu], "
              "src_size[%zu]",
