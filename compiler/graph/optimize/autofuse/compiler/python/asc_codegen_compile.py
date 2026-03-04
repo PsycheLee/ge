@@ -35,6 +35,9 @@ from tbe.tikcpp import OpInfo
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..")
 timestamp_list = []
+
+# matmul包含AIV_ONLY及MIX两种Kernel模板实现对应的tiling_key
+
 CV_COMMON_MIX_WHITE_LIST = [
     4096, 4097, 4112, 4113, 4160, 4161, 4176, 4177,
     8192, 8208, 8256, 8272,
@@ -45,6 +48,7 @@ CV_COMMON_MIX_WHITE_LIST = [
     2162689, 2162705, 2162753, 2162769, 2228225, 2228241, 2228289, 2228305
 ]
 
+# batch_matmul包含AIV_ONLY及MIX两种Kernel模板实现对应的tiling_key
 CV_COMMON_BMM_MIX_WHITE_LIST = [
     513,
     8192,
