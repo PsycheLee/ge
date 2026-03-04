@@ -134,8 +134,11 @@ class TaskWorkerImpl : public TaskWorker {
   }
 
   void SetExecuteStream(rtStream_t stream) override {
+    const auto old_stream = execute_stream_.load(std::memory_order_relaxed);
     execute_stream_.store(stream, std::memory_order_release);
-    execute_stream_version_.fetch_add(1U, std::memory_order_acq_rel);
+    const auto new_version = execute_stream_version_.fetch_add(1U, std::memory_order_acq_rel) + 1U;
+    GELOGI("[ResLimitDebug]Worker[%s] update execute stream: old=%p new=%p version=%lu.", name_.c_str(), old_stream,
+           stream, static_cast<unsigned long>(new_version));
   }
 
   void SetSubscriber(int sub_graph_type, ExecutorSubscriber *es) override {
@@ -184,7 +187,9 @@ class TaskWorkerImpl : public TaskWorker {
 
   void SaveCurrentThreadId() {
     std::unique_lock<std::mutex> lk(all_thread_id_mtx_);
-    all_thread_id_.template emplace_back(mmGetTid());
+    const auto tid = mmGetTid();
+    all_thread_id_.template emplace_back(tid);
+    GELOGI("[ResLimitDebug]Worker[%s] thread started, tid=%u.", name_.c_str(), tid);
   }
 
   bool StartThreads() {
@@ -256,6 +261,9 @@ class TaskWorkerImpl : public TaskWorker {
       const auto rt_err = rtsNotUseStreamResInCurrentThread(bound_stream);
       if (rt_err != RT_ERROR_NONE) {
         GELOGW("Failed to unbind stream resource limit in thread, stream %p, ret %d", bound_stream, rt_err);
+      } else {
+        GELOGI("[ResLimitDebug]Worker[%s][tid=%u] unbind old stream %p success, version=%lu.", name_.c_str(),
+               mmGetTid(), bound_stream, static_cast<unsigned long>(latest_stream_version));
       }
       bound_stream = nullptr;
     }
@@ -271,6 +279,12 @@ class TaskWorkerImpl : public TaskWorker {
       GELOGW("Failed to bind stream resource limit in thread, stream %p, ret %d", execute_stream, rt_err);
       return;
     }
+    int32_t stream_id = -1;
+    const auto stream_id_ret = rtGetStreamId(execute_stream, &stream_id);
+    GELOGI(
+        "[ResLimitDebug]Worker[%s][tid=%u] bind stream %p success. stream_id=%d stream_id_ret=%d version=%lu.",
+        name_.c_str(), mmGetTid(), execute_stream, stream_id, stream_id_ret,
+        static_cast<unsigned long>(latest_stream_version));
     bound_stream = execute_stream;
   }
 

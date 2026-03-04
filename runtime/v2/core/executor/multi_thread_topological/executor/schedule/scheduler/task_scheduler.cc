@@ -14,6 +14,7 @@
 #include "common/checker.h"
 #include "core/executor_error_code.h"
 #include "core/utils/executor_utils.h"
+#include "runtime/rt.h"
 #include "securectype.h"
 #include "runtime/subscriber/global_profiler.h"
 
@@ -161,6 +162,13 @@ rtStream_t TaskScheduler::GetExecuteMainStream() const {
 
 void TaskScheduler::SetExecuteStreamForWorkers() {
   const auto stream = GetExecuteMainStream();
+  int32_t stream_id = -1;
+  rtError_t stream_id_ret = RT_ERROR_NONE;
+  if (stream != nullptr) {
+    stream_id_ret = rtGetStreamId(stream, &stream_id);
+  }
+  GELOGI("[ResLimitDebug]Scheduler dispatch stream %p (id=%d, get_id_ret=%d) to %zu worker groups.", stream,
+         stream_id, stream_id_ret, worker_groups_.size());
   for (auto &worker_group : worker_groups_) {
     worker_group.SetExecuteStream(stream);
   }

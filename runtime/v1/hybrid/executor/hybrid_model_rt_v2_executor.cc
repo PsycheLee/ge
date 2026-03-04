@@ -1026,12 +1026,16 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
 
 Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t stream) {
   bool update_stream_core_num = false;
+  int32_t configured_aicore_num = 0;
+  int32_t configured_vectorcore_num = 0;
   if (!run_ctx_.aicore_num_str_.empty()) {
     int32_t aicore_num = -1;
     GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), run_ctx_.aicore_num_str_, 0, INT32_MAX, aicore_num));
     if (aicore_num > 0) {
       GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_CUBE_CORE, static_cast<uint32_t>(aicore_num)));
+      configured_aicore_num = aicore_num;
       update_stream_core_num = true;
+      GELOGI("[ResLimitDebug]Set stream %p cube core limit to %d.", stream, aicore_num);
     }
   }
 
@@ -1040,13 +1044,20 @@ Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t strea
     GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(kVectorcoreNum), run_ctx_.vectorcore_num_str_, 0, INT32_MAX, vectorcore_num));
     if (vectorcore_num > 0) {
       GE_CHK_RT_RET(rtsSetStreamResLimit(stream, RT_DEV_RES_VECTOR_CORE, static_cast<uint32_t>(vectorcore_num)));
+      configured_vectorcore_num = vectorcore_num;
       update_stream_core_num = true;
+      GELOGI("[ResLimitDebug]Set stream %p vector core limit to %d.", stream, vectorcore_num);
     }
   }
 
   if (update_stream_core_num) {
     GE_CHK_RT_RET(rtsUseStreamResInCurrentThread(stream));
-    GELOGI("Update stream core limits success.");
+    int32_t stream_id = -1;
+    const auto stream_id_ret = rtGetStreamId(stream, &stream_id);
+    GELOGI(
+        "[ResLimitDebug]Bind stream limit in caller thread success. stream=%p stream_id=%d stream_id_ret=%d "
+        "configured(cube=%d, vector=%d).",
+        stream, stream_id, stream_id_ret, configured_aicore_num, configured_vectorcore_num);
   }
 
   return SUCCESS;

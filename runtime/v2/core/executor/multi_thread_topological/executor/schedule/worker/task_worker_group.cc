@@ -75,6 +75,8 @@ void TaskWorkerGroup::SetExecuteStream(rtStream_t stream) {
   if (!has_launched_) {
     return;
   }
+  GELOGI("[ResLimitDebug]WorkerGroup[%s] set execute stream %p for %zu workers.", ExecTaskType_ToString(type_),
+         stream, workers_.size());
   for (auto &worker : workers_) {
     worker->SetExecuteStream(stream);
   }
