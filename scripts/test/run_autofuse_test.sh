@@ -968,6 +968,7 @@ build_st() {
       build_backend || { echo "run backend st failed."; exit 1; }
       ;;
     "autofuse_framework")
+      echo "in autofuse_framework st"
       build_st_att || { echo "failed to build and run att st."; exit 1; }
       build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
       build_st_autofuse || { echo "run autofuse st failed."; exit 1; }
@@ -978,6 +979,7 @@ build_st() {
       py_module_st || { echo "run py module st failed."; exit 1; }
       ;;
     "autofuse_ascendc_api")
+      echo "in autofuse_ascendc_api st"
       codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
       build_backend || { echo "run backend st failed."; exit 1; }
       ;;
