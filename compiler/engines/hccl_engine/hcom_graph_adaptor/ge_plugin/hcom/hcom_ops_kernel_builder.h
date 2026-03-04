@@ -13,6 +13,7 @@
 
 #include "ops_kernel_builder_base.h"
 #include "op_hcom_comm.h"
+#include "hccl/hccl_graph_mode.h"
 
 namespace hccl {
 class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
@@ -28,6 +29,11 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
  private:
   HcclResult HcomCalcOpRunningParam(ge::Node &node);
   HcclResult SetHcomOpParam(const ge::Node &node, HcomOpParam *hcomOpParam, std::string &sCollectiveType,
+                            std::string &sGroup, std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
+                            std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
+                            std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
+                            std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParam *OpParam, std::string &sCollectiveType,
                             std::string &sGroup, std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
