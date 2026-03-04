@@ -12,7 +12,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 
-#include "common/single_op_parser.h"
+#include "common/single_op_parser/single_op_parser.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/util.h"
 #include "graph/utils/tensor_utils.h"
