@@ -9,6 +9,7 @@
  */
 
 #include "program_generator.h"
+#include <cinttypes>
 #include <sstream>
 #include <set>
 #include <unordered_set>
@@ -298,7 +299,7 @@ Status ProgramGenerator::GenRegisterKernelsImpl(Program &program) {
     if (op_index != kInvalidOpIndex &&
         Om2CodegenUtils::RequireBinaryKernel(static_cast<ModelTaskType>(task_def->type()))) {
       const OpDescPtr op_desc = FindOpDescByIndex(op_index);
-      GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %ld.", op_index);
+      GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
       GE_ASSERT_SUCCESS(GenBinRegisterCode(ast_ctx_, ast_nodes, op_desc, *task_def, func_handle_indices_));
     }
   }
@@ -430,9 +431,9 @@ Status BuildOpInputEdges(const ComputeGraphPtr &compute_graph,
       int64_t src_op_id = src_op_desc->GetId();
       int32_t src_anchor_idx = peer_out_anchor->GetIdx();
       auto it = op_id_to_input_edges.find(op_id);
-      GE_ASSERT_TRUE(it != op_id_to_input_edges.end(), "[OM2] Op id %ld not found in mapping", op_id);
+      GE_ASSERT_TRUE(it != op_id_to_input_edges.end(), "[OM2] Op id %" PRId64 " not found in mapping", op_id);
       GE_ASSERT_TRUE(i < it->second.input_op_ids.size(),
-                     "[OM2] Input index %zu out of range for op_id %ld", i, op_id);
+                     "[OM2] Input index %zu out of range for op_id %" PRId64, i, op_id);
       it->second.input_op_ids[i] = src_op_id;
       it->second.input_anchor_indices[i] = src_anchor_idx;
     }
@@ -566,14 +567,14 @@ Status ProgramGenerator::CreateTaskCodeGenerators() {
       } else {
         const auto op_desc = FindOpDescByIndex(op_index);
         if (op_desc == nullptr) {
-          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%ld",
-                             static_cast<int32_t>(task_type), op_index);
-          GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%ld, task def %s",
+          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d, op_index=%" PRId64,
+                               static_cast<int32_t>(task_type), op_index);
+          GELOGE(FAILED, "[OM2] Unsupported task type %d, op_index=%" PRId64 ", task def %s",
                  static_cast<int32_t>(task_type), op_index, task_def->ShortDebugString().c_str());
         } else {
-          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%ld",
-                             static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index);
-          GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op type %s, op_index=%ld, task def %s",
+          REPORT_INNER_ERR_MSG("E19999", "Unsupported task type %d for op %s, op_index=%" PRId64,
+                               static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_index);
+          GELOGE(FAILED, "[OM2] Unsupported task type %d for op %s, op type %s, op_index=%" PRId64 ", task def %s",
                  static_cast<int32_t>(task_type), op_desc->GetName().c_str(), op_desc->GetTypePtr(), op_index,
                  task_def->ShortDebugString().c_str());
         }
@@ -1007,7 +1008,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     } else {
       const OpDescPtr op_desc = FindOpDescByIndex(op_index);
-      GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %ld.", op_index);
+      GE_ASSERT_NOTNULL(op_desc, "[OM2] Failed to find op_desc by op_index %" PRId64 ".", op_index);
       GE_ASSERT_SUCCESS(GenConstInputs(const_input_ast_nodes, op_desc, weight_offset_to_varname));
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, op_desc,
@@ -1022,7 +1023,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       }
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     }
-    GELOGI("[OM2] Task launch code is generated, op_index=%ld, task_type=%d", op_index, task_type);
+    GELOGI("[OM2] Task launch code is generated, op_index=%" PRId64 ", task_type=%d", op_index, task_type);
   }
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, "  dev_ext_info_mem_ptrs_.resize(" + std::to_string(aicpu_task_num_) + ");"));
   load_impl_code.insert(load_impl_code.end(), const_input_ast_nodes.begin(), const_input_ast_nodes.end());

@@ -9,6 +9,7 @@
  */
 
 #include "common/om2/codegen/om2_model_utils.h"
+#include <cinttypes>
 #include "common/checker.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
 #include "common/ge_common/debug/ge_log.h"
@@ -73,9 +74,9 @@ Status Om2ModelUtils::GetValidatedTensorMemType(const GeTensorDescPtr &tensor_de
   }
 
   if (memory_type != RT_MEMORY_HBM && memory_type != RT_MEMORY_DEFAULT) {
-    REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
+    REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
     GELOGE(ge::FAILED,
-           "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
+           "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.",
            memory_type);
     return FAILED;
   }
@@ -88,22 +89,22 @@ Status Om2ModelUtils::GetOrCreateInputVarName(TaskDistributionContext &context, 
   const int64_t current_op_id = context.op_desc->GetId();
   const int64_t op_index = context.op_index;
   GE_ASSERT_TRUE(context.op_id_to_input_edges.find(current_op_id) != context.op_id_to_input_edges.end(),
-                 "[OM2] Current op_id %ld not found in op_id_to_input_edges", current_op_id);
+                 "[OM2] Current op_id %" PRId64 " not found in op_id_to_input_edges", current_op_id);
   const OpInputEdges &current_edges = context.op_id_to_input_edges.at(current_op_id);
   GE_ASSERT_TRUE(input_idx < current_edges.input_op_ids.size(),
-                 "[OM2] Input index %zu out of range for op_id %ld", input_idx, current_op_id);
+                 "[OM2] Input index %zu out of range for op_id %" PRId64, input_idx, current_op_id);
   const int64_t src_op_id = current_edges.input_op_ids[input_idx];
   const int32_t src_anchor_idx = current_edges.input_anchor_indices[input_idx];
   if (src_op_id == kInvalidOpId) {
-    GELOGE(FAILED, "[OM2] Input %zu of op %s(%ld) is unconnected optional input, not supported",
+    GELOGE(FAILED, "[OM2] Input %zu of op %s(%" PRId64 ") is unconnected optional input, not supported",
            input_idx, context.op_desc->GetName().c_str(), current_op_id);
     return FAILED;
   }
   GE_ASSERT_TRUE(context.op_id_to_input_edges.find(src_op_id) != context.op_id_to_input_edges.end(),
-                 "[OM2] Source op_id %ld not found in op_id_to_input_edges", src_op_id);
+                 "[OM2] Source op_id %" PRId64 " not found in op_id_to_input_edges", src_op_id);
   OpInputEdges &src_edges = context.op_id_to_input_edges.at(src_op_id);
   GE_ASSERT_TRUE(src_anchor_idx < static_cast<int32_t>(src_edges.output_var_names.size()),
-                 "[OM2] Source anchor index %d out of range for src_op_id %ld", src_anchor_idx, src_op_id);
+                 "[OM2] Source anchor index %d out of range for src_op_id %" PRId64, src_anchor_idx, src_op_id);
   if (!src_edges.output_var_names[src_anchor_idx].empty()) {
     input_ptr_name = src_edges.output_var_names[src_anchor_idx];
   } else {
@@ -160,7 +161,7 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
       GE_IF_BOOL_EXEC(!ValidateMemRange(context.op_desc, context.runtime_param.weight_size, data_offset, weight_size),
                       return FAILED);
       GE_ASSERT_TRUE(context.weight_offset_to_varname.find(data_offset) != context.weight_offset_to_varname.end(),
-                     "[OM2] Const input offset %ld not found, op %s, index %zu", data_offset,
+                     "[OM2] Const input offset %" PRId64 " not found, op %s, index %zu", data_offset,
                      context.op_desc->GetName().c_str(), i);
       input_ptr_name = context.weight_offset_to_varname[data_offset];
     } else {
@@ -208,10 +209,10 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
     return FAILED;
   }
   GE_ASSERT_TRUE(context.op_id_to_input_edges.find(current_op_id) != context.op_id_to_input_edges.end(),
-                 "[OM2] Current op_id %ld not found in op_id_to_input_edges", current_op_id);
+                 "[OM2] Current op_id %" PRId64 " not found in op_id_to_input_edges", current_op_id);
   OpInputEdges &current_edges = context.op_id_to_input_edges.at(current_op_id);
   GE_ASSERT_TRUE(current_edges.output_var_names.size() == outputs_size,
-                 "[OM2] output_var_names size %zu != outputs_size %zu for op_id %ld",
+                 "[OM2] output_var_names size %zu != outputs_size %zu for op_id %" PRId64,
                  current_edges.output_var_names.size(), outputs_size, current_op_id);
 
   output_addr_nodes.reserve(outputs_size);
@@ -317,9 +318,9 @@ Status Om2ModelUtils::GenWorkspaceAddrsCode(TaskDistributionContext &context,
                                                                session_scope_memory);
     // 未来支持所有类型内存后移除
     if (memory_type != RT_MEMORY_HBM) {
-      REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.", memory_type);
+      REPORT_INNER_ERR_MSG("E19999", "Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.", memory_type);
       GELOGE(ge::FAILED,
-             "[OM2] Workspace mem type[%lu] is invalid, must be RT_MEMORY_HBM.",
+             "[OM2] Workspace mem type[%" PRIu64 "] is invalid, must be RT_MEMORY_HBM.",
              memory_type);
       return FAILED;
     }

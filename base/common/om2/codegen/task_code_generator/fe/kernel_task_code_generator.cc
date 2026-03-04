@@ -9,6 +9,7 @@
  */
 
 #include "kernel_task_code_generator.h"
+#include <cinttypes>
 #include "common/om2/codegen/code_generator_factory.h"
 #include "common/om2/codegen/om2_model_utils.h"
 #include "common/checker.h"
@@ -568,7 +569,8 @@ Status KernelTaskCodeGenerator::InitAicpuTaskExtInfo(uint8_t *ext_info, size_t e
 
         uint64_t *bit_map = reinterpret_cast<uint64_t *>(aicpu_ext_info.infoMsg);
         *(bit_map) |= 1UL;
-        GELOGI("[OM2] Node[%s] bit_map info success infoLen=%u, value = %lu.", node_name.c_str(), aicpu_ext_info.infoLen, *(bit_map));
+        GELOGI("[OM2] Node[%s] bit_map info success infoLen=%u, value = %" PRIu64 ".",
+               node_name.c_str(), aicpu_ext_info.infoLen, *(bit_map));
         break;
       }
       case aicpu::FWKAdapter::FWK_ADPT_EXT_TOPIC_TYPE: {
@@ -834,7 +836,7 @@ Status KernelTaskCodeGenerator::AssembleShapeInfoAddrs(TaskDistributionContext &
 Status KernelTaskCodeGenerator::GenArgsByArgsFormat(TaskDistributionContext &context, ArgsFormatInfo &args_format_holder) {
   const auto &arg_descs = args_format_holder.arg_descs;
   std::vector<ArgDesc> dynamic_args_desc;
-  std::vector<uint64_t> level_addr_idx;
+  std::vector<size_t> level_addr_idx;
   std::vector<void *> context_addrs;
   for (const auto &arg_format : arg_descs) {
     switch (arg_format.addr_type) {
