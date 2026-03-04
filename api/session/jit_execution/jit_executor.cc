@@ -20,7 +20,6 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/utils/op_type_utils.h"
-#include "acl/acl_rt.h"
 
 #define JIT_ASSERT(exp, tsk, ...)              \
   do {                                          \
@@ -41,8 +40,6 @@
 
 namespace ge {
 namespace {
-const uint64_t kStopOnFailure = 1U;
-
 void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs,
                     std::vector<GeTensor> &output_ge_tensors) {
   outputs.resize(ep.GetEpOutNum());
@@ -147,7 +144,7 @@ std::unique_ptr<JitExecutor> JitExecutor::Create(GraphManager &graph_manager, Us
   GE_ASSERT_RT_OK(aclrtSetDevice(jit.get()->device_id_));
   GELOGI("Set device, device id:%u.", GetContext().DeviceId());
   GE_ASSERT_RT_OK(rtStreamCreate(&(jit.get()->stream_), 0));
-  GE_ASSERT_RT_OK(rtStreamSetMode(jit.get()->stream_, kStopOnFailure));
+  GE_ASSERT_RT_OK(aclrtSetStreamFailureMode(jit.get()->stream_, ACL_STOP_ON_FAILURE));
   // prepare allocator
   auto device_allocator = gert::AllocatorFactory::Create("usergraph", gert::kOnDeviceHbm);
   GE_ASSERT_NOTNULL(device_allocator);
@@ -207,7 +204,7 @@ Status JitExecutor::CompileGraph(UserGraphExecution &task, uint64_t session_id) 
 Status JitExecutor::LoadGraph(UserGraphExecution &task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(aclrtSetDevice(device_id_));
-  rtStream_t const stream = (task.stream == nullptr) ? stream_ : task.stream;
+  aclrtStream const stream = (task.stream == nullptr) ? stream_ : task.stream;
   std::vector<GeTensor> ge_tensors;
   GE_ASSERT_SUCCESS(TensorTransUtils::GertTensors2GeTensors(*task.external_rt_inputs, ge_tensors));
   GE_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep));
@@ -270,7 +267,7 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
       GE_ASSERT_SUCCESS(CopyHostInputToDeviceAfterSlice(inputs, input_mem_block, device_allocator_));
     }
   }
-  JIT_ASSERT_RT_OK(rtStreamSynchronize(stream_), task);
+  JIT_ASSERT_RT_OK(aclrtSynchronizeStream(stream_), task);
   GE_CHECK_NOTNULL(task.callback);
   std::vector<gert::Tensor> host_tensors;
   GE_ASSERT_SUCCESS(TensorTransUtils::TransGertTensorsToHost(*outputs, host_tensors));
@@ -285,7 +282,7 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
   }
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(aclrtSetDevice(device_id_));
-  rtStream_t const stream = (task.stream == nullptr) ? stream_ : task.stream;
+  aclrtStream const stream = (task.stream == nullptr) ? stream_ : task.stream;
   const bool has_allocator = (ExternalAllocatorManager::GetExternalAllocator(stream) != nullptr);
 
   std::vector<GeTensor> ge_tensors;
@@ -328,7 +325,7 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
   return SUCCESS;
 }
 
-Status JitExecutor::ExecuteFirstPoint(UserGraphExecution &task, rtStream_t const stream,
+Status JitExecutor::ExecuteFirstPoint(UserGraphExecution &task, aclrtStream const stream,
                                       std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &ge_tensors,
                                       ExecutionPoint *&ep, bool need_malloc_output) {
   auto external_inputs = task.external_rt_inputs;
@@ -353,7 +350,7 @@ Status JitExecutor::MallocOutputsForStatic(uint32_t guarded_ep_instance_id, cons
   return SUCCESS;
 }
 
-Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
+Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const aclrtStream stream,
                                                 const std::vector<gert::Tensor> &inputs,
                                                 std::vector<gert::Tensor> &outputs, ExecutionPoint *ep,
                                                 bool need_malloc_output) {
@@ -399,7 +396,7 @@ Status JitExecutor::TryExecuteWithoutProcess(UserGraphExecution &task) {
     auto iter = geps_to_inner_ge_graph_id_.find(gep);
     if (iter != geps_to_inner_ge_graph_id_.end()) {
       GELOGD("Graph id:%u No need Execute with Jit process.", iter->second);
-      rtStream_t const stream = (task.stream == nullptr) ? stream_ : task.stream;
+      aclrtStream const stream = (task.stream == nullptr) ? stream_ : task.stream;
       GE_ASSERT_SUCCESS(graph_manager_.ExecuteGraphWithStreamAsync(iter->second, stream, *(task.external_rt_inputs), *(task.rt_outputs)));
       return SUCCESS;
     }
@@ -423,7 +420,7 @@ Status JitExecutor::Compile(const std::vector<ge::Tensor> &inputs, GuardedExecut
 }
 
 Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep,
-    uint32_t &instance_id, const rtStream_t stream, const std::map<AscendString, AscendString> &load_options,
+    uint32_t &instance_id, const aclrtStream stream, const std::map<AscendString, AscendString> &load_options,
     uint64_t session_id) {
   /*
    * | epm status    | instance exists | instance does not exist |

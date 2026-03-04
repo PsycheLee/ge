@@ -35,7 +35,6 @@
 namespace ge {
 namespace {
 const int32_t kDecimal = 10;
-const int32_t kSocVersionLen = 50;
 const int32_t kDefaultDeviceIdForTrain = 0;
 const int32_t kDefaultDeviceIdForInfer = -1;
 const char *const kGlobalOptionFpCeilingModeDefault = "2";
@@ -122,8 +121,8 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
       GE_ASSERT_SUCCESS(ge::ConvertToInt32(wait_iter->second.c_str(), wait_timeout), "convert [%s] to int failed.",
                         wait_iter->second.c_str());
       if (wait_timeout >= 0) {
-        GE_CHK_RT_RET(rtSetOpWaitTimeOut(static_cast<uint32_t>(wait_timeout)));
-        GELOGI("Succeeded in setting rtSetOpWaitTimeOut[%s] to runtime.", wait_iter->second.c_str());
+        GE_CHK_RT_RET(aclrtSetOpWaitTimeout(static_cast<uint32_t>(wait_timeout)));
+        GELOGI("Succeeded in setting aclrtSetOpWaitTimeout[%s] to runtime.", wait_iter->second.c_str());
       }
     }
   }
@@ -135,8 +134,8 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
       GE_ASSERT_SUCCESS(ge::ConvertToInt32(op_execute_timeout.c_str(), execute_timeout), "convert [%s] to int failed.",
                         op_execute_timeout.c_str());
       if (execute_timeout >= 0) {
-        GE_CHK_RT_RET(rtSetOpExecuteTimeOut(static_cast<uint32_t>(execute_timeout)));
-        GELOGI("Succeeded in setting rtSetOpExecuteTimeOut[%s] to runtime.", exe_iter->second.c_str());
+        GE_CHK_RT_RET(aclrtSetOpWaitTimeout(static_cast<uint32_t>(execute_timeout)));
+        GELOGI("Succeeded in setting aclrtSetOpWaitTimeout[%s] to runtime.", exe_iter->second.c_str());
       }
     }
   }
@@ -324,14 +323,13 @@ Status GELib::SetRTSocVersion(std::map<std::string, std::string> &new_options) c
     GE_CHK_RT_RET(rtSetSocVersion(it->second.c_str()));
     GELOGI("Succeeded in setting SOC_VERSION[%s] to runtime.", it->second.c_str());
   } else {
-    char version[kSocVersionLen] = {0};
-    rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
-    GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
+    const char *version = aclrtGetSocName();
+    GE_IF_BOOL_EXEC(version == nullptr,
         REPORT_INNER_ERR_MSG("E19999", "rtGetSocVersion failed.");
-        GELOGE(rt_ret, "[Get][SocVersion]rtGetSocVersion failed");
+        GELOGE(FAILED, "[Get][SocVersion]rtGetSocVersion failed");
         return FAILED;)
     GELOGI("Succeeded in getting SOC_VERSION[%s] from runtime.", version);
-    new_options.insert(std::make_pair(ge::SOC_VERSION, version));
+    new_options.insert(std::make_pair(ge::SOC_VERSION, std::string(version)));
   }
   return SUCCESS;
 }

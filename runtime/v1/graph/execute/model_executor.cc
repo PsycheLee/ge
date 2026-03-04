@@ -110,9 +110,9 @@ Status ModelExecutor::Finalize() {
 
 Status ModelExecutor::GetDeviceMemorySize(size_t &free_mem, size_t &total_mem_size) {
   GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-  GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
+  GE_CHK_RT_RET(aclrtGetMemInfo(ACL_HBM_MEM, &free_mem, &total_mem_size));
   if (total_mem_size == 0U) {
-    GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_mem, &total_mem_size));
+    GE_CHK_RT_RET(aclrtGetMemInfo(ACL_DDR_MEM, &free_mem, &total_mem_size));
   }
   GE_CHK_RT_RET(aclrtResetDevice(static_cast<int32_t>(GetContext().DeviceId())));
   return SUCCESS;
@@ -179,7 +179,7 @@ Status ModelExecutor::UnloadPneModel(const uint32_t model_id, const uint64_t ses
   const auto model = ModelManager::GetInstance().GetModel(model_id);
   if ((model != nullptr) && (model->GetAsyncMode())) {
     GELOGI("Unload model, async mode, start to synchronize stream before unload model, modelId[%u]", model_id);
-    (void)rtStreamSynchronize(model->GetModelExecuteStream());
+    (void)aclrtSynchronizeStream(model->GetModelExecuteStream());
     GELOGI("Unload model, async mode, synchronize stream finished.");
   }
   if (ModelManager::GetInstance().DestroyAicpuKernel(session_id, model_id, 0U) != SUCCESS) {
@@ -600,7 +600,7 @@ bool ModelExecutor::ReleaseModel(const GeRootModelPtr &ge_root_model, const Grap
            graph_id, model_id, davinci_model->GetAllStreamNum(), davinci_model->GetEventList().size());
 
     if (davinci_model->GetAsyncMode()) {
-      (void)rtStreamSynchronize(davinci_model->GetModelExecuteStream());
+      (void)aclrtSynchronizeStream(davinci_model->GetModelExecuteStream());
       GELOGI("Unload model, async mode, synchronize stream finished.");
     }
 
@@ -916,7 +916,7 @@ Status ModelExecutor::CheckAndReleaseEvent(const GeRootModelPtr &ge_root_model, 
 
   uint32_t free_event_num = 0U;
   GE_CHK_RT_RET(aclrtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-  GE_CHK_RT_RET(rtGetAvailEventNum(&free_event_num));
+  GE_CHK_RT_RET(aclrtGetEventAvailNum(&free_event_num));
 
   if (required_event_num <= free_event_num) {
     GELOGI("Graph id[%u] no need to unload other models, required event nums[%u], free event nums[%u]",
@@ -944,7 +944,7 @@ Status ModelExecutor::CheckAndReleaseEvent(const GeRootModelPtr &ge_root_model, 
     it.second->SetLoadCount(it.second->GetLoadRecord());
     it.second->SetLoadRecord(kNeverLoaded);
 
-    GE_CHK_RT_RET(rtGetAvailEventNum(&free_event_num));
+    GE_CHK_RT_RET(aclrtGetEventAvailNum(&free_event_num));
     if (required_event_num <= free_event_num) {
       GE_CHK_RT_RET(aclrtResetDevice(static_cast<int32_t>(GetContext().DeviceId())));
       return SUCCESS;
