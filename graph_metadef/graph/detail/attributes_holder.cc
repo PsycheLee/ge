@@ -198,3 +198,4 @@ void GeIrProtoHelper<proto::GraphDef>::InitDefault() {
   protoOwner_ = proto_owner;
 }
 }  // namespace ge
+
