@@ -653,7 +653,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_succ
   RuntimeStub::Reset();
 }
 
-// toto test
+// todo test
 /*
 // mixl2
 TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_success) {

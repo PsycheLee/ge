@@ -96,8 +96,8 @@ class SymbolizeValueST : public testing::Test {
     ge::GetThreadLocalContext().SetGraphOption(ori_graph_options_);
     ge::GetThreadLocalContext().SetSessionOption(ori_session_options_);
     gert::UnLoadDefaultSpaceRegistry();
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
 
@@ -109,7 +109,7 @@ class SymbolizeValueST : public testing::Test {
   std::map<std::string, std::string> ori_global_options_;
   std::map<std::string, std::string> ori_graph_options_;
   std::map<std::string, std::string> ori_session_options_;
-  const char *env;
+  std::string env;
 };
 
 /*

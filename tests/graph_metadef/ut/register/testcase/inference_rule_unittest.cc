@@ -268,7 +268,7 @@ TEST_F(InferenceRuleUtest, CalledByInferShapeOnCompile) {
   ASSERT_EQ(InferShapeOnCompile(ctx_maker.Operator(), desc), ge::GRAPH_SUCCESS);
   ASSERT_EQ(ShapeEqual(desc->GetOutputDesc(0).GetShape(), {-1}), "");
   if (env != nullptr) {
-    setenv("LD_PRELOAD", env, 1);
+    setenv("LD_PRELOAD", env.c_str(), 1);
   }
 }
 
