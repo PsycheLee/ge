@@ -9,6 +9,7 @@
  */
 
 #include "hcom_ops_kernel_info_store.h"
+#include "common/adapter_dlhcclfunc.h"
 #include <securec.h>
 #include <functional>
 #include <nlohmann/json.hpp>
@@ -37,6 +38,7 @@ using namespace std;
 namespace hccl {
 constexpr s32 ALIGNMENT = 32;
 constexpr s32 MAX_BLOCK_DIM = 48;
+constexpr uint32_t TAG_LENGTH = 255;
 
 HcomOpsKernelInfoStore::HcomOpsKernelInfoStore() : workSpaceMemInfo_(), initCrackMem_(false) {}
 
@@ -969,17 +971,32 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
 
   void *inputDataPtr = reinterpret_cast<void *>(inputAddr);
   void *outputDataPtr = reinterpret_cast<void *>(outputAddr);
-  ResPackGraphMode resPack;
-  int ret = sprintf_s(resPack.tag, sizeof(resPack.tag), "%s", tagVec[0].c_str());
+  
+  // 准备平铺参数
+  char tag[TAG_LENGTH];
+  int ret = sprintf_s(tag, sizeof(tag), "%s", tagVec[0].c_str());
   if (ret <= 0) {
-      HCCL_ERROR("failed to fill resPack.tag");
+      HCCL_ERROR("failed to fill tag");
       return HCCL_E_INTERNAL;
   }
-  CHK_RET(GetStreamsFromTaskInfo(hcclInfo, resPack.streams));
-  CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &resPack.scratchMemAddr, resPack.scratchMemSize));
+  
+  // 获取 streams
+  std::vector<aclrtStream> streams;
+  CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
+  void** streamArray = nullptr;
+  size_t streamCount = streams.size();
+  if (streamCount > 0) {
+      streamArray = streams.data();
+  }
+  
+  // 获取工作空间
+  void* scratchMemAddr = nullptr;
+  uint64_t scratchMemSize = 0;
+  CHK_RET(GetWorkSpaceTaskInfo(hcclInfo, &scratchMemAddr, scratchMemSize));
+  
   if (task.needRefresh) {
     CHK_RET(
-        HcomAllGatherLoop(tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType, streamMain, resPack));
+        HcomAllGatherLoop(tagVec, shapeType, comm, group, inputDataPtr, outputDataPtr, count, dataType, streamMain, tag, streams, scratchMemAddr, scratchMemSize));
   } else {
     const char *groupName = nullptr;
     if (comm == static_cast<int64_t>(CommNumHcom::COMM_VALUE_DEFAULT)) {
@@ -990,10 +1007,15 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
       groupName = tmp;
     }
     if (UsingOpenSource()) {
-      CHK_PRT(HcclAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, resPack));
+      CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
     } else {
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
     }
+  }
+  
+  // 释放 streams 数组
+  if (streamArray != nullptr) {
+      free(streamArray);
   }
   return HCCL_SUCCESS;
 }
@@ -1041,7 +1063,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherVOpKernel(const ge::GETaskInfo &
 HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType,
                                                      const int64_t &comm, const std::string &group, void *&inputDataPtr,
                                                      void *&outputDataPtr, u64 count, HcclDataType dataType,
-                                                     rtStream_t streamMain, ResPackGraphMode &resPack) {
+                                                     rtStream_t streamMain, const char* tag, std::vector<aclrtStream> &streams, void* scratchMemAddr, uint64_t scratchMemSize) {
   // 获取 out ccl buf
   u64 commOutputSize;
   GetHcomOutCCLbufferSize(commOutputSize, shapeType, comm, group);
@@ -1101,7 +1123,13 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       groupName = tmp;
     }
     if (UsingOpenSource()) {
-      CHK_PRT(HcclAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, resPack));
+      // 准备 streams 参数
+      void** streamArray = nullptr;
+      size_t streamCount = streams.size();
+      if (streamCount > 0) {
+          streamArray = streams.data();
+      }
+      CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
     } else {
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
     }
