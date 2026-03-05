@@ -55,6 +55,7 @@ target_compile_definitions(ut_parser PRIVATE
     google=ascend_private
 )
 
+
 target_link_libraries(ut_parser
     intf_pub
     metadef_headers
@@ -67,7 +68,7 @@ target_link_libraries(ut_parser
     graph
     graph_base
     fmk_parser
-    fmk_onnx_parser -lstdc++fs
+    fmk_onnx_parser
     -Wl,--whole-archive attr_util_stub -Wl,--no-whole-archive
     error_manager parser_mmpa_stub platform_stub_parser
     GTest::gtest GTest::gtest_main ascend_protobuf_static parser_slog_stub  c_sec json -lrt -ldl
