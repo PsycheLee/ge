@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -86,6 +86,7 @@
 #include "transfer_shape_according_to_format.h"
 #include "transfer_range_according_to_format.h"
 #include "base/err_msg.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "checker/graph_lint.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"
@@ -2040,6 +2041,7 @@ Status GraphPrepare::NormalizeGraph(const ComputeGraphPtr &compute_graph,
   PP_RUN_AND_DUMP("CheckAndUpdateInput", CheckAndUpdateInput, user_input, options);
   PP_RUN_AND_DUMP("GraphEquivalentTransformation", GraphEquivalentTransformation);
   PP_RUN_AND_DUMP("ProcessOutput", ProcessNetOutput);
+  PP_RUN_AND_DUMP("ProcessNullableOutput", ProcessNullableOutput);
   GraphLint graph_lint;
   (void)graph_lint.Verify(compute_graph);
 
@@ -2622,6 +2624,53 @@ Status GraphPrepare::ProcessNetOutput() const {
   if ((ret != SUCCESS) && (ret != NOT_CHANGED)) {
     GELOGE(ret, "[Run][GraphPasses] before Infershape failed, ret:%d.", ret);
     return ret;
+  }
+  return SUCCESS;
+}
+
+Status GraphPrepare::ProcessNullableOutput() const {
+  for (const auto &node : compute_graph_->GetAllNodes()) {
+    if (node != nullptr && node->GetOpDesc() != nullptr) {
+      auto op_desc = node->GetOpDesc();
+      const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+        static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+      if (space_registry == nullptr) {
+        continue;
+      }
+      const auto op_impl = space_registry->GetOpImpl(op_desc->GetType().c_str());
+      if (op_impl == nullptr) {
+        continue;
+      }
+
+      size_t out_data_anchors_size = node->GetAllOutDataAnchors().size();
+      for (size_t i = 0; i < out_data_anchors_size; i++) {
+        auto out_anchor = node->GetOutDataAnchor(i);
+        GE_ASSERT_NOTNULL(out_anchor);
+        if (out_anchor->GetPeerInDataNodesSize() != 0) {
+          continue;
+        }
+
+        size_t ir_index;
+        GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetOutputIrIndexByInstanceIndex(op_desc, i, ir_index));
+        if (ir_index == std::numeric_limits<size_t>::max()) {
+          continue;
+        }
+
+        // ir index 和 instacne不一致的是什么情况？ 动态输出？
+        // 可选输出场景ir index 和 instacne应该是一致的
+        if (!op_impl->IsNullableOutput(ir_index)) {
+          continue;
+        }
+
+        auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);
+        if (output_desc == nullptr) {
+          continue;
+        }
+
+        GELOGI("Node [%s]'s [%zu]th output is nullable, ir index[zu%].", op_desc->GetNamePtr(), i, ir_index);
+        (void)ge::AttrUtils::SetBool(output_desc, ge::ATTR_NAME_IS_NULL_OUTPUT, true);
+      }
+    }
   }
   return SUCCESS;
 }
