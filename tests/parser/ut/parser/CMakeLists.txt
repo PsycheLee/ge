@@ -63,7 +63,7 @@ target_link_libraries(ut_parser
     cce_headers
     runtime_headers
     msprof_headers
-    metadef
+    metadef -lstdc++fs
     graph
     graph_base
     fmk_parser
