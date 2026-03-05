@@ -33,6 +33,7 @@
 #include "common/share_graph.h"
 #include "graph/args_format_desc.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "common/tbe_handle_store/tbe_handle_store.h"
 
 using namespace std;
 using namespace testing;
@@ -653,8 +654,6 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_succ
   RuntimeStub::Reset();
 }
 
-// toto test
-/*
 // mixl2
 TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   DEF_GRAPH(g1) {
@@ -674,7 +673,12 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
     CHAIN(NODE("_arg_2", data_2)->EDGE(0, 2)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 5)->NODE("ifa", ifa));
     CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 7)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 8)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 9)->NODE("ifa", ifa));
+
     CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
   };
 
@@ -729,7 +733,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   op_desc->AppendIrInput("seq_lens", IrInputType::kIrInputOptional);
   op_desc->AppendIrOutput("attention_out", IrOutputType::kIrOutputDynamic);
 
-  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 6000});
+  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 6000, 1000, 2000, 3000, 4000, 5000, 6000});
   op_desc->SetOutputOffset({5000, 6000});
   op_desc->SetWorkspace({7000});
   op_desc->SetWorkspaceBytes({512});
@@ -751,6 +755,8 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   std::vector<std::string> names_prefix{"_mix_aiv"};
   (void)ge::AttrUtils::SetListStr(ifa_node->GetOpDesc(), ge::ATTR_NAME_KERNEL_NAMES_PREFIX, names_prefix);
   (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), "_mix_aiv" + ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
+  ge::TBEHandleStore::GetInstance().StoreTBEHandle("_mix_aiv_static_bin", test_kernel, nullptr);
+
   // all kernel
   AttrUtils::SetStr(ifa_node->GetOpDesc(), "_mix_aiv_kernel_list_first_name", "aiv");
 
@@ -821,7 +827,6 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
 }
-*/
 
 UINT32 StubTilingMC2(gert::TilingContext *context) {
     context->SetNeedAtomic(false);
