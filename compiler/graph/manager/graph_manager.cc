@@ -5131,28 +5131,16 @@ Status GraphManager::SetDefaultHcclOptions() const {
   auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
   GEEVENT("Get rank table:%s", graph_options[OPTION_EXEC_RANK_TABLE].c_str());
+  graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG] = HcclOfflineOptionBuilder::Instance().GetHcclCommConfig();
+  GEEVENT("Get hccl comm config:%s", graph_options[OPTION_EXEC_GLOBAL_HCCL_COMM_CONFIG].c_str());
 
-  std::string hcom_groups_info;
-  GE_ASSERT_SUCCESS(HcclOfflineOptionBuilder::Instance().GetCfgGroupNameTable(hcom_groups_info));
-  if (hcom_groups_info.empty()) {
-    hcom_groups_info = HcclOfflineOptionBuilder::Instance().GetDefaultGroupNameTable();
-  }
-  GEEVENT("Get hcom_groups_info:%s", hcom_groups_info.c_str());
-  graph_options[OPTION_EXEC_HCOM_GROUPLIST] = hcom_groups_info;
+  graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2] = HcclOfflineOptionBuilder::Instance().GetHcomGrouplist();
+  GEEVENT("Get hcom grouplist:%s", graph_options[OPTION_EXEC_HCOM_GROUPLIST_V2].c_str());
   graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().GetIsOffline() ? "1" : "0";
   if (graph_options[SOC_VERSION].empty()) {
     graph_options[SOC_VERSION] = HcclOfflineOptionBuilder::Instance().GetSocVersion();
   }
   GetThreadLocalContext().SetGraphOption(graph_options);
-  const std::string &numa_config_json_string = HcclOfflineOptionBuilder::Instance().GetNumaConfigStr();
-  if (!numa_config_json_string.empty()) {
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options[OPTION_NUMA_CONFIG] = numa_config_json_string;
-    GetThreadLocalContext().SetGlobalOption(global_options);
-    GELOGI("Set %s = %s", OPTION_NUMA_CONFIG, numa_config_json_string.c_str());
-  }
   return SUCCESS;
 }
 }  // namespace ge

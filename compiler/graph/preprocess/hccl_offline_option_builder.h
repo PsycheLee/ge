@@ -60,9 +60,11 @@ struct ConfigItemDefList {
 class HcclOfflineOptionBuilder {
  public:
   static HcclOfflineOptionBuilder &Instance();
-  Status Initialize(const std::string &soc_version, const std::string &logic_topo_config);
+  Status Initialize(const std::string &soc_version, const std::string &logic_topo_config, const std::string &hccl_sub_comm_config);
   void Finalize();
   const std::string &GetLogicRankTable() const { return logic_rank_table_; }
+  const std::string &GetHcclCommConfig() const { return hccl_comm_config_; }
+  const std::string &GetHcomGrouplist() const { return hcomm_grouplist_; }
   const std::string &GetSocVersion() const { return soc_version_; }
   const std::string &GetDefaultGroupNameTable() const { return group_name_table_; }
   bool GetIsOffline() const { return inited_; }
@@ -73,6 +75,9 @@ class HcclOfflineOptionBuilder {
   HcclOfflineOptionBuilder() = default;
   ~HcclOfflineOptionBuilder() = default;
   Status ParseLogicNumaConfig();
+
+  Status ParseHcclSubCommConfig();
+
   Status GenerateLogicRankTable();
   Status GenerateGroupNameToRankId();
   Status SetGroupNameToRankIds(const std::vector<CfgHcommGroup> &cfg_comm_groups);
@@ -84,6 +89,9 @@ class HcclOfflineOptionBuilder {
   std::string group_name_table_;
   std::string soc_version_;
   std::string logic_topo_config_path_;
+  std::string hccl_sub_comm_config_path_;
+  std::string hccl_comm_config_;
+  std::string hcomm_grouplist_;
   std::string numa_config_str_;
   std::map<uint32_t, std::vector<int32_t>> logic_nodes_id_to_item_id_;
   std::vector<int32_t> logic_device_ids_;
