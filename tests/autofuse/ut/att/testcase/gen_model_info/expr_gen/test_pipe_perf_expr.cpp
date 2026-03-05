@@ -64,11 +64,15 @@ static Status BuildVectorFuncSubgraph(ge::AscGraph &subgraph) {
   return ge::SUCCESS;
 }
 
-// 添加VectorFunc节点到主图
-static Status AddVectorFuncToMainGraph(ge::AscGraph &graph) {
-  // 构建包含VectorFunc的主图
+// 公共函数：创建S0轴
+static ge::Axis CreateS0Axis(ge::AscGraph &graph) {
   auto S0 = ge::Symbol("S0");
-  auto z0 = graph.CreateAxis("z0", S0);
+  return graph.CreateAxis("z0", S0);
+}
+
+// PipePerfExpr测试：添加VectorFunc节点到主图
+static Status AddVectorFuncToMainGraph(ge::AscGraph &graph) {
+  auto z0 = CreateS0Axis(graph);
   auto [z0B, z0b] = graph.BlockSplit(z0.id);
   auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
   auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});

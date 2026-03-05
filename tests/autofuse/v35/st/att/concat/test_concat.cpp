@@ -205,7 +205,20 @@ Status BuildVectorFunctionSubgraph(ge::AscGraph &subgraph) {
   return ge::SUCCESS;
 }
 
-// 辅助函数：添加VectorFunc节点和子图到图（BlockSplit先于TileSplit）
+// 内联函数：添加VectorFunc子图（Lambda版本）
+static auto AddVectorFuncSubgraphLambda = [](ge::AscGraph &graph, const char_t *node_name, auto loop_axis_ptr) -> Status {
+  ge::AscGraph subgraph(node_name);
+  GE_ASSERT_SUCCESS(BuildVectorFunctionSubgraph(subgraph));
+  graph.AddSubGraph(subgraph);
+  auto node = graph.FindNode(node_name);
+  GE_ASSERT_NOTNULL(node);
+  node->attr.sched.axis = {loop_axis_ptr->id};
+  node->attr.sched.loop_axis = loop_axis_ptr->id;
+  ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", node_name);
+  return ge::SUCCESS;
+};
+
+// Concat测试：构建VectorFunc图（BlockSplit先于TileSplit）
 static Status BuildVectorFuncGraphS0(ge::AscGraph &graph) {
   auto S0 = ge::Symbol("S0");
   auto z0 = graph.CreateAxis("z0", S0);
@@ -227,19 +240,11 @@ static Status BuildVectorFuncGraphS0(ge::AscGraph &graph) {
       auto output1 = Output("output1", store1);
     }
   }
-  constexpr char_t vector_func_node_name[] = "vector_func";
-  ge::AscGraph subgraph(vector_func_node_name);
-  GE_ASSERT_SUCCESS(BuildVectorFunctionSubgraph(subgraph));
-  graph.AddSubGraph(subgraph);
-  auto node = graph.FindNode(vector_func_node_name);
-  GE_ASSERT_NOTNULL(node);
-  node->attr.sched.axis = {z0bT->id};
-  node->attr.sched.loop_axis = z0bT->id;
-  ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
+  GE_ASSERT_SUCCESS(AddVectorFuncSubgraphLambda(graph, "vector_func", z0bT));
   return ge::SUCCESS;
 }
 
-// 辅助函数：添加VectorFunc节点和子图到图（TileSplit先于BlockSplit）
+// Concat测试：构建VectorFunc图（TileSplit先于BlockSplit）
 static Status BuildVectorFuncGraphS0V1(ge::AscGraph &graph) {
   auto S0 = ge::Symbol("S0");
   auto z0 = graph.CreateAxis("z0", S0);
@@ -261,15 +266,7 @@ static Status BuildVectorFuncGraphS0V1(ge::AscGraph &graph) {
       auto output1 = Output("output1", store1);
     }
   }
-  constexpr char_t vector_func_node_name[] = "vector_func";
-  ge::AscGraph subgraph(vector_func_node_name);
-  GE_ASSERT_SUCCESS(BuildVectorFunctionSubgraph(subgraph));
-  graph.AddSubGraph(subgraph);
-  auto node = graph.FindNode(vector_func_node_name);
-  GE_ASSERT_NOTNULL(node);
-  node->attr.sched.axis = {z0TB->id};
-  node->attr.sched.loop_axis = z0TB->id;
-  ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
+  GE_ASSERT_SUCCESS(AddVectorFuncSubgraphLambda(graph, "vector_func", z0TB));
   return ge::SUCCESS;
 }
 
