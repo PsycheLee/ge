@@ -46,7 +46,7 @@ set(SRC_LIST
     "common/omg_util/omg_util.cc"
     "common/context/properties_manager.cc"
     "common/op/transop_util.cc"
-    "common/single_op_parser/single_op_parser.cc"
+    "common/single_op_parser.cc"
     "common/platform_info_util/platform_info_util.cc"
     "common/op_tiling/op_tiling_rt2.cc"
     "common/op_tiling/tiling_memcheck.cc"

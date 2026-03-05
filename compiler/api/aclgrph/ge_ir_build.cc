@@ -42,7 +42,7 @@
 #include "api/gelib/gelib.h"
 #include "api/aclgrph/attr_options/attr_options.h"
 #include "api/aclgrph/option_utils.h"
-#include "common/single_op_parser/single_op_parser.h"
+#include "common/single_op_parser.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/manager/graph_var_manager.h"

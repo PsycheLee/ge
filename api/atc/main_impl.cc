@@ -32,7 +32,7 @@
 #include "api/gelib/gelib.h"
 #include "api/aclgrph/option_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "common/single_op_parser/single_op_parser.h"
+#include "common/single_op_parser.h"
 #include "parser/common/op_registration_tbe.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
