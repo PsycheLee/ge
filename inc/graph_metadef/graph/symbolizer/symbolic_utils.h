@@ -90,6 +90,8 @@ class SymbolicUtils {
    */
   static TriBool StaticCheckGe(const Expression &e1, const Expression &e2);
 
+  static std::string AsNumerDenomToString(const Expression &x);
+
  private:
   static TriBool StaticCheckBool(const Expression &expr);
 };

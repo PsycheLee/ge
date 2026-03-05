@@ -43,6 +43,13 @@ TriBool SymbolicUtils::StaticCheckGe(const Expression &e1, const Expression &e2)
   return StaticCheckBool(sym::Ge(e1.Simplify(), e2.Simplify()));
 }
 
+std::string SymbolicUtils::AsNumerDenomToString(const Expression &x) {
+  Expression numer;
+  Expression denom;
+  x.AsNumerDenom(numer, denom);
+  return "(" + ToString(numer) + ")" + "/" + "(" + ToString(denom) + ")";
+}
+
 TriBool SymbolicUtils::StaticCheckBool(const Expression &expr) {
   GE_ASSERT_TRUE(expr.IsBooleanExpr(), "Only boolean expr can do static check, expr: %s",
       expr.Serialize().get());
