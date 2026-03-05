@@ -1128,6 +1128,7 @@ aclError Om2Model::Run(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
   return ACL_SUCCESS;
+}
 )";
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, content));
   GELOGD("[OM2] Om2Model::Run() and Om2Model::RunAsync() implementation is generated.");
