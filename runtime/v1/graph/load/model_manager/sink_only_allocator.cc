@@ -39,7 +39,6 @@ namespace gert::memory {
   }
 
   GertMemBlock *SinkOnlyAllocator::Malloc(size_t size) {
-    GELOGI("SinkOnlyAllocator::Malloc start, input size: %zu (bytes)", size);
     GE_ASSERT_NOTNULL(allocator_);
     if (size == 0) {
       GELOGW("SinkOnlyAllocator Malloc size is 0, return nullptr");
@@ -51,7 +50,6 @@ namespace gert::memory {
       return nullptr;
     }
     auto sinkOnlyGertMemBlock = new SinkOnlyGertMemBlock(ptr);
-    GELOGI("SinkOnlyAllocator::Malloc: created sinkOnlyGertMemBlock %p", sinkOnlyGertMemBlock);
     std::lock_guard<std::mutex> lock(blocks_mutex_);
     allocated_blocks_.push_back(sinkOnlyGertMemBlock);
     return sinkOnlyGertMemBlock;
@@ -59,42 +57,32 @@ namespace gert::memory {
 
   void SinkOnlyAllocator::Free(GertMemBlock *block) {
     (void)block;
-    GELOGW("SinkOnlyAllocator Free: empty implementation, block ptr: %p", block);
   }
 
   ge::graphStatus SinkOnlyAllocator::FreeAt(int64_t stream_id, GertMemBlock *block) {
     (void)stream_id;
     (void)block;
-    GELOGW("SinkOnlyAllocator FreeAt: empty implementation, stream_id: %" PRId64 ", block ptr: %p", stream_id, block);
     return ge::SUCCESS;
   }
 
   int64_t SinkOnlyAllocator::GetStreamNum() {
-    GELOGI("SinkOnlyAllocator GetStreamNum: return fixed value 1LL");
     return 1LL;
   }
 
   ge::graphStatus SinkOnlyAllocator::SetL1Allocator(ge::Allocator *allocator) {
     (void)allocator;
-    GELOGW("SinkOnlyAllocator SetL1Allocator: empty implementation, allocator ptr: %p", allocator);
     return ge::SUCCESS; // 若框架要求GRAPH_SUCCESS，需改为ge::GRAPH_SUCCESS
   }
 
   TensorData SinkOnlyAllocator::MallocTensorDataFromL1(size_t size) {
     (void)size;
-    GELOGW("SinkOnlyAllocator::MallocTensorDataFromL1: empty implementation (not supported), size: %zu",
-           size);
     return TensorData();
   }
 
   ge::graphStatus SinkOnlyAllocator::ShareFromTensorData(const TensorData &td, GertTensorData &gtd) {
     (void)td;
     (void)gtd;
-    GELOGE(ge::FAILED,
-           "SinkOnlyAllocator::ShareFromTensorData: empty implementation (not supported), "
-           "td addr: %p, td size: %zu, gtd addr: %p, gtd size: %zu",
-           td.GetAddr(), td.GetSize(), gtd.GetAddr(), gtd.GetSize());
-    return ge::GRAPH_FAILED;
+    return ge::GRAPH_SUCCESS;
   }
 } // namespace gert::memory
 
