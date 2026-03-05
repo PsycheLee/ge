@@ -176,6 +176,11 @@ class AscIrCodegen {
     }
     return conversion_dtype;
   }
+
+  virtual Status IsNodeValid(const ge::AscNode &node) const {
+    (void)node;
+    return ge::SUCCESS;
+  }
 };
 
 class AscIrAtt {
