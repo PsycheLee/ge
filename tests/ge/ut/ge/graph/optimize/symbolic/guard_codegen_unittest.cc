@@ -47,13 +47,13 @@ public:
     graph_ = nullptr;
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
 
   EsCGraphBuilder *graph_{nullptr};
-  const char *env;
+  std::string env;
 };
 int memfd_create(const char *name, unsigned int flags) {
   return syscall(__NR_memfd_create, name, flags);
