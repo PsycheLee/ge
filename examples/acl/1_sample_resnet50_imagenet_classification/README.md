@@ -33,9 +33,12 @@
 ├── CMakeLists.txt                      //编译脚本，调用src目录下的CMakeLists文件
 ```
 
-## 环境要求
-
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
+## 环境准备
+- 通过安装指导 [环境准备](../../../../docs/build.md#2-安装软件包)正确安装`toolkit`和`ops`包
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
+```
+source /usr/local/Ascend/cann/set_env.sh
+```
 
 ## 实现步骤
 
@@ -57,6 +60,7 @@
         切换到样例目录，执行如下命令(以Atlas A2系列产品为例)：
 
         ```
+        cd "样例目录/model"
         atc --model=resnet50_Opset16.onnx --framework=5 --output=resnet50 --soc_version=Ascend910B1 --input_format=NCHW --output_type=FP32
         ```
 
