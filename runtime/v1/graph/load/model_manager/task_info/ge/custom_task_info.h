@@ -1,5 +1,5 @@
 /**
-* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -26,48 +26,53 @@
 namespace ge {
 class CustomTaskInfo : public TaskInfo {
  public:
-  CustomTaskInfo() : TaskInfo() {}
+  CustomTaskInfo() = default;
   ~CustomTaskInfo() override {
     davinci_model_ = nullptr;
   }
 
-
   Status ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
-                                              TaskRunParam &task_run_param);
-  
-  Status Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
-                    const PisToArgs &args = {}, const PisToPersistentWorkspace &persistent_workspace = {},
-                    const IowAddrs &iow_addrs = {{}, {}, {}});
+                           TaskRunParam &task_run_param) override;
 
-  Status Distribute();
+  Status Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model, const PisToArgs &args = {},
+              const PisToPersistentWorkspace &persistent_workspace = {},
+              const IowAddrs &iow_addrs = {{}, {}, {}}) override;
 
-  Status Release();
+  Status Distribute() override;
 
-  uint32_t GetTaskID() const override { return task_id_; }
+  Status Release() override;
 
-  uint32_t GetStreamId() const override { return stream_id_; }
+  uint32_t GetTaskID() const override {
+    return task_id_;
+  }
+
+  uint32_t GetStreamId() const override {
+    return stream_id_;
+  }
+
+  void PostProcess(const domi::TaskDef &task_def) override;
+
+  int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
 
  private:
   void UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs);
 
   Status ConstructCustomKernelContextInputsOutputs(const ge::OpDescPtr &op_desc,
-                                   std::vector<std::unique_ptr<uint8_t[]>> &inputs, std::vector<std::unique_ptr<uint8_t[]>> &outputs) const;
-  DavinciModel *davinci_model_;
+                                                   std::vector<std::unique_ptr<uint8_t[]>> &inputs,
+                                                   std::vector<std::unique_ptr<uint8_t[]>> &outputs) const;
+  DavinciModel *davinci_model_{};
   uint32_t task_id_{0U};
   uint32_t stream_id_{0U};
   OpDescPtr op_desc_;
 
-  void *args_{nullptr};
   ArgsPlacement args_placement_{ArgsPlacement::kArgsPlacementHbm};
-  PisToArgs args_total_;
   std::vector<uint64_t> input_data_addrs_;
   std::vector<uint64_t> output_data_addrs_;
   std::vector<uint64_t> workspace_addrs_;
   std::vector<uint64_t> input_mem_types_;
   std::vector<uint64_t> output_mem_types_;
   std::vector<uint64_t> workspace_mem_types_;
-  int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
-  gert::KernelContextHolder eager_context_holder_;
+  gert::KernelContextHolder eager_context_holder_{};
   shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
 };
 }  // namespace ge
