@@ -522,7 +522,7 @@ class TestBaseCustomOp : public EagerExecuteOp {
       GE_ASSERT_NOTNULL(workspaces);
 
     auto output_tensor = ctx->MallocOutputTensor(0, gert::StorageShape({2, 2 ,2}, {2, 2, 2}),
-        gert::StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT, 10240);
+        gert::StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
     GE_ASSERT_NOTNULL(output_tensor);
     auto output_shape = output_tensor->GetShape().GetStorageShape();
     std::cout << "output dim num ----- " << output_shape.GetDimNum() << " dim 0 " << output_shape.GetDim(0) << std::endl;
