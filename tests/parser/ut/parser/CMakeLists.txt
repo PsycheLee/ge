@@ -63,11 +63,11 @@ target_link_libraries(ut_parser
     cce_headers
     runtime_headers
     msprof_headers
-    metadef -lstdc++fs
+    metadef
     graph
     graph_base
     fmk_parser
-    fmk_onnx_parser
+    fmk_onnx_parser -lstdc++fs
     -Wl,--whole-archive attr_util_stub -Wl,--no-whole-archive
     error_manager parser_mmpa_stub platform_stub_parser
     GTest::gtest GTest::gtest_main ascend_protobuf_static parser_slog_stub  c_sec json -lrt -ldl
