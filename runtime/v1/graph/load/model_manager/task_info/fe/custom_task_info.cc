@@ -223,5 +223,12 @@ int64_t CustomTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
   return static_cast<int64_t>(context.op_index());
 }
 
+void CustomTaskInfo::PostProcess(const domi::TaskDef &task_def) {
+  const domi::KernelDef &kernel_def = task_def.kernel();
+  const domi::KernelContext& context = kernel_def.context();
+  davinci_model_->SaveDfxInfo(context.op_index(), task_def, *this);
+}
+
+
 REGISTER_TASK_INFO(MODEL_TASK_CUSTOM_KERNEL, CustomTaskInfo);
 }  // namespace ge
