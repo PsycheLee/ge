@@ -136,7 +136,7 @@ class SymbolicInfoPostProcessorST : public testing::Test {
     mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
     mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
     if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
  protected:

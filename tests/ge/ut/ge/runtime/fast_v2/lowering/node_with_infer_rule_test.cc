@@ -185,11 +185,11 @@ class ShapeRuleOpUT : public testing::Test {
     gert::SpaceRegistryFaker::CreateDefaultSpaceRegistryImpl2();
   }
   void TearDown() override {
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
-  const char *env;
+  std::string env;
 };
 
 TEST_F(ShapeRuleOpUT, ComplexRuleVertical) {
