@@ -42,12 +42,12 @@ class UserGraphControlUT : public testing::Test {
   void TearDown() override {
     CommonSetupUtil::CommonTearDown();
     gert_stub_.Clear();
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
   gert::GertRuntimeStub gert_stub_;
-  const char *env;
+  std::string env;
 };
 
 TEST_F(UserGraphControlUT, AddGraphInstance_Success) {

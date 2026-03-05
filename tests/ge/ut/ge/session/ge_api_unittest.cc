@@ -156,8 +156,8 @@ class UtestGeApi : public testing::Test {
     OperatorFactoryImpl::operator_infershape_funcs_->erase("Add");
     OperatorFactoryImpl::operator_infershape_funcs_->erase("NetOutput");
     RuntimeStub::Reset();
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
 
@@ -174,7 +174,7 @@ class UtestGeApi : public testing::Test {
     system(cmd.c_str());
     std::remove((path + ".cpp").c_str());
   }
-  const char *env;
+  std::string env;
 };
 
 TEST_F(UtestGeApi, run_graph_with_stream) {
