@@ -205,21 +205,24 @@ Status BuildVectorFunctionSubgraph(ge::AscGraph &subgraph) {
   return ge::SUCCESS;
 }
 
-// 辅助函数：添加VectorFunc节点和子图到图
-static Status AddVectorFuncWithSubgraph(ge::AscGraph &graph, const ge::Axis &block_axis,
-                                        const ge::Axis &tile_axis, const ge::Axis &tile_elem_axis,
-                                        const ge::Axis &loop_axis, const ge::Axis &data_axis) {
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {data_axis});
-  LOOP(*block_axis) {
-    LOOP(*loop_axis) {
+// 辅助函数：添加VectorFunc节点和子图到图（BlockSplit先于TileSplit）
+static Status BuildVectorFuncGraphS0(ge::AscGraph &graph) {
+  auto S0 = ge::Symbol("S0");
+  auto z0 = graph.CreateAxis("z0", S0);
+  auto [z0B, z0b] = graph.BlockSplit(z0.id);
+  auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+
+  LOOP(*z0B) {
+    LOOP(*z0bT) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
       auto vector_func = ascir_op::VectorFunc("vector_func");
       vector_func.SetAttr("sub_graph_name", "vector_func");
       vector_func.InstanceOutputy(1);
       vector_func.x = {load1};
       auto store1 = Store("store1", vector_func.y[0]);
-      *store1.axis = {loop_axis->id, tile_elem_axis->id};
-      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*block_axis, *loop_axis, *tile_axis, *tile_elem_axis},
+      *store1.axis = {z0bT->id, z0bt->id};
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0b, *z0bt},
                                                                     {load1, vector_func.y[0], store1}, 2));
       auto output1 = Output("output1", store1);
     }
@@ -230,26 +233,52 @@ static Status AddVectorFuncWithSubgraph(ge::AscGraph &graph, const ge::Axis &blo
   graph.AddSubGraph(subgraph);
   auto node = graph.FindNode(vector_func_node_name);
   GE_ASSERT_NOTNULL(node);
-  node->attr.sched.axis = {loop_axis->id};
-  node->attr.sched.loop_axis = loop_axis->id;
+  node->attr.sched.axis = {z0bT->id};
+  node->attr.sched.loop_axis = z0bT->id;
+  ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
+  return ge::SUCCESS;
+}
+
+// 辅助函数：添加VectorFunc节点和子图到图（TileSplit先于BlockSplit）
+static Status BuildVectorFuncGraphS0V1(ge::AscGraph &graph) {
+  auto S0 = ge::Symbol("S0");
+  auto z0 = graph.CreateAxis("z0", S0);
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto vector_func = ascir_op::VectorFunc("vector_func");
+      vector_func.SetAttr("sub_graph_name", "vector_func");
+      vector_func.InstanceOutputy(1);
+      vector_func.x = {load1};
+      auto store1 = Store("store1", vector_func.y[0]);
+      *store1.axis = {z0TB->id, z0Tb->id};
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0T, *z0TB, *z0t, *z0Tb},
+                                                                    {load1, vector_func.y[0], store1}, 2));
+      auto output1 = Output("output1", store1);
+    }
+  }
+  constexpr char_t vector_func_node_name[] = "vector_func";
+  ge::AscGraph subgraph(vector_func_node_name);
+  GE_ASSERT_SUCCESS(BuildVectorFunctionSubgraph(subgraph));
+  graph.AddSubGraph(subgraph);
+  auto node = graph.FindNode(vector_func_node_name);
+  GE_ASSERT_NOTNULL(node);
+  node->attr.sched.axis = {z0TB->id};
+  node->attr.sched.loop_axis = z0TB->id;
   ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
   return ge::SUCCESS;
 }
 
 Status BuildConcatGroupAscendGraphS0WithVectorFunc(ge::AscGraph &graph) {
-  auto S0 = ge::Symbol("S0");
-  auto z0 = graph.CreateAxis("z0", S0);
-  auto [z0B, z0b] = graph.BlockSplit(z0.id);
-  auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
-  return AddVectorFuncWithSubgraph(graph, z0B, z0b, z0bT, z0bt, z0);
+  return BuildVectorFuncGraphS0(graph);
 }
 
 Status BuildConcatGroupAscendGraphS0WithVectorFuncV1(ge::AscGraph &graph) {
-  auto S0 = ge::Symbol("S0");
-  auto z0 = graph.CreateAxis("z0", S0);
-  auto [z0T, z0t] = graph.TileSplit(z0.id);
-  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-  return AddVectorFuncWithSubgraph(graph, z0TB, z0T, z0Tb, z0t, z0);
+  return BuildVectorFuncGraphS0V1(graph);
 }
 
 // 辅助函数：设置GM属性
