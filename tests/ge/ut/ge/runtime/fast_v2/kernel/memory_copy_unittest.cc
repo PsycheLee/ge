@@ -505,23 +505,23 @@ TEST_F(MemCopyKernelTest, EnsureTensorAtOutMemory_Failed_WhenZeroCopySizeCheckFa
   rtStream_t stream = (void *)1;
   auto output_tensor_holder = TensorFaker().Placement(kOnDeviceHbm).Shape({1}).Build();
   auto output_tensor = output_tensor_holder.GetTensor();
-  GertTensorData input_tensor_data;
-  TensorUtils::RefTdToGtd(input_tensor_holder.GetTensor()->GetTensorData(), -1, input_tensor_data);
+  GertTensorData input_gert_tensor_data;
+  TensorUtils::RefTdToGtd(input_tensor_holder.GetTensor()->GetTensorData(), -1, input_gert_tensor_data);
   auto &out_tensor_data = const_cast<gert::TensorData &>(output_tensor->GetTensorData());
   out_tensor_data.SetAddr(input_tensor->GetTensorData().GetAddr(), nullptr);
   auto context_holder =
       KernelRunContextFaker()
-          .KernelIONum(static_cast<size_t>(kernel::EnsureTensorAtOutMemoryInputs::kNum), 0)
-          .Inputs({&input_tensor->MutableOriginShape(), &input_tensor_data, &attr, stream, output_tensor})
+          .KernelIONum(static_cast<size_t>(kernel::EnsureTensorAtOutMemoryInputs::kNum), 0U)
+          .Inputs({&input_tensor->MutableOriginShape(), &input_gert_tensor_data, &attr, stream, output_tensor})
           .Build();
-  auto run_context = context_holder.GetContext<KernelContext>();
+  auto kernel_context = context_holder.GetContext<KernelContext>();
 
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().Clear();
-  ASSERT_EQ(kernel::EnsureTensorAtOutMemory(run_context), ge::GRAPH_FAILED);
+  ASSERT_EQ(kernel::EnsureTensorAtOutMemory(kernel_context), ge::GRAPH_FAILED);
   EXPECT_EQ(
       runtime_stub.GetSlogStub().FindErrorLogEndsWith("Failed to copy output tensor data to the given buffer, given "
-                                                      "tensor data size 64 is less than copy size size 128"),
+                                                      "tensor data size 64 is less than copy size 128"),
       0);
 }
 TEST_F(MemCopyKernelTest, EnsureTensorAtOutMemory_CopyDataOk_WhenCopyData) {
