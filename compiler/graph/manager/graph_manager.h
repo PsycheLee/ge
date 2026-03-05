@@ -54,12 +54,13 @@ class GraphManager {
   /// @ingroup ge_graph
   /// @brief graph manager finalize
   /// @return Status result of function
+  Status Finalize();
 
   /// @ingroup ge_graph
-  /// @brief 设置默认的 HCCL 选项
-  /// @return Status 结果
+  /// @brief Set default HCCL options
+  /// @return Status result of function
   Status SetDefaultHcclOptions() const;
-  Status Finalize();
+
 
   /// @ingroup ge_graph
   /// @brief add specific graph
