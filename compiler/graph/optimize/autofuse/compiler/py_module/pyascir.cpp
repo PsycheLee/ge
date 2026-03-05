@@ -496,6 +496,8 @@ PyGetSetDef OpsOperatorOutput::GetSetters[] = {
     {"size", OpsOperatorOutput::GetRepeats, OpsOperatorOutput::SetRepeats, "Size along each axis."},
     {"strides", OpsOperatorOutput::GetStrides, OpsOperatorOutput::SetStrides, "Stride along each axis."},
     {"dtype", OpsOperatorOutput::GetDtype, OpsOperatorOutput::SetDtype, "Data type"},
+    {"vectorized_axis", OpsOperatorOutput::GetVectorizedAxis, OpsOperatorOutput::SetVectorizedAxis, "Vectorized axis along each axis."},
+    {"vectorized_strides", OpsOperatorOutput::GetVectorizedStrides, OpsOperatorOutput::SetVectorizedStrides, "Vectorized stride along each axis."},
     {nullptr} /* Sentinel */
 };
 
