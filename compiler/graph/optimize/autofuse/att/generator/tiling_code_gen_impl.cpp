@@ -2165,6 +2165,16 @@ ge::Status TilingCodeGenImpl::GenEnableGroupParallelPgoInvoke(const std::string 
    return ge::SUCCESS;
  }
  
+
+// 获取当前 ScheduleResult 的 Group 数量，用于并发性能优化
+uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
+    const std::pair<size_t, size_t> &schedule_result_key) const {
+  auto it = schedule_result_group_nums_.find(schedule_result_key);
+  if (it != schedule_result_group_nums_.end()) {
+    return static_cast<uint32_t>(it->second);
+  }
+  return 1;  // 默认单 Group
+}
  ge::Status TilingCodeGenImpl::GenSelectBetterTilingBasedOnObjAndUbRatio() {
    double ub_threshold_perf_val_effect = 0.0;
    double perf_effect_val = 0.0;
@@ -2207,7 +2217,7 @@ ge::Status TilingCodeGenImpl::GenEnableGroupParallelPgoInvoke(const std::string 
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
+ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize) {
    tiling_func_.AddLine(
        "bool FindPerfBetterTilingbyCaseId(TilingCaseImpl *tilingCaseImplPtr, double &obj, double &ub_ratio, "
        "TilingDataCopy &tmp_tiling, " +
@@ -2221,6 +2231,13 @@ ge::Status TilingCodeGenImpl::GenEnableGroupParallelPgoInvoke(const std::string 
      tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
      tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data, cur_ub_ratio)) {"));
      tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
+     if (enable_group_parallel_optimize) {
+       tiling_func_.AddLine("    const auto org_cur_obj = cur_obj;");
+       tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)corenum;");
+       tiling_func_.AddLine("    cur_obj = cur_obj * core_ratio;");
+       tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Performance adjustment: original=%lf, adjusted=%lf, core_ratio=%lf\",");
+       tiling_func_.AddLine("      org_cur_obj, cur_obj, core_ratio);");
+     }
      if (!is_uniq_group_) {
        tiling_func_.AddLine("    std::string schedule_name = tilingCaseImplPtr->GetScheduleName();");
        tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u of %s is %f.\", tilingCaseId, schedule_name.c_str(), cur_ub_ratio);");
@@ -2235,6 +2252,13 @@ ge::Status TilingCodeGenImpl::GenEnableGroupParallelPgoInvoke(const std::string 
      tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
      tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data)) {"));
      tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
+     if (enable_group_parallel_optimize) {
+       tiling_func_.AddLine("    const auto org_cur_obj = cur_obj;");
+       tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)corenum;");
+       tiling_func_.AddLine("    cur_obj = cur_obj * core_ratio;");
+       tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Performance adjustment: original=%lf, adjusted=%lf, core_ratio=%lf\",");
+       tiling_func_.AddLine("      org_cur_obj, cur_obj, core_ratio);");
+     }
      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
      tiling_func_.AddLine("    if (obj < 0 || cur_obj < obj) {");
      tiling_func_.AddLine(std::string("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data") + (is_uniq_group_ ? "" : ", workspace_map") + ", tilingCaseId);");
@@ -2302,7 +2326,15 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
      GE_ASSERT_SUCCESS(GenFindCacheAndSaveCache(), "Gen FindCacheAndSaveCache failed.");
    }
    GE_ASSERT_SUCCESS(GenUpdateBetterTiling(), "Gen UpdateBetterTiling failed.");
-   GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseId(), "Gen FindPerfBetterTilingbyCaseId failed.");
+
+   // 获取当前 Group 数量，判断是否启用并发性能优化
+   auto schedule_result_key = std::make_pair(
+       tiling_model_info_[0].schedule_group_ident.asc_graph_id,
+       tiling_model_info_[0].schedule_group_ident.impl_graph_id);
+   uint32_t group_num = GetGroupNumForCurrentScheduleResult(schedule_result_key);
+   bool enable_group_parallel_optimize = (group_num > 1);
+
+   GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseId(enable_group_parallel_optimize), "Gen FindPerfBetterTilingbyCaseId failed.");
    std::string params = config_.tiling_data_type_name + " &tiling_data" +
                         ( is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map") +
                         ", int32_t tilingCaseId = -1";

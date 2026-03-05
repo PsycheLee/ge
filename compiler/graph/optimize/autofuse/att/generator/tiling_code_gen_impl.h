@@ -67,6 +67,9 @@ class TilingCodeGenImpl {
     schedule_result_group_nums_ = group_nums;
   }
 
+  // 获取当前ScheduleResult的Group个数，用于并发性能优化
+  uint32_t GetGroupNumForCurrentScheduleResult(const std::pair<size_t, size_t> &schedule_result_key) const;
+
  protected:
   // 用于判断求解器是否有效
   ge::Status CheckImplPtr(const std::string &indent);
@@ -192,8 +195,8 @@ class TilingCodeGenImpl {
   virtual ge::Status GenUpdateBetterTiling();
   // 根据目标表达式和ub占用率选择更好的模板
   virtual ge::Status GenSelectBetterTilingBasedOnObjAndUbRatio();
-  // 寻找最优模板
-  virtual ge::Status GenFindPerfBetterTilingbyCaseId();
+  // 寻找最优模板，enable_group_parallel_optimize 表示是否启用 Group 并发性能优化
+  virtual ge::Status GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize = false);
   virtual ge::Status GenSearchAllTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
   virtual ge::Status GenGetTilingKey();
