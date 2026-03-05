@@ -27,17 +27,20 @@
 ├── CMakeLists.txt                      // 编译脚本，调用src目录下的CMakeLists文件
 ```
 
-## 环境要求
-
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
+## 环境准备
+- 通过安装指导 [环境准备](../../../../docs/build.md#2-安装软件包)正确安装`toolkit`和`ops`包
+- 设置环境变量 (假设包安装在/usr/local/Ascend/)
+```
+source /usr/local/Ascend/cann/set_env.sh
+```
 
 ## 实现步骤
 
 1.  以运行用户登录开发环境。
 
-2.  下载代码并上传至环境后，请先进入根目录下"examples/acl/2_sample_qwen_llm"样例目录。
+2.  下载代码并上传至环境后，请先进入根目录下"examples/acl/3_sample_qwen_llm"样例目录。
 
-    请注意，下文中的样例目录均指"examples/acl/2_sample_qwen_llm"目录。
+    请注意，下文中的样例目录均指"examples/acl/3_sample_qwen_llm"目录。
 
 3.  准备Qwen模型。
     1.  获取Qwen AIR格式模型。
@@ -83,9 +86,9 @@
 
 1.  以运行用户登录开发环境。
 
-2.  请先进入根目录下"examples/acl/2_sample_qwen_llm"样例目录。
+2.  请先进入根目录下"examples/acl/3_sample_qwen_llm"样例目录。
 
-    请注意，下文中的样例目录均指"examples/acl/2_sample_qwen_llm"目录。
+    请注意，下文中的样例目录均指"examples/acl/3_sample_qwen_llm"目录。
 
 3. 设置环境变量，配置程序编译依赖的头文件与库文件路径。
 
