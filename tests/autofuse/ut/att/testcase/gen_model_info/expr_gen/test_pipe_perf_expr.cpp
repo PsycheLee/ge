@@ -48,8 +48,78 @@ Status BuildEqAscendGraphND(ge::AscGraph &graph) {
   att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   return ge::SUCCESS;
 }
+
+// 为VectorFunc测试构建图
+static Status BuildVectorFuncTestGraph(ge::AscGraph &graph) {
+  // 构建VectorFunc子图
+  {
+    auto ND = ge::Symbol("ND");
+    auto nd = graph.CreateAxis("nd", ND);
+    auto [ndB, ndb] = graph.BlockSplit(nd.id);
+    auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+    auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {*ndbt});
+    auto load1 = Load("load1", data1);
+    auto abs1 = Abs("abs1", load1);
+    auto sub1 = Sub("sub1", abs1, abs1);
+    auto store1 = Store("store1", sub1);
+    auto output1 = Output("output1", store1);
+  }
+
+  // 构建包含VectorFunc的主图
+  {
+    auto S0 = ge::Symbol("S0");
+    auto z0 = graph.CreateAxis("z0", S0);
+    auto [z0B, z0b] = graph.BlockSplit(z0.id);
+    auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
+    auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+
+    LOOP(*z0B) {
+      LOOP(*z0bT) {
+        auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+        auto vector_func = ascir_op::VectorFunc("vector_func");
+        vector_func.SetAttr("sub_graph_name", "vector_func");
+        vector_func.InstanceOutputy(1);
+        vector_func.x = {load1};
+        *vector_func.y[0].axis = {z0bT->id, z0bt->id};
+        *(vector_func.y[0].repeats) = {z0bT->size, z0bt->size};
+        *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
+        *vector_func.y[0].vectorized_axis = {z0bt->id};
+        auto store1 = Store("store1", vector_func.y[0]);
+        GE_ASSERT_SUCCESS(att::GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0bt}, {load1, store1}, 1));
+        auto output1 = Output("output1", store1);
+      }
+    }
+
+    // 添加VectorFunc子图
+    constexpr char_t vector_func_node_name[] = "vector_func";
+    AscGraph subgraph(vector_func_node_name);
+    {
+      auto ND = ge::Symbol("ND");
+      auto nd = subgraph.CreateAxis("nd", ND);
+      auto [ndB, ndb] = subgraph.BlockSplit(nd.id);
+      auto [ndbT, ndbt] = subgraph.TileSplit(ndb->id);
+      auto data1 = subgraph.CreateContiguousData("input1", DT_FLOAT, {*ndbt});
+      auto load1 = Load("load1", data1);
+      auto abs1 = Abs("abs1", load1);
+      auto sub1 = Sub("sub1", abs1, abs1);
+      auto store1 = Store("store1", sub1);
+      auto output1 = Output("output1", store1);
+    }
+    graph.AddSubGraph(subgraph);
+    auto node = graph.FindNode(vector_func_node_name);
+    GE_ASSERT_NOTNULL(node);
+    node->attr.sched.axis = {z0bT->id};
+    node->attr.sched.loop_axis = z0bT->id;
+    ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
+  }
+
+  att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
+  return ge::SUCCESS;
 }
 }
+}
+}
+namespace att {
 namespace att {
 static TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
 class TestPipePerfExpr : public ::testing::Test {
@@ -441,70 +511,7 @@ TEST_F(TestPipePerfExpr, TestUpdatePipeHeadTenaryOp) {
 // 测试VectorFunc性能注释生成
 TEST_F(TestPipePerfExpr, TestVectorFuncPerfAnnotation) {
   ge::AscGraph graph("vf_graph");
-
-  // 构建VectorFunc子图
-  {
-    auto ND = ge::Symbol("ND");
-    auto nd = graph.CreateAxis("nd", ND);
-    auto [ndB, ndb] = graph.BlockSplit(nd.id);
-    auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
-    auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {*ndbt});
-    auto load1 = Load("load1", data1);
-    auto abs1 = Abs("abs1", load1);
-    auto sub1 = Sub("sub1", abs1, abs1);
-    auto store1 = Store("store1", sub1);
-    auto output1 = Output("output1", store1);
-  }
-
-  // 构建包含VectorFunc的主图
-  {
-    auto S0 = ge::Symbol("S0");
-    auto z0 = graph.CreateAxis("z0", S0);
-    auto [z0B, z0b] = graph.BlockSplit(z0.id);
-    auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
-    auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
-
-    LOOP(*z0B) {
-      LOOP(*z0bT) {
-        auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-        auto vector_func = ascir_op::VectorFunc("vector_func");
-        vector_func.SetAttr("sub_graph_name", "vector_func");
-        vector_func.InstanceOutputy(1);
-        vector_func.x = {load1};
-        *vector_func.y[0].axis = {z0bT->id, z0bt->id};
-        *(vector_func.y[0].repeats) = {z0bT->size, z0bt->size};
-        *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
-        *vector_func.y[0].vectorized_axis = {z0bt->id};
-        auto store1 = Store("store1", vector_func.y[0]);
-        GE_ASSERT_SUCCESS(att::GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0bt}, {load1, store1}, 1));
-        auto output1 = Output("output1", store1);
-      }
-    }
-
-    // 添加VectorFunc子图
-    constexpr char_t vector_func_node_name[] = "vector_func";
-    AscGraph subgraph(vector_func_node_name);
-    {
-      auto ND = ge::Symbol("ND");
-      auto nd = subgraph.CreateAxis("nd", ND);
-      auto [ndB, ndb] = subgraph.BlockSplit(nd.id);
-      auto [ndbT, ndbt] = subgraph.TileSplit(ndb->id);
-      auto data1 = subgraph.CreateContiguousData("input1", DT_FLOAT, {*ndbt});
-      auto load1 = Load("load1", data1);
-      auto abs1 = Abs("abs1", load1);
-      auto sub1 = Sub("sub1", abs1, abs1);
-      auto store1 = Store("store1", sub1);
-      auto output1 = Output("output1", store1);
-    }
-    graph.AddSubGraph(subgraph);
-    auto node = graph.FindNode(vector_func_node_name);
-    GE_ASSERT_NOTNULL(node);
-    node->attr.sched.axis = {z0bT->id};
-    node->attr.sched.loop_axis = z0bT->id;
-    ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
-  }
-
-  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
+  ASSERT_EQ(ge::ascir::cg::BuildVectorFuncTestGraph(graph), ge::SUCCESS);
 
   TuningSpacePtr ts = std::make_shared<TuningSpace>();
   ASSERT_NE(ts, nullptr);
@@ -524,7 +531,6 @@ TEST_F(TestPipePerfExpr, TestVectorFuncPerfAnnotation) {
     const std::string &desc = entry.second.GetDescription();
     if (desc.find("vector_func_VectorFunc") != std::string::npos) {
       found_vector_func_perf = true;
-      // 验证描述包含节点类型(VectorFunc)
       EXPECT_TRUE(desc.find("VectorFunc") != std::string::npos) << "Description should contain node type 'VectorFunc'";
       break;
     }
