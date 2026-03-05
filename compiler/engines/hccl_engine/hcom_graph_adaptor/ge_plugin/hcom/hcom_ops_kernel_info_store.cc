@@ -26,7 +26,6 @@
 #include "graph/ge_local_context.h"
 #include "hccl/hccl_ex.h"
 #include "hccl/base.h"
-#include "hccl/hccl_graph_mode.h"
 #include "adump_api.h"  // 工具dump开关
 #include "hcom/hcom_topo_info.h"
 #include "offline_build_config_parse.h"

@@ -13,7 +13,7 @@
 
 #include "ops_kernel_builder_base.h"
 #include "op_hcom_comm.h"
-#include "hccl/hccl_graph_mode.h"
+#include "hccl_graph_mode.h"
 
 namespace hccl {
 class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {

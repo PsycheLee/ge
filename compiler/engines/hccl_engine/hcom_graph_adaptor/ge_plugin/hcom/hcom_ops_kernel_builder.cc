@@ -30,7 +30,7 @@
 #include "hcom_op_utils.h"
 #include "offline_build_config_parse.h"
 #include "acl/acl_rt.h"
-#include "hccl/hccl_graph_mode.h"
+
 
 using namespace std;
 
