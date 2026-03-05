@@ -22,7 +22,7 @@ class SymbolicUtils {
    * @param e 符号
    * @brief 序列化，将表达式转换成字符串
    */
-  static std::string ToString(const Expression &e);
+  static std::string ToString(const Expression &e, const StrType str_type = StrType::kStrCpp);
 
   /**
    * @brief 基于之前生成的guard信息判断e1与e2是否相等，仅基于已有guard做校验，不生产新的guard，主要用于内存优化等编译态优化时判断使用
@@ -89,6 +89,8 @@ class SymbolicUtils {
    *         kUnknown: 根据现有guard无法确定大小关系
    */
   static TriBool StaticCheckGe(const Expression &e1, const Expression &e2);
+
+  static std::string AsNumerDenomToString(const Expression &x);
 
  private:
   static TriBool StaticCheckBool(const Expression &expr);

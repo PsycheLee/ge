@@ -120,6 +120,8 @@ class Expression {
    */
   bool ContainVar(const Expression &e) const;
 
+  void AsNumerDenom(Expression &numer, Expression &denom) const;
+
   /**
    * @brief 判断两个Expr是否相等
    */
