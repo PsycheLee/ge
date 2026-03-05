@@ -69,13 +69,27 @@ namespace att {
  void GenLogDefine(ge::CodePrinter &print) {
    const auto &slog_extend = AddSlogExtend();
    const auto &extend_define = slog_extend.empty() ? "\n" : slog_extend + "\n";
-   // 始终生成所有日志宏定义，不再根据编译时环境变量判断
-   // 运行时会通过 CheckLogLevel 动态判断是否真正输出
-   std::string debug_log_define = R"(#define OP_LOGD(name, fmt, ...) GELOGD("[%s]" fmt, name, ##__VA_ARGS__))";
-   std::string info_log_define = R"(#define OP_LOGI(name, fmt, ...) GELOGI("[%s]" fmt, name, ##__VA_ARGS__))";
-   std::string warn_log_define = R"(#define OP_LOGW(name, fmt, ...) GELOGW("[%s]" fmt, name, ##__VA_ARGS__))";
-   std::string err_log_define = R"(#define OP_LOGE(name, fmt, ...) GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))";
-   std::string event_log_define = R"(#define OP_EVENT(name, fmt, ...) GEEVENT("[%s]" fmt, name, ##__VA_ARGS__))";
+   // 根据 ASCEND_GLOBAL_LOG_LEVEL 决定生成的宏内容：
+   // DLOG_NULL 时生成空宏，否则生成完整宏
+   // 运行时通过 CheckLogLevel 动态判断是否真正输出
+   const bool is_null_log = (GotLogLevel() == DLOG_NULL);
+
+   std::string debug_log_define = is_null_log
+       ? R"(#define OP_LOGD(name, fmt, ...))"
+       : R"(#define OP_LOGD(name, fmt, ...) GELOGD("[%s]" fmt, name, ##__VA_ARGS__))";
+   std::string info_log_define = is_null_log
+       ? R"(#define OP_LOGI(name, fmt, ...))"
+       : R"(#define OP_LOGI(name, fmt, ...) GELOGI("[%s]" fmt, name, ##__VA_ARGS__))";
+   std::string warn_log_define = is_null_log
+       ? R"(#define OP_LOGW(name, fmt, ...))"
+       : R"(#define OP_LOGW(name, fmt, ...) GELOGW("[%s]" fmt, name, ##__VA_ARGS__))";
+   std::string err_log_define = is_null_log
+       ? R"(#define OP_LOGE(name, fmt, ...))"
+       : R"(#define OP_LOGE(name, fmt, ...) GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))";
+   std::string event_log_define = is_null_log
+       ? R"(#define OP_EVENT(name, fmt, ...))"
+       : R"(#define OP_EVENT(name, fmt, ...) GEEVENT("[%s]" fmt, name, ##__VA_ARGS__))";
+
    print.AddLine(extend_define);
    print.AddLine(debug_log_define);
    print.AddLine(info_log_define);
