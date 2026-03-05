@@ -38,7 +38,7 @@ static int32_t cached_level = []() {
   return (env_level != nullptr) ? atoi(env_level) : DLOG_ERROR;  // DLOG_ERROR = 0x3
 }();
 
-inline bool CheckLogLevel(int32_t log_level) {
+static inline bool CheckCachedLogLevel(int32_t log_level) {
   return cached_level <= log_level;
 }
 
@@ -79,21 +79,21 @@ inline std::vector<char> CreateErrorMsg(const char *format, ...) {
 
 #define GELOGW(fmt, ...)                                                                            \
   do {                                                                                              \
-    if (CheckLogLevel(0x2)) {                                                                       \
+    if (CheckCachedLogLevel(DLOG_WARN)) {                                                           \
       dlog_warn(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
     }                                                                                               \
   } while (false)
 
 #define GELOGI(fmt, ...)                                                                            \
   do {                                                                                              \
-    if (CheckLogLevel(0x1)) {                                                                       \
+    if (CheckCachedLogLevel(DLOG_INFO)) {                                                          \
       dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
     }                                                                                               \
   } while (false)
 
 #define GELOGD(fmt, ...)                                                                             \
   do {                                                                                               \
-    if (CheckLogLevel(0x0)) {                                                                        \
+    if (CheckCachedLogLevel(DLOG_DEBUG)) {                                                           \
       dlog_debug(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GetTid(), &__FUNCTION__[0U], ##__VA_ARGS__); \
     }                                                                                                \
   } while (false)
