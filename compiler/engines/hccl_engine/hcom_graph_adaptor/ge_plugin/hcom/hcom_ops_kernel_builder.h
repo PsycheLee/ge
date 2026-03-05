@@ -13,7 +13,7 @@
 
 #include "ops_kernel_builder_base.h"
 #include "op_hcom_comm.h"
-#include "hccl_graph_mode.h"
+#include "common/adapter_dlhcclfunc.h"
 
 namespace hccl {
 class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
@@ -33,11 +33,8 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
                             std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
-  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphMode *opParam, std::string &sCollectiveType,
-                            std::string &sGroup, std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
-                            std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
-                            std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
-                            std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
+  // 参照 SetHcomOpParam 设置 opType
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphMode opParam, std::string &sCollectiveType);
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const override;
   HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize) override;

@@ -59,6 +59,21 @@ HcclResult HcceReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
 HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfo, s32 *len);
 
+// 图模式相关函数
+typedef void* OpParamGraphMode;
+
+// OpParamGraphMode 操作函数
+hcclResult HcceCreateOpParamGraphMode(OpParamGraphMode** opParam);
+hcclResult HcceDestroyOpParamGraphMode(OpParamGraphMode opParam);
+hcclResult HcceSetOpParamGraphModeOpType(OpParamGraphMode opParam, const char* opType);
+
+// 资源计算函数
+hcclResult HcceCalcOpResOfflineGraphMode(OpParamGraphMode opParam, uint64_t* opMemSize, uint64_t* streamNum, uint64_t* taskNum, uint64_t* aivCoreNum);
+hcclResult HcceCalcOpResOnlineGraphMode(OpParamGraphMode opParam, uint64_t* opMemSize, uint64_t* streamNum, uint64_t* taskNum, uint64_t* aivCoreNum);
+
+// 图模式算子函数
+hcclResult HcceAllGatherGraphMode(void* sendBuf, void* recvBuf, uint64_t sendCount, HcclDataType dataType, const char* group, void* stream, const char* tag, void** streams, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
+
 #ifdef __cplusplus
 }
 #endif  // __cplusplus

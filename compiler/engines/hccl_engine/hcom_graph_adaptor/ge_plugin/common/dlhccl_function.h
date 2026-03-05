@@ -20,6 +20,9 @@
 
 using aclrtStream = void *;
 
+// 因为ge中不感知OpParamGraphMode，所以使用void*
+typedef void* OpParamGraphMode;
+
 class DlHcclFunction {
  public:
   static DlHcclFunction &get_instance();
@@ -65,6 +68,14 @@ class DlHcclFunction {
                           uint32_t root, HcclComm comm, aclrtStream stream);
 
   HcclResult dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len);
+
+  // 图模式相关函数
+  HcclResult dlHcclCreateOpParamGraphMode(OpParamGraphMode** opParam);
+  HcclResult dlHcclDestroyOpParamGraphMode(OpParamGraphMode opParam);
+  HcclResult dlHcclSetOpParamGraphModeOpType(OpParamGraphMode opParam, const char* opType);
+  HcclResult dlHcclCalcOpResOfflineGraphMode(OpParamGraphMode opParam, uint64_t* opMemSize, uint64_t* streamNum, uint64_t* taskNum, uint64_t* aivCoreNum);
+  HcclResult dlHcclCalcOpResOnlineGraphMode(OpParamGraphMode opParam, uint64_t* opMemSize, uint64_t* streamNum, uint64_t* taskNum, uint64_t* aivCoreNum);
+  HcclResult dlHcclAllGatherGraphMode(void* sendBuf, void* recvBuf, uint64_t sendCount, HcclDataType dataType, const char* group, void* stream, const char* optag, void** streams, size_t streamCount, void* scratchMemAddr, uint64_t scratchMemSize);
 
  private:
   DlHcclFunction();
@@ -128,6 +139,20 @@ class DlHcclFunction {
 
   std::function<HcclResult(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len)>
       dlHcomGetandClearOverFlowTasksFunc;
+
+  // 图模式相关函数指针
+  std::function<HcclResult(OpParamGraphMode**)>
+      dlHcclCreateOpParamGraphModeFunc;
+  std::function<HcclResult(OpParamGraphMode)>
+      dlHcclDestroyOpParamGraphModeFunc;
+  std::function<HcclResult(OpParamGraphMode, const char*)>
+      dlHcclSetOpParamGraphModeOpTypeFunc;
+  std::function<HcclResult(OpParamGraphMode, uint64_t*, uint64_t*, uint64_t*, uint64_t*)>
+      dlHcclCalcOpResOfflineGraphModeFunc;
+  std::function<HcclResult(OpParamGraphMode, uint64_t*, uint64_t*, uint64_t*, uint64_t*)>
+      dlHcclCalcOpResOnlineGraphModeFunc;
+  std::function<HcclResult(void*, void*, uint64_t, HcclDataType, const char*, void*, const char*, void**, size_t, void*, uint64_t)>
+      dlHcclAllGatherGraphModeFunc;
 };
 
 #endif
