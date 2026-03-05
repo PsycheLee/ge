@@ -489,6 +489,11 @@ class OpsOperatorOutput {
   static int SetStrides(PyObject *self, PyObject *value, void *closure);
   static PyObject *GetRepeats(PyObject *self, void *closure);
   static int SetRepeats(PyObject *self, PyObject *value, void *closure);
+
+  static PyObject *GetVectorizedAxis(PyObject *self, void *closure);
+  static int SetVectorizedAxis(PyObject *self, PyObject *value, void *closure);
+  static PyObject *GetVectorizedStrides(PyObject *self, void *closure);
+  static int SetVectorizedStrides(PyObject *self, PyObject *value, void *closure);
 };
 
 PyGetSetDef OpsOperatorOutput::GetSetters[] = {
@@ -496,6 +501,8 @@ PyGetSetDef OpsOperatorOutput::GetSetters[] = {
     {"size", OpsOperatorOutput::GetRepeats, OpsOperatorOutput::SetRepeats, "Size along each axis."},
     {"strides", OpsOperatorOutput::GetStrides, OpsOperatorOutput::SetStrides, "Stride along each axis."},
     {"dtype", OpsOperatorOutput::GetDtype, OpsOperatorOutput::SetDtype, "Data type"},
+    {"vectorized_axis", OpsOperatorOutput::GetVectorizedAxis, OpsOperatorOutput::SetVectorizedAxis, "Vectorized axis along each axis."},
+    {"vectorized_strides", OpsOperatorOutput::GetVectorizedStrides, OpsOperatorOutput::SetVectorizedStrides, "Vectorized stride along each axis."},
     {nullptr} /* Sentinel */
 };
 
@@ -624,10 +631,80 @@ int OpsOperatorOutput::SetRepeats(PyObject *self, PyObject *value, void *closure
     auto repeats = PyList_GetItem(value, i);
     if (PyObject_IsInstance(repeats, ge::PtrToPtr<PyTypeObject, PyObject>(&SizeExpr::type)) == 0 &&
         PyLong_Check(repeats) == 0) {
-      PyErr_Format(PyExc_ValueError, "strides on %d is not SizeExpr or long type.", i);
+      PyErr_Format(PyExc_ValueError, "repeats on %d is not SizeExpr or long type.", i);
       return -1;
     }
     operator_output->attr_holder->repeats.push_back(SizeExpr::AsSizeExpr(repeats));
+  }
+  return 0;
+}
+
+PyObject *OpsOperatorOutput::GetVectorizedAxis(PyObject *self, void *closure) {
+  (void)closure;
+  auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
+  PY_ASSERT_NOTNULL(operator_output->attr_holder, "tensor attr has not been inited.");
+  auto vectorized_axis = operator_output->attr_holder->vectorized_axis;
+  auto list = PyList_New(vectorized_axis.size());
+  for (size_t i = 0UL; i < vectorized_axis.size(); ++i) {
+    PyList_SetItem(list, i, PyLong_FromLong(vectorized_axis[i]));
+  }
+
+  return list;
+}
+
+int OpsOperatorOutput::SetVectorizedAxis(PyObject *self, PyObject *value, void *closure) {
+  (void)closure;
+  auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
+  if (operator_output->attr_holder == nullptr) {
+    PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
+    return -1;
+  }
+  if (PyList_Check(value) == kPythonFail) {
+    PyErr_SetString(PyExc_TypeError, "value must be a list");
+    return -1;
+  }
+  operator_output->attr_holder->vectorized_axis.resize(PyList_Size(value));
+  for (int i = 0; i < PyList_Size(value); ++i) {
+    auto vectorized_axis = ge::PtrToPtr<PyObject, Axis::Object>(PyList_GetItem(value, i));
+    if (PyObject_IsInstance(ge::PtrToPtr<Axis::Object, PyObject>(vectorized_axis),
+                            ge::PtrToPtr<PyTypeObject, PyObject>(&Axis::type)) == 0) {
+      PyErr_Format(PyExc_ValueError, "vectorized_axis on %d is not Axis type", i);
+      return -1;
+    }
+    operator_output->attr_holder->vectorized_axis[i] = vectorized_axis->id;
+  }
+  return 0;
+}
+
+PyObject *OpsOperatorOutput::GetVectorizedStrides(PyObject *self, void *closure) {
+  (void)closure;
+  auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
+  PY_ASSERT_NOTNULL(operator_output->attr_holder, "tensor attr has not been inited.");
+  auto vectorized_strides = operator_output->attr_holder->vectorized_strides;
+  auto list = PyList_New(vectorized_strides.size());
+  for (size_t i = 0UL; i < vectorized_strides.size(); ++i) {
+    PyList_SetItem(list, i, SizeExpr::FromSizeExpr(vectorized_strides[i]));
+  }
+  return list;
+}
+
+int OpsOperatorOutput::SetVectorizedStrides(PyObject *self, PyObject *value, void *closure) {
+  (void)closure;
+  auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
+  PY_ASSERT_NOTNULL(operator_output->attr_holder, "tensor attr has not been inited.");
+  if (PyList_Check(value) == 0) {
+    PyErr_SetString(PyExc_TypeError, "value must be a list");
+    return -1;
+  }
+  operator_output->attr_holder->vectorized_strides.clear();
+  for (int i = 0; i < PyList_Size(value); ++i) {
+    auto vectorized_strides = PyList_GetItem(value, i);
+    if (PyObject_IsInstance(vectorized_strides, ge::PtrToPtr<PyTypeObject, PyObject>(&SizeExpr::type)) == 0 &&
+        PyLong_Check(vectorized_strides) == 0) {
+      PyErr_Format(PyExc_ValueError, "vectorized_strides on %d is not SizeExpr or long type.", i);
+      return -1;
+    }
+    operator_output->attr_holder->vectorized_strides.push_back(SizeExpr::AsSizeExpr(vectorized_strides));
   }
   return 0;
 }
