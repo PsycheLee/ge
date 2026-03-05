@@ -80,15 +80,15 @@ static Status AddVectorFuncToMainGraph(ge::AscGraph &graph) {
   LOOP(*z0B) {
     LOOP(*z0bT) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      auto vector_func = ascir_op::VectorFunc("vector_func");
-      vector_func.SetAttr("sub_graph_name", "vector_func");
-      vector_func.InstanceOutputy(1);
-      vector_func.x = {load1};
-      *vector_func.y[0].axis = {z0bT->id, z0bt->id};
-      *(vector_func.y[0].repeats) = {z0bT->size, z0bt->size};
-      *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
-      *vector_func.y[0].vectorized_axis = {z0bt->id};
-      auto store1 = Store("store1", vector_func.y[0]);
+      auto vector_func1 = ascir_op::VectorFunc("vector_func1");
+      vector_func1.SetAttr("sub_graph_name", "vector_func1");
+      vector_func1.InstanceOutputy(1);
+      vector_func1.x = {load1};
+      *vector_func1.y[0].axis = {z0bT->id, z0bt->id};
+      *(vector_func1.y[0].repeats) = {z0bT->size, z0bt->size};
+      *(vector_func1.y[0].strides) = {z0bt->size, ge::Symbol(1)};
+      *vector_func1.y[0].vectorized_axis = {z0bt->id};
+      auto store1 = Store("store1", vector_func1.y[0]);
       GE_ASSERT_SUCCESS(att::GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0bt}, {load1, store1}, 1));
       auto output1 = Output("output1", store1);
     }
