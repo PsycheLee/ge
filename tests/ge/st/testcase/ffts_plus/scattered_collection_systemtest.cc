@@ -653,8 +653,6 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_args_format_graph_load_and_succ
   RuntimeStub::Reset();
 }
 
-// toto test
-/*
 // mixl2
 TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   DEF_GRAPH(g1) {
@@ -821,7 +819,6 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   HiddenInputsFuncRegistry::GetInstance().type_to_funcs_.clear();
   RuntimeStub::Reset();
 }
-*/
 
 UINT32 StubTilingMC2(gert::TilingContext *context) {
     context->SetNeedAtomic(false);

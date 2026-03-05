@@ -135,7 +135,7 @@ target_include_directories(graph_engine_test PRIVATE
 )
 
 target_link_libraries(graph_engine_test
-    intf_pub
+    intf_llt_pub
     ascendcl_stub
     -Wl,-z,muldefs
     ge_compiler
