@@ -398,6 +398,21 @@ TEST_F(UtestInnerSession, BuildGraph) {
   EXPECT_NE(inner_session.BuildGraph(graph_id, inputs), SUCCESS);
 }
 
+TEST_F(UtestInnerSession, CompileGraph) {
+  std::map<std::string, std::string> options = {
+    {"ge.exec.disableReuseMemory", "100"}
+  };
+  uint64_t session_id = 1;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t graph_id = 0;
+  std::vector<ge::Tensor> inputs;
+  EXPECT_EQ(inner_session.user_graphs_manager_->CompileGraph(graph_id, session_id, inputs), SUCCESS);
+  Status ret = inner_session.CompileGraph(graph_id, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  inner_session.Finalize();
+}
+
 TEST_F(UtestInnerSession, GenCheckPointGraph) {
   std::map<std::string, std::string> options = {
     {"ge.exec.disableReuseMemory", "100"}
