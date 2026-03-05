@@ -131,7 +131,6 @@ Status Callback2(uint32_t, const std::map<AscendString, ge::Tensor> &){
   return SUCCESS;
 }
 
-
 TEST_F(UtestInnerSession, build_graph_success) {
   std::map <string, string> options;
   uint64_t session_id = 1;
