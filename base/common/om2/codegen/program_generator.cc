@@ -1108,7 +1108,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-)" + input_memcpy_tensor_data_content.str() +
+)" + input_memcpy_tensor_data_content.str() + output_memcpy_tensor_data_content.str() +
                         R"(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
@@ -1123,7 +1123,7 @@ aclError Om2Model::Run(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-)" + input_memcpy_tensor_data_content.str() +
+)" + input_memcpy_tensor_data_content.str() + output_memcpy_tensor_data_content.str() +
                         R"(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
