@@ -37,9 +37,9 @@ std::string GetShapeSummary(const Tensor *tensor) {
 }
 } // namespace
 
-// 从 NodeInfo 构建稳定标识符
-StableNodeId BuildStableNodeId(const att::NodeInfo &node_info) {
-  StableNodeId id;
+// 从 NodeInfo 构建节点表达式标识符
+NodeExprId BuildNodeExprId(const att::NodeInfo &node_info) {
+  NodeExprId id;
   auto node = node_info.node_ptr;
 
   id.node_name = node->GetName();

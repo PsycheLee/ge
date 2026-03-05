@@ -18,11 +18,11 @@ namespace att {
 
 struct NodeInfo;  // 前置声明
 
-// 算子稳定标识符，用于生成稳定的变量名
+// 节点表达式标识符，用于生成表达式变量名
 // 表达式变量名格式：{node_name}_{node_type}
 // 注释显示格式：{node_name}_{node_type}_in{input_shapes}_out{output_shapes}
 // 示例：表达式=load1_Load，注释=load1_Load_in[32,64]_out[32,64]
-struct StableNodeId {
+struct NodeExprId {
   std::string node_name;                  // 节点名称
   std::string node_type;                  // 节点类型
   std::vector<std::string> input_shapes;  // 输入张量形状摘要
@@ -56,8 +56,8 @@ struct StableNodeId {
   }
 };
 
-// 从 NodeInfo 构建稳定标识符
-StableNodeId BuildStableNodeId(const NodeInfo &node_info);
+// 从 NodeInfo 构建节点表达式标识符
+NodeExprId BuildNodeExprId(const NodeInfo &node_info);
 
 } // namespace att
 

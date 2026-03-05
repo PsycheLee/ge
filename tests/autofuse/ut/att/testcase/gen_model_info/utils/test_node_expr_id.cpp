@@ -14,7 +14,7 @@
 namespace att {
 namespace test {
 
-class TestStableNodeId : public ::testing::Test {
+class TestNodeExprId : public ::testing::Test {
  public:
   static void SetUpTestCase() {}
   static void TearDownTestCase() {}
@@ -23,8 +23,8 @@ class TestStableNodeId : public ::testing::Test {
 };
 
 // 测试用例 1：测试 GetExprVarPrefix 返回节点名_节点类型
-TEST_F(TestStableNodeId, TestGetExprVarPrefix) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestGetExprVarPrefix) {
+  NodeExprId id;
   id.node_name = "mul_node";
   id.node_type = "Mul";
   id.input_shapes = {"[32,64]"};
@@ -35,8 +35,8 @@ TEST_F(TestStableNodeId, TestGetExprVarPrefix) {
 }
 
 // 测试用例 2：测试 GetVarPrefix 格式（包含节点类型和形状信息）
-TEST_F(TestStableNodeId, TestGetVarPrefixWithShapes) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestGetVarPrefixWithShapes) {
+  NodeExprId id;
   id.node_name = "mul_node";
   id.node_type = "Mul";
   id.input_shapes = {"[32,64]"};
@@ -47,8 +47,8 @@ TEST_F(TestStableNodeId, TestGetVarPrefixWithShapes) {
 }
 
 // 测试用例 3：测试多个输入形状
-TEST_F(TestStableNodeId, TestMultipleInputShapes) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestMultipleInputShapes) {
+  NodeExprId id;
   id.node_name = "add_node";
   id.node_type = "Add";
   id.input_shapes = {"[32,64]", "[32,64]"};
@@ -59,8 +59,8 @@ TEST_F(TestStableNodeId, TestMultipleInputShapes) {
 }
 
 // 测试用例 4：测试空形状情况
-TEST_F(TestStableNodeId, TestEmptyShapes) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestEmptyShapes) {
+  NodeExprId id;
   id.node_name = "scalar_node";
   id.node_type = "Scalar";
   // input_shapes 和 output_shapes 默认为空
@@ -70,8 +70,8 @@ TEST_F(TestStableNodeId, TestEmptyShapes) {
 }
 
 // 测试用例 5：测试单输入单输出
-TEST_F(TestStableNodeId, TestSingleShape) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestSingleShape) {
+  NodeExprId id;
   id.node_name = "reduce_node";
   id.node_type = "Reduce";
   id.input_shapes = {"[1024]"};
@@ -82,8 +82,8 @@ TEST_F(TestStableNodeId, TestSingleShape) {
 }
 
 // 测试用例 6：测试多维度形状
-TEST_F(TestStableNodeId, TestMultiDimShapes) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestMultiDimShapes) {
+  NodeExprId id;
   id.node_name = "conv2d_node";
   id.node_type = "Conv2D";
   id.input_shapes = {"[1,64,56,56]", "[64,64,3,3]"};
@@ -94,8 +94,8 @@ TEST_F(TestStableNodeId, TestMultiDimShapes) {
 }
 
 // 测试用例 7：测试变量名使用节点名_节点类型格式
-TEST_F(TestStableNodeId, TestUseNodeNameWithType) {
-  StableNodeId id;
+TEST_F(TestNodeExprId, TestUseNodeNameWithType) {
+  NodeExprId id;
   id.node_name = "my_custom_mul";
   id.node_type = "Mul";
   id.input_shapes = {"[32,64]"};
@@ -111,14 +111,14 @@ TEST_F(TestStableNodeId, TestUseNodeNameWithType) {
 }
 
 // 测试用例 8：测试不同节点名产生不同前缀
-TEST_F(TestStableNodeId, TestDifferentNodeNames) {
-  StableNodeId id1;
+TEST_F(TestNodeExprId, TestDifferentNodeNames) {
+  NodeExprId id1;
   id1.node_name = "load1";
   id1.node_type = "Load";
   id1.input_shapes = {"[32,64]"};
   id1.output_shapes = {"[32,64]"};
 
-  StableNodeId id2;
+  NodeExprId id2;
   id2.node_name = "load2";
   id2.node_type = "Load";
   id2.input_shapes = {"[32,64]"};
@@ -137,14 +137,14 @@ TEST_F(TestStableNodeId, TestDifferentNodeNames) {
 }
 
 // 测试用例 9：测试相同节点名但不同节点类型
-TEST_F(TestStableNodeId, TestSameNameDifferentType) {
-  StableNodeId id1;
+TEST_F(TestNodeExprId, TestSameNameDifferentType) {
+  NodeExprId id1;
   id1.node_name = "op1";
   id1.node_type = "Load";
   id1.input_shapes = {"[32,64]"};
   id1.output_shapes = {"[32,64]"};
 
-  StableNodeId id2;
+  NodeExprId id2;
   id2.node_name = "op1";
   id2.node_type = "Store";
   id2.input_shapes = {"[32,64]"};
