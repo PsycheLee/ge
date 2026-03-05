@@ -1,4 +1,4 @@
-set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${ASCEND_ROOT}/tools/tikicpulib/lib)
+set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${ASCEND_ROOT}/tools/lib)
 find_package(tikicpulib QUIET)
 # 要修复的目标列表
 set(TIKICPULIB_TARGETS
