@@ -494,6 +494,14 @@ void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
   return GET_ADDR(host_args_.data(), offset);
 }
 
+aclError Om2ArgsTable::UpdateHostArgs(size_t index, uintptr_t addr) {
+  if (index >= iow_args_addrs_.size()) {
+    return ACL_ERROR_FAILURE;
+  }
+  OM2_CHK_STATUS(aclrtMemcpy(dev_args_, args_size_, host_args_.data(), args_size_, ACL_MEMCPY_HOST_TO_DEVICE));
+  return ACL_SUCCESS;
+}
+
 aclError Om2ArgsTable::CopyArgsToDevice() {
   OM2_CHK_STATUS(aclrtMemcpy(dev_args_, args_size_, host_args_.data(), args_size_, ACL_MEMCPY_HOST_TO_DEVICE));
   return ACL_SUCCESS;
@@ -733,6 +741,7 @@ void ProgramGenerator::GenInterfaceHeaderOm2ArgsTableClass(Program &program) {
   ArgsInfo *GetArgsInfo(size_t index);
   void *GetDevArgAddr(size_t offset);
   void *GetHostArgAddr(size_t offset);
+  aclError UpdateHostArgs(size_t index, uintptr_t addr);
   aclError CopyArgsToDevice();
  private:
   int64_t args_size_;
@@ -1039,12 +1048,11 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
 Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
   std::stringstream input_memcpy_tensor_data_content;
   std::stringstream output_memcpy_tensor_data_content;
-  std::stringstream input_memcpy_tensor_data_async_content;
-  std::stringstream output_memcpy_tensor_data_async_content;
   auto compute_graph = ge_model_->GetGraph();
   GE_ASSERT_NOTNULL(compute_graph);
   uint32_t input_data_index = 0U;
   uint32_t output_data_index = 0U;
+  uint32_t update_host_args_index = 0U;
   for (const auto &node : compute_graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -1056,29 +1064,17 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
       auto output_offsets = op_desc->GetOutputOffset();
       GE_ASSERT_TRUE(!output_offsets.empty());
       model_io_offsets_.emplace(output_offsets[0]);
-      const auto &addr_var_name = "dev_input" + std::to_string(input_data_index) + "_ptr";
-      input_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
-                                       << output_offsets[0] << ");" << std::endl;
       const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
       input_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                        << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
                                        << std::endl;
-      input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(aclrtMemcpy(" << addr_var_name << ", "
-                                       << tensor_var_name
-                                       << "->GetSize(), " << tensor_var_name << "->GetAddr(), "
-                                       << tensor_var_name << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));"
+      input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(args_table_.UpdateHostArgs("
+                                       << update_host_args_index << ", "
+                                       <<" reinterpret_cast<uintptr_t>("
+                                       << tensor_var_name << "->GetAddr())));"
                                        << std::endl;
-      input_memcpy_tensor_data_async_content << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
-                                             << output_offsets[0] << ");" << std::endl;
-      input_memcpy_tensor_data_async_content << "  auto " << tensor_var_name
-                                             << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
-                                             << std::endl;
-      input_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(aclrtMemcpyAsync(" << addr_var_name << ", "
-                                             << tensor_var_name
-                                             << "->GetSize(), " << tensor_var_name << "->GetAddr(), "
-                                             << tensor_var_name << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));"
-                                             << std::endl;
       input_data_index++;
+      update_host_args_index ++;
     } else if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       auto input_offsets = op_desc->GetInputOffset();
       for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
@@ -1087,34 +1083,18 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
                         GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                         continue);
         model_io_offsets_.emplace(input_offsets[i]);
-        const auto &addr_var_name = "dev_output" + std::to_string(output_data_index) + "_ptr";
-        output_memcpy_tensor_data_content << "  auto " << addr_var_name << " = GET_ADDR(total_dev_mem_ptr_, "
-                                          << input_offsets[i] << ");" << std::endl;
         const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
         output_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                           << " = reinterpret_cast<gert::Tensor *>(output_data[" << output_data_index
                                           << "]);"
                                           << std::endl;
-        output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(aclrtMemcpy("
-                                          << tensor_var_name << "->GetAddr(), " << tensor_var_name
-                                          << "->GetSize(), " << addr_var_name << ", " << tensor_var_name
-                                          << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));" << std::endl;
-        output_memcpy_tensor_data_async_content << "  auto " << addr_var_name
-                                                << " = GET_ADDR(total_dev_mem_ptr_, " << input_offsets[i] << ");"
-                                                << std::endl;
-        output_memcpy_tensor_data_async_content << "  auto " << tensor_var_name
-                                                << " = reinterpret_cast<gert::Tensor *>(output_data["
-                                                << output_data_index
-                                                << "]);"
-                                                << std::endl;
-        output_memcpy_tensor_data_async_content << "  OM2_CHK_STATUS(aclrtMemcpyAsync("
-                                                << tensor_var_name << "->GetAddr(), "
-                                                << tensor_var_name
-                                                << "->GetSize(), " << addr_var_name << ", "
-                                                << tensor_var_name
-                                                << "->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));"
-                                                << std::endl;
+        output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(args_table_.UpdateHostArgs("
+                                          << update_host_args_index << ", "
+                                          <<" reinterpret_cast<uintptr_t>("
+                                          << tensor_var_name << "->GetAddr())));"
+                                          << std::endl;
         output_data_index++;
+        update_host_args_index ++;
       }
     }
   }
@@ -1132,8 +1112,6 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
                         R"(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
-)" + output_memcpy_tensor_data_async_content.str() +
-                        R"(
   return ACL_SUCCESS;
 }
 
@@ -1149,10 +1127,7 @@ aclError Om2Model::Run(
                         R"(
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
-)" + output_memcpy_tensor_data_content.str() +
-                        R"(
   return ACL_SUCCESS;
-}
 )";
   load_impl_code.push_back(RAW_CODE_STMT(ast_ctx_, content));
   GELOGD("[OM2] Om2Model::Run() and Om2Model::RunAsync() implementation is generated.");
