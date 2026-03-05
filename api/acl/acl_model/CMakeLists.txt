@@ -159,7 +159,7 @@ target_link_directories(acl_mdl PRIVATE
 )
 
 target_link_libraries(acl_mdl PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
+    intf_pub
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:slog_headers>>
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:msprof_headers>>
     $<$<NOT:$<BOOL:${ENABLE_OPEN_SRC}>>:$<BUILD_INTERFACE:mmpa_headers>>
