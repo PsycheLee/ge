@@ -508,54 +508,73 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
 
     // 获取节点性能
     std::map<PipeType, Expr> node_perf;
-    if (node.node_type == kVectorFunc) {
-      std::vector<NodePerfInfo> node_perf_infos;
-      GE_ASSERT_SUCCESS(ConvertToPerfInfo(node.sub_nodes_infos, node_perf_infos),
-                        "Convert to perf info failed, node = %s %s", node.name.c_str(), node.node_type.c_str());
-      Expr res;
-      GE_ASSERT_SUCCESS(VfPerfUtils::GetVectorFunctionPerf(node_perf_infos, res),
-                        "Get vector function perf failed, node = %s %s.", node.name.c_str(), node.node_type.c_str());
-
-      // 为VectorFunc节点创建tenary_ops条目，使注释生成逻辑能识别
-      StableNodeId stable_id = BuildStableNodeId(node);
-      std::string expr_prefix = stable_id.GetExprVarPrefix();
-      std::string full_desc = stable_id.GetVarPrefix();
-
-      auto it = PipeType2Str.find(PipeType::AIV_VEC);
-      if (it != PipeType2Str.end()) {
-        std::string var_name = expr_prefix + "_" + it->second + "_perf";
-        std::string desc = full_desc + "_" + it->second + "_perf";
-        Expr perf_expr;
-        GetPerfVar(var_name, perf_expr, tenary_ops);
-        tenary_ops[perf_expr] = TenaryOp(res);
-        tenary_ops[perf_expr].SetVariable(perf_expr);
-        tenary_ops[perf_expr].SetDescription(desc);
-        // 更新node_perf使用新的变量
-        node_perf[PipeType::AIV_VEC] = perf_expr;
-      } else {
-        node_perf[PipeType::AIV_VEC] = res;
-      }
-    } else {
-      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops),
-                        "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
-    }
+    GE_ASSERT_SUCCESS(GetNodePerfInternal(node, node_perf, tenary_ops),
+                      "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
 
     // 添加性能到总成本
-    if (CheckSingleCut(node)) {
-      GELOGD("Node with single cut, add tail perf.");
-      Expr tail_exe_time;
-      std::map<PipeType, Expr> node_tail_perf;
-      GE_ASSERT_SUCCESS(GetNodePerf(node, node_tail_perf, tenary_ops, true),
-                        "Get node [%s] tail perf failed.", node.name.c_str());
-      GE_ASSERT_SUCCESS(GetTailExeTime(node, exe_var, tail_exe_time));
-      GE_ASSERT_SUCCESS(AddTailPerf(tail_exe_time, exe_var, node_perf, node_tail_perf, pipe_costs));
-    } else {
-      GE_ASSERT_SUCCESS(AddPerf(exe_var, node_perf, pipe_costs));
-    }
+    GE_ASSERT_SUCCESS(AddNodePerfToPipeCost(node, exe_var, node_perf, pipe_costs, tenary_ops));
   }
 
   GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, tenary_ops));
   GE_ASSERT_SUCCESS(GetOpHeadCost(head_cost));
+  return ge::SUCCESS;
+}
+
+// 获取节点性能（内部方法，包含VectorFunc特殊处理）
+ge::Status PipePerfExpr::GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+                                              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) const {
+  if (node.node_type == kVectorFunc) {
+    // VectorFunc节点特殊处理
+    std::vector<NodePerfInfo> node_perf_infos;
+    GE_ASSERT_SUCCESS(ConvertToPerfInfo(node.sub_nodes_infos, node_perf_infos),
+                      "Convert to perf info failed, node = %s %s", node.name.c_str(), node.node_type.c_str());
+    Expr res;
+    GE_ASSERT_SUCCESS(VfPerfUtils::GetVectorFunctionPerf(node_perf_infos, res),
+                      "Get vector function perf failed, node = %s %s.", node.name.c_str(), node.node_type.c_str());
+
+    // 为VectorFunc节点创建tenary_ops条目
+    StableNodeId stable_id = BuildStableNodeId(node);
+    std::string expr_prefix = stable_id.GetExprVarPrefix();
+    std::string full_desc = stable_id.GetVarPrefix();
+
+    auto it = PipeType2Str.find(PipeType::AIV_VEC);
+    if (it != PipeType2Str.end()) {
+      std::string var_name = expr_prefix + "_" + it->second + "_perf";
+      std::string desc = full_desc + "_" + it->second + "_perf";
+      Expr perf_expr;
+      GetPerfVar(var_name, perf_expr, tenary_ops);
+      tenary_ops[perf_expr] = TenaryOp(res);
+      tenary_ops[perf_expr].SetVariable(perf_expr);
+      tenary_ops[perf_expr].SetDescription(desc);
+      node_perf[PipeType::AIV_VEC] = perf_expr;
+    } else {
+      node_perf[PipeType::AIV_VEC] = res;
+    }
+  } else {
+    // 普通节点
+    GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops),
+                      "Get node [%s][%s] perf failed.", node.name.c_str(), node.node_type.c_str());
+  }
+  return ge::SUCCESS;
+}
+
+// 添加节点性能到pipe_costs
+ge::Status PipePerfExpr::AddNodePerfToPipeCost(const NodeInfo &node, const Expr &exe_var,
+                                               const std::map<PipeType, Expr> &node_perf,
+                                               std::map<PipeType, Expr> &pipe_costs,
+                                               std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  (void)tenary_ops;
+  if (CheckSingleCut(node)) {
+    GELOGD("Node with single cut, add tail perf.");
+    Expr tail_exe_time;
+    std::map<PipeType, Expr> node_tail_perf;
+    GE_ASSERT_SUCCESS(GetNodePerf(node, node_tail_perf, tenary_ops, true),
+                      "Get node [%s] tail perf failed.", node.name.c_str());
+    GE_ASSERT_SUCCESS(GetTailExeTime(node, exe_var, tail_exe_time));
+    GE_ASSERT_SUCCESS(AddTailPerf(tail_exe_time, exe_var, node_perf, node_tail_perf, pipe_costs));
+  } else {
+    GE_ASSERT_SUCCESS(AddPerf(exe_var, node_perf, pipe_costs));
+  }
   return ge::SUCCESS;
 }
 }  // namespace att
