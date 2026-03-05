@@ -1069,7 +1069,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
                                        << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
                                        << std::endl;
       input_memcpy_tensor_data_content << "  OM2_CHK_STATUS(args_table_.UpdateHostArgs("
-                                       << update_host_args_index << ", "
+                                       << update_host_args_index << ","
                                        <<" reinterpret_cast<uintptr_t>("
                                        << tensor_var_name << "->GetAddr())));"
                                        << std::endl;
@@ -1089,7 +1089,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
                                           << "]);"
                                           << std::endl;
         output_memcpy_tensor_data_content << "  OM2_CHK_STATUS(args_table_.UpdateHostArgs("
-                                          << update_host_args_index << ", "
+                                          << update_host_args_index << ","
                                           <<" reinterpret_cast<uintptr_t>("
                                           << tensor_var_name << "->GetAddr())));"
                                           << std::endl;
