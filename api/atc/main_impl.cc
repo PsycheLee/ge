@@ -1454,7 +1454,7 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
   GE_CHK_STATUS_EXEC(CallAmctInterface(graph, options),
                      GELOGE(FAILED, "[Call][AmctInterface]ATC Generate call AmctInterface ret fail");
                      return FAILED);
-  GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
+  GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config, FLAGS_hccl_sub_comm_config));
   ret = GenerateOfflineModel(ge_generator, graph, output, inputs);
   if (ret != SUCCESS) {
     REPORT_INNER_ERR_MSG("E19999", "GE GenerateOfflineModel execute failed");
@@ -1768,10 +1768,6 @@ Status GenerateOmModel() {
   options.insert(std::pair<std::string, std::string>(std::string(OPTION_HOST_ENV_CPU), FLAGS_host_env_cpu));
   options.insert(std::pair<std::string, std::string>("ge.is_weight_clip", FLAGS_is_weight_clip));
   options.insert(std::pair<std::string, std::string>(std::string(CLUSTER_CONFIG), FLAGS_cluster_config));
-  if (!FLAGS_hccl_sub_comm_config.empty()) {
-    options.insert(std::pair<std::string, std::string>(
-          std::string(HCCL_SUB_COMM_CONFIG), FLAGS_hccl_sub_comm_config));
-  }
   if (!FLAGS_input_hint_shape.empty()) {
     options.insert(std::pair<std::string, std::string>(std::string(INPUT_HINT_SHAPE), FLAGS_input_hint_shape));
   }
