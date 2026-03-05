@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "graph/load/model_manager/task_info/fe/custom_task_info.h"
+#include "graph/load/model_manager/task_info/ge/custom_task_info.h"
 
 #include "common/checker.h"
 #include "graph/debug/ge_util.h"
@@ -40,6 +40,15 @@ void GetStorageShape(const ge::GeTensorDesc &input_desc, gert::StorageShape &sto
     (void)storage_shape.MutableStorageShape().AppendDim(dim);
   }
 }
+// inputs layout is input tensors
+std::vector<void *> GetHoldersRawPtr(const std::vector<std::unique_ptr<uint8_t[]>> &holders) {
+  std::vector<void *> holderRawPtr;
+  holderRawPtr.reserve(holders.size());
+  for (const auto &holder : holders) {
+    (void)holderRawPtr.emplace_back(holder.get());
+  }
+  return holderRawPtr;
+}
 }
 
 namespace ge {
@@ -55,12 +64,7 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
 
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   input_data_addrs_ = ModelUtils::GetInputAddrsValue(rts_param, op_desc_, input_mem_types_);
-  if (!context.args_format().empty()) {
-    // args format场景，GetOutputAddrsValue返回的地址数量和输出anchor数量保持一致，可选输出需要使用空地址占位
-    output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_, true);
-  } else {
-    output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
-  }
+  output_data_addrs_ = ModelUtils::GetOutputAddrsValue(rts_param, op_desc_, output_mem_types_);
   workspace_addrs_ = ModelUtils::GetWorkspaceDataAddrsValue(rts_param, op_desc_, workspace_mem_types_);
   for (size_t i = 0UL; i < input_data_addrs_.size(); i++) {
     task_run_param.parsed_input_addrs.push_back({input_data_addrs_[i], input_mem_types_[i], false, {0}});
@@ -71,12 +75,12 @@ Status CustomTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], false, {0}});
   }
-
-  task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(1024),
-                                        static_cast<uint32_t>(sizeof(uintptr_t)))), args_placement_});
+  const auto mem_size = input_data_addrs_.size() + output_data_addrs_.size() + workspace_addrs_.size();
+  task_run_param.args_descs.push_back(
+      {static_cast<int64_t>(MemSizeAlign(mem_size, sizeof(uintptr_t))), args_placement_});
   GELOGI(
        "Get args size[%u] of op[%s], is known node[%d], task_type: %d, placement: %d.",
-       1024, op_desc_->GetName().c_str(),
+       mem_size, op_desc_->GetName().c_str(),
        static_cast<int32_t>(davinci_model->IsFeatureBaseRefreshable()), static_cast<int32_t>(static_cast<ModelTaskType>(task_def.type())),
        args_placement_);
   return SUCCESS;
@@ -96,9 +100,6 @@ Status CustomTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
   UpdateIoAndWorkspaceAddrs(iow_addrs);
   GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
                  "[Check][Param] Op:%s, dev addr is nullptr.", op_desc_->GetName().c_str());
-  args_ = ValueToPtr(args[static_cast<size_t>(args_placement_)].dev_addr);
-  args_total_ = args;
-
   auto mem_block_manager_allocator = davinci_model_->GetAllocator();
   sink_only_allocator_ = ComGraphMakeShared<gert::memory::SinkOnlyAllocator>();
   sink_only_allocator_->SetAllocator(mem_block_manager_allocator);
@@ -131,8 +132,9 @@ void CustomTaskInfo::UpdateIoAndWorkspaceAddrs(const IowAddrs &iow_addrs) {
                               ? workspace_mem_types_[i] : iow_addrs.workspace_logic_addrs[i].memory_type;
   }
 }
-Status CustomTaskInfo::ConstructCustomKernelContextInputsOutputs(const ge::OpDescPtr &op_desc,
-                                    std::vector<std::unique_ptr<uint8_t[]>> &inputs, std::vector<std::unique_ptr<uint8_t[]>> &outputs) const {
+Status CustomTaskInfo::ConstructCustomKernelContextInputsOutputs(
+    const ge::OpDescPtr &op_desc, std::vector<std::unique_ptr<uint8_t[]>> &inputs,
+    std::vector<std::unique_ptr<uint8_t[]>> &outputs) const {
   size_t invalid_index_num = 0UL;
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
     if (!IsInputDescValid(op_desc->GetInputDesc(static_cast<uint32_t>(i)), invalid_index_num)) {
@@ -174,16 +176,6 @@ Status CustomTaskInfo::ConstructCustomKernelContextInputsOutputs(const ge::OpDes
   return SUCCESS;
 }
 
-// inputs layout is input tensors
-std::vector<void *> GetHoldersRawPtr(const std::vector<std::unique_ptr<uint8_t[]>> &holders) {
-  std::vector<void *> holderRawPtr;
-  holderRawPtr.reserve(holders.size());
-  for (const auto &holder : holders) {
-    (void)holderRawPtr.emplace_back(holder.get());
-  }
-  return holderRawPtr;
-}
-
 Status CustomTaskInfo::Distribute() {
   GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("CustomTaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
@@ -214,6 +206,7 @@ Status CustomTaskInfo::Distribute() {
 Status CustomTaskInfo::Release() {
   rtContext_t ctx = nullptr;
   GE_CHK_RT(rtCtxGetCurrent(&ctx));
+  sink_only_allocator_.reset();
   return SUCCESS;
 }
 
@@ -222,6 +215,13 @@ int64_t CustomTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
   domi::KernelContext context = kernel_def.context();
   return static_cast<int64_t>(context.op_index());
 }
+
+void CustomTaskInfo::PostProcess(const domi::TaskDef &task_def) {
+  const domi::KernelDef &kernel_def = task_def.kernel();
+  const domi::KernelContext& context = kernel_def.context();
+  davinci_model_->SaveDfxInfo(context.op_index(), task_def, *this);
+}
+
 
 REGISTER_TASK_INFO(MODEL_TASK_CUSTOM_KERNEL, CustomTaskInfo);
 }  // namespace ge
