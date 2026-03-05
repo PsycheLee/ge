@@ -33,16 +33,13 @@ inline bool IsLogPrintStdout() {
  return (stdout_flag == 1) ? true : false;
 }
 
-inline int32_t GetCachedLogLevel() {
-  static int32_t cached_level = []() {
-    const char *env_level = getenv("ASCEND_GLOBAL_LOG_LEVEL");
-    return (env_level != nullptr) ? atoi(env_level) : 0x3;  // DLOG_ERROR = 0x3
-  }();
-  return cached_level;
-}
+static int32_t cached_level = []() {
+  const char *env_level = getenv("ASCEND_GLOBAL_LOG_LEVEL");
+  return (env_level != nullptr) ? atoi(env_level) : DLOG_ERROR;  // DLOG_ERROR = 0x3
+}();
 
 inline bool CheckLogLevel(int32_t log_level) {
-  return GetCachedLogLevel() <= log_level;
+  return cached_level <= log_level;
 }
 
 inline uint64_t GetTid() {
