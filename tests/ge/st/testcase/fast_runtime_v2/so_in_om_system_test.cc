@@ -101,7 +101,7 @@ void CreateOpmasterSo2EnvInfoFunc(std::string opp_path, bool env_initialized = f
   system(command.c_str());
 }
 
-// toto test
+// todo test
 /*
 void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = false) {
   auto base_path = EnvPath().GetAirBasePath();
