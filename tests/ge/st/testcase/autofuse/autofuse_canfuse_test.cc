@@ -94,8 +94,8 @@ class TestCanfusePass : public testing::Test {
     mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
     mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
     ge::PlatformContext::GetInstance().Reset();
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
   char old_opp_path_env_[MMPA_MAX_PATH] = {'\0'};
@@ -105,7 +105,7 @@ class TestCanfusePass : public testing::Test {
   std::map<std::string, std::string> graph_options;
   std::map<std::string, std::string> session_options;
   std::map<std::string, std::string> global_options;
-  const char *env;
+  std::string env;
 };
 
 /**
