@@ -904,6 +904,8 @@ class TestAutofuseLoadMatMulStoreNew():
         abs_op.y.axis = [m, n]
         abs_op.y.size = [s0, s2]
         abs_op.y.strides = [s2, ascir.SizeExpr(1)]
+        abs_op.y.vectorized_axis = [n]
+        abs_op.y.vectorized_strides = [ascir.SizeExpr(1)]
 
         # 创建Store操作，将Abs节点的输出连接到Store
         store = ascir.ops.Store("store")
