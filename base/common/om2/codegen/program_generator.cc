@@ -498,7 +498,7 @@ aclError Om2ArgsTable::UpdateHostArgs(size_t index, uintptr_t addr) {
   if (index >= iow_args_addrs_.size()) {
     return ACL_ERROR_FAILURE;
   }
-  OM2_CHK_STATUS(aclrtMemcpy(dev_args_, args_size_, host_args_.data(), args_size_, ACL_MEMCPY_HOST_TO_DEVICE));
+  std::memcpy(iow_args_addrs_[index], &addr, sizeof(addr));
   return ACL_SUCCESS;
 }
 
