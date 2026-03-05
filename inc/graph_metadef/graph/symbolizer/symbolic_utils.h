@@ -20,9 +20,10 @@ class SymbolicUtils {
  public:
   /**
    * @param e 符号
+   * @param str_type 序列化模式, kStrExpr和kStrCpp只有在处理除法的时候有区别，例如Div(a,b): kStrExpr返回a/b，kStrCpp返回Rational(a,b)
    * @brief 序列化，将表达式转换成字符串
    */
-  static std::string ToString(const Expression &e);
+  static std::string ToString(const Expression &e, const StrType str_type = StrType::kStrCpp);
 
   /**
    * @brief 基于之前生成的guard信息判断e1与e2是否相等，仅基于已有guard做校验，不生产新的guard，主要用于内存优化等编译态优化时判断使用
@@ -89,6 +90,12 @@ class SymbolicUtils {
    *         kUnknown: 根据现有guard无法确定大小关系
    */
   static TriBool StaticCheckGe(const Expression &e1, const Expression &e2);
+
+  /**
+  * @brief 将表达式拆成分子除以分母的形式进行序列化，例如表达式Rational(2, 3) * s1，会序列化成(2 * s1) / 3
+  * @param x 要序列化的表达式
+  */
+  static std::string AsNumerDenomToString(const Expression &x);
 
  private:
   static TriBool StaticCheckBool(const Expression &expr);

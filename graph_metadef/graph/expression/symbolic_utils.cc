@@ -14,8 +14,8 @@
 #include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
-std::string SymbolicUtils::ToString(const Expression &e) {
-  auto ret = e.Str(StrType::kStrCpp);
+std::string SymbolicUtils::ToString(const Expression &e, const StrType str_type) {
+  auto ret = e.Str(str_type);
   return (ret != nullptr) ? ret.get() : "invalid expression";
 }
 
@@ -41,6 +41,13 @@ TriBool SymbolicUtils::StaticCheckGt(const Expression &e1, const Expression &e2)
 
 TriBool SymbolicUtils::StaticCheckGe(const Expression &e1, const Expression &e2) {
   return StaticCheckBool(sym::Ge(e1.Simplify(), e2.Simplify()));
+}
+
+std::string SymbolicUtils::AsNumerDenomToString(const Expression &x) {
+  Expression numer;
+  Expression denom;
+  x.AsNumerDenom(numer, denom);
+  return "(" + ToString(numer) + ")" + "/" + "(" + ToString(denom) + ")";
 }
 
 TriBool SymbolicUtils::StaticCheckBool(const Expression &expr) {
