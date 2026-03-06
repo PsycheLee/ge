@@ -30,9 +30,9 @@ std::mutex HcclTaskInfo::hccl_follow_stream_mutex_;
 
 HcclTaskInfo::~HcclTaskInfo() {
   if (private_def_ != nullptr) {
-    const rtError_t ret = rtFreeHost(private_def_);
-    if (ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtFreeHost failed, ret:%d", ret);
+    const aclError ret = aclrtFreeHost(private_def_);
+    if (ret != ACL_SUCCESS) {
+      REPORT_INNER_ERR_MSG("E19999", "Call aclrtFreeHost failed, ret:%d", ret);
       GELOGE(RT_FAILED, "[Call][RtFree] Fail, ret = %d.", ret);
     }
     private_def_ = nullptr;
@@ -210,10 +210,10 @@ Status HcclTaskInfo::SetFollowStream(const ConstOpDescPtr &op_desc) {
 
   const std::lock_guard<std::mutex> lock(hccl_follow_stream_mutex_);
   const int64_t main_stream_id = op_desc->GetStreamId();
-  const std::map<int64_t, std::vector<rtStream_t>> &main_follow_stream_mapping = davinci_model_->GetHcclFolowStream();
+  const std::map<int64_t, std::vector<aclrtStream>> &main_follow_stream_mapping = davinci_model_->GetHcclFolowStream();
 
   if (main_follow_stream_mapping.find(main_stream_id) != main_follow_stream_mapping.end()) {
-    const std::vector<rtStream_t> &follow_stream_usage = main_follow_stream_mapping.at(main_stream_id);
+    const std::vector<aclrtStream> &follow_stream_usage = main_follow_stream_mapping.at(main_stream_id);
     GE_CHECK_GE(hccl_stream_num, 0);
     if (static_cast<size_t>(hccl_stream_num) <= follow_stream_usage.size()) {
       GELOGI("capacity of follow stream is enough to be reused.");
@@ -254,7 +254,7 @@ Status HcclTaskInfo::CreateStream(const int64_t stream_num, const int64_t main_s
   // task num of follow stream can not exceed that of main stream
   const int32_t task_num = davinci_model_->GetTaskNumOfStream(logic_stream_id_);
   for (int64_t i = 0; i < stream_num; ++i) {
-    rtStream_t stream = nullptr;
+    aclrtStream stream = nullptr;
     uint32_t stream_flags = static_cast<uint32_t>(RT_STREAM_PERSISTENT) | static_cast<uint32_t>(RT_STREAM_FORCE_COPY);
     if (isOverflowDetectionOpen) {
       stream_flags |= RT_STREAM_OVERFLOW;
@@ -265,8 +265,8 @@ Status HcclTaskInfo::CreateStream(const int64_t stream_num, const int64_t main_s
     davinci_model_->PushHcclStream(stream);
 
     // Create slave stream, inactive by default, activated by hccl
-    GE_CHK_RT_RET(aclmdlRIBindStream(davinci_model_->GetRtModelHandle(), stream,
-                                     static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_DEFAULT)));
+    GE_CHK_RT_RET(rtModelBindStream(davinci_model_->GetRtModelHandle(), stream,
+                                    static_cast<uint32_t>(RT_MODEL_WAIT_ACTIVE_STREAM)));
     GELOGD("hccl_stream addr is=%p", stream);
     davinci_model_->SaveHcclFollowStream(main_stream_id, stream);
   }
@@ -670,9 +670,9 @@ void HcclTaskInfo::GetPrivateDefByTaskDef(const OpDescPtr &op_desc, const domi::
   const std::string &private_def_temp = task.private_def();
   if ((!private_def_temp.empty()) && (private_def_temp.size() <= static_cast<size_t>(UINT32_MAX))) {
     private_def_len_ = static_cast<uint32_t>(private_def_temp.size());
-    GE_CHK_RT_EXEC(rtMallocHost(&private_def_, static_cast<uint64_t>(private_def_len_), GE_MODULE_NAME_U16), return);
-    GE_CHK_RT_EXEC(rtMemcpy(private_def_, static_cast<uint64_t>(private_def_len_), task.private_def().c_str(),
-                   static_cast<uint64_t>(private_def_len_), RT_MEMCPY_HOST_TO_HOST), return);
+    GE_CHK_RT_EXEC(aclrtMallocHost(&private_def_, static_cast<uint64_t>(private_def_len_)), return);
+    GE_CHK_RT_EXEC(aclrtMemcpy(private_def_, static_cast<uint64_t>(private_def_len_), task.private_def().c_str(),
+        static_cast<uint64_t>(private_def_len_), ACL_MEMCPY_HOST_TO_HOST), return);
     GELOGI("The first address of the custom info, privateDef=%p.", private_def_);
   }
 }
@@ -852,7 +852,7 @@ bool HcclTaskInfo::IsFeatureBaseRefreshable(const ge::DavinciModel *const davinc
 Status HcclTaskInfo::AssembleAttachedRtStream(GETaskInfo &ge_task_info) const {
   GE_CHECK_NOTNULL(hccl_op_desc_);
   GE_CHECK_NOTNULL(davinci_model_);
-  const std::vector<rtStream_t> &stream_list = davinci_model_->GetStreamList();
+  const std::vector<aclrtStream> &stream_list = davinci_model_->GetStreamList();
   const auto stream_ids = hccl_op_desc_->GetAttachedStreamIds();
   for (const auto stream_id : stream_ids) {
     if (stream_id < 0) {

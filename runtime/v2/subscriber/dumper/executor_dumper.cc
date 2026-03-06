@@ -14,6 +14,7 @@
 #include <aicore/launch_kernel/ai_core_launch_kernel.h>
 #include <tuning_utils.h>
 #include <dlog_pub.h>
+#include "acl/acl_rt.h"
 #include "common/checker.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
@@ -93,10 +94,10 @@ ge::Status CopyH2D(const void *host_addr, const ge::GeTensorDesc &td, const size
       (builtin_tensor_data_size == 0UL) || (builtin_tensor_data_size >= static_cast<uint64_t>(tensor_size));
   GE_ASSERT_TRUE(is_tensor_size_valid, "Built in tensor data size %zu < calc_tensor_size %zu, do nothing.",
                  builtin_tensor_data_size, tensor_size);
-  GE_ASSERT_RT_OK(rtMalloc(&device_addr, tensor_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  GE_ASSERT_RT_OK(aclrtMalloc(&device_addr, tensor_size, ACL_MEM_TYPE_HIGH_BAND_WIDTH));
   allocated_mem.emplace_back(device_addr);
   dump_addrs.emplace_back(reinterpret_cast<uintptr_t>(device_addr));
-  GE_ASSERT_RT_OK(rtMemcpy(device_addr, tensor_size, host_addr, tensor_size, RT_MEMCPY_HOST_TO_DEVICE));
+  GE_ASSERT_RT_OK(aclrtMemcpy(device_addr, tensor_size, host_addr, tensor_size, ACL_MEMCPY_HOST_TO_DEVICE));
   return ge::SUCCESS;
 }
 
@@ -178,7 +179,7 @@ bool IsNeedCheckOverflowNode(const char *const node_type) {
          IsExecuteOpFuncNode(node_type) || IsExecuteOplaunchNode(node_type) || IsDavinciModelExecute(node_type) ||
          IsCustomOpFuncNode(node_type);
 }
-ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_overflow) {
+ge::Status CheckOverflow(const Node &node, const aclrtStream stream, bool &is_overflow) {
   auto timeout = ge::GetContext().StreamSyncTimeout();
   const auto rt_ret = aclrtSynchronizeStreamWithTimeout(stream, timeout);
   if ((rt_ret == ACL_ERROR_RT_OVER_FLOW) || (rt_ret == ACL_ERROR_RT_AICORE_OVER_FLOW) ||
@@ -232,7 +233,7 @@ bool GetKeyAndCallbackByKernel(const std::string &kernel_type, const KernelConte
 }
 
 ge::Status NormalProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *dumper, NodeDumpUnit &dump_unit,
-                           ge::ExtraOpInfo &extra_dump_unit, rtStream_t &stream) {
+                           ge::ExtraOpInfo &extra_dump_unit, aclrtStream &stream) {
   if (UpdateAddrsForExceptionDump(dump_unit, true, extra_dump_unit.input_addrs) == ge::SUCCESS &&
       UpdateAddrsForExceptionDump(dump_unit, false, extra_dump_unit.output_addrs) == ge::SUCCESS) {
     uint32_t task_id = 0U;
@@ -248,7 +249,7 @@ ge::Status NormalProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *du
 }
 
 ge::Status FftsPlusProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *dumper, NodeDumpUnit &dump_unit,
-                             ge::ExtraOpInfo &extra_dump_unit, const rtStream_t &stream) {
+                             ge::ExtraOpInfo &extra_dump_unit, const aclrtStream &stream) {
   (void) stream;
   int32_t device_id = 0;
   GE_CHK_RT_RET(aclrtGetDevice(&device_id));
@@ -275,7 +276,7 @@ ge::Status FftsPlusProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *
 
 enum class ProcessorType { kNormal = 0U, kFftsPlus, kEnd };
 const std::array<
-    std::function<ge::Status(const ge::OpDescPtr &, ge::ExceptionDumper *, NodeDumpUnit &, ge::ExtraOpInfo &, rtStream_t &)>,
+    std::function<ge::Status(const ge::OpDescPtr &, ge::ExceptionDumper *, NodeDumpUnit &, ge::ExtraOpInfo &, aclrtStream &)>,
     static_cast<uint32_t>(ProcessorType::kEnd)>
     processors = {NormalProcessor, FftsPlusProcessor};
 
@@ -777,7 +778,7 @@ ExecutorDumper::~ExecutorDumper() {
   }
 
   if (global_step_addr_ != 0U) {
-    GE_CHK_RT(rtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
+    GE_CHK_RT(aclrtFree(ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_))));
     global_step_addr_ = 0U;
   }
 }
@@ -935,10 +936,10 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   std::vector<void *> allocated_output_mem{};
   const auto callback = [&allocated_input_mem, &allocated_output_mem, &dump_unit]() {
     for (auto &mem : allocated_input_mem) {
-      GE_CHK_RT(rtFree(mem));
+      GE_CHK_RT(aclrtFree(mem));
     }
     for (auto &mem : allocated_output_mem) {
-      GE_CHK_RT(rtFree(mem));
+      GE_CHK_RT(aclrtFree(mem));
     }
     dump_unit.Clear();
   };
@@ -985,7 +986,7 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   auto rt_streams =
       reinterpret_cast<Chain *>(execution_data->base_ed.input_values[stream_idx])->GetValue<ContinuousVector *>();
   GE_ASSERT_NOTNULL(rt_streams);
-  auto stream = *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
+  auto stream = *(reinterpret_cast<aclrtStream *>(rt_streams->MutableData()) + 0U);
   GE_ASSERT_SUCCESS(GetKernelStream(exe_node, stream));
   dump_op.SetDumpInfo(dump_properties, op_desc_dump, input_addrs, output_addrs, stream);
   dump_op.SetWorkspaceAddrs(dump_unit.workspace_info);
@@ -1126,12 +1127,13 @@ ge::Status ExecutorDumper::FillDumpInfoByKernel(const Node &node) {
 ge::Status ExecutorDumper::UpdateStepNum() {
   void *step_id = nullptr;
   if (global_step_addr_ == 0U) {
-    GE_CHK_RT_RET(rtMalloc(&step_id, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(aclrtMalloc(&step_id, sizeof(uint64_t), ACL_MEM_TYPE_HIGH_BAND_WIDTH));
     global_step_addr_ = static_cast<uintptr_t>(ge::PtrToValue(step_id));
   }
   step_id = ge::ValueToPtr(static_cast<uint64_t>(global_step_addr_));
   GELOGI("Update step, addr:%p, iteration_num:%zu", step_id, iteration_num_);
-  GE_ASSERT_RT_OK(rtMemcpy(step_id, sizeof(uint64_t), &iteration_num_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
+  GE_ASSERT_RT_OK(aclrtMemcpy(step_id, sizeof(uint64_t), &iteration_num_,
+      sizeof(uint64_t), ACL_MEMCPY_HOST_TO_DEVICE));
   return ge::SUCCESS;
 }
 
@@ -1148,7 +1150,7 @@ ge::Status ExecutorDumper::DoStreamSyncAfterFftsTask(const Node *node) {
   auto rt_streams =
       reinterpret_cast<Chain *>(execution_data->base_ed.input_values[stream_idx])->GetValue<ContinuousVector *>();
   GE_ASSERT_NOTNULL(rt_streams);
-  auto stream = *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
+  auto stream = *(reinterpret_cast<aclrtStream *>(rt_streams->MutableData()) + 0U);
   GE_ASSERT_SUCCESS(GetKernelStream(node, stream));
   GE_ASSERT_SUCCESS(DoRtStreamSyncWithTimeout(stream));
   return ge::SUCCESS;
@@ -1289,7 +1291,7 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const Node &node, const char *ke
   auto rt_streams =
       reinterpret_cast<Chain *>(execution_data->base_ed.input_values[stream_idx])->GetValue<ContinuousVector *>();
   GE_ASSERT_NOTNULL(rt_streams);
-  auto stream = *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
+  auto stream = *(reinterpret_cast<aclrtStream *>(rt_streams->MutableData()) + 0U);
   GE_ASSERT_SUCCESS(GetKernelStream(&node, stream));
   const auto processor_type = dump_unit.context_list.empty() ? ProcessorType::kNormal : ProcessorType::kFftsPlus;
   GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, dumper, dump_unit,
@@ -1373,7 +1375,7 @@ ge::Status ExecutorDumper::SetOverflowDumpFlag(ExecutorEvent event, const Node &
   }
   if ((event == kExecuteEnd) && (IsNeedCheckOverflowNode(kernel_type))) {
     bool is_overflow = false;
-    rtStream_t cur_stream = *(reinterpret_cast<rtStream_t *>(streams_->MutableData()));
+    aclrtStream cur_stream = *(reinterpret_cast<aclrtStream *>(streams_->MutableData()));
     GE_ASSERT_SUCCESS(GetKernelStream(&node, cur_stream));
     GE_ASSERT_SUCCESS(CheckOverflow(node, cur_stream, is_overflow));
     if (is_overflow) {
@@ -1433,7 +1435,7 @@ ge::Status ExecutorDumper::DumpOpDebug() {
   LoadDumpTaskForDavinciModels(true);
   const uint32_t op_debug_mode = dump_properties.GetOpDebugMode();
   for (size_t i = 0U; i < streams_->GetSize(); ++i) {
-    auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
+    auto rt_stream = *(reinterpret_cast<const aclrtStream *>(streams_->GetData()) + i);
     auto data_dumper = std::make_shared<ge::DataDumper>(nullptr);
     data_dumpers_.emplace_back(data_dumper);
     auto op_debug_register = std::make_shared<ge::OpdebugRegister>();
@@ -1474,7 +1476,7 @@ ge::Status ExecutorDumper::ClearDumpOpDebug() {
   GE_ASSERT_TRUE(streams_->GetSize() == data_dumpers_.size());
   GE_ASSERT_TRUE(op_debug_registers_.size() == streams_->GetSize());
   for (size_t i = 0U; i < streams_->GetSize(); ++i) {
-    auto rt_stream = *(reinterpret_cast<const rtStream_t *>(streams_->GetData()) + i);
+    auto rt_stream = *(reinterpret_cast<const aclrtStream *>(streams_->GetData()) + i);
     op_debug_registers_[i]->UnregisterDebugForStream(rt_stream);
     // Unload dump info by model_id when there is no static subgraph in model
     GE_ASSERT_SUCCESS(data_dumpers_[i]->UnloadDumpInfoByModel(extend_info_->model_id));

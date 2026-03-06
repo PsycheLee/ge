@@ -128,7 +128,7 @@ Status EnsureModelVarMemoryMalloced(const GeRootModelPtr &model, const std::shar
   return SUCCESS;
 }
 
-ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
+ge::Status DoRtStreamSyncWithTimeout(aclrtStream stream) {
   auto timeout = ge::GetContext().StreamSyncTimeout();
   auto rt_ret = aclrtSynchronizeStreamWithTimeout(stream, timeout);
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
@@ -348,8 +348,8 @@ Status GraphVarVisitor::CopySharedConstant(const std::shared_ptr<ge::VarManager>
   for (const auto &helper : helpers) {
     if (!var_manager->CheckAndSetVarLoaded(helper.op_desc, device_id)) {
       GELOGD("Copy constant %s size %ld to device addr %p", helper.op_desc->GetNamePtr(), helper.size, helper.addr);
-      GE_ASSERT_RT_OK(rtMemcpy(helper.addr, helper.size, helper.weight->GetData().data(),
-                               helper.weight->GetData().size(), RT_MEMCPY_HOST_TO_DEVICE));
+      GE_ASSERT_RT_OK(aclrtMemcpy(helper.addr, helper.size, helper.weight->GetData().data(),
+          helper.weight->GetData().size(), ACL_MEMCPY_HOST_TO_DEVICE));
     } else {
       GELOGD("Constant %s size %ld has been loaded to device addr %p, no need to reload.", helper.op_desc->GetNamePtr(),
              helper.size, helper.addr);
@@ -624,7 +624,7 @@ Status GraphVarVisitor::GetVarShapeAndMemory(const std::string &id, gert::Storag
   return SUCCESS;
 }
 
-HybridModelRtV2Executor::HybridModelRtV2Executor(HybridModel *const model, uint32_t device_id, const rtStream_t stream)
+HybridModelRtV2Executor::HybridModelRtV2Executor(HybridModel *const model, uint32_t device_id, const aclrtStream stream)
     : HybridModelExecutor(model, device_id, stream), num_inputs_(0U), num_outputs_(0U) {
 }
 
@@ -911,14 +911,14 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
  * rt_outputs_保存gert::Tensor裸指针，指向outputs中的对象。outputs.clear()会触发内存释放，
  * 因此rt_outputs_中变成了无效指针，在为外部StepDoneV2中会赋值为null。
  */
-Status HybridModelRtV2Executor::RecycleOutputs(std::vector<gert::Tensor> &outputs, const rtStream_t stream) const {
+Status HybridModelRtV2Executor::RecycleOutputs(std::vector<gert::Tensor> &outputs, const aclrtStream stream) const {
   GELOGI("recycle outputs. graph %s, stream: %p", name_.c_str(), stream);
   outputs.clear();
   GE_ASSERT_SUCCESS(AllocatorRecycle(stream_));
   return SUCCESS;
 }
 
-Status HybridModelRtV2Executor::AllocatorRecycle(const rtStream_t stream) const {
+Status HybridModelRtV2Executor::AllocatorRecycle(const aclrtStream stream) const {
   const auto allocators = const_cast<ScalableAllocatorManager *>(&allocator_manager_)->GetAllocator("", stream);
   if (allocators != nullptr) {
     auto *allocator =
@@ -1011,7 +1011,7 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
       if (logLevel <= DLOG_DEBUG) {
         GELOGD(
             "input[%zu] addres = %p, size = %zu, placement = %u, which is on device, no need do alloc memory and "
-            "rtmemcpy", i, address, size, inputs[i].GetPlacement());
+            "aclrtmemcpy", i, address, size, inputs[i].GetPlacement());
       }
     } else {
       GE_ASSERT(gert::TensorPlacementUtils::IsOnHostNotFollowing(inputs[i].GetPlacement()),
@@ -1024,7 +1024,7 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
   return SUCCESS;
 }
 
-Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t stream) {
+Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const aclrtStream stream) {
   bool update_stream_core_num = false;
   if (!run_ctx_.aicore_num_str_.empty()) {
     int32_t aicore_num = -1;
@@ -1053,7 +1053,7 @@ Status HybridModelRtV2Executor::TryUpdateStreamCoreLimits(const rtStream_t strea
 }
 
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::Tensor> &inputs,
-                                                       std::vector<gert::Tensor> &outputs, const rtStream_t stream) {
+                                                       std::vector<gert::Tensor> &outputs, const aclrtStream stream) {
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
@@ -1112,7 +1112,7 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<gert::T
 }
 
 Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTensor> &inputs,
-                                                       std::vector<GeTensor> &outputs, const rtStream_t stream) {
+                                                       std::vector<GeTensor> &outputs, const aclrtStream stream) {
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
     GELOGI("Start execute ExecuteWithStreamAsync with rtv2 executor of graph %s", name_.c_str());
@@ -1156,7 +1156,7 @@ Status HybridModelRtV2Executor::ExecuteWithStreamAsync(const std::vector<GeTenso
     } else if (gert::TensorPlacementUtils::IsOnDevice(rt_input->GetPlacement())) {
       GELOGD(
           "input[%zu] addres = %p, size = %zu, placement = %u, which is on device, no need do alloc memory and "
-          "rtmemcpy", i, address, size, rt_input->GetPlacement());
+          "aclrtmemcpy", i, address, size, rt_input->GetPlacement());
     } else {
       GE_ASSERT(gert::TensorPlacementUtils::IsOnHostNotFollowing(rt_input->GetPlacement()),
                 "Input %zu has unexpected placement %d", i, rt_input->GetPlacement());
@@ -1272,7 +1272,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
     if (run_ctx_.host_exec_flag_) {
       input->SetData(gert::TensorData(input_data.blobs[i].data, nullptr, input_data.blobs[i].length, gert::kOnHost));
     } else if (input_data.blobs[i].placement == static_cast<uint32_t>(Placement::kPlacementDevice)) {
-      GELOGD("Construct RT2 input index[%u], placement: %u, no need to execute rtMemcpy.", i,
+      GELOGD("Construct RT2 input index[%u], placement: %u, no need to execute aclrtMemcpy.", i,
              input_data.blobs[i].placement);
       input->SetData(
           gert::TensorData(input_data.blobs[i].data, nullptr, input_data.blobs[i].length, gert::kOnDeviceHbm));
@@ -1284,7 +1284,7 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
         size_t data_size = 0U;
         TensorTransUtils::AllocDeviceMemory(allocator, ge_tensor_length, *input, mem_block_to_keep, data_size);
         if (ge_tensor_length <= 0) {
-          GELOGD("Skip input[%zu] with length %zu, no need to execute rtMemcpy.", i, input_data.blobs[i].length);
+          GELOGD("Skip input[%zu] with length %zu, no need to execute aclrtMemcpy.", i, input_data.blobs[i].length);
           input_mem_block.emplace_back(mem_block_to_keep);
           continue;
         }
@@ -1425,7 +1425,7 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
       ref_input->SetData(gert::TensorData(const_cast<void *>(arg_input.GetAddr()), nullptr,
         arg_input.GetSize(), gert::kOnHost));
     } else if (arg_input.GetPlacement() == gert::TensorPlacement::kOnDeviceHbm) {
-      GELOGD("Construct RT2 ref_input index[%u], placement: %u, no need to execute rtMemcpy.", i,
+      GELOGD("Construct RT2 ref_input index[%u], placement: %u, no need to execute aclrtMemcpy.", i,
              gert::TensorPlacement::kOnDeviceHbm);
       ref_input->SetData(gert::TensorData(const_cast<void *>(arg_input.GetAddr()), nullptr,
         arg_input.GetSize(), gert::kOnDeviceHbm));
@@ -1437,7 +1437,7 @@ Status HybridModelRtV2Executor::Execute(const std::vector<gert::Tensor> &inputs,
         size_t data_size = 0U;
         GE_ASSERT_SUCCESS(TensorTransUtils::AllocDeviceMemory(allocator, src_tensor_length, *ref_input, mem_block_to_keep, data_size));
         if (src_tensor_length == 0) {
-          GELOGD("Skip ref_input[%zu] with length %zu, no need to execute rtMemcpy.", i, arg_input.GetSize());
+          GELOGD("Skip ref_input[%zu] with length %zu, no need to execute aclrtMemcpy.", i, arg_input.GetSize());
           input_mem_block.emplace_back(mem_block_to_keep);
           continue;
         }

@@ -167,11 +167,11 @@ inline bool IsNoTaskAndDumpNeeded(const OpDescPtr &op_desc) {
   return save_dump_info;
 }
 
-inline rtMemcpyKind_t GetRtMemcpyKindByPlacement(const uint32_t placement, const bool out2model) {
+inline aclrtMemcpyKind GetRtMemcpyKindByPlacement(const uint32_t placement, const bool out2model) {
   if (out2model) {
-    return (placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE : RT_MEMCPY_DEVICE_TO_DEVICE;
+    return (placement == kPlaceHostData) ? ACL_MEMCPY_HOST_TO_DEVICE : ACL_MEMCPY_DEVICE_TO_DEVICE;
   }
-  return (placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
+  return (placement == kPlaceHostData) ? ACL_MEMCPY_DEVICE_TO_HOST : ACL_MEMCPY_DEVICE_TO_DEVICE;
 }
 
 bool IsEventWaitNode(const ge::OpDescPtr &op_desc) {
@@ -458,7 +458,7 @@ void DavinciModel::ClearTaskAddrs() {
 
 void DavinciModel::UnbindHcomStream() {
   for (size_t i = 0U; i < all_hccl_stream_list_.size(); ++i) {
-    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != ACL_SUCCESS,
+    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, all_hccl_stream_list_[i]) != RT_ERROR_NONE,
                "Unbind hccl stream from model failed, Index: %zu", i);
   }
 }
@@ -550,8 +550,8 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
     }
     GELOGI("[IMAS]InitWeightMem graph_%u MallocMemory type[W] memaddr[0x%" PRIx64 "] mem_size[%zu]",
       runtime_param_.graph_id, weights_mem_base_, weights_size);
-    GE_CHK_RT_RET(rtMemcpy(ValueToPtr(weights_mem_base_), weights_size, ge_model_->GetWeightData(), weights_size,
-                           RT_MEMCPY_HOST_TO_DEVICE));
+    GE_CHK_RT_RET(aclrtMemcpy(ValueToPtr(weights_mem_base_), weights_size, ge_model_->GetWeightData(), weights_size,
+        ACL_MEMCPY_HOST_TO_DEVICE));
     GELOGI("copy weights data to device");
   }
   dev_mem_statistic_.alloc_size += weights_size;
@@ -718,12 +718,9 @@ Status DavinciModel::BindModelStream() {
   for (const auto &pair : first_task_id_to_stream) {
     auto stream_id = pair.second;
     const auto bind_flag =
-        (active_stream_indication_.count(stream_id) == 0U) ?
-        ACL_MODEL_STREAM_FLAG_HEAD : ACL_MODEL_STREAM_FLAG_DEFAULT;
-    GELOGI("aclmdlRIBindStream[%zu] stream: %p, flag: %#x",
-        stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
-    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_,
-        stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
+      (active_stream_indication_.count(stream_id) == 0U) ? RT_HEAD_STREAM : RT_INVALID_FLAG;
+    GELOGI("rtModelBindStream[%zu] stream: %p, flag: %#x", stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
+    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
   }
   is_stream_list_bind_ = true;
   return SUCCESS;
@@ -739,9 +736,9 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     ConstructActiveMemBaseAddrs();
     // 此时已经确定了执行时是否走算子化刷新，使用正确的device地址来 更新对应io的device地址
     GE_ASSERT_SUCCESS(InitCopyHostInputInfos());
-    rtStream_t stream = nullptr;
-    GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
-    GE_MAKE_GUARD_RTSTREAM(stream);
+    aclrtStream stream = nullptr;
+    GE_CHK_RT_RET(aclrtCreateStream(&stream));
+    GE_MAKE_GUARD_ACLRTSTREAM(stream);
     // 加载阶段同老流程走全量model args h2d拷贝
     GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, stream, kModelLoadStage));
     args_manager_.InitDfxStatsticsEnd();
@@ -766,7 +763,7 @@ Status DavinciModel::CreateHcclGroupOrderedEvent() {
   int32_t device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   for (const auto &group_id : hccl_group_id_set_) {
-    rtStream_t stream = nullptr;
+    aclrtStream stream = nullptr;
     if (HcomTopoInfo::Instance().GetGroupOrderedStream(device_id, group_id.c_str(), stream) != GRAPH_SUCCESS) {
       GELOGW("Cannot get hccl group order stream by deviceid:%d, group id:%s", device_id, group_id.c_str());
     } else {
@@ -1433,23 +1430,14 @@ Status DavinciModel::InitRuntimeResource() {
   GE_ASSERT_SUCCESS(
       TransStrToMap(split_stream_2_logical_stream_str, split_logic_stream_2_origin_logic_stream_));
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
-
-  const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
-  GE_CHECK_NOTNULL(reusable_stream_allocator_);
   for (uint32_t i = 0U; i < runtime_param_.stream_num; ++i) {
-    uint32_t stream_flags = RT_STREAM_PERSISTENT;
+    uint32_t stream_flags = ACL_STREAM_PERSISTENT;
     if (huge_streams.count(static_cast<int32_t>(i)) > 0U) {
       GELOGI("Stream %u is huge stream.", i);
-      stream_flags |= RT_STREAM_HUGE;
-    }
-    if (hcom_streams_.count(i) > 0U || hcom_attach_streams_.count(i) > 0U) {
-      stream_flags |= RT_STREAM_FORCE_COPY;
-    }
-    if (isOverflowDetectionOpen) {
-      stream_flags |= RT_STREAM_OVERFLOW;
+      stream_flags |= ACL_STREAM_HUGE;
     }
 
-    rtStream_t stream = nullptr;
+    aclrtStream stream = nullptr;
     uint32_t task_num = 0U;
     // some graphs may have no task such as variable graph
     if (stream_task_num_.find(i) != stream_task_num_.end()) {
@@ -2188,7 +2176,7 @@ Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
     GE_ASSERT_NOTNULL(addr);
     saved_task_addrs_[op_desc] = addr;
 
-    GE_CHK_RT_RET(rtMemcpy(addr, addr_size, device_addrs.data(), addr_size, RT_MEMCPY_HOST_TO_DEVICE));
+    GE_CHK_RT_RET(aclrtMemcpy(addr, addr_size, device_addrs.data(), addr_size, ACL_MEMCPY_HOST_TO_DEVICE));
   }
 
   return SUCCESS;
@@ -3126,7 +3114,7 @@ void* DavinciModel::GetMemEventIdAddr(const uint32_t mem_event_id) {
     const size_t mem_event_size = 8;
     void *cur_mem = MallocDynamicMemory(mem_event_size);
     GE_ASSERT_NOTNULL(cur_mem);
-    (void)rtMemset(cur_mem, mem_event_size, 0, mem_event_size);
+    (void)aclrtMemset(cur_mem, mem_event_size, 0, mem_event_size);
     mem_event_id_mem_map_[mem_event_id] = cur_mem;
     GELOGI("append mem_event_id %u, addr is %p", mem_event_id, cur_mem);
     return cur_mem;
@@ -3139,7 +3127,7 @@ void* DavinciModel::GetMemEventIdAddr(const uint32_t mem_event_id) {
 /// @param [in] stream_id: Logical stream id.
 /// @param [out] stream: rt stream.
 /// @return Status
-Status DavinciModel::GetOpStream(const OpDescPtr &op_desc, const size_t stream_id, rtStream_t &stream) {
+Status DavinciModel::GetOpStream(const OpDescPtr &op_desc, const size_t stream_id, aclrtStream &stream) {
   if (stream_list_.size() == 1U) {
     stream = stream_list_[0U];
   } else if (stream_list_.size() > stream_id) {
@@ -3183,7 +3171,7 @@ Status DavinciModel::InitLabelSet(const OpDescPtr &op_desc) {
     return INTERNAL_ERROR;
   }
 
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   const size_t stream_id = static_cast<size_t>(op_desc->GetStreamId());
   GE_CHK_STATUS_RET_NOLOG(GetOpStream(op_desc, stream_id, stream));
 
@@ -4409,8 +4397,8 @@ Status DavinciModel::GetOutputDescInfo(std::vector<InputOutputDescInfo> &output_
 static Status CopyInputForNoTiling(const InputData &input_data, const size_t data_idx, void *&mem_addr) {
   RuntimeTensorDesc tensor_desc;
   // copy data_addr from tensor_desc addr
-  GE_CHK_RT_RET(rtMemcpy(&tensor_desc, sizeof(RuntimeTensorDesc), mem_addr, sizeof(RuntimeTensorDesc),
-      RT_MEMCPY_DEVICE_TO_HOST));
+  GE_CHK_RT_RET(aclrtMemcpy(&tensor_desc, sizeof(RuntimeTensorDesc), mem_addr, sizeof(RuntimeTensorDesc),
+      ACL_MEMCPY_DEVICE_TO_HOST));
   if (data_idx >= input_data.shapes.size()) {
     GELOGE(PARAM_INVALID, "invalid index[%zu], input shape size[%zu]", data_idx, input_data.shapes.size());
     return PARAM_INVALID;
@@ -4428,8 +4416,8 @@ static Status CopyInputForNoTiling(const InputData &input_data, const size_t dat
   }
   // fill actual shape and copy to tensor_desc addr
   GE_CHK_RT_RET(
-      rtMemcpy(mem_addr, sizeof(RuntimeTensorDesc), &tensor_desc, sizeof(RuntimeTensorDesc),
-      RT_MEMCPY_HOST_TO_DEVICE));
+      aclrtMemcpy(mem_addr, sizeof(RuntimeTensorDesc), &tensor_desc, sizeof(RuntimeTensorDesc),
+      ACL_MEMCPY_HOST_TO_DEVICE));
   mem_addr = ValueToPtr(tensor_desc.data_addr);
   GELOGD("copy tensor desc for no tiling, data_addr:%p, dim:%" PRId64, mem_addr, tensor_desc.shape[0]);
   return SUCCESS;
@@ -4494,8 +4482,8 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     // 目前只有开启了批拷贝开关+H2D场景支持batch memcpy
     memcpy_batch_params_.device_id = cur_device_id;
-    if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
-      GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
+    if (!enable_input_batch_cpy_ || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
+      GE_CHK_RT_RET(aclrtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
       MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
       TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
@@ -4539,7 +4527,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     const auto &merge_copy_offset = input_index_to_merge_copy_offset_.find(data_idx);
 
-    if ((kind != RT_MEMCPY_HOST_TO_DEVICE) || (merge_copy_offset == input_index_to_merge_copy_offset_.end())) {
+    if ((kind != ACL_MEMCPY_HOST_TO_DEVICE) || (merge_copy_offset == input_index_to_merge_copy_offset_.end())) {
       GELOGD("index[%zu] push back to non_merge_copy_indexs", data_idx);
       non_merge_copy_indexs.push_back(data_idx);
       continue;
@@ -4567,8 +4555,8 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
          input_merge_copy_mem_size_);
   GE_CHECK_NOTNULL(input_merge_copy_device_addr,
                    "invalid input_merge_copy_device_addr value, input_merge_copy_device_addr is nullptr");
-  GE_CHK_RT_RET(rtMemcpy(input_merge_copy_device_addr, input_merge_copy_mem_size_, input_merge_copy_mem_base_.get(),
-                         input_merge_copy_mem_size_, RT_MEMCPY_HOST_TO_DEVICE));
+  GE_CHK_RT_RET(aclrtMemcpy(input_merge_copy_device_addr, input_merge_copy_mem_size_, input_merge_copy_mem_base_.get(),
+      input_merge_copy_mem_size_, ACL_MEMCPY_HOST_TO_DEVICE));
   // copy non merge copy input
 
   int32_t cur_device_id = -1;
@@ -4590,9 +4578,9 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     // 目前只有H2D场景支持batch memcpy
     memcpy_batch_params_.device_id = cur_device_id;
-    if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
-      GELOGD("Call rtMemcpy for non_merge_copy_indexs");
-      GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
+    if (!enable_input_batch_cpy_ || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
+      GELOGD("Call aclrtMemcpy for non_merge_copy_indexs");
+      GE_CHK_RT_RET(aclrtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
     } else {
       MemcpyParam memcpy_param {mem_addr, data_size, data_buf.data, data_buf.length, idx++};
       TensorTransUtils::AddMemcpyBatchParam(memcpy_param, memcpy_batch_params_);
@@ -4973,7 +4961,7 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
     GE_ASSERT_TRUE((id < logical_mem_allocations_.size()), "invalid id:%zu, active_allocations size:%zu",
                    id, logical_mem_allocations_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
-    const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
+    const auto kind = (buffer_placement == kPlaceHostData) ? ACL_MEMCPY_DEVICE_TO_HOST : ACL_MEMCPY_DEVICE_TO_DEVICE;
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ForceCopy%s] model_id:%u, output_index:%u, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", dst_addr:%p, "
              "dst_size:%" PRIu64 ", src_addr:%p, src_size:%" PRIu64 ", async_mode:%d, kind:%d",
@@ -4986,10 +4974,9 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
     }
 
     if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsyncWithoutCheckKind(data, buffer_length, src_addr, data_size,
-                                                  kind, rt_model_stream_));
+      GE_CHK_RT_RET(aclrtMemcpyAsync(data, buffer_length, src_addr, data_size, kind, rt_model_stream_));
     } else {
-      GE_CHK_RT_RET(rtMemcpy(data, buffer_length, src_addr, data_size, kind));
+      GE_CHK_RT_RET(aclrtMemcpy(data, buffer_length, src_addr, data_size, kind));
     }
   }
 
@@ -5027,7 +5014,8 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
     GE_ASSERT_TRUE((id < logical_mem_allocations_.size()), "invalid id:%zu, active_allocations size:%zu",
                    id, logical_mem_allocations_.size());
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
-    const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_DEVICE_TO_HOST;
+    const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ?
+        ACL_MEMCPY_DEVICE_TO_DEVICE : ACL_MEMCPY_DEVICE_TO_HOST;
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", "
              "dst_addr:%p, dst_size:%" PRIu64 ", src_addr:%p, src_size:%" PRIu64 ", async_mode:%d, kind:%d",
@@ -5040,10 +5028,9 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
     }
 
     if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsyncWithoutCheckKind(data, buffer_length, src_addr, data_size,
-                                                  kind, rt_model_stream_));
+      GE_CHK_RT_RET(aclrtMemcpyAsync(data, buffer_length, src_addr, data_size, kind, rt_model_stream_));
     } else {
-      GE_CHK_RT_RET(rtMemcpy(data, buffer_length, src_addr, data_size, kind));
+      GE_CHK_RT_RET(aclrtMemcpy(data, buffer_length, src_addr, data_size, kind));
     }
   }
 
@@ -5054,11 +5041,11 @@ Status DavinciModel::UpdateStepInfoWithStream() {
   // iterator_count_ used both in tran and inferance, to get(or manager) resouces between diffrence run times
   if ((global_step_addr_ != 0U) && (global_step_size_ != 0U)) {
     if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsync(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
-                                  &iterator_count_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE_EX, rt_model_stream_));
+      GE_CHK_RT_RET(aclrtMemcpyAsync(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
+          &iterator_count_, sizeof(uint64_t), ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE, rt_model_stream_));
     } else {
-      GE_CHK_RT_RET(rtMemcpy(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
-                             &iterator_count_, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
+      GE_CHK_RT_RET(aclrtMemcpy(ValueToPtr(static_cast<uint64_t>(global_step_addr_)), global_step_size_,
+          &iterator_count_, sizeof(uint64_t), ACL_MEMCPY_HOST_TO_DEVICE));
     }
   }
   return SUCCESS;
@@ -5099,7 +5086,7 @@ Status DavinciModel::CopyOutputData(const OutputData &output_data,
 /// @already malloced in ModelLoad, no need to malloc again
 /// @param [in] data_id: the index of output_data
 /// @param [in/out] output_data: real user output_data
-/// @param [in] kind: the kind of rtMemcpy
+/// @param [in] kind: the kind of aclrtMemcpy
 /// @return Status result
 /// @author
 ///
@@ -5130,7 +5117,7 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
     void *output_addr = output.second.GetBasicAddr();
     const DataBuffer &buffer = blobs.at(output_idx);
     auto kind = GetRtMemcpyKindByPlacement(buffer.placement, false);
-    const bool feed_by_zero_copy = (kind == RT_MEMCPY_DEVICE_TO_DEVICE) &&
+    const bool feed_by_zero_copy = (kind == ACL_MEMCPY_DEVICE_TO_DEVICE) &&
                                    (copy_only_addrs_.Count(PtrToValue(output_addr)) == 0);
     if (feed_by_zero_copy) {
       continue;  // Skip: Feed by zero copy.
@@ -5158,16 +5145,16 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
       }
     }
     const uint64_t copied_size = static_cast<uint64_t>(data_size);
-    kind = (is_async_mode_ && (kind == RT_MEMCPY_HOST_TO_DEVICE)) ? RT_MEMCPY_HOST_TO_DEVICE_EX : kind;
+    kind = (is_async_mode_ && (kind == ACL_MEMCPY_HOST_TO_DEVICE)) ? ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE : kind;
     GELOGI("CopyPlainData memcpy %s graph_%u type[F] output[%u] dst[%p] memaddr[%p] "
            "mem_size[%" PRIu64 "] datasize[%" PRIu64 "]",
            (is_async_mode_ ? "async" : "sync"), runtime_param_.graph_id, output.first, buffer.data, output_addr,
            copied_size, buffer.length);
     if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsync(buffer.data, buffer.length, output_addr,
+      GE_CHK_RT_RET(aclrtMemcpyAsync(buffer.data, buffer.length, output_addr,
                                   copied_size, kind, rt_model_stream_));
     } else {
-      GE_CHK_RT_RET(rtMemcpy(buffer.data, buffer.length, output_addr, copied_size, kind));
+      GE_CHK_RT_RET(aclrtMemcpy(buffer.data, buffer.length, output_addr, copied_size, kind));
     }
   }
   return SUCCESS;
@@ -5217,8 +5204,8 @@ Status DavinciModel::BuildOutputShapeInfo(const size_t output_idx, std::vector<i
       return FAILED;
     }
     RuntimeTensorDesc tensor_desc;
-    GE_CHK_RT_RET(rtMemcpy(&tensor_desc, sizeof(RuntimeTensorDesc), output->second.GetBasicAddr(),
-                           sizeof(RuntimeTensorDesc), RT_MEMCPY_DEVICE_TO_HOST));
+    GE_CHK_RT_RET(aclrtMemcpy(&tensor_desc, sizeof(RuntimeTensorDesc), output->second.GetBasicAddr(),
+        sizeof(RuntimeTensorDesc), ACL_MEMCPY_DEVICE_TO_HOST));
     const int64_t dim_num = tensor_desc.shape[0];
     for (int64_t dim_loop = 0; dim_loop < dim_num; dim_loop++) {
       output_shape.emplace_back(tensor_desc.shape[dim_loop + 1]);
@@ -5383,9 +5370,9 @@ void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgs> &args, 
     GELOGD("Reinit cur dynamic dims when getnext sink dynamic.");
     cur_dynamic_dims_.clear();
     cur_dynamic_dims_.resize(shape_of_cur_dynamic_dims_);
-    const auto ret = rtMemcpy(cur_dynamic_dims_.data(), shape_of_cur_dynamic_dims_ * sizeof(int32_t),
-                              netoutput_last_input_addr_, static_cast<uint64_t>(netoutput_last_input_size_),
-                              RT_MEMCPY_DEVICE_TO_HOST);
+    const auto ret = aclrtMemcpy(cur_dynamic_dims_.data(), shape_of_cur_dynamic_dims_ * sizeof(int32_t),
+        netoutput_last_input_addr_, static_cast<uint64_t>(netoutput_last_input_size_),
+        ACL_MEMCPY_DEVICE_TO_HOST);
     GE_CHK_RT_EXEC(ret, return);
   }
   OutputData output_data;
@@ -5643,12 +5630,9 @@ Status DavinciModel::ModelRunStart() {
   const std::unique_lock<std::mutex> lk(mux_run_flg_);
   GE_CHK_BOOL_RET_STATUS(!run_flg_, INTERNAL_ERROR, "[Check][Param] Model already started, model id:%u.", model_id_);
   run_flg_ = true;
-
-  // create stream instance which rt_model_handel is running on
-  const uint32_t stream_flags = (GetContext().IsOverflowDetectionOpen()) ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT;
   GE_CHECK_NOTNULL(reusable_stream_allocator_);
   GE_ASSERT_SUCCESS(
-      reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
+      reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, 0));
   is_inner_model_stream_ = true;
   GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
   error_context_ = error_message::GetErrMgrContext();
@@ -5686,23 +5670,23 @@ void DavinciModel::UnbindTaskSinkStream() {
       // unbind rt_model_handle and streams
       auto stream_id = iter.first;
       GE_LOGE_IF(static_cast<size_t>(stream_id) >= stream_list_.size(), "stream id %zu is invalid", stream_id);
-      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, stream_list_[stream_id]) != ACL_SUCCESS,
+      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[stream_id]) != RT_ERROR_NONE,
                  "Unbind stream from model failed! Index: %zu", stream_id);
     }
   }
 
   if (is_inner_model_stream_) {
     if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()) || is_stream_sync_timeout_) {
-      GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_model_stream_) != ACL_SUCCESS, "Unbind stream failed!");
+      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_model_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
     }
   }
 
   if (is_pure_head_stream_ && (rt_head_stream_ != nullptr)) {
-    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_head_stream_) != ACL_SUCCESS, "Unbind stream failed!");
+    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_head_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
   }
 
   if (rt_entry_stream_ != nullptr) {
-    GE_LOGW_IF(aclmdlRIUnbindStream(rt_model_handle_, rt_entry_stream_) != ACL_SUCCESS, "Unbind stream failed!");
+    GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, rt_entry_stream_) != RT_ERROR_NONE, "Unbind stream failed!");
   }
   GELOGD("Npu model: %u success to unbind streams.", model_id_);
 }
@@ -6062,7 +6046,7 @@ uint32_t DavinciModel::GetThreadId(const domi::FftsPlusCtxDef &ctx_def) const {
   return tid;
 }
 
-Status DavinciModel::SetStreamLockOrUnlocK(rtStream_t stm, const bool is_lock) const {
+Status DavinciModel::SetStreamLockOrUnlocK(aclrtStream stm, const bool is_lock) const {
   if (stream_list_.size() != 1UL) { // only single physical stream can set lock or unlock currently
     return SUCCESS;
   }
@@ -6652,7 +6636,8 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
                    "invalid user input id:%zu, active mem base size:%zu", id,
                    logical_mem_allocations_.size());
     void *const des_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
-    const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE_EX : RT_MEMCPY_DEVICE_TO_DEVICE;
+    const auto kind = (buffer_placement == kPlaceHostData) ?
+        ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE : ACL_MEMCPY_DEVICE_TO_DEVICE;
     const auto src_len = buffer_length > data_size ? data_size : buffer_length;
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ForceCopy] model_id:%u, input_index:%zu, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", dst_addr:%p, "
@@ -6661,9 +6646,9 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
            static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
     }
     if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsync(des_addr, data_size, data, src_len, kind, rt_model_stream_));
+      GE_CHK_RT_RET(aclrtMemcpyAsync(des_addr, data_size, data, src_len, kind, rt_model_stream_));
     } else {
-      GE_CHK_RT_RET(rtMemcpy(des_addr, data_size, data, src_len, kind));
+      GE_CHK_RT_RET(aclrtMemcpy(des_addr, data_size, data, src_len, kind));
     }
   }
 
@@ -6711,7 +6696,8 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
                    "invalid user input id:%zu, active mem base size:%zu", id,
                    logical_mem_allocations_.size());
     void *const des_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
-    const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE_EX : RT_MEMCPY_DEVICE_TO_DEVICE;
+    const auto kind = (buffer_placement == kPlaceHostData) ?
+        ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE : ACL_MEMCPY_DEVICE_TO_DEVICE;
     const auto src_len = buffer_length > data_size ? data_size : buffer_length;
     if (logLevel_ <= DLOG_INFO) {
       GELOGI("[ForceCopy] model_id:%u, input_index:%zu, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", dst_addr:%p, "
@@ -6721,9 +6707,9 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     }
 
     if (is_async_mode_) {
-      GE_CHK_RT_RET(rtMemcpyAsync(des_addr, data_size, data, src_len, kind, rt_model_stream_));
+      GE_CHK_RT_RET(aclrtMemcpyAsync(des_addr, data_size, data, src_len, kind, rt_model_stream_));
     } else {
-      GE_CHK_RT_RET(rtMemcpy(des_addr, data_size, data, src_len, kind));
+      GE_CHK_RT_RET(aclrtMemcpy(des_addr, data_size, data, src_len, kind));
     }
   }
 
@@ -7297,8 +7283,8 @@ Status DavinciModel::InitConstant(const OpDescPtr &op_desc) {
   GE_CHECK_NOTNULL(var_manager);
   if (!var_manager->CheckAndSetVarLoaded(op_desc, device_id_)) {
     GELOGD("Copy weight to device, node:%s, weight size:%zu", op_desc->GetName().c_str(), tensor->GetData().size());
-    GE_CHK_RT_RET(rtMemcpy(v_output_addr[0U], static_cast<uint64_t>(v_output_size[0U]), tensor->GetData().data(),
-                           tensor->GetData().size(), RT_MEMCPY_HOST_TO_DEVICE));
+    GE_CHK_RT_RET(aclrtMemcpy(v_output_addr[0U], static_cast<uint64_t>(v_output_size[0U]), tensor->GetData().data(),
+        tensor->GetData().size(), ACL_MEMCPY_HOST_TO_DEVICE));
   }
   return SUCCESS;
 }
@@ -7512,7 +7498,7 @@ Status DavinciModel::InitCase(const OpDescPtr &op_desc) {
 /// @param [in] stream   user input model stream.
 /// @return Status
 ///
-Status DavinciModel::InitModelStream(rtStream_t const stream) {
+Status DavinciModel::InitModelStream(aclrtStream const stream) {
   const ExecuteMode curr_mode = is_async_mode_ ? ExecuteMode::ASYNCHRONIZATION : ExecuteMode::SYNCHRONIZATION;
   GE_CHK_BOOL_RET_STATUS((curr_mode == last_execute_mode_) || (last_execute_mode_ == ExecuteMode::INITIALIZATION),
                          INTERNAL_ERROR, "[Check][Param] NnExecute not support mix execute.");
@@ -7542,14 +7528,10 @@ Status DavinciModel::InitModelStream(rtStream_t const stream) {
   }
 
   if (rt_model_stream_ == nullptr) {
-    uint32_t stream_flags = RT_STREAM_FORBIDDEN_DEFAULT;
-    if (GetContext().IsOverflowDetectionOpen()) {
-      stream_flags |= RT_STREAM_OVERFLOW;
-    }
     // only static model need to create model stream, rt2 is certain to pass stream
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(
-        reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
+        reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, 0));
     is_inner_model_stream_ = true;
     is_forbidden_stream_ = true;
   }
@@ -7585,7 +7567,7 @@ Status DavinciModel::CheckRtStreamSynchronize(aclError rt_ret) {
   return SUCCESS;
 }
 
-Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
+Status DavinciModel::NnExecute(aclrtStream const stream, const bool async_mode,
                                const std::vector<gert::Tensor> &input_tensor,
                                std::vector<gert::Tensor> &output_tensor) {
   InitModelExecuteProf();
@@ -7690,7 +7672,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
 /// @param [in] input_data  model input data.
 /// @param [out] output_data  model output data.
 ///
-Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, const InputData &input_data,
+Status DavinciModel::NnExecute(aclrtStream const stream, const bool async_mode, const InputData &input_data,
                                OutputData &output_data, const std::vector<GeTensor> &input_tensor,
                                const std::vector<GeTensor> &output_tensor) {
   InitModelExecuteProf();
@@ -7804,8 +7786,7 @@ Status DavinciModel::AddHeadStream() {
     GE_CHECK_NOTNULL(reusable_stream_allocator_);
     GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_head_stream_, runtime_model_id_, priority_,
                                                                       RT_STREAM_PERSISTENT));
-    GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_head_stream_,
-        static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_DEFAULT)));
+    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_head_stream_, static_cast<uint32_t>(RT_INVALID_FLAG)));
     is_pure_head_stream_ = true;
 
     for (const auto &s : active_stream_list_) {
@@ -7824,8 +7805,7 @@ Status DavinciModel::AddHeadStream() {
   // Create entry stream active head stream. AICPU stream.
   GE_ASSERT_SUCCESS(reusable_stream_allocator_->GetOrCreateRtStream(rt_entry_stream_, runtime_model_id_, priority_,
                                                                     RT_STREAM_AICPU));
-  GE_CHK_RT_RET(aclmdlRIBindStream(rt_model_handle_, rt_entry_stream_,
-      static_cast<uint32_t>(ACL_MODEL_STREAM_FLAG_HEAD)));
+  GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_, static_cast<uint32_t>(RT_HEAD_STREAM)));
   return SUCCESS;
 }
 
@@ -7891,7 +7871,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
 
     temp_mem_base = mem_instance.MallocMemory(kPurpose, mem_size, GetDeviceId());
     GE_ASSERT_NOTNULL(temp_mem_base);
-    auto ret = rtMemset(temp_mem_base, mem_size, 0U, mem_size);
+    auto ret = aclrtMemset(temp_mem_base, mem_size, 0U, mem_size);
     if (ret != RT_ERROR_NONE) {
       GELOGE(FAILED, "[RtMemset][Memory] failed, ret = %d", ret);
       GE_ASSERT_SUCCESS(mem_instance.FreeMemory(temp_mem_base, GetDeviceId()),
@@ -8140,17 +8120,17 @@ uint32_t DavinciModel::GetFlowctrlIndex(const uint32_t op_index) {
   return (flowctrl_op_index_internal_map_[op_index]) - 1U;
 }
 
-void DavinciModel::PushHcclStream(rtStream_t const hccl_stream) {
+void DavinciModel::PushHcclStream(aclrtStream const hccl_stream) {
   const std::lock_guard<std::mutex> lk(all_hccl_stream_list_mutex_);
   all_hccl_stream_list_.push_back(hccl_stream);
 }
 
-void DavinciModel::SetHcclTaskStream(rtStream_t const hccl_stream) {
+void DavinciModel::SetHcclTaskStream(aclrtStream const hccl_stream) {
   const std::lock_guard<std::mutex> lk(hccl_task_stream_set_mutex_);
   (void) hccl_task_stream_set_.insert(ge::PtrToValue(hccl_stream));
 }
 
-void DavinciModel::SaveHcclFollowStream(const int64_t main_stream_id, rtStream_t stream) {
+void DavinciModel::SaveHcclFollowStream(const int64_t main_stream_id, aclrtStream stream) {
   const std::lock_guard<std::mutex> lk(capacity_of_stream_mutex_);
   main_follow_stream_mapping_[main_stream_id].emplace_back(stream);
 }
@@ -8243,7 +8223,7 @@ Status DavinciModel::GetTotalMemSizeExcludeZeroCopy(int64_t &total_useful_size) 
   return SUCCESS;
 }
 
-Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtStream_t const stream,
+Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, aclrtStream const stream,
                                                   uint32_t &event_id) {
   GELOGI("Get event id for aicpu blocking op:%s", op_desc->GetName().c_str());
   const auto it = stream_2_event_.find(stream);
@@ -8264,7 +8244,7 @@ Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtSt
   return SUCCESS;
 }
 
-Status DavinciModel::GetEventByStream(rtStream_t const stream, aclrtEvent &rt_event) {
+Status DavinciModel::GetEventByStream(aclrtStream const stream, aclrtEvent &rt_event) {
   const auto it = stream_2_event_.find(stream);
   if (it == stream_2_event_.end()) {
     REPORT_INNER_ERR_MSG("E19999", "Get event failed");
@@ -8293,7 +8273,7 @@ Status DavinciModel::AllocateQueueResource(const Node &node, const OpDescPtr &op
 }
 
 Status DavinciModel::AllocateDvppChlResource(const OpDescPtr &op_desc) {
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   const size_t stream_id = static_cast<size_t>(op_desc->GetStreamId());
   GE_CHK_STATUS_RET_NOLOG(GetOpStream(op_desc, stream_id, stream));
   int32_t rt_stream_id = kInvalidStream;
@@ -8305,7 +8285,7 @@ Status DavinciModel::AllocateDvppChlResource(const OpDescPtr &op_desc) {
 }
 
 Status DavinciModel::AllocateVdecChlResource(const OpDescPtr &op_desc) {
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   const size_t stream_id = static_cast<size_t>(op_desc->GetStreamId());
   GE_CHK_STATUS_RET_NOLOG(GetOpStream(op_desc, stream_id, stream));
   int32_t rt_stream_id = kInvalidStream;
@@ -8367,11 +8347,8 @@ Status DavinciModel::UpdateOpInputValue(const OpDescPtr &op_desc, const int32_t 
   GE_CHECK_NOTNULL(input_desc);
   int64_t tensor_size = 0;
   (void)TensorUtils::GetSize(*input_desc, tensor_size);
-  GE_CHK_RT_RET(rtMemcpy(ValueToPtr(input_addresses[static_cast<size_t>(input_index)]),
-                         static_cast<uint64_t>(tensor_size),
-                         &queue_id,
-                         sizeof(queue_id),
-                         RT_MEMCPY_HOST_TO_DEVICE));
+  GE_CHK_RT_RET(aclrtMemcpy(ValueToPtr(input_addresses[static_cast<size_t>(input_index)]),
+      static_cast<uint64_t>(tensor_size), &queue_id, sizeof(queue_id), ACL_MEMCPY_HOST_TO_DEVICE));
   return SUCCESS;
 }
 
@@ -8614,7 +8591,8 @@ Status DavinciModel::CpuInputCopyProcess() {
       RuntimeTensorDesc *const tensor_desc =
           PtrToPtr<void, RuntimeTensorDesc>(ValueToPtr(iter->second.GetDataInfo().at(0U).second));
       GE_CHECK_NOTNULL(tensor_desc);
-      GE_CHK_RT_RET(rtMemcpy(&data_ptr, sizeof(data_ptr), tensor_desc, sizeof(data_ptr), RT_MEMCPY_DEVICE_TO_HOST));
+      GE_CHK_RT_RET(aclrtMemcpy(&data_ptr, sizeof(data_ptr), tensor_desc,
+          sizeof(data_ptr), ACL_MEMCPY_DEVICE_TO_HOST));
     }
     if (copy_only_addrs_.Count(data_ptr) == 0) {
       continue;
@@ -8992,14 +8970,14 @@ Status DavinciModel::LaunchFromPlatformSo(const std::string &platform_so_path) {
     const std::string &addr_key = it.first;
     auto cust_platform_infos_addr = it.second.first;
     GELOGI("Launch custom platform infos: addr_key[%s], addr[%p].", addr_key.c_str(), cust_platform_infos_addr);
-    rtStream_t stream = nullptr;
+    aclrtStream stream = nullptr;
     const std::function<void()> callback = [&stream]() {
       if (stream != nullptr) {
-        GE_CHK_RT(rtStreamDestroy(stream));
+        GE_CHK_RT(aclrtDestroyStream(stream));
       }
     };
     GE_MAKE_GUARD(release, callback);
-    GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+    GE_CHK_RT_RET(aclrtCreateStream(&stream));
     LaunchKernelParam launch_param;
     launch_param.block_dim = 1U;
     launch_param.stream = stream;
@@ -9035,14 +9013,14 @@ Status DavinciModel::LaunchFromOpMasterSo() {
     auto cust_platform_infos_addr = it.second.first;
     GELOGI("Launch custom platform infos: addr_key[%s], addr[%p].", addr_key.c_str(), cust_platform_infos_addr);
 
-    rtStream_t stream = nullptr;
+    aclrtStream stream = nullptr;
     const std::function<void()> callback = [&stream]() {
       if (stream != nullptr) {
-        GE_CHK_RT(rtStreamDestroy(stream));
+        GE_CHK_RT(aclrtDestroyStream(stream));
       }
     };
     GE_MAKE_GUARD(release, callback);
-    GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
+    GE_CHK_RT_RET(aclrtCreateStream(&stream));
     LoadCustPlatformInfosArgs load_args = {};
     load_args.args = PtrToValue(cust_platform_infos_addr) + it.second.second;
     load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
@@ -9140,7 +9118,7 @@ std::string DavinciModel::GetWeightsMemId() const {
   return to_string(runtime_param_.session_id) + "_" + to_string(GetGraphId()) + "_" + runtime_param_.graph_name;
 }
 
-Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const stream) {
+Status DavinciModel::LaunchEventForHcclGroupOrderedStream(aclrtStream const stream) {
   if (!is_async_mode_) {
     GELOGI("model[%u] is sync execute.", model_id_);
     return SUCCESS;
