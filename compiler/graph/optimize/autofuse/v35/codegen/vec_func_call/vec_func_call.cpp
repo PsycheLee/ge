@@ -321,6 +321,75 @@ Status VfCall::ParseInputOutputInfo(const TPipe &tpipe) const {
   return ge::SUCCESS;
 }
 
+void GenerateStridesEqualCheck(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                     const VectorizedAxisLoopMergeStatus &merge_info, std::stringstream &ss) {
+  std::vector<std::string> all_stride_names;
+  for (size_t j = 0; j < merge_info.inputs_strides.size(); j++) {
+    size_t stride_size = merge_info.inputs_strides[j].size();
+    size_t start_idx = stride_size <= kVFMaxLoop ? 0 : stride_size - kVFMaxLoop;
+    for (; start_idx < stride_size; start_idx++) {
+      if (merge_info.inputs_strides[j][start_idx].Simplify() == One || 
+          merge_info.inputs_strides[j][start_idx].Simplify() == Zero) {
+        continue;
+      }
+      std::stringstream tensor_name;
+      tensor_name << inputs[j];
+      all_stride_names.push_back(tensor_name.str() + "_stride_" + std::to_string(start_idx));
+    }
+  }
+  
+  for (size_t j = 0; j < merge_info.outputs_strides.size(); j++) {
+    size_t stride_size = merge_info.outputs_strides[j].size();
+    size_t start_idx = stride_size <= kVFMaxLoop ? 0 : stride_size - kVFMaxLoop;
+    for (; start_idx < stride_size; start_idx++) {
+      if (merge_info.outputs_strides[j][start_idx].Simplify() == One || 
+          merge_info.outputs_strides[j][start_idx].Simplify() == Zero) {
+        continue;
+      }
+      std::stringstream tensor_name;
+      tensor_name << outputs[j];
+      all_stride_names.push_back(tensor_name.str() + "_stride_" + std::to_string(start_idx));
+    }
+  }
+  
+  if (all_stride_names.empty()) {
+    ss << "  uint32_t strides_align = 0;\n  bool strides_equal = false;\n";
+    return;
+  }
+
+  ss << "  bool strides_equal = false;\n";
+  ss << "  uint32_t strides_align = static_cast<uint32_t>(" << all_stride_names[0] << ");\n";
+  ss << "  if (";
+  for (size_t i = 1; i < all_stride_names.size(); i++) {
+    ss << all_stride_names[0] << " == " << all_stride_names[i];
+    if (i < all_stride_names.size() - 1) {
+      ss << " && ";
+    }
+  }
+  ss << ") {\n";
+  ss << "    strides_equal = true;\n";
+  ss << "  }\n";
+  
+  return;
+}
+
+void OptimizeMergeParamsAndLoopSize(const std::vector<std::string> &loop_size_vec, std::stringstream &ss) {
+  if (loop_size_vec.size() < MAX_VF_AXIS_MERGE_SIZE) {
+    return;
+  }
+  
+  const auto &loop_size_0 = loop_size_vec[0];
+  const auto &loop_size_1 = loop_size_vec[1];
+  
+  
+  ss << "  if (strides_equal && output_dims_1 != strides_align) {\n";
+  ss << "    " << loop_size_0 << " = 1;\n";
+  ss << "    element_count = static_cast<uint32_t>(strides_align * output_dims_0);\n";
+  ss << "    " << loop_size_1 << " = static_cast<uint16_t>((element_count + ELEMENT_PER_VECTOR_LENGTH - 1) / ELEMENT_PER_VECTOR_LENGTH);\n";
+  ss << "  }\n";
+  return;
+}
+
 Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const {
   // 收集输入输出信息，由于GenInnerLoopSizeAndActualSize函数中会刷新tiler对象中的actual_sizes字段,
   // 导致生成函数签名和函数调用时，获取到的size信息不一致，因此生成函数签名和函数调用时均需要调用合轴函数
@@ -377,8 +446,15 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
 
   std::string loop_body;
   std::string loop_size;
-  root_loop_.Generate(tpipe, tensor_mgr_, stride_depth, loop_body, loop_size);
+  int32_t only_loop_max_depth = -1;
+  std::vector<std::string> loop_size_vec;
+  root_loop_.Generate(tpipe, tensor_mgr_, stride_depth, loop_body, loop_size, only_loop_max_depth, loop_size_vec);
   params << std::endl << loop_size << std::endl;
+  GELOGI("wwwwwwwwwwww stride_depth %d, only_loop_max_depth %d\n", stride_depth, only_loop_max_depth);
+  if (stride_depth == MAX_VF_AXIS_MERGE_SIZE - 1 && only_loop_max_depth == MAX_VF_AXIS_MERGE_SIZE - 1) { // 假如stride_depth为1即两层循环，那实际上loop里递归了三次，分别是0、1、2，在2里单独处理call
+    GenerateStridesEqualCheck(this->ub_inputs_, this->ub_outputs_, merge_info, params);
+    OptimizeMergeParamsAndLoopSize(loop_size_vec, params);
+  }
   vf_body << std::endl << loop_body << std::endl;
   GetVFCallFuncBody(params.str(), vf_body.str(), ss);
   ss << "#endif" << std::endl;
