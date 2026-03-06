@@ -289,7 +289,6 @@ inline const std::string kLShift = "LShift";
 inline const std::string kMod = "Mod";
 inline const std::string kIsnan = "Isnan";
 inline const std::string kSin = "Sin";
-inline const std::string kAcos = "Acos";
 inline const std::string kRShift = "RShift";
 inline const std::string kIsFinite = "IsFinite";
 inline const std::string kTrueDiv = "TrueDiv";
