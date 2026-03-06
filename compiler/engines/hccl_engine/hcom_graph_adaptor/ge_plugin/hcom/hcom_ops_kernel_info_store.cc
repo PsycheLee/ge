@@ -848,8 +848,8 @@ bool HcomOpsKernelInfoStore::UsingOpenSource() {
   const char *expMode = getenv("HCCL_OP_EXPANSION_MODE");
   if (deviceType < DevType::DEV_TYPE_910_95)
     return false;
-  if (expMode != nullptr && strcmp(expMode, "AI_CPU"))
-    return true;
+  // if (expMode != nullptr && strcmp(expMode, "AI_CPU"))
+  //   return true;
   if (indOp != nullptr && strcmp(indOp, "") != 0)
     return true;
   return false;

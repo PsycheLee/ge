@@ -434,9 +434,9 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   if (indOp != nullptr && strcmp(indOp, "") != 0) {
     usingOpenSource = true;
   }
-  if (expMode != nullptr && strcmp(expMode, "AI_CPU")) {
-    usingOpenSource = true;
-  } 
+  // if (expMode != nullptr && strcmp(expMode, "AI_CPU")) {
+  //   usingOpenSource = true;
+  // } 
   if (devType < DevType::DEV_TYPE_910_95) {
     usingOpenSource = false;
   }
