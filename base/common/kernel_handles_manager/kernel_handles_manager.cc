@@ -60,11 +60,11 @@ rtBinHandle KernelHandlesManager::GetOrRegisterKernel(const KernelRegisterInfo &
 }
 
 void KernelHandlesManager::StoredKernelHandle(const rtBinHandle bin_handle, const std::string &bin_name) {
+  std::lock_guard<std::mutex> lock(mtx_);
   KernelBinInfo kernel_bin_handle;
   kernel_bin_handle.bin_handle = bin_handle;
   kernel_bin_handle.refer_cnt = 1;
   local_refer_cnt_[bin_name] = 1;
-  std::lock_guard<std::mutex> lock(mtx_);
   global_bin_store_.emplace(bin_name, kernel_bin_handle);
 }
 }
