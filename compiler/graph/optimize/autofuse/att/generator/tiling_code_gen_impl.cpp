@@ -353,20 +353,20 @@ struct ScoreTilingCase {
  }
 
  std::string GenTilingScoreFuncDefineHead(bool is_uniq_group, bool add_core_num_param) {
-   std::string workspace_param = "";
+   std::string workspace_param;
    if (!is_uniq_group) {
      workspace_param = ", workspace_map";
    }
-   std::string part1 = R"(  bool ret = false;
+   const std::string part1 = R"(  bool ret = false;
   for (const auto &s: score_map) {
     for (const auto &tiling: s.second) {
       OP_LOGD(OP_NAME, "Calculating the tiling data for tilingCaseId %s%d of score[%d]", tiling.sub_case_tag,
               tiling.tiling_case_id, s.first);
-      ret |= (FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data)";
+      ret |= FindPerfBetterTilingbyCaseId(tiling.tiling_case_ptr, obj, ub_ratio, tmp_tiling, tiling_data)";
 
-   std::string part2 = std::string(R"(, tiling.tiling_case_id, tiling.sub_case_tag[0] != 0 , sub_case_flag)") +
-                       (add_core_num_param ? ", core_num" : "") + ");\n" +
-                       R"(      OP_LOGD(OP_NAME, "Finish calculating the tiling data for tilingCaseId %s%d", tiling.sub_case_tag,
+   const std::string part2 = std::string(", tiling.tiling_case_id, tiling.sub_case_tag[0] != 0, sub_case_flag") +
+                             (add_core_num_param ? ", core_num" : "") + ");\n" +
+                             R"(      OP_LOGD(OP_NAME, "Finish calculating the tiling data for tilingCaseId %s%d", tiling.sub_case_tag,
         tiling.tiling_case_id);
       tiling.tiling_case_ptr->~TilingCaseImpl();
     })";
@@ -1909,6 +1909,7 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
 
 void TilingCodeGenImpl::GenCalcScoreVarsDefine(bool add_core_num_param) {
   tiling_func_.AddLine(GenScoreTilingCaseStruct());
+  // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 FindPerfBetterTilingbyCaseId 定义一致
   std::string function_signature =
       "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
@@ -2224,10 +2225,11 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
  ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize, bool add_core_num_param, uint32_t group_num) {
    // 生成函数签名，根据 add_core_num_param 决定是否添加 core_num 参数
    std::string core_num_param = add_core_num_param ? ", uint32_t core_num" : "";
+   // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 GetTilingCaseScoreFunc 和调用代码一致
    tiling_func_.AddLine(
        "bool FindPerfBetterTilingbyCaseId(TilingCaseImpl *tilingCaseImplPtr, double &obj, double &ub_ratio, "
        "TilingDataCopy &tmp_tiling, " +
-       config_.tiling_data_type_name + " &tiling_data,\n  " +
+       config_.tiling_data_type_name + " &tiling_data, " +
        (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") +
        "uint32_t tilingCaseId, bool is_sub_case, bool &sub_case_flag" + core_num_param + ") {");
    tiling_func_.AddLine("  double cur_obj;");
@@ -2253,6 +2255,7 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
            tiling_func_.AddLine("      tilingCaseId, \"\", cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);");
          }
        } else {
+         // add_core_num_param 为 false 时，使用 tiling_data 中获取的 corenum
          tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)corenum;");
          tiling_func_.AddLine("    cur_obj = cur_obj * core_ratio;");
          tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Performance adjustment: original=%lf, adjusted=%lf, core_ratio=%lf\",");
@@ -2281,6 +2284,7 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
          tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",");
          tiling_func_.AddLine("      tilingCaseId, cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);");
        } else {
+         // add_core_num_param 为 false 时，使用 tiling_data 中获取的 corenum
          tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)corenum;");
          tiling_func_.AddLine("    cur_obj = cur_obj * core_ratio;");
          tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Performance adjustment: original=%lf, adjusted=%lf, core_ratio=%lf\",");
@@ -2289,7 +2293,8 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
      }
      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
      tiling_func_.AddLine("    if (obj < 0 || cur_obj < obj) {");
-     tiling_func_.AddLine(std::string("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data") + (is_uniq_group_ ? "" : ", workspace_map") + ", tilingCaseId);");
+     // 始终传递 workspace_map 参数，确保与 UpdateBetterTiling 签名一致
+     tiling_func_.AddLine("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, workspace_map, tilingCaseId);");
      tiling_func_.AddLine("      sub_case_flag = is_sub_case;");
      tiling_func_.AddLine("      obj = cur_obj;");
      tiling_func_.AddLine("    } else {");
@@ -2363,8 +2368,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    bool enable_group_parallel_optimize = (group_num > 1);
 
    GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseId(enable_group_parallel_optimize, false, group_num), "Gen FindPerfBetterTilingbyCaseId failed.");
+   // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 FindPerfBetterTilingbyCaseId 定义一致
    std::string params = config_.tiling_data_type_name + " &tiling_data" +
-                        ( is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map") +
+                        (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map") +
                         ", int32_t tilingCaseId = -1";
    const ge::char_t *cache_str = (with_reuse_info_) ? ", GroupLevelCache *cache = nullptr" : "";
    GenCalcScoreVarsDefine();
@@ -3769,6 +3775,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingWithCaseId(bool is_tail) {
  
  ge::Status TilingCodeGenImpl::GenGetTilingWithOption() {
    const ge::char_t *cache_define_func = with_reuse_info_ ? (", GroupLevelCache* cache") : "";
+   // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数
    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
                         " &tiling_data, " + (is_uniq_group_ ? "" : "std::unordered_map<int64_t, uint64_t> &workspace_map, ") +
                         "TilingOption *tiling_option" + cache_define_func + ") {");
