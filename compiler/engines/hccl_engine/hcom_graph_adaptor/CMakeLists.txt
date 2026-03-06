@@ -340,6 +340,7 @@ else()
         ${TOP_DIR}/abl/slog/inc/toolchain
         ${TOP_DIR}/abl/mmpa/inc
         ${TOP_DIR}/abl/msprof/inc
+        ${TOP_DIR}/hccl/include
     )
  
     #hcom_executor头文件
@@ -373,6 +374,8 @@ else()
         ${TOP_DIR}/abl/slog/inc/toolchain
         ${TOP_DIR}/abl/mmpa/inc
         ${TOP_DIR}/abl/msprof/inc
+        ${TOP_DIR}/hccl/include
+
     )
  
     #hcom_opskernel_buildert头文件
@@ -407,6 +410,7 @@ else()
         ${TOP_DIR}/abl/mmpa/inc
         ${TOP_DIR}/abl/msprof/inc
         ${TOP_DIR}/metadef/inc/register
+        ${TOP_DIR}/hccl/include
     )
  
     #hcom_gradtune_opskernel_builder头文件
@@ -441,6 +445,7 @@ else()
         ${TOP_DIR}/abl/mmpa/inc
         ${TOP_DIR}/abl/msprof/inc
         ${TOP_DIR}/metadef/inc/register
+        ${TOP_DIR}/hccl/include
     )
  
     #hcom_graph_adaptor依赖的so,链接选项
