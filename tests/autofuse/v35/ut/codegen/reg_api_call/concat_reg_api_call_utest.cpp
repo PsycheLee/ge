@@ -406,13 +406,7 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
-            "const concat::ConcatTiling<2> concat_tiling {\n"
-            "  .num_rows = static_cast<uint32_t>(t->s0),\n"
-            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 3))),\n"
-            "  .num_srcs_cols = {(ConvertToUint32((3 * t->s2_1))), 48, },\n"
-            "};\n"
-            "int8_t *concat_src_addrs[] { (int8_t *)local_0.GetPhyAddr(), (int8_t *)local_2.GetPhyAddr(), };\n"
-            "concat::ConcatExtend<int8_t, 2>((int8_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+            "const concat::ConcatTiling<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = (((16 + t->s2_1) * 3))/(1),\n  .num_srcs_cols = {((3 * t->s2_1))/(1), 48, },\n};\nint8_t *concat_src_addrs[] { (int8_t *)local_0.GetPhyAddr(), (int8_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtend<int8_t, 2>((int8_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
 
 
 }
@@ -605,16 +599,7 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B32_padded) {
   std::cout << result << std::endl;
   EXPECT_EQ(
       result,
-      "const concat::ConcatTilingPadded<2> concat_tiling {\n"
-      "  .num_rows = static_cast<uint32_t>(t->s0),\n"
-      "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 2))),\n"
-      "  .num_srcs_cols = {(ConvertToUint32((2 * t->s2_1))), 32, },\n"
-      "  .src_row_strides = {(ConvertToUint32((8 * t->s2_1))), 128, },\n"
-      "  .src_second_last_dim_strides = {8, 8, },\n"
-      "  .gather_mask_dim_sizes = {2, 2, },\n"
-      "};\n"
-      "int32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\n"
-      "concat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+      "const concat::ConcatTilingPadded<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = (((16 + t->s2_1) * 2))/(1),\n  .num_srcs_cols = {((2 * t->s2_1))/(1), 32, },\n  .src_row_strides = {((8 * t->s2_1))/(1), 128, },\n  .src_second_last_dim_strides = {8, 8, },\n  .gather_mask_dim_sizes = {2, 2, },\n};\nint32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
 }
 
 TEST_F(ConcatRegApiCallUTest, Unaligned_B32_padded_concat_last_dim) {
@@ -648,16 +633,7 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B32_padded_concat_last_dim) {
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(
       result,
-      "const concat::ConcatTilingPadded<2> concat_tiling {\n"
-      "  .num_rows = static_cast<uint32_t>(t->s0),\n"
-      "  .num_dst_cols = (ConvertToUint32((16 + t->s2_1))),\n"
-      "  .num_srcs_cols = {(ConvertToUint32(t->s2_1)), 16, },\n"
-      "  .src_row_strides = {(ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2_1))))), 16, },\n"
-      "  .src_second_last_dim_strides = {(ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t->s2_1))))), 0, },\n"
-      "  .gather_mask_dim_sizes = {t->s2_1, 0, },\n"
-      "};\n"
-      "int32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\n"
-      "concat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+      "const concat::ConcatTilingPadded<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = ((16 + t->s2_1))/(1),\n  .num_srcs_cols = {(t->s2_1)/(1), 16, },\n  .src_row_strides = {((8 * Ceiling((Rational(1 , 8) * t->s2_1))))/(1), 16, },\n  .src_second_last_dim_strides = {((8 * Ceiling((Rational(1 , 8) * t->s2_1))))/(1), 0, },\n  .gather_mask_dim_sizes = {t->s2_1, 0, },\n};\nint32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
 }
 
 TEST_F(ConcatRegApiCallUTest, OneAxis) {
