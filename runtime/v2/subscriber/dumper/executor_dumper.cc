@@ -14,7 +14,6 @@
 #include <aicore/launch_kernel/ai_core_launch_kernel.h>
 #include <tuning_utils.h>
 #include <dlog_pub.h>
-#include "acl/acl_rt.h"
 #include "common/checker.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
