@@ -172,7 +172,7 @@ class TilingCodeGenImpl {
   // 生成score函数
   ge::Status GenCalcScore(const ModelInfo &model_info);
   // 生成score计算相关变量
-  void GenCalcScoreVarsDefine();
+  void GenCalcScoreVarsDefine(bool add_core_num_param = false);
   // 生成所有tiling case的score计算逻辑
   ge::Status GenAllSameScoreTilingCases(std::map<std::string, std::vector<const ModelInfo *>> &same_args_name_to_graphs,
                                         const std::vector<std::string> &ordered_assemble_args_name);
@@ -195,8 +195,8 @@ class TilingCodeGenImpl {
   virtual ge::Status GenUpdateBetterTiling();
   // 根据目标表达式和ub占用率选择更好的模板
   virtual ge::Status GenSelectBetterTilingBasedOnObjAndUbRatio();
-  // 寻找最优模板，enable_group_parallel_optimize 表示是否启用 Group 并发性能优化
-  virtual ge::Status GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize = false);
+  // 寻找最优模板，enable_group_parallel_optimize 表示是否启用 Group 并发性能优化，group_num 表示当前 ScheduleResult 包含的 Group 数量
+  virtual ge::Status GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize = false, bool add_core_num_param = false, uint32_t group_num = 1);
   virtual ge::Status GenSearchAllTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
   virtual ge::Status GenGetTilingKey();
