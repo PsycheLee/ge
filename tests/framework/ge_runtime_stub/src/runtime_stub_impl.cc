@@ -522,6 +522,7 @@ rtError_t RuntimeStubImpl::rtsLaunchKernelWithDevArgs(rtFuncHandle funcHandle, u
   } else {
     stream_to_task_id_[last_stream_] = 0;
   }
+
   return RT_ERROR_NONE;
 }
 
