@@ -67,6 +67,22 @@ TEST_F(UtestPatternGraph, CaptrueTensor) {
   EXPECT_EQ(NodeAdapter::GNode2Node(node_outputs[0].node), y_producer);
   EXPECT_EQ(NodeAdapter::GNode2Node(node_outputs[1].node), x_producer);
 }
+
+TEST_F(UtestPatternGraph, CaptrueTensorViaEsTensor) {
+  es::EsGraphBuilder graph_builder("pattern");
+  auto esb_graph = graph_builder.GetCGraphBuilder();
+  auto input0 = EsCreateGraphInput(esb_graph, 0);
+  esb_graph->SetGraphOutput(input0, 0);
+  auto graph = graph_builder.BuildAndReset();
+  auto pattern = std::make_shared<Pattern>(std::move(*graph));
+  pattern->CaptureTensor(input0);
+
+  std::vector<NodeIo> node_outputs;
+  EXPECT_EQ(pattern->GetCapturedTensors(node_outputs), GRAPH_SUCCESS);
+  EXPECT_EQ(node_outputs.size(), 1);
+  EXPECT_EQ(NodeAdapter::GNode2Node(node_outputs[0].node), NodeAdapter::GNode2Node(*input0.GetProducer()));
+  EXPECT_EQ(node_outputs[0].index, input0.GetProducerOutIndex());
+}
 } // namespace fusion
 } // namespace ge
 
