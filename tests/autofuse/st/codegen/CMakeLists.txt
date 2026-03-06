@@ -10,6 +10,7 @@ target_link_libraries(codegen_st PRIVATE
     -Wl,--no-as-needed
     atrace
     optimize
+    aihac_symbolizer
     codegen
     aihac_ir
     aihac_ir_register
@@ -18,7 +19,6 @@ target_link_libraries(codegen_st PRIVATE
     metadef
     ascir
     ascgen_common
-    aihac_symbolizer
     json
     ascendc_api_extend
     GTest::gtest)
