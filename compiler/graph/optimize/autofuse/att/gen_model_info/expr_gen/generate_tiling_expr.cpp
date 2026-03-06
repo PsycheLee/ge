@@ -26,12 +26,16 @@ const uint32_t kUBAlignValue = 32u;
 const uint32_t kConcatOuterDimAlign = 16u;
 template <typename T>
 ge::Status UpdateLastTileAxisPromptAlign(const SubAxis *sub_axis, const AttAxis &arg_info, T &size) {
-  GELOGD("UpdateLastTileAxisPromptAlign sub_axis=[%s]", sub_axis->ToString().c_str());
+  GELOGD(
+      "[DFX] UpdateLastTileAxisPromptAlign sub_axis=[%s], is_node_innerest_dim=%d, bind_multicore=%d, axis_pos=%d",
+      sub_axis->ToString().c_str(), arg_info.is_node_innerest_dim, arg_info.bind_multicore,
+      static_cast<int>(arg_info.axis_pos));
   if (arg_info.is_node_innerest_dim && (!arg_info.bind_multicore) && (arg_info.axis_pos == AxisPosition::INNER)) {
     auto block_len = std::gcd(sub_axis->data_type_size, kUBAlignValue);
     GE_ASSERT_TRUE(block_len != 0, "block_len is 0");
     size.prompt_align = kUBAlignValue / block_len;
-    GELOGD("Update axis[%s] to (%u / %u)", arg_info.name.c_str(), kUBAlignValue, block_len);
+    GELOGD("[DFX] Set axis[%s] prompt_align to %u (kUBAlignValue=%u / block_len=%u), data_type_size=%u",
+           arg_info.name.c_str(), size.prompt_align, kUBAlignValue, block_len, sub_axis->data_type_size);
   }
   return ge::SUCCESS;
 }
@@ -116,6 +120,9 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     size->data_type_size = sub_axis->data_type_size;
     GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
     // 最内轴是Tile切分内轴, 后续kUBAlignValue要统一为GetInnerDimPromptAlignSize获取
+    GELOGD("[DFX] MakeArg (const) axis[%s]: is_concat_inner_dim=%d, is_concat_outer_dim=%d, data_type_size=%u",
+           sub_axis->name.c_str(), arg_info->is_concat_inner_dim, arg_info->is_concat_outer_dim,
+           sub_axis->data_type_size);
     GE_ASSERT_GRAPH_SUCCESS(UpdateLastTileAxisPromptAlign(sub_axis, *arg_info, *size));
     if (arg_info->is_concat_inner_dim) {
       size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
@@ -129,6 +136,10 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     size->value_range = sub_axis->value_range;
     size->data_type_size = sub_axis->data_type_size;
     GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
+    GELOGD("[DFX] MakeArg (non-const) axis[%s]: is_concat_inner_dim=%d, is_concat_outer_dim=%d, data_type_size=%u, "
+           "axis_pos=%d",
+           sub_axis->name.c_str(), arg_info->is_concat_inner_dim, arg_info->is_concat_outer_dim,
+           sub_axis->data_type_size, static_cast<int>(arg_info->axis_pos));
     if (arg_info->is_concat_inner_dim) {
       size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
     } else if (arg_info->is_concat_outer_dim) {
