@@ -15,7 +15,6 @@
 #include "exe_graph/runtime/tensor.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "common/runtime_api_wrapper.h"
-#include "acl/acl_rt.h"
 
 namespace gert {
 namespace kernel {
