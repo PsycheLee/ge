@@ -140,6 +140,9 @@ TEST_F(HistoryRegistryWriterUT, WriteRegistryGeneratedFiles) {
   const std::string operators_path = output_dir_ + "registry/8.0.RC1/operators.json";
 
   EXPECT_TRUE(IsFile(index_path.c_str()));
+  struct stat index_st;
+  ASSERT_EQ(stat(index_path.c_str(), &index_st), 0);
+  EXPECT_EQ(index_st.st_mode & 0777, 0640);
   EXPECT_TRUE(IsFile(metadata_path.c_str()));
   EXPECT_TRUE(IsFile(operators_path.c_str()));
 

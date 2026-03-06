@@ -31,6 +31,7 @@ namespace history {
 namespace {
 constexpr const char *kIndexSchemaVersion = "1.0.0";
 constexpr int kJsonIndent = 2;
+constexpr int FILE_AUTHORITY = 0640;
 
 void EnsureVersionDirectory(const std::string &version_dir) {
   if (mmAccess(version_dir.c_str()) != EN_OK) {
@@ -43,11 +44,30 @@ void EnsureVersionDirectory(const std::string &version_dir) {
 }
 
 void WriteJsonFile(const std::string &path, const nlohmann::json &content) {
-  std::ofstream file(path);
-  if (!file.is_open()) {
+  const std::string data = content.dump(kJsonIndent);
+  int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, FILE_AUTHORITY);
+  if (fd == -1) {
     throw std::runtime_error("Failed to open file for write: " + path);
   }
-  file << content.dump(kJsonIndent);
+  if (fchmod(fd, FILE_AUTHORITY) == -1) {
+    std::cerr << "[Warning] Failed to set file permission: " << path << std::endl;
+  }
+
+  const char *buf = data.data();
+  size_t left = data.size();
+  while (left > 0) {
+    ssize_t n = write(fd, buf, left);
+    if (n == -1) {
+      if (errno == EINTR) {
+        continue;
+      }
+      close(fd);
+      throw std::runtime_error("Failed to write file: " + path);
+    }
+    buf += n;
+    left -= static_cast<size_t>(n);
+  }
+  close(fd);
   std::cout << "Wrote file successfully: " << path << std::endl;
 }
 
