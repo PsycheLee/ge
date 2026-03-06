@@ -871,3 +871,331 @@ TEST(CodegenKernel, VfCall_FiveDimLoad) {
                 "}\n"
                 "#endif\n"});
 }
+
+// 测试465-468行新增的stride相等检查和循环优化逻辑
+TEST(CodegenKernel, VfCall_TwoDim_StrideEqualCheck_Optimization) {
+  ge::SetupRuntimeStub();
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+
+  std::string sub_graph_name = "vf_sub_graph_opt";
+  ge::AscGraph vf_sub_graph(sub_graph_name.c_str());
+  VectorFunc vf_op("vf");
+  vf_op.SetAttr("sub_graph_name", sub_graph_name);
+
+  Data sub_x_op("sub_x", vf_sub_graph);
+  sub_x_op.ir_attr.SetIndex(0);
+
+  Load sub_load_op("sub_load");
+  Add add_op("add");
+  Store sub_store_op("sub_store");
+  Output sub_output_op("sub_output");
+  sub_output_op.ir_attr.SetIndex(0);
+
+  Store store_op("store");
+  graph.AddNode(load_op);
+  graph.AddSubGraph(vf_sub_graph);
+  graph.AddNode(store_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+
+  vf_op.InstanceOutputy(1);
+  vf_op.x = {load_op.y};
+  vf_op.attr.sched.axis = {z0.id, z1.id};
+  *vf_op.y[0].axis = {z0.id, z1.id};
+  *vf_op.y[0].repeats = {s0, s1};
+  *vf_op.y[0].strides = {s1, One};
+
+  store_op.x = vf_op.y[0];
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id, z1.id};
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1, One};
+
+  sub_load_op.x = sub_x_op.y;
+  sub_load_op.attr.sched.axis = {z0.id, z1.id};
+  sub_load_op.attr.sched.loop_axis = -1;
+  *sub_load_op.y.axis = {z0.id, z1.id};
+  *sub_load_op.y.repeats = {s0, s1};
+  *sub_load_op.y.strides = {s1, One};
+
+  add_op.x = sub_load_op.y;
+  add_op.y = sub_load_op.y;
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  add_op.attr.sched.loop_axis = -1;
+  *add_op.z.axis = {z0.id, z1.id};
+  *add_op.z.repeats = {s0, s1};
+  *add_op.z.strides = {s1, One};
+
+  sub_store_op.x = add_op.z;
+  sub_store_op.attr.sched.axis = {z0.id, z1.id};
+  sub_store_op.attr.sched.loop_axis = -1;
+  *sub_store_op.y.axis = {z0.id, z1.id};
+  *sub_store_op.y.repeats = {s0, s1};
+  *sub_store_op.y.strides = {s1, One};
+
+  sub_output_op.x = sub_store_op.y;
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.vectorized_strides = {s1, One};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto sub_load = vf_sub_graph.FindNode("sub_load");
+  sub_load->attr.sched.loop_axis = -1;
+  sub_load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  sub_load->outputs[0].attr.vectorized_strides = {s1, One};
+  sub_load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  sub_load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  sub_load->outputs[0].attr.mem.tensor_id = 0;
+
+  auto add = vf_sub_graph.FindNode("add");
+  add->attr.sched.loop_axis = -1;
+  add->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  add->outputs[0].attr.vectorized_strides = {s1, One};
+  add->outputs[0].attr.dtype = ge::DT_FLOAT;
+  add->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  add->outputs[0].attr.mem.tensor_id = 1;
+
+  auto sub_store = vf_sub_graph.FindNode("sub_store");
+  sub_store->attr.sched.loop_axis = -1;
+  sub_store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  sub_store->outputs[0].attr.vectorized_strides = {s1, One};
+  sub_store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  sub_store->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  sub_store->outputs[0].attr.mem.tensor_id = 2;
+
+  auto vf = graph.FindNode("vf");
+  vf->attr.sched.loop_axis = -1;
+  vf->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  vf->outputs[0].attr.vectorized_strides = {s1, One};
+  vf->outputs[0].attr.dtype = ge::DT_FLOAT;
+  vf->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  vf->outputs[0].attr.mem.tensor_id = 1;
+  vf->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  vf->outputs[0].attr.que.id = 1;
+  vf->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto store = graph.FindNode("store");
+  store->attr.sched.loop_axis = -1;
+  store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  store->outputs[0].attr.vectorized_strides = {s1, One};
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  store->outputs[0].attr.que.id = 2;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Kernel kernel("test_kernel");
+  EXPECT_EQ(kernel.IsDataTypeSupported(graph), 0);
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(vf->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+
+  codegen::VfCall call;
+  EXPECT_EQ(call.Init(vf), 0);
+  call.inputs.push_back(&x1);
+
+  std::stringstream func_def;
+  EXPECT_EQ(call.GenerateFuncDefinition(tpipe, tiler, func_def), 0);
+
+  std::string result = func_def.str();
+
+  // 验证465-468行逻辑被触发：生成了stride相等检查和循环优化代码
+  EXPECT_TRUE(result.find("strides_equal") != std::string::npos) << "Expected 'strides_equal' in generated code";
+  EXPECT_TRUE(result.find("strides_align") != std::string::npos) << "Expected 'strides_align' in generated code";
+
+  // 验证优化代码被正确生成：当stride相等且output_dims_1 != strides_align时的优化逻辑
+  EXPECT_TRUE(result.find("output_dims_1 != strides_align") != std::string::npos)
+      << "Expected optimization condition 'output_dims_1 != strides_align' in generated code";
+  EXPECT_TRUE(result.find("element_count = static_cast<uint32_t>(strides_align * output_dims_0)") != std::string::npos)
+      << "Expected optimized element_count calculation";
+}
+
+// 测试当不满足stride_depth和only_loop_max_depth条件时，不生成优化代码
+TEST(CodegenKernel, VfCall_TwoDim_NoOptimization_WhenConditionNotMet) {
+  ge::SetupRuntimeStub();
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+
+  std::string sub_graph_name = "vf_sub_graph_no_opt";
+  ge::AscGraph vf_sub_graph(sub_graph_name.c_str());
+  VectorFunc vf_op("vf");
+  vf_op.SetAttr("sub_graph_name", sub_graph_name);
+
+  Data sub_x_op("sub_x", vf_sub_graph);
+  sub_x_op.ir_attr.SetIndex(0);
+
+  Load sub_load_op("sub_load");
+  Abs abs_op("abs");
+  Store sub_store_op("sub_store");
+  Output sub_output_op("sub_output");
+  sub_output_op.ir_attr.SetIndex(0);
+
+  Store store_op("store");
+  graph.AddNode(load_op);
+  graph.AddSubGraph(vf_sub_graph);
+  graph.AddNode(store_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, Zero};
+
+  vf_op.InstanceOutputy(1);
+  vf_op.x = {load_op.y};
+  vf_op.attr.sched.axis = {z0.id, z1.id};
+  *vf_op.y[0].axis = {z0.id, z1.id};
+  *vf_op.y[0].repeats = {s0, s1};
+  *vf_op.y[0].strides = {s1, Zero};
+
+  store_op.x = vf_op.y[0];
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id, z1.id};
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1, Zero};
+
+  sub_load_op.x = sub_x_op.y;
+  sub_load_op.attr.sched.axis = {z0.id, z1.id};
+  *sub_load_op.y.axis = {z0.id, z1.id};
+  *sub_load_op.y.repeats = {s0, s1};
+  *sub_load_op.y.strides = {s1, Zero};
+
+  abs_op.x = sub_load_op.y;
+  abs_op.attr.sched.axis = {z0.id, z1.id};
+  *abs_op.y.axis = {z0.id, z1.id};
+  *abs_op.y.repeats = {s0, s1};
+  *abs_op.y.strides = {s1, Zero};
+
+  sub_store_op.x = abs_op.y;
+  sub_store_op.attr.sched.axis = {z0.id, z1.id};
+  *sub_store_op.y.axis = {z0.id, z1.id};
+  *sub_store_op.y.repeats = {s0, s1};
+  *sub_store_op.y.strides = {s1, Zero};
+
+  sub_output_op.x = sub_store_op.y;
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.vectorized_strides = {s1, One};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto sub_load = vf_sub_graph.FindNode("sub_load");
+  sub_load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  sub_load->outputs[0].attr.vectorized_strides = {s1, One};
+  sub_load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  sub_load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  sub_load->outputs[0].attr.mem.tensor_id = 0;
+
+  auto abs = vf_sub_graph.FindNode("abs");
+  abs->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  abs->outputs[0].attr.vectorized_strides = {s1, One};
+  abs->outputs[0].attr.dtype = ge::DT_FLOAT;
+  abs->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  abs->outputs[0].attr.mem.tensor_id = 1;
+
+  auto sub_store = vf_sub_graph.FindNode("sub_store");
+  sub_store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  sub_store->outputs[0].attr.vectorized_strides = {s1, One};
+  sub_store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  sub_store->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  sub_store->outputs[0].attr.mem.tensor_id = 2;
+
+  auto vf = graph.FindNode("vf");
+  vf->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  vf->outputs[0].attr.vectorized_strides = {s1, One};
+  vf->outputs[0].attr.dtype = ge::DT_FLOAT;
+  vf->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  vf->outputs[0].attr.mem.tensor_id = 1;
+  vf->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  vf->outputs[0].attr.que.id = 1;
+  vf->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto store = graph.FindNode("store");
+  store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  store->outputs[0].attr.vectorized_strides = {s1, One};
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  store->outputs[0].attr.que.id = 2;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Kernel kernel("test_kernel");
+  EXPECT_EQ(kernel.IsDataTypeSupported(graph), 0);
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(vf->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+
+  codegen::VfCall call;
+  EXPECT_EQ(call.Init(vf), 0);
+  call.inputs.push_back(&x1);
+
+  std::stringstream func_def;
+  EXPECT_EQ(call.GenerateFuncDefinition(tpipe, tiler, func_def), 0);
+
+  std::string result = func_def.str();
+
+  // 当不满足条件时，不应该包含优化相关的代码
+  // 注意：如果原测试中已有VFLoop相关代码生成，可能仍会包含某些变量
+  // 这里主要验证不会同时包含 strides_equal 和优化条件
+  bool has_strides_equal = result.find("strides_equal") != std::string::npos;
+  bool has_opt_condition = result.find("output_dims_1 != strides_align") != std::string::npos;
+
+  // 至少优化条件不应该出现
+  EXPECT_FALSE(has_opt_condition) << "Optimization condition should not be generated when stride_depth/only_loop_max_depth condition is not met";
+}
