@@ -56,6 +56,14 @@ rtBinHandle KernelHandlesManager::GetOrRegisterKernel(const KernelRegisterInfo &
   if (bin_handle != nullptr) {
     return bin_handle;
   }
+  std::lock_guard<std::mutex> lock(mtx_);
+  auto iter = global_bin_store_.find(bin_name);
+  if (iter != global_bin_store_.end()) {
+    GELOGI("Find kernel by bin_name: %s", bin_name.c_str());
+    local_refer_cnt_[bin_name]++;
+    iter->second.refer_cnt++;
+    return iter->second.bin_handle;
+  }
   return RegisterKernel(register_info, bin_name);
 }
 
@@ -64,7 +72,6 @@ void KernelHandlesManager::StoredKernelHandle(const rtBinHandle bin_handle, cons
   kernel_bin_handle.bin_handle = bin_handle;
   kernel_bin_handle.refer_cnt = 1;
   local_refer_cnt_[bin_name] = 1;
-  std::lock_guard<std::mutex> lock(mtx_);
   global_bin_store_.emplace(bin_name, kernel_bin_handle);
 }
 }
