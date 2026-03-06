@@ -14,6 +14,7 @@
 #include <memory>
 #include "graph/graph.h"
 #include "subgraph_boundary.h"
+#include "es_tensor_holder.h"
 
 namespace ge {
 namespace fusion {
@@ -39,6 +40,13 @@ class Pattern {
    * @return
    */
   Pattern &CaptureTensor(const NodeIo &node_output);
+
+  /**
+   * 捕获pattern中一个tensor，从而在match result中可以按序获取
+   * @param tensor_holder 想要捕获的tensor
+   * @return
+   */
+  Pattern &CaptureTensor(const es::EsTensorHolder &tensor_holder);
 
   /**
    * 获取pattern中捕获的所有tensor，vector中顺序为捕获顺序

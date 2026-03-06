@@ -58,6 +58,13 @@ Pattern &Pattern::CaptureTensor(const NodeIo &node_output) {
   return *this;
 }
 
+  Pattern &Pattern::CaptureTensor(const es::EsTensorHolder &tensor_holder) {
+  if (auto gnode_ptr = tensor_holder.GetProducer(); gnode_ptr != nullptr && impl_ != nullptr) {
+    impl_->CaptureTensor({*gnode_ptr, tensor_holder.GetProducerOutIndex()});
+  }
+  return *this;
+}
+
 Status Pattern::GetCapturedTensors(std::vector<NodeIo> &node_outputs) const {
   GE_ASSERT_NOTNULL(impl_);
   node_outputs = impl_->GetCapturedTensors();

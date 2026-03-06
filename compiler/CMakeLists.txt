@@ -463,6 +463,7 @@ target_link_libraries(ge_compiler
         -ldl
         ${AIR_COMMON_LINK_OPTION}
         crypto_static
+        eager_style_graph_builder_base
     PUBLIC
         ge_common
         air_headers
