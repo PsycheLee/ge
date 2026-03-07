@@ -9,7 +9,7 @@
  */
 
 #include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
-
+#include "acl/acl_rt.h"
 #include "graph/load/model_manager/davinci_model.h"
 
 namespace {
