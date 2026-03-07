@@ -1012,18 +1012,18 @@ void AxesReorderSolverGen::InitConcatPromptAlign(const Expr &local_var, const ui
                                                  std::string &strs) {
   const Expr concat_innner_dim = concat_inner_dims_[0];
   const auto concat_align = arg_prompt_align_map_[concat_innner_dim];
-  GELOGD("[DFX] InitConcatPromptAlign: local_var=%s, prompt_align=%u, concat_inner_dim=%s, concat_align=%u",
-         Str(local_var).c_str(), prompt_align, Str(concat_innner_dim).c_str(), concat_align);
   int32_t const_val = 0;
-  if (concat_innner_dim.GetConstValue(const_val)) {
+  const auto is_const = concat_innner_dim.GetConstValue(const_val);
+  GELOGD(
+      "[DFX] InitConcatPromptAlign (is_const %d): const_val=%d, concat_align=%u, local_var=%s, prompt_align=%u,"
+      " concat_inner_dim=%s", is_const, const_val, concat_align, Str(local_var).c_str(), prompt_align, Str
+      (concat_innner_dim).c_str());
+  if (is_const) {
     if ((const_val != 0) && (const_val % concat_align != 0)) {
       strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
-      GELOGD("[DFX] InitConcatPromptAlign (const): const_val=%d %% concat_align=%u != 0, set prompt_align=%u",
-             const_val, concat_align, prompt_align);
     }
   } else {
-    const bool not_check = concat_innner_dim.GetConstValue(const_val) && (const_val <= 1);
-    GELOGD("[DFX] InitConcatPromptAlign (non-const): not_check=%d, concat_align=%u", not_check, concat_align);
+    const bool not_check = const_val <= 1;
     strs += not_check
               ? "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n"
               : "";
