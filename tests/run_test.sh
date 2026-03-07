@@ -572,86 +572,63 @@ run_ut_acl() {
 test_git_diff_commands() {
   echo "================ 开始测试 git diff 命令 ================"
   
-  # 测试 1: git diff 基础命令 - 只显示文件名
+  # 测试 1: git diff 基础命令 - 显示文件名和结果
+  echo ""
   echo "[测试] 执行：git diff --name-only"
-  if git diff --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff --name-only 执行成功"
-  else
-    echo "[警告] git diff --name-only 执行失败 (可能不在 git 仓库中)"
-  fi
+  echo "--- 开始输出 git diff --name-only 结果 ---"
+  git diff --name-only 2>&1 || echo "[无变更或未在 git 仓库中]"
+  echo "--- 结束输出 git --name-only 结果 ---"
   
-  # 测试 2: git diff 与 HEAD 比较 - 只显示文件名
-  echo "[测试] 执行：git diff HEAD --name-only"
-  if git diff HEAD --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff HEAD --name-only 执行成功"
-  else
-    echo "[警告] git diff HEAD --name-only 执行失败 (可能不在 git 仓库中)"
-  fi
+  # 测试 2: git diff 与 HEAD 比较 - 显示统计信息和结果
+  echo ""
+  echo "[测试] 执行：git diff HEAD --stat"
+  echo "--- 开始输出 git diff HEAD --stat 结果 ---"
+  git diff HEAD --stat 2>&1 || echo "[无变更或未在 git 仓库中]"
+  echo "--- 结束输出 git diff HEAD --stat 结果 ---"
   
-  # 测试 3: git diff 显示统计信息
-  echo "[测试] 执行：git diff --stat"
-  if git diff --stat >/dev/null 2>&1; then
-    echo "[通过] git diff --stat 执行成功"
-  else
-    echo "[警告] git diff --stat 执行失败 (可能不在 git 仓库中)"
-  fi
+  # 测试 3: git diff 显示详细变更内容 (限制行数避免输出过多)
+  echo ""
+  echo "[测试] 执行：git diff (限制前 50 行)"
+  echo "--- 开始输出 git diff 结果 (前 50 行) ---"
+  git diff 2>&1 | head -n 50 || echo "[无变更或未在 git 仓库中]"
+  echo "--- 结束输出 git diff 结果 ---"
   
-  # 测试 4: git diff 指定当前目录 - 只显示文件名
-  echo "[测试] 执行：git diff --name-only -- ./"
-  if git diff --name-only -- ./ >/dev/null 2>&1; then
-    echo "[通过] git diff --name-only -- ./ 执行成功"
-  else
-    echo "[警告] git diff --name-only -- ./ 执行失败 (可能不在 git 仓库中)"
-  fi
-  
-  # 测试 5: git diff 暂存区 - 只显示文件名
+  # 测试 4: git diff 暂存区
+  echo ""
   echo "[测试] 执行：git diff --cached --name-only"
-  if git diff --cached --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff --cached --name-only 执行成功"
-  else
-    echo "[警告] git diff --cached --name-only 执行失败 (可能不在 git 仓库中或没有暂存区变更)"
-  fi
+  echo "--- 开始输出 git diff --cached --name-only 结果 ---"
+  git diff --cached --name-only 2>&1 || echo "[无暂存区变更或未在 git 仓库中]"
+  echo "--- 结束输出 git diff --cached --name-only 结果 ---"
   
-  # 测试 6: git diff 与 master 分支比较 - 只显示文件名
-  echo "[测试] 执行：git diff master --name-only"
-  if git diff master --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff master --name-only 执行成功"
-  else
-    echo "[警告] git diff master --name-only 执行失败 (可能不存在 master 分支或不在 git 仓库中)"
-  fi
-  
-  # 测试 7: git diff 与 origin/master 分支比较 - 只显示文件名
-  echo "[测试] 执行：git diff origin/master --name-only"
-  if git diff origin/master --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff origin/master --name-only 执行成功"
-  else
-    echo "[警告] git diff origin/master --name-only 执行失败 (可能不存在 origin/master 分支或不在 git 仓库中)"
-  fi
-  
-  # 测试 8: git diff 与 main 分支比较 - 只显示文件名
-  echo "[测试] 执行：git diff main --name-only"
-  if git diff main --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff main --name-only 执行成功"
-  else
-    echo "[警告] git diff main --name-only 执行失败 (可能不存在 main 分支或不在 git 仓库中)"
-  fi
-  
-  # 测试 9: git diff 与 origin/main 分支比较 - 只显示文件名
-  echo "[测试] 执行：git diff origin/main --name-only"
-  if git diff origin/main --name-only >/dev/null 2>&1; then
-    echo "[通过] git diff origin/main --name-only 执行成功"
-  else
-    echo "[警告] git diff origin/main --name-only 执行失败 (可能不存在 origin/main 分支或不在 git 仓库中)"
-  fi
-  
-  # 测试 10: git diff 与主干分支比较统计信息 (尝试 master)
+  # 测试 5: git diff 与 master 分支比较
+  echo ""
   echo "[测试] 执行：git diff master --stat"
-  if git diff master --stat >/dev/null 2>&1; then
-    echo "[通过] git diff master --stat 执行成功"
-  else
-    echo "[警告] git diff master --stat 执行失败 (可能不存在 master 分支或不在 git 仓库中)"
-  fi
+  echo "--- 开始输出 git diff master --stat 结果 ---"
+  git diff master --stat 2>&1 || echo "[master 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff master --stat 结果 ---"
   
+  # 测试 6: git diff 与 origin/master 分支比较
+  echo ""
+  echo "[测试] 执行：git diff origin/master --stat"
+  echo "--- 开始输出 git diff origin/master --stat 结果 ---"
+  git diff origin/master --stat 2>&1 || echo "[origin/master 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff origin/master --stat 结果 ---"
+  
+  # 测试 7: git diff 与 main 分支比较
+  echo ""
+  echo "[测试] 执行：git diff main --stat"
+  echo "--- 开始输出 git diff main --stat 结果 ---"
+  git diff main --stat 2>&1 || echo "[main 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff main --stat 结果 ---"
+  
+  # 测试 8: git diff 与 origin/main 分支比较
+  echo ""
+  echo "[测试] 执行：git diff origin/main --stat"
+  echo "--- 开始输出 git diff origin/main --stat 结果 ---"
+  git diff origin/main --stat 2>&1 || echo "[origin/main 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff origin/main --stat 结果 ---"
+  
+  echo ""
   echo "================ git diff 命令测试完成 ================"
 }
 # ======================================================================================================
