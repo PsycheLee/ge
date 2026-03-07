@@ -820,7 +820,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
                          sCollectiveType.c_str()),
               HCCL_E_INTERNAL);
   CHK_RET(SetAttachedStreamInfoList(node, sGroup));
-
+  
   return HCCL_SUCCESS;
 }
 
@@ -1547,6 +1547,23 @@ HcclResult HcomOpsKernelBuilder::SetAlltoAllVDataTypeToDef(const ge::OpDescPtr &
 HcclResult HcomOpsKernelBuilder::SetAlltoAllVCDataTypeToDef(const ge::OpDescPtr &op,
                                                             HCCL_ALLTOALLV_KERNEL_INFO_PRIVATE_DEF &privateDefBuf) {
   CHK_RET(HcomOpUtils::GetAlltoAllDataType(op, privateDefBuf.cparamsInfo.sendType, privateDefBuf.cparamsInfo.recvType));
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
+  HcclResult ret;
+  sCollectiveType = node.GetOpDesc()->GetType();
+  ret = CheckSupportedOP(sCollectiveType);
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op type[%s] is not supported.", ret, sCollectiveType.c_str()),
+      HCCL_E_NOT_SUPPORT);
+  // 设置 opType
+  ret = HcceSetOpParamGraphModeOpType(opParamPtr, sCollectiveType.c_str());
+  CHK_PRT_RET(
+      ret != HCCL_SUCCESS,
+      HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op type[%s] failed.", ret, sCollectiveType.c_str()),
+      ret);
   return HCCL_SUCCESS;
 }
 
