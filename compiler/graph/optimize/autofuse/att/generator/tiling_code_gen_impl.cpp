@@ -2240,10 +2240,10 @@ std::string TilingCodeGenImpl::GenPerformanceAdjustmentCode(bool enable_group_pa
         "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u of %s is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",\n";
     if (!is_uniq_group) {
       code +=
-          "      tilingCaseId, schedule_name, cur_obj, org_cur_obj, group_num, core_num, tiling_data.tiling_data.get_block_dim());";
+          "      tilingCaseId, schedule_name, cur_obj, org_cur_obj, group_num, core_num, tiling_data.get_block_dim());";
     } else {
       code +=
-          "      tilingCaseId, \"\", cur_obj, org_cur_obj, group_num, core_num, tiling_data.tiling_data.get_block_dim());";
+          "      tilingCaseId, \"\", cur_obj, org_cur_obj, group_num, core_num, tiling_data.get_block_dim());";
     }
   }
   // 当 add_core_num_param 为 false 时，不进行性能调整
