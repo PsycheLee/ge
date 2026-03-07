@@ -352,7 +352,7 @@ struct ScoreTilingCase {
 )";
  }
 
- std::string GenTilingScoreFuncDefineHead(bool is_uniq_group, bool add_core_num_param) {
+ std::string GenTilingScoreFuncDefineHead(bool is_uniq_group) {
    std::string workspace_param;
    if (!is_uniq_group) {
      workspace_param = ", workspace_map";
@@ -1907,10 +1907,10 @@ ge::Status TilingCodeGenImpl::GenFindCacheAndSaveCache() {
   return ge::SUCCESS;
 }
 
-void TilingCodeGenImpl::GenCalcScoreVarsDefine(bool add_core_num_param) {
+void TilingCodeGenImpl::GenCalcScoreVarsDefine() {
   tiling_func_.AddLine(GenScoreTilingCaseStruct());
   // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 FindPerfBetterTilingbyCaseId 定义一致
-  // core_num 始终作为函数参数（用于保持签名一致），add_core_num_param 只控制是否使用它进行性能调整
+  // core_num 始终作为函数参数（用于保持签名一致）
   std::string function_signature =
       "bool GetTilingCaseScoreFunc(const std::map<int32_t, std::vector<ScoreTilingCase>, greater<int32_t>> "
       "&score_map, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, bool &sub_case_flag, " +
@@ -1919,7 +1919,7 @@ void TilingCodeGenImpl::GenCalcScoreVarsDefine(bool add_core_num_param) {
   const char_t *cache_args =
       with_reuse_info_ ? ", std::array<uint32_t, kInputShapeSize> &input_shapes, GroupLevelCache *cache = nullptr" : "";
   tiling_func_.AddLine(function_signature.append(cache_args).append(") {"));
-  tiling_func_.AddLine(GenTilingScoreFuncDefineHead(is_uniq_group_, add_core_num_param));
+  tiling_func_.AddLine(GenTilingScoreFuncDefineHead(is_uniq_group_));
   tiling_func_.AddLine("    if (ret) {");
   if (with_reuse_info_) {
     tiling_func_.AddLine("      if (cache != nullptr) {");
