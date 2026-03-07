@@ -1028,7 +1028,7 @@ void AxesReorderSolverGen::InitConcatPromptAlign(const Expr &local_var, const ui
              ? "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n"
              : "";
     strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
-    strs += not_check ? "    }\n;" : "";
+    strs += not_check ? "    }\n" : "";
   }
 }
 
