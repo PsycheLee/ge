@@ -316,9 +316,9 @@ class TilingCodeGenImpl {
   ge::Status GenDurationClearCode(const std::string &indent);
 
   // 辅助函数：生成FindPerfBetterTilingbyCaseId的子部分
-  std::string GenPerformanceAdjustmentCode(bool enable_group_parallel_optimize, bool add_core_num_param,
-                                            uint32_t group_num, bool is_uniq_group);
-  std::string GenLogOutputCodeWithUb(bool is_uniq_group);
+  static std::string GenPerformanceAdjustmentCode(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                                  uint32_t group_num, bool is_uniq_group);
+  static std::string GenLogOutputCodeWithUb(const bool is_uniq_group);
   ge::Status GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_group_parallel_optimize, bool add_core_num_param,
                                                    uint32_t group_num, bool is_uniq_group);
   ge::Status GenFindPerfBetterTilingbyCaseIdWithoutUb(bool enable_group_parallel_optimize, bool add_core_num_param,
