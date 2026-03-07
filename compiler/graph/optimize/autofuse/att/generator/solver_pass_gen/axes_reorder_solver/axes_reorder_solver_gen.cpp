@@ -1024,9 +1024,9 @@ void AxesReorderSolverGen::InitConcatPromptAlign(const Expr &local_var, const ui
   } else {
     const bool not_check = concat_innner_dim.GetConstValue(const_val) && (const_val <= 1);
     GELOGD("[DFX] InitConcatPromptAlign (non-const): not_check=%d, concat_align=%u", not_check, concat_align);
-    strs = not_check
-             ? "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n"
-             : "";
+    strs += not_check
+              ? "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n"
+              : "";
     strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
     strs += not_check ? "    }\n" : "";
   }
