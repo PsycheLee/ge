@@ -1553,7 +1553,7 @@ Status ModelHelper::GetBaseNameFromFileName(const std::string &file_name, std::s
 
 Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options) const {
   int32_t device_id = -1;
-  (void)rtGetDevice(&device_id);
+  (void)aclrtGetDevice(&device_id);
 
   const auto iter = options.find(SOC_VERSION);
   GE_ASSERT_TRUE(iter != options.end());
@@ -1586,7 +1586,7 @@ Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options)
 
 Status ModelHelper::InitRuntimePlatform() {
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   // init platform info
   const char *soc_version = aclrtGetSocName();
   GE_ASSERT_NOTNULL(soc_version);
@@ -1637,7 +1637,7 @@ Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos) const {
 Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos, fe::PlatformInfo &origin_platform_info) const {
   GELOGD("Begin to handle device info.");
   int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
+  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
 
   const char *soc_version = aclrtGetSocName();
   GE_ASSERT_NOTNULL(soc_version);
