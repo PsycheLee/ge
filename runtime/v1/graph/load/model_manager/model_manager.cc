@@ -498,7 +498,7 @@ Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_t
   launch_kernel_param.block_dim = 1U;
   launch_kernel_param.stream = stream;
   GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_kernel_param));
-  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
+  GE_CHK_RT_RET(rtStreamSynchronize(stream));
   return SUCCESS;
 }
 
@@ -535,8 +535,8 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
     GELOGI("The session : %" PRIu64 " not created", session_id);
     return;
   }
-  aclrtContext ctx = nullptr;
-  const bool has_ctx = (aclrtGetCurrentContext(&ctx) == ACL_SUCCESS);
+  rtContext_t ctx = nullptr;
+  const bool has_ctx = (rtCtxGetCurrent(&ctx) == RT_ERROR_NONE);
   if (single_device) {
     if (iter->second.find(device_id) == iter->second.cend()) {
       GELOGI("The session:%" PRIu64 " not create on device:%u", session_id, device_id);
@@ -562,7 +562,7 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
       (void) sess_id_to_device_ids_.erase(iter);
     }
     if (has_ctx) {
-      (void) aclrtSetCurrentContext(ctx);
+      (void) rtCtxSetCurrent(ctx);
     }
   }
 }

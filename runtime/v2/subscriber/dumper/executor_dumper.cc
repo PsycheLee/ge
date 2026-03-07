@@ -180,7 +180,7 @@ bool IsNeedCheckOverflowNode(const char *const node_type) {
 }
 ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_overflow) {
   auto timeout = ge::GetContext().StreamSyncTimeout();
-  const auto rt_ret = aclrtSynchronizeStreamWithTimeout(stream, timeout);
+  const auto rt_ret = rtStreamSynchronizeWithTimeout(stream, timeout);
   if ((rt_ret == ACL_ERROR_RT_OVER_FLOW) || (rt_ret == ACL_ERROR_RT_AICORE_OVER_FLOW) ||
       (rt_ret == ACL_ERROR_RT_AIVEC_OVER_FLOW)) {
     is_overflow = true;
@@ -190,9 +190,9 @@ ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_ove
            compute_node_type);
     return ge::SUCCESS;
   } else if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
-    GELOGE(rt_ret, "[Invoke][aclrtSynchronizeStreamWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
+    GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
            rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "aclrtSynchronizeStreamWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
                       timeout, rt_ret);
     return ge::FAILED;
   } else {
@@ -238,8 +238,8 @@ ge::Status NormalProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *du
     uint32_t task_id = 0U;
     uint32_t stream_id = 0U;
     int32_t device_id = 0;
-    GE_CHK_RT_RET(aclrtGetThreadLastTaskId(&task_id));
-    GE_CHK_RT_RET(aclrtStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id)));
+    GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id));
+    GE_CHK_RT_RET(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id)));
     GE_CHK_RT_RET(aclrtGetDevice(&device_id));
     ge::OpDescInfoId id(task_id, stream_id, device_id);
     dumper->SaveDumpOpInfo(op_desc, extra_dump_unit, id, true);
