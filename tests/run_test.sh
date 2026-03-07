@@ -576,9 +576,85 @@ run_ut_acl() {
   genhtml coverage.info -o cov/html
 }
 
+# ======================================================================================================
+# ================================ 开始：GIT DIFF 命令流水线测试 (可删除) ================================
+# ======================================================================================================
+# 说明：以下函数用于在流水线上测试 git diff 相关命令是否能正常调用
+# 如需删除，请删除从 "开始：GIT DIFF 命令流水线测试" 到 "结束：GIT DIFF 命令流水线测试" 之间的所有内容
+# ======================================================================================================
+
+test_git_diff_commands() {
+  echo "================ 开始测试 git diff 命令 ================"
+  
+  # 测试 1: git diff 基础命令 - 显示文件名和结果
+  echo ""
+  echo "[测试] 执行：git diff --name-only"
+  echo "--- 开始输出 git diff --name-only 结果 ---"
+  git diff --name-only 2>&1 || echo "[无变更或未在 git 仓库中]"
+  echo "--- 结束输出 git --name-only 结果 ---"
+  
+  # 测试 2: git diff 与 HEAD 比较 - 显示统计信息和结果
+  echo ""
+  echo "[测试] 执行：git diff HEAD --stat"
+  echo "--- 开始输出 git diff HEAD --stat 结果 ---"
+  git diff HEAD --stat 2>&1 || echo "[无变更或未在 git 仓库中]"
+  echo "--- 结束输出 git diff HEAD --stat 结果 ---"
+  
+  # 测试 3: git diff 显示详细变更内容 (限制行数避免输出过多)
+  echo ""
+  echo "[测试] 执行：git diff (限制前 50 行)"
+  echo "--- 开始输出 git diff 结果 (前 50 行) ---"
+  git diff 2>&1 | head -n 50 || echo "[无变更或未在 git 仓库中]"
+  echo "--- 结束输出 git diff 结果 ---"
+  
+  # 测试 4: git diff 暂存区
+  echo ""
+  echo "[测试] 执行：git diff --cached --name-only"
+  echo "--- 开始输出 git diff --cached --name-only 结果 ---"
+  git diff --cached --name-only 2>&1 || echo "[无暂存区变更或未在 git 仓库中]"
+  echo "--- 结束输出 git diff --cached --name-only 结果 ---"
+  
+  # 测试 5: git diff 与 master 分支比较
+  echo ""
+  echo "[测试] 执行：git diff master --stat"
+  echo "--- 开始输出 git diff master --stat 结果 ---"
+  git diff master --stat 2>&1 || echo "[master 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff master --stat 结果 ---"
+  
+  # 测试 6: git diff 与 origin/master 分支比较
+  echo ""
+  echo "[测试] 执行：git diff origin/master --stat"
+  echo "--- 开始输出 git diff origin/master --stat 结果 ---"
+  git diff origin/master --stat 2>&1 || echo "[origin/master 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff origin/master --stat 结果 ---"
+  
+  # 测试 7: git diff 与 main 分支比较
+  echo ""
+  echo "[测试] 执行：git diff main --stat"
+  echo "--- 开始输出 git diff main --stat 结果 ---"
+  git diff main --stat 2>&1 || echo "[main 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff main --stat 结果 ---"
+  
+  # 测试 8: git diff 与 origin/main 分支比较
+  echo ""
+  echo "[测试] 执行：git diff origin/main --stat"
+  echo "--- 开始输出 git diff origin/main --stat 结果 ---"
+  git diff origin/main --stat 2>&1 || echo "[origin/main 分支不存在或不在 git 仓库中]"
+  echo "--- 结束输出 git diff origin/main --stat 结果 ---"
+  
+  echo ""
+  echo "================ git diff 命令测试完成 ================"
+}
+# ======================================================================================================
+# ================================ 结束：GIT DIFF 命令流水线测试 (可删除) ================================
+# ======================================================================================================
+
 main() {
   cd "${BASEPATH}"
   checkopts "$@"
+
+  # test git diff commands for pipeline validation
+  test_git_diff_commands
 
   # check if changed files only contain docs/, examples/ or README.md
   if [ -n "$CHANGED_FILES" ]; then

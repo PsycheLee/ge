@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -40,7 +40,7 @@ ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
     GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
            rt_ret);
     REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
-                      timeout, rt_ret);
+                         timeout, rt_ret);
     return ge::FAILED;
   } else if (rt_ret == ACL_ERROR_RT_END_OF_SEQUENCE) {
     GELOGD("SyncStream return END_OF_SEQUENCE");
@@ -86,4 +86,32 @@ bool IsEnableRmLaunchFreeEdge() {
   }
   return max_core_num > 1;
 }
+
+// ======================================================================================================
+// ================================ 开始：GIT DIFF 测试函数 (可删除) ================================
+// ======================================================================================================
+// 说明：此函数仅用于测试 git diff 是否能检测到代码变更
+// 如需删除，请删除从 "开始：GIT DIFF 测试函数" 到 "结束：GIT DIFF 测试函数" 之间的所有内容
+// ======================================================================================================
+
+/**
+ * @brief 测试函数 - 用于验证 git diff 功能
+ * @return int32_t 返回 0 表示成功
+ */
+int32_t TestGitDiffFunction() {
+  GELOGI("This is a test function for git diff verification.");
+
+  // 简单的测试逻辑
+  int32_t test_value = 42;
+  std::string test_message = "Git diff test passed!";
+
+  GELOGI("Test value: %d", test_value);
+  GELOGI("Test message: %s", test_message.c_str());
+
+  return 0;
+}
+// ======================================================================================================
+// ================================ 结束：GIT DIFF 测试函数 (可删除) ================================
+// ======================================================================================================
+
 }  // namespace gert
