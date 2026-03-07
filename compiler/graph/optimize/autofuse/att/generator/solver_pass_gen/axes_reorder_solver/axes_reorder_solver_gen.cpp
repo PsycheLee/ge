@@ -1023,12 +1023,13 @@ void AxesReorderSolverGen::InitConcatPromptAlign(const Expr &local_var, const ui
       strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
     }
   } else {
-    const bool not_check = const_val <= 1;
+    // 非const表达式：如果concat_align <= 1，条件无意义（任何数模1都是0），直接赋值
+    const bool not_check = (concat_align <= 1);
     strs += not_check
-              ? "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n"
-              : "";
+              ? ""
+              : "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(concat_align) + " != 0) {\n";
     strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
-    strs += not_check ? "    }\n" : "";
+    strs += not_check ? "" : "    }\n";
   }
 }
 
