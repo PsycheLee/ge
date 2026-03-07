@@ -2234,7 +2234,7 @@ std::string TilingCodeGenImpl::GenPerformanceAdjustmentCode(bool enable_group_pa
   code += "    constexpr uint32_t group_num = " + std::to_string(group_num) + ";  // 编译时生成\n";
 
   if (add_core_num_param) {
-    code += "    const double core_ratio = (double)tiling_data.block_dim_ / (double)core_num;\n";
+    code += "    const double core_ratio = (double)tiling_data.get_bl / (double)core_num;\n";
     code += "    cur_obj = cur_obj / 100.0 * group_num * core_ratio;\n";
     code += "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u of %s is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",\n";
     if (!is_uniq_group) {
