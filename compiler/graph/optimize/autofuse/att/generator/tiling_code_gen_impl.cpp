@@ -2222,7 +2222,101 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize, bool add_core_num_param, uint32_t group_num) {
+// 辅助函数：生成性能调整代码
+std::string TilingCodeGenImpl::GenPerformanceAdjustmentCode(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                                             uint32_t group_num, bool is_uniq_group) {
+  if (!enable_group_parallel_optimize) {
+    return "";
+  }
+
+  std::string code;
+  code += "    const auto org_cur_obj = cur_obj;\n";
+  code += "    constexpr uint32_t group_num = " + std::to_string(group_num) + ";  // 编译时生成\n";
+
+  if (add_core_num_param) {
+    code += "    const double core_ratio = (double)tiling_data.block_dim_ / (double)core_num;\n";
+    code += "    cur_obj = cur_obj / 100.0 * group_num * core_ratio;\n";
+    code += "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u of %s is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",\n";
+    if (!is_uniq_group) {
+      code += "      tilingCaseId, schedule_name, cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);";
+    } else {
+      code += "      tilingCaseId, \"\", cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);";
+    }
+  }
+  // 当 add_core_num_param 为 false 时，不进行性能调整
+
+  return code;
+}
+
+// 辅助函数：生成有UB情况下的日志代码
+std::string TilingCodeGenImpl::GenLogOutputCodeWithUb(bool is_uniq_group) {
+  if (!is_uniq_group) {
+    return "    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u of %s is %f.\", tilingCaseId, schedule_name, cur_ub_ratio);\n"
+           "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u of %s is %f.\", tilingCaseId, schedule_name, cur_obj);";
+  } else {
+    return "    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u is %f.\", tilingCaseId, cur_ub_ratio);\n"
+           "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);";
+  }
+}
+
+// 辅助函数：生成有UB情况下的主体代码
+ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                                                     uint32_t group_num, bool is_uniq_group) {
+  GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
+  tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
+  tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data, cur_ub_ratio)) {"));
+  tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
+
+  if (!is_uniq_group) {
+    tiling_func_.AddLine("    const char *schedule_name = tilingCaseImplPtr->GetScheduleName();");
+  }
+
+  std::string perf_code = GenPerformanceAdjustmentCode(enable_group_parallel_optimize, add_core_num_param,
+                                                        group_num, is_uniq_group);
+  if (!perf_code.empty()) {
+    tiling_func_.AddLine(perf_code);
+  }
+
+  tiling_func_.AddLine(GenLogOutputCodeWithUb(is_uniq_group));
+  GenSelectBetterTilingBasedOnObjAndUbRatio();
+
+  return ge::SUCCESS;
+}
+
+// 辅助函数：生成无UB情况下的主体代码
+ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseIdWithoutUb(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                                                       uint32_t group_num) {
+  GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
+  tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
+  tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data)) {"));
+  tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
+
+  if (enable_group_parallel_optimize) {
+    tiling_func_.AddLine("    const auto org_cur_obj = cur_obj;");
+    tiling_func_.AddLine("    constexpr uint32_t group_num = " + std::to_string(group_num) + ";  // 编译时生成");
+    if (add_core_num_param) {
+      tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)core_num;");
+      tiling_func_.AddLine("    cur_obj = cur_obj / 100.0 * group_num * core_ratio;");
+      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",");
+      tiling_func_.AddLine("      tilingCaseId, cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);");
+    }
+    // 当 add_core_num_param 为 false 时，不进行性能调整
+  }
+
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
+  tiling_func_.AddLine("    if (obj < 0 || cur_obj < obj) {");
+  // 始终传递 workspace_map 参数，确保与 UpdateBetterTiling 签名一致
+  tiling_func_.AddLine("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, workspace_map, tilingCaseId);");
+  tiling_func_.AddLine("      sub_case_flag = is_sub_case;");
+  tiling_func_.AddLine("      obj = cur_obj;");
+  tiling_func_.AddLine("    } else {");
+  tiling_func_.AddLine("      tilingCaseImplPtr->GetTilingData(tmp_tiling, tiling_data);");
+  tiling_func_.AddLine("    }");
+
+  return ge::SUCCESS;
+}
+
+ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize, bool add_core_num_param, uint32_t group_num) {
    // core_num 始终作为函数参数（用于保持签名一致），add_core_num_param 只控制是否使用它进行性能调整
    std::string core_num_param = ", uint32_t core_num";
    // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 GetTilingCaseScoreFunc 和调用代码一致
@@ -2235,65 +2329,13 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
    tiling_func_.AddLine("  double cur_obj;");
    if (hardware_has_ub_) {
      tiling_func_.AddLine("  double cur_ub_ratio;");
-     GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
-     tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
-     tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data, cur_ub_ratio)) {"));
-     tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
-     if (!is_uniq_group_) {
-       tiling_func_.AddLine("    const char *schedule_name = tilingCaseImplPtr->GetScheduleName();");
-     }
-     if (enable_group_parallel_optimize) {
-       tiling_func_.AddLine("    const auto org_cur_obj = cur_obj;");
-       tiling_func_.AddLine("    constexpr uint32_t group_num = " + std::to_string(group_num) + ";  // 编译时生成");
-       if (add_core_num_param) {
-         tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)core_num;");
-         tiling_func_.AddLine("    cur_obj = cur_obj / 100.0 * group_num * core_ratio;");
-         tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u of %s is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",");
-         if (!is_uniq_group_) {
-           tiling_func_.AddLine("      tilingCaseId, schedule_name, cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);");
-         } else {
-           tiling_func_.AddLine("      tilingCaseId, \"\", cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);");
-         }
-       }
-     }
-     if (!is_uniq_group_) {
-       tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u of %s is %f.\", tilingCaseId, schedule_name, cur_ub_ratio);");
-       tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u of %s is %f.\", tilingCaseId, schedule_name, cur_obj);");
-     } else {
-       tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u is %f.\", tilingCaseId, cur_ub_ratio);");
-       tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
-     }
-     GenSelectBetterTilingBasedOnObjAndUbRatio();
+     GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseIdWithUb(enable_group_parallel_optimize, add_core_num_param,
+                                                              group_num, is_uniq_group_),
+                       "Gen FindPerfBetterTilingbyCaseId with ub failed.");
    } else {
-     GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
-     tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
-     tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data)) {"));
-     tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
-     if (enable_group_parallel_optimize) {
-       tiling_func_.AddLine("    const auto org_cur_obj = cur_obj;");
-       tiling_func_.AddLine("    constexpr uint32_t group_num = " + std::to_string(group_num) + ";  // 编译时生成");
-       if (add_core_num_param) {
-         tiling_func_.AddLine("    const double core_ratio = (double)tiling_data.block_dim_ / (double)core_num;");
-         tiling_func_.AddLine("    cur_obj = cur_obj / 100.0 * group_num * core_ratio;");
-         tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %lf(original obj is %lf), group_num is %u, limited core num is %u, used core num is %u.\",");
-         tiling_func_.AddLine("      tilingCaseId, cur_obj, org_cur_obj, group_num, core_num, tiling_data.block_dim_);");
-       } else {
-         // add_core_num_param 为 false 时，不进行性能调整
-         // 不使用 core_num 变量，因为 core_num 仍然是函数参数（用于保持签名一致）
-         tiling_func_.AddLine("    cur_obj = cur_obj * core_ratio;");
-         tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Performance adjustment: original=%lf, adjusted=%lf, core_ratio=%lf\",");
-         tiling_func_.AddLine("      org_cur_obj, cur_obj, core_ratio);");
-       }
-     }
-     tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
-     tiling_func_.AddLine("    if (obj < 0 || cur_obj < obj) {");
-     // 始终传递 workspace_map 参数，确保与 UpdateBetterTiling 签名一致
-     tiling_func_.AddLine("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, workspace_map, tilingCaseId);");
-     tiling_func_.AddLine("      sub_case_flag = is_sub_case;");
-     tiling_func_.AddLine("      obj = cur_obj;");
-     tiling_func_.AddLine("    } else {");
-     tiling_func_.AddLine("      tilingCaseImplPtr->GetTilingData(tmp_tiling, tiling_data);");
-     tiling_func_.AddLine("    }");
+     GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseIdWithoutUb(enable_group_parallel_optimize, add_core_num_param,
+                                                                  group_num),
+                       "Gen FindPerfBetterTilingbyCaseId without ub failed.");
    }
    tiling_func_.AddLine("    return true;");
    tiling_func_.AddLine("  } else {");
@@ -2303,7 +2345,7 @@ uint32_t TilingCodeGenImpl::GetGroupNumForCurrentScheduleResult(
    tiling_func_.AddLine("}");
    tiling_func_.AddLine("");
    return ge::SUCCESS;
- }
+}
 
  ge::Status TilingCodeGenImpl::GenSearchAllTilingbyCaseId() {
    tiling_func_.AddLine("bool SearchAllTilingbyCaseId(TilingCaseImpl *tilingCaseImplPtr, " +

@@ -313,7 +313,16 @@ class TilingCodeGenImpl {
   ge::Status GenDurationCommonCode();
   ge::Status GenDurationPrintCode(const std::string &indent);
   ge::Status GenDurationClearCode(const std::string &indent);
-  
+
+  // 辅助函数：生成FindPerfBetterTilingbyCaseId的子部分
+  std::string GenPerformanceAdjustmentCode(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                            uint32_t group_num, bool is_uniq_group);
+  std::string GenLogOutputCodeWithUb(bool is_uniq_group);
+  ge::Status GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                                      uint32_t group_num, bool is_uniq_group);
+  ge::Status GenFindPerfBetterTilingbyCaseIdWithoutUb(bool enable_group_parallel_optimize, bool add_core_num_param,
+                                                         uint32_t group_num);
+
   // -----------------------以下函数生成tilingdata------------------------
   ge::Status GenProtectedVars();
   ge::Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
