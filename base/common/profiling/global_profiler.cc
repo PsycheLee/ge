@@ -572,7 +572,7 @@ ge::Status GlobalProfilingWrapper::ReportGraphIdMap(const uint64_t prof_time, co
 }
 
 ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t step_id, const uint32_t model_id,
-                                                    const uint16_t tag_id, const aclrtStream stream) {
+                                                    const uint16_t tag_id, const rtStream_t stream) {
   {
     const auto subscribe_graph_id = ge::ProfilingProperties::Instance().GetSubscribeGraphId();
     const bool is_this_model_unsubscribed = (subscribe_graph_id.find(model_id) == subscribe_graph_id.end());
