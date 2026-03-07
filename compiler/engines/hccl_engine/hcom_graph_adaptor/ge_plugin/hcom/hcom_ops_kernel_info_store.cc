@@ -1012,11 +1012,6 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
     }
   }
-  
-  // 释放 streams 数组
-  if (streamArray != nullptr) {
-      free(streamArray);
-  }
   return HCCL_SUCCESS;
 }
 
