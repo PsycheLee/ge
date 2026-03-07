@@ -2260,8 +2260,9 @@ std::string TilingCodeGenImpl::GenLogOutputCodeWithUb(bool is_uniq_group) {
 }
 
 // 辅助函数：生成有UB情况下的主体代码
-ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_group_parallel_optimize, bool add_core_num_param,
-                                                                     uint32_t group_num, bool is_uniq_group) {
+ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_group_parallel_optimize,
+                                                                    bool add_core_num_param,
+                                                                    uint32_t group_num, bool is_uniq_group) {
   GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
   tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
   tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data, cur_ub_ratio)) {"));
@@ -2272,7 +2273,7 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_
   }
 
   std::string perf_code = GenPerformanceAdjustmentCode(enable_group_parallel_optimize, add_core_num_param,
-                                                        group_num, is_uniq_group);
+                                                       group_num, is_uniq_group);
   if (!perf_code.empty()) {
     tiling_func_.AddLine(perf_code);
   }
@@ -2316,10 +2317,11 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseIdWithoutUb(bool enab
   return ge::SUCCESS;
 }
 
-ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize, bool add_core_num_param, uint32_t group_num) {
-   // core_num 始终作为函数参数（用于保持签名一致），add_core_num_param 只控制是否使用它进行性能调整
-   std::string core_num_param = ", uint32_t core_num";
-   // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 GetTilingCaseScoreFunc 和调用代码一致
+ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize,
+                                                              bool add_core_num_param, uint32_t group_num) {
+  // core_num 始终作为函数参数（用于保持签名一致），add_core_num_param 只控制是否使用它进行性能调整
+  std::string core_num_param = ", uint32_t core_num";
+  // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 GetTilingCaseScoreFunc 和调用代码一致
    tiling_func_.AddLine(
        "bool FindPerfBetterTilingbyCaseId(TilingCaseImpl *tilingCaseImplPtr, double &obj, double &ub_ratio, "
        "TilingDataCopy &tmp_tiling, " +
@@ -2330,7 +2332,7 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId(bool enable_group_
    if (hardware_has_ub_) {
      tiling_func_.AddLine("  double cur_ub_ratio;");
      GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseIdWithUb(enable_group_parallel_optimize, add_core_num_param,
-                                                              group_num, is_uniq_group_),
+                         group_num, is_uniq_group_),
                        "Gen FindPerfBetterTilingbyCaseId with ub failed.");
    } else {
      GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseIdWithoutUb(enable_group_parallel_optimize, add_core_num_param,
@@ -2400,14 +2402,15 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    auto schedule_result_key = std::make_pair(
        tiling_model_info_[0].schedule_group_ident.asc_graph_id,
        tiling_model_info_[0].schedule_group_ident.impl_graph_id);
-   uint32_t group_num = GetGroupNumForCurrentScheduleResult(schedule_result_key);
-   bool enable_group_parallel_optimize = enable_group_parallels_[schedule_result_key.first][schedule_result_key
-                                           .second] && (group_num > 1);
+   const uint32_t group_num = GetGroupNumForCurrentScheduleResult(schedule_result_key);
+   const bool enable_group_parallel_optimize = enable_group_parallels_[schedule_result_key.first][schedule_result_key
+                                                 .second] && (group_num > 1);
    GELOGD("Enable group parallel optimize[%d] group num[%u] of asc graph[%zu], result[%zu]",
           enable_group_parallel_optimize, group_num,
           schedule_result_key.first, schedule_result_key.second);
-   GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseId(enable_group_parallel_optimize, false, group_num),
-                     "Gen FindPerfBetterTilingbyCaseId failed.");
+   GE_ASSERT_SUCCESS(
+       GenFindPerfBetterTilingbyCaseId(enable_group_parallel_optimize, enable_group_parallel_optimize, group_num),
+       "Gen FindPerfBetterTilingbyCaseId failed.");
    // 根据 is_uniq_group_ 决定是否包含 workspace_map 参数，确保与 FindPerfBetterTilingbyCaseId 定义一致
    std::string params = config_.tiling_data_type_name + " &tiling_data" +
                         (is_uniq_group_ ? "" : ", std::unordered_map<int64_t, uint64_t> &workspace_map") +

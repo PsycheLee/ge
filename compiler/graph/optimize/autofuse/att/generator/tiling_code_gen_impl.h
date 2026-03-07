@@ -196,7 +196,8 @@ class TilingCodeGenImpl {
   // 根据目标表达式和ub占用率选择更好的模板
   virtual ge::Status GenSelectBetterTilingBasedOnObjAndUbRatio();
   // 寻找最优模板，enable_group_parallel_optimize 表示是否启用 Group 并发性能优化，group_num 表示当前 ScheduleResult 包含的 Group 数量
-  virtual ge::Status GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize = false, bool add_core_num_param = false, uint32_t group_num = 1);
+  virtual ge::Status GenFindPerfBetterTilingbyCaseId(bool enable_group_parallel_optimize = false,
+                                                     bool add_core_num_param = false, uint32_t group_num = 1);
   virtual ge::Status GenSearchAllTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
   virtual ge::Status GenGetTilingKey();
@@ -319,7 +320,7 @@ class TilingCodeGenImpl {
                                             uint32_t group_num, bool is_uniq_group);
   std::string GenLogOutputCodeWithUb(bool is_uniq_group);
   ge::Status GenFindPerfBetterTilingbyCaseIdWithUb(bool enable_group_parallel_optimize, bool add_core_num_param,
-                                                      uint32_t group_num, bool is_uniq_group);
+                                                   uint32_t group_num, bool is_uniq_group);
   ge::Status GenFindPerfBetterTilingbyCaseIdWithoutUb(bool enable_group_parallel_optimize, bool add_core_num_param,
                                                          uint32_t group_num);
 
