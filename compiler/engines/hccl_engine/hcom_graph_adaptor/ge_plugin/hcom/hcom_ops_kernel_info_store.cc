@@ -981,7 +981,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
   }
   
   // 获取 streams
-  std::vector<aclrtStream> streams;
+  std::vector<rtStream_t> streams;
   CHK_RET(GetStreamsFromTaskInfo(hcclInfo, streams));
   void** streamArray = nullptr;
   size_t streamCount = streams.size();
@@ -1011,11 +1011,6 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
     } else {
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
     }
-  }
-  
-  // 释放 streams 数组
-  if (streamArray != nullptr) {
-      free(streamArray);
   }
   return HCCL_SUCCESS;
 }
