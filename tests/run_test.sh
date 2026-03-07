@@ -562,9 +562,108 @@ run_ut_acl() {
   genhtml coverage.info -o cov/html
 }
 
+# ======================================================================================================
+# ================================ 开始：GIT DIFF 命令流水线测试 (可删除) ================================
+# ======================================================================================================
+# 说明：以下函数用于在流水线上测试 git diff 相关命令是否能正常调用
+# 如需删除，请删除从 "开始：GIT DIFF 命令流水线测试" 到 "结束：GIT DIFF 命令流水线测试" 之间的所有内容
+# ======================================================================================================
+
+test_git_diff_commands() {
+  echo "================ 开始测试 git diff 命令 ================"
+  
+  # 测试 1: git diff 基础命令 - 只显示文件名
+  echo "[测试] 执行：git diff --name-only"
+  if git diff --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff --name-only 执行成功"
+  else
+    echo "[警告] git diff --name-only 执行失败 (可能不在 git 仓库中)"
+  fi
+  
+  # 测试 2: git diff 与 HEAD 比较 - 只显示文件名
+  echo "[测试] 执行：git diff HEAD --name-only"
+  if git diff HEAD --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff HEAD --name-only 执行成功"
+  else
+    echo "[警告] git diff HEAD --name-only 执行失败 (可能不在 git 仓库中)"
+  fi
+  
+  # 测试 3: git diff 显示统计信息
+  echo "[测试] 执行：git diff --stat"
+  if git diff --stat >/dev/null 2>&1; then
+    echo "[通过] git diff --stat 执行成功"
+  else
+    echo "[警告] git diff --stat 执行失败 (可能不在 git 仓库中)"
+  fi
+  
+  # 测试 4: git diff 指定当前目录 - 只显示文件名
+  echo "[测试] 执行：git diff --name-only -- ./"
+  if git diff --name-only -- ./ >/dev/null 2>&1; then
+    echo "[通过] git diff --name-only -- ./ 执行成功"
+  else
+    echo "[警告] git diff --name-only -- ./ 执行失败 (可能不在 git 仓库中)"
+  fi
+  
+  # 测试 5: git diff 暂存区 - 只显示文件名
+  echo "[测试] 执行：git diff --cached --name-only"
+  if git diff --cached --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff --cached --name-only 执行成功"
+  else
+    echo "[警告] git diff --cached --name-only 执行失败 (可能不在 git 仓库中或没有暂存区变更)"
+  fi
+  
+  # 测试 6: git diff 与 master 分支比较 - 只显示文件名
+  echo "[测试] 执行：git diff master --name-only"
+  if git diff master --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff master --name-only 执行成功"
+  else
+    echo "[警告] git diff master --name-only 执行失败 (可能不存在 master 分支或不在 git 仓库中)"
+  fi
+  
+  # 测试 7: git diff 与 origin/master 分支比较 - 只显示文件名
+  echo "[测试] 执行：git diff origin/master --name-only"
+  if git diff origin/master --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff origin/master --name-only 执行成功"
+  else
+    echo "[警告] git diff origin/master --name-only 执行失败 (可能不存在 origin/master 分支或不在 git 仓库中)"
+  fi
+  
+  # 测试 8: git diff 与 main 分支比较 - 只显示文件名
+  echo "[测试] 执行：git diff main --name-only"
+  if git diff main --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff main --name-only 执行成功"
+  else
+    echo "[警告] git diff main --name-only 执行失败 (可能不存在 main 分支或不在 git 仓库中)"
+  fi
+  
+  # 测试 9: git diff 与 origin/main 分支比较 - 只显示文件名
+  echo "[测试] 执行：git diff origin/main --name-only"
+  if git diff origin/main --name-only >/dev/null 2>&1; then
+    echo "[通过] git diff origin/main --name-only 执行成功"
+  else
+    echo "[警告] git diff origin/main --name-only 执行失败 (可能不存在 origin/main 分支或不在 git 仓库中)"
+  fi
+  
+  # 测试 10: git diff 与主干分支比较统计信息 (尝试 master)
+  echo "[测试] 执行：git diff master --stat"
+  if git diff master --stat >/dev/null 2>&1; then
+    echo "[通过] git diff master --stat 执行成功"
+  else
+    echo "[警告] git diff master --stat 执行失败 (可能不存在 master 分支或不在 git 仓库中)"
+  fi
+  
+  echo "================ git diff 命令测试完成 ================"
+}
+# ======================================================================================================
+# ================================ 结束：GIT DIFF 命令流水线测试 (可删除) ================================
+# ======================================================================================================
+
 main() {
   cd "${BASEPATH}"
   checkopts "$@"
+
+  # test git diff commands for pipeline validation
+  test_git_diff_commands
 
   # check if changed files only contain docs/, examples/ or README.md
   if [ -n "$CHANGED_FILES" ]; then
