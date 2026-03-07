@@ -145,7 +145,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
 
   HcclResult HcomAllGatherLoop(const std::vector<std::string> &tagVec, u32 shapeType, const int64_t &comm,
                                const std::string &group, void *&inputDataPtr, void *&outputDataPtr, u64 count,
-                               HcclDataType dataType, rtStream_t streamMain, const char* tag, std::vector<aclrtStream> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
+                               HcclDataType dataType, rtStream_t streamMain, const char* tag, std::vector<rtStream_t> &streams, void* scratchMemAddr, uint64_t scratchMemSize);
   HcclResult HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec, u32 shapeType,
                                const int64_t &comm, const std::string &group, void *&inputDataPtr, void *&outputDataPtr,
                                u64 count, HcclDataType dataType, HcclReduceOp reduceType, rtStream_t streamMain);
