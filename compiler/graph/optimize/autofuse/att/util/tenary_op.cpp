@@ -278,6 +278,9 @@ void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, Tenar
 }
 
 namespace {
+// 叶子节点表达式超过此长度时提取为命名变量，避免内联过长
+constexpr size_t kLeafExprMaxInlineLen = 60U;
+
 std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   if (type == CondType::K_EQ) {
     return "IsEqual(" + Str(left) + ", " + Str(right) + ")";
@@ -293,12 +296,20 @@ std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
 }
 
 // 递归分解 IfCase 树，每个非叶节点都提取为独立的 double 变量。
-// is_root=true 时，只生成 cond 变量，返回完整 TenaryOp 表达式供调用者赋值给外层变量。
-// is_root=false 时，额外生成一个 double 子变量，返回该变量名（避免嵌套 TenaryOp 字面量）。
+// 叶子节点表达式超过 kLeafExprMaxInlineLen 时也提取为命名 double 变量。
+// is_root=true 时，返回完整 TenaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
+// is_root=false 时，生成一个 double 子变量，返回该变量名（避免嵌套字面量）。
 std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
                              std::string &preamble, bool is_root = false) {
   if (node.IsLeaf()) {
-    return Str(node.GetExpr());
+    std::string leaf_expr = Str(node.GetExpr());
+    if (leaf_expr.length() <= kLeafExprMaxInlineLen) {
+      return leaf_expr;
+    }
+    // 叶子表达式过长：提取为命名变量 _caseN
+    std::string case_var = prefix + "_case" + std::to_string(counter++);
+    preamble += "  double " + case_var + " = " + leaf_expr + ";\n";
+    return case_var;
   }
   std::string cond_name = prefix + "_cond" + std::to_string(counter++);
   preamble += "  bool " + cond_name + " = " +

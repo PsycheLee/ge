@@ -1559,7 +1559,7 @@ static TilingOption tiling_option_default{};
            indented_preamble += "  " + line + "\n";
          }
          annotations += "  " + display_name + ":\n" + indented_preamble;
-         annotations += "    = " + tenary_expr + "\n";
+         annotations += "    " + variable_name + " = " + tenary_expr + "\n";
        }
      }
    }
