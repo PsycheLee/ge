@@ -506,6 +506,7 @@ std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
            GenGetObjStaticInputParam() + ") {\n";
 
   // Generate named intermediate variable declarations in topological order
+  std::set<std::string> declared_vars;
   for (const auto &replace_pair : replace_vars_) {
     const Expr &var = replace_pair.first;
     auto it = tenary_ops_.find(var);
@@ -513,6 +514,10 @@ std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
       continue;
     }
     std::string var_name = Str(var);
+    if (declared_vars.count(var_name) > 0U) {
+      continue;
+    }
+    declared_vars.insert(var_name);
     std::string var_preamble;
     std::string tenary_expr;
     it->second.DecomposeNamedVars(var_name, var_preamble, tenary_expr);

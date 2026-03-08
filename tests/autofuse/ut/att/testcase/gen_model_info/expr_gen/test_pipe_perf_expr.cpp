@@ -187,12 +187,22 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
     }
   }
   const auto &pipe_vec_cost = std::string(pipe_costs[PipeType::AIV_VEC].Serialize().get());
-  // 外抛for循环
-  // dma==1时：
+  // 修改后 pipe_costs[AIV_VEC] 不再内联展开，而是引用命名贡献变量 eq_Eq_AIV_VEC_contrib
   // 表达式变量名：eq_Eq_compare_node（节点名_节点类型）
   // 注释描述：eq_Eq_in[z0t_size,2,10],[z0t_size,2,10]_out[z0t_size,2,10]_compare_node
-  const auto &iter = pipe_vec_cost.find("((1.245 * eq_Eq_compare_node * eq_exe_time * z0t_size) + 37.3699989318848)");
-  EXPECT_TRUE(iter != std::string::npos);
+  EXPECT_NE(pipe_vec_cost.find("eq_Eq_AIV_VEC_contrib"), std::string::npos);
+  bool found_aiv_vec_contrib = false;
+  for (const auto &pair : exe_times) {
+    if (Str(pair.first) == "eq_Eq_AIV_VEC_contrib") {
+      found_aiv_vec_contrib = true;
+      const std::string &contrib_expr = pair.second.GetTenaryOpStr();
+      EXPECT_NE(contrib_expr.find("eq_Eq_compare_node"), std::string::npos)
+          << "contrib expr should reference eq_Eq_compare_node: " << contrib_expr;
+      EXPECT_NE(contrib_expr.find("eq_exe_time"), std::string::npos)
+          << "contrib expr should reference eq_exe_time: " << contrib_expr;
+    }
+  }
+  EXPECT_TRUE(found_aiv_vec_contrib) << "Should find eq_Eq_AIV_VEC_contrib in exe_times";
 
   // 验证描述信息是否被正确设置
   bool found_eq_desc = false;
