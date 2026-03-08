@@ -47,10 +47,13 @@ private:
   ge::Status GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) const;
 
   ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf,
-                     std::map<PipeType, Expr> &pipe_costs) const;
+                     std::map<PipeType, Expr> &pipe_costs,
+                     const std::string &expr_prefix, const std::string &contrib_suffix,
+                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
   ge::Status AddTailPerf(const Expr &tail_exe_time, const Expr &node_exe_times,
                          const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf,
-                         std::map<PipeType, Expr> &pipe_costs) const;
+                         std::map<PipeType, Expr> &pipe_costs,
+                         const std::string &expr_prefix, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 
   // 获取节点性能（内部方法，包含VectorFunc特殊处理）
   ge::Status GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,

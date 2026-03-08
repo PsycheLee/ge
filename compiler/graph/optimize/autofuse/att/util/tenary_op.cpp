@@ -276,4 +276,39 @@ void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, Tenar
     res = CreateExpr(perf_name.c_str());
   }
 }
+
+namespace {
+std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
+  if (type == CondType::K_EQ) {
+    return "IsEqual(" + Str(left) + ", " + Str(right) + ")";
+  } else if (type == CondType::K_LT) {
+    return Str(left) + " < " + Str(right);
+  } else if (type == CondType::K_GT) {
+    return Str(left) + " > " + Str(right);
+  } else if (type == CondType::K_LE) {
+    return Str(left) + " <= " + Str(right);
+  } else {
+    return Str(left) + " >= " + Str(right);
+  }
+}
+
+std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
+                             std::string &preamble) {
+  if (node.IsLeaf()) {
+    return Str(node.GetExpr());
+  }
+  std::string cond_name = prefix + "_cond" + std::to_string(counter++);
+  preamble += "  bool " + cond_name + " = " +
+              CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()) + ";\n";
+  std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
+  std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
+  return "TenaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
+}
+}  // namespace
+
+void TenaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
+                                   std::string &tenary_expr) const {
+  int counter = 0;
+  tenary_expr = DecomposeIfCase(*tenary_op_, var_prefix, counter, preamble);
+}
 }  // namespace att
