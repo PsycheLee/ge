@@ -12,6 +12,7 @@
 #include <fstream>
 #include <set>
 #include <queue>
+#include <sstream>
 #include <utility>
 #include "args_manager.h"
 #include "common/checker.h"
@@ -1550,7 +1551,14 @@ static TilingOption tiling_option_default{};
        if (full_expr.length() <= kPerfAnnotationMaxExprLen) {
          annotations += "  " + display_name + ":" + tenary_expr + "\n";
        } else {
-         annotations += "  " + display_name + ":\n" + var_preamble;
+         // 对 preamble 每行增加 2 空格，与变量名标题行缩进区分
+         std::string indented_preamble;
+         std::istringstream ss(var_preamble);
+         std::string line;
+         while (std::getline(ss, line)) {
+           indented_preamble += "  " + line + "\n";
+         }
+         annotations += "  " + display_name + ":\n" + indented_preamble;
          annotations += "    = " + tenary_expr + "\n";
        }
      }
