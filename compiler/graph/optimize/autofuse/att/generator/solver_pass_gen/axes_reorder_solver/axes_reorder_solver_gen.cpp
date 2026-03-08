@@ -497,25 +497,46 @@ std::string AxesReorderSolverGen::GenGetObjStaticInputParam(bool no_type) {
 
 std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
   Expr expr;
-  Expr expression;
   std::string codes;
   std::string pipe_obj;
+  std::string perf_decls;
   std::vector<Expr> funcs;
   codes += "double AxesReorderSolver" + tiling_case_id_ + "::GetPerfStatic(const PipeType &pipe_type, " +
            GenGetObjStaticInputParam() + ") {\n";
+
+  // Generate named intermediate variable declarations in topological order
+  std::set<std::string> declared_vars;
+  for (const auto &replace_pair : replace_vars_) {
+    const Expr &var = replace_pair.first;
+    auto it = tenary_ops_.find(var);
+    if (it == tenary_ops_.end()) {
+      continue;
+    }
+    std::string var_name = Str(var);
+    if (declared_vars.count(var_name) > 0U) {
+      continue;
+    }
+    declared_vars.insert(var_name);
+    std::string var_preamble;
+    std::string tenary_expr;
+    it->second.DecomposeNamedVars(var_name, var_preamble, tenary_expr);
+    perf_decls += var_preamble;
+    perf_decls += "  double " + var_name + " = " + tenary_expr + ";\n";
+  }
+
   for (const auto &pair : pipe_2_obj_map_) {
     auto iter = kPipetypeNameMap.find(pair.first);
     if (iter != kPipetypeNameMap.end()) {
       funcs.emplace_back(pair.second);
-      expression = CreateExpr(iter->second.c_str());
-      pipe_obj +=
-          "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
+      Expr expression = CreateExpr(iter->second.c_str());
+      pipe_obj += "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second)) + ";\n";
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
       pipe_obj += "  if (pipe_type == PipeType::" + Str(expression) + ") {\n    return " + Str(expression) + ";\n  }\n";
     }
   }
   funcs.emplace_back(head_cost_);
   codes += GenOriginExpr(funcs, "  ");
+  codes += perf_decls;
   codes += pipe_obj;
   if (!IsValid(expr)) {
     codes += "  return 0;\n";
