@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "tenary_op.h"
+#include <cmath>
 
 namespace att {
 namespace {
@@ -295,6 +296,39 @@ std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   }
 }
 
+// 尝试将字符串解析为数值：处理 "False"/"True" 和纯数字字符串
+bool TryParseConstStr(const std::string &s, double &val) {
+  if (s == "False") { val = 0.0; return true; }
+  if (s == "True")  { val = 1.0; return true; }
+  try {
+    size_t pos = 0;
+    val = std::stod(s, &pos);
+    return pos == s.size();  // 整个字符串都被解析
+  } catch (...) {
+    return false;
+  }
+}
+
+// 若 cond 两侧均为常量，尝试静态求值；返回 true 并设置 result，否则返回 false
+bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &result) {
+  double lv = 0.0;
+  double rv = 0.0;
+  // 先尝试 IsConstExpr + GetConstValue，再尝试字符串解析
+  bool lv_ok = (left.IsConstExpr() && left.GetConstValue(lv)) || TryParseConstStr(Str(left), lv);
+  bool rv_ok = (right.IsConstExpr() && right.GetConstValue(rv)) || TryParseConstStr(Str(right), rv);
+  if (!lv_ok || !rv_ok) {
+    return false;
+  }
+  switch (type) {
+    case CondType::K_EQ: result = std::fabs(lv - rv) < 1e-9; break;
+    case CondType::K_LT: result = (lv < rv);  break;
+    case CondType::K_GT: result = (lv > rv);  break;
+    case CondType::K_LE: result = (lv <= rv); break;
+    default:             result = (lv >= rv); break;
+  }
+  return true;
+}
+
 // 递归分解 IfCase 树，每个非叶节点都提取为独立的 double 变量。
 // 叶子节点表达式超过 kLeafExprMaxInlineLen 时也提取为命名 double 变量。
 // is_root=true 时，返回完整 TenaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
@@ -310,6 +344,12 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
     std::string case_var = prefix + "_case" + std::to_string(counter++);
     preamble += "  double " + case_var + " = " + leaf_expr + ";\n";
     return case_var;
+  }
+  // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TenaryOp
+  bool const_result = false;
+  if (TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(), const_result)) {
+    const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
+    return DecomposeIfCase(taken, prefix, counter, preamble, is_root);
   }
   std::string cond_name = prefix + "_cond" + std::to_string(counter++);
   preamble += "  bool " + cond_name + " = " +
