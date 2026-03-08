@@ -84,6 +84,9 @@ namespace att {
         replace_vars_.emplace_back(var);
       }
     }
+    void SetTernaryOps(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+      tenary_ops_ = tenary_ops;
+    }
 
     void SetExeTimeMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &exe_time_map) {
       for (const auto &pair : exe_time_map) {
@@ -205,6 +208,7 @@ namespace att {
     ExprUintMap data_type_size_map_;
     ExprExprMap container_expr_;
     std::vector<std::pair<Expr, Expr>> replace_vars_;
+    std::map<Expr, TenaryOp, ExprCmp> tenary_ops_;
     std::map<Expr, std::vector<Expr>, ExprCmp> exe_time_map_;
     std::map<Expr, std::string, ExprCmp> container_names_;
     std::map<HardwareDef, Expr> hardware_use_map_;
