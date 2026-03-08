@@ -292,8 +292,11 @@ std::string CondToStr(CondType type, const Expr &left, const Expr &right) {
   }
 }
 
+// 递归分解 IfCase 树，每个非叶节点都提取为独立的 double 变量。
+// is_root=true 时，只生成 cond 变量，返回完整 TenaryOp 表达式供调用者赋值给外层变量。
+// is_root=false 时，额外生成一个 double 子变量，返回该变量名（避免嵌套 TenaryOp 字面量）。
 std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
-                             std::string &preamble) {
+                             std::string &preamble, bool is_root = false) {
   if (node.IsLeaf()) {
     return Str(node.GetExpr());
   }
@@ -302,13 +305,20 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
               CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()) + ";\n";
   std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
   std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
-  return "TenaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
+  std::string tenary_str = "TenaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
+  if (is_root) {
+    return tenary_str;
+  }
+  // 非根节点：提取为命名 double 变量，避免嵌套字面量
+  std::string sub_var = prefix + "_branch" + std::to_string(counter++);
+  preamble += "  double " + sub_var + " = " + tenary_str + ";\n";
+  return sub_var;
 }
 }  // namespace
 
 void TenaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
                                    std::string &tenary_expr) const {
   int counter = 0;
-  tenary_expr = DecomposeIfCase(*tenary_op_, var_prefix, counter, preamble);
+  tenary_expr = DecomposeIfCase(*tenary_op_, var_prefix, counter, preamble, true);
 }
 }  // namespace att
