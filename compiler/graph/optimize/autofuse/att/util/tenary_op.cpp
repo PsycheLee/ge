@@ -57,7 +57,7 @@ std::shared_ptr<IfCase> IfCase::DeepCopy() const {
   return std::make_shared<IfCase>(cond_type_, cond_left_, cond_right_, choice_a_->DeepCopy(), choice_b_->DeepCopy());
 }
 
-void IfCase::GetUsedArgs(std::vector<Expr> &used_args) {
+void IfCase::GetUsedArgs(std::vector<Expr> &used_args) const {
   if (choice_b_ != nullptr) {
     AddUsedArgs(cond_left_, used_args);
     AddUsedArgs(cond_right_, used_args);
@@ -202,8 +202,7 @@ void AddRelatedVars(const Expr &expr, const TenaryOp &tenary_op, const std::map<
                     std::map<Expr, std::vector<Expr>, ExprCmp> &res) {
   std::vector<Expr> related_vars;
   for (const auto &arg : tenary_op.GetRelatedVars()) {
-    auto iter = tenary_ops.find(arg);
-    if (iter != tenary_ops.end()) {
+    if (const auto iter = tenary_ops.find(arg); iter != tenary_ops.end()) {
       if (res.find(arg) == res.end()) {
         AddRelatedVars(arg, iter->second, tenary_ops, res);
       }
@@ -314,17 +313,27 @@ bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &
   double lv = 0.0;
   double rv = 0.0;
   // 先尝试 IsConstExpr + GetConstValue，再尝试字符串解析
-  bool lv_ok = (left.IsConstExpr() && left.GetConstValue(lv)) || TryParseConstStr(Str(left), lv);
-  bool rv_ok = (right.IsConstExpr() && right.GetConstValue(rv)) || TryParseConstStr(Str(right), rv);
+  const bool lv_ok = (left.IsConstExpr() && left.GetConstValue(lv)) || TryParseConstStr(Str(left), lv);
+  const bool rv_ok = (right.IsConstExpr() && right.GetConstValue(rv)) || TryParseConstStr(Str(right), rv);
   if (!lv_ok || !rv_ok) {
     return false;
   }
   switch (type) {
-    case CondType::K_EQ: result = std::fabs(lv - rv) < 1e-9; break;
-    case CondType::K_LT: result = (lv < rv);  break;
-    case CondType::K_GT: result = (lv > rv);  break;
-    case CondType::K_LE: result = (lv <= rv); break;
-    default:             result = (lv >= rv); break;
+    case CondType::K_EQ:
+      result = std::fabs(lv - rv) < 1e-9;
+      break;
+    case CondType::K_LT:
+      result = (lv < rv);
+      break;
+    case CondType::K_GT:
+      result = (lv > rv);
+      break;
+    case CondType::K_LE:
+      result = (lv <= rv);
+      break;
+    default:
+      result = (lv >= rv);
+      break;
   }
   return true;
 }
@@ -346,17 +355,17 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
     return case_var;
   }
   // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TenaryOp
-  bool const_result = false;
-  if (TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(), const_result)) {
+  if (bool const_result = false; TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
+                                                  const_result)) {
     const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
     return DecomposeIfCase(taken, prefix, counter, preamble, is_root);
   }
-  std::string cond_name = prefix + "_cond" + std::to_string(counter++);
+  const std::string cond_name = prefix + "_cond" + std::to_string(counter++);
   preamble += "  bool " + cond_name + " = " +
               CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()) + ";\n";
-  std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
-  std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
-  std::string tenary_str = "TenaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
+  const std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
+  const std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
+  const std::string tenary_str = "TenaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
   if (is_root) {
     return tenary_str;
   }

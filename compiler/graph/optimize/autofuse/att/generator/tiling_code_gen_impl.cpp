@@ -1526,30 +1526,27 @@ static TilingOption tiling_option_default{};
      }
    }
    // 输出性能相关变量（包括 _perf、_exe_time 和 _contrib 结尾的变量）
-   const auto &tenary_ops = args_manager.GetTenaryOps();
-   if (!tenary_ops.empty()) {
+   if (const auto &ternary_ops = args_manager.GetTenaryOps(); !ternary_ops.empty()) {
      annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
-     for (const auto &op : tenary_ops) {
-       std::string variable_name = Str(op.first);
-       bool is_perf = CheckPerf("_perf", variable_name);
-       bool is_exe_time = CheckPerf("_exe_time", variable_name);
-       bool is_contrib = CheckPerf("_contrib", variable_name);
+     for (const auto &[fst, snd] : ternary_ops) {
+       std::string variable_name = Str(fst);
+       const bool is_perf = CheckPerf("_perf", variable_name);
+       const bool is_exe_time = CheckPerf("_exe_time", variable_name);
+       const bool is_contrib = CheckPerf("_contrib", variable_name);
        if (!is_perf && !is_exe_time && !is_contrib) {
          continue;
        }
        std::string display_name = variable_name;
        if (is_perf) {
-         std::string desc = op.second.GetDescription();
-         if (!desc.empty()) {
+         if (std::string desc = snd.GetDescription(); !desc.empty()) {
            display_name = desc;
          }
        }
        std::string var_preamble;
-       std::string tenary_expr;
-       op.second.DecomposeNamedVars(variable_name, var_preamble, tenary_expr);
-       std::string full_expr = var_preamble + tenary_expr;
-       if (full_expr.length() <= kPerfAnnotationMaxExprLen) {
-         annotations += "  " + display_name + ":" + tenary_expr + "\n";
+       std::string ternary_expr;
+       snd.DecomposeNamedVars(variable_name, var_preamble, ternary_expr);
+       if (std::string full_expr = var_preamble + ternary_expr; full_expr.length() <= kPerfAnnotationMaxExprLen) {
+         annotations += "  " + display_name + ":" + ternary_expr + "\n";
        } else {
          // 对 preamble 每行增加 2 空格，与变量名标题行缩进区分
          std::string indented_preamble;
@@ -1559,7 +1556,7 @@ static TilingOption tiling_option_default{};
            indented_preamble += "  " + line + "\n";
          }
          annotations += "  " + display_name + ":\n" + indented_preamble;
-         annotations += "    " + variable_name + " = " + tenary_expr + "\n";
+         annotations += "    " + variable_name + " = " + ternary_expr + "\n";
        }
      }
    }

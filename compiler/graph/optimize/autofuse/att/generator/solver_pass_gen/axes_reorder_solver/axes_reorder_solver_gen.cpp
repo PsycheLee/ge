@@ -497,7 +497,6 @@ std::string AxesReorderSolverGen::GenGetObjStaticInputParam(bool no_type) {
 
 std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
   Expr expr;
-  Expr expression;
   std::string codes;
   std::string pipe_obj;
   std::string perf_decls;
@@ -529,7 +528,7 @@ std::string AxesReorderSolverGen::GenGetObjStaticFunc() {
     auto iter = kPipetypeNameMap.find(pair.first);
     if (iter != kPipetypeNameMap.end()) {
       funcs.emplace_back(pair.second);
-      expression = CreateExpr(iter->second.c_str());
+      Expr expression = CreateExpr(iter->second.c_str());
       pipe_obj += "  double " + Str(expression) + " = " + GetSmoothString(Str(pair.second)) + ";\n";
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
       pipe_obj += "  if (pipe_type == PipeType::" + Str(expression) + ") {\n    return " + Str(expression) + ";\n  }\n";

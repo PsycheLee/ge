@@ -44,12 +44,12 @@ private:
   ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, TenaryOp &cur_exe_time) const;
 
   // 获取尾块的loop times
-  ge::Status GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) const;
+  static ge::Status GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times);
 
-  ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf,
-                     std::map<PipeType, Expr> &pipe_costs,
-                     const std::string &expr_prefix, const std::string &contrib_suffix,
-                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+  static ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf,
+                            std::map<PipeType, Expr> &pipe_costs,
+                            const std::string &expr_prefix, const std::string &contrib_suffix,
+                            std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
   ge::Status AddTailPerf(const Expr &tail_exe_time, const Expr &node_exe_times,
                          const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf,
                          std::map<PipeType, Expr> &pipe_costs,
@@ -65,7 +65,7 @@ private:
                                    std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 
   Perf UpdateTilingScheduleConfigTable(const NodeInfo &node, bool tail_shape, PerfOutputInfo &perf_res) const;
-  ge::Status UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+  ge::Status UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) const;
   TuningSpacePtr tuning_space_;
 };
 std::vector<Expr> GetTensorTailRepeat(const TensorPtr &tensor, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);

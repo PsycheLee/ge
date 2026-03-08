@@ -430,7 +430,7 @@ ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<Pipe
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) const {
+ge::Status PipePerfExpr::GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) {
   Expr outer_axis;
   const SubAxis *cut_axis = nullptr;
   bool outer_inside_loop = false;
@@ -467,7 +467,7 @@ ge::Status PipePerfExpr::GetTailExeTime(const NodeInfo &node, const Expr &node_e
 }
 
 ge::Status PipePerfExpr::UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs,
-                                        std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+                                        std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) const {
   for (auto &pair : pipe_costs) {
     auto pipe_head_perf_func = GetPipeHeadPerfFunc(pair.first);
     GE_ASSERT_NOTNULL(pipe_head_perf_func);

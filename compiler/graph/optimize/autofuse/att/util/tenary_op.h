@@ -38,7 +38,7 @@ class IfCase {
   std::string GetStr() const;
   std::shared_ptr<IfCase> DeepCopy() const;
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
-  void GetUsedArgs(std::vector<Expr> &used_args);
+  void GetUsedArgs(std::vector<Expr> &used_args) const;
   bool IsLeaf() const { return choice_b_ == nullptr; }
   const Expr &GetExpr() const { return expr_; }
   const Expr &GetCondLeft() const { return cond_left_; }

@@ -84,7 +84,7 @@ namespace att {
         replace_vars_.emplace_back(var);
       }
     }
-    void SetTenaryOps(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+    void SetTernaryOps(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
       tenary_ops_ = tenary_ops;
     }
 
