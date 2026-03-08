@@ -314,19 +314,6 @@ inline bool UpdateCurPerfAndBlockByGroup(std::pair<uint32_t, double> group_block
    return var_name.substr(var_name.length() - suffix.length()) == suffix;
  }
 
- // 查找变量被替换后的表达式
- std::string FindReplacedExpr(const std::string &variable_name,
-                                const std::vector<std::pair<Expr, Expr>> &variable_tenary_op) {
-   // 默认使用原始变量名
-   for (const auto &var_pair : variable_tenary_op) {
-     // variable_tenary_op 中 pair.first 是原始表达式，pair.second 是替换后的表达式
-     if (Str(var_pair.first) == variable_name) {
-       return Str(var_pair.second);
-     }
-   }
-   return variable_name;
- }
-
  inline std::string GenCallUpdateBetterTiling(bool is_uniq_group) {
    std::string workspace_param;
    if (is_uniq_group) {
