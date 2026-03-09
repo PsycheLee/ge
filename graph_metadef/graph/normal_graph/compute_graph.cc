@@ -1575,7 +1575,7 @@ void ComputeGraphImpl::SetGraphTargetNodesInfo(const std::vector<ge::NodePtr> &t
   GELOGI("User pointed targets size = %zu.", targets_.size());
 }
 
-graphStatus ComputeGraphImpl::CreateNetOutputNode(ge::OpDescPtr &net_output_desc) {
+graphStatus ComputeGraphImpl::CreateNetOutputNode(ge::OpDescPtr &net_output_desc) const {
   // Only flush subgraph name
   std::string node_name =
       (GetParentGraph() != nullptr) ? (GetName() + "_" + NODE_NAME_NET_OUTPUT) : NODE_NAME_NET_OUTPUT;
@@ -1604,7 +1604,7 @@ graphStatus ComputeGraphImpl::GetRetvalOutputInfo(
   GE_CHECK_NOTNULL(in_data_anchor);
   GE_CHECK_NOTNULL(in_data_anchor->GetPeerOutAnchor());
   int32_t src_node_index = in_data_anchor->GetPeerOutAnchor()->GetIdx();
-  NodePtr src_node_ptr = in_data_anchor->GetPeerOutAnchor()->GetOwnerNode();
+  NodePtr src_node_ptr = in_data_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
   retval_node_index_map[output_index] = {src_node_ptr, src_node_index, parent_node_index};
   GELOGD("retval node %s, index %d", src_node_ptr->GetNamePtr(), src_node_index);
   // if user targets include retval node,delete it from set and insert its input node instead
@@ -1929,7 +1929,7 @@ graphStatus ComputeGraphImpl::UpdateNetOutputDesc(const ge::NodePtr &net_output)
   OpDescPtr net_output_desc = net_output->GetOpDesc();
   GE_ASSERT_NOTNULL(net_output_desc, "OpDesc in Param net_output is nullptr, check invalid");
   std::vector<bool> is_input_const;
-  for (const auto &in_anchor : net_output->GetAllInDataAnchors()) {
+  for (const auto in_anchor : net_output->GetAllInDataAnchorsPtr()) {
     auto index = static_cast<uint32_t>(in_anchor->GetIdx());
     GE_ASSERT_TRUE(index < net_output_desc->GetAllInputsSize(),
                    "Node:%s(%s) has in_anchor index:%u >= its input desc num:%zu, check invalid",
@@ -1977,13 +1977,13 @@ graphStatus ComputeGraphImpl::UnLinkDataAnchorOfNetoutput(const ge::NodePtr &net
   GE_ASSERT_NOTNULL(net_out_node, "Param net_out_node is nullptr, check invalid");
   Status ret = SUCCESS;
   // unlink all anchor to data anchor of netoutput
-  for (auto &in_data_anchor : net_out_node->GetAllInDataAnchors()) {
+  for (auto in_data_anchor : net_out_node->GetAllInDataAnchorsPtr()) {
     auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
     if (peer_out_anchor == nullptr) {
       GELOGI("PeerOutAnchor is null!");
       continue;
     }
-    auto node = peer_out_anchor->GetOwnerNode();
+    auto node = peer_out_anchor->GetOwnerNodeBarePtr();
     const auto iter = targets_.find(node);
     if (iter != targets_.end()) {
       if (!CheckNodeIsInOutputNodes(node)) {
@@ -2010,7 +2010,7 @@ graphStatus ComputeGraphImpl::UnLinkControlAnchorOfNetoutput(const ge::NodePtr &
     if (peer_out_data_anchor == nullptr) {
       GELOGD("PeerOutControlAnchor is null!");
     } else {
-      auto node = peer_out_data_anchor->GetOwnerNode();
+      auto node = peer_out_data_anchor->GetOwnerNodeBarePtr();
       const auto iter = targets_.find(node);
       if (iter != targets_.end()) {
         if (!(CheckNodeIsInOutputNodes(node))) {
@@ -2029,7 +2029,7 @@ graphStatus ComputeGraphImpl::UnLinkControlAnchorOfNetoutput(const ge::NodePtr &
     if (peer_out_control_anchor == nullptr) {
       GELOGD("PeerOutControlAnchor is null");
     } else {
-      auto node = peer_out_control_anchor->GetOwnerNode();
+      auto node = peer_out_control_anchor->GetOwnerNodeBarePtr();
       const auto iter = targets_.find(node);
       if (iter != targets_.end()) {
         // 如果是Target又是Output，则不需要控制边，因为后续会连数据边
