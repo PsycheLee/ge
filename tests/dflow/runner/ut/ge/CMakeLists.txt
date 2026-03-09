@@ -9,40 +9,16 @@
 # -----------------------------------------------------------------------------------------------------------
 
 set(PROTO_LIST
-    "${METADEF_PROTO_DIR}/om.proto"
     "${METADEF_PROTO_DIR}/ge_ir.proto"
-    "${METADEF_PROTO_DIR}/task.proto"
-    "${METADEF_PROTO_DIR}/ge_api.proto"
-    "${METADEF_PROTO_DIR}/insert_op.proto"
-    "${METADEF_PROTO_DIR}/dump_task.proto"
-    "${METADEF_PROTO_DIR}/fwk_adapter.proto"
-    "${METADEF_PROTO_DIR}/op_mapping.proto"
-    "${METADEF_PROTO_DIR}/optimizer_priority.proto"
-    "${METADEF_PROTO_DIR}/ge_api.proto"
-    "${METADEF_PROTO_DIR}/tensorflow/attr_value.proto"
-    "${METADEF_PROTO_DIR}/tensorflow/tensor.proto"
-    "${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto"
-    "${METADEF_PROTO_DIR}/tensorflow/tensor_shape.proto"
-    "${METADEF_PROTO_DIR}/tensorflow/types.proto"
-    "${METADEF_PROTO_DIR}/tensorflow/node_def.proto"
-    "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
     "${METADEF_PROTO_DIR}/var_manager.proto"
-    "${METADEF_PROTO_DIR}/ge_ir_mobile.proto"
-    "${METADEF_PROTO_DIR}/task_mobile.proto"
 )
 
 set(DEPLOYER_PROTO_LIST
     "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
 )
 
-set (UDF_PROTO_LIST
-    "${AIR_CODE_DIR}/dflow/base/proto/udf_attr.proto"
-    "${AIR_CODE_DIR}/dflow/base/proto/udf_def.proto"
-)
-
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
 protobuf_generate_grpc(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLOYER_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
-protobuf_generate(ge UDF_PROTO_SRCS UDF_PROTO_HDRS ${UDF_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
@@ -184,7 +160,9 @@ SET(DFLOW_SESSION_TEST_FILES
 
 
 #build runtime
-add_library(helper_ut_runtime SHARED ${PROTO_HDRS} ${DEPLOYER_PROTO_HDRS} ${DEPLOYER_PROTO_SRCS})
+add_library(helper_ut_runtime SHARED ${DEPLOYER_PROTO_HDRS} ${DEPLOYER_PROTO_SRCS})
+
+add_dependencies(helper_ut_runtime ge)
 
 target_compile_definitions(helper_ut_runtime PRIVATE
     google=ascend_private
@@ -204,47 +182,13 @@ target_link_options(helper_ut_runtime PRIVATE
 
 target_link_libraries(helper_ut_runtime PUBLIC
     intf_pub
-    metadef_headers
-    slog_headers
-    cce_headers
-    msprof_headers
-    datagw_headers
-    ascend_hal_headers
     ascend_protobuf
     gRPC::grpc++
     gRPC::grpc
-    json
-    c_sec
-    runtime_stub
-    mmpa_stub
     -Wl,--no-as-needed
-    memset_stubs
     dl
     -Wl,--as-needed
     -lrt -ldl -lpthread -lgcov
-    ascendcl_stub
-    data_flow_base
-)
-
-target_include_directories(helper_ut_runtime PRIVATE
-    ${AIR_CODE_DIR}/runtime/device/remote
-    ${AIR_CODE_DIR}/runtime/communication
-    ${AIR_CODE_DIR}/runtime
-    ${AIR_CODE_DIR}/dflow/deployer
-    ${AIR_CODE_DIR}
-    ${AIR_CODE_DIR}/base
-    ${AIR_CODE_DIR}/inc
-    ${AIR_CODE_DIR}/inc/framework
-    ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
-    ${AIR_CODE_DIR}/tests/dflow/runner/ut/ge/runtime/stub
-    ${ASCEND_INSTALL_PATH}/include
-    ${ASCGEN_DIR}/inc
-    "${CMAKE_BINARY_DIR}/proto/data_flow_protos"
-    "${CMAKE_BINARY_DIR}/proto/data_flow_base_proto"
-    "${CMAKE_BINARY_DIR}/proto/data_flow_base_proto/proto"
-    "${AIR_CODE_DIR}/dflow"
-    "${AIR_CODE_DIR}/dflow/inc"
-    "${AIR_CODE_DIR}/dflow/inc/data_flow"
 )
 
 # helper ut
@@ -257,7 +201,6 @@ add_executable(ut_libge_helper_utest
     ${DFLOW_EXECUTOR_TEST_FILES}
     ${DFLOW_SESSION_TEST_FILES}
     ${DATA_FLOW_GRAPH_TEST_FILES}
-    "${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc"
 )
 
 target_include_directories(ut_libge_helper_utest PRIVATE
