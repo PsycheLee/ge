@@ -372,6 +372,12 @@ REG_OP(Pack)
     .REQUIRED_ATTR(N, Int)
     .OP_END_FACTORY_REG(Pack)
 
+REG_OP(Shape)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType({DT_INT32, DT_INT64}))
+    .ATTR(dtype, Int, DT_INT32)
+    .OP_END_FACTORY_REG(Shape)
+
 REG_OP(Pad)
     .INPUT(x, TensorType::BasicType())
     .INPUT(paddings, TensorType::IndexNumberType())
