@@ -77,6 +77,8 @@ class PlatformUtils {
 
   uint32_t GetAICoreNum() const;
 
+  uint32_t GetPaddingSize() const;
+
  private:
   PlatformUtils();
   ~PlatformUtils();
@@ -102,6 +104,8 @@ class PlatformUtils {
   static int64_t ParseSupportVectorEngine(PlatFormInfos &platform_infos);
   static int64_t ParseSpecifiedMemBase(PlatFormInfos &platform_infos);
   static int64_t ParseHardwareCoreSync(PlatFormInfos &platform_infos);
+  static int64_t ParsePaddingSize(PlatFormInfos &platform_infos);
+  static int64_t HandlePaddingSizeByNpuArch(PlatFormInfos &platform_infos);
 
 private:
   enum class PlatformInfoItem {
@@ -119,6 +123,7 @@ private:
     SupportVectorEngine,
     SpecifiedMemBase,
     HardwareCoreSync,
+    PaddingSize,
     ItemBottom
   };
   bool is_init_;
