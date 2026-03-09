@@ -62,6 +62,22 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   return ge::SUCCESS;
 }
 
+bool ConcatRegApiCall::IsShareInputs() const {
+  std::set<int64_t> queue_ids;
+  for (uint32_t i = 0; i < node_->inputs.Size(); ++i) {
+    queue_ids.emplace(node_->inputs[i].attr.que.id);
+  }
+  return queue_ids.size() == 1UL;
+}
+
+bool ConcatRegApiCall::IsContiguousBufRequired() const {
+  const auto is_all_from_load = ascir::utils::AreAllInputsLoad(node_);
+  const auto can_use_gather = is_all_from_load &&
+                              (ascir::utils::AreConcatInputShapesEqual(node_) != ge::TriBool::kFalse) &&
+                              IsShareInputs();
+  return can_use_gather;
+}
+
 bool ConcatRegApiCall::CanConcatOneAxis(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                         const Tensor &y) {
   constexpr int64_t kVecLen = 256;
