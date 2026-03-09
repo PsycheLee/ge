@@ -76,12 +76,12 @@ class SymbolicShapeInferenceUT : public testing::Test {
                                                OptionRegistry::GetInstance().GetRegisteredOptTable());
     EsDestroyGraphBuilder(graph_);
     graph_ = nullptr;
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
   EsCGraphBuilder *graph_{nullptr};
-  const char *env;
+  std::string env;
  private:
   std::map<std::string, std::string> global_options_;
   std::map<std::string, std::string> graph_options_;
