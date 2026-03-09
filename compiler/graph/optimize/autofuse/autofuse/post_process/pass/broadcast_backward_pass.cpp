@@ -16,8 +16,10 @@
 
 namespace ge {
 namespace {
-std::vector<std::string> view_op_type = {kTransposeType, kBroadcastType, kSliceType, kSplitType, kConcatType, kGatherType, "Sum",
-                                         "Mean",         "Max",          "Min",      "Prod",      "Any",       "All"};
+std::vector<std::string> view_op_type = {kTransposeType, kBroadcastType, kSliceType, kSplitType, kConcatType,
+                                         kGatherType, "Sum", "Mean", "Max", "Min", "Prod", "Any", "All",
+                                         // compare类型输出为uint8, ub内广播性能不如单算子走nddma，在此拦截广播下沉
+                                         "GreaterEqual", "Greater", "Equal", "NotEqual", "Less", "LessEqual"};
 Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   std::vector<NodePtr> peer_in_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
