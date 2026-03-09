@@ -1576,7 +1576,7 @@ TEST_F(VfPartition, CompareWhereForceMerge) {
 
   ge::ascir_op::Abs abs("abs");
   abs.x = load.y;
-  abs.y.dtype = ge::DT_INT32;
+  abs.y.dtype = ge::DT_BOOL;
 
   // 分支1: Abs -> Cast (INT32 -> INT64)
   ge::ascir_op::Cast cast("cast");
@@ -1586,7 +1586,7 @@ TEST_F(VfPartition, CompareWhereForceMerge) {
   // 分支2: Abs -> Gt (Compare)，Gt 的另一个输入是另一个 Data
   ge::ascir_op::Load load2("load2");
   load2.x = data1.y;
-  load2.y.dtype = ge::DT_INT32;
+  load2.y.dtype = ge::DT_BOOL;
 
   ge::ascir_op::Gt gt("gt");
   gt.x1 = abs.y; // 使用同一个 Abs 的输出

@@ -1126,6 +1126,16 @@ class GeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "compare" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
+    }
     return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
@@ -1173,6 +1183,16 @@ class EqAscIrCodegenImplV2 : public AscIrCodegenV2 {
     for (const auto &out_node : node.GetOutNodes()) {
       if ((out_node->GetType() != "Where") && (out_node->GetType() != "Select")) {
         return false;
+      }
+    }
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "compare" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
       }
     }
     return true;
@@ -1240,6 +1260,16 @@ class NeAscIrCodegenImplV2 : public AscIrCodegenV2 {
     if (node.GetInDataNodes().at(0)->GetType() == "Scalar") {
       return false;
     }
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "compare" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
+    }
     return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
@@ -1284,6 +1314,16 @@ class GtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     }
     if (!IsAllVecAxisContinuous(node)) {
       return false;
+    }
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "compare" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
     }
     return true;
   }
@@ -1331,6 +1371,16 @@ class LeAscIrCodegenImplV2 : public AscIrCodegenV2 {
         return false;
       }
     }
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "compare" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
+    }
     return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
@@ -1375,6 +1425,16 @@ class LtAscIrCodegenImplV2 : public AscIrCodegenV2 {
     }
     if (!IsAllVecAxisContinuous(node)) {
       return false;
+    }
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "compare" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
     }
     return true;
   }
@@ -2158,7 +2218,16 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegenV2 {
   }
 
   [[nodiscard]] bool IsVectorFunctionSupported(const ge::AscNode &node) const override {
-    (void)node;
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    // MicroApi "or" 输入输出的数据类型需要相同
+    for (size_t i = 0; i < node_inputs().size(); i++) {
+      for (size_t j = 0; j < node_outputs().size(); j++) {
+        if (node_inputs[i].attr.dtype != node_outputs[j].attr.dtype) {
+          return false;
+        }
+      }
+    }
     return true;
   }
 
