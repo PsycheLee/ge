@@ -15,7 +15,7 @@
 
 namespace ge {
 
-graphStatus CastRemovePass::Run(const ComputeGraphPtr &graph, bool &changed) {
+graphStatus CastRemovePass::Run(const ComputeGraphPtr &graph, bool &changed) const {
   GE_CHECK_NOTNULL(graph);
 
   for (const auto &node : graph->GetDirectNode()) {

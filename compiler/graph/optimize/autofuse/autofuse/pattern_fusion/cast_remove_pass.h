@@ -11,13 +11,14 @@
 #ifndef AUTOFUSE_CAST_REMOVE_PASS_H
 #define AUTOFUSE_CAST_REMOVE_PASS_H
 
-#include "graph/node.h"
+#include "graph/gnode.h"
+#include "ge_error_codes.h"
 
 namespace ge {
 
 class CastRemovePass {
  public:
-  graphStatus Run(const ComputeGraphPtr &graph, bool &changed);
+  graphStatus Run(const ComputeGraphPtr &graph, bool &changed) const;
 };
 
 }  // namespace ge

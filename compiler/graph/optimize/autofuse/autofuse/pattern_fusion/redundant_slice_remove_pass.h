@@ -12,6 +12,8 @@
 #define AUTOFUSE_FLATTEN_REDUNDANT_SLICE_REMOVE_PASS_H_
 
 #include "graph/node.h"
+#include "graph/gnode.h"
+#include "ge_error_codes.h"
 
 namespace ge {
 class RedundantSliceRemovePass {

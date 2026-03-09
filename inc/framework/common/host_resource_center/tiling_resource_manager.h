@@ -17,6 +17,8 @@
 #include "register/op_tiling_info.h"
 #include "ge/ge_api_error_codes.h"
 #include "graph/op_desc.h"
+#include "ge/ge_api_types.h"
+
 namespace ge {
 using TilingId = int64_t;
 enum class TilingResourceType : uint8_t { kAiCore = 0x0U, kAtomic = 0xFFU };

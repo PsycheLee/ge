@@ -11,13 +11,14 @@
 #ifndef AUTOFUSE_TRANSPOSE_WITH_BROADCAST_ELIMINATE_PASS_H
 #define AUTOFUSE_TRANSPOSE_WITH_BROADCAST_ELIMINATE_PASS_H
 
-#include "graph/node.h"
+#include "graph/gnode.h"
+#include "ge_error_codes.h"
 
 namespace ge {
 
 class TransposeWithBroadcastEliminatePass {
  public:
-  graphStatus Run(const ComputeGraphPtr &graph, bool &changed);
+  graphStatus Run(const ComputeGraphPtr &graph, bool &changed) const;
 };
 
 }  // namespace ge

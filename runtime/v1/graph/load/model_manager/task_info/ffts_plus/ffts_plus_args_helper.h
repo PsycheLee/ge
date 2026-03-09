@@ -18,6 +18,7 @@
 #include "ge/ge_api_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "runtime/rt.h"
+#include "runtime/rt_ffts_plus_define.h"
 #include "runtime/rt_ffts_plus.h"
 #include "graph/compute_graph.h"
 #include "graph/load/model_manager/task_info/task_info.h"
