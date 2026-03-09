@@ -635,6 +635,7 @@ class Om2ArgsTable {
   ArgsInfo *GetArgsInfo(size_t index);
   void *GetDevArgAddr(size_t offset);
   void *GetHostArgAddr(size_t offset);
+  aclError UpdateHostArgs(size_t index, uintptr_t addr);
   aclError CopyArgsToDevice();
  private:
   int64_t args_size_;
@@ -878,6 +879,14 @@ void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
   return GET_ADDR(host_args_.data(), offset);
 }
 
+aclError Om2ArgsTable::UpdateHostArgs(size_t index, uintptr_t addr) {
+  if (index >= iow_args_addrs_.size()) {
+    return ACL_ERROR_FAILURE;
+  }
+  std::memcpy(iow_args_addrs_[index], &addr, sizeof(addr));
+  return ACL_SUCCESS;
+}
+
 aclError Om2ArgsTable::CopyArgsToDevice() {
   OM2_CHK_STATUS(aclrtMemcpy(dev_args_, args_size_, host_args_.data(), args_size_, ACL_MEMCPY_HOST_TO_DEVICE));
   return ACL_SUCCESS;
@@ -981,19 +990,15 @@ aclError Om2Model::RunAsync(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-
   return ACL_SUCCESS;
 }
 
@@ -1005,19 +1010,15 @@ aclError Om2Model::Run(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-
   return ACL_SUCCESS;
 }
 
@@ -1166,19 +1167,15 @@ aclError Om2Model::RunAsync(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-
   return ACL_SUCCESS;
 }
 
@@ -1190,19 +1187,15 @@ aclError Om2Model::Run(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-
   return ACL_SUCCESS;
 }
 
@@ -1420,19 +1413,14 @@ aclError Om2Model::RunAsync(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
-  OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-
   return ACL_SUCCESS;
 }
 
@@ -1444,19 +1432,15 @@ aclError Om2Model::Run(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-
   return ACL_SUCCESS;
 }
 
@@ -1614,19 +1598,15 @@ aclError Om2Model::RunAsync(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpyAsync(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE, exe_stream));
-
   return ACL_SUCCESS;
 }
 
@@ -1638,19 +1618,15 @@ aclError Om2Model::Run(
   if (input_count != om2::INPUT_NUM || output_count != om2::OUTPUT_NUM) {
     return ACL_ERROR_FAILURE;
   }
-  auto dev_input0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
   auto input_data_0_tensor = reinterpret_cast<gert::Tensor *>(input_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input0_ptr, input_data_0_tensor->GetSize(), input_data_0_tensor->GetAddr(), input_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-  auto dev_input1_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(0, reinterpret_cast<uintptr_t>(input_data_0_tensor->GetAddr())));
   auto input_data_1_tensor = reinterpret_cast<gert::Tensor *>(input_data[1]);
-  OM2_CHK_STATUS(aclrtMemcpy(dev_input1_ptr, input_data_1_tensor->GetSize(), input_data_1_tensor->GetAddr(), input_data_1_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(1, reinterpret_cast<uintptr_t>(input_data_1_tensor->GetAddr())));
+  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
+  OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
   OM2_CHK_STATUS(aclmdlRIExecute(model_handle_, -1));
-  auto dev_output0_ptr = GET_ADDR(total_dev_mem_ptr_, 1024);
-  auto output_data_0_tensor = reinterpret_cast<gert::Tensor *>(output_data[0]);
-  OM2_CHK_STATUS(aclrtMemcpy(output_data_0_tensor->GetAddr(), output_data_0_tensor->GetSize(), dev_output0_ptr, output_data_0_tensor->GetSize(), ACL_MEMCPY_DEVICE_TO_DEVICE));
-
   return ACL_SUCCESS;
 }
 
