@@ -1044,8 +1044,22 @@ inline int32_t compute_basen_basem_align() {{
 #define DTYPE_BIAS {map_dtype_to_string(origin_outputs[-1]["dtype"])}
 """
 
+    tiling_data_undef = f"""
+#ifndef __UNDEF_MATMULV3_HEADER__
+#define __UNDEF_MATMULV3_HEADER__
+#undef GET_TILING_DATA_PTR_WITH_STRUCT
+#undef COPY_TILING_WITH_STRUCT
+#undef COPY_TILING_WITH_ARRAY
+#undef GET_TILING_DATA
+#undef GET_TILING_DATA_MEMBER
+#undef GET_TILING_DATA_WITH_STRUCT
+#undef __tiling_data_ptr__
+#endif
+"""
+
     tiling_info.file_content += device_tiling_data
-    device_tiling_content = tiling_info.file_content
+    device_tiling_content = tiling_data_undef
+    device_tiling_content += tiling_info.file_content
     generate_file(os.path.join(temp_dir, "device"), "autofuse_cube_tiling_data.h", device_tiling_content)
     generate_file(os.path.join(temp_dir, "device", "cv_common"), "autofuse_cube_tiling_data.h",
                   device_tiling_content)
