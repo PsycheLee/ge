@@ -396,11 +396,11 @@ class UtestGraphManagerTest : public testing::Test {
     unsetenv("LD_PRELOAD");
   }
   void TearDown() override {
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
-  const char *env;
+  std::string env;
 };
 
 class StubExecutor : public Executor {

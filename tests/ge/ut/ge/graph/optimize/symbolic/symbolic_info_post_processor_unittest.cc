@@ -81,11 +81,11 @@ void SetUp() override {
   void TearDown() override {
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
-  const char *env;
+  std::string env;
 };
 
 TEST_F(SymbolicInfoPostProcessorUT, run_test) {
