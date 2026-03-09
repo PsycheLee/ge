@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -779,7 +779,7 @@ TEST_F(InferenceRuleUtest, InvalidDtype1) {
   const auto handle = ge::DtypeInferenceRule::FromJsonString(ctx_maker.Str());
   ASSERT_NE(handle, nullptr);
   ASSERT_EQ(handle->Error(),
-            "Element 28 in 'dtype' field is out of range [0,42(DT_MAX)) and cannot be 28(DT_UNDEFINED).");
+            "Element 28 in 'dtype' field is out of range [0,43(DT_MAX)) and cannot be 28(DT_UNDEFINED).");
 }
 
 TEST_F(InferenceRuleUtest, InvalidDtype2) {
@@ -789,7 +789,7 @@ TEST_F(InferenceRuleUtest, InvalidDtype2) {
   const auto handle = ge::DtypeInferenceRule::FromJsonString(ctx_maker.Str());
   ASSERT_NE(handle, nullptr);
   ASSERT_EQ(handle->Error(),
-            "Element 42 in 'dtype' field is out of range [0,42(DT_MAX)) and cannot be 28(DT_UNDEFINED).");
+            "Element 43 in 'dtype' field is out of range [0,43(DT_MAX)) and cannot be 28(DT_UNDEFINED).");
 }
 
 TEST_F(InferenceRuleUtest, InvalidDtype3) {
@@ -799,7 +799,7 @@ TEST_F(InferenceRuleUtest, InvalidDtype3) {
   const auto handle = ge::DtypeInferenceRule::FromJsonString(ctx_maker.Str());
   ASSERT_NE(handle, nullptr);
   ASSERT_EQ(handle->Error(),
-            "Element -1 in 'dtype' field is out of range [0,42(DT_MAX)) and cannot be 28(DT_UNDEFINED).");
+            "Element -1 in 'dtype' field is out of range [0,43(DT_MAX)) and cannot be 28(DT_UNDEFINED).");
 }
 
 TEST_F(InferenceRuleUtest, DtypesFormatError) {
