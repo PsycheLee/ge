@@ -18,6 +18,7 @@
 #include "ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "transfer_shape_utils.h"
+#include "platform/soc_spec.h"
 
 namespace fe {
 namespace {
@@ -146,6 +147,7 @@ Status PlatformUtils::InitPlatformInfo(PlatformInfoManager &platform_inst,
   if (InitOptionalInfo(options, platform_infos, optional_info, optional_infos) != SUCCESS) {
     return FAILED;
   }
+
   // set param to optional info
   platform_inst.SetOptionalCompilationInfo(optional_info);
   platform_inst.SetOptionalCompilationInfo(optional_infos);
@@ -254,6 +256,49 @@ Status PlatformUtils::InitVirTypeList(PlatFormInfos &platform_infos) {
   return SUCCESS;
 }
 
+Status PlatformUtils::InitPaddingSize(PlatFormInfos &platform_infos) {
+  std::string padding_size_str;
+  if (platform_infos.GetPlatformResWithLock(kCfgAICoreSpec, kPaddingSize, padding_size_str)) {
+    FE_LOGD("Parameter[padding_size] from platform is %s.", padding_size_str.c_str());
+    int32_t padding_size;
+    try {
+      padding_size = stoi(padding_size_str);
+    } catch (...) {
+      FE_LOGE("Convert %s to int value failed.", padding_size_str.c_str());
+      return FAILED;
+    }
+    if (padding_size < 0) {
+      FE_LOGE("Parameter[padding_size] [%d] from the platform is invalid.", padding_size);
+      return FAILED;
+    }
+    padding_size_ = static_cast<uint32_t>(padding_size);
+  } else {
+    std::string npu_arch_str;
+    (void)platform_infos.GetPlatformRes(kVersion, kNpuArch, npu_arch_str);
+    int32_t npu_arch;
+    try {
+      npu_arch = stoi(npu_arch_str);
+    } catch (...) {
+      FE_LOGE("Convert %s to int value failed.", npu_arch_str.c_str());
+      return FAILED;
+    }
+    switch (static_cast<NpuArch>(npu_arch))
+    {
+      case NpuArch::DAV_3510:
+        padding_size_ = DEFAULT_DATA_MEMORY_ALIGN_SIZE;
+        break;
+      case NpuArch::DAV_3505:
+        padding_size_ = DATA_MEMORY_ALIGN_SIZE_FOR_V350;
+        break;
+      default:
+        padding_size_ = DATA_MEMORY_ALIGN_SIZE;
+        break;
+    }
+    FE_LOGD("Parameter[padding_size] not set, use default value [%u].", padding_size_);
+  }
+  return SUCCESS;
+}
+
 Status PlatformUtils::InitPlatformInfoParameters() {
   PlatFormInfos platform_infos;
   OptionalInfos optional_infos;
@@ -282,6 +327,10 @@ Status PlatformUtils::InitPlatformInfoParameters() {
   // init vir_type_list
   if (InitVirTypeList(platform_infos) != SUCCESS) {
     FE_LOGE("Failed to init vir_type_list.");
+    return FAILED;
+  }
+
+  if (InitPaddingSize(platform_infos) != SUCCESS) {
     return FAILED;
   }
   return SUCCESS;
@@ -605,5 +654,9 @@ const std::vector<uint32_t> &PlatformUtils::GetVirTypeList() const {
 
 uint32_t PlatformUtils::GetAICoreNum() const {
   return ai_core_num_;
+}
+
+uint32_t PlatformUtils::GetPaddingSize() const {
+  return padding_size_;
 }
 }
