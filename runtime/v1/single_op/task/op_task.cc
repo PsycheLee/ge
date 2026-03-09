@@ -141,7 +141,7 @@ Status OpTask::OpenDump(aclrtStream const stream) {
 Status OpTask::GetTaskIdAndStreamId(aclrtStream const stream) {
   if (ProfilingManager::Instance().ProfilingModelLoadOn()) {
     GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
-    GE_CHK_RT_RET(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
+    GE_CHK_RT_RET(aclrtStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
   }
   return SUCCESS;
 }
@@ -159,7 +159,7 @@ Status OpTask::PostProcess(aclrtStream const stream) {
   GE_CHK_STATUS_RET(OpenDump(stream), "[Open][Dump]failed, single op:%s.",
                     GetOpdesc()->GetName().c_str());
   GE_ASSERT_RT_OK(rtsGetThreadLastTaskId(&task_id_));
-  GE_ASSERT_RT_OK(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
+  GE_ASSERT_RT_OK(aclrtStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
   ErrorTracking::GetInstance().SaveSingleOpTaskOpdescInfo(op_desc_, task_id_, stream_id_);
   GE_CHK_STATUS(SaveExceptionDumpInfo(), "Save Exception dump failed.");
   ResetDumperResource();

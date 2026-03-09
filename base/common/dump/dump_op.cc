@@ -646,7 +646,7 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   GELOGI("Dump step is %s, dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
          dump_path.c_str());
   if ((task_id_ == 0U) || (stream_id_ == 0U)) {
-    GE_CHK_RT(aclrtGetThreadLastTaskId(&task_id_));
+    GE_CHK_RT(rtsGetThreadLastTaskId(&task_id_));
     int32_t temp_stream_id;
     GE_CHK_RT(aclrtStreamGetId(stream_, &temp_stream_id));
     stream_id_ = static_cast<uint32_t>(temp_stream_id);
