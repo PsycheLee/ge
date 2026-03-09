@@ -456,6 +456,7 @@ if (NOT BUILD_OPEN_PROJECT)
         install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
                 ge_runner_v2 dflow_runner data_flow_base
                 ge_compiler aicore_utils slice air_headers
+                om2_executor
                 # 开发环境某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
