@@ -254,6 +254,30 @@ Status PlatformUtils::InitVirTypeList(PlatFormInfos &platform_infos) {
   return SUCCESS;
 }
 
+Status PlatformUtils::InitPaddingSize(PlatFormInfos &platform_infos) {
+  std::string padding_size_str;
+  (void)platform_infos.GetPlatformResWithLock(kCfgAICoreSpec, kPaddingSize, padding_size_str);
+  if (!padding_size_str.empty()) {
+    FE_LOGD("Parameter[padding_size] from platform is %s.", padding_size_str.c_str());
+    int padding_size;
+    try {
+      padding_size = stoi(padding_size_str);
+    } catch (...) {
+      FE_LOGE("Convert %s to int value failed.", padding_size_str.c_str());
+      return FAILED;
+    }
+    if (padding_size <= 0) {
+      FE_LOGE("Parameter[padding_size] [%d] from the platform is invalid.", padding_size);
+      return FAILED;
+    }
+    padding_size_ = static_cast<uint32_t>(padding_size);
+  } else {
+    FE_LOGD("Parameter[padding_size] not set, use default value [%u].", DEFAULT_DATA_MEMORY_ALIGN_SIZE);
+    padding_size_ = DEFAULT_DATA_MEMORY_ALIGN_SIZE;
+  }
+  return SUCCESS;
+}
+
 Status PlatformUtils::InitPlatformInfoParameters() {
   PlatFormInfos platform_infos;
   OptionalInfos optional_infos;
@@ -605,5 +629,9 @@ const std::vector<uint32_t> &PlatformUtils::GetVirTypeList() const {
 
 uint32_t PlatformUtils::GetAICoreNum() const {
   return ai_core_num_;
+}
+
+uint32_t PlatformUtils::GetPaddingSize() const {
+  return padding_size_;
 }
 }
