@@ -34,6 +34,12 @@ REG_OP(Add)
                            DT_COMPLEX64, DT_STRING, DT_COMPLEX32}))
     .OP_END_FACTORY_REG(Add)
 
+REG_OP(Adds)
+	.INPUT(x, TensorType({DT_FLOAT, DT_INT16, DT_INT32, DT_FLOAT16}))
+	.OUTPUT(y, TensorType({DT_FLOAT, DT_INT16, DT_INT32, DT_FLOAT16}))
+	.REQUIRED_ATTR(alpha, Float)
+	.OP_END_FACTORY_REG(Adds)
+
 REG_OP(AddLayerNorm)
     .INPUT(x1, ge::TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
     .INPUT(x2, ge::TensorType({DT_FLOAT16, DT_BF16, DT_FLOAT}))
