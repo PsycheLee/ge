@@ -11,12 +11,30 @@
 #ifndef ATT_GEN_MODEL_INFO_UTILS_STABLE_NODE_ID_H_
 #define ATT_GEN_MODEL_INFO_UTILS_STABLE_NODE_ID_H_
 
+#include <cctype>
 #include <string>
 #include <vector>
 
 namespace att {
 
 struct NodeInfo;  // 前置声明
+
+// 消毒节点名称中的非法字符，将其转换为合法的C++变量名
+// 将所有非字母数字字符（除了下划线）替换为下划线
+inline std::string SanitizeNodeName(const std::string &name) {
+  std::string result;
+  result.reserve(name.length());
+  for (char c : name) {
+    // C++ 标识符允许：字母、数字、下划线（不能以数字开头）
+    // 非法字符（包括 /, -, ., <, >, :, , 等运算符和标点）统一替换为下划线
+    if (std::isalnum(c) || c == '_') {
+      result += c;
+    } else {
+      result += '_';
+    }
+  }
+  return result;
+}
 
 // 节点表达式标识符，用于生成表达式变量名
 // 表达式变量名格式：{node_name}_{node_type}
@@ -43,22 +61,6 @@ struct NodeExprId {
   }
 
  private:
-  // 将节点名中的非法字符转义为下划线（用于生成合法的C++变量名）
-  static std::string SanitizeNodeName(const std::string &name) {
-    std::string result;
-    result.reserve(name.length());
-    for (char c : name) {
-      // C++ 标识符允许：字母、数字、下划线（不能以数字开头）
-      // 非法字符（包括 /, -, ., <, >, :, , 等运算符和标点）统一替换为下划线
-      if (std::isalnum(c) || c == '_') {
-        result += c;
-      } else {
-        result += '_';
-      }
-    }
-    return result;
-  }
-
   static std::string GetShapesString(const std::vector<std::string> &shapes) {
     // shapes 每个元素已经是 "[x,y]" 格式，直接用逗号连接
     std::string result;

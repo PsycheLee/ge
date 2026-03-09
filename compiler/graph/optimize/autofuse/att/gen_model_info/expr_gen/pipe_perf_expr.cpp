@@ -10,6 +10,7 @@
 
 #include "pipe_perf_expr.h"
 #include <unordered_set>
+#include <cctype>
 #include "base/att_const_values.h"
 #include "arg_list_manager.h"
 #include "common/checker.h"
@@ -384,7 +385,7 @@ ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, const ExeTimePassM
   }
   GE_ASSERT_TRUE(IsValid(exe_time), "Get node exe times expr failed.");
   cur_exe_time = exe_time_mgr.UpdateNodeExeTime(node, exe_time);
-  std::string exe_time_name = node.name + "_exe_time";
+  std::string exe_time_name = att::SanitizeNodeName(node.name) + "_exe_time";
   cur_exe_time.SetVariable(CreateExpr(exe_time_name.c_str()));
   ArgListManager::GetInstance().SetArgExpr(exe_time_name, cur_exe_time.GetVariable());
   return ge::SUCCESS;
