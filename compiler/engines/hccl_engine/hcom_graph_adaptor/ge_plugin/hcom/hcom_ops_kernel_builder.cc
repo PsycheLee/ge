@@ -828,6 +828,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     usingOpenSource = false;
   }
   if (usingOpenSource) { 
+    HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcceCalcOpResOfflineGraphMode(opParamPtr, &opMemSize, &streamNum, &taskNum, &aivCoreNum));
     } else {
@@ -839,6 +840,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
       HcceDestroyOpParamGraphMode(opParamPtr);
       return HCCL_E_INTERNAL;
     }
+    HCCL_INFO("[HcomCalcOpRunningParam] end opensource produce");
   } else {
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
@@ -1636,6 +1638,7 @@ HcclResult HcomOpsKernelBuilder::SetAlltoAllVCDataTypeToDef(const ge::OpDescPtr 
 }
 
 HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParamPtr, std::string &sCollectiveType) {
+  HCCL_INFO("[Calc][SetHcclOpParam] with [%s].", sCollectiveType.c_str());
   HcclResult ret;
   sCollectiveType = node.GetOpDesc()->GetType();
   ret = CheckSupportedOP(sCollectiveType);
