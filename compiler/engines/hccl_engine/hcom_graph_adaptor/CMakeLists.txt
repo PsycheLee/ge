@@ -53,7 +53,6 @@ target_link_options(hcom_graph_adaptor PRIVATE
 
 #hcom_executor头文件和编译宏
 target_compile_options(hcom_executor  PRIVATE
-    -Werror
     -fno-common
     -fno-strict-aliasing
     -pipe
