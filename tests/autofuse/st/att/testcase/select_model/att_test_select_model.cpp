@@ -60,6 +60,8 @@ class TestSelectModel : public ::testing::Test {
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_select_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     autofuse::test::CopyStubFiles(ST_DIR, "testcase/stub/");
+    // 复制stub/err_msg.h到当前目录，解决编译依赖问题
+    std::system(std::string("cp ").append(ST_DIR).append("/testcase/stub/err_msg.h ./ -f").c_str());
     std::string build_cmd = "g++ -DDEBUG tiling_func_select_main.cpp OpTest3_*_tiling_func.cpp -I ./";
     build_cmd.append(ResultCheckerUtils::GetDependAscendIncPath()).append(" -o tiling_func_select_main");
     std::system(build_cmd.c_str());
