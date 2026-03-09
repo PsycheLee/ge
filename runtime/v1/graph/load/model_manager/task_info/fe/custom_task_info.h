@@ -67,7 +67,6 @@ class CustomTaskInfo : public TaskInfo {
 
   void *args_{nullptr};
   ArgsPlacement args_placement_{ArgsPlacement::kArgsPlacementHbm};
-  PisToArgs args_total_{};
   std::vector<uint64_t> input_data_addrs_;
   std::vector<uint64_t> output_data_addrs_;
   std::vector<uint64_t> workspace_addrs_;

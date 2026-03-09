@@ -6126,7 +6126,6 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     // 在task launch后，通过额外信息
     GE_ASSERT_SUCCESS(args_manager_.OnTaskDistributed(static_cast<size_t>(task_index), task_info.get()));
 
-    GELOGI("entering parse_op_index");
     // 保存stream id task id 与opdesc的 信息
     const auto op_index = task_info->ParseOpIndex(task_def);
 
