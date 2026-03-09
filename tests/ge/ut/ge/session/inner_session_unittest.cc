@@ -139,7 +139,7 @@ TEST_F(UtestInnerSession, CompileGraph_UserGraphsManagerNull_Failed) {
   ge::Tensor tensor;
   inputs.emplace_back(tensor);
   inner_session.user_graphs_manager_ = nullptr;
-  EXPECT_EQ(inner_session.CompileGraph(1, inputs), "FAILED");
+  EXPECT_EQ(inner_session.CompileGraph(1, inputs), FAILED);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
