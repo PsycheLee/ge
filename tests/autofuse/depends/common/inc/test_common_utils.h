@@ -55,12 +55,15 @@ inline int CopyStubFiles(const std::string& base_dir, const std::string& stub_pa
   // 创建目录
   (void)std::system("mkdir -p ./tiling ./register");
 
-  // 拷贝4个stub文件
+  // 拷贝stub文件
   int ret = 0;
   ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("platform_ascendc.h ./tiling/ -f").c_str());
   ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tiling_api.h ./tiling/ -f").c_str());
   ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tiling_context.h ./tiling/ -f").c_str());
   ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tilingdata_base.h ./register/ -f").c_str());
+  // 复制err_msg.h到当前目录，解决autofuse_tiling_func_common.h编译依赖
+  // 使用相对路径从公共depends目录复制
+  ret = std::system(std::string("cp ").append(base_dir).append("/../../depends/common/inc/err_msg.h ./ -f").c_str());
 
   return ret;
 }
