@@ -11,7 +11,8 @@
 #ifndef AUTOFUSE_FLATTEN_CASCADE_RESHAPE_REMOVE_PASS_H_
 #define AUTOFUSE_FLATTEN_CASCADE_RESHAPE_REMOVE_PASS_H_
 
-#include "graph/node.h"
+#include "graph/gnode.h"
+#include "ge_error_codes.h"
 
 namespace ge {
 class CascadeReshapeRemovePass {

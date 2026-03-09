@@ -79,7 +79,7 @@ graphStatus EliminateFillWithTranspose(const ComputeGraphPtr &graph, const NodeP
 
 }  // namespace
 
-graphStatus TransposeWithBroadcastEliminatePass::Run(const ComputeGraphPtr &graph, bool &changed) {
+graphStatus TransposeWithBroadcastEliminatePass::Run(const ComputeGraphPtr &graph, bool &changed) const {
   GE_CHECK_NOTNULL(graph);
 
   for (const auto &transpose_node : graph->GetDirectNode()) {

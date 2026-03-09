@@ -34,6 +34,7 @@
 #include "proto/task.pb.h"
 #include "framework/common/ge_types.h"
 #include "runtime/rt.h"
+#include "runtime/rt_ffts_plus_define.h"
 #include "single_op/stream_resource.h"
 #include "platform/platform_info.h"
 #include "base/registry/op_impl_space_registry_v2.h"

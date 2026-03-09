@@ -11,7 +11,8 @@
 #ifndef AUTOFUSE_SLICE_FORWARD_FUSION_PASS_H
 #define AUTOFUSE_SLICE_FORWARD_FUSION_PASS_H
 
-#include "graph/node.h"
+#include "graph/gnode.h"
+#include "ge_error_codes.h"
 
 namespace ge {
 

@@ -13,7 +13,7 @@
 
 #include <string>
 #include <mutex>
-#include "ge_common/ge_api_error_codes.h"
+#include "ge_common/ge_api_types.h"
 
 namespace ge {
 class PlatformContext {
