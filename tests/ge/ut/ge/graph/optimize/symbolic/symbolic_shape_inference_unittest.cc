@@ -3110,4 +3110,142 @@ TEST_F(SymbolicShapeInferenceUT, MultiBatchInferTest) {
   }
   GetLocalOmgContext().need_multi_batch = false;
 }
+
+/**
+ *      Data0   Const(float)
+ *        |  \    /
+ *        |   Adds
+ *        |   /
+ *         Mul
+ *          |
+ *         Relu
+ *          |
+ *       NetOutput
+ */
+TEST_F(SymbolicShapeInferenceUT, InferShapeForAdds) {
+  auto es_graph = std::unique_ptr<es::EsGraphBuilder>(new es::EsGraphBuilder("cpp_graph"));
+  auto data0 = es_graph->CreateInput(0, "data0");
+  float const_float = 1.0f;
+  auto add = es::Adds(data0, const_float);
+  auto mul = es::Mul(data0, add);
+  auto relu = es::Relu(mul);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(relu, 0), 0);
+  auto graph = es_graph->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  DataInfo di = {ge::FORMAT_ND, DT_INT32, {-1, -1, -1, -1}};
+  SetNoStorage(cg, "data0", di, 0);
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 4, 4};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<Expression> expect_dims = {Symbol("s0"), Symbol("s1"), Symbol("s2"), Symbol("s3")};
+  ExpectNodeInfo expect_node("Relu_2", expect_dims, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+}
+
+/** 
+ * 测试Expand算子符号化推导
+ *      Data0     Data1
+ *        |  \    /
+ *        |   Expand
+ *        |   /
+ *         Add
+ *          |
+ *       NetOutput
+*/
+
+// 1. 正常场景，输入的维度和目标维度一致
+TEST_F(SymbolicShapeInferenceUT, InferShapeForExpandSameDim) {
+	auto es_graph = std::unique_ptr<es::EsGraphBuilder>(new es::EsGraphBuilder("cpp_graph"));
+	auto data0 = es_graph->CreateInput(0, "data0");
+	auto data1 = es_graph->CreateInput(1, "data1");
+	auto expand = es::Expand(data0, data1);
+	auto add = es::Add(data0, expand);
+	ASSERT_EQ(es::EsGraphBuilder::SetOutput(add, 0), 0);
+	auto graph = es_graph->BuildAndReset();
+	auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+	ASSERT_NE(cg, nullptr);
+
+	DataInfo di0 = {ge::FORMAT_ND, DT_INT32, {-1, 1, -1, -1}};
+	SetNoStorage(cg, "data0", di0, 0);
+	DataInfo di1 = {ge::FORMAT_ND, DT_INT32, {1, 3, 4, 4}};
+	SetNoStorage(cg, "data1", di1, 1);
+
+	std::vector<ge::GeTensor> input_vec;
+	std::vector<int64_t> dims_vec0 = {1, 1, 1, 4};
+	ge::Shape shape0({dims_vec0});
+	ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT32};
+	td0.SetOriginShape(shape0);
+	ge::Tensor tensor0{td0};
+
+	std::vector<int64_t> dims_vec1 = {1, 3, 4, 4};
+	ge::Shape shape1({dims_vec1});
+	ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT32};
+	td1.SetOriginShape(shape1);
+	ge::Tensor tensor1{td1};
+
+	input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+	input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+	std::vector<Expression> expect_dims = {Symbol(1), Symbol(3), Symbol(4), Symbol(4)};
+	ExpectNodeInfo expect_node("Expand", expect_dims, {}, {}, {});
+	// std::vector<Expression> expect_dims1 = {Symbol("s0"), Symbol(3), Symbol(4), Symbol(4)};
+	// ExpectNodeInfo expect_node1("Add_1", expect_dims1, {}, {}, {});
+	std::vector<ExpectNodeInfo> expect_node_vec;
+	expect_node_vec.push_back(expect_node);
+	// expect_node_vec.push_back(expect_node1);
+	ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+}
+
+// 2. 正常场景，输入的维度和目标维度不一致
+TEST_F(SymbolicShapeInferenceUT, InferShapeForExpandNotSameDim) {
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+	auto es_graph = std::unique_ptr<es::EsGraphBuilder>(new es::EsGraphBuilder("cpp_graph"));
+	auto data0 = es_graph->CreateInput(0, "data0");
+	auto data1 = es_graph->CreateInput(1, "data1");
+	auto expand = es::Expand(data0, data1);
+	auto add = es::Add(data0, expand);
+	ASSERT_EQ(es::EsGraphBuilder::SetOutput(add, 0), 0);
+	auto graph = es_graph->BuildAndReset();
+	auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+	ASSERT_NE(cg, nullptr);
+
+	DataInfo di0 = {ge::FORMAT_ND, DT_INT32, {-1, -1, -1}};
+	SetNoStorage(cg, "data0", di0, 0);
+	DataInfo di1 = {ge::FORMAT_ND, DT_INT32, {-1, 1, 2, 4}};
+	SetNoStorage(cg, "data1", di1, 1);
+
+	std::vector<ge::GeTensor> input_vec;
+	std::vector<int64_t> dims_vec0 = {1, 1, 4};
+	ge::Shape shape0({dims_vec0});
+	ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT32};
+	td0.SetOriginShape(shape0);
+	ge::Tensor tensor0{td0};
+
+	std::vector<int64_t> dims_vec1 = {2, 1, 2, 4};
+	ge::Shape shape1({dims_vec1});
+	ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT32};
+	td1.SetOriginShape(shape1);
+	ge::Tensor tensor1{td1};
+
+	input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+	input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+	std::vector<Expression> expect_dims = {Symbol("s3"), Symbol(1), Symbol(2), Symbol(4)};
+	ExpectNodeInfo expect_node("Expand", expect_dims, {}, {}, {});
+	// std::vector<Expression> expect_dims1 = {Symbol("s0"), Symbol(3), Symbol(4), Symbol(4)};
+	// ExpectNodeInfo expect_node1("Add_1", expect_dims1, {}, {}, {});
+	std::vector<ExpectNodeInfo> expect_node_vec;
+	expect_node_vec.push_back(expect_node);
+	// expect_node_vec.push_back(expect_node1);
+	ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+}
 } // namespace ge
