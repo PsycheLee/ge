@@ -47,7 +47,7 @@
 
 2.  下载代码并上传至环境后，请先进入根目录下"examples/acl/2_sample_resnet50_imagenet_classification_dynamic_batch"样例目录。
 
-    请注意，下文中的样例目录均指“examples/acl/2_sample_resnet50_imagenet_classification_dynamic_batch”目录。
+    请注意，下文中的样例目录均指"examples/acl/2_sample_resnet50_imagenet_classification_dynamic_batch"目录。
 
 3.  准备ResNet-50模型。
     1.  获取ResNet-50原始模型。
@@ -89,7 +89,7 @@
         python3 ../scripts/transferPic.py
         ```
 
-        如果执行脚本报错“ModuleNotFoundError: No module named 'PIL'”，则表示缺少Pillow库，请使用**pip3 install Pillow --user**命令安装Pillow库。
+        如果执行脚本报错"ModuleNotFoundError: No module named 'PIL'"，则表示缺少Pillow库，请使用**pip3 install Pillow --user**命令安装Pillow库。
 
 ## 构建验证
 
@@ -103,7 +103,7 @@
 
     设置以下环境变量后，编译脚本会根据"{DDK_PATH}环境变量值/include/"目录查找编译依赖的头文件，根据{NPU_HOST_LIB}环境变量指向的目录查找编译依赖的库文件。
 
-    **注意**，在配置{NPU_HOST_LIB}环境变量时，需使用的"devlib"目录下*.so库，确保在编译基于AscendCL接口的应用程序时，不依赖其它组件（例如Driver）的*.so库，编译成功后，运行应用程序时，系统会根据LD_LIBRARY_PATH环境变量查找“Ascend-cann-toolkit安装目录/lib64”目录下的*.so库，同时会自动链接到所依赖的其它组件的*.so库。
+    **注意**，在配置{NPU_HOST_LIB}环境变量时，需使用的"devlib"目录下*.so库，确保在编译基于AscendCL接口的应用程序时，不依赖其它组件（例如Driver）的*.so库，编译成功后，运行应用程序时，系统会根据LD_LIBRARY_PATH环境变量查找"Ascend-cann-toolkit安装目录/lib64"目录下的*.so库，同时会自动链接到所依赖的其它组件的*.so库。
 
     -   配置示例如下所示：
 
