@@ -23,6 +23,7 @@ namespace fe {
 namespace {
 const int32_t kDecimal = 10;
 const size_t kAicVersionSize = 3;
+const uint32_t DATA_MEMORY_ALIGN_SIZE = 32;
 constexpr const char* kShortSocVersionAscend310P = "Ascend310P";
 constexpr const char* kSocVersionAscend910 = "Ascend910";
 constexpr const char* kSocVersionAscend910A = "Ascend910A";
@@ -251,6 +252,30 @@ Status PlatformUtils::InitVirTypeList(PlatFormInfos &platform_infos) {
     }
     vir_type_list_.push_back(static_cast<uint32_t>(core_num));
   }
+  return SUCCESS;
+}
+
+Status PlatformUtils::InitPaddingSize(PlatFormInfos &platform_infos) {
+  std::string padding_size_str;
+  (void)platform_infos.GetPlatformResWithLock(kCfgAICoreSpec, kPaddingSize, padding_size_str);
+  if (!padding_size_str.empty()) {
+    FE_LOGD("Parameter[padding_size] from platform is %s.", padding_size_str.c_str());
+    int padding_size;
+    try {
+      padding_size = stoi(padding_size_str);
+    } catch (...) {
+      FE_LOGE("Convert %s to int value failed.", padding_size_str.c_str());
+      return FAILED;
+    }
+    if (padding_size <= 0) {
+      FE_LOGE("padding_size [%d] from the platform is invalid.", padding_size);
+      return FAILED;
+    }
+    padding_size_ = static_cast<uint32_t>(padding_size);
+  } else {
+    padding_size_ = DATA_MEMORY_ALIGN_SIZE;
+  }
+
   return SUCCESS;
 }
 
@@ -605,5 +630,9 @@ const std::vector<uint32_t> &PlatformUtils::GetVirTypeList() const {
 
 uint32_t PlatformUtils::GetAICoreNum() const {
   return ai_core_num_;
+}
+
+uint32_t PlatformUtils::GetPaddingSize() const {
+  return padding_size_;
 }
 }
