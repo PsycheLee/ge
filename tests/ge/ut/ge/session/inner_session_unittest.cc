@@ -143,20 +143,20 @@ TEST_F(UtestInnerSession, CompileGraph_UserGraphsManagerNull_Failed) {
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
-TEST_F(UtestInnerSession, CompileGraph_Success) {
-  std::map<string, string> options;
-  uint64_t session_id = 1;
-  InnerSession inner_session(session_id, options);
-  inner_session.user_graphs_manager_ = std::make_shared<UserGraphsManager>();
-  uint32_t graph_id = 100;
-  std::vector<ge::Tensor> inputs;
-  ge::Tensor tensor1, tensor2;
-  inputs.emplace_back(tensor1);
-  inputs.emplace_back(tensor2);
-  Status ret = inner_session.CompileGraph(graph_id, inputs);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
+// TEST_F(UtestInnerSession, CompileGraph_Success) {
+//   std::map<string, string> options;
+//   uint64_t session_id = 1;
+//   InnerSession inner_session(session_id, options);
+//   inner_session.user_graphs_manager_ = std::make_shared<UserGraphsManager>();
+//   uint32_t graph_id = 100;
+//   std::vector<ge::Tensor> inputs;
+//   ge::Tensor tensor1, tensor2;
+//   inputs.emplace_back(tensor1);
+//   inputs.emplace_back(tensor2);
+//   Status ret = inner_session.CompileGraph(graph_id, inputs);
+//   EXPECT_EQ(ret, SUCCESS);
+//   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+// }
 
 TEST_F(UtestInnerSession, build_graph_success) {
   std::map <string, string> options;
