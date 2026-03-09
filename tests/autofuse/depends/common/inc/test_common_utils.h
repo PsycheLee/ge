@@ -62,8 +62,16 @@ inline int CopyStubFiles(const std::string& base_dir, const std::string& stub_pa
   ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tiling_context.h ./tiling/ -f").c_str());
   ret = std::system(std::string("cp ").append(base_dir).append("/").append(stub_path_prefix).append("tilingdata_base.h ./register/ -f").c_str());
   // 复制err_msg.h到当前目录，解决autofuse_tiling_func_common.h编译依赖
-  // 使用相对路径从公共depends目录复制
-  ret = std::system(std::string("cp ").append(base_dir).append("/../../depends/common/inc/err_msg.h ./ -f").c_str());
+  // 根据stub_path_prefix判断路径：如果是完整路径则使用depends，否则使用../../depends
+  std::string err_msg_path;
+  if (stub_path_prefix.find("tests/autofuse") == 0) {
+    // TOP_DIR调用：base_dir=tests/autofuse, stub_path_prefix=tests/autofuse/st/att/testcase/stub/
+    err_msg_path = base_dir + "/depends/common/inc/err_msg.h";
+  } else {
+    // ST_DIR/UT_DIR调用：base_dir=tests/autofuse/st/att, stub_path_prefix=testcase/stub/
+    err_msg_path = base_dir + "/../../depends/common/inc/err_msg.h";
+  }
+  ret = std::system(std::string("cp ").append(err_msg_path).append(" ./ -f").c_str());
 
   return ret;
 }
