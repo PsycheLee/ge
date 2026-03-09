@@ -35,7 +35,11 @@
 
 ## 环境要求
 
-- 已完成[昇腾AI软件栈在开发环境上的部署](https://www.hiascend.com/document/redirect/CannCommunityInstSoftware)
+- 通过安装指导 [环境准备](https://gitcode.com/cann/ge/blob/master/docs/build.md#2-%E5%AE%89%E8%A3%85%E8%BD%AF%E4%BB%B6%E5%8C%85) 正确安装 `toolkit` 和 `ops` 包
+- 设置环境变量(假设包安装在/usr/local/Ascend/)
+    ```
+    source /usr/local/Ascend/cann/set_env.sh
+    ```
 
 ## 实现步骤
 
@@ -63,10 +67,10 @@
         -   --model：原始模型文件路径。
         -   --framework：原始框架类型。0：表示Caffe；1：表示MindSpore；3：表示TensorFlow；5：表示ONNX。
         -   --soc\_version：昇腾AI处理器的版本。版本获取可参考[Link](https://hiascend.com/document/redirect/CannCommunityAtcSocVersion)。
-        -   --output\_type：指定输出的数据类型为float32。
-        -   --output：生成的resnet50.om文件存放在“样例目录/model“目录下。建议使用命令中的默认设置，否则在编译代码前，您还需要修改sample\_resnet50\_imagenet\_classification.cpp 中的omModelPath参数值。
         -   --input\_shape: 指定输入数据的shape值，其中不想指定的维度可以将其设置为-1。
         -   --dynamic\_batch\_size: 设置动态batch_size参数。
+        -   --output\_type：指定输出的数据类型为float32。
+        -   --output：生成的resnet50.om文件存放在“样例目录/model“目录下。建议使用命令中的默认设置，否则在编译代码前，您还需要修改sample\_resnet50\_imagenet\_classification.cpp 中的omModelPath参数值。
 
             ```
             const char* omModelPath = "../model/resnet50_dynamic_batch.om";
