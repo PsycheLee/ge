@@ -75,13 +75,20 @@ void SortInputForConcat(const ge::AscNodePtr &concat_node) {
   if (need_sort) {
     GELOGD("Sort input for concat");
     std::set<int64_t> node_ids;
+    std::set<int64_t> parent_node_ids;
     for (const auto &node : in_data_nodes) {
       node_ids.emplace(node->GetOpDesc()->GetId());
+      const auto &parent_node = node->GetInDataNodes().at(0);
+      parent_node_ids.emplace(parent_node->GetOpDesc()->GetId());
     }
     auto it = node_ids.cbegin();
+    auto it2 = parent_node_ids.cbegin();
     for (const auto &node : in_data_nodes) {
       node->GetOpDesc()->SetId(*it);
+      const auto &parent_node = node->GetInDataNodes().at(0);
+      parent_node->GetOpDesc()->SetId(*it2);
       ++it;
+      ++it2;
     }
   }
 }
