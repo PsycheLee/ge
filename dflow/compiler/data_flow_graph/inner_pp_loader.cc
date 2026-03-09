@@ -9,6 +9,7 @@
  */
 
 #include "dflow/compiler/data_flow_graph/inner_pp_loader.h"
+#include "common/checker.h"
 #include "dflow/compiler/data_flow_graph/compile_config_json.h"
 #include "dflow/base/model/model_relation.h"
 #include "common/file_constant_utils/file_constant_utils.h"
