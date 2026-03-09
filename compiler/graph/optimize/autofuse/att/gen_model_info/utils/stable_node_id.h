@@ -28,9 +28,9 @@ struct NodeExprId {
   std::vector<std::string> input_shapes;  // 输入张量形状摘要
   std::vector<std::string> output_shapes; // 输出张量形状摘要
 
-  // 生成表达式变量名前缀：node_name + "_" + node_type
+  // 生成表达式变量名前缀：sanitized(node_name) + "_" + node_type
   std::string GetExprVarPrefix() const {
-    return node_name + "_" + node_type;
+    return SanitizeNodeName(node_name) + "_" + node_type;
   }
 
   // 生成注释显示的完整前缀：{node_name}_{node_type}_in{shapes}_out{shapes}
@@ -43,6 +43,22 @@ struct NodeExprId {
   }
 
  private:
+  // 将节点名中的非法字符转义为下划线（用于生成合法的C++变量名）
+  static std::string SanitizeNodeName(const std::string &name) {
+    std::string result;
+    result.reserve(name.length());
+    for (char c : name) {
+      // C++ 标识符允许：字母、数字、下划线（不能以数字开头）
+      // 非法字符（包括 /, -, ., <, >, :, , 等运算符和标点）统一替换为下划线
+      if (std::isalnum(c) || c == '_') {
+        result += c;
+      } else {
+        result += '_';
+      }
+    }
+    return result;
+  }
+
   static std::string GetShapesString(const std::vector<std::string> &shapes) {
     // shapes 每个元素已经是 "[x,y]" 格式，直接用逗号连接
     std::string result;
