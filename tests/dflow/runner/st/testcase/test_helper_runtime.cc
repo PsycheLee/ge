@@ -1033,8 +1033,8 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     MmpaStub::GetInstance().Reset();
     RuntimeStub::Reset();
     unsetenv("RESOURCE_CONFIG_PATH");
-    if (env != nullptr) {
-      setenv("LD_PRELOAD", env, 1);
+    if (!env.empty()) {
+      setenv("LD_PRELOAD", env.c_str(), 1);
     }
   }
 
@@ -1099,7 +1099,7 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
 
  protected:
   std::string st_dir_path;
-  const char *env;
+  std::string env;
 };
 namespace {
   PneModelPtr BuildPneModel(ComputeGraphPtr root_graph) {
