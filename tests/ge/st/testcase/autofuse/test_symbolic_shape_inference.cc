@@ -7382,4 +7382,137 @@ TEST_F(SymbolicShapeInferenceST, MultiBatchInferTest) {
   }
   GetLocalOmgContext().need_multi_batch = false;
 }
+
+/**
+ *      Data0    Const(float)
+ *        |  \    /
+ *        |   Adds
+ *        |   /
+ *         Mul
+ *          |
+ *         Relu
+ *          |
+ *       NetOutput
+ */
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForSimpleGraphWithAdds) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s2", "s1", "1", "s0"}));
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  float const_float = 1.0f;
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto one = ge::Symbol(1);
+
+  auto adds = es::Adds(data0, const_float);
+  auto mul = es::Mul(data0, adds);
+  auto relu = es::Relu(mul);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(relu, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindNode("Relu_2");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, one, s0}));
+}
+
+TEST_F(SymbolicShapeInferenceST, Expand_symbolic_dims_equal) {
+  auto data0 = builder_->CreateInput(0, "data_0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  auto data1 = builder_->CreateInput(1, "data_1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+
+  auto expand = es::Expand(data0, data1);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(expand, 0), 0);
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindNode("Expand_1");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2, s3}));
+}
+
+TEST_F(SymbolicShapeInferenceST, Expand_symbolic_dims_one_expand_to_symbol) {
+  auto data0 = builder_->CreateInput(0, "data_0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "1", "s1"}));
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  auto data1 = builder_->CreateInput(1, "data_1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({"s2", "s3", "s4"}));
+
+  auto expand = es::Expand(data0, data1);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(expand, 0), 0);
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindNode("Expand_1");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+  auto s4 = ge::Symbol("s4");
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s3, s4}));
+}
+
+TEST_F(SymbolicShapeInferenceST, Expand_target_less_than_input) {
+  auto data0 = builder_->CreateInput(0, "data_0");
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "1", "1"}));
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  auto data1 = builder_->CreateInput(1, "data_1");
+  data1.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1"}));
+
+  auto expand = es::Expand(data0, data1);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(expand, 0), 0);
+  auto graph = builder_->BuildAndReset();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindNode("Expand_1");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s0, s1}));
+}
+
 }  // namespace ge
