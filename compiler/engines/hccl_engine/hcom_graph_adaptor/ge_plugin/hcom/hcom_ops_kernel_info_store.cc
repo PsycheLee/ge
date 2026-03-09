@@ -800,6 +800,7 @@ HcclResult HcomOpsKernelInfoStore::CheckHcomOpMemSize(DevType deviceType, u64 co
   return HCCL_SUCCESS;
 }
 bool HcomOpsKernelInfoStore::UsingOpenSource() {
+  HCCL_INFO("[HcomOpsKernelInfoStore] enter UsingOpenSource");
   DevType deviceType = HcomGetDeviceType();
   const char *indOp = getenv("HCCL_INDEPENDENT_OP");
   const char *expMode = getenv("HCCL_OP_EXPANSION_MODE");
@@ -964,7 +965,9 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
       groupName = tmp;
     }
     if (UsingOpenSource()) {
+      HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
       CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      HCCL_INFO("[HcomAllGatherOpKernel] HcceAllGatherGraphMode end");
     } else {
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
     }
@@ -1075,6 +1078,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       groupName = tmp;
     }
     if (UsingOpenSource()) {
+      HCCL_INFO("[HcomAllGatherLoop] enter opensource produce, call HcceAllGatherGraphMode");
       // 准备 streams 参数
       void** streamArray = nullptr;
       size_t streamCount = streams.size();
@@ -1082,6 +1086,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
           streamArray = streams.data();
       }
       CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
+      HCCL_INFO("[HcomAllGatherLoop] HcceAllGatherGraphMode end");
     } else {
       CHK_RET(HcomAllGather(tagVec[0].c_str(), inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain));
     }
