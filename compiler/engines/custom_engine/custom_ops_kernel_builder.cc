@@ -58,7 +58,6 @@ Status CustomOpsKernelBuilder::GenerateTask(const Node &node,
   task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
   task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
   task_def.set_sqe_num(5);
-  // 复用aicore?
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
   tasks.push_back(task_def);
