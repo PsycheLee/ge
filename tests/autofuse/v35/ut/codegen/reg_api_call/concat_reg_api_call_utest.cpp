@@ -408,7 +408,6 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8) {
   EXPECT_EQ(result,
             "const concat::ConcatTiling<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = (((16 + t->s2_1) * 3))/(1),\n  .num_srcs_cols = {((3 * t->s2_1))/(1), 48, },\n};\nint8_t *concat_src_addrs[] { (int8_t *)local_0.GetPhyAddr(), (int8_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtendDyn<int8_t, 2, true>((int8_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
 
-
 }
 
 TEST_F(ConcatRegApiCallUTest, Unaligned_B8ToB16) {
@@ -441,7 +440,17 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8ToB16) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
+<<<<<<< HEAD
             "const concat::ConcatTiling<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = ((16 + t->s2_1))/(1),\n  .num_srcs_cols = {(t->s2_1)/(1), 16, },\n};\nuint16_t *concat_src_addrs[] { (uint16_t *)local_0.GetPhyAddr(), (uint16_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtendDyn<uint16_t, 2, true>((uint16_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+=======
+            "const concat::ConcatTiling<2> concat_tiling {\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0),\n"
+            "  .num_dst_cols = (ConvertToUint32((16 + t->s2_1))),\n"
+            "  .num_srcs_cols = {(ConvertToUint32(t->s2_1)), 16, },\n"
+            "};\n"
+            "uint16_t *concat_src_addrs[] { (uint16_t *)local_0.GetPhyAddr(), (uint16_t *)local_2.GetPhyAddr(), };\n"
+            "concat::ConcatExtend<uint16_t, 2>((uint16_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+>>>>>>> parent of 78a35117 (【PR】: [feat] 自动融合场景Concat新增同shape特化kernel实现)
 }
 
 TEST_F(ConcatRegApiCallUTest, Unaligned_B16) {
@@ -474,7 +483,17 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B16) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
+<<<<<<< HEAD
             "const concat::ConcatTiling<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = (((16 + t->s2_1) * 2))/(1),\n  .num_srcs_cols = {((2 * t->s2_1))/(1), 32, },\n};\nhalf *concat_src_addrs[] { (half *)local_0.GetPhyAddr(), (half *)local_2.GetPhyAddr(), };\nconcat::ConcatExtendDyn<half, 2, true>((half *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+=======
+            "const concat::ConcatTiling<2> concat_tiling {\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0),\n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 2))),\n"
+            "  .num_srcs_cols = {(ConvertToUint32((2 * t->s2_1))), 32, },\n"
+            "};\n"
+            "half *concat_src_addrs[] { (half *)local_0.GetPhyAddr(), (half *)local_2.GetPhyAddr(), };\n"
+            "concat::ConcatExtend<half, 2>((half *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+>>>>>>> parent of 78a35117 (【PR】: [feat] 自动融合场景Concat新增同shape特化kernel实现)
 }
 
 TEST_F(ConcatRegApiCallUTest, Unaligned_B32) {
@@ -507,7 +526,17 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B32) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
+<<<<<<< HEAD
             "const concat::ConcatTiling<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = (((16 + t->s2_1) * 2))/(1),\n  .num_srcs_cols = {((2 * t->s2_1))/(1), 32, },\n};\nint32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtendDyn<int32_t, 2, true>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+=======
+            "const concat::ConcatTiling<2> concat_tiling {\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0),\n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 2))),\n"
+            "  .num_srcs_cols = {(ConvertToUint32((2 * t->s2_1))), 32, },\n"
+            "};\n"
+            "int32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\n"
+            "concat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+>>>>>>> parent of 78a35117 (【PR】: [feat] 自动融合场景Concat新增同shape特化kernel实现)
 }
 
 TEST_F(ConcatRegApiCallUTest, Unalign_B64) {
@@ -540,7 +569,17 @@ TEST_F(ConcatRegApiCallUTest, Unalign_B64) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
+<<<<<<< HEAD
             "const concat::ConcatTiling<2> concat_tiling {\n  .num_rows = static_cast<uint32_t>(t->s0),\n  .num_dst_cols = (((16 + t->s2_1) * 4))/(1),\n  .num_srcs_cols = {((4 * t->s2_1))/(1), 64, },\n};\nuint32_t *concat_src_addrs[] { (uint32_t *)local_0.GetPhyAddr(), (uint32_t *)local_2.GetPhyAddr(), };\nconcat::ConcatExtendDyn<uint32_t, 2, true>((uint32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+=======
+            "const concat::ConcatTiling<2> concat_tiling {\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0),\n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 4))),\n"
+            "  .num_srcs_cols = {(ConvertToUint32((4 * t->s2_1))), 64, },\n"
+            "};\n"
+            "uint32_t *concat_src_addrs[] { (uint32_t *)local_0.GetPhyAddr(), (uint32_t *)local_2.GetPhyAddr(), };\n"
+            "concat::ConcatExtend<uint32_t, 2>((uint32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf_0, concat_tiling);\n");
+>>>>>>> parent of 78a35117 (【PR】: [feat] 自动融合场景Concat新增同shape特化kernel实现)
 }
 
 TEST_F(ConcatRegApiCallUTest, Unaligned_B32_padded) {
