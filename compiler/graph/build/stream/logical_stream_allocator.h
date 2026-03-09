@@ -30,6 +30,12 @@ namespace ge {
   CLASS(const CLASS &) = delete;         \
   CLASS &operator=(const CLASS &) = delete
 
+#define OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(CLASS)  \
+  CLASS() : OptimizeByStructurePass(#CLASS) {} \
+  ~CLASS() override = default;           \
+  CLASS(const CLASS &) = delete;         \
+  CLASS &operator=(const CLASS &) = delete
+
 // Base stream class.
 class LogicalStreamPass {
  public:
@@ -170,6 +176,27 @@ class AllReduceParallelPass : public LogicalStreamPass {
   int64_t GetFusion(const NodePtr &node) const;
 };
 
+class OptimizeByStructurePass {
+ public:
+  explicit OptimizeByStructurePass(const std::string &name);
+  OptimizeByStructurePass(const OptimizeByStructurePass &) = delete;
+  OptimizeByStructurePass &operator=(const OptimizeByStructurePass &) = delete;
+  virtual ~OptimizeByStructurePass() = default;
+  virtual Status Run(const ComputeGraphPtr &graph) = 0;
+  const std::string &GetName() const;
+
+ private:
+  std::string name_;
+};
+
+using OptimizeByStructurePassPtr = std::shared_ptr<OptimizeByStructurePass>;
+
+class OptimizeIneffectiveMultiStreamPass : public OptimizeByStructurePass {
+ public:
+  OPTIMIZE_BY_STRUCTURE_PASS_DEFAULT_FUNC(OptimizeIneffectiveMultiStreamPass);
+  Status Run(const ComputeGraphPtr &graph) override;
+};
+
 // Assign logical streams which is not limited by the number of tasks.
 class LogicalStreamAllocator {
   using Context = LogicalStreamPass::Context;
@@ -190,6 +217,7 @@ class LogicalStreamAllocator {
   Status DoAssign(const ComputeGraphPtr &graph, const Graph2SubGraphInfoList &subgraph_map,
                   const std::map<std::string, EngineConfPtr> &engine_confs);
   Status RunPasses(const ComputeGraphPtr &graph, const std::vector<SubgraphPtr> &subgraphs);
+  Status RunOptimizeByStructurePasses(const ComputeGraphPtr &graph);
   void RefreshContinuousStreams(const ComputeGraphPtr &graph);
 
   const std::map<std::string, int32_t> &max_parallel_num_;
