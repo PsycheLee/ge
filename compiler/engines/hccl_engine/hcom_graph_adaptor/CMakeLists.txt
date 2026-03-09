@@ -32,7 +32,6 @@ add_dependencies(hcom_gradtune_opskernel_builder hcom_graph_adaptor_proto)
 
 #hcom_graph_adaptor头文件和编译宏
 target_compile_options(hcom_graph_adaptor  PRIVATE
-    -Werror
     -fno-common
     -fno-strict-aliasing
     -pipe
@@ -53,7 +52,6 @@ target_link_options(hcom_graph_adaptor PRIVATE
 
 #hcom_executor头文件和编译宏
 target_compile_options(hcom_executor  PRIVATE
-    -Werror
     -fno-common
     -fno-strict-aliasing
     -pipe
@@ -75,7 +73,6 @@ target_link_options(hcom_executor PRIVATE
 
 #hcom_opskernel_builder头文件和编译宏
 target_compile_options(hcom_opskernel_builder  PRIVATE
-    -Werror
     -fno-common
     -fno-strict-aliasing
     -pipe

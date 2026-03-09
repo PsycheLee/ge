@@ -671,7 +671,8 @@ HcclResult HcomOpsKernelInfoStore::CleanIntervalMemory(const char *tag, std::vec
 
   if (!initCrackMem_) {
     // 申请32B内存做清零操作
-    char crackMemTemp[crackMemSize] = {0};
+    char* crackMemTemp = (char*)malloc(crackMemSize * sizeof(char));
+    memset(crackMemTemp, 0, sizeof(crackMemTemp));
     void *crackMem = nullptr;
     HcclResult ret = hrtMalloc(&crackMem, crackMemSize);
     CHK_PRT_RET(ret != HCCL_SUCCESS || crackMem == nullptr,
