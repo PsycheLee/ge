@@ -570,7 +570,7 @@ else ((BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
 
             add_custom_target(ge-executor)
             add_dependencies(ge-executor ge_common ge_common_base davinci_executor hybrid_executor gert register graph graph_base acl_cblas acl_mdl acl_op_executor acl_mdl_impl)
-            add_dependencies(ge-executor lowering ge_executor_shared)
+            add_dependencies(ge-executor lowering ge_executor_shared hcom_executor)
         endif ()
 
         add_dependencies(ge-compiler version_ge-compiler_info)
