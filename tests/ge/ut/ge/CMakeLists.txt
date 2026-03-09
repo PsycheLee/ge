@@ -862,7 +862,6 @@ add_executable(ut_libge_others_utest
     ${OTHERS_TEST_FILES}
     ${GE_OPT_INFO_TEST_FILES}
     ${JIT_EXECUTION_SRC_FILES}
-    ${DEPLOYER_PROTO_SRCS}
 )
 
 add_dependencies(ut_libge_others_utest mdat)
@@ -970,7 +969,6 @@ add_executable(ut_libge_kernel_utest
         ${FORMAT_TRANSFERS_TEST_FILES}
         ${KERNEL_SRC_FILES}
         ${JIT_EXECUTION_SRC_FILES}
-        ${DEPLOYER_PROTO_SRCS}
 )
 
 target_compile_definitions(ut_libge_kernel_utest PRIVATE
