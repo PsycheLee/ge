@@ -1,0 +1,25 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ */
+
+#ifndef STUB_ERR_MSG_H_
+#define STUB_ERR_MSG_H_
+
+// Stub version of err_msg.h for UT/ST testing
+// REPORT_INNER_ERR_MSG is a macro used in error reporting, defined as no-op in test environment
+
+#ifdef STUB_LOG
+#define REPORT_INNER_ERR_MSG(err_code, fmt, ...) do {} while (0)
+#else
+#define REPORT_INNER_ERR_MSG(err_code, fmt, ...) printf("[ERR_MSG]" fmt "\n", ##__VA_ARGS__)
+#endif
+
+#endif  // STUB_ERR_MSG_H_
