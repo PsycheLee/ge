@@ -193,7 +193,7 @@ SET(DFLOW_SESSION_TEST_FILES
 
 
 #build runtime
-add_library(helper_ut_runtime SHARED ${PROTO_HDRS} ${DEPLOYER_PROTO_HDRS} ${DEPLOYER_PROTO_SRCS})
+add_library(helper_ut_runtime SHARED ${PROTO_HDRS} ${DEPLOYER_PROTO_HDRS})
 
 target_compile_definitions(helper_ut_runtime PRIVATE
     google=ascend_private
@@ -337,7 +337,8 @@ target_link_libraries(ut_libge_helper_utest
     gert
     -Wl,--whole-archive
     es_ge_test
-    helper_ut_runtime ge_runtime_stub
+#    helper_ut_runtime
+    ge_runtime_stub
     ge_running_env
     rt2_registry_static
     -Wl,--no-whole-archive
