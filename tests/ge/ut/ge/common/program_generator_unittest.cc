@@ -1421,6 +1421,7 @@ aclError Om2Model::RunAsync(
   OM2_CHK_STATUS(args_table_.UpdateHostArgs(2, reinterpret_cast<uintptr_t>(output_data_0_tensor->GetAddr())));
 
   OM2_CHK_STATUS(args_table_.CopyArgsToDevice());
+  OM2_CHK_STATUS(aclmdlRIExecuteAsync(model_handle_, exe_stream));
   return ACL_SUCCESS;
 }
 
