@@ -68,7 +68,22 @@ Status FindNodeSequence(ge::Node *start_node, std::unordered_set<ge::Node *> &re
   return ge::SUCCESS;
 }
 
-void SortInputForConcat(const ge::AscNodePtr &concat_node) {
+void PartialSort(const ge::ComputeGraphPtr &compute_graph, const std::unordered_set<ge::Node *> &partial_sequences) {
+  const auto func = [&partial_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    const bool is_node1_in_seq = partial_sequences.find(node1.get()) != partial_sequences.end();
+    const bool is_node2_in_seq = partial_sequences.find(node2.get()) != partial_sequences.end();
+    if (is_node1_in_seq && !is_node2_in_seq) {
+      return false;
+    } else if (!is_node1_in_seq && is_node2_in_seq) {
+      return true;
+    } else {
+      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
+    }
+  };
+  compute_graph->TopologicalSorting(func);
+}
+
+void SortInputForConcat(const ge::ComputeGraphPtr &graph, const ge::AscNodePtr &concat_node) {
   const auto &in_data_nodes = concat_node->GetInDataNodes();
   const auto need_sort = ascir::utils::AreAllInputsLoad(concat_node) &&
                          (ascir::utils::AreConcatInputShapesEqual(concat_node) != ge::TriBool::kFalse);
@@ -83,6 +98,14 @@ void SortInputForConcat(const ge::AscNodePtr &concat_node) {
       node->GetOpDesc()->SetId(*it);
       ++it;
     }
+
+    std::unordered_set<ge::Node *> partial_sequences;
+    for (const auto &node : graph->GetAllNodes()) {
+      if (node->GetInDataNodesSize() > 0) {
+        partial_sequences.emplace(node.get());
+      }
+    }
+    PartialSort(graph, partial_sequences);
   }
 }
 }  // namespace
@@ -333,7 +356,7 @@ Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
                           "TopologicalSorting failed, graph:[%s].", compute_graph->GetName().c_str());
   for (const auto &node : graph.GetAllNodes()) {
     if (IsConcat(node)) {
-      SortInputForConcat(node);
+      SortInputForConcat(compute_graph, node);
       break;
     }
   }
@@ -356,20 +379,7 @@ Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
       GE_ASSERT_SUCCESS(FindNodeSequence(node.get(), reduce_sequences));
     }
   }
-  const auto func = [&reduce_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
-    bool is_node1_in_reduce_seq = reduce_sequences.find(node1.get()) != reduce_sequences.end();
-    bool is_node2_in_reduce_seq = reduce_sequences.find(node2.get()) != reduce_sequences.end();
-    if (is_node1_in_reduce_seq && !is_node2_in_reduce_seq) {
-      return false;
-    } else if (!is_node1_in_reduce_seq && is_node2_in_reduce_seq) {
-      return true;
-    } else {
-      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
-    }
-  };
-
-  compute_graph->TopologicalSorting(func);
-
+  PartialSort(compute_graph, reduce_sequences);
   return ge::SUCCESS;
 }
 

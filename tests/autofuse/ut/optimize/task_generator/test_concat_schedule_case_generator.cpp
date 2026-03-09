@@ -1348,4 +1348,108 @@ TEST_F(ConcatScheduleCaseGeneratorTest, RecomputeSingeItemGroups) {
   EXPECT_EQ(partitioner.RecomputeDiffAxes(), SUCCESS);
   EXPECT_TRUE(partitioner.HasRecompute());
 }
+
+TEST_F(ConcatScheduleCaseGeneratorTest, SortConcatInputs) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  auto s0 = ge::Symbol("s0");
+  auto s1_1 = ge::Symbol("s1_1");
+
+  auto s1 = One + s1_1;
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z1_1 = graph.CreateAxis("z1_1", s1_1);
+
+  Data data0("data0", graph);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+
+  Data data1("data1", graph);
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data1.ir_attr.SetIndex(1);
+
+  Data data2("data2", graph);
+  data2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data2.ir_attr.SetIndex(2);
+
+  Data data3("data3", graph);
+  data3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data3.ir_attr.SetIndex(3);
+
+  Load load1("load1");
+  load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id, z1_1.id};
+  *load1.y.axis = {z0.id, z1_1.id};
+  *load1.y.repeats = {s0, One};
+  *load1.y.strides = {One, ge::sym::kSymbolOne};
+
+  Load load2("load2");
+  load2.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2.y.dtype = ge::DT_FLOAT16;
+  load2.x = data1.y;
+  load2.attr.sched.axis = {z0.id, z1_1.id};
+  *load2.y.axis = {z0.id, z1_1.id};
+  *load2.y.repeats = {s0, s1_1};
+  *load2.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Load load3("load3");
+  load3.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load3.y.dtype = ge::DT_FLOAT16;
+  load3.x = data2.y;
+  load3.attr.sched.axis = {z0.id, z1_1.id};
+  *load3.y.axis = {z0.id, z1_1.id};
+  *load3.y.repeats = {s0, s1_1};
+  *load3.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Load load4("load4");
+  load4.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load4.y.dtype = ge::DT_FLOAT16;
+  load4.x = data3.y;
+  load4.attr.sched.axis = {z0.id, z1_1.id};
+  *load4.y.axis = {z0.id, z1_1.id};
+  *load4.y.repeats = {s0, s1_1};
+  *load4.y.strides = {s1_1, ge::sym::kSymbolOne};
+
+  Concat concat("concat");
+  concat.attr.api.compute_type = ge::ComputeType::kComputeConcat;
+  concat.y.dtype = ge::DT_FLOAT16;
+  concat.x = {load1.y, load3.y, load2.y, load4.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, ge::sym::kSymbolOne};
+
+  Store store0("store0");
+  store0.x = load1.y;
+
+  Store store1("store1");
+  store1.x = load2.y;
+
+  Store store2("store2");
+  store2.x = load3.y;
+
+  Store store3("store3");
+  store3.x = concat.y;
+
+  Store store4("store4");
+  store4.x = load4.y;
+
+  ScheduleUtils::TopologicalSorting(graph);
+
+  size_t data_count = 0;
+  std::vector<std::string> load_node_names;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == "Load") {
+      load_node_names.emplace_back(node->GetName());
+      EXPECT_EQ(data_count, 4);
+    }
+    if (node->GetType() == "Data") {
+      ++data_count;
+    }
+  }
+  std::vector<std::string> expected{"load1", "load3", "load2", "load4"};
+  EXPECT_EQ(load_node_names, expected);
+}
 }  // namespace schedule
