@@ -21,6 +21,19 @@
 namespace att {
 using ParentChildsMap = std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>>;
 using OrigAxisTree = std::map<std::vector<SubAxis *>, ParentChildsMap>;
+
+// AddPerf/AddTailPerf 参数封装结构体
+struct PerfAddContext {
+  const std::map<PipeType, Expr> &node_perf;
+  std::map<PipeType, Expr> &pipe_costs;
+  std::map<Expr, TenaryOp, ExprCmp> &tenary_ops;
+  const std::string &expr_prefix;
+
+  PerfAddContext(const std::map<PipeType, Expr> &perf, std::map<PipeType, Expr> &costs,
+                 std::map<Expr, TenaryOp, ExprCmp> &ops, const std::string &prefix)
+      : node_perf(perf), pipe_costs(costs), tenary_ops(ops), expr_prefix(prefix) {}
+};
+
 class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
@@ -46,14 +59,11 @@ private:
   // 获取尾块的loop times
   static ge::Status GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times);
 
-  static ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf,
-                            std::map<PipeType, Expr> &pipe_costs,
-                            const std::string &expr_prefix, const std::string &contrib_suffix,
-                            std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+  static ge::Status AddPerf(const Expr &node_exe_times, const std::string &contrib_suffix,
+                            PerfAddContext &ctx);
   ge::Status AddTailPerf(const Expr &tail_exe_time, const Expr &node_exe_times,
-                         const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf,
-                         std::map<PipeType, Expr> &pipe_costs,
-                         const std::string &expr_prefix, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+                         const std::map<PipeType, Expr> &node_tail_perf,
+                         PerfAddContext &tail_ctx);
 
   // 获取节点性能（内部方法，包含VectorFunc特殊处理）
   ge::Status GetNodePerfInternal(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
