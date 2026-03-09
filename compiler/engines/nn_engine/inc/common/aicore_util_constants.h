@@ -180,6 +180,7 @@ const std::string kCfgSocInfo = "SoCInfo";
 const std::string kCfgAiCoreCnt = "ai_core_cnt";
 const std::string kCfgVectorCoreCnt = "vector_core_cnt";
 const std::string kCfgVirTypeList = "vir_type_list";
+const std::string kPaddingSize = "padding_size";
 const std::string kAttrOptionalInputMode = "optionalInputMode";
 const std::string kAttrOptionalOutputMode = "optionalOutputMode";
 constexpr const char* kInputParaTypeList = "_input_para_type_list";
