@@ -77,6 +77,8 @@ class PlatformUtils {
 
   uint32_t GetAICoreNum() const;
 
+  uint32_t GetPaddingSize() const;
+
  private:
   PlatformUtils();
   ~PlatformUtils();
@@ -125,6 +127,7 @@ private:
   std::string soc_version_;
   std::string short_soc_version_;
   uint32_t ai_core_num_;
+  uint32_t padding_size_;
   std::vector<uint32_t> vir_type_list_;
   std::array<int64_t, static_cast<size_t>(PlatformInfoItem::ItemBottom)> pm_item_vec_;
   using PmItemParseFunc = std::function<int64_t(PlatFormInfos &)>;
