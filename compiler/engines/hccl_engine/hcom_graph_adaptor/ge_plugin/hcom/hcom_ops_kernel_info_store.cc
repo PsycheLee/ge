@@ -1007,6 +1007,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
       CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
       groupName = tmp;
     }
+    HCCL_INFO("[HcomAllGatherOpKernel] groupName: [%s]", groupName);
     if (UsingOpenSource()) {
       HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
       CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
@@ -1120,6 +1121,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       CHK_RET(GetGroupNameByOpBaseHcom(comm, &tmp));
       groupName = tmp;
     }
+    HCCL_INFO("[HcomAllGatherLoop] groupName: [%s]", groupName);
     if (UsingOpenSource()) {
       HCCL_INFO("[HcomAllGatherLoop] enter opensource produce, call HcceAllGatherGraphMode");
       // 准备 streams 参数
@@ -2921,11 +2923,12 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   ret = GetOriginalGraphShapeTypeFromTaskInfo(task, shapeType);
   CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Load][Task]errNo[0x%016llx] get shapeType fail", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
-
-  if (!IsRefresh(task, sCollectiveType, shapeType)) {
-    ret = SetKnownShapeWorkspaceResource(task, sCollectiveType, tagVec);
-  } else {
-    ret = SetUnknownShapeWorkspaceResource(task, sCollectiveType, tagVec);
+  if(!UsingOpenSource()) {
+    if (!IsRefresh(task, sCollectiveType, shapeType)) {
+      ret = SetKnownShapeWorkspaceResource(task, sCollectiveType, tagVec);
+    } else {
+      ret = SetUnknownShapeWorkspaceResource(task, sCollectiveType, tagVec);
+    }
   }
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
