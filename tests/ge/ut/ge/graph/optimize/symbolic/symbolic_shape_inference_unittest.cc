@@ -124,6 +124,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSimpleGraph) {
   td1.SetOriginShape(shape1);
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
   std::vector<Expression> expect_dims = {Symbol("s0"), Symbol("s4"), Symbol("s2"), Symbol("s5")};
   ExpectNodeInfo expect_node("Relu_2", expect_dims, {}, {}, {});
   std::vector<ExpectNodeInfo> expect_node_vec;
@@ -343,6 +344,26 @@ void SetGatherIrAttrs(const ComputeGraphPtr &cg, int64_t batch_dims = 0) {
   }
 }
 }  // namespace
+
+namespace {
+auto data = OP_CFG("Data")
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                .InCnt(0)
+                .OutCnt(1)
+                .InNames({"x"})
+                .OutNames({"y"})
+                .Build("Data");
+auto foo1 =
+    OP_CFG("foo1").TensorDesc(FORMAT_ND, DT_FLOAT, {2, 2, 3, 4}).InCnt(1).OutCnt(1).OutNames({"y"}).Build("FOO1");
+auto foo2 = OP_CFG("foo2")
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1, 3, 4})
+                .InCnt(1)
+                .OutCnt(1)
+                .InNames({"x"})
+                .OutNames({"y"})
+                .Build("FOO2");
+}  // namespace
+
 
 TEST_F(SymbolicShapeInferenceUT, InferShapeForNoInferFunc) {
   DEF_GRAPH(g1) {
@@ -3123,5 +3144,54 @@ TEST_F(SymbolicShapeInferenceUT, MultiBatchInferTest) {
     }
   }
   GetLocalOmgContext().need_multi_batch = false;
+}
+
+/**
+ *      Data0   Const(scalar)
+ *        |  \    /
+ *        |   Adds
+ *        |   /
+ *         Mul
+ *          |
+ *         Relu
+ *          |
+ *       NetOutput
+ */
+TEST_F(SymbolicShapeInferenceUT, InferShapeForAdds) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr, C_DataType::C_DT_FLOAT, C_Format::C_FORMAT_ND, nullptr, 0);
+  auto const_scalar_int32 = EsCreateScalarInt32(graph_, 1);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(const_scalar_int32, nullptr);
+  auto add = es::Adds(data0, const_scalar_int32);
+  auto mul = EsMul(data0, add);
+  auto relu = EsRelu(mul);
+  ASSERT_EQ(EsSetGraphOutput(relu, 0), 0);
+  auto graph = std::unique_ptr<Graph>(reinterpret_cast<Graph *>(EsBuildGraphAndReset(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  DataInfo di = {ge::FORMAT_ND, DT_INT32, {-1, -1, -1, -1}};
+  SetNoStorage(cg, "data0", di, 0);
+  di.shape = {-1, 1, -1};
+  SetNoStorage(cg, "data1", di, 1);
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 4, 4};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {3, 1, 4};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT32};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  std::vector<Expression> expect_dims = {Symbol("s0"), Symbol("s4"), Symbol("s2"), Symbol("s5")};
+  ExpectNodeInfo expect_node("Relu_2", expect_dims, {}, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
 }
 } // namespace ge
