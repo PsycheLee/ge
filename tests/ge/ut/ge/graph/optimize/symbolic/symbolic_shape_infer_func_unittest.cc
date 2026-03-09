@@ -5225,6 +5225,24 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBNTrainingUpdateGrad) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForShape) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto x_shape = gert::SymbolShape({s0, s1});
+
+  InferSymbolShapeContextTestBuilder builder("Shape", "Shape");
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                              .OutputNum(1).Build();
+
+  const auto func = GetInferFunc("Shape");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = std::vector<Expression>{Symbol(x_shape.GetDimNum())};
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape);
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDiagPartD) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
