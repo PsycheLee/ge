@@ -53,17 +53,13 @@ include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
 include_directories(${CMAKE_BINARY_DIR}/proto_grpc/deployer_proto)
 
 include_directories(${AIR_CODE_DIR}/base)
-include_directories(${AIR_CODE_DIR}/compiler)
-include_directories(${AIR_CODE_DIR}/runtime/v1)
 include_directories(${AIR_CODE_DIR}/api/session)
 include_directories(${AIR_CODE_DIR}/dflow/compiler/session)
 include_directories(${AIR_CODE_DIR}/inc)
 include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/inc/framework)
-include_directories(${AIR_CODE_DIR}/runtime/v2)
 
-include_directories(${PARSER_DIR})
 include_directories(${AIR_CODE_DIR}/parser)
 include_directories(${AIR_CODE_DIR}/parser/parser)
 include_directories(${AIR_CODE_DIR}/inc/parser)
@@ -73,9 +69,6 @@ include_directories(${AIR_CODE_DIR}/tests/)
 include_directories(${AIR_CODE_DIR}/tests/dflow/runner/ut/ge)
 include_directories(${AIR_CODE_DIR}/tests/dflow/runner/ut/ge/runtime/stub)
 include_directories(${AIR_CODE_DIR}/tests/framework/ge_graph_dsl/include)
-include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include/)
-include_directories(${AIR_CODE_DIR}/tests/framework/easy_graph/include)
-include_directories(${AIR_CODE_DIR}/tests/framework/macro_utils)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/pkg_inc)
 include_directories(${METADEF_DIR})
@@ -165,7 +158,6 @@ SET(HELPER_RUNTIME_TEST_FILES
     runtime/heterogeneous/executor/dynamic_model_executor_unittest.cc
     runtime/heterogeneous/executor/cpu_tasks_unittest.cc
     runtime/heterogeneous/executor/npu_sched_model_unittest.cc
-    runtime/heterogeneous/executor/engine_thread_unittest.cc
     runtime/heterogeneous/executor/engine_daemon_unittest.cc
     runtime/heterogeneous/executor/event_handler_unittest.cc
     runtime/heterogeneous/executor/executor_context_unittest.cc
@@ -177,7 +169,6 @@ SET(HELPER_RUNTIME_TEST_FILES
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/caas_dataflow_auth_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/process_utils_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/tsd_client_stub.cc
-    ${AIR_CODE_DIR}/tests/dflow/udf/stub/slog_stub.cpp
 )
 
 SET(DFLOW_EXECUTOR_TEST_FILES
@@ -219,8 +210,6 @@ target_link_libraries(helper_ut_runtime PUBLIC
     msprof_headers
     datagw_headers
     ascend_hal_headers
-    hccl_headers
-    adump_headers
     ascend_protobuf
     gRPC::grpc++
     gRPC::grpc
@@ -268,7 +257,6 @@ add_executable(ut_libge_helper_utest
     ${DFLOW_EXECUTOR_TEST_FILES}
     ${DFLOW_SESSION_TEST_FILES}
     ${DATA_FLOW_GRAPH_TEST_FILES}
-    "${AIR_CODE_DIR}/dflow/deployer/executor/engine_thread.cc"
     "${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc"
 )
 
@@ -321,7 +309,6 @@ target_link_libraries(ut_libge_helper_utest
     datagw_headers
     ascend_hal_headers
     runtime_headers
-    flow_func
     dflow_runner
     ge_compiler
     flow_graph
@@ -343,7 +330,6 @@ target_link_libraries(ut_libge_helper_utest
     -Wl,--no-whole-archive
     GTest::gtest GTest::gtest_main GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread
     -Wl,--no-as-needed GTest::gmock -Wl,--as-needed
-    data_flow_base
 )
 
 add_test(NAME ut_libge_helper_utest COMMAND ut_libge_helper_utest --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/ut/ut_libge_helper_utest.xml)
