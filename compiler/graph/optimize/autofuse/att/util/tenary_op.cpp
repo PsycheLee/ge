@@ -312,9 +312,11 @@ bool TryParseConstStr(const std::string &s, double &val) {
 bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &result) {
   double lv = 0.0;
   double rv = 0.0;
-  // 先尝试 IsConstExpr + GetConstValue，再尝试字符串解析
-  const bool lv_ok = (left.IsConstExpr() && left.GetConstValue(lv)) || TryParseConstStr(Str(left), lv);
-  const bool rv_ok = (right.IsConstExpr() && right.GetConstValue(rv)) || TryParseConstStr(Str(right), rv);
+  // 注意：IsConstExpr() 对 Integer/RealDouble/Rational 均返回 true，
+  // 但 GetConstValue(double) 内部断言只允许 RealDouble/Rational，对 Integer 会 assert。
+  // 因此直接走字符串解析，TryParseConstStr 可以处理所有常量（含 "0", "1", "False", "True"）。
+  const bool lv_ok = TryParseConstStr(Str(left), lv);
+  const bool rv_ok = TryParseConstStr(Str(right), rv);
   if (!lv_ok || !rv_ok) {
     return false;
   }

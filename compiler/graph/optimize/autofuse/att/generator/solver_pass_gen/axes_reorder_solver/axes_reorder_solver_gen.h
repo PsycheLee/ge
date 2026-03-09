@@ -159,6 +159,12 @@ namespace att {
     std::string GenGetStaticInputParam(const HardwareDef &hardware_type, bool no_type = false) const;
     std::string GenGetObjStaticInputParam(bool no_type = false);
     std::string GenGetObjStaticFunc();
+    void CollectInitialWorkList(std::vector<Expr> &work_list) const;
+    void CollectNeededTenaryVarsClosure(std::vector<Expr> &work_list, std::set<std::string> &needed_vars) const;
+    std::string GenTenaryVarDecls(const std::set<std::string> &needed_vars);
+    std::string GenSingleTenaryVar(const TenaryOp &op, const std::string &var_name,
+                                   std::set<std::string> &declared_vars,
+                                   std::map<std::string, std::string> &content_to_first_var);
     std::string GenGetTilingDataObjStaticFunc();
     std::string GenObjFunc();
     std::string GenGetUbSizeStaticFunc();
