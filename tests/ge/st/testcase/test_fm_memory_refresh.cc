@@ -3833,26 +3833,6 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   ReInitGe();
 }
 
-void ConstructCustomInputOutputTensor(size_t input_num, size_t output_num,
-                                      std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
-  for (size_t i = 0; i < input_num; i++) {
-    std::vector<float32_t> input_data(2 * 2 * 2 , 0);
-    TensorDesc desc(Shape({2, 2, 2}));
-    ge::Tensor input_tensor{desc};
-    input_tensor.SetData(reinterpret_cast<uint8_t *>(input_data.data()), input_data.size() * sizeof(float32_t));
-    inputs.emplace_back(input_tensor);
-  }
-
-  for (size_t i = 0; i < output_num; ++i) {
-    std::vector<uint8_t> output_data_1(32, 0xff);
-    TensorDesc output_desc_1(Shape({2, 2, 2}));
-    ge::Tensor output_tensor_1{output_desc_1};
-    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
-    outputs.emplace_back(output_tensor_1);
-  }
-  return;
-}
-
 /**
  * 用例描述：fm可刷新场景，fm地址段不变，多次执行模型，args table正确
  *
