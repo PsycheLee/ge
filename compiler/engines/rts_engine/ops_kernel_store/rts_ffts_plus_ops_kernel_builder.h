@@ -24,9 +24,7 @@ using std::vector;
 
 class RtsFftsPlusOpsKernelBuilder : public ge::OpsKernelBuilder {
  public:
-  RtsFftsPlusOpsKernelBuilder() {
-    isSupportFftsPlus_ = false;
-  }
+  RtsFftsPlusOpsKernelBuilder() : isSupportFftsPlus_(false) {}
 
   ~RtsFftsPlusOpsKernelBuilder() override = default;
 

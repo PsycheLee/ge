@@ -199,7 +199,8 @@ Status RtsOpsKernelBuilder::UpdateTask(const Node &geNode, vector<TaskDef> &task
   return op->UpdateTaskDef(tasks);
 }
 
-bool RtsOpsKernelBuilder::CheckSupported(const OpDescPtr &opDesc, std::string &) const {
+bool RtsOpsKernelBuilder::CheckSupported(const OpDescPtr &opDesc, std::string &reason) const {
+  (void)reason;
   return op_info_map_.count(opDesc->GetType()) > 0;
 }
 
