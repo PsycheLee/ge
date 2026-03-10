@@ -22,6 +22,8 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "graph/utils/tensor_adapter.h"
+#include "acl/acl_rt.h"
+
 namespace ge {
 namespace {
 constexpr uint8_t kNeverLoaded = 0U;
@@ -108,9 +110,9 @@ Status ModelExecutor::Finalize() {
 
 Status ModelExecutor::GetDeviceMemorySize(size_t &free_mem, size_t &total_mem_size) {
   GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
-  GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
+  GE_CHK_RT_RET(aclrtGetMemInfo(ACL_HBM_MEM, &free_mem, &total_mem_size));
   if (total_mem_size == 0U) {
-    GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_mem, &total_mem_size));
+    GE_CHK_RT_RET(aclrtGetMemInfo(ACL_DDR_MEM, &free_mem, &total_mem_size));
   }
   GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
 

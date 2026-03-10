@@ -18,13 +18,13 @@
 #include "framework/common/debug/log.h"
 #include "runtime/dev.h"
 #include "runtime/context.h"
+#include "acl/acl_rt.h"
 
  
 using namespace ge;
 
 namespace gert {
 namespace {
-constexpr size_t kSocVersionLen = 128U;
 constexpr int32_t kCpuKernelModeJson = 0;
 constexpr int32_t kCpuKernelModeData = 2;
 const std::string kAicpuBuiltInCustKernelFile = "/built-in/op_impl/aicpu/kernel/";
@@ -37,8 +37,8 @@ bool OpJsonBinHandler::IsSupportBinHandle()
 {
   std::call_once(init_flag_,
     []() {
-      char soc_version[kSocVersionLen] = {0};
-      if (rtGetSocVersion(soc_version, kSocVersionLen) != ge::GRAPH_SUCCESS) {
+      const char *soc_version = aclrtGetSocName();
+      if (soc_version == nullptr) {
         GELOGE(ge::FAILED, "Get soc version failed.");
         return;
       }
