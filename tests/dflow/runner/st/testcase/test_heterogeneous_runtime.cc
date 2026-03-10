@@ -38,32 +38,12 @@
 #include "graph/ge_global_options.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/manager/mem_manager.h"
-#include "ge/st/stubs/utils/mock_execution_runtime.h"
+#include "tests/dflow/runner/st/stubs/utils/mock_execution_runtime.h"
+#include "common/env_path.h"
 
 using namespace testing;
 using namespace std;
 using namespace ge;
-rtError_t rtMemQueueDeQueueBuff(int32_t device, uint32_t qid, rtMemQueueBuff_t *outBuf, int32_t timeout) {
-  RuntimeTensorDesc mbuf_tensor_desc;
-  mbuf_tensor_desc.shape[0] = 4;
-  mbuf_tensor_desc.shape[1] = 1;
-  mbuf_tensor_desc.shape[2] = 1;
-  mbuf_tensor_desc.shape[3] = 224;
-  mbuf_tensor_desc.shape[4] = 224;
-  mbuf_tensor_desc.dtype = static_cast<int64_t>(DT_INT64);
-  mbuf_tensor_desc.data_addr = static_cast<int64_t>(reinterpret_cast<intptr_t>(outBuf->buffInfo->addr));
-  if (memcpy_s(outBuf->buffInfo->addr, sizeof(RuntimeTensorDesc), &mbuf_tensor_desc, sizeof(RuntimeTensorDesc)) !=
-      EOK) {
-    printf("Failed to copy mbuf data, dst size:%zu, src size:%zu\n", outBuf->buffInfo->len, sizeof(RuntimeTensorDesc));
-    return -1;
-  }
-  return 0;
-}
-
-rtError_t rtMemQueuePeek(int32_t device, uint32_t qid, size_t *bufLen, int32_t timeout) {
-  *bufLen = sizeof(RuntimeTensorDesc) + 224U * 224U;
-  return 0;
-}
 namespace ge {
 enum class BatchType {
   kTimeBatch = 0,
