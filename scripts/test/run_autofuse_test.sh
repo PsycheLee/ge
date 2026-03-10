@@ -611,11 +611,14 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  PIDS=""
   for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
+    run_codegen_one_e2e_st $a_target &
+    PIDS="$PIDS $!"
+  done
+  for PID in $PIDS; do
+    if ! wait $PID; then
+      echo "execute command: run test with PID $PID failed."
       return 1
     fi
   done
@@ -759,11 +762,14 @@ build_backend() {
   fi
   echo "$(date '+%F %T') make backend_e2e_st end"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  PIDS=""
   for a_target in $MAKE_TARGET_LIST; do
-    run_backend_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
+    run_backend_one_e2e_st $a_target &
+    PIDS="$PIDS $!"
+  done
+  for PID in $PIDS; do
+    if ! wait $PID; then
+      echo "execute command: run test with PID $PID failed."
       return 1
     fi
   done
