@@ -252,6 +252,16 @@ def manual_pr_url(project: str, head: str, base: str) -> str:
     return f"https://gitcode.com/{project}/merge_requests/new?source_branch={source_branch}&target_branch={target_branch}"
 
 
+def format_cross_repo_hint(origin_project: str, head: str, base: str) -> str:
+    if ":" not in head:
+        return ""
+    _, source_branch = head.split(":", 1)
+    return (
+        f"[INFO] Cross-repo PR hint: source repo {origin_project}, "
+        f"source branch {source_branch}, target branch {base}."
+    )
+
+
 def do_commit_push(args: argparse.Namespace, head: str) -> None:
     if args.skip_commit and args.skip_push:
         return
@@ -444,8 +454,10 @@ def main() -> int:
 
         if not pr_result.created:
             print(f"[INFO] Manual PR URL: {manual_pr_url(project, head, base)}")
-            if ":" in head:
-                print("[INFO] Cross-repo head detected. If UI requires it, select source repo manually.")
+            cross_repo_hint = format_cross_repo_hint(origin_project, head, base)
+            if cross_repo_hint:
+                print(cross_repo_hint)
+                print("[INFO] If API creation fails, use the manual page and select source repo/branch explicitly.")
             print("[INFO] Use the generated PR body to paste into the page.")
 
         if args.action == "create-pr":

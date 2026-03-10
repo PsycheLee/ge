@@ -51,3 +51,7 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
   --pr-number 123 \
   --compile-comment "compile"
 ```
+
+## Cross-repo Note
+- If target is `cann/ge` and source branch is in a fork (for example `kobemini:es_bugfix3`), API creation may fail depending on server capability.
+- In that case, open the script-printed manual URL and explicitly select source repo/branch in UI.

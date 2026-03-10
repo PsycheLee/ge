@@ -26,7 +26,7 @@ Load [field-guide.md](references/field-guide.md) only when you need exact templa
 1. Check branch and remote before operating.
 2. Run script with `--dry-run` first.
 3. Run full mode to stage, commit, push, render PR body, create PR, and trigger comment.
-4. Fall back to manual page creation if API/token/network is unavailable.
+4. Fall back to manual page creation if API/token/network is unavailable, or API cannot create cross-repo PRs.
 5. Comment on PR with compile trigger command.
 
 ## Commands
