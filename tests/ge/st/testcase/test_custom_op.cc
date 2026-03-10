@@ -51,12 +51,8 @@ using namespace gert;
 class CustomOpRefreshTest : public testing::Test {
 protected:
   void SetUp() {
-    ModelManager::GetInstance().ClearAicpuSo();
-    MockGenerateTask();
   }
   void TearDown() {
-    OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
-    OpsKernelBuilderRegistry::GetInstance().Unregister("RTSLib");
   }
 };
 
