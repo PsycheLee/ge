@@ -46,7 +46,6 @@ protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 ################################################################################
 # build graph_engine_test
 add_executable(graph_engine_test
-    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_graph.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_static_graph_profiling.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_fm_memory_refresh.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_external_allocator_graph.cc"
@@ -80,6 +79,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_single_op.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_stream_allocator.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_ir_build.cc"
+    "${AIR_CODE_DIR}/tests/ge/st/testcase/test_dynamic_graph.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_api.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/test_ge_api_v2.cc"
     "${AIR_CODE_DIR}/tests/ge/st/testcase/hccl_unittest.cc"

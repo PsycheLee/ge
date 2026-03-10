@@ -473,6 +473,13 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]] || [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
       mk_dir ${OUTPUT_PATH}/compiler/plugin/nnengine
     fi
     find ${BUILD_PATH}/compiler/engines -type f -name "*engine*.so" -print0 | xargs -0 -I {} cp -rf {} ${OUTPUT_PATH}/compiler/plugin/nnengine
+
+    if [ -d ${OUTPUT_PATH}/compiler/plugin/opskernel/ ]; then
+      rm -rf ${OUTPUT_PATH}/compiler/plugin/opskernel//*engine*.so
+    else
+      mk_dir ${OUTPUT_PATH}/compiler/plugin/opskernel/
+      cp ${OUTPUT_PATH}/compiler/plugin/nnengine/"*engine*.so" ${OUTPUT_PATH}/compiler/plugin/opskernel/
+    fi
     #execute ut testcase
     export ASAN_OPTIONS=detect_leaks=0
     export LD_PRELOAD=${USE_ASAN}
