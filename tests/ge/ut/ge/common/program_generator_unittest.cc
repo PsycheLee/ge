@@ -879,7 +879,7 @@ void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
   return GET_ADDR(host_args_.data(), offset);
 }
 
-aclError Om2ArgsTable::UpdateHostArgs(size_t index, uintptr_t addr) {
+aclError Om2ArgsTable::UpdateHostArgs(size_t index, const uintptr_t addr) {
   if (index >= iow_args_addrs_.size()) {
     return ACL_ERROR_FAILURE;
   }
