@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Tuple
 from urllib import error as url_error
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib import request as url_request
 
 
@@ -39,6 +39,7 @@ CHANGE_TYPE_LABELS = {
 VALID_TITLE_PREFIX = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|chore|ci):\s*")
 DEFAULT_TARGET_PROJECT = "cann/ge"
 DEFAULT_TARGET_BASE = "develop"
+DEFAULT_TARGET_PROJECT_ID = "8824148"
 DEFAULT_LABEL = "enhancement"
 
 
@@ -246,10 +247,32 @@ def create_pr_via_api(
     return PrCreateResult(None, None, False, "; ".join(errors))
 
 
-def manual_pr_url(project: str, head: str, base: str) -> str:
-    source_branch = quote(head.split(":", 1)[-1], safe="")
-    target_branch = quote(base, safe="")
-    return f"https://gitcode.com/{project}/merge_requests/new?source_branch={source_branch}&target_branch={target_branch}"
+def manual_pr_url(
+    *,
+    origin_project: str,
+    target_project: str,
+    head: str,
+    base: str,
+    target_project_id: str,
+) -> str:
+    source_branch = head.split(":", 1)[-1]
+    if ":" in head:
+        query_items = [
+            ("originRepo", origin_project),
+            ("targetRepo", target_project),
+        ]
+        if target_project_id:
+            query_items.append(("targetProjectId", target_project_id))
+        query_items.extend(
+            [
+                ("originBranch", source_branch),
+                ("targetBranch", base),
+            ]
+        )
+        return f"https://gitcode.com/{target_project}/pull/compare?{urlencode(query_items, safe='/')}"
+    encoded_source = quote(source_branch, safe="")
+    encoded_target = quote(base, safe="")
+    return f"https://gitcode.com/{target_project}/merge_requests/new?source_branch={encoded_source}&target_branch={encoded_target}"
 
 
 def format_cross_repo_hint(origin_project: str, head: str, base: str) -> str:
@@ -333,6 +356,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--project", default="", help=f"GitCode target project in owner/repo format. Default: {DEFAULT_TARGET_PROJECT}.")
     parser.add_argument("--head", default="", help="Head branch, default current branch.")
     parser.add_argument("--base", default="", help=f"Base branch, default {DEFAULT_TARGET_BASE}.")
+    parser.add_argument("--target-project-id", default="", help=f"Target project id used in compare URL for cross-repo fallback. Default for cann/ge: {DEFAULT_TARGET_PROJECT_ID}.")
     parser.add_argument("--api-base", default="https://api.gitcode.com/api/v5", help="GitCode API base URL.")
     parser.add_argument("--pr-number", type=int, default=0, help="Existing PR number for compile comment.")
     parser.add_argument("--compile-comment", default="compile", help="Comment body to trigger compile.")
@@ -374,6 +398,9 @@ def main() -> int:
         branch = current_branch()
         project = args.project or DEFAULT_TARGET_PROJECT
         base = args.base or DEFAULT_TARGET_BASE
+        target_project_id = args.target_project_id.strip()
+        if not target_project_id and project == DEFAULT_TARGET_PROJECT:
+            target_project_id = DEFAULT_TARGET_PROJECT_ID
         auto_cross_head = False
         if args.head:
             head = args.head
@@ -453,7 +480,16 @@ def main() -> int:
                     print(f"[WARN] Create PR failed: {pr_result.message}")
 
         if not pr_result.created:
-            print(f"[INFO] Manual PR URL: {manual_pr_url(project, head, base)}")
+            print(
+                "[INFO] Manual PR URL: "
+                + manual_pr_url(
+                    origin_project=origin_project,
+                    target_project=project,
+                    head=head,
+                    base=base,
+                    target_project_id=target_project_id,
+                )
+            )
             cross_repo_hint = format_cross_repo_hint(origin_project, head, base)
             if cross_repo_hint:
                 print(cross_repo_hint)
