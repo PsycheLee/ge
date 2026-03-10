@@ -79,7 +79,7 @@ graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
     bool squeeze_dims[gert::Shape::kMaxDimNum] = {false};
     const auto dim_num = static_cast<int64_t>(in_shape->GetDimNum());
     for (size_t i = 0; i < axes->size(); i++) {
-      const int64_t raw_axis;
+      int64_t raw_axis;
       GE_ASSERT_TRUE(axes->at(i).GetConstValue<int64_t>(raw_axis));
       const int64_t real_axis = raw_axis >= 0 ? raw_axis : raw_axis + dim_num;
       GE_ASSERT(real_axis >= 0 && real_axis < dim_num, "SqueezeV3 failed, as axes val[%ld] is out of range[-%ld, %ld].",
