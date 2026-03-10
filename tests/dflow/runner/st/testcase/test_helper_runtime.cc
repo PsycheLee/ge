@@ -1367,7 +1367,7 @@ TEST_F(STEST_helper_runtime, TestDeployModel) {
 
 TEST_F(STEST_helper_runtime, TestDeployModelWithFileConstant) {
   mock_handle = (void *) 0xffffffff;
-  mock_method = (void *) &MockInitializeHeterogeneousRuntime2;
+  mock_method = (void *) &MockInitializeHeterogeneousRuntime;
   std::map<std::string, std::string> options_runtime;
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
 
