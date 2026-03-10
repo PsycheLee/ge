@@ -59,7 +59,6 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/kernel/model_kernel_handles_manager.cc
     graph/load/model_manager/task_info/fe/cmo_barrier_task_info.cc
     graph/load/model_manager/task_info/fe/cmo_task_info.cc
-    graph/load/model_manager/task_info/fe/custom_task_info.cc
     graph/load/model_manager/task_info/rts/cmo_addr_task_info.cc
     graph/load/model_manager/task_info/fe/dsa_task_info.cc
     graph/load/model_manager/task_info/dvpp/dvpp_task_info.cc
@@ -92,6 +91,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/rts/memcpy_addr_async_task_info.cc
     graph/load/model_manager/task_info/rts/memcpy_async_task_info.cc
     graph/load/model_manager/task_info/ge/profiler_trace_task_info.cc
+    graph/load/model_manager/task_info/ge/custom_task_info.cc
     graph/load/model_manager/task_info/rts/stream_active_task_info.cc
     graph/load/model_manager/task_info/rts/stream_switch_task_info.cc
     graph/load/model_manager/task_info/task_info.cc

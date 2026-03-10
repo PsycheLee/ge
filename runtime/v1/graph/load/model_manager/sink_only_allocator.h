@@ -1,5 +1,5 @@
 /**
-* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -10,6 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_KERNEL_MEMORY_SINK_ONLY_ALLOCATOR_H_
 #define AIR_CXX_RUNTIME_V2_KERNEL_MEMORY_SINK_ONLY_ALLOCATOR_H_
 #include <vector>
+#include <mutex>
 
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "exe_graph/runtime/gert_mem_block.h"
@@ -32,6 +33,10 @@ namespace gert::memory {
     void *addr_;
   };
 
+
+  /**
+  * 静态下沉场景下的GERT内存块类
+  */
   class SinkOnlyAllocator : public GertAllocator {
   public:
     SinkOnlyAllocator();
@@ -64,6 +69,8 @@ namespace gert::memory {
 
   private:
     std::shared_ptr<ge::MemoryBlockManager> allocator_{};
+    std::vector<GertMemBlock*> allocated_blocks_;
+    std::mutex blocks_mutex_;
   };
 } // namespace gert::memory
 #endif  // AIR_CXX_RUNTIME_V2_KERNEL_MEMORY_SINK_ONLY_ALLOCATOR_H_
