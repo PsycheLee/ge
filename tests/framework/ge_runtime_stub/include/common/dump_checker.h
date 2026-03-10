@@ -57,7 +57,7 @@ class DumpChecker {
       GELOGI("Updating step_id to [%u]", *step_id_addr_);
       step_id_ = *step_id_addr_;
     }
-
+    printf("yyyyyyyyyyyyyyyyyy%d", op_mapping_info.flag());
     if (op_mapping_info.flag() == 1U) {
       load_op_mapping_infos_.emplace_back(op_mapping_info, need_unload);
       GELOGI("Insert LoadOpMappingInfo success, cur size: %u.", load_op_mapping_infos_.size());
@@ -72,10 +72,12 @@ class DumpChecker {
   }
 
   uint32_t GetLoadOpMappingInfoSize() {
+    printf("xxxxxxxxxxxxxxxxxxx%lu", load_op_mapping_infos_.size());
     return load_op_mapping_infos_.size();
   }
 
   uint32_t GetUnLoadOpMappingInfoSize() {
+    printf("zzzzzzzzzzzzzzzzzzz%lu", unload_op_mapping_infos_.size());
     return unload_op_mapping_infos_.size();
   }
 
