@@ -56,8 +56,9 @@ Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageS
   GE_ASSERT_NOTNULL(output_tensor);
 
   SetTensorDesc(shape, format, dtype, output_tensor);
-  size_t aligned_tensor_size = shape.GetStorageShape().GetShapeSize() * GetSizeByDataType(dtype);
-  // GE_ASSERT_TRUE(!ge::RoundUpOverflow(tensor_size, kMemAlignment, aligned_tensor_size));
+  const size_t tensor_size = shape.GetStorageShape().GetShapeSize() * GetSizeByDataType(dtype);
+  size_t aligned_tensor_size = tensor_size;
+  GE_ASSERT_TRUE(!ge::RoundUpOverflow(tensor_size, kMemAlignment, aligned_tensor_size));
   const TensorData& tensor_data = output_tensor->GetTensorData();
   // 静态场景下内存地址已赋值 不需要去Malloc
   if (tensor_data.GetAddr() != nullptr && tensor_data.GetSize() > 0) {
