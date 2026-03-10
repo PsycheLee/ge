@@ -495,7 +495,7 @@ void *Om2ArgsTable::GetHostArgAddr(size_t offset) {
   return GET_ADDR(host_args_.data(), offset);
 }
 
-aclError Om2ArgsTable::UpdateHostArgs(size_t index, uintptr_t addr) {
+aclError Om2ArgsTable::UpdateHostArgs(size_t index, const uintptr_t addr) {
   if (index >= iow_args_addrs_.size()) {
     return ACL_ERROR_FAILURE;
   }
@@ -1075,7 +1075,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
                                        << tensor_var_name << "->GetAddr())));"
                                        << std::endl;
       input_data_index++;
-      update_host_args_index ++;
+      update_host_args_index++;
     } else if (OpTypeUtils::IsGraphOutputNode(op_desc->GetType())) {  // 当前考虑静态，模型中只有一个NETOUTPUT
       auto input_offsets = op_desc->GetInputOffset();
       for (size_t i = 0U; i < op_desc->GetAllInputsSize(); ++i) {
