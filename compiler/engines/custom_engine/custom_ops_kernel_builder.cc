@@ -22,6 +22,7 @@
 
 namespace ge {
 namespace {
+  // A5上没有sqe的限制，此处后续要打开限制
   constexpr uint32_t kMaxCustomOpSqeNum = 5;
 }
 namespace custom {
