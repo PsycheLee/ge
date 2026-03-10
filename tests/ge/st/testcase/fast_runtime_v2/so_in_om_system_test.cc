@@ -107,8 +107,8 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   std::string command = "find " + base_path + " -name " + "libmmpa_stub.so";
   char retmsg[1024];
   (void)SuperSystem(command.c_str(), retmsg, sizeof(retmsg));
-  std::string op_impl_path = retmsg;
-  GELOGD("op_impl_path :%s", op_impl_path.c_str());
+  std::string stub_op_impl_path = retmsg;
+  GELOGD("op_impl_path :%s", stub_op_impl_path.c_str());
 
   std::string path_vendors = opp_path + "vendors";
   std::string path_config = path_vendors + "/confiLoadStreamExecutorFromModelDatag.ini";
@@ -119,7 +119,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("inner_x86_op_master_path:%s", inner_x86_op_master_path.c_str());
   system(("mkdir -p " + inner_x86_op_master_path).c_str());
   std::string opmaster_rt2_path = inner_x86_op_master_path + kOpMaster;
-  command = "cp " + op_impl_path + " " + opmaster_rt2_path;
+  command = "cp " + stub_op_impl_path + " " + opmaster_rt2_path;
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 
@@ -127,7 +127,7 @@ void CreateDlSymFaildEnvInfoFunc(std::string opp_path, bool env_initialized = fa
   GELOGD("inner_x86_ops_proto_path:%s", inner_x86_ops_proto_path.c_str());
   system(("mkdir -p " + inner_x86_ops_proto_path).c_str());
   std::string opsproto_rt2_path = inner_x86_ops_proto_path + kOpsProto;
-  command = "cp " + op_impl_path + " " + opsproto_rt2_path;
+  command = "cp " + stub_op_impl_path + " " + opsproto_rt2_path;
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 }
