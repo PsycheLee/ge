@@ -14,13 +14,13 @@
 #include <regex>
 #include <sstream>
 #include "common/compile_profiling/ge_call_wrapper.h"
-#include "common/omg_util.h"
+#include "common/omg_util/omg_util.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "rt_error_codes.h"
-#include "common/file_constant_utils.h"
+#include "common/file_constant_utils/file_constant_utils.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/ge_context.h"
@@ -45,7 +45,7 @@
 #include "common/error_tracking/error_tracking.h"
 #include "common/model/executor.h"
 #include "framework/runtime/model_rt_var_manager.h"
-#include "common/platform_info_util.h"
+#include "common/platform_info_util/platform_info_util.h"
 #include "hcom/hcom_topo_info.h"
 #include "common/memory/tensor_trans_utils.h"
 #include "runtime/rts/rts_stream.h"
@@ -2701,12 +2701,30 @@ void DavinciModel::InitModelInputsMergeCopyHostMem() {
 
   // init host buff for merge copy, if fail just return and run with no merge copy
   input_merge_copy_mem_size_ = last_input.second + last_input_size - first_input.second;
-  input_merge_copy_mem_base_.reset(new (std::nothrow) uint8_t[input_merge_copy_mem_size_],
-                                   std::default_delete<uint8_t[]>());
-  if (input_merge_copy_mem_base_ == nullptr) {
-    GELOGW("[InputMergeCopy][New] host buffer failed, size:%" PRIu64, input_merge_copy_mem_size_);
+  void *host_mem = nullptr;
+  const rtError_t rt_ret = rtMallocHost(&host_mem, input_merge_copy_mem_size_, GE_MODULE_NAME_U16);
+  if (rt_ret != RT_ERROR_NONE) {
+    input_merge_copy_mem_base_.reset();
+    GELOGW("[InputMergeCopy][rtMallocHost] host buffer alloc failed, size:%" PRIu64 ", ret:%d",
+           input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
     return;
   }
+  if (host_mem == nullptr) {
+    input_merge_copy_mem_base_.reset();
+    GELOGW("[InputMergeCopy][rtMallocHost] host buffer is nullptr, size:%" PRIu64 ", ret:%d",
+           input_merge_copy_mem_size_, static_cast<int32_t>(rt_ret));
+    return;
+  }
+  input_merge_copy_mem_base_.reset(static_cast<uint8_t *>(host_mem), [](uint8_t *ptr) {
+    if (ptr == nullptr) {
+      return;
+    }
+    const rtError_t free_ret = rtFreeHost(ptr);
+    if (free_ret != RT_ERROR_NONE) {
+      GELOGW("[InputMergeCopy][rtFreeHost] host buffer free failed, ptr:%p, ret:%d", ptr,
+             static_cast<int32_t>(free_ret));
+    }
+  });
   (void)memset_s(input_merge_copy_mem_base_.get(), input_merge_copy_mem_size_, 0U, input_merge_copy_mem_size_);
 
   // record offset for fusion copy input
