@@ -2253,6 +2253,27 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
+  const auto func = GetInferFunc("Squeeze");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("SqueezeV3", "squeezeV3");
+
+  // 正常场景1：不传入axes值，压缩所有维度值等于1的维度
+  // input_shape={s0, 1, s1, 1}  axis={}
+  // 期望out_shape={s0, s1}
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   const auto func = GetInferFunc("Unsqueeze");
   ASSERT_TRUE(func.first != nullptr);
