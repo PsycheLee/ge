@@ -1407,7 +1407,7 @@ std::map<std::string, std::string> TilingLib::GenerateCVFusion(const ascir::Fuse
   } else if (ascgen_utils::IsCubeCommonFusedScheduled(elemwise_schedule_result)) {
     GE_ASSERT_SUCCESS(ascgen_utils::CreateCVFusionCommonResult(elemwise_schedule_result));
   }
-  tiling_file_name_to_content = GetTilingHeaders(elemwise_schedule_result, false, true);
+  tiling_file_name_to_content = GetTilingHeaders(elemwise_schedule_result, false);
 
   for (const auto &iter : tiling_file_name_to_content) {
     GE_CHK_BOOL_RET_STATUS_NOLOG(iter.first != INVALID_TILING, tiling_file_name_to_content);
@@ -1543,7 +1543,7 @@ std::string TilingLib::GetStubTilingHeaders(const ascir::FusedScheduledResult &f
   return ss.str();
 }
 
-std::string TilingLib::GetTilingIncludeHead(bool is_cv) const {
+std::string TilingLib::GetTilingIncludeHead() const {
   std::stringstream ss;
   ss << "#ifndef __AUTOFUSE_TILING_FUNC_COMMON_H__" << std::endl;
   ss << "#define __AUTOFUSE_TILING_FUNC_COMMON_H__" << std::endl;
@@ -1563,10 +1563,10 @@ std::string TilingLib::GetTilingIncludeHead(bool is_cv) const {
 }
 
 std::map<std::string, std::string> TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult &fused_schedule_result,
-                                        bool is_inductor_scene, bool is_cv) const {
+                                                               bool is_inductor_scene) const {
   std::stringstream ss;
   std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
-  ss << GetTilingIncludeHead(is_cv);
+  ss << GetTilingIncludeHead();
   ss << "#endif" << std::endl;
   ss << std::endl;
 

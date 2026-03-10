@@ -45,14 +45,14 @@ const std::string kCubeTilingHeadInclude = "#include \"autofuse_cube_tiling_data
         const ::ascir::FusedScheduledResult &fused_schedule_result) const;
 
     std::string GenerateForPgo(const ::ascir::FusedScheduledResult &fused_schedule_result, const std::string& pgo_dir) const;
-    std::string GetTilingIncludeHead(bool is_cv = false) const;
+    std::string GetTilingIncludeHead() const;
    protected:
     std::string TilingFuncDef(const ::ascir::FusedScheduledResult& fused_schedule_result, 
                               const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
                               const std::string &core_num) const;
     std::string TilingFuncDefForInductor(const ::ascir::FusedScheduledResult& fused_schedule_result) const;
     std::map<std::string, std::string> GetTilingHeaders(const ::ascir::FusedScheduledResult& fused_schedule_result, 
-                                 bool is_inductor_scene, bool is_cv = false) const;
+                                 bool is_inductor_scene) const;
     std::string InferShapeDef(const ::ascir::HintGraph &graph) const;
     std::string OpDef(const ::ascir::HintGraph &graph) const;
 
