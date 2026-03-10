@@ -33,30 +33,19 @@ set(LOCAL_TEST_CASE_FILES
         memory_statistic_manager_stest.cpp
 )
 
-set(proto_src_files
-        ${UDF_SRC_PATH}/proto/ff_udf_attr.proto
-        ${UDF_SRC_PATH}/proto/ff_udf_def.proto
-        ${UDF_SRC_PATH}/proto/ff_deployer.proto
-        ${UDF_SRC_PATH}/proto/ff_dynamic_sched.proto
-)
-
-protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
-
 add_executable(st_flow_func_executor
-        ${PROTO_SRCS}
         ${LOCAL_STUB_FILES}
         ${LOCAL_TEST_CASE_FILES}
         ${UDF_SRC_PATH}/toolchain/dump/udf_dump_task_device.cpp
 )
 
-add_dependencies(st_flow_func_executor dumpdata)
+add_dependencies(st_flow_func_executor udf_exe dumpdata)
 
 target_include_directories(st_flow_func_executor PRIVATE
         ../../
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${AIR_CODE_DIR}/dflow/inc
-        ${AIR_CODE_DIR}/dflow/inc/data_flow
         ${ASCEND_INSTALL_PATH}/include
         ${UDF_SRC_PATH}/inc/external
         ${UDF_SRC_PATH}/
@@ -80,7 +69,6 @@ target_link_libraries(st_flow_func_executor PRIVATE
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:ascend_hal_headers>
         $<BUILD_INTERFACE:datagw_headers>
-        ascendcl_stub
         GTest::gtest GTest::gmock GTest::gmock_main
 )
 
