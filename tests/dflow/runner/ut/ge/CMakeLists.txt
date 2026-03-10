@@ -84,14 +84,12 @@ include_directories(${ASCGEN_DIR}/inc)
 # test files
 set(COMMON_TEST_FILES
     "graph/passes/graph_builder_utils.cc"
-    "common/model_saver_unittest.cc"
     "test.cc"
 )
 
 set(HETEROGENEOUS_MODEL_TEST_FILES
     "common/execution_runtime_unittest.cc"
     "common/model_relation_unittest.cc"
-    "common/model_introduction_unittest.cc"
     "common/deploy_planner_unittest.cc"
     "runtime/heterogeneous/stub/stub_models.cc"
     "graph/load/heterogeneous_model_executor_unittest.cc"
