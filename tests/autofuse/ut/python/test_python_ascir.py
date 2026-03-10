@@ -1378,7 +1378,7 @@ class TestAutofuseLoadSplitStore():
         try:
             load.infer_dtype()
         except Exception as e:
-            assert e.args[0] == 'node load1 Load need set input before call infer dype'
+            assert e.args[0] == 'node load Load need set input before call infer dype'
         load.attr.sched.axis = [z0, z1]
         load.x = arg1.y
         load.y.axis = [z0, z1]
