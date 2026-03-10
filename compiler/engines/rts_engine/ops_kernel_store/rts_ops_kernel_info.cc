@@ -58,7 +58,8 @@ void RtsOpsKernelInfoStore::GetAllOpsKernelInfo(map<string, OpInfo> &infos) cons
   infos = op_info_map_;
 }
 
-bool RtsOpsKernelInfoStore::CheckSupported(const OpDescPtr &opDesc, std::string &) const {
+bool RtsOpsKernelInfoStore::CheckSupported(const OpDescPtr &opDesc, std::string &reason) const {
+  (void)reason;
   return op_info_map_.count(opDesc->GetType()) > 0;
 }
 

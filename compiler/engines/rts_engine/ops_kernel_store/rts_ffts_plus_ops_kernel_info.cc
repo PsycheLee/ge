@@ -65,7 +65,8 @@ void RtsFftsPlusOpsKernelInfoStore::GetAllOpsKernelInfo(map<string, OpInfo> &inf
   infos = opInfoMap_;
 }
 
-bool RtsFftsPlusOpsKernelInfoStore::CheckSupported(const OpDescPtr &opDesc, std::string &) const {
+bool RtsFftsPlusOpsKernelInfoStore::CheckSupported(const OpDescPtr &opDesc, std::string &reason) const {
+  (void)reason;
   return opInfoMap_.count(opDesc->GetType()) > 0;
 }
 
