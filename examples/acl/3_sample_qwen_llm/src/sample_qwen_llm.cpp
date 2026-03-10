@@ -25,6 +25,13 @@ public:
     void PrintInputs(size_t count);
     void PrintOutputs(size_t count, size_t lastPos);
 private:
+    static constexpr uint32_t DEFAULT_DEVICE_ID = 0;
+    static constexpr uint32_t DEFAULT_CONTEXT_ID = 0;
+    static constexpr size_t VOCAB_SIZE = 151936;
+    static constexpr size_t MAX_INPUT_LENGTH = 512;
+    static constexpr int64_t PADDING_TOKEN_ID = 151643;
+    static constexpr size_t DEFAULT_PRINT_COUNT = 5;
+    static constexpr size_t LAST_TOKEN_POS = 4;
     // Device resource.
     std::shared_ptr<AclInstance> aclInstance_;
     std::shared_ptr<AclDevice> device_;
@@ -45,11 +52,11 @@ Result SampleQwenLlm::InitResource(const char *modelPath)
     INFO_LOG("acl init success");
 
     // Set device.
-    device_ = std::make_shared<AclDevice>(0);
+    device_ = std::make_shared<AclDevice>(DEFAULT_DEVICE_ID);
     INFO_LOG("set device success");
 
     // Create context (set current).
-    context_ = std::make_shared<AclContext>(0);
+    context_ = std::make_shared<AclContext>(DEFAULT_CONTEXT_ID);
     INFO_LOG("create context success");
 
     // Create stream.
@@ -136,12 +143,10 @@ void SampleQwenLlm::PrintOutputs(size_t count, size_t lastPos)
         std::vector<float> logits(numElements);
         aclError copyRet = aclrtMemcpy(logits.data(), outputSize, outputBuffer, outputSize, ACL_MEMCPY_DEVICE_TO_HOST);
         if (copyRet == ACL_SUCCESS) {
-            // The length of the tokenizer table is 151936.
-            size_t vocabSize = 151936;
-            const float* lastLogits = logits.data() + lastPos * vocabSize;
+            const float* lastLogits = logits.data() + lastPos * VOCAB_SIZE;
             int maxIdx = 0;
             float maxVal = lastLogits[0];
-            for (size_t j = 1; j < vocabSize; ++j) {
+            for (size_t j = 1; j < VOCAB_SIZE; ++j) {
                 float val = lastLogits[j];
                 if (val > maxVal) {
                     maxVal = val;
@@ -158,7 +163,7 @@ Result SampleQwenLlm::Process()
     INFO_LOG("Start to Process.");
 
     INFO_LOG("The first five inputs information:");
-    PrintInputs(5);
+    PrintInputs(DEFAULT_PRINT_COUNT);
 
     // Based on the information in inputs, assemble the input. If the accuracy of the model
     // is to be ensured, attention masks and other required inputs also need to be assembled.
@@ -171,8 +176,8 @@ Result SampleQwenLlm::Process()
     inputIds.push_back(498);
     inputIds.push_back(30);
     // Remaining padding token.
-    while (inputIds.size() < 512) {
-        inputIds.push_back(151643);
+    while (inputIds.size() < MAX_INPUT_LENGTH) {
+        inputIds.push_back(PADDING_TOKEN_ID);
     }
     std::vector<InputTensor> inputs;
     InputTensor input0{
@@ -194,7 +199,7 @@ Result SampleQwenLlm::Process()
     // to be calculated and then the token characters need to be parsed.
     INFO_LOG("The first five outputs information and the predicted token id:");
     // Print the fourth token ID of the prediction.
-    PrintOutputs(5, 4);
+    PrintOutputs(DEFAULT_PRINT_COUNT, LAST_TOKEN_POS);
     return SUCCESS;
 }
 
