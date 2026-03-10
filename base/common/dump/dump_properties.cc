@@ -278,6 +278,71 @@ void DumpProperties::SetDumpList(const std::string &layers) {
   AddPropertyValue(DUMP_LAYER_OP_MODEL, dump_layers);
 }
 
+std::string DumpProperties::GetBaseModelName(const std::string &model) const {
+    static const std::string kSubPrefix = "_sub_";
+    std::size_t pos = model.rfind(kSubPrefix);
+    if (pos == std::string::npos) {
+        return "";
+    }
+
+    // 检查 submodel 格式：_sub_<digits>_<know|unknow>
+    std::string suffix = model.substr(pos);
+    size_t i = kSubPrefix.size();  // 跳过前缀
+    // 检查数字部分
+    while (i < suffix.size() && isdigit(suffix[i])) {
+        ++i;
+    }
+    if (i == kSubPrefix.size()) return "";  // 没有数字
+    if (i >= suffix.size() || suffix[i] != '_') return "";
+    ++i;  // 跳过下划线
+    std::string remaining = suffix.substr(i);
+    if (remaining == "know" || remaining == "unknow") {
+        return model.substr(0, pos);
+    }
+    return "";
+}
+
+const std::set<std::string>* DumpProperties::FindDumpLayers(const std::string &name) const {
+    auto it = model_dump_properties_map_.find(name);
+    if (it != model_dump_properties_map_.end()) {
+        return &it->second;
+    }
+    std::string base = GetBaseModelName(name);
+    if (!base.empty()) {
+        it = model_dump_properties_map_.find(base);
+        if (it != model_dump_properties_map_.end()) {
+            return &it->second;
+        }
+    }
+    return nullptr;
+}
+
+const ModelOpBlacklist* DumpProperties::FindBlacklist(const std::string &name) const {
+    auto it = model_dump_blacklist_map_.find(name);
+    if (it != model_dump_blacklist_map_.end()) {
+        return &it->second;
+    }
+    std::string base = GetBaseModelName(name);
+    if (!base.empty()) {
+        it = model_dump_blacklist_map_.find(base);
+        if (it != model_dump_blacklist_map_.end()) {
+            return &it->second;
+        }
+    }
+    return nullptr;
+}
+
+std::string DumpProperties::FindRangeModelName(const std::string &name) const {
+    if (model_dump_op_ranges_map_.find(name) != model_dump_op_ranges_map_.end()) {
+        return name;
+    }
+    std::string base = GetBaseModelName(name);
+    if (!base.empty() && model_dump_op_ranges_map_.find(base) != model_dump_op_ranges_map_.end()) {
+        return base;
+    }
+    return "";
+}
+
 // The following is the new dump scenario of the fusion operator
 void DumpProperties::AddPropertyValue(const std::string &model, const std::set<std::string> &layers) {
   for (const std::string &layer : layers) {
@@ -376,19 +441,17 @@ bool DumpProperties::IsNeedDump(const std::string &model, const std::string &om_
   }
 
   // if this model need dump
-  const auto om_name_iter = model_dump_properties_map_.find(om_name);
-  const auto model_name_iter = model_dump_properties_map_.find(model);
-  if ((om_name_iter != model_dump_properties_map_.end()) || (model_name_iter != model_dump_properties_map_.end())) {
-    // if no dump layer info, dump all layer in this model
-    const auto model_iter = (om_name_iter != model_dump_properties_map_.end()) ? om_name_iter : model_name_iter;
-    if (model_iter->second.empty() && (GetDumpOpRangeSize(model, om_name) == 0U)) {
-      return true;
+    const std::set<std::string>* layers = FindDumpLayers(om_name);
+    if (layers == nullptr) {
+        layers = FindDumpLayers(model);
     }
-
-    return model_iter->second.find(op_name) != model_iter->second.end();
-  }
-
-  return false;
+    if (layers != nullptr) {
+        if (layers->empty() && (GetDumpOpRangeSize(model, om_name) == 0U)) {
+            return true;
+        }
+        return layers->find(op_name) != layers->end();
+    }
+    return false;
 }
 
 // wrapper for IsNeedDump with dfx(log)
@@ -534,64 +597,52 @@ void DumpProperties::SetModelBlacklist(const std::string& model_name,
 bool DumpProperties::IsInputInOpNameBlacklist(const std::string &model_name,
                                             const std::string &op_name,
                                             const uint32_t index) const {
-    auto model_it = model_dump_blacklist_map_.find(model_name);
-    if (model_it == model_dump_blacklist_map_.end()) {
-        return false;
+    const ModelOpBlacklist* bl = FindBlacklist(model_name);
+    if (bl != nullptr) {
+        auto op_it = bl->dump_opname_blacklist.find(op_name);
+        if (op_it != bl->dump_opname_blacklist.end()) {
+            return op_it->second.input_indices.count(index) > 0;
+        }
     }
-
-    auto op_input_it = model_it->second.dump_opname_blacklist.find(op_name);
-    if (op_input_it == model_it->second.dump_opname_blacklist.end()) {
-      return false;
-    }
-
-    return op_input_it->second.input_indices.count(index) > 0;
+    return false;
 }
 bool DumpProperties::IsOutputInOpNameBlacklist(const std::string &model_name,
                                              const std::string &op_name,
                                              const uint32_t index) const {
-    auto model_it = model_dump_blacklist_map_.find(model_name);
-    if (model_it == model_dump_blacklist_map_.end()) {
-      return false;
+    const ModelOpBlacklist* bl = FindBlacklist(model_name);
+    if (bl != nullptr) {
+        auto op_it = bl->dump_opname_blacklist.find(op_name);
+        if (op_it != bl->dump_opname_blacklist.end()) {
+            return op_it->second.output_indices.count(index) > 0;
+        }
     }
-
-    auto op_output_it = model_it->second.dump_opname_blacklist.find(op_name);
-    if (op_output_it == model_it->second.dump_opname_blacklist.end()) {
-      return false;
-    }
-
-    return op_output_it->second.output_indices.count(index) > 0;
+    return false;
 }
 
 bool DumpProperties::IsInputInOpTypeBlacklist(const std::string &model_name,
                                             const std::string &op_type,
                                             const uint32_t index) const {
-    auto model_it = model_dump_blacklist_map_.find(model_name);
-    if (model_it == model_dump_blacklist_map_.end()) {
-      return false;
+    const ModelOpBlacklist* bl = FindBlacklist(model_name);
+    if (bl != nullptr) {
+        auto op_it = bl->dump_optype_blacklist.find(op_type);
+        if (op_it != bl->dump_optype_blacklist.end()) {
+            return op_it->second.input_indices.count(index) > 0;
+        }
     }
-
-    auto op_input_it = model_it->second.dump_optype_blacklist.find(op_type);
-    if (op_input_it == model_it->second.dump_optype_blacklist.end()) {
-      return false;
-    }
-
-    return op_input_it->second.input_indices.count(index) > 0;
+    return false;
 }
 
 bool DumpProperties::IsOutputInOpTypeBlacklist(const std::string &model_name,
                                              const std::string &op_type,
                                              const uint32_t index) const {
-    auto model_it = model_dump_blacklist_map_.find(model_name);
-    if (model_it == model_dump_blacklist_map_.end()) {
-      return false;
+    const ModelOpBlacklist* bl = FindBlacklist(model_name);
+    if (bl != nullptr) {
+        auto op_it = bl->dump_optype_blacklist.find(op_type);
+        if (op_it != bl->dump_optype_blacklist.end()) {
+            return op_it->second.output_indices.count(index) > 0;
+        }
     }
-
-    auto op_output_it = model_it->second.dump_optype_blacklist.find(op_type);
-    if (op_output_it == model_it->second.dump_optype_blacklist.end()) {
-      return false;
-    }
-
-    return op_output_it->second.output_indices.count(index) > 0;
+    return false;
 }
 
 void DumpProperties::SetDumpStatus(const std::string &status) {
@@ -732,17 +783,11 @@ DumpProcState DumpProperties::DumpProcFsmTransition(DumpProcState current, DumpP
 }
 
 std::string DumpProperties::GetDumpOpRangeModelName(const std::string &model, const std::string &om_name) const {
-  std::string model_name;
-  const auto model_iter = model_dump_op_ranges_map_.find(model);
-  const auto om_name_iter = model_dump_op_ranges_map_.find(om_name);
-  if (om_name_iter != model_dump_op_ranges_map_.end()){
-    model_name = om_name;
-  } else if ((model_iter != model_dump_op_ranges_map_.end())) {
-    model_name = model;
-  } else {
-    // do nothing
-  }
-  return model_name;
+  std::string result = FindRangeModelName(om_name);
+  if (!result.empty()) return result;
+  result = FindRangeModelName(model);
+  if (!result.empty()) return result;
+  return "";
 }
 
 size_t DumpProperties::GetDumpOpRangeSize(const std::string &model, const std::string &om_name) const {
