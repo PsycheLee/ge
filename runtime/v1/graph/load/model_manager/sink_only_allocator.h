@@ -33,6 +33,10 @@ namespace gert::memory {
     void *addr_;
   };
 
+
+  /**
+  * 静态下沉场景下的GERT内存块类
+  */
   class SinkOnlyAllocator : public GertAllocator {
   public:
     SinkOnlyAllocator();
