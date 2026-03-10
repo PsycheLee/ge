@@ -50,6 +50,9 @@ HybridModel::HybridModel(GeRootModelPtr ge_model) : ge_root_model_(std::move(ge_
 }
 
 HybridModel::~HybridModel() {
+  for (auto &it : node_items_) {
+    it.second->kernel_task.reset();
+  }
   GELOGD("[%s] HybridModel destroyed.", model_name_.c_str());
 }
 
