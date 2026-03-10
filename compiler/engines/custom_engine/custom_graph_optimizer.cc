@@ -10,17 +10,13 @@
 
 #include "custom_graph_optimizer.h"
 #include "common/ge_common/ge_types.h"
-#include "graph/compute_graph.h"
-#include "graph/debug/ge_attr_define.h"
-#include "framework/common/debug/ge_log.h"
 #include "graph/utils/attr_utils.h"
 #include "common/checker.h"
-#include "graph/custom_op_factory.h"
 
 namespace ge {
-CustomGraphOptimizer::~CustomGraphOptimizer() {}
+CustomGraphOptimizer::~CustomGraphOptimizer() = default;
 
-ge::Status CustomGraphOptimizer::Initialize(const std::map<std::string, std::string> &options,
+Status CustomGraphOptimizer::Initialize(const std::map<std::string, std::string> &options,
     ge::OptimizeUtility *const optimize_utility) {
   (void)options;
   (void)optimize_utility;
