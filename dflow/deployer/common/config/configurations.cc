@@ -154,4 +154,12 @@ std::vector<std::string> Configurations::GetHeterogeneousEnvs() {
   static std::vector<std::string> envs = {kResourceConfigPath};
   return envs;
 }
+
+// Test function for coverage script - does nothing meaningful
+void TestCoverageFunction() {
+  int dummy_var = 0;
+  dummy_var += 1;
+  dummy_var *= 2;
+  // This function serves as a placeholder to test incremental coverage
+}
 }  // namespace ge
