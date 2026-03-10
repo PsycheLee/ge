@@ -40,32 +40,25 @@ inline __aicore__ void CompareNormalNoLoop(const AscendC::LocalTensor<uint8_t> &
   //////
   // Handle NaN for float/half NE mode: NaN != anything returns true
   // NaN detection: use Compare(src, src, NE) - only NaN != NaN returns true
-  if constexpr (AscendC::IsSameType<T, float>::value && mode == AscendC::CMPMODE::NE) {
-    LocalTensor<uint32_t> src0_cast = src0.ReinterpretCast<uint32_t>();
-    LocalTensor<uint32_t> src1_cast = src1.ReinterpretCast<uint32_t>();
-    CompareScalar(select_out, src0_cast, 0x7FC00000, AscendC::CMPMODE::NE, mask, repeat_times, {1, 1, 8, 8});
-    Select(compare_out, select_out, compare_out, uint8_t(1), AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, repeat_times, {1, 1, 1, 8, 8, 8});
-    CompareScalar(select_out, src1_cast, 0x7FC00000, AscendC::CMPMODE::NE, mask, repeat_times, {1, 1, 8, 8});
-    Select(compare_out, select_out, compare_out, uint8_t(1), AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, repeat_times, {1, 1, 1, 8, 8, 8});
-
-    // LocalTensor<uint8_t> nan_mask = select_out.ReinterpretCast<uint8_t>();
-    // // Check src0 for NaN: nan_mask=1 means not NaN, nan_mask=0 means is NaN
-    // AscendC::PipeBarrier<PIPE_V>();
-    // Compare(nan_mask, src0, src0, AscendC::CMPMODE::NE, mask, repeat_times, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
-    // AscendC::PipeBarrier<PIPE_V>();
-    // // If nan_mask=0 (is NaN), we want result=1; else use compare_out
-    // Select(compare_out, nan_mask, compare_out, (uint8_t)1, AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, repeat_times, {1, 1, 1, 8, 8, 8});
+  if constexpr (AscendC::IsSameType<T, float>::value && mode == CMPMODE::NE) {
+    LocalTensor<uint8_t> nan_mask = select_out.ReinterpretCast<uint8_t>();
+    // Check src0 for NaN: nan_mask=1 means not NaN, nan_mask=0 means is NaN
+    AscendC::PipeBarrier<PIPE_V>();
+    Compare(nan_mask, src0, src0, CMPMODE::EQ, mask, repeat_times, {1, 1, 1, 8, src_repeat_stride, src_repeat_stride});
+    AscendC::PipeBarrier<PIPE_V>();
+    // If nan_mask=0 (is NaN), we want result=1; else use compare_out
+    Select(compare_out, nan_mask, compare_out, (uint8_t)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, repeat_times, {1, 1, 1, 8, 8, 8});
     
-    // // Check src1 for NaN
-    // BinaryRepeatParams nan_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
-    // if (src1.GetSize() * sizeof(T) == 32) {
-    //   nan_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-    // }
-    // AscendC::PipeBarrier<PIPE_V>();
-    // Compare(nan_mask, src1, src1, AscendC::CMPMODE::NE, mask, repeat_times, nan_repeat_params);
-    // AscendC::PipeBarrier<PIPE_V>();
-    // // If nan_mask=0 (is NaN), we want result=1
-    // Select(compare_out, nan_mask, compare_out, (uint8_t)1, AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, repeat_times, {1, 1, 1, 8, 8, 8});
+    // Check src1 for NaN
+    BinaryRepeatParams nan_repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
+    if (src1.GetSize() * sizeof(T) == 32) {
+      nan_repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+    }
+    AscendC::PipeBarrier<PIPE_V>();
+    Compare(nan_mask, src1, src1, CMPMODE::EQ, mask, repeat_times, nan_repeat_params);
+    AscendC::PipeBarrier<PIPE_V>();
+    // If nan_mask=0 (is NaN), we want result=1
+    Select(compare_out, nan_mask, compare_out, (uint8_t)1, SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, repeat_times, {1, 1, 1, 8, 8, 8});
   }
   ////////
   Duplicate<half, true>(select_out, 1, ONE_REPEAT_BYTE_SIZE / sizeof(half), select_repeat_times, 1, 8);
