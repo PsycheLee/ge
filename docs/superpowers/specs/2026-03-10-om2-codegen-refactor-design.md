@@ -1,51 +1,49 @@
-# OM2 Codegen Refactor Design
+# OM2 Codegen 重构设计方案
 
-## Background
+## 背景
 
-`base/common/om2/codegen` currently generates multiple source files for OM2 runtime execution. The existing implementation is functionally usable, but the generation logic has become hard to evolve for two structural reasons:
+`base/common/om2/codegen` 负责为 OM2 运行时生成多份源码文件。当前实现功能上可用，但可维护性已经明显下降，核心原因主要有两点：
 
-1. Code generation for a single output file is scattered across many methods and helper classes.
-2. Business analysis and final code emission are tightly coupled, so changing one semantic rule often requires touching many string-building sites.
+1. 同一个输出文件的 codegen 逻辑分散在多个函数、多个类、多个辅助逻辑中。
+2. 业务处理和最终代码输出强耦合，导致修改一条语义规则时，往往要同步修改多个字符串拼接点。
 
-The current implementation keeps `RAW_CODE_STMT` as the final emission primitive and writes generated code into multiple files through `ProgramGenerator`, `TaskCodeGenerator`, and helper utilities.
+目前这套实现仍然以 `RAW_CODE_STMT` 作为最终落点，并通过 `ProgramGenerator`、`TaskCodeGenerator`、若干工具函数共同拼出多个输出文件。
 
-## Scope And Non-Goals
+## 范围与非目标
 
-### In Scope
+### 范围
 
-- Refactor the internal architecture of `base/common/om2/codegen`
-- Allow reorganization of `task_code_generator/*`
-- Keep AST/emitter layer unchanged
-- Keep `RAW_CODE_STMT` as the final output representation
-- Preserve generated output behavior as closely as possible
-- Preserve or improve the existing UT-based regression baseline, especially `program_generator_unittest.cc`
+- 重构 `base/common/om2/codegen` 内部生成流程
+- 允许调整 `task_code_generator/*` 的组织方式
+- 保持 AST / emitter 层不变
+- 继续使用 `RAW_CODE_STMT` 作为最终输出形式
+- 尽可能保证生成结果与当前保持一致
+- 继续以 `program_generator_unittest.cc` 等结果看护 UT 作为兼容性基线
 
-### Out Of Scope
+### 非目标
 
-- Changing AST node model
-- Changing `CppEmitter`
-- Replacing `RAW_CODE_STMT` with a different final emission primitive
-- Functional redesign of generated OM2 runtime behavior
+- 不修改 AST 节点模型
+- 不修改 `CppEmitter`
+- 不替换 `RAW_CODE_STMT`
+- 不改变 OM2 生成代码的对外行为与运行语义
 
-## Hard Constraints
+## 硬约束
 
-### Compatibility
+### 兼容性约束
 
-- Generated file contents should remain as close as possible to the current output
-- Existing external behavior must remain unchanged
-- Existing tests that guard generated content are the primary regression oracle
+- 生成文件内容应尽量与当前保持一致
+- 外部行为保持不变
+- 现有 UT 是第一兼容性判据
 
-### Refactor Freedom
+### 重构自由度
 
-- Internal interfaces may change
-- `ProgramGenerator` does not have to survive as the top-level orchestration object
-- File and class decomposition can change if it reduces coupling and scattering
+- 内部接口可以调整
+- `ProgramGenerator` 不是必须保留
+- 只要能降低耦合与分散，类和文件边界都可以重划
 
-## Current-State Analysis
+## 现状分析
 
-## Observed Structure
-
-The current pipeline is roughly:
+### 当前主流程
 
 ```mermaid
 flowchart LR
@@ -66,130 +64,124 @@ flowchart LR
   J --> K[CppEmitter + Om2CodePrinter]
 ```
 
-Task-specific code generation is delegated to `TaskCodeGenerator`, but that delegation happens late, after a large amount of file-oriented code has already been string-built inside `ProgramGenerator`.
+从结构上看，`TaskCodeGenerator` 虽然已经承担了一部分 task 级别代码生成，但真正的文件级拼装仍然大量发生在 `ProgramGenerator` 中，而且是以字符串拼接为主。
 
-## Main Design Problems
+### 主要问题
 
-### Problem 1: File logic is scattered
+#### 问题 1：文件级逻辑分散
 
-A single generated file is composed in many places:
+一个目标文件的内容，可能同时来自：
 
-- `ProgramGenerator` writes file headers, classes, helper functions, runtime methods
-- `TaskCodeGenerator` appends task-specific blocks into load/run implementations
-- Utility logic computes kernel metadata, args metadata, runtime resources, and then directly shapes emitted code
+- `ProgramGenerator` 中多个 `Gen*` 函数
+- `TaskCodeGenerator` 追加的 task 分发代码
+- 工具函数中直接参与格式化的逻辑
 
-This makes "change one semantic rule" turn into "edit several unrelated emission sites".
+结果是：
 
-### Problem 2: Semantic processing and rendering are coupled
+- 改一处语义，可能要改多个位置
+- 很难快速定位“某一段生成代码到底是从哪里出来的”
+- 同一个输出文件没有明确 owner
 
-Current code often computes domain facts while immediately formatting target C++ strings:
+#### 问题 2：语义处理与渲染耦合
 
-- kernel registration info
-- args table layout
-- runtime resources
-- task launch statements
-- AICPU ext info assembly
+现在很多逻辑在“做业务判断”的同时，马上把结果拼成 C++ 字符串，例如：
 
-This prevents clean reuse of business decisions and makes testing intermediate logic difficult.
+- kernel 注册信息
+- args table
+- runtime resource 初始化
+- task launch 代码
+- AICPU ext info / args 组装
 
-### Problem 3: Static boilerplate is rebuilt procedurally
+这会导致：
 
-Many code blocks are mostly static with small dynamic substitutions:
+- 中间结果无法单独验证
+- 语义逻辑无法复用
+- codegen 容易退化成“边算边拼字符串”
 
-- file prologue / namespace wrappers
-- helper structs
-- helper functions
-- class definitions
-- resource init / release skeletons
+#### 问题 3：静态代码也在过程式拼接
 
-These are currently assembled through procedural `stringstream` building, which is verbose and fragile.
+大量代码块本质上是“少量动态内容 + 大量静态样板”，例如：
 
-## Design Goals
+- 文件头
+- namespace
+- helper struct / helper function
+- 类声明
+- 资源初始化/释放骨架
 
-1. Separate semantic analysis from final text rendering.
-2. Centralize ownership of each generated file.
-3. Make static boilerplate visible as complete templates instead of fragmented string assembly.
-4. Preserve current generated output as regression baseline.
-5. Keep migration incremental so the refactor can be landed safely.
+但这些静态内容目前也是通过 `stringstream` 零散拼出来的，可读性和维护性都很差。
 
-## Design Principles
+## 设计目标
 
-### Principle 1: Business-first, render-last
+1. 把业务分析和最终渲染拆开。
+2. 每个生成文件必须有单一装配入口。
+3. 静态代码应以模板形式集中表达，而不是散落在多个 `EMIT_CODE` 中。
+4. 重构过程以兼容当前输出为第一目标。
+5. 支持渐进式迁移，降低重构落地风险。
 
-The system should first compute stable intermediate data structures that describe what must be generated. Rendering should consume those structures and should not perform business decisions.
+## 设计原则
 
-### Principle 2: One file, one owner
+### 原则 1：先做业务，后做渲染
 
-Each generated output file should have one clear assembly point. Data can come from many analyzers, but final file composition should be centralized.
+先把模型、task、资源、args 等业务信息分析出来，沉淀成中间数据结构；最后再统一渲染。
 
-### Principle 3: Template for static shape, placeholders for dynamic content
+### 原则 2：一个文件一个 owner
 
-Static code should live in explicit templates. Dynamic content should be inserted through well-defined placeholders. This is the core of the user's proposed "dig holes in templates and fill them later" idea.
+某个输出文件最终长什么样，应该只由一个明确的 file assembler / file renderer 决定。
 
-### Principle 4: Compatibility-first migration
+### 原则 3：模板承载静态骨架，占位符承载动态内容
 
-Refactor architecture should be introduced behind the current output contract, with snapshot-like UT coverage expanded before large-scale replacement.
+模板负责表达“静态 shape”，动态部分通过挖坑填充。这正是你提出的核心思路。
 
-## Shared Target Architecture Concepts
+### 原则 4：兼容性优先
 
-The three approaches differ in template granularity, but they all benefit from the same semantic layering.
+先保证结果一致，再逐步优化内部实现。不能一边改结构一边改语义。
 
-### Layered Model
+## 三套候选方案的共同抽象
+
+三套方案虽然模板粒度不同，但都建议引入统一的语义分层：
 
 ```mermaid
 flowchart TD
-  A[GeModel / TaskDef / OpDesc] --> B[Semantic Analysis Layer]
-  B --> C[Intermediate Generation Model]
-  C --> D[Rendering Layer]
+  A[GeModel / TaskDef / OpDesc] --> B[语义分析层]
+  B --> C[中间生成模型]
+  C --> D[渲染层]
   D --> E[Program / RAW_CODE_STMT]
   E --> F[CppEmitter / File Writer]
 ```
 
-### Proposed Common Semantic Objects
+建议抽象的中间对象包括：
 
 - `ModelCodegenContext`
-  - global readonly model facts
-  - op index map
-  - runtime counts
-  - task generator registry results
-
-- `GeneratedFileSpec`
-  - target file kind
-  - ordered sections
-  - include set
-  - namespace wrappers
+  - 全局模型事实
+  - op index 映射
+  - runtime 资源统计
+  - task generator 解析结果
 
 - `KernelRegistryModel`
-  - binary registration records
-  - AICore/AICPU/custom AICPU metadata
+  - 二进制注册信息
+  - AICore / AICPU / CustAICPU 元数据
 
 - `ArgsTableModel`
-  - host arg sizes
-  - arg offsets
-  - IO address offsets
+  - args size / offset
+  - io addr offset
 
 - `TaskExecutionModel`
-  - ordered launch operations
-  - per-task dynamic snippets
-  - shared helper requirements
+  - task 分发顺序
+  - task 级动态片段
+  - helper 依赖关系
 
 - `ResourceModel`
-  - stream / notify / event / label counts
-  - init and release requirements
+  - stream / notify / event / label 资源需求
 
-These are not necessarily all materialized as one giant object in every approach, but they define the semantic decomposition target.
+这些对象未必要一次性设计成一个超大结构体，但应成为重构后的语义中心。
 
-## Approach 1: File-Level Templates
+## 方案一：文件级模板方案
 
-## Summary
+## 核心思想
 
-Each generated output file has one main template. Semantic analyzers produce placeholder values and block content. File assembly happens by substituting placeholders into the corresponding file template.
+每个输出文件只有一个主模板。业务分析层负责生成模板中的动态块，最终由文件模板一次性填充完成。
 
-This is the most direct implementation of the user's idea.
-
-## Core Idea
-
-Example for a generated file:
+例如：
 
 - `interface_header.tpl`
 - `resources_source.tpl`
@@ -198,7 +190,7 @@ Example for a generated file:
 - `args_manager_source.tpl`
 - `makefile.tpl`
 
-Each template contains mostly complete static code and named placeholders such as:
+模板中预留占位块，例如：
 
 - `{{include_block}}`
 - `{{class_decl_block}}`
@@ -206,9 +198,7 @@ Each template contains mostly complete static code and named placeholders such a
 - `{{task_distribution_impl_block}}`
 - `{{run_impl_block}}`
 
-The renderer fills each placeholder with a fully generated string block, then converts the final file content into one `RAW_CODE_STMT`.
-
-## Class Diagram
+## 类图
 
 ```mermaid
 classDiagram
@@ -252,7 +242,7 @@ classDiagram
   Om2GenerationPipeline --> ProgramAssembler
 ```
 
-## Sequence Diagram
+## 时序图
 
 ```mermaid
 sequenceDiagram
@@ -267,102 +257,62 @@ sequenceDiagram
   O->>P: Build(model)
   P->>A: Analyze(model)
   A-->>P: ModelCodegenContext
-  loop each generated file
+  loop 每个输出文件
     P->>B: Build blocks(file_kind, ctx)
     B-->>P: FileBlockMap
     P->>T: Get template(file_kind)
-    T-->>P: file template
+    T-->>P: 模板文本
     P->>R: Render(template, block_map)
-    R-->>P: rendered file text
+    R-->>P: 渲染后的文件内容
     P->>S: AppendFile(file_kind, text)
   end
   S-->>P: Program
 ```
 
-## File Ownership Model
+## 优点
 
-- One file template per output file
-- One file block builder per output file
-- Task generators no longer write directly into arbitrary file vectors
-- Task generators return structured task fragments consumed by file block builders
+- 最符合直觉
+- 文件 owner 非常明确
+- 静态代码天然集中
+- 和你的“模板挖坑”思路最一致
 
-## How Dynamic "Holes" Work
+## 缺点
 
-Template example:
+- `load_and_run.cpp` 这类复杂文件容易形成“大模板 + 大占位块”的新大泥球
+- 占位块可能过粗，动态逻辑仍不够细化
 
-```cpp
-{{file_header}}
-namespace om2 {
-{{common_types}}
-{{class_declarations}}
-}  // namespace om2
-```
+## 适用性判断
 
-The renderer performs deterministic placeholder replacement. Missing placeholders are treated as errors.
+如果主要目标是解决“一个文件的 codegen 逻辑散在多处”这个问题，那么方案一已经能明显改善。
 
-## Advantages
+## 兼容性策略
 
-- Very easy to reason about generated file ownership
-- Static code becomes readable and maintainable
-- Strongly aligns with the user’s mental model
-- Simplifies future diff review because static code is no longer reconstructed from many small writes
+- 模板中的 section 顺序必须与当前输出保持一致
+- 初期继续复用现有业务逻辑，只把文件组装方式迁移到模板
+- 优先迁移静态部分较多的文件
 
-## Disadvantages
+## 主要风险
 
-- Large files still become large templates
-- Placeholder blocks can become overly coarse
-- Complex files like `load_and_run.cpp` may still hide too much dynamic complexity in a single file-level render step
+- 模板本身可能变成新的大文件
+- 复杂动态段仍然不够好维护
 
-## Best Fit
+## 方案二：代码片段 / section 级模板方案
 
-Good if the primary pain is "a file is assembled from too many places" and the team wants the most intuitive refactor path with minimal conceptual overhead.
+## 核心思想
 
-## Compatibility Strategy
+不是一个文件一个模板，而是一个文件由多个 section 模板组装而成。
 
-- Preserve exact section order in templates according to current output
-- Reuse existing helper functions to compute string fragments at first
-- Replace one file at a time behind golden-content tests
-
-## Migration Strategy
-
-1. Introduce `ModelCodegenContext`
-2. Introduce file templates with placeholders
-3. Migrate easiest files first:
-   - Makefile
-   - interface header
-   - resources source
-4. Migrate kernel registry and args manager
-5. Migrate load-and-run last
-
-## Main Risks
-
-- One template becomes a new monolith
-- Placeholder naming discipline may degrade over time
-- Dynamic sections for load/run may still be too large for clean ownership
-
-## Approach 2: Section-Level Templates
-
-## Summary
-
-Each output file is assembled from multiple section templates. A file becomes a composition of reusable smaller templates such as includes, helper struct definitions, class declarations, init function skeletons, and task loop segments.
-
-This is the most modular template architecture.
-
-## Core Idea
-
-Instead of one template per file, use many smaller templates:
+例如：
 
 - `common/include_block.tpl`
-- `common/namespace_begin.tpl`
 - `interface/args_table_class.tpl`
 - `resources/init_resources_impl.tpl`
-- `load_run/run_impl_begin.tpl`
 - `load_run/task_distribution_stmt.tpl`
-- `load_run/task_distribution_helpers.tpl`
+- `load_run/task_distribution_helper.tpl`
 
-Each file assembler selects and orders section templates, then fills placeholders in each section.
+文件最终由 section planner 决定顺序，再逐块渲染。
 
-## Class Diagram
+## 类图
 
 ```mermaid
 classDiagram
@@ -402,7 +352,7 @@ classDiagram
   FileAssembler --> TaskFragmentCollector
 ```
 
-## Sequence Diagram
+## 时序图
 
 ```mermaid
 sequenceDiagram
@@ -415,93 +365,62 @@ sequenceDiagram
 
   P->>A: Analyze(model)
   A-->>P: ModelCodegenContext
-  loop each file
+  loop 每个输出文件
     P->>F: Assemble(file_kind, ctx)
     F->>SP: Plan sections(file_kind, ctx)
-    SP-->>F: ordered section plan
-    loop each section
+    SP-->>F: 有序的 section plan
+    loop 每个 section
       F->>TR: Get(section_id)
-      TR-->>F: section template
+      TR-->>F: section 模板
       F->>SR: Render(section, section model)
-      SR-->>F: rendered section
+      SR-->>F: section 内容
     end
-    F-->>P: rendered file text
+    F-->>P: 文件内容
   end
 ```
 
-## File Ownership Model
+## 优点
 
-- File assembly is still centralized
-- Static code is stored in many section templates
-- Shared sections can be reused across files
-- Task generators provide section models, not raw emitted text
+- 模块化程度最高
+- 复杂动态逻辑可以拆得很细
+- 便于复用共同 section
 
-## Advantages
+## 缺点
 
-- Most modular and reusable
-- Best separation between semantic units and final text fragments
-- Fine-grained ownership of generated code areas
-- Good for long-term maintainability if many more generated file types will appear
+- 架构复杂度最高
+- 模板数量会变多
+- 追踪一个输出文件的最终内容会更绕
+- 很容易做过度设计
 
-## Disadvantages
+## 适用性判断
 
-- Highest conceptual complexity
-- Template inventory can explode
-- Harder to trace final output for a developer unfamiliar with the structure
-- Can become over-engineered for the current scope
+如果未来 OM2 codegen 还会继续扩张，且团队愿意建设一个更“框架化”的 codegen 基础设施，这个方案长期可维护性最好。
 
-## Best Fit
+## 兼容性策略
 
-Good if OM2 codegen is expected to grow substantially and if the team is willing to invest in a more framework-like code generation architecture.
+- 明确每个文件的 section 顺序契约
+- 对 section 输出增加更细粒度测试
+- 严格约束 section 间依赖，避免渲染顺序漂移
 
-## Compatibility Strategy
+## 主要风险
 
-- Preserve file-level section ordering identical to current output
-- Introduce section snapshots in UTs
-- Use strict rendering order contracts so content placement remains deterministic
+- 当前模块规模未必值得上这么重的架构
+- 团队心智负担较高
+- 调试内容差异时，需要跨多个模板跳转
 
-## Migration Strategy
+## 方案三：混合式方案（推荐）
 
-1. Define canonical sections for each file
-2. Migrate stable static parts into section templates
-3. Introduce section renderers for dynamic pieces
-4. Convert task generators to section model producers
-5. Replace direct string assembly incrementally
+## 核心思想
 
-## Main Risks
+文件级模板负责整体骨架，复杂动态区域再局部使用片段 renderer 或小模板。业务逻辑先生成中间 document model，最后统一渲染。
 
-- Too much abstraction for a module whose main goal is still "generate these 5-6 files"
-- Debugging output mismatches may require jumping across many templates
-- Team adoption cost is highest among the three approaches
+这是方案一和方案二的折中：
 
-## Approach 3: Hybrid Templates Plus Semantic Document Model
+- 保留“一个文件一个 owner”的清晰性
+- 对复杂动态区做局部细分
+- 避免把系统做成过重的模板框架
 
-## Summary
-
-Use file-level templates for overall file shape and section-level templates only for complicated dynamic regions. Business logic first produces an intermediate "document model", then rendering fills file templates and selectively renders complex sections through smaller section renderers.
-
-This combines the simplicity of Approach 1 with the maintainability of Approach 2.
-
-## Core Idea
-
-The generation pipeline is split into two explicit stages:
-
-1. Semantic stage  
-   Build a strongly structured intermediate model:
-   - runtime facts
-   - kernel registration data
-   - args table data
-   - task execution fragments
-   - resource initialization needs
-
-2. Rendering stage  
-   Use:
-   - one main template per file for file skeleton
-   - small sub-renderers or section templates for complex dynamic blocks
-
-This keeps file ownership obvious while avoiding giant placeholder blocks.
-
-## Class Diagram
+## 类图
 
 ```mermaid
 classDiagram
@@ -546,7 +465,7 @@ classDiagram
   FileTemplateRenderer --> TaskFragmentRenderer
 ```
 
-## Sequence Diagram
+## 时序图
 
 ```mermaid
 sequenceDiagram
@@ -568,169 +487,141 @@ sequenceDiagram
   B->>T: Analyze tasks
   T-->>B: TaskExecutionModel
   B-->>O: Om2DocumentModel
-  loop each file model
+  loop 每个输出文件
     O->>F: Render(file model)
-    F-->>O: rendered file text
+    F-->>O: 文件内容
   end
 ```
 
-## File Ownership Model
+## 关键设计点
 
-Each generated file has:
+### 1. 明确分两阶段
 
-- one file model
-- one file template
-- one renderer entrypoint
+#### 语义阶段
 
-Complex regions such as task-distribution code use dedicated fragment renderers.
+先生成中间模型，例如：
 
-## How It Solves The Current Pain
+- `KernelRegistryModel`
+- `ArgsTableModel`
+- `ResourceModel`
+- `TaskExecutionModel`
 
-### For scattering
+这一步不直接拼 C++ 字符串。
 
-Every generated file has one assembly owner.
+#### 渲染阶段
 
-### For business/render coupling
+由文件 renderer 根据模板和中间模型生成最终文本，再包装到 `RAW_CODE_STMT`。
 
-Semantic analyzers no longer emit strings. They output typed models.
+### 2. 文件 owner 唯一
 
-### For static boilerplate
+每个输出文件只允许一个 file renderer 决定最终 section 顺序。
 
-Static file skeletons live in templates.
+### 3. Task generator 不再直接写文件
 
-### For complex dynamic generation
+当前 task generator 最大的问题之一，是它知道 task 语义，又直接知道某个文件应该插入什么代码。
 
-Fragments such as launch code or args setup remain programmable, but they are localized in dedicated renderers.
+重构后建议改成：
 
-## Advantages
+- task generator / task contributor 只负责产出 task fragment model
+- file renderer 或 task fragment renderer 决定这些 fragment 如何落到目标文件中
 
-- Best balance of simplicity and scalability
-- Matches the current module size and complexity
-- Strong compatibility path because migration can happen file by file and analyzer by analyzer
-- Avoids section-template over-fragmentation
-- Allows removal of `ProgramGenerator` if desired without forcing it
+### 4. 静态骨架模板化，复杂动态片段局部渲染
 
-## Disadvantages
+比如：
 
-- More work than pure file-level templates
-- Requires careful definition of document models
-- Needs discipline to prevent semantic logic from slipping back into renderers
+- 文件头
+- namespace
+- class 骨架
+- helper struct / helper function 外壳
 
-## Best Fit
+放到文件级模板里；
 
-Best fit for the current OM2 codegen refactor.
+而：
 
-It directly addresses the two known pain points without creating a heavy generic framework.
+- task launch 语句
+- args 组装代码
+- AICPU 特殊片段
 
-## Compatibility Strategy
+则交给 fragment renderer。
 
-- Keep output file list unchanged
-- Preserve file order and statement order
-- Reuse current helper algorithms first, then refactor internals under stable outputs
-- Expand current UTs to compare file content more explicitly during migration
+## 优点
 
-## Migration Strategy
+- 简单度和可维护性的平衡最好
+- 非常贴合当前模块规模
+- 能直接解决你提出的两类痛点
+- 迁移可以渐进进行
+- 不容易走到过度设计
 
-1. Introduce document model and analyzers without changing final output
-2. Migrate one output file at a time to template-based rendering
-3. Keep old and new pipelines coexisting temporarily behind a switch or isolated classes
-4. Diff generated output against current golden behavior
-5. Remove legacy `ProgramGenerator` only after all files are migrated
+## 缺点
 
-## Main Risks
+- 比纯文件级模板多一层中间模型设计工作
+- 比纯模板方案需要更多边界管理
+- 需要持续约束语义逻辑不要重新跑回 renderer
 
-- Analyzer boundaries may initially be drawn too coarsely
-- Temporary coexistence of old and new flow can increase short-term complexity
-- Load/run path remains the hardest area and needs strong regression tests
+## 为什么推荐方案三
 
-## Comparison
+### 不推荐只做方案一的原因
 
-| Dimension | Approach 1 File-Level | Approach 2 Section-Level | Approach 3 Hybrid |
-|---|---|---|---|
-| Conceptual simplicity | High | Low | Medium |
-| Static boilerplate readability | High | High | High |
-| Fine-grained modularity | Medium | High | Medium-High |
-| Migration cost | Low-Medium | High | Medium |
-| Risk of over-engineering | Low | High | Medium |
-| Fit for current OM2 scale | Good | Questionable | Best |
-| Alignment with user intent | High | Medium | High |
+方案一虽然能解决文件级分散问题，但复杂文件会很快演化成“大模板 + 大占位块”，问题只是换一种形式存在。
 
-## Recommended Direction
+### 不推荐方案二的原因
 
-Recommendation: **Approach 3, the hybrid template plus semantic document model**.
+方案二过重，当前模块规模和短期收益不匹配，容易把重构做成平台建设。
 
-### Why not Approach 1 only
+### 推荐方案三的原因
 
-Approach 1 solves the visible file scattering problem, but it risks turning large placeholders into a new hidden monolith. `load_and_run.cpp` is complex enough that a single file template with huge dynamic blocks would improve readability only partially.
+方案三兼顾：
 
-### Why not Approach 2
+- 文件级 owner 清晰
+- 业务与渲染解耦
+- 模板化表达静态代码
+- 对复杂动态段仍保留足够的局部抽象能力
 
-Approach 2 is architecturally clean, but it introduces too much framework overhead for the current module size. It is more likely to slow the team down than to help.
+这是当前最稳妥、收益最高、风险最可控的选择。
 
-### Why Approach 3
+## 推荐方案的详细架构
 
-Approach 3 keeps the mental model simple:
+### 推荐组件划分
 
-- analyze first
-- build document model
-- render with file templates
-
-At the same time, it preserves enough flexibility to isolate hard dynamic regions such as:
-
-- task distribution statements
-- launch helper implementations
-- args generation
-- binary registration fragments
-
-## Recommended Architecture In Detail
-
-## Proposed Components
-
-### 1. Semantic Layer
+#### 1. 语义分析层
 
 - `Om2DocumentBuilder`
-  - top-level coordinator
-  - replaces most of current `ProgramGenerator::Init + Generate*` orchestration
+  - 顶层协调器
+  - 汇总所有 analyzer 的输出
 
 - `KernelRegistryAnalyzer`
-  - computes registration records
-  - no string emission
+  - 分析 kernel 注册相关信息
 
 - `ArgsTableAnalyzer`
-  - computes `ArgsInfo`, IO offsets, host args layout
+  - 产出 args table 布局
 
 - `ResourceAnalyzer`
-  - computes stream/notify/event/label/resource facts
+  - 分析 runtime resource 需求
 
 - `TaskExecutionAnalyzer`
-  - iterates task defs
-  - delegates task semantics to task-specific contributors
-  - produces structured task fragments
+  - 遍历 task_def
+  - 聚合 task fragment
 
-### 2. Rendering Layer
+#### 2. 渲染层
 
 - `FileTemplateRepository`
-  - stores file skeleton templates as raw string constants or dedicated template files
+  - 保存文件级模板
 
 - `Om2FileRenderer`
-  - one entrypoint per generated file
+  - 每个输出文件一个 render 入口
 
 - `TaskFragmentRenderer`
-  - renders difficult dynamic blocks used inside file renderers
+  - 专门负责复杂动态片段的文本渲染
 
-### 3. Adapter Layer For Existing Task Generators
+#### 3. Task 适配层
 
-Do not let task generators continue writing directly into arbitrary output vectors.
-
-Instead, change them to produce fragment models such as:
+task generator 不再直接向 `Program[file]` 塞节点，而是产出结构化 fragment，例如：
 
 - `TaskLaunchFragment`
 - `TaskHelperFragment`
 - `TaskArgsFragment`
 
-This preserves task-specific knowledge while removing direct file ownership from task generators.
-
-## Recommended Class Diagram
+## 推荐类图
 
 ```mermaid
 classDiagram
@@ -777,161 +668,195 @@ classDiagram
   Om2FileRenderer --> TaskFragmentRenderer
 ```
 
-## Recommended Rendering Ownership
+## 文件 owner 设计
 
-| Generated file | Owner |
+| 输出文件 | 最终 owner |
 |---|---|
-| `<model>_interface.h` | Interface file renderer |
-| `<model>_resources.cpp` | Resources file renderer |
+| `<model>_interface.h` | Interface renderer |
+| `<model>_resources.cpp` | Resources renderer |
 | `<model>_kernel_reg.cpp` | Kernel registry renderer |
-| `<model>_load_and_run.cpp` | Load/run renderer |
+| `<model>_load_and_run.cpp` | Load/Run renderer |
 | `<model>_args_manager.cpp` | Args manager renderer |
 | `Makefile` | Makefile renderer |
 
-Each file renderer should be the only place that decides final section order for that file.
+这意味着：
 
-## Compatibility And Regression Strategy
+- 数据来源可以很多
+- 但文件最终排版和 section 顺序只能由一个地方负责
 
-## Backward Compatibility Requirements
+## 兼容性设计
 
-### Generated Output Compatibility
+### 生成结果兼容
 
-- Preserve file names
-- Preserve namespace layout
-- Preserve helper function signatures unless an internal-only change is proven safe
-- Preserve task emission order
-- Preserve kernel registration ordering
-- Preserve args table ordering and offsets
+需要保持：
 
-### API Compatibility
+- 文件名不变
+- namespace 布局不变
+- helper 函数顺序尽量不变
+- task 分发顺序不变
+- kernel 注册顺序不变
+- args offset / io offset 不变
 
-- `Om2Codegen` external entrypoint should remain stable initially
-- Internal classes may be replaced
-- `ProgramGenerator` may survive temporarily as compatibility facade, then be removed
+### 外部接口兼容
 
-### Test Compatibility
+短期建议保持 `Om2Codegen` 对外入口不变。
 
-- Existing `program_generator_unittest.cc` remains valid baseline
-- New tests should compare:
-  - file-level generated text
-  - intermediate semantic model where helpful
-  - fragment rendering for high-risk paths
+`ProgramGenerator` 可以：
 
-## Verification Strategy
+- 迁移期先保留为 facade
+- 最终视情况移除
 
-### Verification Layers
+### 测试兼容
 
-1. Semantic model tests
+现有 `program_generator_unittest.cc` 继续作为主回归基线，同时补强：
+
+- 文件级内容校验
+- 中间模型测试
+- fragment renderer 测试
+
+## 软件设计需要重点考虑的问题
+
+### 1. 兼容性
+
+这是第一优先级。内部怎么重构都可以，但生成结果不能漂。
+
+### 2. 可迁移性
+
+必须支持分阶段迁移，不能要求一次性把所有文件全部切完。
+
+### 3. 可调试性
+
+重构后，开发者应当能快速回答三个问题：
+
+1. 某段输出代码属于哪个文件 owner
+2. 它对应哪个语义对象
+3. 最终是由哪个 renderer 拼出来的
+
+### 4. 可测试性
+
+语义分析结果必须能单测，不应只能通过最终字符串比对间接验证。
+
+### 5. 可扩展性
+
+未来如果新增新的输出文件、task 类型或复杂动态区，不应再次回到“直接散落拼字符串”的老路。
+
+### 6. 成本可控
+
+不能为了结构完美把系统抽象得过头。设计必须服务于当前 OM2 codegen 的痛点，而不是做一个通用 codegen 框架。
+
+## 验证策略
+
+### 验证分层
+
+1. 语义层测试
    - registration records
    - args info
-   - runtime counts
-   - task fragment structure
+   - runtime resource facts
+   - task fragment 结构
 
-2. Renderer tests
-   - template placeholder replacement
-   - section order
-   - dynamic block rendering
+2. 渲染层测试
+   - 模板占位替换
+   - section 顺序
+   - 动态片段输出
 
-3. Golden output tests
-   - generated text equivalent to baseline
+3. 文件级 golden 测试
+   - 与当前输出保持一致
 
-4. End-to-end codegen tests
-   - same output files generated
-   - same compile path behavior
+4. 端到端 codegen 测试
+   - 生成文件齐全
+   - 编译路径与运行行为不变
 
-## Migration Plan
+## 迁移策略
 
-## Phase 1: Stabilize the baseline
+### 阶段 1：先稳住基线
 
-- Expand UTs around generated file text
-- Add explicit content snapshots for the most volatile files
-- Identify statement ordering invariants
+- 扩充当前 UT
+- 明确文件内容看护边界
+- 固化顺序敏感项
 
-## Phase 2: Introduce semantic model without switching rendering
+### 阶段 2：先引入中间模型，不切渲染
 
-- Create analyzers and document model
-- Reuse existing logic to populate the model
-- Keep legacy render path alive
+- 增加 analyzers 和 document model
+- 先复用旧逻辑提供数据
+- 输出仍走旧路径
 
-## Phase 3: Migrate simple files first
+### 阶段 3：优先迁移简单文件
 
-- Makefile
+- `Makefile`
 - interface header
 - resources source
 
-These files have high static content and low semantic volatility.
-
-## Phase 4: Migrate medium-complexity files
+### 阶段 4：迁移中等复杂度文件
 
 - args manager
 - kernel registry
 
-## Phase 5: Migrate load-and-run
+### 阶段 5：最后迁移 `load_and_run`
 
-This should be last because it contains the densest coupling between task semantics and final emitted code.
+它耦合最重，必须最后处理。
 
-## Phase 6: Remove legacy assembly path
+### 阶段 6：收敛旧路径
 
-- Remove old direct-write file assembly from `ProgramGenerator`
-- Keep a thin top-level orchestrator or remove `ProgramGenerator` entirely
+- 把 `ProgramGenerator` 收缩成 facade，或者彻底移除
+- 删除原先直接拼装文件的散落逻辑
 
-## Failure Containment
+## 对 ProgramGenerator 的设计判断
 
-To reduce landing risk:
+`ProgramGenerator` 不应再被视为必须保留的架构中心。
 
-- Migrate one file at a time
-- Keep per-file output diff comparison
-- Avoid cross-file refactor plus behavior change in the same patch
+### 可接受的两个终态
 
-## Design Decision On ProgramGenerator
+#### 终态 A：保留 ProgramGenerator，但只做 facade
 
-`ProgramGenerator` should not be treated as a design requirement.
+优点：
 
-Two acceptable end states:
+- 对现有测试和调用方冲击小
+- 迁移成本最低
 
-### Option A: Keep it as thin facade
+缺点：
 
-`ProgramGenerator` becomes a small coordinator that delegates to:
+- 旧名字会继续存在，容易让后续维护者误以为它仍然承担核心逻辑
 
-- analyzers
-- document builder
-- file renderers
+#### 终态 B：最终移除 ProgramGenerator
 
-This is useful if many tests or call sites are already framed around the name.
+由：
 
-### Option B: Replace it
+- `Om2DocumentBuilder`
+- `Om2FileRenderer`
+- `Om2GenerationPipeline`
 
-Introduce `Om2DocumentBuilder + Om2FileRenderer + Om2GenerationPipeline` and let `Om2Codegen` call them directly.
+直接组成新主流程。
 
-This is cleaner if the team wants the architecture to reflect the refactor explicitly.
+优点：
 
-Preferred choice: **Option A during migration, Option B after the refactor stabilizes**.
+- 架构表达更清晰
 
-## Final Recommendation
+缺点：
 
-Proceed with **Approach 3**:
+- 迁移期成本更高
 
-- file-level templates for overall generated file shape
-- structured semantic document model for business results
-- localized fragment renderers for complex dynamic blocks
-- `RAW_CODE_STMT` preserved as the final AST boundary
-- compatibility-first migration validated by existing and expanded UT baselines
+### 建议
 
-This approach best satisfies:
+迁移期采用终态 A，稳定后再考虑演进到终态 B。
 
-- maintainability
-- low-risk migration
-- output compatibility
-- clear separation of business processing and code emission
-- the user’s desired "template with holes" model without excessive framework complexity
+## 最终推荐
 
-## Open Follow-Up Questions For Implementation Planning
+推荐采用 **方案三：混合式方案**：
 
-1. Should templates live as compile-time string constants or external `.tpl` files?
-2. Should `ProgramGenerator` remain as migration facade or be removed immediately after the first full cut-over?
-3. Which generated file should be chosen as the first migration pilot:
+- 文件级模板负责整体骨架
+- 中间 document model 承载业务处理结果
+- 局部 fragment renderer 负责复杂动态段
+- 最终继续落到 `RAW_CODE_STMT`
+- 以兼容性和渐进迁移为第一原则
+
+这是当前最贴合 OM2 codegen 现状与重构诉求的方案。
+
+## 后续落地时还需要确认的问题
+
+1. 模板是放成编译期字符串常量，还是外部 `.tpl` 文件
+2. `ProgramGenerator` 是否在第一阶段就下线，还是先保留 facade
+3. 第一批试点文件从哪个开始更合适：
    - `Makefile`
    - interface header
    - resources source
-   - kernel registry
 
