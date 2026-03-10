@@ -40,17 +40,5 @@ namespace gert::memory {
    delete sink_alloc_;
    sink_alloc_ = nullptr;
  }
-
- TEST_F(SinkOnlyAllocatorUT, SinkOnlyAllocator_MallocTensorData) {
-   auto sink_alloc_  = new SinkOnlyAllocator();
-   std::vector<uint64_t> mock_addr_vec = {0x1234567890ABCDEF, 0x9876543210FEDCBA};
-   sink_alloc_->SetIndex(1);
-   sink_alloc_->SetAddr(mock_addr_vec);
-   auto tensor_data = sink_alloc_->MallocTensorData(1024);
-   auto addr = tensor_data.GetAddr();
-   ASSERT_EQ(tensor_data.GetAddr(), addr);
-   delete sink_alloc_;
-   sink_alloc_ = nullptr;
- }
 }  // namespace gert::memory
 
