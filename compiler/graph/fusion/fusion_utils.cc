@@ -69,6 +69,7 @@ void CollectFusionSwitchMap(const nlohmann::json &fusion_switch_config_json,
   for (auto &item_json : fusion_switch_config_json[kSwitchKey][kGraphFusionKey].items()) {
     string key_inner = item_json.key();
     string value_inner = item_json.value();
+    std::cout<<"key: "<<key_inner<<" "<<"value: "<<value_inner<<std::endl;
     if (!key_inner.empty()) {
       fusion_switch_map.emplace(key_inner, value_inner == kSwitchOn);
     }
