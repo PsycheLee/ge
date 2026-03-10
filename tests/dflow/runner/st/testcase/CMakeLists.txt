@@ -44,13 +44,11 @@ target_include_directories(helper_runtime_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/dflow/deployer
-    ${CMAKE_BINARY_DIR}/proto/ge
-    ${CMAKE_BINARY_DIR}/proto/ge/proto
     ${CMAKE_BINARY_DIR}/proto/deployer_proto/
     ${AIR_CODE_DIR}/inc
-    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${AIR_CODE_DIR}/dflow/base
-    ${AIR_CODE_DIR}/dflow/base/exec_runtime
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
     ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
     ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto/proto
