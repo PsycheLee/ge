@@ -525,7 +525,6 @@ class TestBaseCustomOp : public EagerExecuteOp {
         gert::StorageFormat(FORMAT_ND, FORMAT_ND, ExpandDimsType()), DT_FLOAT);
     GE_ASSERT_NOTNULL(output_tensor);
     auto output_shape = output_tensor->GetShape().GetStorageShape();
-    std::cout << "output dim num ----- " << output_shape.GetDimNum() << " dim 0 " << output_shape.GetDim(0) << std::endl;
     GE_ASSERT_TRUE(output_shape.GetDimNum() == 3);
     GE_ASSERT_TRUE(output_shape.GetDim(0) == 2);
     output_addr = output_tensor->GetAddr();
@@ -3816,7 +3815,6 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -3876,8 +3874,6 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group2");
-
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
@@ -3939,8 +3935,6 @@ TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_data) {
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
   args_table = new void*[4];
-
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
 
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
@@ -4021,8 +4015,6 @@ TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_data) {
   EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
   EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
   EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsNotUpdated({"custom_op"}));
-
- dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 
   delete [] args_table;
   runtime_stub.Clear();
@@ -4203,8 +4195,6 @@ TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_add_and_fm_re
   std::unique_ptr<ArgsChecker> args_checker;
   args_table = new void*[4];
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
@@ -4285,8 +4275,6 @@ TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_add_and_fm_re
   EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
   EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
   EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsNotUpdated({"custom_op"}));
-
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 
   delete [] args_table;
   runtime_stub.Clear();
