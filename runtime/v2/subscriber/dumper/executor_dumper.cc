@@ -864,10 +864,25 @@ bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, c
   if (dump_properties.IsOpDebugOpen() || (IsSingleOpScene() && dump_properties.IsSingleOpNeedDump())) {
     return true;
   }
-  if (dump_properties.IsLayerNeedDump(
-    extend_info_->model_name, extend_info_->model_data.om_name, op_name) || IsInDumpOpRange(op_name)) {
+
+  // 新增：检查根图是否被配置为全量 dump
+  if (extend_info_ && extend_info_->root_graph) {
+    std::string root_graph_name = extend_info_->root_graph->GetName();
+    // 尝试将根图名称作为 model 参数传入，op_name 传空字符串（任意不存在的算子名）
+    if (dump_properties.IsLayerNeedDump(root_graph_name, extend_info_->model_data.om_name, op_name)) {
+      return true;
+    }
+    // 尝试将根图名称作为 om_name 参数传入
+    if (dump_properties.IsLayerNeedDump(extend_info_->model_name, root_graph_name, op_name)) {
+      return true;
+    }
+  }
+
+  if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, op_name) ||
+      IsInDumpOpRange(op_name)) {
     return true;
   }
+
   std::vector<std::string> original_names;
   const auto iter = node_names_to_dump_units_.find(op_name);
   if (iter == node_names_to_dump_units_.end()) {

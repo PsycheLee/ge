@@ -6230,6 +6230,46 @@ bool DavinciModel::OpNeedDump(const OpDescPtr &op_desc) {
   return false;
 }
 
+bool DavinciModel::IsRootGraphNeedDump(const std::string &op_name) const {
+  GELOGD("Enter IsRootGraphNeedDump, op_name[%s]", op_name.c_str());
+
+  if (ge_model_ == nullptr) {
+    GELOGD("ge_model_ is null, return false");
+    return false;
+  }
+
+  if (!root_graph_name_cached_) {
+    GELOGD("root_graph_name not cached, start to retrieve root graph name");
+    auto graph = ge_model_->GetGraph();
+    while (graph != nullptr && graph->GetParentGraph() != nullptr) {
+      graph = graph->GetParentGraph();
+    }
+    if (graph != nullptr) {
+      cached_root_graph_name_ = graph->GetName();
+      GELOGD("Found root graph, name[%s]", cached_root_graph_name_.c_str());
+    } else {
+      GELOGD("Root graph is null, cached name will be empty");
+    }
+    root_graph_name_cached_ = true;
+  } else {
+    GELOGD("root_graph_name already cached, value[%s]", cached_root_graph_name_.c_str());
+  }
+
+  if (cached_root_graph_name_.empty()) {
+    GELOGD("cached_root_graph_name_ is empty, return false");
+    return false;
+  }
+
+  const auto &dump_props = GetDumpProperties();
+  bool need_dump1 = dump_props.IsLayerNeedDump(cached_root_graph_name_, om_name_, op_name);
+  bool need_dump2 = dump_props.IsLayerNeedDump(dump_model_name_, cached_root_graph_name_, op_name);
+  GELOGD("Check dump: root_graph[%s], om_name[%s], dump_model_name[%s], op_name[%s], result1[%d], result2[%d]",
+         cached_root_graph_name_.c_str(), om_name_.c_str(), dump_model_name_.c_str(), op_name.c_str(),
+         need_dump1, need_dump2);
+
+  return need_dump1 || need_dump2;
+}
+
 bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
   const std::string kOpDfxOptions = "_op_dfx_options";
   const std::string kOpDfxPrintf = "printf";
