@@ -16,7 +16,7 @@ def generate_tf_model():
     c = tf.compat.v1.placeholder(tf.float32, shape=[2, 2], name='c')
     add = tf.add(matmul, c, name="add")
     with tf.compat.v1.Session() as sess:
-        tf.io.write_graph(tf.compat.v1.get_default_graph(), '.',  './matmul_add.pb', as_text = False)
+        tf.io.write_graph(tf.compat.v1.get_default_graph(), '.', './matmul_add.pb', as_text = False)
         print('Create Model Successful.')
 
 if __name__ == "__main__":
