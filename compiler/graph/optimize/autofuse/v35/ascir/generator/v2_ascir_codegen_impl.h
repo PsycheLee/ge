@@ -2330,7 +2330,7 @@ class PowAscIrCodegenImplV2 : public AscIrCodegenV2 {
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     // 不支持全scalar输入
-    return !std::all_of(is_scalar_list.begin(), is_scalar_list.end(), [](bool i) { return i; });
+    return true;
   }
   [[nodiscard]] std::vector<std::string> IncludeApiHeaderFiles() const override {
     return {

@@ -139,11 +139,25 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile,
 
 
 def gen_valid_name(t_name):
-    invalid_chars = ["/", ".", "+", "-", "*", "%"]
-    ret_name = t_name
-    for char in invalid_chars:
-        ret_name = ret_name.replace(char, "_")
+    result = []
+    last_was_underscore = False
 
+    for c in t_name:
+        if c.isalnum():
+            result.append(c)
+            last_was_underscore = False
+        else:
+            if not last_was_underscore:
+                result.append('_')
+                last_was_underscore = True
+
+    ret_name = ''.join(result)
+
+    # 删除开头的下划线
+    if ret_name and ret_name[0] == '_':
+        ret_name = ret_name[1:]
+
+    # 如果以数字开头，添加前缀
     if ret_name and ret_name[0].isdigit():
         ret_name = "t_" + ret_name
 
