@@ -171,12 +171,6 @@ namespace {
 vector<int8_t> placeholder(224U * 224U * sizeof(int64_t) * 10);
 bool enqueue_dequeue_error_flag = false;
 bool is_auto_malloc_test = false;
-rtError_t rtMemQueueEnQueueBuff(int32_t devId, uint32_t qid, rtMemQueueBuff_t *inBuf, int32_t timeout) {
-  if (!enqueue_dequeue_error_flag) {
-    return 0;
-  }
-  return 207014;
-}
 namespace ge {
 void *mock_handle = nullptr;
 void *mock_method = nullptr;
@@ -221,6 +215,13 @@ class MockRuntime : public RuntimeStub {
   rtError_t rtMbufGetBuffAddr(rtMbufPtr_t mbuf, void **databuf) {
     *databuf = mbuf;
     return 0;
+  }
+
+  rtError_t rtMemQueueEnQueueBuff(int32_t devId, uint32_t qid, rtMemQueueBuff_t *inBuf, int32_t timeout) {
+    if (!enqueue_dequeue_error_flag) {
+      return 0;
+    }
+    return 207014;
   }
 
   rtError_t rtMemQueueEnQueue(int32_t devId, uint32_t qid, void *mbuf) {
