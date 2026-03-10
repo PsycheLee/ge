@@ -1916,13 +1916,14 @@ TEST_F(GeExecutorTest, FileConstant_UserSetDeviceMem) {
 
     GeExecutor ge_executor2;
     ModelData model_data2;
+    ge::ModelLoadArg load_arg2;
     EXPECT_EQ(ge_executor2.LoadDataFromFile("sample_offline_model2.om", model_data2), SUCCESS);
-    model_data.om_name = "g1_om";
+    model_data2.om_name = "g2_om";
     uint32_t model_id2 = 1U;
     {
       gert::GertRuntimeStub runtime_stub;
       runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
-      EXPECT_EQ(ge_executor2.LoadModelFromDataWithArgs(model_id2, model_data2, load_arg), SUCCESS);
+      EXPECT_EQ(ge_executor2.LoadModelFromDataWithArgs(model_id2, model_data2, load_arg2), SUCCESS);
       auto log_ret = runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "CopyOneWeightFromFileWithFilehandler");
       EXPECT_NE(log_ret, -1);
     }
