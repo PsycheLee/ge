@@ -8,25 +8,25 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-set(PROTO_LIST
-    "${METADEF_PROTO_DIR}/ge_ir.proto"
-    "${METADEF_PROTO_DIR}/var_manager.proto"
-)
+#set(PROTO_LIST
+#    "${METADEF_PROTO_DIR}/ge_ir.proto"
+#    "${METADEF_PROTO_DIR}/var_manager.proto"
+#)
 
-set(DEPLOYER_PROTO_LIST
-    "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
-)
+#set(DEPLOYER_PROTO_LIST
+#    "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
+#)
 
-protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
-protobuf_generate_grpc(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLOYER_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
+#protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
+#protobuf_generate_grpc(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLOYER_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/data_flow_protos)
-include_directories(${CMAKE_BINARY_DIR}/proto/ge)
-include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
-include_directories(${CMAKE_BINARY_DIR}/proto_grpc/deployer_proto)
+include_directories(${CMAKE_BINARY_DIR}/proto/graphengine_protos)
+include_directories(${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto)
+#include_directories(${CMAKE_BINARY_DIR}/proto_grpc/deployer_proto)
 
 include_directories(${AIR_CODE_DIR}/base)
 include_directories(${AIR_CODE_DIR}/api/session)
@@ -36,10 +36,10 @@ include_directories(${AIR_CODE_DIR}/inc/graph_metadef)
 include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/inc/framework)
 
-include_directories(${AIR_CODE_DIR}/parser)
-include_directories(${AIR_CODE_DIR}/parser/parser)
-include_directories(${AIR_CODE_DIR}/inc/parser)
-include_directories(${AIR_CODE_DIR}/inc/parser/external)
+#include_directories(${AIR_CODE_DIR}/parser)
+#include_directories(${AIR_CODE_DIR}/parser/parser)
+#include_directories(${AIR_CODE_DIR}/inc/parser)
+#include_directories(${AIR_CODE_DIR}/inc/parser/external)
 
 include_directories(${AIR_CODE_DIR}/tests/)
 include_directories(${AIR_CODE_DIR}/tests/dflow/runner/ut/ge)
@@ -48,7 +48,7 @@ include_directories(${AIR_CODE_DIR}/tests/framework/ge_graph_dsl/include)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/pkg_inc)
 include_directories(${METADEF_DIR})
-include_directories(${ASCGEN_DIR}/inc)
+#include_directories(${ASCGEN_DIR}/inc)
 
 # test files
 set(COMMON_TEST_FILES
@@ -161,37 +161,37 @@ SET(DFLOW_SESSION_TEST_FILES
 
 
 #build runtime
-add_library(helper_ut_runtime SHARED ${DEPLOYER_PROTO_HDRS} ${DEPLOYER_PROTO_SRCS})
+#add_library(helper_ut_runtime SHARED ${DEPLOYER_PROTO_HDRS} ${DEPLOYER_PROTO_SRCS})
 
-add_dependencies(helper_ut_runtime ge)
+#add_dependencies(helper_ut_runtime graphengine_protos data_flow_protos data_flow_base_proto)
 
-target_compile_definitions(helper_ut_runtime PRIVATE
-    google=ascend_private
-    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-)
-
-target_compile_options(helper_ut_runtime PRIVATE -g ${AIR_COV_COMPILE_OPTION}
-    -Werror=format
-    -Wno-deprecated-declarations
-    -Wall -Wfloat-equal -Werror
-)
-
-target_link_options(helper_ut_runtime PRIVATE
-    -Wl,--disable-new-dtags
-    -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
-)
-
-target_link_libraries(helper_ut_runtime PUBLIC
-    intf_pub
-    ascend_protobuf
-    gRPC::grpc++
-    gRPC::grpc
-    -Wl,--no-as-needed
-    memset_stubs
-    dl
-    -Wl,--as-needed
-    -lrt -ldl -lpthread -lgcov
-)
+#target_compile_definitions(helper_ut_runtime PRIVATE
+#    google=ascend_private
+#    $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+#)
+#
+#target_compile_options(helper_ut_runtime PRIVATE -g ${AIR_COV_COMPILE_OPTION}
+#    -Werror=format
+#    -Wno-deprecated-declarations
+#    -Wall -Wfloat-equal -Werror
+#)
+#
+#target_link_options(helper_ut_runtime PRIVATE
+#    -Wl,--disable-new-dtags
+#    -Wl,-rpath,${CMAKE_CURRENT_LIST_DIR}
+#)
+#
+#target_link_libraries(helper_ut_runtime PUBLIC
+#    intf_pub
+#    ascend_protobuf
+#    gRPC::grpc++
+#    gRPC::grpc
+#    -Wl,--no-as-needed
+#    memset_stubs
+#    dl
+#    -Wl,--as-needed
+#    -lrt -ldl -lpthread -lgcov
+#)
 
 # helper ut
 add_executable(ut_libge_helper_utest
@@ -270,7 +270,8 @@ target_link_libraries(ut_libge_helper_utest
     gert
     -Wl,--whole-archive
     es_ge_test
-    helper_ut_runtime ge_runtime_stub
+#    helper_ut_runtime
+    ge_runtime_stub
     ge_running_env
     rt2_registry_static
     -Wl,--no-whole-archive
