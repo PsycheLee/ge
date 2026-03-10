@@ -1,4 +1,4 @@
 interface:
   display_name: "GitCode PR Flow"
   short_description: "Automate GitCode PR submit and compile trigger"
-  default_prompt: "Run the GE GitCode flow: commit, force-push, create PR from template, and trigger compile comment."
+  default_prompt: "Run the GE GitCode flow: commit, force-push, create PR to cann/ge develop from current fork branch, and trigger compile comment `compile`."

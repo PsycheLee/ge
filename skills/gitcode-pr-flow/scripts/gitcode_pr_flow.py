@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Tuple
 from urllib import error as url_error
+from urllib.parse import quote
 from urllib import request as url_request
 
 
@@ -36,6 +37,9 @@ CHANGE_TYPE_LABELS = {
 }
 
 VALID_TITLE_PREFIX = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|chore|ci):\s*")
+DEFAULT_TARGET_PROJECT = "cann/ge"
+DEFAULT_TARGET_BASE = "develop"
+DEFAULT_LABEL = "enhancement"
 
 
 @dataclass
@@ -63,16 +67,7 @@ def current_branch() -> str:
     return run_capture(["git", "branch", "--show-current"])
 
 
-def default_base_branch() -> str:
-    try:
-        ref = run_capture(["git", "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
-        return ref.rsplit("/", 1)[-1]
-    except subprocess.CalledProcessError:
-        return "master"
-
-
-def parse_origin_project() -> str:
-    url = run_capture(["git", "remote", "get-url", "origin"])
+def parse_project_from_url(url: str) -> str:
     patterns = [
         r"^git@gitcode\.com:([^/]+)/(.+?)(?:\.git)?$",
         r"^https?://gitcode\.com/([^/]+)/(.+?)(?:\.git)?$",
@@ -81,7 +76,17 @@ def parse_origin_project() -> str:
         m = re.match(pattern, url)
         if m:
             return f"{m.group(1)}/{m.group(2)}"
-    raise ValueError(f"Cannot parse GitCode project from origin URL: {url}")
+    raise ValueError(f"Cannot parse GitCode project from URL: {url}")
+
+
+def parse_remote_project(remote: str) -> str:
+    url = run_capture(["git", "remote", "get-url", remote])
+    return parse_project_from_url(url)
+
+
+def split_owner(project: str) -> str:
+    owner, _ = split_project(project)
+    return owner
 
 
 def has_staged_changes() -> bool:
@@ -109,6 +114,26 @@ def render_change_type_lines(change_type: str) -> str:
     return "\n".join(lines)
 
 
+def render_yaml_list_field(name: str, values: List[str]) -> str:
+    if not values:
+        return f"{name}: []"
+    lines = [f"{name}:"]
+    lines.extend(f"  - {json.dumps(value, ensure_ascii=False)}" for value in values)
+    return "\n".join(lines)
+
+
+def normalize_multi_values(values: List[str], default_value: Optional[str] = None) -> List[str]:
+    normalized: List[str] = []
+    for raw in values:
+        for item in raw.split(","):
+            value = item.strip()
+            if value:
+                normalized.append(value)
+    if not normalized and default_value:
+        normalized.append(default_value)
+    return normalized
+
+
 def render_pr_body(args: argparse.Namespace) -> str:
     title_has_prefix = bool(VALID_TITLE_PREFIX.match(args.title))
     issue_text = args.issue.strip() if args.issue.strip() else (
@@ -119,8 +144,8 @@ def render_pr_body(args: argparse.Namespace) -> str:
     return (
         f"---\n"
         f"title: \"{args.title}\"\n"
-        f"labels: [\"{args.label}\"]\n"
-        f"assignees: '{args.assignee}'\n"
+        f"{render_yaml_list_field('labels', args.labels)}\n"
+        f"{render_yaml_list_field('assignees', args.assignees)}\n"
         f"---\n\n"
         f"# Pull Request\n\n"
         f"## 描述\n"
@@ -176,13 +201,21 @@ def create_pr_via_api(
 ) -> PrCreateResult:
     owner, repo = split_project(project)
     url = f"{api_base.rstrip('/')}/repos/{owner}/{repo}/pulls"
-    payload = {
+    payloads = [{
         "title": title,
         "head": head,
         "base": base,
         "body": body,
-    }
-    body_bytes = json.dumps(payload).encode("utf-8")
+    }]
+    if ":" in head:
+        head_owner, head_branch = head.split(":", 1)
+        payloads.append({
+            "title": title,
+            "head": head_branch,
+            "head_repo": head_owner,
+            "base": base,
+            "body": body,
+        })
     headers = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
@@ -193,24 +226,30 @@ def create_pr_via_api(
         print("[DRY-RUN] Skip API call.")
         return PrCreateResult(None, None, False, "dry-run")
 
-    req = url_request.Request(url=url, data=body_bytes, headers=headers, method="POST")
-    try:
-        with url_request.urlopen(req, timeout=30) as resp:
-            raw = resp.read().decode("utf-8")
-        data = json.loads(raw) if raw else {}
-        number = data.get("number")
-        html_url = data.get("html_url")
-        msg = f"created PR #{number}" if number is not None else "created PR"
-        return PrCreateResult(number, html_url, True, msg)
-    except url_error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        return PrCreateResult(None, None, False, f"HTTP {exc.code}: {detail}")
-    except Exception as exc:  # pylint: disable=broad-except
-        return PrCreateResult(None, None, False, f"{type(exc).__name__}: {exc}")
+    errors: List[str] = []
+    for idx, payload in enumerate(payloads, start=1):
+        body_bytes = json.dumps(payload).encode("utf-8")
+        req = url_request.Request(url=url, data=body_bytes, headers=headers, method="POST")
+        try:
+            with url_request.urlopen(req, timeout=30) as resp:
+                raw = resp.read().decode("utf-8")
+            data = json.loads(raw) if raw else {}
+            number = data.get("number")
+            html_url = data.get("html_url")
+            msg = f"created PR #{number}" if number is not None else "created PR"
+            return PrCreateResult(number, html_url, True, msg)
+        except url_error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            errors.append(f"attempt {idx} HTTP {exc.code}: {detail}")
+        except Exception as exc:  # pylint: disable=broad-except
+            errors.append(f"attempt {idx} {type(exc).__name__}: {exc}")
+    return PrCreateResult(None, None, False, "; ".join(errors))
 
 
-def manual_pr_url(project: str) -> str:
-    return f"https://gitcode.com/{project}/pull/new"
+def manual_pr_url(project: str, head: str, base: str) -> str:
+    source_branch = quote(head.split(":", 1)[-1], safe="")
+    target_branch = quote(base, safe="")
+    return f"https://gitcode.com/{project}/merge_requests/new?source_branch={source_branch}&target_branch={target_branch}"
 
 
 def do_commit_push(args: argparse.Namespace, head: str) -> None:
@@ -273,20 +312,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-step", action="append", default=[], help="Repeatable test step line.")
     parser.add_argument("--issue", default="", help="Issue text in template.")
     parser.add_argument("--extra-info", default="", help="Additional PR info.")
-    parser.add_argument("--label", default="enhancement", help="Template labels field.")
-    parser.add_argument("--assignee", default="your-username", help="Template assignee field.")
+    parser.add_argument("--label", action="append", default=[], help="Repeatable label field, e.g. enhancement.")
+    parser.add_argument("--assignee", action="append", default=[], help="Repeatable assignee login.")
     parser.add_argument(
         "--template-path",
         default=".gitcode/PULL_REQUEST_TEMPLATE.zh-CN.md",
         help="Template file for existence check.",
     )
     parser.add_argument("--body-output", default="", help="Optional file path to write generated PR body.")
-    parser.add_argument("--project", default="", help="GitCode project in owner/repo format.")
+    parser.add_argument("--project", default="", help=f"GitCode target project in owner/repo format. Default: {DEFAULT_TARGET_PROJECT}.")
     parser.add_argument("--head", default="", help="Head branch, default current branch.")
-    parser.add_argument("--base", default="", help="Base branch, default origin HEAD branch.")
+    parser.add_argument("--base", default="", help=f"Base branch, default {DEFAULT_TARGET_BASE}.")
     parser.add_argument("--api-base", default="https://api.gitcode.com/api/v5", help="GitCode API base URL.")
     parser.add_argument("--pr-number", type=int, default=0, help="Existing PR number for compile comment.")
-    parser.add_argument("--compile-comment", default="/compile", help="Comment body to trigger compile.")
+    parser.add_argument("--compile-comment", default="compile", help="Comment body to trigger compile.")
     parser.add_argument("--comment-tool", default="lgtm", help="Comment tool command.")
     parser.add_argument("--skip-create-pr", action="store_true", help="Skip API PR creation.")
     parser.add_argument("--skip-compile", action="store_true", help="Skip compile comment.")
@@ -320,9 +359,21 @@ def main() -> int:
 
     try:
         ensure_required_text(args, args.action)
-        head = args.head or current_branch()
-        base = args.base or default_base_branch()
-        project = args.project or parse_origin_project()
+        origin_project = parse_remote_project("origin")
+        origin_owner = split_owner(origin_project)
+        branch = current_branch()
+        project = args.project or DEFAULT_TARGET_PROJECT
+        base = args.base or DEFAULT_TARGET_BASE
+        auto_cross_head = False
+        if args.head:
+            head = args.head
+        elif project != origin_project:
+            head = f"{origin_owner}:{branch}"
+            auto_cross_head = True
+        else:
+            head = branch
+        args.labels = normalize_multi_values(args.label, DEFAULT_LABEL)
+        args.assignees = normalize_multi_values(args.assignee, origin_owner)
     except Exception as exc:  # pylint: disable=broad-except
         print(f"[ERROR] Initialization failed: {exc}")
         return 2
@@ -334,8 +385,11 @@ def main() -> int:
         print(f"[WARN] Template not found: {template_path}")
 
     print(f"[INFO] Project: {project}")
+    print(f"[INFO] Origin project: {origin_project}")
     print(f"[INFO] Head branch: {head}")
     print(f"[INFO] Base branch: {base}")
+    if auto_cross_head:
+        print("[INFO] Auto head in cross-repo mode: forkOwner:branch")
 
     body = ""
     if args.action in ("full", "render-body", "create-pr"):
@@ -389,7 +443,9 @@ def main() -> int:
                     print(f"[WARN] Create PR failed: {pr_result.message}")
 
         if not pr_result.created:
-            print(f"[INFO] Manual PR URL: {manual_pr_url(project)}")
+            print(f"[INFO] Manual PR URL: {manual_pr_url(project, head, base)}")
+            if ":" in head:
+                print("[INFO] Cross-repo head detected. If UI requires it, select source repo manually.")
             print("[INFO] Use the generated PR body to paste into the page.")
 
         if args.action == "create-pr":

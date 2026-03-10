@@ -14,6 +14,11 @@ Automate the GE GitCode workflow end-to-end: commit local branch changes, force-
 - `change_type`: one of `bugfix`, `feature`, `style`, `refactor`, `build`, `docs`
 - `test_step`: one or more test steps
 - Optional: `issue`, `extra_info`, `base`, `head`, `project`, `compile_comment`
+- Defaults:
+  - target project: `cann/ge`
+  - target base branch: `develop`
+  - cross-repo head: auto use `forkOwner:branch` when target is not origin repo
+  - compile trigger comment: `compile`
 
 Load [field-guide.md](references/field-guide.md) only when you need exact template field mapping and command examples.
 
@@ -35,6 +40,8 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
   --description "说明本次修改的核心内容和影响范围。" \
   --change-type bugfix \
   --test-step "bash tests/run_test.sh --ut=ge_common" \
+  --project cann/ge \
+  --base develop \
   --dry-run --print-body
 ```
 
@@ -47,7 +54,9 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
   --title "fix: update xxx" \
   --description "说明本次修改的核心内容和影响范围。" \
   --change-type bugfix \
-  --test-step "bash tests/run_test.sh --ut=ge_common"
+  --test-step "bash tests/run_test.sh --ut=ge_common" \
+  --project cann/ge \
+  --base develop
 ```
 
 Only render PR body for manual page creation:
@@ -66,4 +75,4 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
 - Keep PR body aligned with `.gitcode/PULL_REQUEST_TEMPLATE.zh-CN.md`.
 - Prefer `--dry-run` before any force-push operation.
 - Avoid exposing tokens in logs or skill content.
-- Use `--project` explicitly when repository target is not `origin`.
+- For GE mainline flow, prefer `--project cann/ge --base develop`.
