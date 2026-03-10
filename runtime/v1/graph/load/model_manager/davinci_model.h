@@ -650,6 +650,10 @@ class DavinciModel {
       return false;
     }
 
+    if (IsRootGraphNeedDump()) {
+      return true;
+    }
+
     return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) || IsInDumpOpRange(op_name);
   }
 
@@ -671,6 +675,8 @@ class DavinciModel {
   }
 
   bool OpNeedDump(const OpDescPtr &op_desc);
+  
+  bool IsRootGraphNeedDump() const;
 
   bool OpNeedPrint(const OpDescPtr &op_desc) const;
 
@@ -1773,6 +1779,9 @@ class DavinciModel {
 
   std::vector<DumpProcState> dump_fsm_state_;
   std::unordered_set<std::string> dump_op_in_range_;
+
+  mutable std::string cached_root_graph_name_;
+  mutable bool root_graph_name_cached_{false};
 
   // For output reuse input memory address validation
   std::vector<std::pair<size_t, size_t>> io_same_addr_pairs_;

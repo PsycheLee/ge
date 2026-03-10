@@ -6230,6 +6230,31 @@ bool DavinciModel::OpNeedDump(const OpDescPtr &op_desc) {
   return false;
 }
 
+bool DavinciModel::IsRootGraphNeedDump() const {
+  if (ge_model_ == nullptr) {
+    return false;
+  }
+
+  if (!root_graph_name_cached_) {
+    auto graph = ge_model_->GetGraph();
+    while (graph != nullptr && graph->GetParentGraph() != nullptr) {
+      graph = graph->GetParentGraph();
+    }
+    if (graph != nullptr) {
+      cached_root_graph_name_ = graph->GetName();
+    }
+    root_graph_name_cached_ = true;
+  }
+
+  if (cached_root_graph_name_.empty()) {
+    return false;
+  }
+
+  const auto &dump_props = GetDumpProperties();
+  return dump_props.IsLayerNeedDump(cached_root_graph_name_, om_name_, "") ||
+          dump_props.IsLayerNeedDump(dump_model_name_, cached_root_graph_name_, "");
+}
+
 bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
   const std::string kOpDfxOptions = "_op_dfx_options";
   const std::string kOpDfxPrintf = "printf";
