@@ -45,9 +45,9 @@ class TestRegbaseApiBitwiseandUT : public testing::Test {
     tpipe.InitBuffer(x2buf, sizeof(T) * param.size);
     tpipe.InitBuffer(ybuf, sizeof(T) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(T)));
 
+    LocalTensor<T> l_y = ybuf.Get<T>();
     LocalTensor<T> l_x1 = x1buf.Get<T>();
     LocalTensor<T> l_x2 = x2buf.Get<T>();
-    LocalTensor<T> l_y = ybuf.Get<T>();
 
     GmToUb(l_x1, param.x1, param.size);
     GmToUb(l_x2, param.x2, param.size);
@@ -59,8 +59,8 @@ class TestRegbaseApiBitwiseandUT : public testing::Test {
   static void CreateTensorInput(BitwiseandInputParam<T> &param) {
     param.y = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
     param.exp = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
-    param.x1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
     param.x2 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
+    param.x1 = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
 
     std::mt19937 eng(1);
     int input_range = 100;
@@ -138,6 +138,22 @@ TEST_F(TestRegbaseApiBitwiseandUT, Bitwiseand_TensorTensor_Test) {
   BitwiseandTensorTensorTest<int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t));
   BitwiseandTensorTensorTest<int64_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(int64_t));
   BitwiseandTensorTensorTest<int64_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(int64_t));
+
+  // uint32
+  BitwiseandTensorTensorTest<uint32_t>(ONE_BLK_SIZE / sizeof(uint32_t));
+  BitwiseandTensorTensorTest<uint32_t>(ONE_REPEAT_BYTE_SIZE / sizeof(uint32_t));
+  BitwiseandTensorTensorTest<uint32_t>((ONE_BLK_SIZE - sizeof(uint32_t)) / sizeof(uint32_t));
+  BitwiseandTensorTensorTest<uint32_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint32_t));
+  BitwiseandTensorTensorTest<uint32_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(uint32_t));
+  BitwiseandTensorTensorTest<uint32_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(uint32_t));
+
+  // uint64
+  BitwiseandTensorTensorTest<uint64_t>(ONE_BLK_SIZE / sizeof(uint64_t));
+  BitwiseandTensorTensorTest<uint64_t>(ONE_REPEAT_BYTE_SIZE / sizeof(uint64_t));
+  BitwiseandTensorTensorTest<uint64_t>((ONE_BLK_SIZE - sizeof(uint64_t)) / sizeof(uint64_t));
+  BitwiseandTensorTensorTest<uint64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint64_t));
+  BitwiseandTensorTensorTest<uint64_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(uint64_t));
+  BitwiseandTensorTensorTest<uint64_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / 2 / sizeof(uint64_t));
 }
 
 }  // namespace ge
