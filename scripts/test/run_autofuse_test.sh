@@ -300,6 +300,47 @@ build_test_ascir_st() {
   echo "$(date '+%F %T') run test_ascir_st success!"
 }
 
+build_st_ascendc_api_optimized() {
+  echo "$(date '+%F %T') create build directory and build ascendc_api st optimized";
+  cd "${BUILD_PATH}"
+
+  MAKE_TEST_TARGET="test_ascir_st codegen_st"
+  echo "[ST AUTOFUSE ASCENDC API] make -j${THREAD_NUM} start"
+  make -j${THREAD_NUM} $MAKE_TEST_TARGET
+  if [ $? -ne 0 ]; then
+    env
+    echo "[ST AUTOFUSE ASCENDC API] make failed."
+    return 1
+  fi
+  echo "[ST AUTOFUSE ASCENDC API] make success!"
+
+  export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+
+  cp ${BUILD_PATH}/tests/autofuse/st/ascir/test_ascir_st  ${OUTPUT_PATH}
+  RUN_TEST_CASE=${OUTPUT_PATH}/test_ascir_st && ${RUN_TEST_CASE}
+  if [ $? -ne 0 ]; then
+    echo "execute command: run test_ascir_st failed."
+    return 1
+  fi
+
+  METADEF_SOS=$(find ${BUILD_PATH}/graph_metadef -name *.so)
+  for METADEF_SO in ${METADEF_SOS}
+  do
+    cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}
+    echo "cp -rf ${METADEF_SO} ${METADEF_LIB_PATH}"
+  done
+
+  cp ${BUILD_PATH}/tests/autofuse/st/codegen/codegen_st  ${OUTPUT_PATH}
+  RUN_TEST_CASE=${OUTPUT_PATH}/codegen_st && ${RUN_TEST_CASE}
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen_st failed."
+    return 1
+  fi
+
+  unset LD_LIBRARY_PATH
+  echo "[ST AUTOFUSE ASCENDC API] test success!"
+}
+
 build_ut_optimize() {
   echo "$(date '+%F %T') create build directory and build optimize ut";
   cd "${BUILD_PATH}"
@@ -479,6 +520,7 @@ get_coverage() {
 
 run_codegen_one_e2e_st() {
   test_name="$1"
+  log_file="${BUILD_PATH}/codegen_e2e_${test_name}.log"
   v2="v2"
   if [[ $test_name == *"$v2"* ]]; then
     dir_name="${test_name%_e2e_v2}"
@@ -487,11 +529,21 @@ run_codegen_one_e2e_st() {
     dir_name="${test_name%_e2e}"
     cp ${BUILD_PATH}/tests/autofuse/st/codegen/e2e/${dir_name}/${test_name}  ${OUTPUT_PATH}
   fi
-  RUN_TEST_CASE=${OUTPUT_PATH}/${test_name} && ${RUN_TEST_CASE}
+  {
+    echo "=== Running test: ${test_name} ==="
+    RUN_TEST_CASE=${OUTPUT_PATH}/${test_name} && ${RUN_TEST_CASE}
+    if [ $? -eq 0 ]; then
+      echo "=== Test ${test_name} PASSED ==="
+    else
+      echo "=== Test ${test_name} FAILED ==="
+      exit 1
+    fi
+  } > ${log_file} 2>&1
 }
 
 run_backend_one_e2e_st() {
   test_name="$1"
+  log_file="${BUILD_PATH}/backend_e2e_${test_name}.log"
   v2="v2"
   if [[ $test_name == *"$v2"* ]]; then
     dir_name="${test_name%_e2e_v2}"
@@ -500,7 +552,16 @@ run_backend_one_e2e_st() {
     dir_name="${test_name%_e2e}"
     cp ${BUILD_PATH}/tests/autofuse/st/backend_e2e/${dir_name}/${test_name}  ${OUTPUT_PATH}
   fi
-  RUN_TEST_CASE=${OUTPUT_PATH}/${test_name} && ${RUN_TEST_CASE}
+  {
+    echo "=== Running test: ${test_name} ==="
+    RUN_TEST_CASE=${OUTPUT_PATH}/${test_name} && ${RUN_TEST_CASE}
+    if [ $? -eq 0 ]; then
+      echo "=== Test ${test_name} PASSED ==="
+    else
+      echo "=== Test ${test_name} FAILED ==="
+      exit 1
+    fi
+  } > ${log_file} 2>&1
 }
 
 codegen_e2e_st() {
@@ -611,14 +672,26 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  echo "$(date '+%F %T') running codegen e2e_st tests in parallel (max ${THREAD_NUM} jobs)"
+  
   for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+    echo "$a_target"
+  done | xargs -n1 -P${THREAD_NUM} bash -c '
+    for target in "$@"; do
+      run_codegen_one_e2e_st "$target"
+      exit_code=$?
+      if [ $exit_code -ne 0 ]; then
+        echo "Test $target failed"
+        exit $exit_code
+      fi
+    done
+  ' bash
+  
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen e2e_st tests failed."
+    return 1
+  fi
+  
   unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') codegen e2e_st execute success!"
 }
@@ -759,14 +832,26 @@ build_backend() {
   fi
   echo "$(date '+%F %T') make backend_e2e_st end"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
+  echo "$(date '+%F %T') running backend e2e_st tests in parallel (max ${THREAD_NUM} jobs)"
+  
   for a_target in $MAKE_TARGET_LIST; do
-    run_backend_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+    echo "$a_target"
+  done | xargs -n1 -P${THREAD_NUM} bash -c '
+    for target in "$@"; do
+      run_backend_one_e2e_st "$target"
+      exit_code=$?
+      if [ $exit_code -ne 0 ]; then
+        echo "Test $target failed"
+        exit $exit_code
+      fi
+    done
+  ' bash
+  
+  if [ $? -ne 0 ]; then
+    echo "execute command: run backend e2e_st tests failed."
+    return 1
+  fi
+  
   unset LD_LIBRARY_PATH
 
   echo "$(date '+%F %T') backend e2e_st execute success!"
@@ -974,8 +1059,7 @@ build_st() {
       build_backend || { echo "run backend st failed."; exit 1; }
       ;;
     "ascendc_api")
-      build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
-      build_st_codegen || { echo "run codegen st failed."; exit 1; }
+      build_st_ascendc_api_optimized || { echo "run ascendc_api st optimized failed."; exit 1; }
       codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
       build_backend || { echo "run backend st failed."; exit 1; }
       build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
