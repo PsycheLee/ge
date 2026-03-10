@@ -26,7 +26,13 @@ inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::Lo
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1, const T &src2,
                            const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  if constexpr (std::is_same_v<T, float>) {
+  if(static_cast<float>(src2) == 0.0f) {
+    Duplicate(dst, 1.0, calCount);
+  } else if (static_cast<float>(src2) == 1.0f) {
+    DataCopy(dst, src1, calCount);
+  } else if (static_cast<float>(src2) == -1.0f) {
+    Reciprocal(dst, src1, calCount);
+  } else if constexpr (std::is_same_v<T, float>) {
     Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
   } else {
     Power(dst, src1, src2, tmp_buf, calCount);
@@ -36,7 +42,13 @@ inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::Lo
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, const AscendC::LocalTensor<T> &src2,
                            const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  if constexpr (std::is_same_v<T, float>) {
+  if(static_cast<float>(src1) == 0.0f) {
+    Duplicate(dst, 1.0, calCount);
+  } else if (static_cast<float>(src1) == 1.0f) {
+    DataCopy(dst, src2, calCount);
+  } else if (static_cast<float>(src1) == -1.0f) {
+    Reciprocal(dst, src2, calCount);
+  } else if constexpr (std::is_same_v<T, float>) {
     Power<T, false, pow_config>(dst, src1, src2, tmp_buf, calCount);
   } else {
     Power(dst, src1, src2, tmp_buf, calCount);
