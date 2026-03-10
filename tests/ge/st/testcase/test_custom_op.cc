@@ -48,6 +48,102 @@
 
 namespace ge {
 using namespace gert;
+namespace {
+Status GenerateTaskForCustomOp(const Node &node,
+                               RunContext &run_context,
+                               std::vector<domi::TaskDef> &tasks) {
+  (void)node;
+  (void)run_context;
+  domi::TaskDef task_def = {};
+  task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
+  task_def.set_sqe_num(5);
+
+  domi::KernelDef *kernel_def = task_def.mutable_kernel();
+  kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+  tasks.push_back(task_def);
+  return SUCCESS;
+}
+
+Status GenerateTaskForMemCopyAync(const Node &node,
+                                  RunContext &run_context,
+                                  std::vector<domi::TaskDef> &tasks) {
+  if ((node.GetType() != MEMCPYASYNC) && (node.GetType() != IDENTITY)) {
+    return SUCCESS;
+  }
+  domi::TaskDef task_def;
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
+  auto kernel_def = task_def.mutable_memcpy_async();
+  kernel_def->set_op_index(node.GetOpDesc()->GetId());
+  kernel_def->set_kind(RT_MEMCPY_ADDR_DEVICE_TO_DEVICE);
+  uint8_t *membase =  run_context.dataMemBase;
+  kernel_def->set_src((uintptr_t)membase + node.GetOpDesc()->GetInputOffset()[0]);
+  kernel_def->set_dst((uintptr_t)membase + node.GetOpDesc()->GetOutputOffset()[0]);
+  tasks.emplace_back(task_def);
+  return SUCCESS;
+}
+void ConstructCustomInputOutputTensor(size_t input_num, size_t output_num,
+                                      std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
+  for (size_t i = 0; i < input_num; i++) {
+    std::vector<float32_t> input_data(2 * 2 * 2 , 0);
+    TensorDesc desc(Shape({2, 2, 2}));
+    ge::Tensor input_tensor{desc};
+    input_tensor.SetData(reinterpret_cast<uint8_t *>(input_data.data()), input_data.size() * sizeof(float32_t));
+    inputs.emplace_back(input_tensor);
+  }
+
+  for (size_t i = 0; i < output_num; ++i) {
+    std::vector<uint8_t> output_data_1(32, 0xff);
+    TensorDesc output_desc_1(Shape({2, 2, 2}));
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+  }
+  return;
+}
+void MockGenerateTask() {
+  auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    if (node.GetType() == CONSTANT) {
+      return SUCCESS;
+    }
+
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AiCoreLib");
+    ge::AttrUtils::SetStr(op_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    ge::AttrUtils::SetStr(op_desc, ge::ATTR_NAME_KERNEL_BIN_ID, op_desc->GetName() + "_fake_id");
+    const char kernel_bin[] = "kernel_bin";
+    vector<char> buffer(kernel_bin, kernel_bin + strlen(kernel_bin));
+    ge::OpKernelBinPtr kernel_bin_ptr = std::make_shared<ge::OpKernelBin>("test", std::move(buffer));
+    op_desc->SetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_KERNEL));
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    tasks.emplace_back(task_def);
+    return SUCCESS;
+  };
+
+  auto rts_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AiCoreLib", aicore_func);
+  MockForGenerateTask("RTSLib", rts_func);
+}
+void *output_addr = nullptr;
+void **args_table = nullptr;
+}
+
 class CustomOpRefreshTest : public testing::Test {
 protected:
   void SetUp() {
@@ -387,7 +483,7 @@ TEST_F(CustomOpRefreshTest, model_execute_ok_with_customop_link_to_add) {
  * 1.argstable的一致性和正确性均为成功，custom_op的args table为Execute流程分配，不走model args table的统一更新
  * 2.从dump图看插入MemcpyAsyncTaskInfo
  */
-TEST_F(FmMemoryRefreshTest, model_execute_ok_with_customop_link_to_add_and_fm_refresh) {
+TEST_F(CustomOpRefreshTest, model_execute_ok_with_customop_link_to_add_and_fm_refresh) {
   MockForGenerateTask("DNN_VM_CUSTOM_OP_STORE", GenerateTaskForCustomOp);
   MockForGenerateTask("RTSLib", GenerateTaskForMemCopyAync);
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
