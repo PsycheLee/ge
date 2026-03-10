@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "graph/load/model_manager/task_info/fe/custom_task_info.h"
+#include "graph/load/model_manager/task_info/ge/custom_task_info.h"
 
 #include "common/checker.h"
 #include "graph/debug/ge_util.h"
@@ -206,6 +206,7 @@ Status CustomTaskInfo::Distribute() {
 Status CustomTaskInfo::Release() {
   rtContext_t ctx = nullptr;
   GE_CHK_RT(rtCtxGetCurrent(&ctx));
+  sink_only_allocator_.reset();
   return SUCCESS;
 }
 
