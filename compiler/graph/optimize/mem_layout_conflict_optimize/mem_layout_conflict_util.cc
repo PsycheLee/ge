@@ -404,7 +404,6 @@ bool MemLayoutConflictUtil::IsAddressRefreshable(const NodePtr &node) {
   }
   // 后续支持地址刷新特性的时候需要调整判断逻辑
   if (node->GetOpDesc()->GetOpKernelLibName() == ge::kCustomOpKernelLibName) {
-    GELOGI("node[%s] addr refreshable is false", node->GetOpDesc()->GetName().c_str());
     return false;
   }
 
