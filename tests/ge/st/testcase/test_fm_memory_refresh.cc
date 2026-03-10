@@ -316,22 +316,6 @@ Status GenerateTaskForRts(const Node &node,
     return ret;
 }
 
-Status GenerateTaskForCustomOp(const Node &node,
-                               RunContext &run_context,
-                               std::vector<domi::TaskDef> &tasks) {
-  (void)node;
-  (void)run_context;
-  domi::TaskDef task_def = {};
-  task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
-  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
-  task_def.set_sqe_num(5);
-
-  domi::KernelDef *kernel_def = task_def.mutable_kernel();
-  kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
-  tasks.push_back(task_def);
-  return SUCCESS;
-}
-
 /**
  *    Data       Const
  *   [2, 3, 4, 5]    [1,2,3,4,5]
@@ -495,8 +479,6 @@ void ConstructIOTensor(std::vector<ge::Tensor> &inputs,
   outputs.emplace_back(output_tensor_2);
 }
 
-void *output_addr = nullptr;
-void **args_table = nullptr;
 }
 
 class FmMemoryRefreshTest : public testing::Test {
@@ -3831,26 +3813,6 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
   ReInitGe();
-}
-
-void ConstructCustomInputOutputTensor(size_t input_num, size_t output_num,
-                                      std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
-  for (size_t i = 0; i < input_num; i++) {
-    std::vector<float32_t> input_data(2 * 2 * 2 , 0);
-    TensorDesc desc(Shape({2, 2, 2}));
-    ge::Tensor input_tensor{desc};
-    input_tensor.SetData(reinterpret_cast<uint8_t *>(input_data.data()), input_data.size() * sizeof(float32_t));
-    inputs.emplace_back(input_tensor);
-  }
-
-  for (size_t i = 0; i < output_num; ++i) {
-    std::vector<uint8_t> output_data_1(32, 0xff);
-    TensorDesc output_desc_1(Shape({2, 2, 2}));
-    ge::Tensor output_tensor_1{output_desc_1};
-    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
-    outputs.emplace_back(output_tensor_1);
-  }
-  return;
 }
 
 /**
