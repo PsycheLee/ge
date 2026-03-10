@@ -635,7 +635,7 @@ class Om2ArgsTable {
   ArgsInfo *GetArgsInfo(size_t index);
   void *GetDevArgAddr(size_t offset);
   void *GetHostArgAddr(size_t offset);
-  aclError UpdateHostArgs(size_t index, uintptr_t addr);
+  aclError UpdateHostArgs(size_t index, const uintptr_t addr);
   aclError CopyArgsToDevice();
  private:
   int64_t args_size_;
