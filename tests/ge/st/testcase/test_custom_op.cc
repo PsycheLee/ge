@@ -48,15 +48,16 @@
 
 namespace ge {
 using namespace gert;
+namespace {
+void *output_addr = nullptr;
+void **args_table = nullptr;
+}
+
 class CustomOpRefreshTest : public testing::Test {
 protected:
   void SetUp() {
-    ModelManager::GetInstance().ClearAicpuSo();
-    MockGenerateTask();
   }
   void TearDown() {
-    OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
-    OpsKernelBuilderRegistry::GetInstance().Unregister("RTSLib");
   }
 };
 
