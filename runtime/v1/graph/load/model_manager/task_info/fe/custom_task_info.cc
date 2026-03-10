@@ -34,7 +34,7 @@ bool IsInputDescValid(const ge::GeTensorDesc &input_desc, size_t &invalid_index_
 
 void GetStorageShape(const ge::GeTensorDesc &input_desc, gert::StorageShape &storage_shape) {
   const auto &dims = input_desc.GetShape().GetDims();
-  GELOGI("********************** shape is %s", input_desc.GetShape().ToString().c_str());
+  GELOGI("shape is %s", input_desc.GetShape().ToString().c_str());
   for (const auto &dim : dims) {
     (void)storage_shape.MutableOriginShape().AppendDim(dim);
     (void)storage_shape.MutableStorageShape().AppendDim(dim);
