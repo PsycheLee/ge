@@ -518,7 +518,9 @@ ge::Status GetDmaParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Exp
       }
     }
 
-    GELOGD("Got dim outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
+    GELOGD("[DMA_PARAMS] need_swap=%d, dim_size=%zu, kMaxDmaLen=%d, first_dim_index=%zu, used_dims=[%s], outer_repeat=%s",
+           need_swap, dim_size, supported_max_dma_len, first_dim_index,
+           GetVecString(used_dims).c_str(), outer_repeat.Str().get());
   }
   return ge::SUCCESS;
 }
@@ -676,8 +678,8 @@ StrideResult CalculateStride(const TensorShapeInfo &shape_info, const bool is_ub
     return result;
   }
   auto expr = ge::sym::Sub(filtered_strides[block_count_idx], filtered_repeats[filtered_dim_size - 1]);
-  GELOGD("%s, block_count_idx=%d, %s=[%s], need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
-         node_info.ToString().c_str(), block_count_idx, stride_type, Str(expr).c_str(), need_swap, actually_swap,
+  GELOGD("[STRIDE_CALC] %s: %s, block_count_idx=%d, stride=%s, need_swap=%d, actually_swap=%d, filtered_dim_size=%d",
+         node_info.ToString().c_str(), stride_type, block_count_idx, Str(expr).c_str(), need_swap, actually_swap,
          filtered_dim_size);
   return StrideResult(expr, block_count_idx);
 }
@@ -942,8 +944,8 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
   non_swap_perf.cache_line_config = perf_res.cache_line_config;
   swap_perf.cache_line_config = perf_res.cache_line_config;
   const size_t dim_size = node_info.input_dims.size();
-  GELOGD("Begin to get dma perf, dim size [%zu], node name[%s], supported_max_dma_len[%d].", dim_size,
-         node_info.name.c_str(), supported_max_dma_len);
+  GELOGD("[DMA_PERF] %s: BEGIN GetDmaPerf, dim_size=%zu, input_dims=[%s], supported_max_dma_len=%d, need_swap=%d",
+         node_info.name.c_str(), dim_size, GetVecString(node_info.input_dims).c_str(), supported_max_dma_len, need_swap);
   if (static_cast<int32_t>(dim_size) <= supported_max_dma_len) {
     GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, supported_max_dma_len));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, ge::sym::kSymbolOne, node_info.input_dims, non_swap_perf));
@@ -954,10 +956,13 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, non_swap_outer_repeat, used_dims, non_swap_perf));
     GELOGD("Perf without swap is [%s]", non_swap_perf.ToString().c_str());
     if (need_swap) {
+      GELOGD("[DMA_PERF] %s: swap path start, swap_used_dims will be calculated", node_info.name.c_str());
       GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, swap_outer_repeat, swap_used_dims, supported_max_dma_len, true));
       GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, supported_max_dma_len, true));
       GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, swap_outer_repeat, swap_used_dims, swap_perf));
-      GELOGD("Perf with swap is [%s]", swap_perf.ToString().c_str());
+      GELOGD("[DMA_PERF] %s: Perf with swap is [%s], swap_used_dims=[%s], swap_outer_repeat=%s",
+             node_info.name.c_str(), swap_perf.ToString().c_str(),
+             GetVecString(swap_used_dims).c_str(), swap_outer_repeat.Str().get());
     }
     GELOGD("The input dim is [%s]", GetVecString(node_info.input_dims).c_str());
     GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res), "Update swap perf failed, node=%s",
