@@ -1081,6 +1081,7 @@ void ExecuteDynamicOnlineGraph(Graph &graph,
   std::vector<Tensor> outputs;
   EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
   session.RemoveGraph(graph_id);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
 }
 
 void EXPECT_ExecuteDynamicOnlineInfer(Graph &graph,
@@ -1161,6 +1162,7 @@ void BuildAndExecDynamicOnlineModelExp(Status status) {
     EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
   }
   session.RemoveGraph(graph_id);
+  DumpManager::GetInstance().RemoveDumpProperties(session.GetSessionId());
 }
 
 void ExecDynamicOfflineModel(GeExecutor &ge_executor, uint32_t model_id) {
@@ -1640,6 +1642,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_invalid_ac_parallel_enable) {
   EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
   session.RemoveGraph(graph_id);
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+  DumpManager::GetInstance().RemoveDumpProperties(0);
 }
 
 TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_ac_parallel_enable) {
@@ -1727,6 +1730,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTrainingWithNpuGetFloatStatus) {
   std::vector<Tensor> outputs;
   EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
   session.RemoveGraph(graph_id);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
 }
 
 TEST_F(DynamicGraphTest, TestDynamicTraining_String_Type) {
