@@ -40,6 +40,7 @@
 #include "ge_context.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "register/core_num_utils.h"
+#include "acl/acl_rt.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -1745,7 +1746,7 @@ Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const
 
    size_t free_mem = 0U;
    size_t total_mem_size = 0U;
-   if (rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size) == RT_ERROR_NONE) {
+   if (aclrtGetMemInfo(ACL_HBM_MEM, &free_mem, &total_mem_size) == ACL_SUCCESS) {
      GELOGI("Change memory_size from platform %lu to rts %zu bytes.",
             platform_info.soc_info.memory_size, total_mem_size);
      platform_info.soc_info.memory_size = total_mem_size;
