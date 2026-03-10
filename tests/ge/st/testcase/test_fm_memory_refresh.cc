@@ -1,9 +1,9 @@
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This program is free software, you can redistribute it and/or modify it under the terms and conditions of 
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, 
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
@@ -44,9 +44,12 @@
 #include "hcom/hcom_topo_info.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "graph/custom_op_factory.h"
+#include "graph/custom_op.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {
+using namespace gert;
 namespace {
 class ExternalAllocatorUtStub : public Allocator {
  public:
@@ -234,7 +237,6 @@ Status GenerateTaskForMemCopyAync(const Node &node,
   if ((node.GetType() != MEMCPYASYNC) && (node.GetType() != IDENTITY)) {
     return SUCCESS;
   }
-
   domi::TaskDef task_def;
   task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_MEMCPY_ASYNC));
   auto kernel_def = task_def.mutable_memcpy_async();
@@ -312,6 +314,22 @@ Status GenerateTaskForRts(const Node &node,
     Status ret = GenerateTaskForMemCopyAync(node, run_context, tasks);
     ret = GenerateTaskForStreamSwitch(node, run_context, tasks);
     return ret;
+}
+
+Status GenerateTaskForCustomOp(const Node &node,
+                               RunContext &run_context,
+                               std::vector<domi::TaskDef> &tasks) {
+  (void)node;
+  (void)run_context;
+  domi::TaskDef task_def = {};
+  task_def.set_stream_id(node.GetOpDesc()->GetStreamId());
+  task_def.set_type(static_cast<uint32_t>(ModelTaskType::MODEL_TASK_CUSTOM_KERNEL));
+  task_def.set_sqe_num(5);
+
+  domi::KernelDef *kernel_def = task_def.mutable_kernel();
+  kernel_def->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+  tasks.push_back(task_def);
+  return SUCCESS;
 }
 
 /**
@@ -476,9 +494,11 @@ void ConstructIOTensor(std::vector<ge::Tensor> &inputs,
   output_tensor_2.SetData(output_data_2.data(), output_data_2.size());
   outputs.emplace_back(output_tensor_2);
 }
+
+void *output_addr = nullptr;
+void **args_table = nullptr;
 }
 
-using namespace gert;
 class FmMemoryRefreshTest : public testing::Test {
  protected:
   void SetUp() {
@@ -3813,6 +3833,26 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   ReInitGe();
 }
 
+void ConstructCustomInputOutputTensor(size_t input_num, size_t output_num,
+                                      std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
+  for (size_t i = 0; i < input_num; i++) {
+    std::vector<float32_t> input_data(2 * 2 * 2 , 0);
+    TensorDesc desc(Shape({2, 2, 2}));
+    ge::Tensor input_tensor{desc};
+    input_tensor.SetData(reinterpret_cast<uint8_t *>(input_data.data()), input_data.size() * sizeof(float32_t));
+    inputs.emplace_back(input_tensor);
+  }
+
+  for (size_t i = 0; i < output_num; ++i) {
+    std::vector<uint8_t> output_data_1(32, 0xff);
+    TensorDesc output_desc_1(Shape({2, 2, 2}));
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+  }
+  return;
+}
+
 /**
  * 用例描述：fm可刷新场景，fm地址段不变，多次执行模型，args table正确
  *
@@ -6502,7 +6542,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  
+
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -6617,7 +6657,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallo
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  
+
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -6735,7 +6775,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMa
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  
+
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -8187,7 +8227,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_dynamic_0001) {
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 5));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  
+
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -8257,6 +8297,7 @@ Graph BuildDataNetoutputGraph() {
   auto graph = ToGeGraph(simple_d2o);
   return graph;
 }
+
 
 Status GenerateTaskForMemcpyAddrAsync(const Node &node, RunContext &run_context,
                                       std::vector<domi::TaskDef> &tasks, std::string (*builder)(size_t)) {
