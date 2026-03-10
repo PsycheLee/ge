@@ -41,7 +41,7 @@ graphStatus CreateMMSubgraphAttr(const NodePtr &node, vector<const Node *> &comp
   const auto &sub_graph = ComGraphMakeShared<ComputeGraph>(kMatmulSubgraph + node->GetName());
   GE_ASSERT_NOTNULL(sub_graph);
   for (auto *org_node : compute_ops) {
-    if ((org_node->GetType() == "MatMulV3") || (org_node->GetType() == "BatchMatMulV3")) {
+    if ((org_node->GetType() == kMMV3Type) || (org_node->GetType() == kBMMV3Type)) {
       const auto &op_desc = GraphUtils::CopyOpDesc(org_node->GetOpDesc(), nullptr);
       GE_ASSERT_NOTNULL(op_desc);
       op_desc->SetName(org_node->GetName());
@@ -165,7 +165,16 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
            node->GetName().c_str(), origin_nodes.size());
     return true;
   }
-  // step4: compute node num
+  // step4: mm to vector
+  if (origin_nodes.size() == kNumOne) {
+    auto origin_node = origin_nodes.at(0);
+    GE_ASSERT_NOTNULL(origin_node);
+    if ((origin_node->GetType() == kMMV3Type) || (origin_node->GetType() == kBMMV3Type)) {
+      GELOGI("Skip lifting node: %s, as it is matmul conv to vector", node->GetName().c_str());
+      return true;
+    }
+  }
+  // step5: compute node num
   vector<const Node*> compute_nodes = AutofuseUtils::GetComputeOps(origin_nodes);
   if (compute_nodes.size() >= min_compute_nodes) {
     GELOGD("Skip lifting node：%s, as num fused nodes num %zu >= %zu",
