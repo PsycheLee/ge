@@ -842,6 +842,21 @@ HcclResult HcomOpsKernelInfoStore::CheckHcomOpMemSize(DevType deviceType, u64 co
 
   return HCCL_SUCCESS;
 }
+<<<<<<< HEAD
+=======
+bool HcomOpsKernelInfoStore::UsingOpenSource() {
+  HCCL_INFO("[HcomOpsKernelInfoStore] enter UsingOpenSource");
+  DevType deviceType = HcomGetDeviceType();
+  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
+  const char *expMode = getenv("HCCL_OP_EXPANSION_MODE");
+  HCCL_INFO("[HcomOpsKernelInfoStore] UsingOpenSource: deviceType[%d]", deviceType);
+  if (deviceType < DevType::DEV_TYPE_910_95)
+    return false;
+  if (indOp != nullptr && strcmp(indOp, "") != 0)
+    return true;
+  return false;
+}
+>>>>>>> 4055e253... add graph opt change
 
 HcclResult HcomOpsKernelInfoStore::HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec,
                                                      u32 shapeType, const int64_t &comm, const std::string &group,
