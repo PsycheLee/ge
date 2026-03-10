@@ -847,10 +847,9 @@ bool HcomOpsKernelInfoStore::UsingOpenSource() {
   DevType deviceType = HcomGetDeviceType();
   const char *indOp = getenv("HCCL_INDEPENDENT_OP");
   const char *expMode = getenv("HCCL_OP_EXPANSION_MODE");
+  HCCL_INFO("[HcomOpsKernelInfoStore] UsingOpenSource: deviceType[%d]", deviceType);
   if (deviceType < DevType::DEV_TYPE_910_95)
     return false;
-  // if (expMode != nullptr && strcmp(expMode, "AI_CPU"))
-  //   return true;
   if (indOp != nullptr && strcmp(indOp, "") != 0)
     return true;
   return false;
