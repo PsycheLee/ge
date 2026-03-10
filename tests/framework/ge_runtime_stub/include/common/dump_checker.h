@@ -72,12 +72,12 @@ class DumpChecker {
   }
 
   uint32_t GetLoadOpMappingInfoSize() {
-    printf("xxxxxxxxxxxxxxxxxxx%d", op_mapping_info.flag());
+    printf("xxxxxxxxxxxxxxxxxxx%d", load_op_mapping_infos_.size());
     return load_op_mapping_infos_.size();
   }
 
   uint32_t GetUnLoadOpMappingInfoSize() {
-    printf("zzzzzzzzzzzzzzzzzzz%d", op_mapping_info.flag());
+    printf("zzzzzzzzzzzzzzzzzzz%d", unload_op_mapping_infos_.size());
     return unload_op_mapping_infos_.size();
   }
 
