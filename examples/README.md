@@ -4,7 +4,9 @@
 
 | 样例                                   | 样例链接                                                     |
 |--------------------------------------| ------------------------------------------------------------ |
-| 基于Onnx ResNet-50网络（单输入、单Batch）实现图片分类样例 | [README](acl/1_sample_resnet50_imagenet_classification/README.md) |
+| 基于Onnx ResNet-50网络（单输入、单Batch）实现图片分类样例 | [README](acl/1_sample_resnet50_imagenet_classification/README.md) 
+| 基于Onnx ResNet-50网络（单输入、多Batch）实现图片分类样例 | [README](acl/2_sample_resnet50_imagenet_classification_dynmaic_batch/README.md) |
+| 基于Onnx Qwen网络（单输入、单Batch）实现LLM样例 | [README](acl/3_sample_qwen_llm/README.md) 
 | 自定义ES API样例                          | [README](custom_es_api/README.md)                            |
 | Dflow样例                              | [README](dflow/README.md)                                    |
 | ES构图样例                               | [README](es/README.md)                                       |
