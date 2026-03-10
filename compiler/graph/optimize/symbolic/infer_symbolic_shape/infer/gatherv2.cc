@@ -122,5 +122,38 @@ graphStatus InferShape4Gather(gert::InferSymbolShapeContext *context) {
 
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(GatherV2).InferSymbolShape(InferShape4GatherV2);
 IMPL_OP_INFER_SYMBOL_SHAPE_INNER(Gather).InferSymbolShape(InferShape4Gather);
+
+graphStatus InferShape4GatherNd(gert::InferSymbolShapeContext *context) {
+  const auto data_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(data_shape);
+  const int64_t data_dim = data_shape->GetDimNum();
+  GELOGW("[xxx debug]data_dim is %lld", data_dim);
+
+  const auto indices_shape = context->GetInputSymbolShape(1);
+  GE_UNSUPPORTED_IF_NULL(indices_shape);
+  const int64_t indices_dim = indices_shape->GetDimNum();
+  GELOGW("[xxx debug]indices_dim is %lld", indices_dim);
+  GE_ASSERT_TRUE(indices_dim >= 1, "indices_dim must be >= 1, but got %lld", indices_dim);
+  
+  const auto k_symbol = indices_shape->GetDim(indices_dim - 1);
+  int64_t k_value = -1;
+  if (!k_symbol.GetConstValue<int64_t>(k_value) || k_value < 0 || k_value > data_dim) {
+    GELOGW("Invalid last indices value %lld, data dim %lld, node %s.", k_value, data_dim, context->GetNodeName());
+    return UNSUPPORTED;
+  }
+  GELOGW("[xxx debug]k_value is %lld", k_value);
+  
+  const auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
+  for (int64_t i = 0; i < indices_dim - 1; ++i) {
+    out_shape->AppendDim(indices_shape->GetDim(i));
+  }
+  for (int64_t i = k_value; i < data_dim; ++i) {
+    out_shape->AppendDim(data_shape->GetDim(i));
+  }
+  
+  return GRAPH_SUCCESS;
+}
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(GatherNd).InferSymbolShape(InferShape4GatherNd);
 }  // namespace
 }  // namespace ge
