@@ -1551,6 +1551,10 @@ std::string TilingLib::GetTilingIncludeHead(bool is_cv) const {
   ss << "#include <sstream>" << std::endl;
   ss << "#include <cmath>" << std::endl;
   ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
+  if (is_cv) {
+    ss << "int32_t get_g_basen_basem_align();" << std::endl;
+    ss << "void set_g_basen_basem_align(int32_t value);" << std::endl;
+  }
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/kernel_context.h\"" << std::endl;

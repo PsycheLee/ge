@@ -1019,8 +1019,6 @@ GET_TILING_DATA_PTR_WITH_STRUCT({struct_name}, tmpTilingData, tmpTilingGM);
     class_body += f"const int32_t basen_align = ({data_prefix}.baseN + ub_align_value - 1) " \
                   f"/ ub_align_value * ub_align_value;\n"
     class_body += f"const int32_t basen_basem_align = ({data_prefix}.baseM * basen_align) / 2 + basen_align;\n"
-    class_body += f"int32_t get_g_basen_basem_align();\n"
-    class_body += f"void set_g_basen_basem_align(int32_t value);\n"
     if (is_matmul_relu_fixpip(tiling_info, cube_info)):
         class_body += f"#define CV_RELU_FIXPIP_MODE 1\n"
 
