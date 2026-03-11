@@ -24,14 +24,14 @@
 #include "framework/omg/omg_inner_types.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/types.h"
-#include "common/proto_util.h"
+#include "common/proto_util/proto_util.h"
 #include "graph/ge_local_context.h"
 #include "graph_metadef/graph/utils/file_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/manager/graph_var_manager.h"
 #include "common/math/math_util.h"
-#include "common/file_constant_utils.h"
+#include "common/file_constant_utils/file_constant_utils.h"
 #include "common/helper/file_saver.h"
 #include "common/model/model_introduction.h"
 #include "common/model/model_compress_manager.h"
@@ -41,7 +41,6 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "register/core_num_utils.h"
 #include "acl/acl_rt.h"
-#include "acl/acl_base_rt.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -1592,17 +1591,17 @@ Status ModelHelper::InitRuntimePlatform() {
   int32_t device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&device_id));
   // init platform info
-  const char *soc_version = aclrtGetSocName();
-  GE_ASSERT_NOTNULL(soc_version);
+  char_t soc_version[kSocVersionLen] = {};
+  GE_ASSERT_RT_OK(rtGetSocVersion(soc_version, static_cast<uint32_t>(sizeof(soc_version))));
   GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().InitRuntimePlatformInfos(std::string(soc_version)) == 0U,
       "[Init][PlatformInfo]init runtime platform info failed, SocVersion = %s", soc_version);
 
-  int64_t aicore_num = 0U;
-  GE_ASSERT_RT_OK(aclrtGetDeviceInfo(device_id, ACL_DEV_ATTR_AICORE_CORE_NUM, &aicore_num));
+  uint32_t aicore_num = 0U;
+  GE_ASSERT_RT_OK(rtGetAiCoreCount(&aicore_num));
   int64_t vec_core_num = 0U;
   // some chips has no vector core
-  GE_ASSERT_RT_OK(aclrtGetDeviceInfo(static_cast<uint32_t>(device_id),
- 	                                   ACL_DEV_ATTR_VECTOR_CORE_NUM, &vec_core_num));
+  GE_ASSERT_RT_OK(rtGetDeviceInfo(static_cast<uint32_t>(device_id),
+                                  kModuleTypeVectorCore, kInfoTypeCoreNum, &vec_core_num));
 
   fe::PlatFormInfos platform_infos;
   GE_ASSERT_TRUE(
@@ -1643,8 +1642,8 @@ Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos, fe::Plat
   int32_t device_id = -1;
   GE_CHK_RT_RET(aclrtGetDevice(&device_id));
 
-  const char *soc_version = aclrtGetSocName();
-  GE_ASSERT_NOTNULL(soc_version);
+  char_t soc_version[kSocVersionLen] = {0};
+  GE_CHK_RT_RET(rtGetSocVersion(soc_version, kSocVersionLen));
 
   GE_ASSERT_SUCCESS(CoreNumUtils::GetGeDefaultPlatformInfo(soc_version, origin_platform_info));
 
@@ -1654,7 +1653,7 @@ Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos, fe::Plat
 
   GE_CHK_STATUS_RET(SetPlatformInfos(soc_version, platform_info, platform_infos), "Set platform infos failed.");
 
-  GELOGD("Succeed to handle device info, device id: %d, soc_version: %s, virtual_type: %d.", device_id, soc_version,
+  GELOGD("Succeed to handle device info, device id: %d, soc_version: %s, virtual_type: %d.", device_id, static_cast<char_t*>(soc_version),
          virtual_type);
   return SUCCESS;
 }
@@ -1726,8 +1725,7 @@ Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const
     return SUCCESS;
   }
   int64_t aic_core_cnt = 0;
-  if (aclrtGetDeviceInfo(static_cast<uint32_t>(device_id),
-      ACL_DEV_ATTR_AICORE_CORE_NUM, &aic_core_cnt) != RT_ERROR_NONE) {
+  if (rtGetDeviceInfo(static_cast<uint32_t>(device_id), kModuleTypeAicore, kInfoTypeCoreNum, &aic_core_cnt) != RT_ERROR_NONE) {
     GELOGE(FAILED, "Failed to get AICore count from device.");
     return FAILED;
   }
@@ -1738,7 +1736,7 @@ Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const
 
   int64_t vector_core_cnt = kModuleTypeVectorCore;
   // some chips have no vector core
-  (void)aclrtGetDeviceInfo(static_cast<uint32_t>(device_id), ACL_DEV_ATTR_VECTOR_CORE_NUM, &vector_core_cnt);
+  (void)rtGetDeviceInfo(static_cast<uint32_t>(device_id), kModuleTypeVectorCore, kInfoTypeCoreNum, &vector_core_cnt);
 
   // 用从rts获取到的核数刷新platform info
   UpdateCoreCountWithRuntime(AICORE_NUM, ai_core_cnt_ini, aic_core_cnt,
@@ -1748,7 +1746,7 @@ Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const
 
    size_t free_mem = 0U;
    size_t total_mem_size = 0U;
-   if (aclrtGetMemInfo(ACL_HBM_MEM, &free_mem, &total_mem_size) == RT_ERROR_NONE) {
+   if (rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size) == RT_ERROR_NONE) {
      GELOGI("Change memory_size from platform %lu to rts %zu bytes.",
             platform_info.soc_info.memory_size, total_mem_size);
      platform_info.soc_info.memory_size = total_mem_size;
