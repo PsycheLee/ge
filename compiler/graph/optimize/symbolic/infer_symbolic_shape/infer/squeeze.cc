@@ -63,7 +63,7 @@ graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
   GE_UNSUPPORTED_IF_NULL(in_shape);
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
-  const auto optional_axes_shape = context->GetOptionalInputSymbolShape(0);
+  const auto optional_axes_shape = context->GetOptionalInputSymbolShape(1);
   if (optional_axes_shape == nullptr || optional_axes_shape->GetDimNum() == 0) {
     GELOGI("SqueezeV3: axes is empty, squeeze all dims with value 1.");
     // 传入的轴为空，压缩所有维度等于的1维度
@@ -76,6 +76,7 @@ graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
   } else {
     GELOGI("SqueezeV3: axes is not empty, squeeze dims with axes. axes shape dim num: %ld", optional_axes_shape->GetDimNum());
     const auto optional_axes_tensor = context->GetOptionalInputSymbolTensor(0);
+    GE_ASSERT_NOTNULL(optional_axes_tensor);
     const auto axes = optional_axes_tensor->GetSymbolicValue();
     GELOGI("SqueezeV3: axes size: %ld", axes->size());
     // 传入的轴不为空，根据axes入参压缩维度值等于1的维度
