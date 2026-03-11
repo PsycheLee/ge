@@ -1006,7 +1006,7 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
     }
     // 销毁 OpParamGraphMode
     HcceDestroyOpParamGraphMode(opParamPtr);
-    HCCL_INFO("[HcomCalcOpRunningParam] end opensource produce");
+    HCCL_INFO("[HcomGraphOptimizer][HcomCalcOpRunningParam] end opensource produce");
   } else {
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
