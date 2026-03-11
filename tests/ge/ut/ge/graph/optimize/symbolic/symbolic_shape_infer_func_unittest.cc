@@ -2254,7 +2254,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
-  const auto func = GetInferFunc("Squeeze");
+  const auto func = GetInferFunc("SqueezeV3");
   ASSERT_TRUE(func.first != nullptr);
 
   InferSymbolShapeContextTestBuilder builder("SqueezeV3", "squeezeV3");
