@@ -62,7 +62,7 @@ function(do_add_codegen_e2e_st_test)
     target_include_directories(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE ${ARG_WORKDIR})
     target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main)
     target_compile_options(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE -DAUTO_FUSE_DEVICE=1)
-    #gtest_discover_tests(${E2E_ST2_EXE_KERNEL_EXE_NAME})
+    gtest_discover_tests(${E2E_ST2_EXE_KERNEL_EXE_NAME})
 endfunction()
 
 macro(add_codegen_e2e_st_test)
