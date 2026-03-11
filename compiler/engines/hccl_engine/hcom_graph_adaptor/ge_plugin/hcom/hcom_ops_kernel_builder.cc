@@ -755,7 +755,8 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
       HcceDestroyOpParamGraphMode(opParamPtr);
       return HCCL_E_INTERNAL;
     }
-    HCCL_INFO("[HcomCalcOpRunningParam] end opensource produce");
+    HcceDestroyOpParamGraphMode(opParamPtr);
+    HCCL_INFO("[HcomOpsKernelBuilder][HcomCalcOpRunningParam] end opensource produce");
   } else {
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
@@ -817,12 +818,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
                          sCollectiveType.c_str()),
               HCCL_E_INTERNAL);
   CHK_RET(SetAttachedStreamInfoList(node, sGroup));
-  
-  // 释放 OpParamGraphMode
-  if (opParamPtr != nullptr) {
-    HcceDestroyOpParamGraphMode(opParamPtr);
-  }
-  
+
   return HCCL_SUCCESS;
 }
 
