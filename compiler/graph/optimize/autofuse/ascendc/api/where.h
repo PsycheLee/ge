@@ -286,8 +286,8 @@ inline __aicore__ void WherePartition2Buffer(AscendC::LocalTensor<uint8_t> &tmp_
   constexpr uint32_t partition_number = sizeof(half) + sizeof(float);
 
   uint32_t rest_buf_byte_size = tmp_buf.GetSize() - used_size;
-  uint32_t each_part_buf_byte_size =
-      rest_buf_byte_size / partition_number / ONE_REPEAT_BYTE_SIZE * ONE_REPEAT_BYTE_SIZE;
+  uint32_t each_part_buf_byte_size = rest_buf_byte_size / partition_number / (ONE_REPEAT_BYTE_SIZE * sizeof(float)) *
+                                     (ONE_REPEAT_BYTE_SIZE * sizeof(float));
 
   params.mask_cast_buf = tmp_buf[used_size].template ReinterpretCast<half>();
   params.mask_cast_buf.SetSize(each_part_buf_byte_size);
@@ -305,8 +305,8 @@ inline __aicore__ void WherePartition3Buffer(AscendC::LocalTensor<uint8_t> &tmp_
   constexpr uint32_t partition_number = sizeof(half) + sizeof(float) + sizeof(float);
 
   uint32_t rest_buf_byte_size = tmp_buf.GetSize() - used_size;
-  uint32_t each_part_buf_byte_size =
-      rest_buf_byte_size / partition_number / ONE_REPEAT_BYTE_SIZE * ONE_REPEAT_BYTE_SIZE;
+  uint32_t each_part_buf_byte_size = rest_buf_byte_size / partition_number / (ONE_REPEAT_BYTE_SIZE * sizeof(float)) *
+                                     (ONE_REPEAT_BYTE_SIZE * sizeof(float));
 
   params.mask_cast_buf = tmp_buf[used_size].template ReinterpretCast<half>();
   params.mask_cast_buf.SetSize(each_part_buf_byte_size);
