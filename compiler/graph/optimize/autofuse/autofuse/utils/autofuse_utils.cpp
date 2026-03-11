@@ -11,6 +11,9 @@
 #include "autofuse_utils.h"
 #include <queue>
 #include <numeric>
+#include <unordered_map>
+#include <regex>
+#include <algorithm>
 #include <google/protobuf/text_format.h>
 #include "nlohmann/json.hpp"
 #include "autofuse_attrs.h"
@@ -140,6 +143,119 @@ std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name)
     }
   }
   return stream_file_name;
+}
+
+bool IsFusedFormat(const std::vector<std::string>& parts) {
+  if (parts.size() < 3) return false;
+  return (parts[0] == "autofuse" && parts[1] == "fused" && IsNumber(parts[2]));
+}
+
+bool IsNormalFormat(const std::vector<std::string>& parts) {
+  if (parts.size() < 2) return false;
+  return (parts[0] == "autofuse" && IsNumber(parts[1]));
+}
+
+bool IsNumber(const std::string& str) {
+  return !str.empty() && std::all_of(str.begin(), str.end(), ::isdigit);
+}
+
+void ParseTypePart(const std::string& part, std::string& type, int& count) {
+  // 找到第一个非数字字符的位置
+  auto it = std::find_if(part.begin(), part.end(), [](char c) {
+    return !::isdigit(c);
+  });
+
+  if (it == part.begin()) {
+    // 没有数字前缀，计数为1
+    type = part;
+    count = 1;
+  } else {
+    // 提取数字和type
+    std::string num_str(part.begin(), it);
+    count = std::stoi(num_str);
+    type = std::string(it, part.end());
+  }
+  return;
+}
+
+std::unordered_map<std::string, int> CountTypes(const std::vector<std::string>& parts, int start_idx, int end_idx = -1) {
+  std::unordered_map<std::string, int> type_count;
+  int actual_end = (end_idx == -1) ? parts.size() : end_idx;
+
+  for (int i = start_idx; i < actual_end; ++i) {
+    std::string type;
+    int count;
+    ParseTypePart(parts[i], type, count);
+    type_count[type] += count;
+  }
+  return type_count;
+}
+
+std::string CountToStr(const std::unordered_map<std::string, int>& type_count) {
+  std::string result;
+  for (const auto& pair : type_count) {
+    if (!result.empty()) {
+      result += "_";
+    }
+    result += std::to_string(pair.second) + pair.first;
+  }
+  return result;
+}
+
+std::string ProcessFusedFormat(const std::vector<std::string>& parts) {
+  // 找到第一个以Concat开头的type位置（不区分大小写开头）
+  int concat_idx = -1;
+  for (int i = 3; i < parts.size(); ++i) {
+    std::string type;
+    int count;
+    ParseTypePart(parts[i], type, count);
+    // 判断是否以Concat开头（忽略大小写）
+    std::string lower_type = type;
+    std::transform(lower_type.begin(), lower_type.end(), lower_type.begin(), ::tolower);
+    if (lower_type.substr(0, 6) == "concat") {
+      concat_idx = i;
+      break;
+    }
+  }
+
+  std::string result = "autofuse_fused_" + parts[2];
+  std::unordered_map<std::string, int> before_concat, after_concat;
+
+  if (concat_idx != -1) {
+    // 统计Concat前的type
+    before_concat = CountTypes(parts, 3, concat_idx);
+    // 统计Concat本身
+    std::string concat_type;
+    int concat_count;
+    ParseTypePart(parts[concat_idx], concat_type, concat_count);
+    // 统计Concat后的type
+    after_concat = CountTypes(parts, concat_idx + 1);
+
+    // 拼接结果
+    if (!before_concat.empty()) {
+      result += "_" + CountToStr(before_concat);
+    }
+    result += "_" + std::to_string(concat_count) + concat_type;
+    if (!after_concat.empty()) {
+      result += "_" + CountToStr(after_concat);
+    }
+  } else {
+    // 没有找到Concat，直接统计所有type
+    auto all_types = CountTypes(parts, 3);
+    result += "_" + CountToStr(all_types);
+  }
+  return result;
+}
+
+std::string ProcessNormalFormat(const std::vector<std::string>& parts) {
+  // 统计数字后的所有type
+  auto type_count = CountTypes(parts, 2);
+  // 拼接结果
+  std::string result = "autofuse_" + parts[1];
+  if (!type_count.empty()) {
+    result += "_" + CountToStr(type_count);
+  }
+  return result;
 }
 
 void AutofuseUtils::DumpGraphToOnnx(const ge::ComputeGraph &compute_graph, const std::string &module_name,
@@ -673,4 +789,19 @@ std::vector<const ge::Node *> AutofuseUtils::GetComputeOps(const std::vector<con
   return compute_ops;
 }
 
+std::string AutofuseUtils::SimplifyNodeName(const std::string& node_name) {
+  // 1. 拆分node_name为各个部分
+  std::vector<std::string> parts = StringUtils::Split(node_name, '_');
+  if (parts.empty()) {
+    return node_name; // 空输入直接返回
+  }
+  // 2. 判断是哪种格式的node_name
+  if (IsFusedFormat(parts)) {
+    return ProcessFusedFormat(parts);
+  } else if (IsNormalFormat(parts)) {
+    return ProcessNormalFormat(parts);
+  } else {
+    return node_name; // 不支持的格式直接返回原字符串
+  }
+}
 }  // namespace ge
