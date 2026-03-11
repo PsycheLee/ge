@@ -1358,6 +1358,7 @@ HcclResult HcomGraphOptimizer::GetOriginalGraphShapeTypeFromDesc(const ge::OpDes
   return HCCL_SUCCESS;
 }
 
+
 HcclResult HcomGraphOptimizer::SetHcomOpParam(const ge::Node &node, HcomOpParam *hcomOpParam,
                                               std::string &sCollectiveType, std::string &sGroup,
                                               std::string &socVersion, std::vector<int64_t> &sendCountMatrix,
