@@ -10,6 +10,7 @@
 
 #include "common/om2/codegen/om2_model_utils.h"
 #include <cinttypes>
+#include <algorithm>
 #include "common/checker.h"
 #include "common/om2/codegen/ast/ast_nodes.h"
 #include "common/ge_common/debug/ge_log.h"
@@ -172,8 +173,10 @@ Status Om2ModelUtils::GenInputAddrCode(TaskDistributionContext &context, std::ve
       if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, input_offset, 0)) {
         return FAILED;
       }
-      if (context.model_io_offsets.find(input_offset) != context.model_io_offsets.end()) {
+      auto it = std::find(context.model_io_offsets.begin(), context.model_io_offsets.end(), input_offset);
+      if (it != context.model_io_offsets.end()) {
         input_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
+        input_addr_nodes.back().index = std::distance(context.model_io_offsets.begin(), it);
       }
       GE_ASSERT_SUCCESS(GetOrCreateInputVarName(context, i, non_const_index, input_offsets,
                                                    input_ptr_name, input_addr_nodes.back().nodes));
@@ -247,8 +250,10 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
     if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[i], 0)) {
       return FAILED;
     }
-    if (context.model_io_offsets.find(v_output_offset[i]) != context.model_io_offsets.end()) {
+    auto it = std::find(context.model_io_offsets.begin(), context.model_io_offsets.end(), v_output_offset[i]);
+    if (it != context.model_io_offsets.end()) {
       output_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
+      output_addr_nodes.back().index = std::distance(context.model_io_offsets.begin(), it);
     }
     output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(context.ast_ctx,
       "  auto " + output_ptr_name + " = GET_ADDR(total_dev_mem_ptr_, " +
