@@ -73,7 +73,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult SetAttachedStreamInfoList(ge::Node &node, const std::string &group);  // 设置附属从流信息
   HcclResult TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef, const std::string sCollectiveType,
                                  const u32 aivCoreLimit);
-  bool IsUsingOpenSource() const;
+  HcclResult IsUsingOpenSource(bool &opensource) const;
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
