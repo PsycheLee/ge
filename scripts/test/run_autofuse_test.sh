@@ -489,6 +489,7 @@ run_codegen_one_e2e_st() {
   fi
   RUN_TEST_CASE=${OUTPUT_PATH}/${test_name} && ${RUN_TEST_CASE}
 }
+export -f run_codegen_one_e2e_st
 
 run_backend_one_e2e_st() {
   test_name="$1"
@@ -502,6 +503,7 @@ run_backend_one_e2e_st() {
   fi
   RUN_TEST_CASE=${OUTPUT_PATH}/${test_name} && ${RUN_TEST_CASE}
 }
+export -f run_backend_one_e2e_st
 
 codegen_e2e_st() {
   echo "$(date '+%F %T') create build directory and build ascgen-dev";
@@ -611,14 +613,21 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+  
+  # 并行执行ST测试
+  echo "$(date '+%F %T') start running codegen e2e_st tests in parallel with ${THREAD_NUM} threads"
+  echo "$MAKE_TARGET_LIST" | xargs -n 1 -P ${THREAD_NUM} -I {} bash -c '
+    run_codegen_one_e2e_st "{}" || {
+      echo "execute command: run {} failed."
+      exit 1
+    }
+  '
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen e2e_st tests failed."
+    unset LD_LIBRARY_PATH
+    return 1
+  fi
+  
   unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') codegen e2e_st execute success!"
 }
@@ -759,14 +768,21 @@ build_backend() {
   fi
   echo "$(date '+%F %T') make backend_e2e_st end"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_backend_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+  
+  # 并行执行ST测试
+  echo "$(date '+%F %T') start running backend e2e_st tests in parallel with ${THREAD_NUM} threads"
+  echo "$MAKE_TARGET_LIST" | xargs -n 1 -P ${THREAD_NUM} -I {} bash -c '
+    run_backend_one_e2e_st "{}" || {
+      echo "execute command: run {} failed."
+      exit 1
+    }
+  '
+  if [ $? -ne 0 ]; then
+    echo "execute command: run backend e2e_st tests failed."
+    unset LD_LIBRARY_PATH
+    return 1
+  fi
+  
   unset LD_LIBRARY_PATH
 
   echo "$(date '+%F %T') backend e2e_st execute success!"
@@ -974,18 +990,75 @@ build_st() {
       build_backend || { echo "run backend st failed."; exit 1; }
       ;;
     "ascendc_api")
-      build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
-      build_st_codegen || { echo "run codegen st failed."; exit 1; }
-      codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
-      build_backend || { echo "run backend st failed."; exit 1; }
-      build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
+      echo "$(date '+%F %T') ascendc_api: start running tests in parallel"
+      
+      # 并行执行各个测试模块
+      (
+        build_test_ascir_st || { echo "run ascir st failed."; exit 1; }
+      ) &
+      pid_ascir=$!
+      
+      (
+        build_st_codegen || { echo "run codegen st failed."; exit 1; }
+        codegen_e2e_st || { echo "test build e2e st code generator failed."; exit 1; }
+      ) &
+      pid_codegen=$!
+      
+      (
+        build_backend || { echo "run backend st failed."; exit 1; }
+      ) &
+      pid_backend=$!
+      
+      (
+        build_kernel_tool || { echo "test kernel tool failed."; exit 1; }
+      ) &
+      pid_kernel=$!
+      
+      # 等待所有后台任务完成
+      wait $pid_ascir || exit 1
+      wait $pid_codegen || exit 1
+      wait $pid_backend || exit 1
+      wait $pid_kernel || exit 1
+      
+      echo "$(date '+%F %T') ascendc_api: all tests completed successfully"
       ;;
     "framework")
-      build_st_att || { echo "failed to build and run att st."; exit 1; }
-      build_st_autofuse || { echo "run autofuse st failed."; exit 1; }
-      build_st_common || { echo "run common st failed."; exit 1; }
-      build_st_optimize || { echo "run optimize st failed."; exit 1; }
-      py_module_st || { echo "run py module st failed."; exit 1; }
+      echo "$(date '+%F %T') framework: start running tests in parallel"
+      
+      # 并行执行各个测试模块
+      (
+        build_st_att || { echo "failed to build and run att st."; exit 1; }
+      ) &
+      pid_att=$!
+      
+      (
+        build_st_autofuse || { echo "run autofuse st failed."; exit 1; }
+      ) &
+      pid_autofuse=$!
+      
+      (
+        build_st_common || { echo "run common st failed."; exit 1; }
+      ) &
+      pid_common=$!
+      
+      (
+        build_st_optimize || { echo "run optimize st failed."; exit 1; }
+      ) &
+      pid_optimize=$!
+      
+      (
+        py_module_st || { echo "run py module st failed."; exit 1; }
+      ) &
+      pid_py_module=$!
+      
+      # 等待所有后台任务完成
+      wait $pid_att || exit 1
+      wait $pid_autofuse || exit 1
+      wait $pid_common || exit 1
+      wait $pid_optimize || exit 1
+      wait $pid_py_module || exit 1
+      
+      echo "$(date '+%F %T') framework: all tests completed successfully"
       ;;
     "all")
       build_st_att || { echo "failed to build and run att st."; exit 1; }
