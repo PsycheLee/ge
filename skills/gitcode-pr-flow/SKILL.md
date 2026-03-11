@@ -5,7 +5,9 @@ description: Submit local code changes and create GitCode pull requests with tem
 
 # GitCode PR Flow
 
-Automate the GE GitCode workflow end-to-end: commit local branch changes, force-push, create PR content aligned to repository template, create PR through API when available, and trigger compile comment through `lgtm`.
+Automate the GE GitCode workflow in two stages:
+1. Prepare stage: commit/push branch, render template-aligned PR body, print compare URL for manual PR creation.
+2. Finalize stage: after user creates PR in web UI, update PR body by PR number and trigger compile comment through `lgtm`.
 
 ## Required Inputs
 - `commit_message`: commit message (recommended to follow `feat:`, `fix:` and similar prefixes)
@@ -14,6 +16,7 @@ Automate the GE GitCode workflow end-to-end: commit local branch changes, force-
 - `change_type`: one of `bugfix`, `feature`, `style`, `refactor`, `build`, `docs`
 - `test_step`: one or more test steps
 - Optional: `issue`, `extra_info`, `base`, `head`, `project`, `compile_comment`
+- Stage-2 required: `pr_number` (the PR created manually in web UI)
 - Defaults:
   - target project: `cann/ge`
   - target base branch: `develop`
@@ -24,18 +27,16 @@ Automate the GE GitCode workflow end-to-end: commit local branch changes, force-
 Load [field-guide.md](references/field-guide.md) only when you need exact template field mapping and command examples.
 
 ## Workflow
-1. Check branch and remote before operating.
-2. Run script with `--dry-run` first.
-3. Run full mode to stage, commit, push, render PR body, create PR, and trigger comment.
-4. Fall back to manual page creation if API/token/network is unavailable, or API cannot create cross-repo PRs. Use compare URL (`.../pull/compare?...`) for cross-repo cases.
-5. Comment on PR with compile trigger command.
+1. Stage-1 (`prepare-manual-pr`): check branch, commit/push, render PR body, print manual compare URL.
+2. User manually creates PR in compare page.
+3. Stage-2 (`finalize-pr`): update PR body by `--pr-number`, then trigger compile comment.
 
 ## Commands
-Dry-run full workflow:
+Stage-1 dry-run (prepare):
 
 ```bash
 python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
-  --action full \
+  --action prepare-manual-pr \
   --commit-message "fix: update xxx" \
   --title "fix: update xxx" \
   --description "说明本次修改的核心内容和影响范围。" \
@@ -46,11 +47,11 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
   --dry-run --print-body
 ```
 
-Execute full workflow:
+Stage-1 execute (prepare and print compare URL):
 
 ```bash
 python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
-  --action full \
+  --action prepare-manual-pr \
   --commit-message "fix: update xxx" \
   --title "fix: update xxx" \
   --description "说明本次修改的核心内容和影响范围。" \
@@ -60,16 +61,18 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
   --base develop
 ```
 
-Only render PR body for manual page creation:
+Stage-2 execute (after manual PR creation):
 
 ```bash
 python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
-  --action render-body \
+  --action finalize-pr \
   --title "fix: update xxx" \
   --description "说明本次修改的核心内容和影响范围。" \
   --change-type bugfix \
   --test-step "bash tests/run_test.sh --ut=ge_common" \
-  --body-output /tmp/pr_body.md --print-body
+  --project cann/ge \
+  --pr-number 123 \
+  --compile-comment "compile"
 ```
 
 ## Rules

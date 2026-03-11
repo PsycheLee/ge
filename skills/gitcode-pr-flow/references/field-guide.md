@@ -16,13 +16,14 @@ Map command-line inputs to `.gitcode/PULL_REQUEST_TEMPLATE.zh-CN.md` sections.
 - `--project`: target repo (default `cann/ge`)
 - `--base`: target branch (default `develop`)
 - `--target-project-id`: target project id used in compare fallback URL (default `8824148` for `cann/ge`)
+- `--pr-number`: existing PR number used by `finalize-pr` and `trigger-compile`
 - `--compile-comment`: compile trigger comment (default `compile`)
 
 ## Typical Commands
-Dry-run:
+Stage-1 dry-run (prepare):
 ```bash
 python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
-  --action full \
+  --action prepare-manual-pr \
   --commit-message "fix: sample" \
   --title "fix: sample" \
   --description "修复内容说明" \
@@ -33,21 +34,27 @@ python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
   --dry-run --print-body
 ```
 
-Manual PR page fallback:
+Stage-1 execute:
 ```bash
 python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
-  --action render-body \
+  --action prepare-manual-pr \
+  --commit-message "fix: sample" \
   --title "fix: sample" \
   --description "修复内容说明" \
   --change-type bugfix \
   --test-step "bash tests/run_test.sh --ut=ge_common" \
-  --body-output /tmp/pr_body.md --print-body
+  --project cann/ge \
+  --base develop
 ```
 
-Trigger compile for an existing PR:
+Stage-2 execute (after manual PR creation):
 ```bash
 python3 .codex-skills/gitcode-pr-flow/scripts/gitcode_pr_flow.py \
-  --action trigger-compile \
+  --action finalize-pr \
+  --title "fix: sample" \
+  --description "修复内容说明" \
+  --change-type bugfix \
+  --test-step "bash tests/run_test.sh --ut=ge_common" \
   --project cann/ge \
   --pr-number 123 \
   --compile-comment "compile"
