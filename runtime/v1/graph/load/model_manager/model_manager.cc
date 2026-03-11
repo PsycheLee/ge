@@ -2652,7 +2652,8 @@ void ModelManager::RecordTsSnapshot() {
     if (trigger_fd >= 0) {
       (void)mmClose(trigger_fd);
       for (uint32_t i = 0U; (i <= kRecordTimes) && (!stop_monitor_); ++i) {
-        GE_CHK_RT(rtGetDevMsg(RT_GET_DEV_RUNNING_STREAM_SNAPSHOT_MSG, &getDevMsgCallback));
+        const char* msg = aclGetRecentErrMsg();
+        getDevMsgCallback(msg, sizeof(msg));
 
         const uint32_t wait_interval = (i < kRecordTimes) ? kRecordIntervalMs : kTriggerScanIntervalMs;
         const std::chrono::milliseconds wait_for_ms(static_cast<uint32_t>(wait_interval));

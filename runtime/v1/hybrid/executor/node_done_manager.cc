@@ -14,6 +14,7 @@
 #include "runtime/base.h"
 #include "runtime/dev.h"
 #include "exec_runtime/execution_runtime_utils.h"
+#include "acl/acl_rt.h"
 
 namespace ge {
 namespace hybrid {
@@ -31,9 +32,11 @@ bool NodeDoneManager::Cond::Await() {
     if (!cv_.wait_for(lk,
                       std::chrono::seconds(timeout_in_sec),
                       [this]() { return is_released_ || is_cancelled_; })) {
-      if (rtGetDevMsg(RT_GET_DEV_RUNNING_STREAM_SNAPSHOT_MSG, &DevMsgCallback) != RT_ERROR_NONE) {
-        GELOGE(INTERNAL_ERROR, "[Call][RTS]Call rtGetDevMsg failed.");
-        REPORT_INNER_ERR_MSG("E19999", "[Call][RTS]Call rtGetDevMsg failed.");
+      const char* msg = aclGetRecentErrMsg();
+      DevMsgCallback(msg, sizeof(msg));
+      if (msg == nullptr) {
+        GELOGE(INTERNAL_ERROR, "[Call][RTS]Call aclGetRecentErrMsg failed.");
+        REPORT_INNER_ERR_MSG("E19999", "[Call][RTS]Call aclGetRecentErrMsg failed.");
         return false;
       }
       if (subject_ts_msg_ != ts_msg_) {
