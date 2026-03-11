@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitCode PR Flow"
+  short_description: "Automate GitCode PR submit and compile trigger"
+  default_prompt: "Run the GE GitCode two-stage flow: first prepare manual PR (commit/push/render body/compare URL), then after PR is created, finalize by updating body and triggering compile."
