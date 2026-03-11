@@ -12,7 +12,7 @@
 #define EXPR_GEN_EXE_TIME_PASS_MANAGER_H_
 
 #include <set>
-#include "util/tenary_op.h"
+#include "util/ternary_op.h"
 #include "parser/tuning_space.h"
 
 namespace att {
@@ -37,7 +37,7 @@ public:
   ~ExeTimePassManager() = default;
   
   // 获取需要处理的节点
-  TenaryOp UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const;
+  TernaryOp UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const;
 private:
   void CheckReduce(const NodeInfo &node);
   void CheckBroadcast(const NodeInfo &node);

@@ -518,8 +518,8 @@ void AxesReorderSolverGen::CollectNeededTenaryVarsClosure(
     if (needed_vars.count(sym_name) > 0U) {
       continue;
     }
-    auto it = tenary_ops_.find(sym);
-    if (it == tenary_ops_.end()) {
+    auto it = ternary_ops_.find(sym);
+    if (it == ternary_ops_.end()) {
       continue;
     }
     needed_vars.insert(sym_name);
@@ -530,7 +530,7 @@ void AxesReorderSolverGen::CollectNeededTenaryVarsClosure(
 }
 
 std::string AxesReorderSolverGen::GenSingleTenaryVar(
-    const TenaryOp &op, const std::string &var_name,
+    const TernaryOp &op, const std::string &var_name,
     std::set<std::string> &declared_vars,
     std::map<std::string, std::string> &content_to_first_var) {
   if (declared_vars.count(var_name) > 0U) {
@@ -560,8 +560,8 @@ std::string AxesReorderSolverGen::GenTenaryVarDecls(const std::set<std::string> 
     if (needed_vars.count(var_name) == 0U) {
       continue;
     }
-    auto it = tenary_ops_.find(var);
-    if (it == tenary_ops_.end()) {
+    auto it = ternary_ops_.find(var);
+    if (it == ternary_ops_.end()) {
       continue;
     }
     perf_decls += GenSingleTenaryVar(it->second, var_name, declared_vars, content_to_first_var);

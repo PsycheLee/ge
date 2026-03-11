@@ -197,14 +197,14 @@ brc缓存执行逻辑：
 1）若切分轴同时为R轴或非A轴，则使用性能公式除以切分轴的循环次数
 2）若切分轴同时是A轴，且当前loop axis中与R轴相关的循环轴的循环轮次为1，则使用性能公式除以B切分轴的循环次数，否则不做压缩
 */
-TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const {
+TernaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const {
   bool b_split = false;
   bool a_split = false;
   bool r_split = false;
   Expr cur_exe_time;
   Expr *fused_axis = nullptr;
   if (brc_buf_node_.find(node.name) == brc_buf_node_.end()) {
-    return TenaryOp(exe_time);
+    return TernaryOp(exe_time);
   }
   for (const auto &axis : node.loop_axes) {
     GE_ASSERT_NOTNULL(axis, "Get axis failed.");
@@ -229,7 +229,7 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
       cur_exe_time = ge::sym::Max(ge::sym::kSymbolOne, ge::sym::Div(exe_time, *fused_axis));
       GELOGD("[DFX] fused broadcast updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(),
              Str(cur_exe_time).c_str());
-      return TenaryOp(cur_exe_time);
+      return TernaryOp(cur_exe_time);
     }
     if (!b_split) {
       continue;
@@ -241,16 +241,16 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
     if (r_split || !a_split) {
       GELOGD("Axis [%s] r_split and not asplit.", axis->name.c_str());
       GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(), Str(cur_exe_time).c_str());
-      return TenaryOp(cur_exe_time);
+      return TernaryOp(cur_exe_time);
     } else if (a_split) {
       GELOGD("Axis [%s] a_split.", axis->name.c_str());
       Expr r_loop;
       if (GetRLoop(node, r_loop)) {
         GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s == 1 ? %s : %s]", node.name.c_str(), Str(exe_time).c_str(), Str(r_loop).c_str(), Str(cur_exe_time).c_str(), Str(exe_time).c_str());
-        return TenaryOp(CondType::K_EQ, r_loop, CreateExpr(1.0f), ge::sym::Div(cur_exe_time, r_loop), exe_time);
+        return TernaryOp(CondType::K_EQ, r_loop, CreateExpr(1.0f), ge::sym::Div(cur_exe_time, r_loop), exe_time);
       }
     }
   }
-  return TenaryOp(exe_time);
+  return TernaryOp(exe_time);
 }
 }  // namespace att
