@@ -1005,6 +1005,9 @@ aclError AclRuntimeStub::aclrtProfTrace(void *userdata, int32_t length, aclrtStr
   if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
     return -1;
   }
+  if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    return -1;
+  }
   return ACL_SUCCESS;
 }
 aclError AclRuntimeStub::aclrtCreateNotify(aclrtNotify *notify, uint64_t flag) {
