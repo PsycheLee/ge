@@ -462,8 +462,8 @@ Status ProgramGenerator::GenArgsTableImpl(std::vector<AstNode *> &ast_nodes) {
   EMIT_CODE(code_stream, "  };");
 
   EMIT_CODE(code_stream, "  iow_args_addrs_ = {");
-  for (size_t i = 0UL; i < args_info_.io_addr_offset.size(); ++i) {
-    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(args_info_.io_addr_offset[i]) +"),");
+  for (size_t i = 0UL; i < model_io_info_.model_io_addr_offsets.size(); ++i) {
+    EMIT_CODE(code_stream, "    GetHostArgAddr(" + std::to_string(model_io_info_.args_io_addr_offsets[i]) +"),");
   }
   EMIT_CODE(code_stream, "  };");
   EMIT_CODE(code_stream, "  return ACL_SUCCESS;");
@@ -520,7 +520,7 @@ Status ProgramGenerator::Init(const GeModelPtr &model) {
   func_handle_indices_.clear();
   args_info_ = {};
   aicpu_task_num_ = 0U;
-  model_io_offsets_.clear();
+  model_io_info_ = {};
 
   GE_ASSERT_NOTNULL(ge_model_);
   GE_ASSERT_SUCCESS(PrepareGraphData());
@@ -1012,7 +1012,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, nullptr,
         *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
-        runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_offsets_
+        runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_info_
       };
       GE_ASSERT_SUCCESS(task_code_generator->GenTaskDistributionCode(task_dist_ctx));
     } else {
@@ -1022,7 +1022,7 @@ Status ProgramGenerator::GenLoadImpl(std::vector<AstNode *> &load_impl_code,
       TaskDistributionContext task_dist_ctx = {
         ast_ctx_, distribution_code, op_desc,
         *task_def, op_index, func_handle_indices_, op_id_to_input_edges, weight_offset_to_varname,
-        runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_offsets_
+        runtime_param_, aicpu_task_num_, args_info_, args_table_index_, model_io_info_
       };
       auto kernel_type = Om2CodegenUtils::IsAllKernel(task_type)
                              ? task_def->kernel_with_handle().context().kernel_type()
@@ -1064,7 +1064,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
       }
       auto output_offsets = op_desc->GetOutputOffset();
       GE_ASSERT_TRUE(!output_offsets.empty());
-      model_io_offsets_.emplace(output_offsets[0]);
+      model_io_info_.model_io_addr_offsets.emplace(output_offsets[0]);
       const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
       input_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                        << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
@@ -1083,7 +1083,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
         GE_IF_BOOL_EXEC(tensor_desc == nullptr,
                         GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                         continue);
-        model_io_offsets_.emplace(input_offsets[i]);
+        model_io_info_.model_io_addr_offsets.emplace(input_offsets[i]);
         const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
         output_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                           << " = reinterpret_cast<gert::Tensor *>(output_data[" << output_data_index

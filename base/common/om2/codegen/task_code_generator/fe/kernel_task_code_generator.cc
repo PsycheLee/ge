@@ -903,6 +903,7 @@ void KernelTaskCodeGenerator::AppendIoAddrNodes(TaskDistributionContext &context
   args_addr_nodes_.back().var_name = src.var_name;
   if (src.mem_type == Om2MemoryAppType::kMemoryTypeModelIo) {
     context.args_info.io_addr_offset.push_back(context.args_info.host_args_len + host_args_offset_);
+    context.model_io_info.args_io_addr_offsets.push_back(context.args_info.host_args_len + host_args_offset_);
   }
   host_args_offset_ += args_len;
 }
