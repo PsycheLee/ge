@@ -799,18 +799,6 @@ HcclResult HcomOpsKernelInfoStore::CheckHcomOpMemSize(DevType deviceType, u64 co
 
   return HCCL_SUCCESS;
 }
-bool HcomOpsKernelInfoStore::UsingOpenSource() {
-  HCCL_INFO("[HcomOpsKernelInfoStore] enter UsingOpenSource");
-  DevType deviceType = HcomGetDeviceType();
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-  const char *expMode = getenv("HCCL_OP_EXPANSION_MODE");
-  HCCL_INFO("[HcomOpsKernelInfoStore] UsingOpenSource: deviceType[%d]", deviceType);
-  if (deviceType < DevType::DEV_TYPE_910_95)
-    return false;
-  if (indOp != nullptr && strcmp(indOp, "") != 0)
-    return true;
-  return false;
-}
 
 HcclResult HcomOpsKernelInfoStore::HcomAllReduceLoop(const ge::GETaskInfo &task, const std::vector<std::string> &tagVec,
                                                      u32 shapeType, const int64_t &comm, const std::string &group,
@@ -964,7 +952,9 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
       groupName = tmp;
     }
     HCCL_INFO("[HcomAllGatherOpKernel] groupName: [%s]", groupName);
-    if (UsingOpenSource()) {
+    bool openSourceTag = false;
+    CHK_RET(IsUsingOpenSource(openSourceTag));
+    if (openSourceTag) {      
       HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
       CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
       HCCL_INFO("[HcomAllGatherOpKernel] HcceAllGatherGraphMode end");
@@ -1078,7 +1068,9 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
       groupName = tmp;
     }
     HCCL_INFO("[HcomAllGatherLoop] groupName: [%s]", groupName);
-    if (UsingOpenSource()) {
+    bool openSourceTag = false;
+    CHK_RET(IsUsingOpenSource(openSourceTag));
+    if (openSourceTag) {
       HCCL_INFO("[HcomAllGatherLoop] enter opensource produce, call HcceAllGatherGraphMode");
       // 准备 streams 参数
       void** streamArray = nullptr;
@@ -2879,7 +2871,9 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   ret = GetOriginalGraphShapeTypeFromTaskInfo(task, shapeType);
   CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Load][Task]errNo[0x%016llx] get shapeType fail", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
-  if(!UsingOpenSource()) {
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
+  if (openSourceTag) {
     if (!IsRefresh(task, sCollectiveType, shapeType)) {
       ret = SetKnownShapeWorkspaceResource(task, sCollectiveType, tagVec);
     } else {
@@ -3181,6 +3175,72 @@ HcclResult HcomOpsKernelInfoStore::CleanInterMemory(std::vector<std::int64_t> &c
   return HCCL_SUCCESS;
 }
 
+HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) const {
+  std::string socVersion{};
+  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
+    HCCL_ERROR("[HcomOpsKernelInfoStore][IsUsingOpenSource] get soc version failed");
+    return HCCL_E_NOT_FOUND;
+  }
+  HCCL_INFO("[HcomOpsKernelInfoStore] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
+  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
+
+  if (socVersion.find("Ascend950") == std::string::npos) {
+    opensource = false;
+  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
+    opensource = true;
+  } else {
+    opensource = false;
+  }
+  return HCCL_SUCCESS;
+}
+
+#ifndef OPEN_BUILD_PROJECT
+HcclResult HcomOpsKernelInfoStore::CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
+                                                    std::vector<std::int64_t> &crackAddr, rtStream_t stream) {
+#ifdef MACRO_DEV_TYPE_NEW
+  if (devType == DevType::DEV_TYPE_950) {
+#else
+  if (devType == DevType::DEV_TYPE_910_95) {
+#endif
+    // 遍历内存块列表
+    for (size_t i = 0; i < crackSize.size();) {
+      int64_t currentSize = crackSize[i];
+      int64_t currentAddr = crackAddr[i];
+      if (currentSize > 0) {
+        int64_t offset = 0;
+        // 分段处理内存块
+        while (offset < currentSize) {
+          // 计算每次拷贝的大小，不能超过CRACK_MEMORY_SIZE
+          int64_t copySize = std::min(static_cast<int64_t>(CRACK_MEMORY_SIZE), currentSize - offset);
+          void *srcPtr = reinterpret_cast<void *>(currentAddr + offset);
+          void *dstPtr = crackMemPtr_.get();
+
+          // 执行异步内存拷贝
+          CHK_RET(hrtMemAsyncCopy(srcPtr, copySize, dstPtr, copySize,
+                                  HcclRtMemcpyKind::HCCL_RT_MEMCPY_KIND_DEVICE_TO_DEVICE, stream));
+          offset += copySize;
+        }
+        // 移除已处理的内存块
+        crackSize.erase(crackSize.begin() + i);
+        crackAddr.erase(crackAddr.begin() + i);
+      } else {
+        i++;
+      }
+      crackAddr.erase(crackAddr.begin() + i);
+      crackSize.erase(crackSize.begin() + i);
+      // 由于容器size-1，还按原来的i的话相当于自动右移一位而漏掉一个元素
+      i--;
+    }
+  }
+  // 当前的crackAddr和crackSize为缝隙size大于32B
+  // 下发TBE清零算法
+  if (crackAddr.size() != 0 && crackSize.size() != 0) {
+    CHK_RET(TbeCleanIntervalMemory(crackAddr, crackSize, stream));
+  }
+
+  return HCCL_SUCCESS;
+}
+
 #ifndef OPEN_BUILD_PROJECT
 HcclResult HcomOpsKernelInfoStore::CleanInterMemoryV2(std::vector<std::int64_t> &crackSize,
                                                       std::vector<std::int64_t> &crackAddr, rtStream_t stream) {
@@ -3220,5 +3280,8 @@ HcclResult HcomOpsKernelInfoStore::CleanInterMemoryV2(std::vector<std::int64_t> 
   }
   return HCCL_SUCCESS;
 }
+
 #endif
+
+
 }  // namespace hccl
