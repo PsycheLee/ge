@@ -11773,8 +11773,10 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithTransposeDtype
       ASSERT_NE(attr, nullptr);
       if (t_cnt == 0) {
         std::vector<int64_t> expect_axis = {1, 2, 0, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, 1, E};
+        std::vector<ge::Expression> expect_strides = {B * C * E, C * E, E, E, ONE};
+//        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E}; // 后续支持多transpose后使用
+//        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
@@ -12147,7 +12149,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWith2InputTranspos
         std::vector<int64_t> expect_axis = {2, 0, 1, 3, 4};
         ASSERT_EQ(attr->axis, expect_axis);
       } else {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4}; // 后续支持多transpose后使用
+        std::vector<int64_t> expect_axis = {2, 0, 1, 3, 4};
         ASSERT_EQ(attr->axis, expect_axis);
       }
       b_cnt++;
@@ -16595,8 +16598,10 @@ TEST_F(AscBackendPostProcessorTest, Fallback_CreatAscGraphWithLoadToBroadcstAndT
       ASSERT_EQ(attr->dtype, DT_FLOAT16);
     }else if (node->GetType() == "Transpose") {
       std::vector<int64_t> expect_axis = {0, 1, 2, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, E, D};
-      std::vector<ge::Expression> expect_strides =  {B * C * E * D, C * E * D, E * D, D, ONE};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, E, 1};
+      std::vector<ge::Expression> expect_strides =  {B * C * E, C * E, E, ONE, ONE};
+//      std::vector<ge::Expression> expect_repeats = {A, B, C, E, D}; // 后续支持多transpose后使用
+//      std::vector<ge::Expression> expect_strides =  {B * C * E * D, C * E * D, E * D, D, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -16666,8 +16671,10 @@ TEST_F(AscBackendPostProcessorTest, Fallback_CreatAscGraphWithLoadToBroadcstAndT
       ASSERT_EQ(attr->dtype, DT_FLOAT16);
     }else if (node->GetType() == "Transpose") {
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-      std::vector<ge::Expression> expect_strides =  {B * C * D * E, C * D * E, D * E, E, ONE};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, 1, E};
+      std::vector<ge::Expression> expect_strides =  {B * C * E, C * E, E, E, ONE};
+//      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//      std::vector<ge::Expression> expect_strides =  {B * C * D * E, C * D * E, D * E, E, ONE}; // 后续支持多transpose后使用
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
