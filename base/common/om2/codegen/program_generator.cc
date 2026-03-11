@@ -1099,9 +1099,6 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
       }
     }
   }
-  for (auto it = model_io_offsets_.begin(); it != model_io_offsets_.end(); ++it) {
-    GELOGI("[OM2] ************************** model_io_offsets_, task_type=%d", *it);
-  }
 
   std::string content = R"(aclError Om2Model::RunAsync(
   aclrtStream &exe_stream,
