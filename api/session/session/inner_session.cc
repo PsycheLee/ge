@@ -38,6 +38,7 @@
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
 #include "common/platform_info_util/platform_info_util.h"
+#include "register/ge_platform_infos_manager.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
 #include "register/core_num_utils.h"
@@ -210,6 +211,22 @@ Status InnerSession::Initialize() {
   GE_ASSERT_SUCCESS(CheckOptionValidValues(all_options, TILING_SCHEDULE_OPTIMIZE, kStateOptions));
   GE_ASSERT_GRAPH_SUCCESS(CheckOptimizationOptionValid(all_options));
 
+  int32_t session_aicore_num = -1;
+  int32_t session_vector_num = -1;
+  const auto session_aicore_iter = options_.find(ge::AICORE_NUM);
+  if ((session_aicore_iter != options_.cend()) && !session_aicore_iter->second.empty()) {
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(ge::AICORE_NUM), session_aicore_iter->second, 0, INT32_MAX, session_aicore_num));
+  }
+  const auto session_vector_iter = options_.find(ge::kVectorCoreNum);
+  if ((session_vector_iter != options_.cend()) && !session_vector_iter->second.empty()) {
+    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(ge::kVectorCoreNum), session_vector_iter->second, 0, INT32_MAX, session_vector_num));
+  }
+  if ((session_aicore_num > 0) || (session_vector_num > 0)) {
+    GePlatformInfosManager::GetInstance().SetSessionCoreNum(session_id_, session_aicore_num, session_vector_num);
+  }
+
   UpdateGlobalSessionContext();
   GetThreadLocalContext().SetGraphOption({});
   SetSessionDeviceId();
@@ -266,6 +283,7 @@ Status InnerSession::Finalize() {
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
+  GePlatformInfosManager::GetInstance().RemoveSession(session_id_);
   return ret;
 }
 
