@@ -690,12 +690,12 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst,
                                    const AscendC::LocalTensor<T1> &src0,           // then
                                    const AscendC::LocalTensor<T2> &src1,           // else
                                    const uint32_t first_axis, const uint32_t last_axis, DoSelectParams &params) {
-  constexpr uint32_t ONE_RPT_SIZE = KernelUtils::RptSize<float>();
+  constexpr uint32_t ONE_RPT_SIZE = KernelUtils::RptSize<T>();
   // 1. 以256 B为单位长度，根据临时空间计算切分尾轴
   uint32_t element_extent = last_axis / ONE_RPT_SIZE;
   uint32_t element_reminder = last_axis - element_extent * ONE_RPT_SIZE;
   // 2. 根据临时空间，计算外抛实际一次能计算的repeat times
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, params.sel_res_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_TIME, params.sel_res_buf.GetSize() / sizeof(T) / ONE_RPT_SIZE);
 
   uint32_t repeat_throw_for_extent = first_axis / max_do_rpt_num;
   uint32_t repeat_reminder = first_axis - repeat_throw_for_extent * max_do_rpt_num;
