@@ -95,7 +95,10 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef, const std::string sCollectiveType,
                                  const u32 aivCoreLimit);
   HcclResult IsUsingOpenSource(bool &opensource) const;
+<<<<<<< HEAD
   int32_t optionFeatureBaseRefreshable_;
+=======
+>>>>>>> 50675e05... change opensource
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
