@@ -122,8 +122,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << "ONE_BLK_SIZE / sizeof(float), "
-          << "ONE_BLK_SIZE / sizeof(float), "
+          << "ONE_BLK_SIZE / sizeof(" << x2_dtype_name << "), "
+          << "ONE_BLK_SIZE / sizeof(" << x3_dtype_name << "), "
           << tpipe.tmp_buf << "_" << std::to_string(id) << ", ONE_BLK_SIZE * 2);" << std::endl;
       if (param.outer_repeats.size() == 1) {
         ss << ss1.str();
@@ -159,7 +159,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << "ONE_BLK_SIZE / sizeof(float), "
+          << "ONE_BLK_SIZE / sizeof(" << x2_dtype_name << "), "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tmp_buf << "_" << std::to_string(id) << ", ONE_BLK_SIZE);" << std::endl;
       if (param.outer_repeats.size() == 1) {
@@ -197,7 +197,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
-          << "ONE_BLK_SIZE / sizeof(float), "
+          << "ONE_BLK_SIZE / sizeof(" << x3_dtype_name << "), "
           << tpipe.tmp_buf << "_" << std::to_string(id) << ", ONE_BLK_SIZE);" << std::endl;
       if (param.outer_repeats.size() == 1) {
         ss << ss1.str();
