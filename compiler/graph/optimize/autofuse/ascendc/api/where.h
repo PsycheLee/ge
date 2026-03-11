@@ -690,7 +690,8 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst,
                                    const AscendC::LocalTensor<T1> &src0,           // then
                                    const AscendC::LocalTensor<T2> &src1,           // else
                                    const uint32_t first_axis, const uint32_t last_axis, DoSelectParams &params) {
-  constexpr uint32_t ONE_RPT_SIZE = KernelUtils::RptSize<float>();
+  // 当前REG_ASC_IR(Where)仅支持T = T1 = T2的场景，此处简化适配，如果后续放开此约束，ONE_RPT_SIZE的计算和使用需要考虑适配方案
+  constexpr uint32_t ONE_RPT_SIZE = KernelUtils::RptSize<T>();
   // 1. 以256 B为单位长度，根据临时空间计算切分尾轴
   uint32_t element_extent = last_axis / ONE_RPT_SIZE;
   uint32_t element_reminder = last_axis - element_extent * ONE_RPT_SIZE;
