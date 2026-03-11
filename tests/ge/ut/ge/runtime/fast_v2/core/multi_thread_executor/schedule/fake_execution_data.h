@@ -142,7 +142,7 @@ struct FakeExecutionData {
     node.context.kernel_extend_info = nullptr;
   }
 
-  ExecutionData executionData;
+  ExecutionData executionData{};
   std::array<KernelRunContextHolder, MAX_NODE_SIZE> context_holders;
   std::array<::Node, MAX_NODE_SIZE> kernel_nodes;
   std::array<::Node *, MAX_NODE_SIZE> kernel_ptrs;
