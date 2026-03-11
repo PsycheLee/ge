@@ -205,6 +205,8 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult HcomAicpuStreamUnRegister(ge::GETaskInfo &task);
   HcclResult SetAivCoreLimit(const ge::GETaskInfo &task);
   HcclResult SetGlobalWorkSpace(const int64_t &hcomComm, const string &sGroup, std::vector<void *> globalWorkSpaceAddr);
+  HcclResult IsUsingOpenSource(bool &opensource) const;
+
 #ifndef OPEN_BUILD_PROJECT
   HcclResult CleanInterMemoryV2(std::vector<std::int64_t> &crackSize,
                                 std::vector<std::int64_t> &crackAddr, rtStream_t stream);
@@ -212,7 +214,6 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult CleanInterMemory(std::vector<std::int64_t> &crackAddr,
                               std::vector<std::int64_t> &crackSize, rtStream_t stream);
 
-  bool UsingOpenSource();
   std::mutex workSpaceMemMutex_;
   std::map<std::string, std::tuple<void *, u64>> workSpaceMemInfo_;  // key:group name,value:workSpace mem ptr and size
   std::mutex taskIDtoTagMutex_;
