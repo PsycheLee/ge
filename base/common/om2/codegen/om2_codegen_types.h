@@ -46,7 +46,7 @@ struct ArgsInfo {
 };
 
 struct ModelIoInfo {
-  std::set<int64_t> model_io_addr_offsets;
+  std::vector<int64_t> model_io_addr_offsets;
   std::vector<int64_t> args_io_addr_offsets;
 };
 

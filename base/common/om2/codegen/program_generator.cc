@@ -1064,7 +1064,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
       }
       auto output_offsets = op_desc->GetOutputOffset();
       GE_ASSERT_TRUE(!output_offsets.empty());
-      model_io_info_.model_io_addr_offsets.emplace(output_offsets[0]);
+      model_io_info_.model_io_addr_offsets.push_back(output_offsets[0]);
       const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
       input_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                        << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
@@ -1083,7 +1083,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
         GE_IF_BOOL_EXEC(tensor_desc == nullptr,
                         GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                         continue);
-        model_io_info_.model_io_addr_offsets.emplace(input_offsets[i]);
+        model_io_info_.model_io_addr_offsets.push_back(input_offsets[i]);
         const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
         output_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                           << " = reinterpret_cast<gert::Tensor *>(output_data[" << output_data_index
