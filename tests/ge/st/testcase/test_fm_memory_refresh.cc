@@ -76,6 +76,7 @@ class ExternalAllocatorUtStub : public Allocator {
   uint32_t malloc_cnt = 0;
   uint32_t malloc_advise_cnt = 0;
 };
+
 void MockGenerateTask() {
   auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
      if (node.GetType() == CONSTANT) {
