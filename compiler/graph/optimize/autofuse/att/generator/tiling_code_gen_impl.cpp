@@ -1440,7 +1440,7 @@ static TilingOption tiling_option_default{};
    tiling_head_.AddLine("    return abs < epsilon;");
    tiling_head_.AddLine("}");
    tiling_head_.AddLine("template<typename T1, typename T2>");
-   tiling_head_.AddLine("inline double TenaryOp(bool cond, T1 a, T2 b)");
+   tiling_head_.AddLine("inline double TernaryOp(bool cond, T1 a, T2 b)");
    tiling_head_.AddLine("{");
    tiling_head_.AddLine("    return static_cast<double>(cond ? a : b);");
    tiling_head_.AddLine("}");
@@ -1512,7 +1512,7 @@ static TilingOption tiling_option_default{};
      }
    }
    // 输出性能相关变量（包括 _perf、_exe_time 和 _contrib 结尾的变量）
-   if (const auto &ternary_ops = args_manager.GetTenaryOps(); !ternary_ops.empty()) {
+   if (const auto &ternary_ops = args_manager.GetTernaryOps(); !ternary_ops.empty()) {
      annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
      for (const auto &[fst, snd] : ternary_ops) {
        std::string variable_name = Str(fst);
@@ -1717,8 +1717,8 @@ static TilingOption tiling_option_default{};
        continue;
      }
      tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
-     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap(), args_manager.GetTenaryOpRelatedVars()));
-     tiling_func_.AddLine("    return " + Str(pair.second.Replace(args_manager.GetTenaryOpReplaceVars())) + ";");
+     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap(), args_manager.GetTernaryOpRelatedVars()));
+     tiling_func_.AddLine("    return " + Str(pair.second.Replace(args_manager.GetTernaryOpReplaceVars())) + ";");
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
    }
@@ -1771,12 +1771,12 @@ static TilingOption tiling_option_default{};
      if (iter != kPipetypeNameMap.end()) {
        funcs.emplace_back(pair.second);
        expression = CreateExpr(iter->second.c_str());
-       codes += "    double " + Str(expression) + " = " + Str(pair.second.Replace(args_manager.GetTenaryOpReplaceVars())) + ";\n";
+       codes += "    double " + Str(expression) + " = " + Str(pair.second.Replace(args_manager.GetTernaryOpReplaceVars())) + ";\n";
        expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
      }
    }
    funcs.emplace_back(head_cost);
-   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap(), args_manager.GetTenaryOpRelatedVars()));
+   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap(), args_manager.GetTernaryOpRelatedVars()));
    tiling_func_.AddLine(codes);
    if (!IsValid(expr)) {
      tiling_func_.AddLine("    return 0;");

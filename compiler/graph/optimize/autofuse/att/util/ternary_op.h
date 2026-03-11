@@ -8,13 +8,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef ATT_TENARY_OP_H_
-#define ATT_TENARY_OP_H_
+#ifndef ATT_TERNARY_OP_H_
+#define ATT_TERNARY_OP_H_
 
 #include <stack>
 #include "base/base_types.h"
 #include "framework/common/debug/ge_log.h"
-#include "tenary_op.h"
+#include "ternary_op.h"
 
 namespace att {
 enum class CondType : int32_t {
@@ -55,22 +55,22 @@ class IfCase {
   std::shared_ptr<IfCase> choice_b_;
 };
 
-class TenaryOp {
+class TernaryOp {
 public:
-  TenaryOp() = default;
-  explicit TenaryOp(const Expr &expr);
-  TenaryOp(const CondType &cond_type, const Expr &cond_left, 
+  TernaryOp() = default;
+  explicit TernaryOp(const Expr &expr);
+  TernaryOp(const CondType &cond_type, const Expr &cond_left, 
         const Expr &cond_right, const Expr &choice_a, const Expr &choice_b);
-  TenaryOp(const Expr &var, std::shared_ptr<IfCase> &&op, 
+  TernaryOp(const Expr &var, std::shared_ptr<IfCase> &&op, 
           const std::vector<Expr> &related);
-  TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
+  TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
           std::shared_ptr<IfCase> &&if_case_a, std::shared_ptr<IfCase> &&if_case_b);
-  TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
-          const TenaryOp &tenary_op_a, const TenaryOp &tenary_op_b);
+  TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
+          const TernaryOp &ternary_op_a, const TernaryOp &ternary_op_b);
   Expr GetVariable() const;
-  std::string GetTenaryOpStr() const;
+  std::string GetTernaryOpStr() const;
   std::vector<Expr> GetRelatedVars() const;
-  TenaryOp DeepCopy() const;
+  TernaryOp DeepCopy() const;
   std::shared_ptr<IfCase> DeepCopyIfCase() const;
   void SetVariable(const Expr &expr);
   void SetDescription(const std::string &desc);
@@ -81,14 +81,14 @@ public:
 private:
   Expr variable_;
   std::string description_;  // 描述信息（包含形状），用于注释显示
-  std::shared_ptr<IfCase> tenary_op_;
+  std::shared_ptr<IfCase> ternary_op_;
   std::vector<Expr> related_vars_;
 };
 
-std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops); 
-std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
-void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops); 
+std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops);
+void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops);
 }  // namespace att
-#endif  // ATT_TENARY_OP_H_
+#endif  // ATT_TERNARY_OP_H_
 
 

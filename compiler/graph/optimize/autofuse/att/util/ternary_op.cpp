@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#include "tenary_op.h"
+#include "ternary_op.h"
 #include <cmath>
 
 namespace att {
@@ -35,7 +35,7 @@ std::string IfCase::GetStr() const {
     } else if (cond_type_ == CondType::K_GE) {
       cond_str = Str(cond_left_) + " >= " + Str(cond_right_);
     }
-    return "TenaryOp(" + cond_str + ", " + choice_a_->GetStr() + ", " + choice_b_->GetStr() + ")";
+    return "TernaryOp(" + cond_str + ", " + choice_a_->GetStr() + ", " + choice_b_->GetStr() + ")";
   }
 }
 
@@ -68,69 +68,69 @@ void IfCase::GetUsedArgs(std::vector<Expr> &used_args) const {
   }
 }
 
-TenaryOp::TenaryOp(const Expr &expr) {
-  tenary_op_ = std::make_shared<IfCase>(expr);
+TernaryOp::TernaryOp(const Expr &expr) {
+  ternary_op_ = std::make_shared<IfCase>(expr);
   AddUsedArgs(expr, related_vars_);
 }
 
-TenaryOp::TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, const Expr &choice_a,
+TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, const Expr &choice_a,
                    const Expr &choice_b) {
-  tenary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::make_shared<IfCase>(choice_a), std::make_shared<IfCase>(choice_b));
+  ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::make_shared<IfCase>(choice_a), std::make_shared<IfCase>(choice_b));
   AddUsedArgs(cond_left, related_vars_);
   AddUsedArgs(cond_right, related_vars_);
   AddUsedArgs(choice_a, related_vars_);
   AddUsedArgs(choice_b, related_vars_);
 }
 
-TenaryOp::TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
+TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
                    std::shared_ptr<IfCase> &&if_case_a, std::shared_ptr<IfCase> &&if_case_b) {
-  tenary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::move(if_case_a), std::move(if_case_b));
-  tenary_op_->GetUsedArgs(related_vars_);
+  ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::move(if_case_a), std::move(if_case_b));
+  ternary_op_->GetUsedArgs(related_vars_);
 }
 
-TenaryOp::TenaryOp(const Expr &var, std::shared_ptr<IfCase> &&op, const std::vector<Expr> &related) {
+TernaryOp::TernaryOp(const Expr &var, std::shared_ptr<IfCase> &&op, const std::vector<Expr> &related) {
   variable_ = var;
-  tenary_op_ = std::move(op);
+  ternary_op_ = std::move(op);
   for (const auto &arg : related) {
     related_vars_.emplace_back(arg);
   }
 }
 
-TenaryOp::TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
-                   const TenaryOp &tenary_op_a, const TenaryOp &tenary_op_b) {
-  tenary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, 
-                                       tenary_op_a.DeepCopyIfCase(), tenary_op_b.DeepCopyIfCase());
-  for (const auto &var : tenary_op_a.GetRelatedVars()) {
+TernaryOp::TernaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
+                   const TernaryOp &ternary_op_a, const TernaryOp &ternary_op_b) {
+  ternary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, 
+                                       ternary_op_a.DeepCopyIfCase(), ternary_op_b.DeepCopyIfCase());
+  for (const auto &var : ternary_op_a.GetRelatedVars()) {
     related_vars_.emplace_back(var);
   }
-  for (const auto &var : tenary_op_b.GetRelatedVars()) {
+  for (const auto &var : ternary_op_b.GetRelatedVars()) {
     related_vars_.emplace_back(var);
   }
   AddUsedArgs(cond_left, related_vars_);
   AddUsedArgs(cond_right, related_vars_);
 }
 
-void TenaryOp::SetVariable(const Expr &expr) {
+void TernaryOp::SetVariable(const Expr &expr) {
   variable_ = expr;
 }
 
-void TenaryOp::SetDescription(const std::string &desc) {
+void TernaryOp::SetDescription(const std::string &desc) {
   description_ = desc;
 }
 
-std::string TenaryOp::GetDescription() const {
+std::string TernaryOp::GetDescription() const {
   return description_;
 }
 
-Expr TenaryOp::GetVariable() const {
+Expr TernaryOp::GetVariable() const {
   return variable_;
 }
 
-std::string TenaryOp::GetTenaryOpStr() const {
-  return tenary_op_->GetStr();
+std::string TernaryOp::GetTernaryOpStr() const {
+  return ternary_op_->GetStr();
 }
 
-void TenaryOp::UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+void TernaryOp::UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
   ExprExprMap replace_ops;
   for (const auto &pair : replace_vars) {
     replace_ops[pair.first] = pair.second;
@@ -147,8 +147,8 @@ void TenaryOp::UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &repla
   related_vars_ = new_related_vars;
 }
 
-void TenaryOp::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
-  tenary_op_->Replace(replace_vars);
+void TernaryOp::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  ternary_op_->Replace(replace_vars);
   ExprExprMap vars_map;
   std::vector<Expr> new_related_vars;
   for (const auto &pair : replace_vars) {
@@ -167,7 +167,7 @@ void TenaryOp::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
   related_vars_ = new_related_vars;
 }
 
-std::vector<Expr> TenaryOp::GetRelatedVars() const {
+std::vector<Expr> TernaryOp::GetRelatedVars() const {
   std::vector<Expr> res;
   for (const auto &var : related_vars_) {
     res.emplace_back(var);
@@ -175,22 +175,22 @@ std::vector<Expr> TenaryOp::GetRelatedVars() const {
   return res;
 }
 
-TenaryOp TenaryOp::DeepCopy() const {
-  TenaryOp copy(variable_, tenary_op_->DeepCopy(), related_vars_);
+TernaryOp TernaryOp::DeepCopy() const {
+  TernaryOp copy(variable_, ternary_op_->DeepCopy(), related_vars_);
   copy.description_ = description_;  // 复制描述信息
   return copy;
 }
 
-std::shared_ptr<IfCase> TenaryOp::DeepCopyIfCase() const {
-  return tenary_op_->DeepCopy();
+std::shared_ptr<IfCase> TernaryOp::DeepCopyIfCase() const {
+  return ternary_op_->DeepCopy();
 }
 
 namespace {
-bool InTenaryOps(const TenaryOp &tenary_op, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, const ExprExprMap &res,
+bool InTernaryOps(const TernaryOp &ternary_op, const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops, const ExprExprMap &res,
                  std::stack<Expr> &replace_stack) {
   bool ret = false;
-  for (const auto &args : tenary_op.GetRelatedVars()) {
-    if (tenary_ops.find(args) != tenary_ops.end() && res.find(args) == res.end()) {
+  for (const auto &args : ternary_op.GetRelatedVars()) {
+    if (ternary_ops.find(args) != ternary_ops.end() && res.find(args) == res.end()) {
       ret = true;
       replace_stack.push(args);
     }
@@ -198,13 +198,13 @@ bool InTenaryOps(const TenaryOp &tenary_op, const std::map<Expr, TenaryOp, ExprC
   return ret;
 }
 
-void AddRelatedVars(const Expr &expr, const TenaryOp &tenary_op, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
+void AddRelatedVars(const Expr &expr, const TernaryOp &ternary_op, const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
                     std::map<Expr, std::vector<Expr>, ExprCmp> &res) {
   std::vector<Expr> related_vars;
-  for (const auto &arg : tenary_op.GetRelatedVars()) {
-    if (const auto iter = tenary_ops.find(arg); iter != tenary_ops.end()) {
+  for (const auto &arg : ternary_op.GetRelatedVars()) {
+    if (const auto iter = ternary_ops.find(arg); iter != ternary_ops.end()) {
       if (res.find(arg) == res.end()) {
-        AddRelatedVars(arg, iter->second, tenary_ops, res);
+        AddRelatedVars(arg, iter->second, ternary_ops, res);
       }
       for (const auto &var : res.at(arg)) {
         related_vars.emplace_back(var);
@@ -217,24 +217,24 @@ void AddRelatedVars(const Expr &expr, const TenaryOp &tenary_op, const std::map<
 }
 } // namespace
 
-std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) {
   Expr cur_var;
   Expr replace_var;
   ExprExprMap res;
-  TenaryOp cur_tenary_op;
+  TernaryOp cur_ternary_op;
   std::stack<Expr> replace_stack;
   std::vector<std::pair<Expr, Expr>> replace_vars;
-  for (const auto &pair : tenary_ops) {
+  for (const auto &pair : ternary_ops) {
     if (res.find(pair.first) != res.end()) {
       continue;
     }
-    InTenaryOps(pair.second, tenary_ops, res, replace_stack);
+    InTernaryOps(pair.second, ternary_ops, res, replace_stack);
     while (!replace_stack.empty()) {
       cur_var = replace_stack.top();
-      cur_tenary_op = tenary_ops.at(cur_var).DeepCopy();
-      if (!InTenaryOps(cur_tenary_op, tenary_ops, res, replace_stack)) {
-        cur_tenary_op.Replace(replace_vars);
-        replace_var = CreateExpr(cur_tenary_op.GetTenaryOpStr().c_str());
+      cur_ternary_op = ternary_ops.at(cur_var).DeepCopy();
+      if (!InTernaryOps(cur_ternary_op, ternary_ops, res, replace_stack)) {
+        cur_ternary_op.Replace(replace_vars);
+        replace_var = CreateExpr(cur_ternary_op.GetTernaryOpStr().c_str());
         res[cur_var] = replace_var;
         replace_vars.emplace_back(std::make_pair(cur_var, replace_var));
         GELOGD("Make concursive replace [%s] -> [%s].", Str(cur_var).c_str(), Str(replace_var).c_str());
@@ -242,9 +242,9 @@ std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, Te
       }
     }
     cur_var = pair.first;
-    cur_tenary_op = pair.second.DeepCopy();
-    cur_tenary_op.Replace(replace_vars);
-    replace_var = CreateExpr(cur_tenary_op.GetTenaryOpStr().c_str());
+    cur_ternary_op = pair.second.DeepCopy();
+    cur_ternary_op.Replace(replace_vars);
+    replace_var = CreateExpr(cur_ternary_op.GetTernaryOpStr().c_str());
     res[cur_var] = replace_var;
     replace_vars.emplace_back(std::make_pair(cur_var, replace_var));
     GELOGD("Make concursive replace [%s] -> [%s].", Str(cur_var).c_str(), Str(replace_var).c_str());
@@ -252,14 +252,14 @@ std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, Te
   return replace_vars;
 }
 
-std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) {
   std::vector<Expr> cur_related;
   std::map<Expr, std::vector<Expr>, ExprCmp> res;
-  for (const auto &pair : tenary_ops) {
+  for (const auto &pair : ternary_ops) {
     if (res.find(pair.first) != res.end()) {
       continue;
     }
-    AddRelatedVars(pair.first, pair.second, tenary_ops, res);
+    AddRelatedVars(pair.first, pair.second, ternary_ops, res);
   }
   for (const auto &pair : res) {
     GELOGD("Make concursive vars [%s]:{%s}.", Str(pair.first).c_str(), GetVecString(pair.second).c_str());
@@ -267,11 +267,11 @@ std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<
   return res;
 }
 
-void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TernaryOp, ExprCmp> &ternary_ops) {
   uint32_t idx = 0;
   std::string perf_name = prefix;
   res = CreateExpr(perf_name.c_str());
-  while (tenary_ops.find(res) != tenary_ops.end()) {
+  while (ternary_ops.find(res) != ternary_ops.end()) {
     perf_name = prefix + std::to_string(++idx);
     res = CreateExpr(perf_name.c_str());
   }
@@ -342,7 +342,7 @@ bool TryEvalConstCond(CondType type, const Expr &left, const Expr &right, bool &
 
 // 递归分解 IfCase 树，每个非叶节点都提取为独立的 double 变量。
 // 叶子节点表达式超过 kLeafExprMaxInlineLen 时也提取为命名 double 变量。
-// is_root=true 时，返回完整 TenaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
+// is_root=true 时，返回完整 TernaryOp 表达式供调用者赋值给外层变量（不额外包一层）。
 // is_root=false 时，生成一个 double 子变量，返回该变量名（避免嵌套字面量）。
 std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &counter,
                              std::string &preamble, bool is_root = false) {
@@ -356,7 +356,7 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
     preamble += "  double " + case_var + " = " + leaf_expr + ";\n";
     return case_var;
   }
-  // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TenaryOp
+  // 常量条件折叠：若 cond 两侧均为常量，直接取对应分支，不生成 bool/TernaryOp
   if (bool const_result = false; TryEvalConstCond(node.GetCondType(), node.GetCondLeft(), node.GetCondRight(),
                                                   const_result)) {
     const IfCase &taken = const_result ? *node.GetChoiceA() : *node.GetChoiceB();
@@ -367,7 +367,7 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
               CondToStr(node.GetCondType(), node.GetCondLeft(), node.GetCondRight()) + ";\n";
   const std::string true_str = DecomposeIfCase(*node.GetChoiceA(), prefix, counter, preamble);
   const std::string false_str = DecomposeIfCase(*node.GetChoiceB(), prefix, counter, preamble);
-  const std::string tenary_str = "TenaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
+  const std::string tenary_str = "TernaryOp(" + cond_name + ", " + true_str + ", " + false_str + ")";
   if (is_root) {
     return tenary_str;
   }
@@ -378,9 +378,9 @@ std::string DecomposeIfCase(const IfCase &node, const std::string &prefix, int &
 }
 }  // namespace
 
-void TenaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
+void TernaryOp::DecomposeNamedVars(const std::string &var_prefix, std::string &preamble,
                                    std::string &tenary_expr) const {
   int counter = 0;
-  tenary_expr = DecomposeIfCase(*tenary_op_, var_prefix, counter, preamble, true);
+  tenary_expr = DecomposeIfCase(*ternary_op_, var_prefix, counter, preamble, true);
 }
 }  // namespace att
