@@ -611,14 +611,20 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
+  ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/st/codegen/e2e --no-tests=error \
+        -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen e2e st failed."
+    return 1
+  fi
+  if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+    ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/v35/st/codegen/e2e_v2 --no-tests=error \
+          -O ${BUILD_PATH}/ctest_codegen_e2e_st_v35.log
+    if [ $? -ne 0 ]; then
+      echo "execute command: run codegen e2e st v35 failed."
       return 1
     fi
-  done
+  fi
   unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') codegen e2e_st execute success!"
 }
