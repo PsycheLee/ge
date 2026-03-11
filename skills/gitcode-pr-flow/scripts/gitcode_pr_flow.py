@@ -3,10 +3,9 @@
 GitCode PR workflow helper.
 
 Workflow:
-1. git add/commit/push (optional)
-2. render PR body aligned with repository template
-3. create PR by GitCode API when token/network is available
-4. trigger compile comment with lgtm on PR
+1. Stage-1 prepare: git add/commit/push (optional), render PR body, print manual PR URL
+2. User creates PR in web UI (cross-repo compare page)
+3. Stage-2 finalize: update PR body by API, trigger compile comment with lgtm
 """
 
 from __future__ import annotations
@@ -40,7 +39,6 @@ VALID_TITLE_PREFIX = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|chore
 DEFAULT_TARGET_PROJECT = "cann/ge"
 DEFAULT_TARGET_BASE = "develop"
 DEFAULT_TARGET_PROJECT_ID = "8824148"
-DEFAULT_LABEL = "enhancement"
 
 
 @dataclass
@@ -48,6 +46,13 @@ class PrCreateResult:
     number: Optional[int]
     html_url: Optional[str]
     created: bool
+    message: str
+
+
+@dataclass
+class PrUpdateResult:
+    updated: bool
+    html_url: Optional[str]
     message: str
 
 
@@ -115,26 +120,6 @@ def render_change_type_lines(change_type: str) -> str:
     return "\n".join(lines)
 
 
-def render_yaml_list_field(name: str, values: List[str]) -> str:
-    if not values:
-        return f"{name}: []"
-    lines = [f"{name}:"]
-    lines.extend(f"  - {json.dumps(value, ensure_ascii=False)}" for value in values)
-    return "\n".join(lines)
-
-
-def normalize_multi_values(values: List[str], default_value: Optional[str] = None) -> List[str]:
-    normalized: List[str] = []
-    for raw in values:
-        for item in raw.split(","):
-            value = item.strip()
-            if value:
-                normalized.append(value)
-    if not normalized and default_value:
-        normalized.append(default_value)
-    return normalized
-
-
 def render_pr_body(args: argparse.Namespace) -> str:
     title_has_prefix = bool(VALID_TITLE_PREFIX.match(args.title))
     issue_text = args.issue.strip() if args.issue.strip() else (
@@ -143,11 +128,6 @@ def render_pr_body(args: argparse.Namespace) -> str:
     extra_info = args.extra_info.strip()
 
     return (
-        f"---\n"
-        f"title: \"{args.title}\"\n"
-        f"{render_yaml_list_field('labels', args.labels)}\n"
-        f"{render_yaml_list_field('assignees', args.assignees)}\n"
-        f"---\n\n"
         f"# Pull Request\n\n"
         f"## 描述\n"
         f"{args.description.strip()}\n\n"
@@ -187,6 +167,10 @@ def split_project(project: str) -> Tuple[str, str]:
     if len(parts) != 2 or not all(parts):
         raise ValueError(f"Invalid project format '{project}', expected owner/repo")
     return parts[0], parts[1]
+
+
+def guess_pr_web_url(project: str, pr_number: int) -> str:
+    return f"https://gitcode.com/{project}/merge_requests/{pr_number}"
 
 
 def create_pr_via_api(
@@ -247,6 +231,51 @@ def create_pr_via_api(
     return PrCreateResult(None, None, False, "; ".join(errors))
 
 
+def update_pr_via_api(
+    *,
+    api_base: str,
+    project: str,
+    token: str,
+    pr_number: int,
+    title: str,
+    body: str,
+    dry_run: bool,
+) -> PrUpdateResult:
+    owner, repo = split_project(project)
+    url = f"{api_base.rstrip('/')}/repos/{owner}/{repo}/pulls/{pr_number}"
+    payload = {
+        "title": title,
+        "body": body,
+    }
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    print(f"[INFO] Update PR API: {url}")
+    if dry_run:
+        print("[DRY-RUN] Skip API call.")
+        return PrUpdateResult(False, None, "dry-run")
+
+    req = url_request.Request(
+        url=url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="PATCH",
+    )
+    try:
+        with url_request.urlopen(req, timeout=30) as resp:
+            raw = resp.read().decode("utf-8")
+        data = json.loads(raw) if raw else {}
+        html_url = data.get("html_url") or guess_pr_web_url(project, pr_number)
+        return PrUpdateResult(True, html_url, f"updated PR #{pr_number}")
+    except url_error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        return PrUpdateResult(False, None, f"HTTP {exc.code}: {detail}")
+    except Exception as exc:  # pylint: disable=broad-except
+        return PrUpdateResult(False, None, f"{type(exc).__name__}: {exc}")
+
+
 def manual_pr_url(
     *,
     origin_project: str,
@@ -285,6 +314,31 @@ def format_cross_repo_hint(origin_project: str, head: str, base: str) -> str:
     )
 
 
+def print_manual_pr_fallback(
+    *,
+    origin_project: str,
+    target_project: str,
+    head: str,
+    base: str,
+    target_project_id: str,
+) -> None:
+    print(
+        "[INFO] Manual PR URL: "
+        + manual_pr_url(
+            origin_project=origin_project,
+            target_project=target_project,
+            head=head,
+            base=base,
+            target_project_id=target_project_id,
+        )
+    )
+    cross_repo_hint = format_cross_repo_hint(origin_project, head, base)
+    if cross_repo_hint:
+        print(cross_repo_hint)
+        print("[INFO] If API creation fails, use the manual page and select source repo/branch explicitly.")
+    print("[INFO] Use the generated PR body to paste into the page.")
+
+
 def do_commit_push(args: argparse.Namespace, head: str) -> None:
     if args.skip_commit and args.skip_push:
         return
@@ -295,15 +349,23 @@ def do_commit_push(args: argparse.Namespace, head: str) -> None:
         if not args.commit_message:
             raise ValueError("--commit-message is required unless --skip-commit is used")
         if args.dry_run:
-            run_cmd(["git", "commit", "-m", args.commit_message], dry_run=True)
+            if args.no_amend:
+                run_cmd(["git", "commit", "-m", args.commit_message], dry_run=True)
+            else:
+                run_cmd(["git", "commit", "--amend", "-m", args.commit_message], dry_run=True)
         else:
             if has_staged_changes():
-                run_cmd(["git", "commit", "-m", args.commit_message], dry_run=False)
+                if args.no_amend:
+                    run_cmd(["git", "commit", "-m", args.commit_message], dry_run=False)
+                else:
+                    run_cmd(["git", "commit", "--amend", "-m", args.commit_message], dry_run=False)
             else:
                 print("[INFO] No staged changes, skip commit.")
 
     if not args.skip_push:
-        push_cmd = ["git", "push", "origin", head]
+        # head may be owner:branch in cross-repo mode, but git push needs local branch ref.
+        push_ref = head.split(":", 1)[-1]
+        push_cmd = ["git", "push", "origin", push_ref]
         if not args.no_force_push:
             push_cmd.append("--force")
         run_cmd(push_cmd, dry_run=args.dry_run)
@@ -329,8 +391,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Automate GitCode PR flow for GE repository.")
     parser.add_argument(
         "--action",
-        choices=["full", "commit-push", "render-body", "create-pr", "trigger-compile"],
-        default="full",
+        choices=[
+            "full",
+            "commit-push",
+            "render-body",
+            "create-pr",
+            "trigger-compile",
+            "prepare-manual-pr",
+            "finalize-pr",
+        ],
+        default="prepare-manual-pr",
         help="Workflow action to run.",
     )
     parser.add_argument("--commit-message", default="", help="Commit message for git commit.")
@@ -345,8 +415,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-step", action="append", default=[], help="Repeatable test step line.")
     parser.add_argument("--issue", default="", help="Issue text in template.")
     parser.add_argument("--extra-info", default="", help="Additional PR info.")
-    parser.add_argument("--label", action="append", default=[], help="Repeatable label field, e.g. enhancement.")
-    parser.add_argument("--assignee", action="append", default=[], help="Repeatable assignee login.")
     parser.add_argument(
         "--template-path",
         default=".gitcode/PULL_REQUEST_TEMPLATE.zh-CN.md",
@@ -367,6 +435,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--skip-push", action="store_true", help="Skip git push phase.")
     parser.add_argument("--no-force-push", action="store_true", help="Disable --force in git push.")
     parser.add_argument("--no-add-all", action="store_true", help="Disable automatic git add -A.")
+    parser.add_argument("--no-amend", action="store_true", help="Use normal commit instead of default amend mode.")
     parser.add_argument("--docs-updated", action="store_true", help="Check docs updated item.")
     parser.add_argument("--unchecked-code-style", action="store_true", help="Uncheck code style item.")
     parser.add_argument("--unchecked-self-test", action="store_true", help="Uncheck self-test item.")
@@ -377,7 +446,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def ensure_required_text(args: argparse.Namespace, action: str) -> None:
-    if action in ("full", "render-body", "create-pr"):
+    if action in ("full", "render-body", "create-pr", "prepare-manual-pr", "finalize-pr"):
         if not args.title:
             if args.commit_message:
                 args.title = args.commit_message
@@ -409,8 +478,6 @@ def main() -> int:
             auto_cross_head = True
         else:
             head = branch
-        args.labels = normalize_multi_values(args.label, DEFAULT_LABEL)
-        args.assignees = normalize_multi_values(args.assignee, origin_owner)
     except Exception as exc:  # pylint: disable=broad-except
         print(f"[ERROR] Initialization failed: {exc}")
         return 2
@@ -429,7 +496,7 @@ def main() -> int:
         print("[INFO] Auto head in cross-repo mode: forkOwner:branch")
 
     body = ""
-    if args.action in ("full", "render-body", "create-pr"):
+    if args.action in ("full", "render-body", "create-pr", "prepare-manual-pr", "finalize-pr"):
         body = render_pr_body(args)
         maybe_write_file(args.body_output, body)
         if args.print_body or args.action == "render-body":
@@ -439,7 +506,7 @@ def main() -> int:
         if args.action == "render-body":
             return 0
 
-    if args.action in ("full", "commit-push"):
+    if args.action in ("full", "commit-push", "prepare-manual-pr"):
         try:
             do_commit_push(args, head)
         except Exception as exc:  # pylint: disable=broad-except
@@ -447,6 +514,16 @@ def main() -> int:
             return 3
         if args.action == "commit-push":
             return 0
+
+    if args.action == "prepare-manual-pr":
+        print_manual_pr_fallback(
+            origin_project=origin_project,
+            target_project=project,
+            head=head,
+            base=base,
+            target_project_id=target_project_id,
+        )
+        return 0
 
     pr_result = PrCreateResult(number=None, html_url=None, created=False, message="not attempted")
     if args.action in ("full", "create-pr"):
@@ -480,24 +557,65 @@ def main() -> int:
                     print(f"[WARN] Create PR failed: {pr_result.message}")
 
         if not pr_result.created:
-            print(
-                "[INFO] Manual PR URL: "
-                + manual_pr_url(
-                    origin_project=origin_project,
-                    target_project=project,
-                    head=head,
-                    base=base,
-                    target_project_id=target_project_id,
-                )
+            print_manual_pr_fallback(
+                origin_project=origin_project,
+                target_project=project,
+                head=head,
+                base=base,
+                target_project_id=target_project_id,
             )
-            cross_repo_hint = format_cross_repo_hint(origin_project, head, base)
-            if cross_repo_hint:
-                print(cross_repo_hint)
-                print("[INFO] If API creation fails, use the manual page and select source repo/branch explicitly.")
-            print("[INFO] Use the generated PR body to paste into the page.")
 
         if args.action == "create-pr":
             return 0
+
+    update_failed = False
+    if args.action == "finalize-pr":
+        if args.pr_number <= 0:
+            print("[ERROR] --pr-number is required for finalize-pr.")
+            return 5
+        token = os.getenv("GITCODE_TOKEN", "").strip()
+        if not token:
+            if args.dry_run:
+                print("[INFO] Dry-run without GITCODE_TOKEN: skip PR body update.")
+            else:
+                print("[WARN] GITCODE_TOKEN not set, cannot update PR body via API.")
+                update_failed = True
+        else:
+            update_result = update_pr_via_api(
+                api_base=args.api_base,
+                project=project,
+                token=token,
+                pr_number=args.pr_number,
+                title=args.title,
+                body=body,
+                dry_run=args.dry_run,
+            )
+            if update_result.updated:
+                print(f"[OK] {update_result.message}")
+                if update_result.html_url:
+                    print(f"[OK] PR URL: {update_result.html_url}")
+            elif update_result.message == "dry-run":
+                print("[INFO] Dry-run mode: skip PR update.")
+            else:
+                print(f"[WARN] Update PR failed: {update_result.message}")
+                update_failed = True
+
+        if args.skip_compile:
+            print("[INFO] Skip compile comment by --skip-compile.")
+            return 5 if update_failed else 0
+        try:
+            trigger_compile_comment(
+                comment_tool=args.comment_tool,
+                project=project,
+                pr_number=args.pr_number,
+                comment=args.compile_comment,
+                dry_run=args.dry_run,
+            )
+            print("[OK] Compile comment command finished.")
+        except Exception as exc:  # pylint: disable=broad-except
+            print(f"[ERROR] Failed to trigger compile comment: {exc}")
+            return 4
+        return 5 if update_failed else 0
 
     if args.action in ("full", "trigger-compile"):
         if args.skip_compile:
