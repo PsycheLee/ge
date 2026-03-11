@@ -248,27 +248,40 @@ TernaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr
     return TernaryOp(exe_time);
   }
   Expr *fused_axis = nullptr;
+  bool b_split = false;
+  bool a_split = false;
+  bool r_split = false;
+
   for (const auto &axis : node.loop_axes) {
     GE_ASSERT_NOTNULL(axis, "Get axis failed.");
     if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
       continue;
     }
-    if (!CheckAxisSplit(node, axis, fused_axis)) {
-      continue;
+    // Reset flags for each axis
+    b_split = false;
+    a_split = false;
+    r_split = false;
+
+    for (const auto &node_name : node.from_data) {
+      for (const auto &orig_axis : axis->orig_axis) {
+        CheckSplit(broadcast_axis_, node_name, orig_axis->name, b_split);
+        CheckSplit(reduce_axis_, node_name, orig_axis->name, r_split);
+        CheckSplit(non_reduce_axis_, node_name, orig_axis->name, a_split);
+        CheckExecConditionBroadcast(tuning_space_, node, orig_axis, b_split, &fused_axis);
+      }
+      if (b_split) {
+        break;
+      }
     }
+
     if (fused_axis != nullptr) {
       Expr fused_exe_time = ge::sym::Max(ge::sym::kSymbolOne, ge::sym::Div(exe_time, *fused_axis));
       return HandleBroadcastSplit(node, exe_time, fused_exe_time);
     }
-    bool a_split = false;
-    bool r_split = false;
-    for (const auto &node_name : node.from_data) {
-      for (const auto &orig_axis : axis->orig_axis) {
-        CheckSplit(reduce_axis_, node_name, orig_axis->name, r_split);
-        CheckSplit(non_reduce_axis_, node_name, orig_axis->name, a_split);
-      }
+
+    if (b_split) {
+      return HandleReduceOrNormalSplit(node, exe_time, axis, r_split, a_split);
     }
-    return HandleReduceOrNormalSplit(node, exe_time, axis, r_split, a_split);
   }
   return TernaryOp(exe_time);
 }
