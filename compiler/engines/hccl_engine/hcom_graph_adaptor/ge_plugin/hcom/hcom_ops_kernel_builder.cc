@@ -421,7 +421,9 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   u32 aivCoreNum = 0;
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                         sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
-  if (IsUsingOpenSource()) {
+  bool openSourceTag = false;
+  CHK_RET(IsUsingOpenSource(openSourceTag));
+  if (openSourceTag) {
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
     // 新流程设置Op参数
@@ -1439,16 +1441,23 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGra
   return HCCL_SUCCESS;
 }
 
-bool HcomOpsKernelBuilder::IsUsingOpenSource() const {
-  DevType devType = HcomGetDeviceType();
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-  HCCL_INFO("[HcomOpsKernelBuilder] UsingOpenSource: devType[%d]", devType);
-  if (devType < DevType::DEV_TYPE_910_95) {
-    return false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    return true;
+HcclResult HcomOpsKernelBuilder::IsUsingOpenSource(bool &opensource) const {
+  std::string socVersion{};
+  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
+    HCCL_ERROR("[HcomOpsKernelBuilder][IsUsingOpenSource] get soc version failed");
+    return HCCL_E_NOT_FOUND;
   }
-  return false;
+  HCCL_INFO("[HcomOpsKernelBuilder] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
+  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
+
+  if (socVersion.find("Ascend950") == std::string::npos) {
+    opensource = false;
+  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
+    opensource = true;
+  } else {
+    opensource = false;
+  }
+  return HCCL_SUCCESS;
 }
 
 }  // namespace hccl
