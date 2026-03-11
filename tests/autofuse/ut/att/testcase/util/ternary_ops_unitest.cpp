@@ -9,11 +9,35 @@
  */
 #include <gtest/gtest.h>
 #include "util/ternary_op.h"
+
 namespace att {
+
 class TernaryOpsUtilsUnitTest : public testing::Test {
  public:
   void SetUp() override {}
-  void TearDown() override {
+  void TearDown() override {}
+
+  void SetupCommonTernaryOps(std::map<Expr, TernaryOp, ExprCmp> &ternary_ops,
+                              Expr &res1, Expr &res2, Expr &res3,
+                              Expr &expr1, Expr &expr2, Expr &expr3,
+                              Expr &expr4, Expr &expr5) const {
+    res1 = CreateExpr("res1");
+    res2 = CreateExpr("res2");
+    res3 = CreateExpr("res3");
+    expr1 = CreateExpr("expr1");
+    expr2 = CreateExpr("expr2");
+    expr3 = CreateExpr("expr3");
+    expr4 = CreateExpr("expr4");
+    expr5 = CreateExpr("expr5");
+    TernaryOp ternary_op1 = TernaryOp(res3 + res2);
+    ternary_op1.SetVariable(res1);
+    ternary_ops[res1] = ternary_op1;
+    TernaryOp ternary_op2 = TernaryOp(CondType::K_EQ, expr2, res3, expr4, expr3);
+    ternary_op2.SetVariable(res2);
+    ternary_ops[res2] = ternary_op2;
+    TernaryOp ternary_op3 = TernaryOp(CondType::K_LE, expr4, expr5, expr1, expr3);
+    ternary_op3.SetVariable(res3);
+    ternary_ops[res3] = ternary_op3;
   }
 };
 
@@ -43,24 +67,9 @@ TEST_F(TernaryOpsUtilsUnitTest, TestConcursiveReplaceVars) {
 
 TEST_F(TernaryOpsUtilsUnitTest, TestConcursiveReplaceVars2) {
   std::map<Expr, TernaryOp, ExprCmp> ternary_ops;
-  Expr res1 = CreateExpr("res1");
-  Expr res2 = CreateExpr("res2");
-  Expr res3 = CreateExpr("res3");
+  Expr res1, res2, res3, expr1, expr2, expr3, expr4, expr5;
+  SetupCommonTernaryOps(ternary_ops, res1, res2, res3, expr1, expr2, expr3, expr4, expr5);
   Expr res4 = CreateExpr("res4");
-  Expr expr1 = CreateExpr("expr1");
-  Expr expr2 = CreateExpr("expr2");
-  Expr expr3 = CreateExpr("expr3");
-  Expr expr4 = CreateExpr("expr4");
-  Expr expr5 = CreateExpr("expr5");
-  TernaryOp ternary_op1 = TernaryOp(res3 + res2);
-  ternary_op1.SetVariable(res1);
-  ternary_ops[res1] = ternary_op1;
-  TernaryOp ternary_op2 = TernaryOp(CondType::K_EQ, expr2, res3, expr4, expr3);
-  ternary_op2.SetVariable(res2);
-  ternary_ops[res2] = ternary_op2;
-  TernaryOp ternary_op3 = TernaryOp(CondType::K_LE, expr4, expr5, expr1, expr3);
-  ternary_op3.SetVariable(res3);
-  ternary_ops[res3] = ternary_op3;
   TernaryOp ternary_op4 = TernaryOp(CondType::K_GE, expr4, expr5, expr1, expr3);
   ternary_op4.SetVariable(res4);
   ternary_ops[res4] = ternary_op4;
@@ -74,23 +83,8 @@ TEST_F(TernaryOpsUtilsUnitTest, TestConcursiveReplaceVars2) {
 
 TEST_F(TernaryOpsUtilsUnitTest, TestConcursiveRelatedVars) {
   std::map<Expr, TernaryOp, ExprCmp> ternary_ops;
-  Expr res1 = CreateExpr("res1");
-  Expr res2 = CreateExpr("res2");
-  Expr res3 = CreateExpr("res3");
-  Expr expr1 = CreateExpr("expr1");
-  Expr expr2 = CreateExpr("expr2");
-  Expr expr3 = CreateExpr("expr3");
-  Expr expr4 = CreateExpr("expr4");
-  Expr expr5 = CreateExpr("expr5");
-  TernaryOp ternary_op1 = TernaryOp(res3 + res2);
-  ternary_op1.SetVariable(res1);
-  ternary_ops[res1] = ternary_op1;
-  TernaryOp ternary_op2 = TernaryOp(CondType::K_EQ, expr2, res3, expr4, expr3);
-  ternary_op2.SetVariable(res2);
-  ternary_ops[res2] = ternary_op2;
-  TernaryOp ternary_op3 = TernaryOp(CondType::K_LE, expr4, expr5, expr1, expr3);
-  ternary_op3.SetVariable(res3);
-  ternary_ops[res3] = ternary_op3;
+  Expr res1, res2, res3, expr1, expr2, expr3, expr4, expr5;
+  SetupCommonTernaryOps(ternary_ops, res1, res2, res3, expr1, expr2, expr3, expr4, expr5);
   auto res = ConcursiveRelatedVars(ternary_ops);
   EXPECT_TRUE(!res.empty());
   EXPECT_EQ(GetVecString(res[res1]), "expr4,expr5,expr1,expr3,expr2,expr4,expr5,expr1,expr3,expr4,expr3,");
