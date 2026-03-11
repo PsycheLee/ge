@@ -42,7 +42,7 @@
 #include "dflow/base/exec_runtime/execution_runtime.h"
 #include "register/core_num_utils.h"
 #include "register/ge_platform_infos_manager.h"
-#include "common/platform_info_util.h"
+#include "common/platform_info_util/platform_info_util.h"
 #include <api/gelib/gelib.h>
 #include "common/memory/tensor_trans_utils.h"
 #include "register/core_num_utils.h"
