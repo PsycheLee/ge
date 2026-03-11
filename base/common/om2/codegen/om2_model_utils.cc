@@ -247,7 +247,7 @@ Status Om2ModelUtils::GenOutputAddrCode(TaskDistributionContext &context, std::v
     if (!ValidateMemRange(context.op_desc, context.runtime_param.mem_size, v_output_offset[i], 0)) {
       return FAILED;
     }
-    if (context.model_io_info.model_io_addr_offsets.find(v_output_offset[i]) != context.model_io_info.model_io_addr.model_io_offsets.end()) {
+    if (context.model_io_info.model_io_addr_offsets.find(v_output_offset[i]) != context.model_io_info.model_io_addr_offsets.end()) {
       output_addr_nodes.back().mem_type = Om2MemoryAppType::kMemoryTypeModelIo;
     }
     output_addr_nodes.back().nodes.push_back(RAW_CODE_STMT(context.ast_ctx,

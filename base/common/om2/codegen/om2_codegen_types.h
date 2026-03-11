@@ -63,7 +63,6 @@ struct TaskDistributionContext {
   uint64_t aicpu_task_index;
   ArgsInfo &args_info;
   uint64_t &args_table_index;
-  std::vector<int64_t> model_io_offsets;
   ModelIoInfo &model_io_info;
 };
 
