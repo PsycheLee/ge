@@ -77,7 +77,7 @@ struct AddrGenInfo {
   std::vector<AstNode *> nodes;
   std::string var_name;
   Om2MemoryAppType mem_type;
-  uint64_t index = 0U;
+  int64_t index = -1;
 };
 } // namespace ge
 
