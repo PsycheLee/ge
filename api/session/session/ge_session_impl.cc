@@ -87,6 +87,7 @@ Status GeSession::Impl::RemoveGraph(uint32_t graph_id) {
 }
 
 Status GeSession::Impl::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
+  GELOGI("20260313_InnerSession_CompileGraph_user_graphs_manager_");
   GE_CHK_BOOL_RET_STATUS(inner_session_ != nullptr, FAILED, "inner_session is null (null inner_session pointer)");
   return inner_session_->CompileGraph(graph_id, inputs);
 }

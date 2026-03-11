@@ -700,8 +700,10 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
 
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "GeSession construction incomplete (null impl pointer)");
   if (!impl_->GetBuildFlag(graph_id)) {
+    GELOGI("20260317_InnerSession_CompileGraph_user_graphs_manager_");
     GELOGI("Graph is not compiled, start to compile graph, session_id:%lu, graph_id:%u", GetSessionId(), graph_id);
     const auto ret = impl_->CompileGraph(graph_id, {});
+    GELOGI("20260318_InnerSession_CompileGraph_user_graphs_manager_");
     GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, GetSessionId(), graph_id);
@@ -788,8 +790,9 @@ Status GeSession::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> 
 
   GELOGT(TRACE_INIT, "Start to compile graph, session_id:%lu, graph_id:%u, inputs size:%zu",
          GetSessionId(), graph_id, inputs.size());
-
+  GELOGI("20260315_InnerSession_CompileGraph_user_graphs_manager_");
   Status ret = impl_->CompileGraph(graph_id, inputs);
+  GELOGI("20260316_InnerSession_CompileGraph_user_graphs_manager_");
   GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u",
         ret, GetSessionId(), graph_id);
   GELOGT(TRACE_STOP, "Compile graph success, session_id:%lu, graph_id:%u, inputs size:%zu",
