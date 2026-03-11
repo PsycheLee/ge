@@ -13,6 +13,7 @@
 
 #include "ops_kernel_builder_base.h"
 #include "op_hcom_comm.h"
+#include "common/adapter_dlhcclfunc.h"
 
 namespace hccl {
 class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
@@ -32,6 +33,7 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
                             std::vector<int64_t> &sendCounts, std::vector<int64_t> &sendDispls,
                             std::vector<int64_t> &recvCounts, std::vector<int64_t> &recvDispls,
                             std::vector<u32> &curRanks, std::string &rankTableStr, std::string &rankTableM);
+  HcclResult SetHcclOpParam(const ge::Node &node, OpParamGraphModePtr opParam, std::string &sCollectiveType);
   HcclResult SetOpWorkerSpaceForKnowShape(ge::Node &node, u64 &opMemSize);
   HcclResult GetSupportedOP(std::vector<std::string> &hcclSupportOp) const override;
   HcclResult SetOpMemAttr(ge::Node &node, const std::string &sCollectiveType, const u64 &opMemSize) override;
@@ -71,6 +73,8 @@ class HcomOpsKernelBuilder : public HCCLOpsKernelBuilder {
   HcclResult SetAttachedStreamInfoList(ge::Node &node, const std::string &group);  // 设置附属从流信息
   HcclResult TaskDefSetNumBlocks(const ge::Node &node, domi::TaskDef &taskDef, const std::string sCollectiveType,
                                  const u32 aivCoreLimit);
+  HcclResult CalculateOpRunningParams(ge::Node &node, std::string &sCollectiveType, std::string &sGroup, u32 &streamNum, u64 &opMemSize, u32 &taskNum, u32 &aivCoreNum);
+  HcclResult SetOpRunningParams(ge::Node &node, const std::string &sCollectiveType, const std::string &sGroup, u32 streamNum, u64 opMemSize, u32 taskNum);
 };
 }  // namespace hccl
 #endif  // GE_OPS_KERNEL_INFO_H
