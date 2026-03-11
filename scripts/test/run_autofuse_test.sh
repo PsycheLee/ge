@@ -612,11 +612,22 @@ codegen_e2e_st() {
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
   for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
+    dir_name="${a_target%_e2e}"
+    ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/st/codegen/e2e/${dir_name} --no-tests=error \
+          -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
+    if [ $? -ne 0 ]; then
+      echo "execute command: run codegen e2e st failed."
       return 1
+    fi
+    v2="v2"
+    if [[ $a_target == *"$v2"* ]]; then
+      dir_name_v2="${a_target%_e2e_v2}"
+      ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/v35/st/codegen/e2e_v2/${dir_name_v2} --no-tests=error \
+            -O ${BUILD_PATH}/ctest_codegen_e2e_st_v35.log
+      if [ $? -ne 0 ]; then
+        echo "execute command: run codegen e2e st v35 failed."
+        return 1
+      fi
     fi
   done
   unset LD_LIBRARY_PATH
