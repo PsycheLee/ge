@@ -1064,9 +1064,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
       }
       auto output_offsets = op_desc->GetOutputOffset();
       GE_ASSERT_TRUE(!output_offsets.empty());
-      if (std::find(model_io_offsets_.begin(), model_io_offsets_.end(), output_offsets[0]) == model_io_offsets_.end()) {
-        model_io_offsets_.push_back(output_offsets[0]);
-      }
+      model_io_offsets_.push_back(output_offsets[0]);
       const auto &tensor_var_name = "input_data_" + std::to_string(input_data_index) + "_tensor";
       input_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                        << " = reinterpret_cast<gert::Tensor *>(input_data[" << tmp_index << "]);"
@@ -1085,9 +1083,7 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
         GE_IF_BOOL_EXEC(tensor_desc == nullptr,
                         GELOGD("[OM2] Op: %s, Index: %zu, has no input", op_desc->GetName().c_str(), i);
                         continue);
-        if (std::find(model_io_offsets_.begin(), model_io_offsets_.end(), input_offsets[i]) == model_io_offsets_.end()) {
-          model_io_offsets_.push_back(input_offsets[i]);
-        }
+        model_io_offsets_.push_back(input_offsets[i]);
         const auto &tensor_var_name = "output_data_" + std::to_string(output_data_index) + "_tensor";
         output_memcpy_tensor_data_content << "  auto " << tensor_var_name
                                           << " = reinterpret_cast<gert::Tensor *>(output_data[" << output_data_index
@@ -1102,6 +1098,9 @@ Status ProgramGenerator::GenRunImpl(std::vector<AstNode *> &load_impl_code) {
         update_host_args_index++;
       }
     }
+  }
+  for (auto it = model_io_offsets_.begin(); it != model_io_offsets_.end(); ++it) {
+    GELOGI("[OM2] ************************** model_io_offsets_, task_type=%d", *it);
   }
 
   std::string content = R"(aclError Om2Model::RunAsync(
