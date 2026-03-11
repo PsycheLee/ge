@@ -14,7 +14,7 @@
 #include "api_perf_register/perf_param.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "api_perf_register/ascendc_api_perf.h"
-#include "utils/stable_node_id.h"
+#include "utils/node_expr_id.h"
 
 namespace att {
 namespace {
