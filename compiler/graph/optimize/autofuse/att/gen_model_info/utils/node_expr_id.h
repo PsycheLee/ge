@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#ifndef ATT_GEN_MODEL_INFO_UTILS_STABLE_NODE_ID_H_
-#define ATT_GEN_MODEL_INFO_UTILS_STABLE_NODE_ID_H_
+#ifndef ATT_GEN_MODEL_INFO_UTILS_NODE_EXPR_ID_H_
+#define ATT_GEN_MODEL_INFO_UTILS_NODE_EXPR_ID_H_
 
 #include <cctype>
 #include <string>
@@ -23,15 +23,17 @@ struct NodeInfo;  // 前置声明
 // 将所有非字母数字字符（除了下划线）替换为下划线
 inline std::string SanitizeNodeName(const std::string &name) {
   std::string result;
-  result.reserve(name.length());
+  result.reserve(name.length() + 1U);
   for (char c : name) {
-    // C++ 标识符允许：字母、数字、下划线（不能以数字开头）
-    // 非法字符（包括 /, -, ., <, >, :, , 等运算符和标点）统一替换为下划线
     if (std::isalnum(c) || c == '_') {
       result += c;
     } else {
       result += '_';
     }
+  }
+  // C++ 标识符不能以数字开头，若首字符为数字则加前缀下划线
+  if (!result.empty() && std::isdigit(static_cast<unsigned char>(result[0]))) {
+    result = '_' + result;
   }
   return result;
 }
@@ -79,4 +81,4 @@ NodeExprId BuildNodeExprId(const NodeInfo &node_info);
 
 } // namespace att
 
-#endif // ATT_GEN_MODEL_INFO_UTILS_STABLE_NODE_ID_H_
+#endif // ATT_GEN_MODEL_INFO_UTILS_NODE_EXPR_ID_H_

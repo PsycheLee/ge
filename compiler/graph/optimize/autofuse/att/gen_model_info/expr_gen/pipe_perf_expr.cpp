@@ -17,7 +17,7 @@
 #include "api_perf_register/utils/vf_perf_utils.h"
 #include "api_perf_register/utils/api_perf_utils.h"
 #include "api_perf_register/api_perf_factory.h"
-#include "utils/stable_node_id.h"
+#include "utils/node_expr_id.h"
 #include "graph/compute_graph.h"
 
 namespace att {
