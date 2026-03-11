@@ -748,6 +748,7 @@ void InnerSession::SetTrainFlagOption() {
 }
 
 Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
+  GELOGI("20260319_InnerSession_CompileGraph_user_graphs_manager_");
   UpdateGlobalSessionContext();
   GE_ASSERT_NOTNULL(user_graphs_manager_);
   GELOGI("20260312_InnerSession_CompileGraph_user_graphs_manager_");
