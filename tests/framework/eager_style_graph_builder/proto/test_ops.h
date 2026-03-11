@@ -796,6 +796,12 @@ REG_OP(Squeeze)
     .ATTR(axis, ListInt, {})
     .OP_END_FACTORY_REG(Squeeze)
 
+REG_OP(SqueezeV3)
+    .INPUT(x, TensorType::ALL())
+    .OPTIONAL_INPUT(axes, TensorType({DT_INT64}))
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(SqueezeV3)    
+
 REG_OP(StopGradient)
     .INPUT(x, TensorType::ALL())
     .OUTPUT(y, TensorType::ALL())
