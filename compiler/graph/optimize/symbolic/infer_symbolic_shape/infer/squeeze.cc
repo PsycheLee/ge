@@ -19,7 +19,7 @@ namespace ge {
 namespace {
 
 // Helper function to squeeze shape based on squeeze_dims array
-void SqueezeShapeByDims(const gert::Shape* in_shape, gert::Shape* out_shape, const bool* squeeze_dims) {
+void SqueezeShapeByDims(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape, const bool *squeeze_dims) {
   out_shape->Clear();
   for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
     if (!squeeze_dims[i]) {
@@ -32,7 +32,7 @@ void SqueezeShapeByDims(const gert::Shape* in_shape, gert::Shape* out_shape, con
 }
 
 // Helper function to squeeze all dimensions with value 1
-void SqueezeAllOnes(const gert::Shape* in_shape, gert::Shape* out_shape) {
+void SqueezeAllOnes(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape) {
   out_shape->Clear();
   for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
     if (EXPECT_SYMBOL_NE(in_shape->GetDim(i), Symbol(1))) {
