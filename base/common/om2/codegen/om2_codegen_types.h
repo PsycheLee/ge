@@ -45,6 +45,11 @@ struct ArgsInfo {
   uint64_t host_args_len = 0U;
 };
 
+struct ModelIoInfo {
+  std::set<int64_t> model_io_addr_offsets;
+  std::vector<int64_t> args_io_addr_offsets;
+};
+
 struct TaskDistributionContext {
   AstContext &ast_ctx;
   std::vector<AstNode *> &nodes;
@@ -78,11 +83,6 @@ struct AddrGenInfo {
   std::vector<AstNode *> nodes;
   std::string var_name;
   Om2MemoryAppType mem_type;
-};
-
-struct ModelIoInfo {
-  std::set<int64_t> model_io_addr_offsets;
-  std::vector<int64_t> args_io_addr_offsets;
 };
 } // namespace ge
 
