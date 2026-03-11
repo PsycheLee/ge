@@ -43,6 +43,71 @@ struct WhereInputParam {
   bool x3_bcast{};
   float *x2_{};
   float *x3_{};
+  
+  // 辅助函数：将half类型转换为float打印
+  template<typename U>
+  typename std::enable_if<std::is_same<U, half>::value, void>::type
+  printElement(U val) const {
+    // 将half转换为float打印
+    std::cout << static_cast<float>(val) << " ";
+  }
+  
+  // 辅助函数：打印其他类型
+  template<typename U>
+  typename std::enable_if<!std::is_same<U, half>::value, void>::type
+  printElement(U val) const {
+    std::cout << val << " ";
+  }
+  
+  // 打印前n个值的成员函数
+  void print(int n) const {
+    if (n <= 0) {
+      std::cout << "n 应为正整数。" << std::endl;
+      return;
+    }
+    
+    // 打印泛型指针数组
+    auto printArray = [&](const char* name, T* ptr, uint32_t ptr_size) {
+      std::cout << name << ": ";
+      if (ptr) {
+        int count = std::min(n, static_cast<int>(ptr_size));
+        for (int i = 0; i < count; ++i) {
+          // 使用printElement函数，它会自动处理half类型
+          this->printElement(ptr[i]);
+        }
+        if (count < n) {
+          std::cout << "(仅 " << count << " 个元素可用)";
+        }
+      } else {
+        std::cout << "null";
+      }
+      std::cout << std::endl;
+    };
+    
+    // 专门处理 uint8_t* 类型的 x1
+    auto printX1 = [&](const char* name, uint8_t* ptr) {
+      std::cout << name << ": ";
+      if (ptr) {
+        int count = std::min(n, static_cast<int>(size));
+        for (int i = 0; i < count; ++i) {
+          std::cout << static_cast<int>(ptr[i]) << " ";
+        }
+        if (count < n) {
+          std::cout << "(仅 " << count << " 个元素可用)";
+        }
+      } else {
+        std::cout << "null";
+      }
+      std::cout << std::endl;
+    };
+    
+    // 依次打印各成员
+    printArray("y", y, size);
+    printX1("x1", x1);
+    printArray("x2", x2, x2_size);
+    printArray("x3", x3, x3_size);
+    printArray("exp", exp, size);
+  }
 };
 
 class TestApiWhereUT : public testing::Test {
@@ -393,6 +458,7 @@ class TestApiWhereUT : public testing::Test {
 
     // 验证结果
     uint32_t diff_count = NormalValid(param);
+    param.print(10);
     EXPECT_EQ(diff_count, 0);
   }
 
