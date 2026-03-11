@@ -6838,6 +6838,35 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSqueeze) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2}));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForSqueezeV3) {
+  auto data0 = builder_->CreateInput(0, "data0");
+  ASSERT_NE(data0.GetCTensorHolder(), nullptr);
+  data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "1", "s2", "1"}));
+  auto data1 = builder_->CreateInput(1, "data1");
+  ASSERT_NE(data1.GetCTensorHolder(), nullptr);
+  data1.SetOriginSymbolShape(std::vector<const char *>({"2", "4"}));
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto squeezeV3 = es::SqueezeV3(data0, data1);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(squeezeV3, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("SqueezeV3");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2}));
+}
+
 TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsGtMultiSize) {
   auto data0 = builder_->CreateInput(0, "data0");
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);

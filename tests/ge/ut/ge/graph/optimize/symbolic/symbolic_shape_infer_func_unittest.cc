@@ -2233,8 +2233,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   // input_shape={s0, 1, s1, 1}  axis={1，3}
   // 期望out_shape={s0, s1}
   builder.Destroy();
-  axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(3)});
-  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape).OutputNum(1).Build();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetListInt(op_desc, "axis", {1, 3});
+  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape({s0, s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
@@ -2244,8 +2246,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   // 推导失败
   builder.Destroy();
   input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
-  axes_shape = gert::SymbolShape({ge::Symbol(3)});
-  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape).OutputNum(1).Build();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetListInt(op_desc, "axis", {3});
+  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
@@ -2256,30 +2260,36 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   InferSymbolShapeContextTestBuilder builder("SqueezeV3", "squeezeV3");
 
   // 正常场景1：不传入axes值，压缩所有维度值等于1的维度
-  // input_shape={s0, 1, s1, 1}  axis={}
+  // input_shape={s0, 1, s1, 1}  axes={}
   // 期望out_shape={s0, s1}
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
   auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
   auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
-  auto op_desc = builder.GetOrCreateOpDescPtr();
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = gert::SymbolShape({s0, s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
 
-  // 正常场景2：传入axes且所要压缩的维度值等于1
-  // input_shape={s0, 1, s1, 1}  axis={1，3}
+  // 正常场景2：传入axis且所要压缩的维度值等于1
+  // input_shape={s0, 1, s1, 1}  axes={1，3}
   // 期望out_shape={s0, s1}
   builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("axis");
-  AttrUtils::SetListInt(op_desc, "axis", {1, 3});
-  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(3)});
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   expect_shape = gert::SymbolShape({s0, s1});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 异常场景1：传入axis, 要压缩的维度值不等于1
+  // input_shape={s0, 1, s1, 2}  axes={3}
+  // 推导失败
+  builder.Destroy();
+  input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
+  axes_shape = gert::SymbolShape({ge::Symbol(3)});
+  infer_context = builder.AppendInputSymbolTensor(input_shape).AppendInputSymbolTensor(axes_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
