@@ -287,7 +287,7 @@ ge::Status HcomGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph) {
 
   // superkernel流程，只允许在静态图下进行
   bool openSourceTag = false;
-  CHK_RET(IsUsingOpenSource(openSourceTag));
+  CHK_RET(HcomOpUtils::IsUsingOpenSource(openSourceTag));
   if (!openSourceTag) {
     ret = SetSuperKernelScopeAttr(graph);
     CHK_PRT_RET(ret != HCCL_SUCCESS,
@@ -1291,7 +1291,7 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                          sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
   bool openSourceTag = false;
-  CHK_RET(IsUsingOpenSource(openSourceTag));
+  CHK_RET(HcomOpUtils::IsUsingOpenSource(openSourceTag));
   if (openSourceTag) {
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     // 创建 OpParamGraphMode
@@ -1671,24 +1671,6 @@ HcclResult HcomGraphOptimizer::SetHcclOpParam(const ge::Node &node, OpParamGraph
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomGraphOptimizer::IsUsingOpenSource(bool &opensource) const {
 
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomGraphOptimizer][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomGraphOptimizer] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
-
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
-  return HCCL_SUCCESS;
-}
 
 }  // namespace hccl

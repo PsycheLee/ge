@@ -397,11 +397,33 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   HCCL_INFO("calculate hccl runing parameters start.");
 
   HcclResult ret;
+  std::string sCollectiveType;
+  std::string sGroup;
+  u32 streamNum;
+  u64 opMemSize;
+  u32 taskNum;
+  u32 aivCoreNum = 0;
+  
+  // 计算运行参数
+  CHK_RET(CalculateOpRunningParams(node, sCollectiveType, sGroup, streamNum, opMemSize, taskNum, aivCoreNum));
+  
+  // 设置运行参数
+  CHK_RET(SetOpRunningParams(node, sCollectiveType, sGroup, streamNum, opMemSize, taskNum));
+
+  HCCL_INFO(
+      "[Calc][OpRunningParam] node[%s] calculate hccl runing parameters completed. stream num:[%llu], workspace "
+      "size:[%llu]bytes",
+      node.GetName().c_str(), streamNum, opMemSize);
+  HCCL_INFO("GetAndSetTaskNum success. task num:[%llu]", taskNum);
+
+  return HCCL_SUCCESS;
+}
+
+HcclResult HcomOpsKernelBuilder::CalculateOpRunningParams(ge::Node &node, std::string &sCollectiveType, std::string &sGroup, u32 &streamNum, u64 &opMemSize, u32 &taskNum, u32 &aivCoreNum) {
+  HcclResult ret;
   OpParamGraphModePtr opParamPtr = nullptr;
   HcomOpParam hcomOpParam;
   HcomResResponse hcomResResponse;
-  std::string sCollectiveType;
-  std::string sGroup;
   std::string socVersion;
   std::vector<int64_t> sendCountMatrix;
   std::vector<int64_t> sendCounts;
@@ -411,14 +433,15 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
   std::vector<u32> curRanks;
   std::string rankTableStr;
   std::string rankTableM;
-  u32 streamNum;
-  u64 opMemSize;
-  u32 taskNum;
-  u32 aivCoreNum = 0;
+  
+  // 设置HCOM操作参数
   CHK_RET(SetHcomOpParam(node, &hcomOpParam, sCollectiveType, sGroup, socVersion, sendCountMatrix, sendCounts,
                         sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
+  
+  // 判断是否使用开源模式
   bool openSourceTag = false;
-  CHK_RET(IsUsingOpenSource(openSourceTag));
+  CHK_RET(HcomOpUtils::IsUsingOpenSource(openSourceTag));
+  
   if (openSourceTag) {
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
@@ -449,57 +472,66 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     taskNum = static_cast<u32>(hcomResResponse.taskNum);
   }
   
+  // 处理特殊算子的stream数量
   std::string nodeName = node.GetName();
   if (sCollectiveType == HCCL_KERNEL_OP_TYPE_SEND || sCollectiveType == HCCL_KERNEL_OP_TYPE_RECEIVE ||
       (sCollectiveType == HCCL_KERNEL_OP_TYPE_BROADCAST && nodeName.find(NO_CALCULATION) != std::string::npos)) {
     // 重新刷新从流为0
     streamNum = 0;
   }
+  
+  // 计算清零task数量，累加到hcomResResponse算出的taskNum
+  u32 cleanTaskNum = 0;
+  CHK_RET(HcomOpUtils::GetTensorCleanTaskNum(node, sCollectiveType, cleanTaskNum));
+  taskNum += cleanTaskNum;
+  
+  return HCCL_SUCCESS;
+}
 
+HcclResult HcomOpsKernelBuilder::SetOpRunningParams(ge::Node &node, const std::string &sCollectiveType, const std::string &sGroup, u32 streamNum, u64 opMemSize, u32 taskNum) {
+  HcclResult ret;
+  
+  // 设置stream数量
   if (ge::AttrUtils::SetInt(node.GetOpDesc(), "used_stream_num", streamNum) == false) {
     HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] op[%s]: set stream number[%llu] to OpDesc failed.", HCCL_E_PARA,
                sCollectiveType.c_str(), streamNum);
     return HCCL_E_INTERNAL;
   }
-
-  // 计算清零task数量，累加到hcomResResponse算出的taskNum
-  u32 cleanTaskNum = 0;
-  CHK_RET(HcomOpUtils::GetTensorCleanTaskNum(node, sCollectiveType, cleanTaskNum));
-  taskNum += cleanTaskNum;
+  
+  // 设置task数量
   if (ge::AttrUtils::SetInt(node.GetOpDesc(), "_hccl_task_num", taskNum) == false) {
     HCCL_ERROR("[HcomCalc][OpRunningParam]errNo[0x%016llx] op[%s]: set _hccl_task_num to OpDesc failed.", HCCL_E_PARA,
                sCollectiveType.c_str());
     return HCCL_E_PARA;
   }
-
+  
+  // 设置工作空间
   CHK_RET(SetOpWorkerSpaceForKnowShape(node, opMemSize));
+  
+  // 设置内存属性
   ret = SetOpMemAttr(node, node.GetOpDesc()->GetType(), opMemSize);
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set node[%s] mem attr failed.", ret, node.GetName().c_str()),
       HCCL_E_INTERNAL);
-
-  HCCL_INFO(
-      "[Calc][OpRunningParam] node[%s] calculate hccl runing parameters completed. stream num:[%llu], workspace "
-      "size:[%llu]bytes",
-      node.GetName().c_str(), streamNum, opMemSize);
-  HCCL_INFO("GetAndSetTaskNum success. task num:[%llu]", taskNum);
-
+  
   // 设置output size 大小
   ret = SetOpOutputMemSize(node, sCollectiveType.c_str());
   CHK_PRT_RET(
       ret != HCCL_SUCCESS,
       HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] output size failed.", ret, sCollectiveType.c_str()),
       HCCL_E_INTERNAL);
-
+  
   // 设定atomic index参数
   ret = SetOpAtomicInputIndex(node, sCollectiveType.c_str());
   CHK_PRT_RET(ret != HCCL_SUCCESS,
               HCCL_ERROR("[Calc][OpRunningParam]errNo[0x%016llx] set op[%s] atomic input index failed.", ret,
                          sCollectiveType.c_str()),
               HCCL_E_INTERNAL);
+  
+  // 设置附属从流信息
   CHK_RET(SetAttachedStreamInfoList(node, sGroup));
-
+  
   return HCCL_SUCCESS;
 }
 
@@ -1433,23 +1465,6 @@ HcclResult HcomOpsKernelBuilder::SetHcclOpParam(const ge::Node &node, OpParamGra
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelBuilder::IsUsingOpenSource(bool &opensource) const {
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomOpsKernelBuilder][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomOpsKernelBuilder] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
 
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
-  return HCCL_SUCCESS;
-}
 
 }  // namespace hccl
