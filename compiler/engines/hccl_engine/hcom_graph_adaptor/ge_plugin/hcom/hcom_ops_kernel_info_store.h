@@ -209,7 +209,7 @@ class HcomOpsKernelInfoStore : public HCCLOpsKernelInfoStore {
   HcclResult CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
                               std::vector<std::int64_t> &crackAddr, rtStream_t stream);
 #endif
-  bool UsingOpenSource();
+  bool IsUsingOpenSource(bool &opensource) const;
   std::mutex workSpaceMemMutex_;
   std::map<std::string, std::tuple<void *, u64>> workSpaceMemInfo_;  // key:group name,value:workSpace mem ptr and size
   std::mutex taskIDtoTagMutex_;
