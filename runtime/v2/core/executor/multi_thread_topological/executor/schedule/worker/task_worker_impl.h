@@ -22,6 +22,7 @@
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
 #include "runtime/context.h"
 #include "runtime/rt.h"
+#include "runtime/rts/rts_stream.h"
 #include "checker.h"
 #include "base/err_msg.h"
 #include "base/err_mgr.h"
@@ -131,6 +132,11 @@ class TaskWorkerImpl : public TaskWorker {
     is_sleep_.store(true, std::memory_order_release);
   }
 
+  void SetExecuteStream(rtStream_t stream) override {
+    execute_stream_.store(stream, std::memory_order_release);
+    execute_stream_version_.fetch_add(1U, std::memory_order_acq_rel);
+  }
+
   void SetSubscriber(int sub_graph_type, ExecutorSubscriber *es) override {
     sub_graph_type_ = sub_graph_type;
     es_ = es;
@@ -177,7 +183,8 @@ class TaskWorkerImpl : public TaskWorker {
 
   void SaveCurrentThreadId() {
     std::unique_lock<std::mutex> lk(all_thread_id_mtx_);
-    all_thread_id_.template emplace_back(mmGetTid());
+    const auto tid = mmGetTid();
+    all_thread_id_.template emplace_back(tid);
   }
 
   bool StartThreads() {
@@ -238,10 +245,45 @@ class TaskWorkerImpl : public TaskWorker {
     }
   }
 
+  void RebindStreamResLimitIfNeeded(uint64_t &local_stream_version, rtStream_t &bound_stream) {
+    const auto latest_stream_version = execute_stream_version_.load(std::memory_order_acquire);
+    if (latest_stream_version == local_stream_version) {
+      return;
+    }
+    local_stream_version = latest_stream_version;
+    const auto execute_stream = execute_stream_.load(std::memory_order_acquire);
+    if ((bound_stream != nullptr) && (bound_stream != execute_stream)) {
+      const auto rt_err = rtsNotUseStreamResInCurrentThread(bound_stream);
+      if (rt_err != RT_ERROR_NONE) {
+        GELOGW("Failed to unbind stream resource limit in thread, stream %p, ret %d", bound_stream, rt_err);
+      } else {
+        GELOGI("Worker[%s] unbind old stream %p success.", name_.c_str(), bound_stream);
+      }
+      bound_stream = nullptr;
+    }
+
+    if (execute_stream == nullptr) {
+      return;
+    }
+    if (bound_stream == execute_stream) {
+      return;
+    }
+    const auto rt_err = rtsUseStreamResInCurrentThread(execute_stream);
+    if (rt_err != RT_ERROR_NONE) {
+      GELOGW("Failed to bind stream resource limit in thread, stream %p, ret %d", execute_stream, rt_err);
+      return;
+    }
+    GELOGI("Worker[%s] bind stream %p success.", name_.c_str(), execute_stream);
+    bound_stream = execute_stream;
+  }
+
   void ExecuteTasks(TaskThread &thread) {
+    uint64_t local_stream_version = 0U;
+    rtStream_t bound_stream = nullptr;
     while (is_running_.load(std::memory_order_acquire)) {
       ExecTask *task = nullptr;
       Wait();
+      RebindStreamResLimitIfNeeded(local_stream_version, bound_stream);
       if (!pending_task_queue_.Pop(task)) {
         thread.OnTaskPopFailed();
         thread.Await();
@@ -269,6 +311,12 @@ class TaskWorkerImpl : public TaskWorker {
           thread.OnTaskLeaked(task);
           break;
         }
+      }
+    }
+    if (bound_stream != nullptr) {
+      const auto rt_err = rtsNotUseStreamResInCurrentThread(bound_stream);
+      if (rt_err != RT_ERROR_NONE) {
+        GELOGW("Failed to unbind stream resource limit on thread exit, stream %p, ret %d", bound_stream, rt_err);
       }
     }
   }
@@ -306,6 +354,8 @@ class TaskWorkerImpl : public TaskWorker {
   std::mutex lk_;
   std::condition_variable cv_;
   std::atomic<bool> is_sleep_{true};
+  std::atomic<rtStream_t> execute_stream_{nullptr};
+  std::atomic<uint64_t> execute_stream_version_{0U};
   int sub_graph_type_{1};
   ExecutorSubscriber *es_{nullptr};
   std::mutex all_thread_id_mtx_;
