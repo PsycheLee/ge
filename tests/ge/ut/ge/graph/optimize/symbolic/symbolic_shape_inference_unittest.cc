@@ -2836,9 +2836,9 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGatherNd) {
   ASSERT_NE(op_desc, nullptr);
   op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
   std::vector<Expression> expect_dim = {Symbol(3), ge::Symbol("s3")};
-  ExpectNodeInfo expect_node1("GatherNd", expect_dim, {}, {}, {});
+  ExpectNodeInfo expect_node("GatherNd", expect_dim, {}, {}, {});
   std::vector<ExpectNodeInfo> expect_node_vec;
-  expect_node_vec.push_back(expect_node1);
+  expect_node_vec.push_back(expect_node);
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
 

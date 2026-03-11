@@ -307,6 +307,7 @@ Status UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSymbolShape
     const auto symbol_shape = infer_symbol_shape_ctx->GetOutputSymbolShape(index);
     GE_ASSERT_NOTNULL(symbol_shape);
     attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims() = symbol_shape->GetDims();
+    GELOGW("[xxx debug]GetDimNum is %lld", attr->symbolic_tensor.MutableOriginSymbolShape().GetDimNum());
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -541,12 +542,12 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
 graphStatus SymbolicShapeInference::PrintSymbolShapeInfo(const OpDescPtr &op_desc,
     const std::string &stage) const {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
-    return GRAPH_SUCCESS;
+//    return GRAPH_SUCCESS;
   }
   if (stage.compare("After_Infer_Symbol") == 0) {
     GE_ASSERT_SUCCESS(CheckOutputSymbolDimNumValid(op_desc));
   }
-  GELOGD("%s", DebugInOutSymbolInfo(op_desc, stage).c_str());
+  GELOGI("%s", DebugInOutSymbolInfo(op_desc, stage).c_str());
   return GRAPH_SUCCESS;
 }
 
