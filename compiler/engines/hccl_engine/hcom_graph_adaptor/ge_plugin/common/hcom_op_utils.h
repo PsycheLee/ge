@@ -120,6 +120,7 @@ class HcomOpUtils {
   static HcclResult GetAivCoreLimit(const ge::OpDescPtr &op, const std::string &sCollectiveType, u32 &aivCoreLimit);
   static HcclResult GetCountFromOpDescSuperkernel(const ge::OpDescPtr &op, const std::string &sCollectiveType,
                                                   HcclDataType dataType, u64 &count, u32 rankSize);
+  static HcclResult IsUsingOpenSource(bool &opensource);
 #ifndef HCOM_EXECUTOR
   static HcclResult CreateFusionConfigVersion(std::string &configVersion);
   static HcclResult GetFileNameFromPath(std::string &Path, std::string &fusionFile);

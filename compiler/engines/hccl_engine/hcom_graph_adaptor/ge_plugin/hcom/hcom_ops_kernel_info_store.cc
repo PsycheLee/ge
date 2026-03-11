@@ -996,7 +996,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherOpKernel(const ge::GETaskInfo &t
     }
     HCCL_INFO("[HcomAllGatherOpKernel] groupName: [%s]", groupName);
     bool openSourceTag = false;
-    CHK_RET(IsUsingOpenSource(openSourceTag));
+    CHK_RET(HcomOpUtils::IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {      
       HCCL_INFO("[HcomAllGatherOpKernel] enter opensource produce, call HcceAllGatherGraphMode");
       CHK_PRT(HcceAllGatherGraphMode(inputDataPtr, outputDataPtr, count, dataType, groupName, streamMain, tag, streamArray, streamCount, scratchMemAddr, scratchMemSize));
@@ -1112,7 +1112,7 @@ HcclResult HcomOpsKernelInfoStore::HcomAllGatherLoop(const std::vector<std::stri
     }
     HCCL_INFO("[HcomAllGatherLoop] groupName: [%s]", groupName);
     bool openSourceTag = false;
-    CHK_RET(IsUsingOpenSource(openSourceTag));
+    CHK_RET(HcomOpUtils::IsUsingOpenSource(openSourceTag));
     if (openSourceTag) {
       HCCL_INFO("[HcomAllGatherLoop] enter opensource produce, call HcceAllGatherGraphMode");
       // 准备 streams 参数
@@ -2915,7 +2915,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
   CHK_PRT_RET(ret != HCCL_SUCCESS, HCCL_ERROR("[Load][Task]errNo[0x%016llx] get shapeType fail", HCOM_ERROR_CODE(ret)),
               ge::INTERNAL_ERROR);
   bool openSourceTag = false;
-  CHK_RET(IsUsingOpenSource(openSourceTag));
+  CHK_RET(HcomOpUtils::IsUsingOpenSource(openSourceTag));
   if (openSourceTag) {
     if (!IsRefresh(task, sCollectiveType, shapeType)) {
       ret = SetKnownShapeWorkspaceResource(task, sCollectiveType, tagVec);
@@ -3168,24 +3168,7 @@ HcclResult HcomOpsKernelInfoStore::SetAivCoreLimit(const ge::GETaskInfo &task) {
   return HCCL_SUCCESS;
 }
 
-HcclResult HcomOpsKernelInfoStore::IsUsingOpenSource(bool &opensource) const {
-  std::string socVersion{};
-  if (ge::GetThreadLocalContext().GetOption(ge::SOC_VERSION, socVersion) != ge::GRAPH_SUCCESS) {
-    HCCL_ERROR("[HcomOpsKernelInfoStore][IsUsingOpenSource] get soc version failed");
-    return HCCL_E_NOT_FOUND;
-  }
-  HCCL_INFO("[HcomOpsKernelInfoStore] IsUsingOpenSource: socVersion[%s]", socVersion.c_str());
-  const char *indOp = getenv("HCCL_INDEPENDENT_OP");
 
-  if (socVersion.find("Ascend950") == std::string::npos) {
-    opensource = false;
-  } else if (indOp != nullptr && strcmp(indOp, "") != 0) {
-    opensource = true;
-  } else {
-    opensource = false;
-  }
-  return HCCL_SUCCESS;
-}
 
 #ifndef OPEN_BUILD_PROJECT
 HcclResult HcomOpsKernelInfoStore::CleanInterMemory(DevType devType, std::vector<std::int64_t> &crackSize,
