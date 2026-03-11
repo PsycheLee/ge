@@ -363,6 +363,11 @@ rtError_t RuntimeStubImpl::rtsUseStreamResInCurrentThread(const rtStream_t stm) 
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStubImpl::rtsNotUseStreamResInCurrentThread(const rtStream_t stm) {
+  (void) stm;
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStubImpl::rtsGetThreadLastTaskId(uint32_t *taskId)
 {
   const std::lock_guard<std::mutex> lk(mtx_);
