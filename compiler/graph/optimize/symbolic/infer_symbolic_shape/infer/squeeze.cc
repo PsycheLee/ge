@@ -17,6 +17,30 @@
 
 namespace ge {
 namespace {
+
+// Helper function to squeeze shape based on squeeze_dims array
+void SqueezeShapeByDims(const gert::Shape* in_shape, gert::Shape* out_shape, const bool* squeeze_dims) {
+  out_shape->Clear();
+  for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
+    if (!squeeze_dims[i]) {
+      out_shape->AppendDim(in_shape->GetDim(i));
+    } else {
+      const auto dim = in_shape->GetDim(i);
+      ASSERT_SYMBOL_EQ(dim, Symbol(1));
+    }
+  }
+}
+
+// Helper function to squeeze all dimensions with value 1
+void SqueezeAllOnes(const gert::Shape* in_shape, gert::Shape* out_shape) {
+  out_shape->Clear();
+  for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
+    if (EXPECT_SYMBOL_NE(in_shape->GetDim(i), Symbol(1))) {
+      out_shape->AppendDim(in_shape->GetDim(i));
+    }
+  }
+}
+
 graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
   const auto in_shape = context->GetInputSymbolShape(0);
   GE_UNSUPPORTED_IF_NULL(in_shape);
@@ -28,12 +52,7 @@ graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(axes);
   if (axes->GetSize() == 0) {
     // 传入的轴为空，压缩所有维度等于的1维度
-    out_shape->Clear();
-    for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (EXPECT_SYMBOL_NE(in_shape->GetDim(i), Symbol(1))) {
-        out_shape->AppendDim(in_shape->GetDim(i));
-      }
-    }
+    SqueezeAllOnes(in_shape, out_shape);
   } else {
     // 传入的轴不为空，根据axis入参压缩维度值等于1的维度
     bool squeeze_dims[gert::Shape::kMaxDimNum] = {false};
@@ -45,15 +64,7 @@ graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
                 raw_axis, dim_num, dim_num);
       squeeze_dims[real_axis] = true;
     }
-    out_shape->Clear();
-    for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (!squeeze_dims[i]) {
-        out_shape->AppendDim(in_shape->GetDim(i));
-      } else {
-        const auto dim = in_shape->GetDim(i);
-        ASSERT_SYMBOL_EQ(dim, Symbol(1));
-      }
-    }
+    SqueezeShapeByDims(in_shape, out_shape, squeeze_dims);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -66,12 +77,7 @@ graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
   const auto optional_axes_shape = context->GetOptionalInputSymbolShape(0);
   if (optional_axes_shape == nullptr || optional_axes_shape->GetDimNum() == 0) {
     // 传入的轴为空，压缩所有维度等于的1维度
-    out_shape->Clear();
-    for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (EXPECT_SYMBOL_NE(in_shape->GetDim(i), Symbol(1))) {
-        out_shape->AppendDim(in_shape->GetDim(i));
-      }
-    }
+    SqueezeAllOnes(in_shape, out_shape);
   } else {
     const auto optional_axes_tensor = context->GetOptionalInputSymbolTensor(0);
     const auto axes = optional_axes_tensor->GetSymbolicValue();
@@ -86,15 +92,7 @@ graphStatus InferShape4SqueezeV3(gert::InferSymbolShapeContext *context) {
                 raw_axis, dim_num, dim_num);
       squeeze_dims[real_axis] = true;
     }
-    out_shape->Clear();
-    for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (!squeeze_dims[i]) {
-        out_shape->AppendDim(in_shape->GetDim(i));
-      } else {
-        const auto dim = in_shape->GetDim(i);
-        ASSERT_SYMBOL_EQ(dim, Symbol(1));
-      }
-    }
+    SqueezeShapeByDims(in_shape, out_shape, squeeze_dims);
   }
   return ge::GRAPH_SUCCESS;
 }
