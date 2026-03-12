@@ -19,6 +19,7 @@
 #include "graph/load/model_manager/task_info/args_format/args_format_utils.h"
 #include "graph/load/model_manager/tbe_kernel_handle.h"
 #include "depends/runtime/src/runtime_stub.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 #include "graph/attr_value.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
@@ -54,6 +55,8 @@ class UtestFftsPlusTaskInfo : public testing::Test {
  protected:
   void SetUp() {
     ResetNodeIndex();
+    auto acl_runtime_stub = std::make_shared<AclRuntimeStub>();
+    AclRuntimeStub::SetInstance(acl_runtime_stub);
   }
 
   void TearDown() {
