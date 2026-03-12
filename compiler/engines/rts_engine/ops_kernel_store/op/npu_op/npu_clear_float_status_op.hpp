@@ -7,22 +7,22 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef _RTS_ENGINE_OP_NPU_GET_FLOAT_STATUS_OP_H_
-#define _RTS_ENGINE_OP_NPU_GET_FLOAT_STATUS_OP_H_
+#ifndef _RTS_ENGINE_OP_NPU_CLEAR_FLOAT_STATUS_OP_H_
+#define _RTS_ENGINE_OP_NPU_CLEAR_FLOAT_STATUS_OP_H_
 
-#include "op.h"
+#include "../op.h"
 
 namespace cce {
 namespace runtime {
-class NpuGetFloatStatusOp : public Op {
+class NpuClearFloatStatusOp : public Op {
  public:
-  NpuGetFloatStatusOp(const ge::Node &node, ge::RunContext &runContext);
+  NpuClearFloatStatusOp(const ge::Node &node, ge::RunContext &runContext);
 
-  ~NpuGetFloatStatusOp() override = default;
+  ~NpuClearFloatStatusOp() override = default;
 
-  NpuGetFloatStatusOp &operator=(const NpuGetFloatStatusOp &op) = delete;
+  NpuClearFloatStatusOp &operator=(const NpuClearFloatStatusOp &op) = delete;
 
-  NpuGetFloatStatusOp(const NpuGetFloatStatusOp &op) = delete;
+  NpuClearFloatStatusOp(const NpuClearFloatStatusOp &op) = delete;
 
   /**
    *  @brief init param.
