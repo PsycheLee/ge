@@ -85,5 +85,24 @@ TEST_F(UtestMatchResult, GetCapturedTensor) {
   NodeIo invalie_node_output;
   EXPECT_NE(match_ret[0]->GetCapturedTensor(2, invalie_node_output), SUCCESS);
 }
+
+TEST_F(UtestMatchResult, GetNameViaGetPatternGraph) {
+  auto pattern_graph = es::EsGraphBuilder("test_pattern");
+  auto esb_graph = pattern_graph.GetCGraphBuilder();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto abs1 = EsAbs(data);
+  auto exp = EsExp(abs1, 0 , 0, 0);
+  auto relu = EsRelu(abs1);
+  esb_graph->SetGraphOutput(exp, 0);
+  esb_graph->SetGraphOutput(relu, 1);
+  auto graph = pattern_graph.BuildAndReset();
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+
+  auto match = MatchResult(pattern.get());
+  auto p_graph = match.GetPattern()->GetGraph();
+  AscendString pattern_name;
+  EXPECT_EQ(p_graph.GetName(pattern_name), SUCCESS);
+  EXPECT_STREQ(pattern_name.GetString(), "test_pattern");
+}
 } // namespace fusion
 } // namespace ge
