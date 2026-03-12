@@ -36,7 +36,7 @@ target_include_directories(ut_dvpp_runtime2_test PRIVATE
         )
 
 target_link_libraries(ut_dvpp_runtime2_test PRIVATE
-        intf_pub
+        intf_llt_pub
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         -Wl,--no-whole-archive
