@@ -5270,7 +5270,29 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGatherShapes) {
   ASSERT_TRUE(func.first != nullptr);
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   auto expect_shape = std::vector<Expression>{Symbol(axes.size())};
-  ASSERT_NE(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSparseToDense) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+
+  auto x1_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto x2_shape = gert::SymbolShape({s0, s1});
+
+  InferSymbolShapeContextTestBuilder builder("SparseToDense", "SparseToDense");
+  auto infer_context = builder.AppendInputSymbolTensor(x1_shape).AppendInputSymbolTensor(x2_shape)
+          .OutputNum(1).Build();
+
+  const auto func = GetInferFunc("SparseToDense");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = std::vector<Expression>{Symbol(axes.size())};
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDiagPartD) {

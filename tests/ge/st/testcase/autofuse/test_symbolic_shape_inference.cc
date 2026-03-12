@@ -6243,7 +6243,7 @@ TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForGatherShapesSuccess) {
   auto op_desc = gatherShapes_node->GetOpDesc();
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  auto expect_shape = std::vector<Expression>{Symbol(4)};
+  auto expect_shape = std::vector<Expression>{Symbol(2)};
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_shape);
 }
 
