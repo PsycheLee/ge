@@ -166,7 +166,7 @@ struct FakeExecutionData {
   std::array<int64_t, MAX_NODE_SIZE> node_indegrees;
   std::array<int64_t, MAX_NODE_SIZE> node_indegrees_backup;
   std::unique_ptr<uint8_t[]> execute_stream_holder;
-  ::gert::Chain execute_stream_value;
+  ::gert::Chain execute_stream_value{};
   std::array<AsyncAnyValue *, static_cast<size_t>(ExecuteArgIndex::kNum)> input_values{};
   size_t node_size;
 };

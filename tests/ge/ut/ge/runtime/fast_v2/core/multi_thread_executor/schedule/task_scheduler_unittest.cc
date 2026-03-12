@@ -89,8 +89,8 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_without_execute_args_and_skip_stre
 TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and_unbind_on_stop) {
   RuntimeStubGuard runtime_stub_guard;
   TaskSchedulerConfig cfg;
-  cfg.producer_cfg.type = TaskProducerType::SINGLE;
-  cfg.AddWorkers(1, ExecTaskType::NORMAL, TaskThreadMode::LOW_LOAD, 1);
+  cfg.producer_cfg.type = TaskProducerType::CHAIN;
+  cfg.worker_cfgs.resize(1);
 
   FakeExecutionData first_execution_data(10);
   first_execution_data.Chain({3, 7, 6}).StartNodes({3}).ExecuteStream(reinterpret_cast<rtStream_t>(0x11));
