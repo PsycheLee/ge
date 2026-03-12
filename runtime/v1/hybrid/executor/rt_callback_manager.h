@@ -35,7 +35,7 @@ class RtCallbackManager : public CallbackManager {
 
  private:
   Status RegisterCallback(const rtStream_t stream, const rtCallback_t callback, void *const user_data);
-  Status CallbackProcess(const rtContext_t context);
+  Status CallbackProcess(const aclrtContext context);
   static void RtCallbackFunc(void *const data);
 
   BlockingQueue<std::pair<aclrtEvent, std::pair<rtCallback_t, void *>>> callback_queue_;
