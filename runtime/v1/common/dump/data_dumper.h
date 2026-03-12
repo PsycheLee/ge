@@ -155,7 +155,9 @@ class DataDumper {
     layer_op_on_watcher_mode_list_.emplace_back(std::move(op_info));
   }
   void InitAdumpCapability();
-  bool IsDumpOpWithAdump() const;
+  bool IsDumpOpWithAdump() const;  
+  void SetRootGraphName(const std::string &name) { root_graph_name_ = name; }
+
  private:
   void PrintCheckLog(std::string &dump_list_key);
 
@@ -200,7 +202,9 @@ class DataDumper {
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info_;
   bool overflow_enabled_{false};
   bool persistent_unlimited_enabled_{false};
-  bool adump_interface_available_{false};
+  bool adump_interface_available_{false};  
+  std::string root_graph_name_;
+
   // Build task info of op mapping info
   Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
                                     const InnerDumpInfo &dump_info, toolkit::aicpu::dump::Task &task);
