@@ -2756,4 +2756,71 @@ TEST_F(ExecutorDumperUT, InitOrderHoldersFromExeGraph_UT) {
   dumper->InitOrderHoldersFromExeGraph("WaitEvents_1025", &dump_unit);
   EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[2].size(), 0);
 }
+
+TEST_F(ExecutorDumperUT, GetRootGraphName_WithRootGraph) {
+  auto exe_graph = std::make_shared<ge::ExecuteGraph>("");
+  auto root_graph = std::make_shared<ge::ExecuteGraph>("root_graph_name");
+
+  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      nullptr, exe_graph, nullptr, ge::ModelData{}, nullptr, SymbolsToValue{}, 0, "", nullptr,
+      std::unordered_map<std::string, TraceAttr>{}, root_graph);
+
+  ExecutorDumper dumper(extend_info);
+  std::string root_name = dumper.GetRootGraphName();
+  EXPECT_EQ(root_name, "root_graph_name");
+}
+
+TEST_F(ExecutorDumperUT, GetRootGraphName_WithoutRootGraph) {
+  auto exe_graph = std::make_shared<ge::ExecuteGraph>("");
+
+  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      nullptr, exe_graph, nullptr, ge::ModelData{}, nullptr, SymbolsToValue{}, 0, "", nullptr,
+      std::unordered_map<std::string, TraceAttr>{}, nullptr);
+
+  ExecutorDumper dumper(extend_info);
+  std::string root_name = dumper.GetRootGraphName();
+  EXPECT_TRUE(root_name.empty());
+}
+
+TEST_F(ExecutorDumperUT, IsOpInDumpList_RootGraphDump) {
+  auto exe_graph = std::make_shared<ge::ExecuteGraph>("");
+  auto root_graph = std::make_shared<ge::ExecuteGraph>("root_graph_name");
+
+  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      nullptr, exe_graph, nullptr, ge::ModelData{}, nullptr, SymbolsToValue{}, 0, "", nullptr,
+      std::unordered_map<std::string, TraceAttr>{}, root_graph);
+
+  ExecutorDumper dumper(extend_info);
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("root_graph_name", {"test_op"});
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  // Root graph dump should enable dump for op
+  EXPECT_TRUE(dumper.IsOpInDumpList(dump_properties, "test_op"));
+  EXPECT_FALSE(dumper.IsOpInDumpList(dump_properties, "other_op"));
+}
+
+TEST_F(ExecutorDumperUT, IsOpInDumpList_CurrentGraphDump) {
+  auto exe_graph = std::make_shared<ge::ExecuteGraph>("current_graph");
+  auto root_graph = std::make_shared<ge::ExecuteGraph>("root_graph");
+
+  const auto &extend_info = ge::MakeShared<const SubscriberExtendInfo>(
+      nullptr, exe_graph, nullptr, ge::ModelData{}, nullptr, SymbolsToValue{}, 0, "", nullptr,
+      std::unordered_map<std::string, TraceAttr>{}, root_graph);
+
+  ExecutorDumper dumper(extend_info);
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("current_graph", {"test_op"});
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  // Current graph dump should enable dump for op
+  EXPECT_TRUE(dumper.IsOpInDumpList(dump_properties, "test_op"));
+  EXPECT_FALSE(dumper.IsOpInDumpList(dump_properties, "other_op"));
+}
 }  // namespace gert
