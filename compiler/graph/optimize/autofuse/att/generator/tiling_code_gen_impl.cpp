@@ -3457,6 +3457,16 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
  ge::Status TilingCodeGenImpl::GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map) {
    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId) {");
    tiling_head_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId);");
+
+   // 添加算子级缓存逻辑（tail场景或is_uniq_group_场景）
+   bool need_operator_cache = (!is_uniq_group_);  // 在多ScheduleResult融合场景中，等同于tail场景
+   if (need_operator_cache) {
+     GE_ASSERT_SUCCESS(
+         cache::OperatorLevelCacheGen::GenInitAndQueryCacheCode(tiling_func_, tiling_model_info_, config_),
+         "Generate init and query cache code failed.");
+     tiling_func_.AddLine("  bool ret = true;");  // 声明ret变量用于缓存保存操作
+   }
+
    size_t asc_graph_id = 0UL;
    for (const auto &asc_graph_namespace_map : namespace_map) {
      if (asc_graph_id == 0UL) {
@@ -3466,6 +3476,9 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      const std::string &asc_graph_namespace = "AscGraph" + std::to_string(asc_graph_namespace_map.first);
      tiling_func_.AddLine("  if (!" + asc_graph_namespace + "::GetTiling(tiling_data, tilingCaseId)) {");
      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Failed to get tiling of " + asc_graph_namespace + ".\");");
+     if (need_operator_cache) {
+       tiling_func_.AddLine("    ret = false;");
+     }
      tiling_func_.AddLine("    return false;");
      tiling_func_.AddLine("  }");
      GenEnableGroupParallelInvoke(asc_graph_id, asc_graph_namespace_map.second);
@@ -3475,8 +3488,17 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      asc_graph_id++;
     }
     tiling_func_.AddLine("  tiling_data.set_block_dim(max_block_dim);");
+
+    // 保存算子级缓存
+    if (need_operator_cache) {
+      GE_ASSERT_SUCCESS(cache::OperatorLevelCacheGen::GenSaveCacheCalls(tiling_func_, tiling_model_info_, config_),
+                        "Generate save cache calls failed.");
+      tiling_func_.AddLine("  return ret;");
+    }
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"End GetTiling.\");");
-    tiling_func_.AddLine("  return true;");
+    if (!need_operator_cache) {
+      tiling_func_.AddLine("  return true;");
+    }
     tiling_func_.AddLine("}");
     return ge::SUCCESS;
   }
