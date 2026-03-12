@@ -2756,4 +2756,160 @@ TEST_F(ExecutorDumperUT, InitOrderHoldersFromExeGraph_UT) {
   dumper->InitOrderHoldersFromExeGraph("WaitEvents_1025", &dump_unit);
   EXPECT_EQ(dumper->kernel_idxes_to_dump_units_[2].size(), 0);
 }
+
+// 测试 IsOpInDumpList 中根图名称判断逻辑
+TEST_F(ExecutorDumperUT, IsOpInDumpList_WithRootGraph_True) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  ExecutorRun(executor.get());
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+
+  // 构造根图
+  ge::ComputeGraphPtr root_graph = std::make_shared<ge::ComputeGraph>("root_graph_for_dump");
+  // 关键修改：const_cast 突破常量性，并正确赋值 shared_ptr
+  auto* extend_info = const_cast<SubscriberExtendInfo*>(dumper->extend_info_.get());
+  extend_info->root_graph = root_graph;                     // 直接赋 shared_ptr
+  extend_info->model_name = "root_graph_for_dump";
+  extend_info->model_data.om_name = "om_name_test";
+
+  // 场景1: IsLayerNeedDump(root_graph_name, om_name, op_name) 为 true
+  ge::DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME",
+                                   {"root_graph_for_dump", "om_name_test", "add1"});
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  EXPECT_TRUE(dumper->IsOpInDumpList(dump_properties, "add1"));
+  EXPECT_FALSE(dumper->IsOpInDumpList(dump_properties, "nonexist"));
+
+  // 场景2: IsLayerNeedDump(model_name, root_graph_name, op_name) 为 true
+  dump_properties = ge::DumpProperties();
+  dump_properties.SetDumpMode("output");
+  dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME",
+                                   {"root_graph_for_dump", "root_graph_for_dump", "add1"});
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  EXPECT_TRUE(dumper->IsOpInDumpList(dump_properties, "add1"));
+}
+
+// 测试 DoDataDump 在根图存在时的执行流程
+TEST_F(ExecutorDumperUT, DoDataDump_WithRootGraph_Success) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  ExecutorRun(executor.get());
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+
+  // 设置根图
+  ge::ComputeGraphPtr root_graph = std::make_shared<ge::ComputeGraph>("root_graph_for_dump");
+  auto* extend_info = const_cast<SubscriberExtendInfo*>(dumper->extend_info_.get());
+  extend_info->root_graph = root_graph;
+  extend_info->model_name = "root_graph_for_dump";
+  extend_info->model_data.om_name = "om_name_test";
+
+  // 准备 dump unit 数据（复用 DoDataDump_Ok 的初始化代码）
+  StorageShape storage_shape{{4}, {4, 1}};
+  kernel::BuildTensorAttr attr{kOnDeviceHbm, ge::DT_FLOAT16, {ge::FORMAT_NCHW, ge::FORMAT_NC1HWC0, ExpandDimsType()}};
+  Tensor tensor_holder{storage_shape, attr.storage_format, attr.placement, attr.data_type, nullptr};
+  tensor_holder.MutableTensorData() = TensorData{(void *)1024, nullptr, 0, kOnDeviceHbm};
+  auto context_holder_1 =
+      KernelRunContextFaker().KernelIONum(1, 2).Outputs({&tensor_holder, &tensor_holder.MutableTensorData()}).Build();
+  auto &node_add_dump_unit = dumper->node_names_to_dump_units_["add1"];
+  ASSERT_NE(context_holder_1.GetContext<KernelContext>(), nullptr);
+  ASSERT_FALSE(node_add_dump_unit.output_addrs.empty());
+  ASSERT_FALSE(node_add_dump_unit.input_addrs.empty());
+  node_add_dump_unit.output_addrs[0] = context_holder_1.GetContext<KernelContext>()->GetOutput(1);
+  node_add_dump_unit.input_addrs[0] = context_holder_1.GetContext<KernelContext>()->GetOutput(1);
+  node_add_dump_unit.input_addrs[1] = context_holder_1.GetContext<KernelContext>()->GetOutput(1);
+  gert::StorageShape x2_shape = {{4, 8, 16, 32, 64}, {4, 8, 16, 4, 2, 16, 16}};
+  gert::StorageShape x1_shape = {{1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}};
+  auto context_holder_2 = KernelRunContextFaker()
+                              .Inputs({&x1_shape})
+                              .Outputs({&x2_shape})
+                              .KernelIONum(1, 1)
+                              .NodeIoNum(1, 1)
+                              .IrInstanceNum({1})
+                              .Build();
+  node_add_dump_unit.output_shapes[0] = context_holder_2.GetContext<KernelContext>()->GetOutput(0);
+  node_add_dump_unit.input_shapes[0] = const_cast<Chain *>(context_holder_2.GetContext<KernelContext>()->GetInput(0));
+  node_add_dump_unit.input_shapes[1] = const_cast<Chain *>(context_holder_2.GetContext<KernelContext>()->GetInput(0));
+
+  // 设置 dump_properties，使用根图名触发 dump
+  ge::DumpProperties dump_properties;
+  dump_properties.SetDumpMode("all");
+  dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME",
+                                   {"root_graph_for_dump", "om_name_test", "add1"});
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  auto op_desc = dumper->node_names_to_dump_units_["add1"].node->GetOpDesc();
+  std::vector<int64_t> tvm_workspace_memory_type = {ge::AicpuWorkSpaceType::CUST_LOG};
+  ge::AttrUtils::SetListInt(op_desc, ge::ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
+  op_desc->SetWorkspaceBytes(std::vector<int64_t>{32});
+
+  const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
+
+  // 使用 root_graph 局部变量（它本身就是非 const 的 shared_ptr）
+  ASSERT_NE(root_graph, nullptr);
+  auto node_add = root_graph->FindFirstNodeMatchType("Add");
+  ge::GeShape output0_shape(node_add->GetOpDesc()->GetOutputDesc(0).GetShape());
+  ge::GeShape input0_shape(node_add->GetOpDesc()->GetInputDesc(0).GetShape());
+  ge::GeShape input1_shape(node_add->GetOpDesc()->GetInputDesc(1).GetShape());
+
+  EXPECT_EQ(dumper->DoDataDump(dumper->node_names_to_dump_units_["add1"], properties), ge::SUCCESS);
+
+  // 验证算子描述未被修改
+  EXPECT_EQ(node_add->GetOpDesc()->GetOutputDesc(0).GetShape(), output0_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(0).GetShape(), input0_shape);
+  EXPECT_EQ(node_add->GetOpDesc()->GetInputDesc(1).GetShape(), input1_shape);
+
+  // 验证地址转换正确
+  std::vector<uintptr_t> actual_output_addrs{};
+  EXPECT_EQ(UpdateAddrs(dumper->node_names_to_dump_units_["add1"].output_addrs, actual_output_addrs), ge::SUCCESS);
+  EXPECT_EQ(actual_output_addrs[0], reinterpret_cast<uintptr_t>((void *)1024));
+  std::vector<uintptr_t> actual_input_addrs{};
+  EXPECT_EQ(UpdateAddrs(dumper->node_names_to_dump_units_["add1"].input_addrs, actual_input_addrs), ge::SUCCESS);
+  EXPECT_EQ(actual_input_addrs[0], reinterpret_cast<uintptr_t>((void *)1024));
+  EXPECT_EQ(actual_input_addrs[1], reinterpret_cast<uintptr_t>((void *)1024));
+}
+
+// 测试 SetDumpFsmState 在根图存在时的执行流程
+TEST_F(ExecutorDumperUT, SetDumpFsmState_WithRootGraph_Success) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  ExecutorRun(executor.get());
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+
+  // 设置根图
+  ge::ComputeGraphPtr root_graph = std::make_shared<ge::ComputeGraph>("root_graph_for_dump");
+  auto* extend_info = const_cast<SubscriberExtendInfo*>(dumper->extend_info_.get());
+  extend_info->root_graph = root_graph;
+  extend_info->model_name = "root_graph_for_dump";
+  extend_info->model_data.om_name = "om_name_test";
+  dumper->dump_fsm_state_.clear();
+  dumper->dump_fsm_state_.push_back(ge::DumpProcState{});   // 可能需要设置合适的状态
+  dumper->dump_op_in_range_.clear();
+  dumper->dump_op_in_range_.insert("add1");                  // 插入需要的 op 名
+
+  // 准备 dump_properties
+  ge::DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  // 构造一个节点（确保根图中有 Add 节点）
+  auto node_add = root_graph->FindFirstNodeMatchType("Add");
+  if (!node_add) {
+    ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>("add1", ge::ADD);  // 注意 ge::ADD
+    node_add = root_graph->AddNode(op_desc);
+  }
+  gert::ComputeNodeInfo compute_node_info(node_add->GetOpDesc());  // GetOpDesc() 返回 OpDescPtr
+  Node node;
+  node.context.compute_node_info = &compute_node_info;
+
+  EXPECT_EQ(dumper->SetDumpFsmState(&node, "SomeTaskType"), ge::SUCCESS);
+}
 }  // namespace gert
