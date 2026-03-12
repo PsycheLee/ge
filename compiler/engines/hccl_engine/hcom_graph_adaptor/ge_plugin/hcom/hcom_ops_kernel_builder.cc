@@ -419,7 +419,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
                         sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
-  openSourceTag = false;
+  // openSourceTag = false;
   if (openSourceTag) {
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));
@@ -439,6 +439,9 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
     }
     HcceDestroyOpParamGraphMode(opParamPtr);
     HCCL_INFO("[HcomOpsKernelBuilder][HcomCalcOpRunningParam] end opensource produce");
+     streamNum = 16;
+     opMemSize = 32768;
+     taskNum = 8;
   } else {
     if (IsOfflineCompilation() || hcomOpParam.groupListSize != 0) {
       CHK_RET(HcomCalcOpResOffline(&hcomOpParam, &hcomResResponse));
