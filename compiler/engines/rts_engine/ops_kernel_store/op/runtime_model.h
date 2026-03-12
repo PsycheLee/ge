@@ -9,11 +9,14 @@
  */
 #ifndef CCE_RUNTIME_RT_MODEL_H
 #define CCE_RUNTIME_RT_MODEL_H
+
 #if defined(__cplusplus)
 extern "C" {
 #endif
+
 #define RT_MEMORY_DEFAULT (0x0U)  // default memory on device
 #define RT_MEMORY_TS (0x40U)      // Used for Ts memory
+
 typedef enum tagRtCmoType {
   RT_CMO_PREFETCH = 6,  // Preload
   RT_CMO_WRITEBACK,     // Prewriteback
@@ -22,8 +25,14 @@ typedef enum tagRtCmoType {
   RT_CMO_RESERVED,
 } rtCmoOpCode_t;
 
+#if defined(__cplusplus)
+}
+#endif
+
+#if defined(__cplusplus)
 constexpr uint64_t MAX_MEMCPY_SIZE_OF_D2D = 4ULL * 1024ULL * 1024ULL * 1024ULL;  // 4G
 constexpr uint64_t RT_MEMCPYASYNC_SPLIT_SIZE = 67108864UL;                       // 64*1024*1024
+#endif
 
 #define EXECUTOR_NONE (0x0U)
 #define EXECUTOR_TS (0x01U)
@@ -36,7 +45,4 @@ constexpr uint64_t RT_MEMCPYASYNC_SPLIT_SIZE = 67108864UL;                      
 #define RT_DEBUG_FLAG_AICORE_OVERFLOW (0x1U << 0U)
 #define RT_DEBUG_FLAG_ATOMIC_ADD_OVERFLOW (0x1U << 1U)
 
-#if defined(__cplusplus)
-}
-#endif
 #endif  // CCE_RUNTIME_RT_MODEL_H
