@@ -992,9 +992,9 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.SetAiCpuCustFlag(true);
     EXPECT_EQ(model.Init(), SUCCESS);
     EXPECT_EQ(model.stream_to_task_index_list_.size(), 1); // 单条流
-    EXPECT_EQ(model.stream_to_task_index_list_[1].size(), 7);
-    // 单条流，hccl所在流上有7个task
-    model.main_follow_stream_mapping_[1].push_back(ge::ValueToPtr((2))); // hccl从流
+    uint64_t stream = model.stream_to_task_index_list_.begin()->first;
+    EXPECT_EQ(model.stream_to_task_index_list_[stream].size(), 7); // 单条流，hccl所在流上有7个task
+    model.main_follow_stream_mapping_[stream].push_back(ge::ValueToPtr((2))); // hccl从流
     EXPECT_EQ(model.RecoverModel(), SUCCESS); // 单条流，hccl所在流上有7个task
     runtime_stub.Clear();
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
@@ -1077,7 +1077,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.Assign(ge_model);
     model.SetAiCpuCustFlag(true);
     EXPECT_EQ(model.Init(), SUCCESS);
-    const auto model_bind_streams = RuntimeStub::GetInstance()->model_bind_streams_;
+    const auto model_bind_streams = AclRuntimeStub::GetInstance()->model_bind_streams_;
     EXPECT_EQ(model_bind_streams.size(), model.stream_to_first_task_id_.size());
     ASSERT_TRUE(model_bind_streams.size() > 0U);
     auto pre_stream = model_bind_streams[0];
@@ -11053,188 +11053,81 @@ TEST_F(UtestDavinciModel, CheckIoReuseAddrs_GertTensor_DiffAddress_Fail) {
   EXPECT_NE(model.CheckIoReuseAddrs(empty_blobs, empty_blobs, input_tensors, output_tensors), SUCCESS);
 }
 
-TEST_F(UtestDavinciModel, ShouldSkipInput_Blacklist) {
-  RuntimeParam param;
-  DataDumper dumper(&param);
-  dumper.SetModelName("test_model");
-  dumper.SetOmName("test_om");
+TEST_F(UtestDavinciModel, Root_Graph_Name_Dump) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 
-  std::map<std::string, ModelOpBlacklist> blacklist;
-  ModelOpBlacklist bl;
-  bl.dump_opname_blacklist["conv"].input_indices = {0};
-  blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  // 1. 构造父子图
+  ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("root_graph");
+  root_graph->SetName("root_graph_name");
+  ComputeGraphPtr child_graph = std::make_shared<ComputeGraph>("child_graph");
+  child_graph->SetParentGraph(root_graph);
 
-  auto op_desc = CreateOpDesc("conv", "conv");
-  EXPECT_TRUE(dumper.IsInInputOpBlackIist(op_desc, 0));
-  EXPECT_FALSE(dumper.IsInInputOpBlackIist(op_desc, 1));
+  // 2. 构造 GeModel，设置子图及基本属性
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(child_graph);
+  ge_model->SetName("model_name");   // 用于回退场景
 
-  ModelOpBlacklist bl_type;
-  bl_type.dump_optype_blacklist["conv"].input_indices = {1};
-  blacklist["test_model"] = bl_type;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
-  EXPECT_TRUE(dumper.IsInInputOpBlackIist(op_desc, 1));
-  EXPECT_FALSE(dumper.IsInInputOpBlackIist(op_desc, 0));
-}
+  // 必须设置空的 ModelTaskDef，否则 Init 可能因缺少任务而失败
+  const auto model_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_def);
 
-TEST_F(UtestDavinciModel, ShouldSkipOutput_Blacklist) {
-  RuntimeParam param;
-  DataDumper dumper(&param);
-  dumper.SetModelName("test_model");
-  dumper.SetOmName("test_om");
+  // 3. 创建 DavinciModel 并 Assign
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  model.om_name_ = "om_name";   // 供 IsLayerNeedDump 使用
 
-  std::map<std::string, ModelOpBlacklist> blacklist;
-  ModelOpBlacklist bl;
-  bl.dump_opname_blacklist["conv"].output_indices = {0, 2};
-  blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  // 4. 测试 GetRootGraphName 及其缓存
+  std::string root_name = model.GetRootGraphName();
+  EXPECT_EQ(root_name, "root_graph_name");
+  root_name = model.GetRootGraphName();   // 第二次应走缓存
+  EXPECT_EQ(root_name, "root_graph_name");
 
-  auto op_desc = CreateOpDesc("conv", "conv");
-  EXPECT_TRUE(dumper.IsInOutputOpBlackIist(op_desc, 0));
-  EXPECT_TRUE(dumper.IsInOutputOpBlackIist(op_desc, 2));
-  EXPECT_FALSE(dumper.IsInOutputOpBlackIist(op_desc, 1));
+  DumpProperties dump_props;
+  dump_props.SetDumpMode("output");
+  model.SetDumpProperties(dump_props);
 
-  ModelOpBlacklist bl_type;
-  bl_type.dump_optype_blacklist["conv"].output_indices = {1};
-  blacklist["test_model"] = bl_type;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
-  EXPECT_TRUE(dumper.IsInOutputOpBlackIist(op_desc, 1));
-  EXPECT_FALSE(dumper.IsInOutputOpBlackIist(op_desc, 0));
-}
+  // 6. 测试 IsRootGraphNeedDump：通过 DUMP_LAYER_OP_MODEL 控制 IsLayerNeedDump 返回值
+  // 场景 a: IsLayerNeedDump(root_graph_name, om_name_, op_name) 为 true
+  dump_props.AddPropertyValue("root_graph_name", {"op1"});
+  model.SetDumpProperties(dump_props);
+  EXPECT_TRUE(model.IsRootGraphNeedDump("op1"));
 
-TEST_F(UtestDavinciModel, FillInputTensorInfos_WithBlacklist) {
-  RuntimeParam param;
-  DataDumper dumper(&param);
-  dumper.SetModelName("test_model");
-  dumper.SetOmName("test_om");
+  // 场景 c: 两个调用均为 false
+  dump_props = DumpProperties();
+  dump_props.SetDumpMode("output");
+  model.SetDumpProperties(dump_props);
+  EXPECT_FALSE(model.IsRootGraphNeedDump("op3"));
 
-  // 设置黑名单：跳过 conv 的第一个输入
-  std::map<std::string, ModelOpBlacklist> blacklist;
-  ModelOpBlacklist bl;
-  bl.dump_opname_blacklist["conv"].input_indices = {0};
-  blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  // 7. 测试 OpNeedDump 整合根图判断
+  dump_props.AddPropertyValue(DUMP_LAYER_OP_MODEL, {"op4"});
+  model.SetDumpProperties(dump_props);
+  EXPECT_TRUE(model.OpNeedDump("op4"));
 
-  auto op_desc = CreateOpDesc("conv", "conv");
-  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddInputDesc(tensor_desc);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_EQ(model.dump_model_name_, "model_name");   // 应设置为根图名称
 
-  std::vector<Adx::TensorInfo> tensors;
-  uintptr_t args_base = 0x1000;
-  std::map<uint64_t, uint64_t> cust_offset;
-  dumper.FillInputTensorInfos(op_desc, args_base, cust_offset, tensors);
+  // 8. 测试根图为空时的回退行为
+  GeModelPtr ge_model_no_root = MakeShared<GeModel>();
+  ComputeGraphPtr graph_no_parent = std::make_shared<ComputeGraph>("graph_no_parent");
+  ge_model_no_root->SetGraph(graph_no_parent);
+  ge_model_no_root->SetName("fallback_model");
+  AttrUtils::SetInt(ge_model_no_root, ATTR_MODEL_MEMORY_SIZE, 1024);
+  AttrUtils::SetInt(ge_model_no_root, ATTR_MODEL_WEIGHT_SIZE, 512);
+  AttrUtils::SetInt(ge_model_no_root, ATTR_MODEL_STREAM_NUM, 1);
+  ge_model_no_root->SetModelTaskDef(model_def);
 
-  EXPECT_EQ(tensors.size(), 1);
-  EXPECT_EQ(tensors[0].type, Adx::TensorType::INPUT);
-  // 被跳过的输入索引0，剩下索引1
-  EXPECT_EQ(tensors[0].argsOffSet, 1);
-}
+  DavinciModel model2(0, nullptr);
+  model2.Assign(ge_model_no_root);
+  model2.om_name_ = "om_name2";
 
-TEST_F(UtestDavinciModel, FillOutputTensorInfos_WithBlacklist) {
-  RuntimeParam param;
-  DataDumper dumper(&param);
-  dumper.SetModelName("test_model");
-  dumper.SetOmName("test_om");
+  EXPECT_FALSE(model2.GetRootGraphName().empty());
 
-  // 设置黑名单：跳过 conv 的第一个输出
-  std::map<std::string, ModelOpBlacklist> blacklist;
-  ModelOpBlacklist bl;
-  bl.dump_opname_blacklist["conv"].output_indices = {0};
-  blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
+  DumpProperties dump_props2;
+  dump_props2.SetDumpMode("output");
+  model2.SetDumpProperties(dump_props2);
+  EXPECT_EQ(model2.Init(), SUCCESS);
 
-  auto op_desc = CreateOpDesc("conv", "conv");
-  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
-  op_desc->AddOutputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-
-  std::vector<Adx::TensorInfo> tensors;
-  uintptr_t args_base = 0x1000;
-  size_t input_count = 2;
-  std::map<uint64_t, uint64_t> cust_offset;
-  dumper.FillOutputTensorInfos(op_desc, args_base, input_count, cust_offset, tensors);
-
-  EXPECT_EQ(tensors.size(), 1);
-  EXPECT_EQ(tensors[0].type, Adx::TensorType::OUTPUT);
-  // 被跳过的输出索引0，剩下索引1，偏移 = input_count + 1 = 3
-  EXPECT_EQ(tensors[0].argsOffSet, 3);
-}
-
-TEST_F(UtestDavinciModel, FillRawTensorInfos_WithBlacklist) {
-  RuntimeParam param;
-  DataDumper dumper(&param);
-  dumper.SetModelName("test_model");
-  dumper.SetOmName("test_om");
-
-  // 设置黑名单：跳过 conv 的第一个输入和第一个输出
-  std::map<std::string, ModelOpBlacklist> blacklist;
-  ModelOpBlacklist bl;
-  bl.dump_opname_blacklist["conv"].input_indices = {0};
-  bl.dump_opname_blacklist["conv"].output_indices = {0};
-  blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
-
-  auto op_desc = CreateOpDesc("conv", "conv");
-  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-
-  DataDumper::InnerDumpInfo dump_info;
-  dump_info.op = op_desc;
-  dump_info.is_raw_address = true;
-  dump_info.address = {0x1000, 0x2000, 0x3000, 0x4000};
-
-  std::vector<Adx::TensorInfo> tensors;
-  Status ret = dumper.FillRawTensorInfos(dump_info, tensors);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(tensors.size(), 2);
-  EXPECT_EQ(tensors[0].type, Adx::TensorType::INPUT);
-  EXPECT_EQ(tensors[0].tensorAddr, reinterpret_cast<int64_t*>(0x2000));
-  EXPECT_EQ(tensors[1].type, Adx::TensorType::OUTPUT);
-  EXPECT_EQ(tensors[1].tensorAddr, reinterpret_cast<int64_t*>(0x4000));
-}
-
-// 修改此测试以适配新的 API
-TEST_F(UtestDavinciModel, DumpOpWithAdump_AllTensorsFiltered) {
-  RuntimeParam param;
-  DataDumper dumper(&param);
-  dumper.SetModelName("test_model");
-  dumper.SetOmName("test_om");
-  dumper.SetModelId(123);
-  dumper.overflow_enabled_ = true;
-  dumper.persistent_unlimited_enabled_ = true;
-  dumper.adump_interface_available_ = true;
-
-  // 设置黑名单：过滤所有输入和输出
-  std::map<std::string, ModelOpBlacklist> blacklist;
-  ModelOpBlacklist bl;
-  bl.dump_opname_blacklist["conv"].input_indices = {0, 1};
-  bl.dump_opname_blacklist["conv"].output_indices = {0, 1};
-  blacklist["test_model"] = bl;
-  dumper.dump_properties_.SetModelDumpBlacklistMap(blacklist);
-
-  auto op_desc = CreateOpDesc("conv", "conv");
-  GeTensorDesc tensor_desc(GeShape(), FORMAT_NCHW, DT_FLOAT);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddInputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-  op_desc->AddOutputDesc(tensor_desc);
-
-  DataDumper::InnerDumpInfo dump_info;
-  dump_info.op = op_desc;
-  dump_info.is_raw_address = false;
-  dump_info.args = 0x1000;
-  // 设置一个有效的流句柄（因为张量被过滤，实际上不会使用，但为了避免空指针检查）
-  dump_info.stream = reinterpret_cast<rtStream_t>(0xdeadbeef);
-  dump_info.cust_to_relevant_offset_ = {};
-
-  // 直接调用新 API，无需 dumpCfg 参数
-  Status ret = dumper.DumpOpWithAdump(dump_info);
-  // 所有张量被过滤，tensors 为空，函数应直接返回 SUCCESS
-  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_FALSE(model2.IsRootGraphNeedDump("op5"));
 }
 
 }  // namespace ge

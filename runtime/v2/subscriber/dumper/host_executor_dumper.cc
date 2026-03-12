@@ -145,10 +145,15 @@ ge::Status HostExecutorDumper::DoHostDataDump(NodeDumpUnit &dump_unit, const ge:
 
   // todo single_op and graph have different switch, which will be normalized
   const std::string model_name = extend_info_->model_name;
+  std::string root_graph_name = GetRootGraphName();
   if (!dump_properties.IsOpDebugOpen() &&
       !dump_properties.IsLayerNeedDump(model_name, extend_info_->model_data.om_name, name) &&
+      !root_graph_name.empty() &&
+      !dump_properties.IsLayerNeedDump(root_graph_name, extend_info_->model_data.om_name, name) &&
+      !dump_properties.IsLayerNeedDump(model_name, root_graph_name, name) &&
       !dump_properties.IsSingleOpNeedDump()) {
-    GELOGI("[Dumper] [%s] is not in dump list, no need to dump", name.c_str());
+    GELOGI("[Dumper] [%s] is not in dump list (checked model [%s] and root [%s]), no need to dump",
+           name.c_str(), model_name.c_str(), root_graph_name.c_str());
     return ge::SUCCESS;
   }
 
