@@ -45,6 +45,10 @@ Status CustomOpsKernelBuilder::CalcOpRunningParam(Node &node) {
   auto op_desc = node.GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   for (size_t i = 0; i < op_desc->GetOutputsSize(); i++) {
+    if (op_desc->GetOutputDesc(i).GetShape().IsUnknownShape()) {
+      GELOGI("Node[%s] output[%zu] is unknown shape.", op_desc->GetName().c_str(), i);
+      continue;
+    }
     int64_t tensor_size = 0;
     GE_ASSERT_SUCCESS(TensorUtils::GetTensorMemorySizeInBytes(*op_desc->MutableOutputDesc(i), tensor_size));
     TensorUtils::SetSize(*op_desc->MutableOutputDesc(i), tensor_size);
