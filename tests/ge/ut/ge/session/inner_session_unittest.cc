@@ -37,6 +37,7 @@
 #include "ge/framework/common/taskdown_common.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/share_graph.h"
+#include "register/ge_platform_infos_manager.h"
 
 using namespace std;
 namespace ge {
@@ -418,6 +419,47 @@ TEST_F(UtestInnerSession, Finalize) {
   InnerSession inner_session(session_id, options);
   inner_session.is_initialized_ = true;
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, Initialize_and_Finalize_cleanup_session_core_num) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+
+  std::map<std::string, std::string> options = {
+      {ge::AICORE_NUM, "2|3"}
+  };
+  const uint64_t session_id = 101U;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  int32_t aicore_num = -1;
+  int32_t vector_core_num = -1;
+  EXPECT_TRUE(manager.GetSessionCoreNum(session_id, aicore_num, vector_core_num));
+  EXPECT_EQ(aicore_num, 2);
+  EXPECT_EQ(vector_core_num, 3);
+
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_FALSE(manager.GetSessionCoreNum(session_id, aicore_num, vector_core_num));
+  manager.Finalize();
+}
+
+TEST_F(UtestInnerSession, Initialize_failed_should_rollback_session_core_num) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+
+  std::map<std::string, std::string> options = {
+      {ge::AICORE_NUM, "2|3"}
+  };
+  const uint64_t session_id = 102U;
+  RTS_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t, -1);
+  InnerSession inner_session(session_id, options);
+  EXPECT_NE(inner_session.Initialize(), SUCCESS);
+  RTS_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t, RT_ERROR_NONE);
+
+  int32_t aicore_num = -1;
+  int32_t vector_core_num = -1;
+  EXPECT_FALSE(manager.GetSessionCoreNum(session_id, aicore_num, vector_core_num));
+  manager.Finalize();
 }
 
 TEST_F(UtestInnerSession, InitializeWithJitCompileTrueCheckSuccess) {

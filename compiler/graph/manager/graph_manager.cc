@@ -133,6 +133,8 @@
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "graph/passes/standard_optimize/tensor_move_delete_pass.h"
 #include "acl/acl_rt.h"
+#include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 namespace {
@@ -165,6 +167,62 @@ const std::string kGeLocalOpKernelLibName = "DNN_VM_GE_LOCAL_OP_STORE";
 const char *const kHintInputShape = "ge.inputHintShape";
 const char *const kShapeDataName = "ascend_mbatch_shape_data";
 const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
+
+Status ParseOpCoreNumAttr(const OpDescPtr &op_desc, const std::string &attr_name, const int32_t max_value,
+                          int32_t &value, bool &has_attr) {
+  has_attr = false;
+  value = -1;
+  if (op_desc == nullptr) {
+    return SUCCESS;
+  }
+
+  std::string attr_value;
+  if ((!AttrUtils::GetStr(op_desc, attr_name, attr_value)) || attr_value.empty()) {
+    return SUCCESS;
+  }
+
+  has_attr = true;
+  const int32_t validated_max_value = (max_value > 0) ? max_value : INT32_MAX;
+  return CoreNumUtils::ParseAndValidateCoreNum(attr_name, attr_value, 0, validated_max_value, value);
+}
+
+struct ResolvedCoreNum {
+  int32_t value = 0;
+  CoreNumSource source = CoreNumSource::kUnset;
+};
+
+ResolvedCoreNum ResolveCoreNumWithPriority(const int32_t op_core_num, const int32_t session_core_num,
+                                           const int32_t global_core_num, const int32_t device_core_num,
+                                           const int32_t available_core_num) {
+  if (op_core_num > 0) {
+    return {op_core_num, CoreNumSource::kOp};
+  }
+  if (session_core_num > 0) {
+    return {session_core_num, CoreNumSource::kSession};
+  }
+  if (global_core_num > 0) {
+    return {global_core_num, CoreNumSource::kGlobal};
+  }
+  if (device_core_num > 0) {
+    return {device_core_num, CoreNumSource::kDevice};
+  }
+  return {available_core_num, CoreNumSource::kAvailable};
+}
+
+Status SetEffectiveCoreNumAttrs(const OpDescPtr &op_desc, const ResolvedCoreNum &aicore,
+                                const ResolvedCoreNum &vector_core) {
+  GE_ASSERT_NOTNULL(op_desc);
+  GE_ASSERT_SUCCESS(AttrUtils::SetStr(op_desc, public_attr::OP_AI_CORE_NUM, std::to_string(aicore.value)),
+                    "Set %s failed for op %s.", public_attr::OP_AI_CORE_NUM, op_desc->GetName().c_str());
+  GE_ASSERT_SUCCESS(AttrUtils::SetStr(op_desc, public_attr::OP_VECTOR_CORE_NUM, std::to_string(vector_core.value)),
+                    "Set %s failed for op %s.", public_attr::OP_VECTOR_CORE_NUM, op_desc->GetName().c_str());
+  GE_ASSERT_SUCCESS(AttrUtils::SetInt(op_desc, kEffectiveAiCoreSource, static_cast<int64_t>(aicore.source)),
+                    "Set %s failed for op %s.", kEffectiveAiCoreSource.c_str(), op_desc->GetName().c_str());
+  GE_ASSERT_SUCCESS(AttrUtils::SetInt(op_desc, kEffectiveVectorCoreSource, static_cast<int64_t>(vector_core.source)),
+                    "Set %s failed for op %s.", kEffectiveVectorCoreSource.c_str(), op_desc->GetName().c_str());
+  return SUCCESS;
+}
+
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
   auto ret = ge::GetContext().GetOption(ge::OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION, is_tailing_optimization_option);
@@ -1320,6 +1378,64 @@ Status GraphManager::BuildModel(const GraphNodePtr &graph_node, const std::vecto
   return SUCCESS;
 }
 
+Status GraphManager::SetCoreNumForOps(const ComputeGraphPtr &compute_graph, const uint64_t session_id) {
+  GE_ASSERT_NOTNULL(compute_graph);
+  auto &platform_infos_manager = GePlatformInfosManager::GetInstance();
+
+  int32_t soc_aicore_num = 0;
+  int32_t soc_vector_num = 0;
+  platform_infos_manager.GetSocCoreNum(soc_aicore_num, soc_vector_num);
+
+  int32_t available_aicore_num = 0;
+  int32_t available_vector_num = 0;
+  platform_infos_manager.GetAvailableCoreNum(available_aicore_num, available_vector_num);
+  if (available_aicore_num <= 0) {
+    available_aicore_num = soc_aicore_num;
+  }
+  if (available_vector_num <= 0) {
+    available_vector_num = soc_vector_num;
+  }
+
+  int32_t device_aicore_num = -1;
+  int32_t device_vector_num = -1;
+  platform_infos_manager.GetDeviceCoreNum(device_aicore_num, device_vector_num);
+
+  int32_t global_aicore_num = -1;
+  int32_t global_vector_num = -1;
+  platform_infos_manager.GetGlobalCoreNum(global_aicore_num, global_vector_num);
+
+  int32_t session_aicore_num = -1;
+  int32_t session_vector_num = -1;
+  (void)platform_infos_manager.GetSessionCoreNum(session_id, session_aicore_num, session_vector_num);
+
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    const auto op_desc = node->GetOpDesc();
+    if (op_desc == nullptr) {
+      continue;
+    }
+
+    int32_t op_aicore_num = -1;
+    int32_t op_vector_num = -1;
+    bool has_op_aicore_attr = false;
+    bool has_op_vector_attr = false;
+    GE_ASSERT_SUCCESS(ParseOpCoreNumAttr(op_desc, public_attr::OP_AI_CORE_NUM, soc_aicore_num,
+                                         op_aicore_num, has_op_aicore_attr));
+    GE_ASSERT_SUCCESS(ParseOpCoreNumAttr(op_desc, public_attr::OP_VECTOR_CORE_NUM, soc_vector_num,
+                                         op_vector_num, has_op_vector_attr));
+
+    const auto final_aicore_num =
+        ResolveCoreNumWithPriority(op_aicore_num, session_aicore_num, global_aicore_num, device_aicore_num,
+                                   available_aicore_num);
+    const auto final_vector_num =
+        ResolveCoreNumWithPriority(op_vector_num, session_vector_num, global_vector_num, device_vector_num,
+                                   available_vector_num);
+    GE_ASSERT_SUCCESS(SetEffectiveCoreNumAttrs(op_desc, final_aicore_num, final_vector_num),
+                      "Set effective core num attrs failed for op %s.", op_desc->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
 Status GraphManager::SaveOriginCommunicationNodes(const ComputeGraphPtr &compute_graph) const {
   GE_ASSERT_NOTNULL(compute_graph);
   std::map<std::string, std::vector<std::string>> group_2_comm_nodes;
@@ -1364,6 +1480,8 @@ Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
                                   const std::vector<GeTensor> &input_tensors,
                                   GeRootModelPtr &ge_root_model) {
   GE_ASSERT_SUCCESS(SaveOriginCommunicationNodes(compute_graph));
+  GE_ASSERT_SUCCESS(SetCoreNumForOps(compute_graph, compute_graph->GetSessionID()),
+                    "[Set][CoreNum] failed, graph = %s", compute_graph->GetName().c_str());
   GE_CHK_STATUS_RET(OptimizeGraph(input_tensors, compute_graph),
                     "[Optimize][Graph] failed, graph = %s", compute_graph->GetName().c_str());
   auto graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
