@@ -116,8 +116,6 @@ target_compile_definitions(graph_engine_test PRIVATE
 )
 
 target_compile_options(graph_engine_test PRIVATE
-    -g -O0
-    -fno-access-control
     -Wno-write-strings
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
