@@ -17,6 +17,7 @@
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
 #include "common/fake_node_helper.h"
 #include "faker/continuous_vector_builder.h"
+#include "faker/kernel_run_context_facker.h"
 #include "runtime/model_v2_executor.h"
 #include <array>
 #include <memory>
