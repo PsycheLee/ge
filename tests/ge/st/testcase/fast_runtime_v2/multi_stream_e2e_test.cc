@@ -163,7 +163,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case01_TwoStream_AccessMemCrossStream
     auto ess = StartExecutorStatistician(model_executor);
 
     rtStream_t stream;
-    ASSERT_EQ(aclrtCreateStreamWithConfig(&stream, static_cast<int32_t>(ACL_STREAM_FAST_LAUNCH), 0), ACL_SUCCESS);
+    ASSERT_EQ(rtStreamCreateWithFlags(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), 0), RT_ERROR_NONE);
     auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
 
     RtSession rt_session;
@@ -183,7 +183,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case01_TwoStream_AccessMemCrossStream
     ASSERT_EQ(add_launch_args->GetStream(), stream);  // main stream 0
     auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
-    auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
+    auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);  // stream 1
 
     // check kernel trace
