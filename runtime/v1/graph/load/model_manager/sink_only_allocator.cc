@@ -24,6 +24,7 @@ SinkOnlyAllocator::~SinkOnlyAllocator() noexcept {
 
 GertTensorData SinkOnlyAllocator::MallocTensorData(size_t size) {
   (void)size;
+  GELOGE(ge::FAILED, "SinkOnlyAllocator::MallocTensorData is not supported temporarily");
   return {};
 }
 
@@ -46,31 +47,37 @@ GertMemBlock *SinkOnlyAllocator::Malloc(size_t size) {
 
 void SinkOnlyAllocator::Free(GertMemBlock *block) {
   (void)block;
+  GELOGE(ge::FAILED, "SinkOnlyAllocator::Free is not supported temporarily");
 }
 
 ge::graphStatus SinkOnlyAllocator::FreeAt(int64_t stream_id, GertMemBlock *block) {
   (void)stream_id;
   (void)block;
-  return ge::SUCCESS;
+  GELOGE(ge::FAILED, "SinkOnlyAllocator::FreeAt is not supported temporarily");
+  return ge::FAILED;
 }
 
 int64_t SinkOnlyAllocator::GetStreamNum() {
-  return 1LL;
+  GELOGE(ge::FAILED, "SinkOnlyAllocator::GetStreamNum is not supported temporarily");
+  return 0;
 }
 
 ge::graphStatus SinkOnlyAllocator::SetL1Allocator(ge::Allocator *allocator) {
   (void)allocator;
-  return ge::SUCCESS;
+  GELOGE(ge::FAILED, "SinkOnlyAllocator::SetL1Allocator is not supported temporarily");
+  return ge::FAILED;
 }
 
 TensorData SinkOnlyAllocator::MallocTensorDataFromL1(size_t size) {
   (void)size;
+  GELOGE(ge::FAILED, "SinkOnlyAllocator::MallocTensorDataFromL1 is not supported temporarily");
   return TensorData();
 }
 
 ge::graphStatus SinkOnlyAllocator::ShareFromTensorData(const TensorData &td, GertTensorData &gtd) {
   (void)td;
   (void)gtd;
-  return ge::GRAPH_SUCCESS;
+  GELOGE(ge::GRAPH_FAILED, "SinkOnlyAllocator::ShareFromTensorData is not supported temporarily");
+  return ge::GRAPH_FAILED;
 }
 }  // namespace gert::memory
