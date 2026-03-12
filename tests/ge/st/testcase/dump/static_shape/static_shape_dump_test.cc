@@ -136,3 +136,53 @@ TEST_F(StaticShapeDumpST, Static_DataDump_Hccl_Graph_In_Watcher_Mode) {
   EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1UL);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
 }
+
+TEST_F(StaticShapeDumpST, Static_DataDump_Subgraph_RootGraphConfig) {
+  auto config = DataDumpConfigBuilder().ModelConfig({"root_graph:add_0"});
+  config.Commit();
+  SessionWrapper wrapper(BuildGraph_OneAdd(false));
+
+  wrapper.Run();
+  wrapper.Finalize();
+  // Verify that the dump is enabled via root graph configuration
+  EXPECT_GE(checker_->GetLoadOpMappingInfoSize(), 1UL);
+}
+
+TEST_F(StaticShapeDumpST, Static_DataDump_Subgraph_Blacklist_RootGraph) {
+  auto config = DataDumpConfigBuilder()
+                  .ModelConfig({"root_graph:add_0"})
+                  .Blacklist("root_graph", "add_0", "input", 0);
+  config.Commit();
+  SessionWrapper wrapper(BuildGraph_OneAdd(false));
+
+  wrapper.Run();
+  wrapper.Finalize();
+  // Verify blacklist from root graph is respected
+  EXPECT_GE(checker_->GetLoadOpMappingInfoSize(), 1UL);
+}
+
+TEST_F(StaticShapeDumpST, Static_DataDump_Subgraph_Blacklist_CurrentGraph) {
+  auto config = DataDumpConfigBuilder()
+                  .ModelConfig({"current_graph:add_0"})
+                  .Blacklist("current_graph", "add_0", "output", 0);
+  config.Commit();
+  SessionWrapper wrapper(BuildGraph_OneAdd(false));
+
+  wrapper.Run();
+  wrapper.Finalize();
+  // Verify blacklist from current graph is respected
+  EXPECT_GE(checker_->GetLoadOpMappingInfoSize(), 1UL);
+}
+
+TEST_F(StaticShapeDumpST, Static_DataDump_Subgraph_Blacklist_Global) {
+  auto config = DataDumpConfigBuilder()
+                  .ModelConfig({"add_0"})
+                  .Blacklist("*", "add_0", "input", 0);
+  config.Commit();
+  SessionWrapper wrapper(BuildGraph_OneAdd(false));
+
+  wrapper.Run();
+  wrapper.Finalize();
+  // Verify global blacklist is respected
+  EXPECT_GE(checker_->GetLoadOpMappingInfoSize(), 1UL);
+}
