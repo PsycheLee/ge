@@ -697,6 +697,7 @@ class UtestDavinciModel : public testing::Test {
     VarManager::Instance(0)->SetMemoryMallocSize(options, 10UL * 1024UL * 1024UL);
     MemManager::Instance().Initialize({ RT_MEMORY_HBM, RT_MEMORY_P2P_DDR });
     g_runtime_stub_mock.clear();
+    AclRuntimeStub::SetErrorResultApiName("");
     RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
     RTS_STUB_SETUP();
     const ::testing::TestInfo *test_info = ::testing::UnitTest::GetInstance()->current_test_info();
@@ -707,6 +708,7 @@ class UtestDavinciModel : public testing::Test {
 
   void TearDown() {
     g_runtime_stub_mock.clear();
+    AclRuntimeStub::SetErrorResultApiName("");
     VarManager::Instance(0)->FreeVarMemory();
     MemManager::Instance().Finalize();
     ProfilingTestUtil::Instance().Clear();

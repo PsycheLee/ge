@@ -618,6 +618,8 @@ TEST_F(UtestAicpuNodeExecutor, aicpu_blocking_node_task_fail) {
   {
     AicpuNodeTask aicpu_node_task(node_item, task_def);
     ASSERT_EQ(aicpu_node_task.Init(hybrid_model), SUCCESS);
+    RTS_STUB_RETURN_VALUE(rtEventReset, rtError_t, 0x78000001);
+    ASSERT_EQ(aicpu_node_task.LaunchTask(*node_state->GetTaskContext()), FAILED);
 
     RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
     RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_AICPU_BLOCKING_OP_NOT_SUPPORT);
