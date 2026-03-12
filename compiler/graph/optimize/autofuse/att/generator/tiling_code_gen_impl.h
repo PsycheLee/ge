@@ -152,10 +152,7 @@ class TilingCodeGenImpl {
   bool GenUpdateCurPerfAndBlockByGroupIfNeeded(const size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_map) const;
   // -----------------------小shape优化相关---------------------------
   bool HitSmallShapePattern(ArgsManager &args_manager) const;
-  // 生成TilingCaseNum获取接口函数
-  ge::Status GenGetTilingOptionRange();
   // 生成GetTiling的PGO接口函数
-  ge::Status GenGetTilingWithOption();
   ge::Status GenGetTilingWithCaseId(bool is_tail = false);
   // 校验 force_tiling_case 配置
   ge::Status ValidateForceTilingCase(const std::map<string, int32_t> &group_tiling_case_ids,
@@ -342,7 +339,6 @@ class TilingCodeGenImpl {
   ge::Status GenCommonFrameWork();
   // 生成公共框架结构体定义，不同类型求解均需要使用
   ge::Status GenCommonStruct();
-  ge::Status GenUsedTilingOption();
 
   // 生成性能评估函数
   ge::Status GenEvalFunc(const ModelInfo &model_info);
