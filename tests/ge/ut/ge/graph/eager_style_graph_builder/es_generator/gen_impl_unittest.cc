@@ -11,8 +11,8 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <vector>
-#include "es_graph_builder.h"
-#include "es_tensor_holder.h"
+#include "ge/es_graph_builder.h"
+#include "ge/es_tensor_holder.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/file_utils.h"
 #include "c_generator.h"
