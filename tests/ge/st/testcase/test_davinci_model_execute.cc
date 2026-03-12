@@ -6780,5 +6780,156 @@ TEST_F(DavinciModelTest, Adump_InputNode) {
   EXPECT_EQ(g_adump_record.call_count, 1);
 }
 
-} // namespace ge
+TEST_F(DavinciModelTest, DavinciModelExecute_SubgraphDump_RootGraphConfig) {
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
 
+  // 创建根图
+  DEF_GRAPH(root_g) {
+    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0)
+                              .TensorDesc(FORMAT_ND, DT_FLOAT, {16}).Build("_data_0");
+    auto conv_0 = OP_CFG(CONV2D).InCnt(2).OutCnt(1)
+                         .TensorDesc(FORMAT_NCHW, DT_FLOAT, {16}).Build("_conv_0");
+    auto output_0 = OP_CFG(NETOUTPUT).Build("_output_0");
+    CHAIN(NODE(data_0)->EDGE(0, 0)->NODE(conv_0)->NODE(output_0));
+  };
+  auto root_graph = ToComputeGraph(root_g);
+  ASSERT_NE(root_graph, nullptr);
+
+  // 创建子图并设置父图
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+  subgraph->SetParentGraph(root_graph);  // ✅ 传递 shared_ptr
+
+  // 构建子图节点
+  auto data_1 = CreateOpDesc("data_1", DATA);
+  GeTensorDesc tensor(GeShape({16}), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 16 * sizeof(float));
+  data_1->AddOutputDesc(tensor);
+
+  auto add_1 = CreateOpDesc("add_1", ADD);
+  add_1->AddInputDesc(tensor);
+  add_1->AddInputDesc(tensor);
+  add_1->AddOutputDesc(tensor);
+
+  auto netout = CreateOpDesc("netoutput_1", NETOUTPUT);
+  netout->AddInputDesc(tensor);
+
+  auto node_data = subgraph->AddNode(data_1);
+  auto node_add = subgraph->AddNode(add_1);
+  auto node_out = subgraph->AddNode(netout);
+
+  // 使用 GraphUtils 添加边
+  GraphUtils::AddEdge(node_data, 0, node_add, 0);
+  GraphUtils::AddEdge(node_data, 0, node_add, 1);
+  GraphUtils::AddEdge(node_add, 0, node_out, 0);
+
+  subgraph->SetGraphUnknownFlag(false);
+
+  // 配置 dump 属性（直接通过 DumpManager）
+  uint64_t session_id = 12345;
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("all");
+  dump_properties.SetDumpStep("0");
+  dump_properties.SetDumpList({"root_g._conv_0", "subgraph.add_1"});
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
+  // 设置 GeModel 属性
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(root_graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(subgraph->GetName(), ge_model);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetGeRootModel(ge_root_model);
+  graph_node->SetLoadFlag(true);
+
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+}
+
+TEST_F(DavinciModelTest, DavinciModelExecute_SubgraphDump_Blacklist_RootGraph) {
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
+
+  DEF_GRAPH(root_g) {
+    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_INDEX, 0)
+                              .TensorDesc(FORMAT_ND, DT_FLOAT, {16}).Build("_data_0");
+    auto conv_0 = OP_CFG(CONV2D).InCnt(2).OutCnt(1)
+                         .TensorDesc(FORMAT_NCHW, DT_FLOAT, {16}).Build("_conv_0");
+    auto output_0 = OP_CFG(NETOUTPUT).Build("_output_0");
+    CHAIN(NODE(data_0)->EDGE(0, 0)->NODE(conv_0)->NODE(output_0));
+  };
+  auto root_graph = ToComputeGraph(root_g);
+  ASSERT_NE(root_graph, nullptr);
+
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+  subgraph->SetParentGraph(root_graph);
+
+  // 简单子图：conv_1 -> netoutput
+  auto conv_1 = CreateOpDesc("conv_1", CONV2D);
+  GeTensorDesc tensor(GeShape({16}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 16 * sizeof(float));
+  conv_1->AddInputDesc(tensor);
+  conv_1->AddOutputDesc(tensor);
+  auto netout = CreateOpDesc("netoutput_1", NETOUTPUT);
+  netout->AddInputDesc(tensor);
+  auto node_conv = subgraph->AddNode(conv_1);
+  auto node_out = subgraph->AddNode(netout);
+  GraphUtils::AddEdge(node_conv, 0, node_out, 0);
+  subgraph->SetGraphUnknownFlag(false);
+
+  uint64_t session_id = 12346;
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("all");
+  dump_properties.SetDumpStep("0");
+  dump_properties.SetDumpList({"root_g._conv_0", "subgraph.conv_1"});
+  // 设置黑名单：根图的 conv_0 输出索引 0
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["_conv_0"].output_indices = {0};
+  blacklist["root_g"] = bl;
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(root_graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(subgraph->GetName(), ge_model);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GraphId graph_id = 1002;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetGeRootModel(ge_root_model);
+  graph_node->SetLoadFlag(true);
+
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+}
+
+} // namespace ge
