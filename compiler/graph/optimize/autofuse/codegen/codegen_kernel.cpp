@@ -4847,6 +4847,7 @@ class AutoFusionVector {
   result << "cLocal = " << ub_tensor->name << ";" << std::endl << std::endl;
   result << "cLocal_ = " << ub_tensor->name << ";" << std::endl << std::endl;
 
+  result << "using KernelUtils::Min;" << std::endl;
   GE_CHK_STATUS_RET(this->tpipe.LocalTBufAllocLoopTwice(tmp, false), "Local tbuf define failed");
   result << tmp;
 
