@@ -85,6 +85,11 @@ HcclResult DlHcclFunction::init() {
                                        aclrtStream stream))dlsym(dl_hccl_handle, "HcclAlltoAll");
   CHK_PTR_NULL(dlHcclAlltoAllFunc);
 
+  dlHcclAlltoAllGraphMode = (HcclResult (*)(const void *sendBuf, uint64_t sendCount, HcclDataType sendType,
+                                       const void *recvBuf, uint64_t recvCount, HcclDataType recvType, HcclComm comm,
+                                       aclrtStream stream))dlsym(dl_hccl_handle, "HcclAlltoAllGraphMode");
+  CHK_PTR_NULL(dlHcclAlltoAllGraphMode);
+
   dlHcclReduceFunc =
       (HcclResult (*)(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType dataType, HcclReduceOp op,
                       uint32_t root, HcclComm comm, aclrtStream stream))dlsym(dl_hccl_handle, "HcclReduce");
@@ -188,4 +193,11 @@ HcclResult DlHcclFunction::dlHcclReduce(void *sendBuf, void *recvBuf, uint64_t c
 HcclResult DlHcclFunction::dlHcomGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr,
                                                           s32 *len) {
   return dlHcomGetandClearOverFlowTasksFunc(group, hcclDumpInfoPtr, len);
+
+// 图模式相关函数
+HcclResult DlHcclFunction::dlHcclAlltoAllGraphMode(const void *sendBuf, uint64_t sendCount, HcclDataType sendType,
+                                          const void *recvBuf, uint64_t recvCount, HcclDataType recvType, HcclComm comm,
+                                          aclrtStream stream) {
+  return dlHcclAlltoAllGraphModeFunc(sendBuf, sendCount, sendType, recvBuf, recvCount, recvType, comm, stream);                                          
+}
 }

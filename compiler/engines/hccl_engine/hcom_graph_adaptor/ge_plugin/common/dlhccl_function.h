@@ -128,6 +128,10 @@ class DlHcclFunction {
 
   std::function<HcclResult(const char *group, hccl::HcclDumpInfo **hcclDumpInfoPtr, s32 *len)>
       dlHcomGetandClearOverFlowTasksFunc;
+
+  std::function<HcclResult(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf,
+                           uint64_t recvCount, HcclDataType recvType, HcclComm comm, aclrtStream stream)>
+      dlHcclAlltoAllGraphMode;
 };
 
 #endif
