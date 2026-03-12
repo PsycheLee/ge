@@ -9,7 +9,7 @@
  */
 
 #include "exe_graph/runtime/eager_op_execution_context.h"
-#include "op_desc_utils.h"
+#include "graph/utils/op_desc_utils.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "common/checker.h"
 #include "graph/operator_factory.h"
@@ -17,7 +17,6 @@
 #include "graph/op_desc.h"
 
 namespace gert {
-
 namespace {
 constexpr size_t kMemAlignment = 512U;
 void SetTensorDesc(const StorageShape &shape, const StorageFormat &format, ge::DataType dtype, Tensor *dst) {
