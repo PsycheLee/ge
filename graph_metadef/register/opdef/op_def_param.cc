@@ -99,8 +99,8 @@ void OpParamDef::MergeParam(const OpParamDef &def) {
   this->impl_->init_value_type = def.impl_->init_value_type;
   this->impl_->init_value = def.impl_->init_value;
   this->impl_->init_value_list = def.impl_->init_value_list;
-  this->impl_->ignore_contiguous = def.impl_->ignore_contiguous;
-  this->impl_->auto_contiguous = def.impl_->auto_contiguous;
+  this->impl_->ignore_contiguous &= def.impl_->ignore_contiguous;
+  this->impl_->auto_contiguous |= def.impl_->auto_contiguous;
   this->impl_->is_scalar = def.impl_->is_scalar;
   this->impl_->is_scalar_list = def.impl_->is_scalar_list;
   this->impl_->types_status = def.impl_->types_status;
