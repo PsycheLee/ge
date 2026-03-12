@@ -21,9 +21,14 @@ target_compile_options(intf_pub_base INTERFACE
     -fPIC
     -fstack-protector-strong
     $<$<CONFIG:Debug>:-g>
-    $<$<BOOL:${ENABLE_ASAN}>:-Wno-maybe-uninitialized -fsanitize=address -fsanitize=leak
-        -fsanitize-recover=address,all -fno-stack-protector -fno-omit-frame-pointer -g>
-    $<$<BOOL:${ENABLE_GCOV}>:-fprofile-arcs -ftest-coverage -DFUNC_VISIBILITY>
+    $<$<BOOL:${ENABLE_ASAN}>:
+        -Wno-maybe-uninitialized -fsanitize=address -fsanitize=leak -fsanitize-recover=address,all
+        -fno-stack-protector -fno-omit-frame-pointer -g>
+    $<$<BOOL:${ENABLE_GCOV}>:
+        -fprofile-arcs -ftest-coverage
+        -DFUNC_VISIBILITY
+        -DFMK_SUPPORT_DUMP
+        -DFWK_SUPPORT_TRAINING_TRACE>
 )
 
 target_compile_definitions(intf_pub_base INTERFACE
