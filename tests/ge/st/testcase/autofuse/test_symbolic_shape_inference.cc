@@ -6188,6 +6188,68 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBNTrainingUpdateGrad) {
   EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3}).GetDims());
 }
 
+TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForShapeSuccess) {
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto shape = es::Shape(x, 3); // DT_INT32
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(shape, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Shape");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  auto expect_shape = std::vector<Expression>{Symbol(4)};
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_shape);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForGatherShapesSuccess) {
+  std::vector<EsTensorHolder> data_nodes;
+  auto x = builder_->CreateInput(0, "x");
+  x.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "s2", "s3"}));
+  ASSERT_NE(x.GetCTensorHolder(), nullptr);
+  data_nodes.emplace_back(x);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto gather_shape = es::GatherShapes(data_nodes);
+  ASSERT_EQ(es::EsGraphBuilder::SetOutput(gather_shape, 0), 0);
+  auto graph = builder_->BuildAndReset();
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("GatherShapes");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  auto expect_shape = std::vector<Expression>{Symbol(4)};
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_shape);
+}
+
 TEST_F(SymbolicShapeInferenceST, InferSymbolicShapeForDiagPartDSuccess) {
   auto x = builder_->CreateInput(0, "x");
   auto assist = builder_->CreateInput(1, "assist");
