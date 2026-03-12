@@ -240,6 +240,7 @@ private:
   ge::Status DoStreamSyncAfterFftsTask(const Node *node);
   bool IsSingleOpScene() const;
 
+  std::string GetRootGraphName() const;
   ge::Status ResetDumpFsmState();
   ge::Status SetDumpFsmState(const Node *node, const char *const node_type);
   bool IsInDumpOpRange(const std::string &op_name) const {
