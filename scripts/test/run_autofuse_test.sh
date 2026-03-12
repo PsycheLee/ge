@@ -669,7 +669,6 @@ codegen_e2e_st() {
                       half_logical_not_test_e2e_v2 \
                       uint8_logical_not_test_e2e_v2 \
                       abs_clip_by_value_test_e2e_v2 \
-                      acos_bf16_test_e2e_v2 \
                       load_logicalor_store_test_e2e_v2 \
                       load_logicaland_store_test_e2e_v2 \
                       load_gather_split_b_t_abs_store_test_e2e_v2 \
@@ -702,7 +701,8 @@ codegen_e2e_st() {
                       cos_bf16_test_e2e_v2 \
                       load_compare_scalar_where_store_test_e2e_v2 \
                       load_compare_where_store_test_e2e_v2 \
-                      binary_api_scalar_test_e2e_v2"
+                      binary_api_scalar_test_e2e_v2 \
+                      acos_bf16_test_e2e_v2"
   fi
   make -j${THREAD_NUM} $MAKE_TARGET_LIST
   if [ $? -ne 0 ]
