@@ -611,14 +611,42 @@ codegen_e2e_st() {
   echo "$(date '+%F %T') make codegen_e2e_st end"
 
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_codegen_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+  # for a_target in $MAKE_TARGET_LIST; do
+  #   v2="v2"
+  #   if [[ $a_target == *"$v2"* ]]; then
+  #     dir_name_v2="${a_target%_e2e_v2}"
+  #     ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/v35/st/codegen/e2e_v2/${dir_name_v2} --no-tests=error \
+  #           -O ${BUILD_PATH}/ctest_codegen_e2e_st_v35.log
+  #     if [ $? -ne 0 ]; then
+  #       echo "execute command: run codegen e2e st v35 failed."
+  #       return 1
+  #     fi
+  #   else
+  #     dir_name="${a_target%_e2e}"
+  #     ctest --output-on-failure -j${THREAD_NUM} --test-dir ${BUILD_PATH}/tests/autofuse/st/codegen/e2e/${dir_name} --no-tests=error \
+  #           -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
+  #     if [ $? -ne 0 ]; then
+  #       echo "execute command: run codegen e2e st failed."
+  #       return 1
+  #     fi
+  #   fi
+  # done
+  # ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse/st/codegen/e2e --no-tests=error \
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/ctest_codegen_e2e_st.log
+  if [ $? -ne 0 ]; then
+    echo "execute command: run codegen e2e st failed."
+    return 1
+  fi
+  # if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+  #   # ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st_v35 --test-dir ${BUILD_PATH}/tests/autofuse/v35/st/codegen/e2e_v2 --no-tests=error \
+  #   ctest --output-on-failure -j${THREAD_NUM} -L st -L codegen_e2e_st_v35 --test-dir ${BUILD_PATH} --no-tests=error \
+  #         -O ${BUILD_PATH}/ctest_codegen_e2e_st_v35.log
+  #   if [ $? -ne 0 ]; then
+  #     echo "execute command: run codegen e2e st v35 failed."
+  #     return 1
+  #   fi
+  # fi
   unset LD_LIBRARY_PATH
   echo "$(date '+%F %T') codegen e2e_st execute success!"
 }
@@ -759,16 +787,23 @@ build_backend() {
   fi
   echo "$(date '+%F %T') make backend_e2e_st end"
   export LD_LIBRARY_PATH=${METADEF_LIB_PATH}:${ASCEND_INSTALL_LIB_PATH}:${LD_LIBRARY_PATH}
-  for a_target in $MAKE_TARGET_LIST; do
-    run_backend_one_e2e_st $a_target
-    if [ $? -ne 0 ]
-    then
-      echo "execute command: run $a_target failed."
-      return 1
-    fi
-  done
+  # ctest --output-on-failure -j${THREAD_NUM} -L st -L backend_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse/st/backend_e2e --no-tests=error \
+  ctest --output-on-failure -j${THREAD_NUM} -L st -L backend_e2e_st --test-dir ${BUILD_PATH}/tests/autofuse --no-tests=error \
+        -O ${BUILD_PATH}/ctest_backend_e2e_st.log
+  if [ $? -ne 0 ]; then
+    echo "execute command: run backend e2e st failed."
+    return 1
+  fi
+  # if [[ "X$RUN_V35_TESTS" = "Xon" ]]; then
+  #   # ctest --output-on-failure -j${THREAD_NUM} -L st -L backend_e2e_st_v35 --test-dir ${BUILD_PATH}/tests/autofuse/v35/st/backend_e2e_v2 --no-tests=error \
+  #   ctest --output-on-failure -j${THREAD_NUM} -L st -L backend_e2e_st_v35 --test-dir ${BUILD_PATH} --no-tests=error \
+  #         -O ${BUILD_PATH}/ctest_backend_e2e_st_v35.log
+  #   if [ $? -ne 0 ]; then
+  #     echo "execute command: run backend e2e st v35 failed."
+  #     return 1
+  #   fi
+  # fi
   unset LD_LIBRARY_PATH
-
   echo "$(date '+%F %T') backend e2e_st execute success!"
 }
 
