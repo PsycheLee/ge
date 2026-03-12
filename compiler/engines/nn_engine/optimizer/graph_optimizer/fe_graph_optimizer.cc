@@ -109,7 +109,7 @@ Status FEGraphOptimizer::InitialzeOneCompiler(const string &compiler_name) {
 
   Status ret = op_compiler->Initialize();
   if (ret != SUCCESS) {
-    FE_LOGE("[GraphOpt][InitOneComp] Failed to Initialize %s.", compiler_name.c_str());
+    FE_LOGE("[GraphOpt][InitOneComp] Failed to initialize %s.", compiler_name.c_str());
     return FAILED;
   }
 
@@ -126,7 +126,7 @@ Status FEGraphOptimizer::InitialzeOpTuneCompiler(const string &compiler_name) {
 
   Status ret = op_compiler->Initialize();
   if (ret != SUCCESS) {
-    FE_LOGE("[GraphOpt][InitOneComp] Failed to Initialize %s.", compiler_name.c_str());
+    FE_LOGE("[GraphOpt][InitOneComp] Failed to initialize %s.", compiler_name.c_str());
     return FAILED;
   }
 
