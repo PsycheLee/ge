@@ -1,0 +1,96 @@
+extern "C" __global__ [aicore] void cos_bf16_test(__gm__ uint8_t* __restrict__ arg0, __gm__ uint8_t* __restrict__ arg1, __gm__ uint8_t* __restrict__ arg2, __gm__ uint8_t* __restrict__ arg3) {
+set_ffts_base_addr((uint64_t)0x7f751c1d0500);
+set_atomic_none();
+set_mask_norm();
+#error "get_ctrl NO PROCESS RETURN VALUE"
+set_ctrl((uint64_t)0x1000000000000008);
+set_vector_mask((uint64_t)0xffffffffffffffff, (uint64_t)0xffffffffffffffff);
+set_loop_size_ubtoout((uint64_t)0x200001);
+set_loop_size_outtoub((uint64_t)0x200001);
+set_st_atomic_cfg((uint64_t)0x24);
+#error "sff0 NO PROCESS RETURN VALUE"
+#error "sbitset1 NO PROCESS RETURN VALUE"
+#error "sff0 NO PROCESS RETURN VALUE"
+#error "sbitset1 NO PROCESS RETURN VALUE"
+#error "sff0 NO PROCESS RETURN VALUE"
+#error "sbitset1 NO PROCESS RETURN VALUE"
+#error "sff0 NO PROCESS RETURN VALUE"
+#error "sbitset1 NO PROCESS RETURN VALUE"
+get_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)0);
+rls_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)0);
+set_mov_pad_val((uint64_t)0x1c040000);
+copy_gm_to_ubuf_align_v2((__ubuf__ uint16_t *)0x7f751c04c010, (__gm__ uint16_t *)0x7f751e891fc0, (uint8_t)0, (uint32_t)1, (uint32_t)32, (uint8_t)0, (uint8_t)0, (bool)1, (uint8_t)0, (uint64_t)0x20, (uint32_t)32);
+get_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)1);
+rls_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)1);
+get_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)0);
+rls_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)0);
+#error "get_ctrl NO PROCESS RETURN VALUE"
+#error "get_ctrl NO PROCESS RETURN VALUE"
+set_ctrl((uint64_t)0x8);
+pset_b8((int32_t)0);
+plt_b32((uint32_t &)16, (Literal)1);
+vlds((vector_bf16 &)0x7ffeb4f56310, (__ubuf__ bfloat16_t *)0x7f751c04c010, (int32_t)0, (int32_t)14);
+vcvt((vector_f32 &)0x7ffeb4f56410, (vector_bf16)0x7ffeb4f55f80, (vector_bool)1, (int32_t)0, (int32_t)2);
+vsts((vector_s32)0x7ffeb4f55fc0, (__ubuf__ int32_t *)0x7f751c04c0d0, (int32_t)0, (int32_t)2, (vector_bool)2);
+#error "get_ctrl NO PROCESS RETURN VALUE"
+set_ctrl((uint64_t)0x1000000000000008);
+pset_b8((int32_t)0);
+plt_b32((uint32_t &)16, (Literal)1);
+vlds((vector_f32 &)0x7ffeb4f56130, (__ubuf__ float *)0x7f751c04c0d0, (int32_t)0, (int32_t)0);
+vmuls((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)0.31831, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)0.5, (vector_bool)4, (int32_t)2);
+vtrc((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (int32_t)0, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56030, (vector_f32)0x7ffeb4f559d0, (float)3.14062, (vector_bool)4, (int32_t)2);
+vsub((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56030, (vector_f32)0x7ffeb4f559d0, (float)0.000967026, (vector_bool)4, (int32_t)2);
+vsub((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f559d0, (float)1.5708, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56030, (vector_f32)0x7ffeb4f559d0, (float)6.27711e-07, (vector_bool)4, (int32_t)2);
+vsub((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56030, (vector_f32)0x7ffeb4f559d0, (float)1.21645e-10, (vector_bool)4, (int32_t)2);
+vsub((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56030, (vector_f32)0x7ffeb4f559d0, (float)-1.02906e-13, (vector_bool)4, (int32_t)2);
+vsub((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55e30, (vector_f32)0x7ffeb4f559d0, (float)-4.37114e-08, (vector_bool)4, (int32_t)2);
+vmul((vector_f32 &)0x7ffeb4f56030, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f559d0, (float)0.5, (vector_bool)4, (int32_t)2);
+vtrc((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f559d0, (int32_t)2, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f559d0, (float)4, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)-2, (vector_bool)4, (int32_t)2);
+vadd((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f557a0, (vector_f32)0x7ffeb4f558a0, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f559d0, (float)1, (vector_bool)4, (int32_t)2);
+vmuls((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)2.60493e-06, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)-0.000198089, (vector_bool)4, (int32_t)2);
+vmul((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)0.00833305, (vector_bool)4, (int32_t)2);
+vmul((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)-0.166667, (vector_bool)4, (int32_t)2);
+vmul((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vadds((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f559d0, (float)1, (vector_bool)4, (int32_t)2);
+vmul((vector_f32 &)0x7ffeb4f55f30, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vmul((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f557e0, (vector_f32)0x7ffeb4f558e0, (vector_bool)4, (int32_t)2);
+vmins((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f559d0, (float)1, (vector_bool)4, (int32_t)2);
+vmaxs((vector_f32 &)0x7ffeb4f56330, (vector_f32)0x7ffeb4f559d0, (float)-1, (vector_bool)4, (int32_t)2);
+vsts((vector_s32)0x7ffeb4f55a20, (__ubuf__ int32_t *)0x7f751c04c010, (int32_t)0, (int32_t)2, (vector_bool)4);
+get_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)0);
+rls_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)0);
+#error "get_ctrl NO PROCESS RETURN VALUE"
+#error "get_ctrl NO PROCESS RETURN VALUE"
+set_ctrl((uint64_t)0x8);
+pset_b8((int32_t)0);
+plt_b32((uint32_t &)16, (Literal)1);
+vlds((vector_f32 &)0x7ffeb4f56310, (__ubuf__ float *)0x7f751c04c010, (int32_t)0, (int32_t)0);
+vcvt((vector_bf16 &)0x7ffeb4f56410, (vector_f32)0x7ffeb4f55f70, (vector_bool)5, (int32_t)0, (int32_t)0, (int32_t)0, (int32_t)2);
+vsts((vector_bf16)0x7ffeb4f55fd0, (__ubuf__ bfloat16_t *)0x7f751c04c090, (int32_t)0, (int32_t)7, (vector_bool)6);
+#error "get_ctrl NO PROCESS RETURN VALUE"
+set_ctrl((uint64_t)0x1000000000000008);
+get_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)1);
+rls_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)1);
+get_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)1);
+rls_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)1);
+get_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)0);
+rls_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)0);
+copy_ubuf_to_gm_align_v2((__gm__ void *)0x7f751e88efc0, (__ubuf__ void *)0x7f751c04c090, (uint8_t)0, (uint32_t)1, (uint32_t)32, (uint8_t)0, (uint64_t)0x20, (uint32_t)32);
+get_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)1);
+rls_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)1);
+}

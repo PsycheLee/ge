@@ -1,0 +1,663 @@
+
+### set_ffts_base_addr((uint64_t)140140959565056);
+
+[set_ffts_base_addr] unsupported
+[S] [RECV_INST] set_ffts_base_addr type 7
+[S] [EXECUTE] set_ffts_base_addr type 7
+
+### set_mask_norm();
+
+[set_mask_norm] unsupported
+[S] [RECV_INST] set_mask_norm type 7
+[S] [EXECUTE] set_mask_norm type 7
+
+### set_ctrl((uint64_t)1152921504606846984);
+
+[set_ctrl] unsupported
+[S] [RECV_INST] set_ctrl type 7
+[S] [EXECUTE] set_ctrl type 7
+
+### set_vector_mask((uint64_t)18446744073709551615, (uint64_t)18446744073709551615);
+
+[V] [RECV_INST] set_vector_mask type 6
+[V] [EXECUTE] set_vector_mask type 6
+
+### set_loop_size_ubtoout((uint64_t)2097153);
+
+[set_loop_size_ubtoout] unsupported
+[S] [RECV_INST] set_loop_size_ubtoout type 7
+[S] [EXECUTE] set_loop_size_ubtoout type 7
+
+### set_loop_size_outtoub((uint64_t)2097153);
+
+[set_loop_size_outtoub] unsupported
+[S] [RECV_INST] set_loop_size_outtoub type 7
+[S] [EXECUTE] set_loop_size_outtoub type 7
+
+### set_st_atomic_cfg((uint64_t)36);
+
+[set_st_atomic_cfg] unsupported
+[S] [RECV_INST] set_st_atomic_cfg type 7
+[S] [EXECUTE] set_st_atomic_cfg type 7
+[ALL] [TBUF_EVENT] ABS_ADDR 0x7f751c04c010 0x40000 B type L1
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] ABS_ADDR 0x7f751bfcb010 0x80000 B type L0A
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] ABS_ADDR 0x55c45fc97730 0x10000 B type L1
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] ABS_ADDR 0x55c45fca7740 0x10000 B type L0B
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] ABS_ADDR 0x7f751c08d010 0x40000 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] ABS_ADDR 0x55c45ebd6240 0x1000 B type L0C
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] ABS_ADDR 0x55c45fcb7750 0x4000 B type L0C
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] INIT 0x7f751c04c010 0x40 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0x40, Rate: 0.0244141%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] INIT 0x7f751c04c050 0x40 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0x80, Rate: 0.0488281%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][InitMemRecord]add addr: 140140957974544len: 64
+[ALL] [TBUF_EVENT] INIT 0x7f751c04c090 0x20 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xa0, Rate: 0.0610352%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[ALL] [TBUF_EVENT] INIT 0x7f751c04c0b0 0x20 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][InitMemRecord]add addr: 140140957974672len: 32
+[ALL] [TBUF_EVENT] PERSISTENT 0x7f751c04c0d0 0x40 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x40, Rate: 0.0244141%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][InitMemRecord]add addr: 140140957974736len: 64
+[ALL] [TBUF_EVENT] ALLOC 0x7f751c04c0d0 0x10 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x50, Rate: 0.0305176%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][CreateMemRecord] addr: 140140957974736len: 16
+[ALL] [TBUF_EVENT] PERSISTENT 0x7f751c04c110 0x2000 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x2050, Rate: 3.15552%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][InitMemRecord]add addr: 140140957974800len: 8192
+[ALL] [TBUF_EVENT] ALLOC 0x7f751c04c110 0x2000 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x4050, Rate: 6.28052%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][CreateMemRecord] addr: 140140957974800len: 8192
+[ALL] [TBUF_EVENT] ALLOC 0x7f751c04c110 0x2000 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x6050, Rate: 9.40552%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][CreateMemRecord] addr: 140140957974800len: 8192
+
+### get_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)0);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)0);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[ALL] [TBUF_EVENT] ALLOC 0x7f751c04c010 0x40 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x6090, Rate: 9.42993%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][CreateMemRecord] addr: 140140957974544len: 64
+
+### set_mov_pad_val((uint64_t)470024192);
+
+[set_mov_pad_val] unsupported
+[S] [RECV_INST] set_mov_pad_val type 7
+[S] [EXECUTE] set_mov_pad_val type 7
+
+### copy_gm_to_ubuf_align_v2((__ubuf__ uint16_t*)0x7f751c04c010, (__gm__ uint16_t*)0x7f751e891fc0, (uint8_t)0, (uint32_t)1, (uint32_t)32, (uint8_t)0, (uint8_t)0, (bool)1, (uint8_t)0, (uint64_t)32, (uint32_t)32);
+
+[MTE2] [RECV_INST] copy_gm_to_ubuf_align_v2 type 0
+[MTE2] [EXECUTE] copy_gm_to_ubuf_align_v2 type 0
+[MTE2] read  data 0x7f751e891fc0 0x80000 B type GM
+[MTE2] [DATA_MARK] 0x7f751e891fc0 0x80000 B type GM mark read
+[MTE2] write data 0x7f751c04c010 0x80000 B type UB
+[MTE2] checking pending queue
+[MTE2] [CHECK_DATA] 0x7f751c04c010 0x80000 B type UB
+[MTE2] checking wrote queue
+[MTE2] [CHECK_DATA] 0x7f751c04c010 0x80000 B type UB
+[MTE2] [CHECK_TBUF] 0x7f751c04c010 0x80000 B type UB
+[MTE2] allocation buffer match result 1
+[MTE2] [ErrorWrite2] on write 0x7f751c04c010 0x80000 B
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine14DataWriteCheckERSt6vectorINS_5DataTESaIS2_EEb+0xa99) [0x7f751df83287]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine9DataWriteERSt6vectorINS_5DataTESaIS2_EEb+0xd8) [0x7f751df83638]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine10ProcessDmaERNS_7OpInstTE+0x383) [0x7f751df85039]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine7ExecuteEv+0x184) [0x7f751df80974]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk8Executor11ExecuteCodeERNS_7OpInstTE+0x172) [0x7f751df91a64]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk24copy_gm_to_ubuf_align_v2EPtS0_hjjhhbhmj+0x508) [0x7f751e0e62e3]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_ZN7bisheng3cce24copy_gm_to_ubuf_align_v2EPtS1_hjjhhbhmj+0xb2) [0x7f751dceafa9]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x34374) [0x55c44e4ee374]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2ce70) [0x55c44e4e6e70]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x24c55) [0x55c44e4dec55]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1d70c) [0x55c44e4d770c]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1647f) [0x55c44e4d047f]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+[MTE2] [TBUF_INFO] match tbuf 0x7f751c04c010 0x80000 B
+
+### get_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)1);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_MTE2, (uint8_t)0, (bool)1);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[MEMCHEK] Mem[140140957974544]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecIn Operation inconsistent with the paradigm:ALLOC--ENQUE-- ALLOC--DATACOPY--ENQUE--DEQUE--OPVEC--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck10CheckVecInERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa77cb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15AscendCBufEnqueEhhhm+0x55) [0x7f751df8055f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z15AscendCBufEnquehhhm+0x67) [0x7f751de08d41]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2535e) [0x55c44e4df35e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1d776) [0x55c44e4d7776]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x16498) [0x55c44e4d0498]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+
+### get_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)0);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)0);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[MEMCHEK] Mem[140140957974544]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecIn Operation inconsistent with the paradigm:ALLOC--ENQUE--DEQUE-- ALLOC--DATACOPY--ENQUE--DEQUE--OPVEC--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck10CheckVecInERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa77cb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15AscendCBufDequeEhhhm+0x55) [0x7f751df805be]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z15AscendCBufDequehhhm+0x67) [0x7f751de08db1]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2592b) [0x55c44e4df92b]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1d7bb) [0x55c44e4d77bb]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x164b1) [0x55c44e4d04b1]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+
+### set_ctrl((uint64_t)8);
+
+[set_ctrl] unsupported
+[S] [RECV_INST] set_ctrl type 7
+[S] [EXECUTE] set_ctrl type 7
+
+### set_ctrl((uint64_t)1152921504606846984);
+
+[set_ctrl] unsupported
+[S] [RECV_INST] set_ctrl type 7
+[S] [EXECUTE] set_ctrl type 7
+
+### get_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)0);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)0);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[ALL] [TBUF_EVENT] ALLOC 0x7f751c04c090 0x20 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x60b0, Rate: 9.44214%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK][CreateMemRecord] addr: 140140957974672len: 32
+
+### set_ctrl((uint64_t)8);
+
+[set_ctrl] unsupported
+[S] [RECV_INST] set_ctrl type 7
+[S] [EXECUTE] set_ctrl type 7
+
+### set_ctrl((uint64_t)1152921504606846984);
+
+[set_ctrl] unsupported
+[S] [RECV_INST] set_ctrl type 7
+[S] [EXECUTE] set_ctrl type 7
+
+### get_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)1);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_V, (uint8_t)2, (bool)1);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[MEMCHEK] Mem[140140957974672]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecOut Operation inconsistent with the paradigm:ALLOC--ENQUE-- ALLOC--OPVEC--ENQUE--DEQUE--DATACOPY--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck11CheckVecOutERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa7acb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15AscendCBufEnqueEhhhm+0x55) [0x7f751df8055f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z15AscendCBufEnquehhhm+0x67) [0x7f751de08d41]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x26ce6) [0x55c44e4e0ce6]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e19e) [0x55c44e4d819e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x16886) [0x55c44e4d0886]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+
+### get_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)1);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_V, (uint8_t)0, (bool)1);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[ALL] [TBUF_EVENT] FREE 0x7f751c04c010 0x40 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x6070, Rate: 9.41772%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK] Mem[140140957974544]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecIn Operation inconsistent with the paradigm:ALLOC--ENQUE--DEQUE--FREE-- ALLOC--DATACOPY--ENQUE--DEQUE--OPVEC--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck10CheckVecInERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa77cb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk14AscendCBufFreeEhhmm+0x6b) [0x7f751df8037a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z14AscendCBufFreehhmm+0x66) [0x7f751de08cd1]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x27227) [0x55c44e4e1227]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e1f5) [0x55c44e4d81f5]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1689f) [0x55c44e4d089f]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+[MEMCHEK] Mem[140140957974544] is FREE
+
+### get_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)0);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)0);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[MEMCHEK] Mem[140140957974672]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecOut Operation inconsistent with the paradigm:ALLOC--ENQUE--DEQUE-- ALLOC--OPVEC--ENQUE--DEQUE--DATACOPY--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck11CheckVecOutERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa7acb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15AscendCBufDequeEhhhm+0x55) [0x7f751df805be]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z15AscendCBufDequehhhm+0x67) [0x7f751de08db1]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2779f) [0x55c44e4e179f]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e23b) [0x55c44e4d823b]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x168b8) [0x55c44e4d08b8]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+
+### copy_ubuf_to_gm_align_v2((__gm__ void*)0x7f751e88efc0, (__ubuf__ void*)0x7f751c04c090, (uint8_t)0, (uint32_t)1, (uint32_t)32, (uint8_t)0, (uint64_t)32, (uint32_t)32);
+
+[MTE3] [RECV_INST] copy_ubuf_to_gm_align_v2 type 0
+[MTE3] [EXECUTE] copy_ubuf_to_gm_align_v2 type 0
+[MTE3] read  data 0x7f751c04c090 0x4000 B type UB
+[MTE3] checking synced queue
+[MTE3] [CHECK_DATA] 0x7f751c04c090 0x4000 B type UB
+[MTE3] [ErrorRead2] on read 0x7f751c04c090 0x4000 B
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine8DataReadERSt6vectorINS_5DataTESaIS2_EEb+0x57c) [0x7f751df83c36]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine10ProcessDmaERNS_7OpInstTE+0x363) [0x7f751df85019]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine7ExecuteEv+0x184) [0x7f751df80974]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk8Executor11ExecuteCodeERNS_7OpInstTE+0x172) [0x7f751df91a64]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk24copy_ubuf_to_gm_align_v2EPvS0_hjjhmj+0x419) [0x7f751e10af0d]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_ZN7bisheng3cce24copy_ubuf_to_gm_align_v2EPvS1_hjjhmj+0x7f) [0x7f751dce6185]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x34d6d) [0x55c44e4eed6d]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2ec51) [0x55c44e4e8c51]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x279a4) [0x55c44e4e19a4]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e302) [0x55c44e4d8302]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x16986) [0x55c44e4d0986]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+[MTE3] checking pending queue
+[MTE3] [CHECK_DATA] 0x7f751c04c090 0x4000 B type UB
+[MTE3] [CHECK_TBUF] 0x7f751c04c090 0x4000 B type UB
+[MTE3] allocation buffer match result 1
+[MTE3] [ErrorRead3] on read 0x7f751c04c090 0x4000 B
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine8DataReadERSt6vectorINS_5DataTESaIS2_EEb+0xaf7) [0x7f751df841b1]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine10ProcessDmaERNS_7OpInstTE+0x363) [0x7f751df85019]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine7ExecuteEv+0x184) [0x7f751df80974]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk8Executor11ExecuteCodeERNS_7OpInstTE+0x172) [0x7f751df91a64]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk24copy_ubuf_to_gm_align_v2EPvS0_hjjhmj+0x419) [0x7f751e10af0d]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_ZN7bisheng3cce24copy_ubuf_to_gm_align_v2EPvS1_hjjhmj+0x7f) [0x7f751dce6185]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x34d6d) [0x55c44e4eed6d]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2ec51) [0x55c44e4e8c51]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x279a4) [0x55c44e4e19a4]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e302) [0x55c44e4d8302]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x16986) [0x55c44e4d0986]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+[MTE3] [TBUF_INFO] match tbuf 0x7f751c04c090 0x4000 B
+[MTE3] write data 0x7f751e88efc0 0x4000 B type GM
+[MTE3] checking pending queue
+[MTE3] [CHECK_DATA] 0x7f751e88efc0 0x4000 B type GM
+[MTE3] checking wrote queue
+[MTE3] [CHECK_DATA] 0x7f751e88efc0 0x4000 B type GM
+[MTE3] [CHECK_TBUF] 0x7f751e88efc0 0x4000 B type GM
+[MEMCHEK] Mem[140140957974672]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecOut Operation inconsistent with the paradigm:ALLOC--ENQUE--DEQUE--DATACOPY-- ALLOC--OPVEC--ENQUE--DEQUE--DATACOPY--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck11CheckVecOutERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa7acb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine10ProcessDmaERNS_7OpInstTE+0x45d) [0x7f751df85113]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine7ExecuteEv+0x184) [0x7f751df80974]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk8Executor11ExecuteCodeERNS_7OpInstTE+0x172) [0x7f751df91a64]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk24copy_ubuf_to_gm_align_v2EPvS0_hjjhmj+0x419) [0x7f751e10af0d]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_ZN7bisheng3cce24copy_ubuf_to_gm_align_v2EPvS1_hjjhmj+0x7f) [0x7f751dce6185]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x34d6d) [0x55c44e4eed6d]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x2ec51) [0x55c44e4e8c51]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x279a4) [0x55c44e4e19a4]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e302) [0x55c44e4d8302]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x16986) [0x55c44e4d0986]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+
+### get_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)1);
+
+[get_buf] unsupported
+[S] [RECV_INST] get_buf type 7
+[S] [EXECUTE] get_buf type 7
+
+### rls_buf((pipe_t)PIPE_MTE3, (uint8_t)2, (bool)1);
+
+[rls_buf] unsupported
+[S] [RECV_INST] rls_buf type 7
+[S] [EXECUTE] rls_buf type 7
+[ALL] [TBUF_EVENT] FREE 0x7f751c04c090 0x20 B type UB
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x6050, Rate: 9.40552%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MEMCHEK] Mem[140140957974672]checkNum is 0
+[Buffer Check] [ErrorBuffer2] VecOut Operation inconsistent with the paradigm:ALLOC--ENQUE--DEQUE--DATACOPY--FREE-- ALLOC--OPVEC--ENQUE--DEQUE--DATACOPY--FREE--
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck11CheckVecOutERKSt6vectorINS_11QueOperatorESaIS2_EE+0x1ff) [0x7f751dfa7acb]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNSt17_Function_handlerIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEPS7_E9_M_invokeERKSt9_Any_dataS6_+0x31) [0x7f751dfa8d63]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZNKSt8functionIFbRKSt6vectorIN6npuchk11QueOperatorESaIS2_EEEEclES6_+0x49) [0x7f751dfa8863]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk13BlockMemCheck15BlockMemOpCheckENS_11QueOperatorE+0x1b1) [0x7f751dfa738f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15MemCheckManager12AddMemRecordEmhhjNS_11QueOperatorE+0x48f) [0x7f751df99501]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk14AscendCBufFreeEhhmm+0x6b) [0x7f751df8037a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z14AscendCBufFreehhmm+0x66) [0x7f751de08cd1]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x27eef) [0x55c44e4e1eef]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1e35b) [0x55c44e4d835b]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x1699f) [0x55c44e4d099f]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdc0e) [0x55c44e4c7c0e]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5ca9c) [0x55c44e516a9c]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+[MEMCHEK] Mem[140140957974672] is FREE
+[S] [STAT] Recv 27 PC 27
+[V] [STAT] Recv 1 PC 1
+[M] [STAT] Recv 0 PC 0
+[MTE1] [STAT] Recv 0 PC 0
+[MTE2] [STAT] Recv 1 PC 1
+[MTE3] [STAT] Recv 1 PC 1
+[ALL] [STAT] Recv 0 PC 0
+ -------> Addr 0x7f751c04c0d0 Len 0x10 B type UB
+ -------> Addr 0x7f751c04c110 Len 0x2000 B type UB
+ -------> Addr 0x7f751c04c110 Len 0x2000 B type UB
+[ALL] [ErrorLeak] TBuf memory leaks number 3
+##### BackTrace #####
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12GetBackTraceERSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE+0xce) [0x7f751dfaa77f]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk23NpuCheckErrorMsgProcessESsRSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEbb+0xa5) [0x7f751dfaad1a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine14TbuffStatCheckEv+0x2bc) [0x7f751df88b96]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk6Engine10EngineStatEv+0x3c) [0x7f751df88c9c]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk8Executor12ExecutorStatEv+0x66) [0x7f751df91f68]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk12ExecutorStopEv+0x10) [0x7f751df9255a]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_npuchk.so(_ZN6npuchk15AscendCBlockEndEiPKciPKm+0x41) [0x7f751df7fb91]
+  /home/gser/Ascend/latest/tools/tikicpulib/lib/libcpudebug_stubreg.so(_Z15AscendCBlockEndiPKciPKm+0x60) [0x7f751de08ac2]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0x5cac8) [0x55c44e516ac8]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS_4TestEvEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb36da]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing4Test3RunEv+0x10b) [0x7f751dba6d0b]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8TestInfo3RunEv+0x175) [0x7f751dba6eb5]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing9TestSuite3RunEv+0x101) [0x7f751dba7571]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal12UnitTestImpl11RunAllTestsEv+0x4bc) [0x7f751dba7bfc]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8internal35HandleExceptionsInMethodIfSupportedINS0_12UnitTestImplEbEET0_PT_MS4_FS3_vEPKc+0x4a) [0x7f751dbb3c4a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest.so.1.11.0(_ZN7testing8UnitTest3RunEv+0x8a) [0x7f751dba6f6a]
+  /home/gser/ascend/third_party_lib/opensource_X86/gtest_shared/lib64/libgtest_main.so.1.11.0(main+0x4e) [0x7f7520a290fe]
+  /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0xf3) [0x7f751d63b083]
+  /home/gser/code/ge-eco/cmake-build-debug/tests/autofuse/v35/st/backend_e2e_v2/cos_bf16_test/cos_bf16_test_e2e_v2(+0xdace) [0x55c44e4c7ace]
+
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+    UB USED: 0x6050, Rate: 9.40552%
+[ALL] [TBUF_STAT] ---------- tbuf used stat ----------
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+    UB USED: 0xc0, Rate: 0.0732422%
+[ALL] [TBUF_STAT] ---------- tbuf init stat ----------
+[MTE4] [STAT] Recv 0 PC 0
+[MTE5] [STAT] Recv 0 PC 0
+[V2] [STAT] Recv 0 PC 0
+[FIX] [STAT] Recv 0 PC 0
+[Executor] [STAT] codes 30
