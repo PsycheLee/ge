@@ -46,6 +46,7 @@ private:
   Status GeneratorGeneralTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status GeneratorAllLoadTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status GeneratorRCoreTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks) const;
+  Status GeneratorGuaranteeTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status ReducePartitionPostFusion(ascir::ImplGraph &impl_graph);
   Status PartitionByNode(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
   bool IsInputNodePartitioned(const std::shared_ptr<ge::Node>& start, const std::shared_ptr<ge::Node>& node);
@@ -62,6 +63,8 @@ private:
   Status ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph);
   bool FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node);
   Status PartitionReduce(ge::AscNodePtr &src_node, ascir::ImplGraph &impl_graph);
+  // Reduce 前融合相关函数
+  Status PartitionReducePreFusion(ge::AscNodePtr &reduce_node, ascir::ImplGraph &impl_graph);
 
   bool partition_{false};
   std::vector<ge::AscNodePtr> node_order_{};
