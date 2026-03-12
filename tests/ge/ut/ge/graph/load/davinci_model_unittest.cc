@@ -11073,4 +11073,81 @@ TEST_F(UtestDavinciModel, CheckIoReuseAddrs_GertTensor_DiffAddress_Fail) {
   EXPECT_NE(model.CheckIoReuseAddrs(empty_blobs, empty_blobs, input_tensors, output_tensors), SUCCESS);
 }
 
+TEST_F(UtestDavinciModel, Root_Graph_Name_Dump) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+
+  // 1. 构造父子图
+  ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("root_graph");
+  root_graph->SetName("root_graph_name");
+  ComputeGraphPtr child_graph = std::make_shared<ComputeGraph>("child_graph");
+  child_graph->SetParentGraph(root_graph);
+
+  // 2. 构造 GeModel，设置子图及基本属性
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(child_graph);
+  ge_model->SetName("model_name");   // 用于回退场景
+
+  // 必须设置空的 ModelTaskDef，否则 Init 可能因缺少任务而失败
+  const auto model_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_def);
+
+  // 3. 创建 DavinciModel 并 Assign
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  model.om_name_ = "om_name";   // 供 IsLayerNeedDump 使用
+
+  // 4. 测试 GetRootGraphName 及其缓存
+  std::string root_name = model.GetRootGraphName();
+  EXPECT_EQ(root_name, "root_graph_name");
+  root_name = model.GetRootGraphName();   // 第二次应走缓存
+  EXPECT_EQ(root_name, "model_name");
+
+  DumpProperties dump_props;
+  dump_props.SetDumpMode("output");
+  model.SetDumpProperties(dump_props);
+
+  // 6. 测试 IsRootGraphNeedDump：通过 DUMP_LAYER_OP_MODEL 控制 IsLayerNeedDump 返回值
+  // 场景 a: IsLayerNeedDump(root_graph_name, om_name_, op_name) 为 true
+  dump_props.AddPropertyValue("root_graph_name", {"op1"});
+  model.SetDumpProperties(dump_props);
+  EXPECT_TRUE(model.IsRootGraphNeedDump("op1"));
+
+  // 场景 c: 两个调用均为 false
+  dump_props = DumpProperties();
+  dump_props.SetDumpMode("output");
+  model.SetDumpProperties(dump_props);
+  EXPECT_FALSE(model.IsRootGraphNeedDump("op3"));
+
+  // 7. 测试 OpNeedDump 整合根图判断
+  dump_props.AddPropertyValue(DUMP_LAYER_OP_MODEL, {"op4"});
+  model.SetDumpProperties(dump_props);
+  EXPECT_TRUE(model.OpNeedDump("op4"));
+
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_EQ(model.dump_model_name_, "root_graph_name");   // 应设置为根图名称
+
+  // 8. 测试根图为空时的回退行为
+  GeModelPtr ge_model_no_root = MakeShared<GeModel>();
+  ComputeGraphPtr graph_no_parent = std::make_shared<ComputeGraph>("graph_no_parent");
+  ge_model_no_root->SetGraph(graph_no_parent);
+  ge_model_no_root->SetName("fallback_model");
+  AttrUtils::SetInt(ge_model_no_root, ATTR_MODEL_MEMORY_SIZE, 1024);
+  AttrUtils::SetInt(ge_model_no_root, ATTR_MODEL_WEIGHT_SIZE, 512);
+  AttrUtils::SetInt(ge_model_no_root, ATTR_MODEL_STREAM_NUM, 1);
+  ge_model_no_root->SetModelTaskDef(model_def);
+
+  DavinciModel model2(0, nullptr);
+  model2.Assign(ge_model_no_root);
+  model2.om_name_ = "om_name2";
+
+  EXPECT_FALSE(model2.GetRootGraphName().empty());
+
+  DumpProperties dump_props2;
+  dump_props2.SetDumpMode("output");
+  model2.SetDumpProperties(dump_props2);
+  EXPECT_EQ(model2.Init(), SUCCESS);
+
+  EXPECT_FALSE(model2.IsRootGraphNeedDump("op5"));
+}
+
 }  // namespace ge
