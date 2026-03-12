@@ -11,12 +11,33 @@
 #include "register/core_num_utils.h"
 #include "ge_common/debug/ge_log.h"
 #include "common/checker.h"
+#include "graph/debug/ge_attr_define.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/attr_utils.h"
 #include "platform/platform_info.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 namespace {
+graphStatus ConvertStrToInt32(const std::string &str, int32_t &val);
+
+graphStatus ParseCoreNumFromPlatformInfosImpl(const fe::PlatFormInfos &platform_infos, const std::string &key,
+                                              int32_t &core_num) {
+  std::string core_num_str;
+  if (!platform_infos.GetPlatformRes(kSocInfo, key, core_num_str) || core_num_str.empty()) {
+    GELOGE(GRAPH_FAILED, "Missing %s in platform infos.", key.c_str());
+    return GRAPH_FAILED;
+  }
+
+  GE_CHK_STATUS_RET(ConvertStrToInt32(core_num_str, core_num));
+  if (core_num < 0) {
+    GELOGE(GRAPH_FAILED, "Core num %s in platform infos is negative, value:%d", key.c_str(), core_num);
+    REPORT_INNER_ERR_MSG("E19999", "Core num %s in platform infos is negative, value:%d", key.c_str(), core_num);
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus ConvertStrToInt32(const std::string &str, int32_t &val) {
   try {
     val = std::stoi(str);
@@ -113,7 +134,7 @@ graphStatus CoreNumUtils::UpdateCoreCountWithOpDesc(const std::string &param_nam
 graphStatus CoreNumUtils::UpdatePlatformInfosWithOpDesc(const fe::PlatformInfo &platform_info, const ge::OpDescPtr &op_desc,
                                          fe::PlatFormInfos &platform_infos, bool &is_op_core_num_set) {
   std::map<std::string, std::string> res;
-  (void)platform_infos.GetPlatformResWithLock("SoCInfo", res);
+  (void)platform_infos.GetPlatformResWithLock(kSocInfo, res);
 
   std::string aicore_num_str;
   if (ge::AttrUtils::GetStr(op_desc, kAiCoreNumOp, aicore_num_str)) {
@@ -138,5 +159,102 @@ graphStatus CoreNumUtils::UpdatePlatformInfosWithOpDesc(const fe::PlatformInfo &
   }
 
   return GRAPH_SUCCESS;
+}
+
+graphStatus CoreNumUtils::UpdatePlatformInfosWithMap(std::map<std::string, std::string> &res, fe::PlatFormInfos &platform_infos) {
+  platform_infos.SetPlatformResWithLock(kSocInfo, res);
+  return SUCCESS;
+}
+
+graphStatus CoreNumUtils::ParseCoreNumFromPlatformInfos(const fe::PlatFormInfos &platform_infos, const std::string &key,
+                                                        int32_t &core_num) {
+  return ParseCoreNumFromPlatformInfosImpl(platform_infos, key, core_num);
+}
+
+graphStatus CoreNumUtils::BuildEffectivePlatformInfos(const ge::OpDescPtr &op_desc, const fe::PlatformInfo &platform_info,
+                                                      const fe::PlatFormInfos &platform_infos,
+                                                      fe::PlatFormInfos *&effective_platform_infos) {
+  GE_ASSERT_NOTNULL(op_desc);
+  int32_t final_aicore_num = 0;
+  int32_t final_vector_num = 0;
+  GE_CHK_STATUS_RET(ParseCoreNumFromPlatformInfos(platform_infos, kAiCoreCntIni, final_aicore_num));
+  GE_CHK_STATUS_RET(ParseCoreNumFromPlatformInfos(platform_infos, kVectorCoreCntIni, final_vector_num));
+
+  std::string op_aicore_num_str;
+  std::string op_vector_num_str;
+  const bool has_op_aicore_num = AttrUtils::GetStr(op_desc, public_attr::OP_AI_CORE_NUM, op_aicore_num_str);
+  const bool has_op_vector_num = AttrUtils::GetStr(op_desc, public_attr::OP_VECTOR_CORE_NUM, op_vector_num_str);
+  if (has_op_aicore_num && !op_aicore_num_str.empty()) {
+    GE_CHK_STATUS_RET(ParseAndValidateCoreNum(public_attr::OP_AI_CORE_NUM, op_aicore_num_str, 0,
+                                              static_cast<int32_t>(platform_info.soc_info.ai_core_cnt),
+                                              final_aicore_num));
+  }
+  if (has_op_vector_num && !op_vector_num_str.empty()) {
+    GE_CHK_STATUS_RET(ParseAndValidateCoreNum(public_attr::OP_VECTOR_CORE_NUM, op_vector_num_str, 0,
+                                              static_cast<int32_t>(platform_info.soc_info.vector_core_cnt),
+                                              final_vector_num));
+  }
+
+  effective_platform_infos =
+      GePlatformInfosManager::GetInstance().GetPlatformInfos(final_aicore_num, final_vector_num);
+  GE_ASSERT_NOTNULL(effective_platform_infos);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus CoreNumUtils::ParseCoreNumSourceValue(const std::string &param_name, const int64_t source_value,
+                                                  CoreNumSource &source) {
+  switch (static_cast<CoreNumSource>(source_value)) {
+    case CoreNumSource::kUnset:
+    case CoreNumSource::kOp:
+    case CoreNumSource::kSession:
+    case CoreNumSource::kGlobal:
+    case CoreNumSource::kDevice:
+    case CoreNumSource::kAvailable:
+      source = static_cast<CoreNumSource>(source_value);
+      return GRAPH_SUCCESS;
+    default:
+      return ReportParamError(param_name, std::to_string(source_value), "Invalid source enum value.");
+  }
+}
+
+graphStatus CoreNumUtils::ParseCoreNumSourceAttr(const ge::OpDescPtr &op_desc, const std::string &attr_name,
+                                                 CoreNumSource &source, bool &has_attr) {
+  has_attr = false;
+  source = CoreNumSource::kUnset;
+  if (op_desc == nullptr) {
+    return SUCCESS;
+  }
+
+  int64_t source_value = 0;
+  if (!AttrUtils::GetInt(op_desc, attr_name, source_value)) {
+    return SUCCESS;
+  }
+
+  has_attr = true;
+  return ParseCoreNumSourceValue(attr_name, source_value, source);
+}
+
+int32_t CoreNumUtils::ResolveRuntimeCoreNum(const int32_t serialized_value, const bool has_serialized_value,
+                                            const CoreNumSource source, const int32_t runtime_baseline) {
+  switch (source) {
+    case CoreNumSource::kOp:
+    case CoreNumSource::kSession:
+    case CoreNumSource::kGlobal:
+    case CoreNumSource::kDevice:
+      return has_serialized_value ? serialized_value : runtime_baseline;
+    case CoreNumSource::kAvailable:
+      return runtime_baseline;
+    case CoreNumSource::kUnset:
+    default:
+      return has_serialized_value ? serialized_value : runtime_baseline;
+  }
+}
+
+bool CoreNumUtils::NeedModelScopedPlatformMemory(const CoreNumSource aic_source, const CoreNumSource vec_source) {
+  // 当前策略只有 op/session 来源走模型级内存，global/device/available 走进程级内存。
+  const auto is_model_scoped = [](const CoreNumSource source) {
+    return (source == CoreNumSource::kOp) || (source == CoreNumSource::kSession);
+  };
+  return is_model_scoped(aic_source) || is_model_scoped(vec_source);
 }
 }  // namespace ge

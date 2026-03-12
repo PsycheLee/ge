@@ -41,6 +41,7 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "register/core_num_utils.h"
 #include "acl/acl_rt.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -59,8 +60,6 @@ const std::string kHcomGroups = "hcom_group_names";
 const std::string kSocInfoKey = "SoCInfo";
 const std::string kAicCntKey = "ai_core_cnt";
 const std::string kVecCoreCntKey = "vector_core_cnt";
-const std::string kEnumNameCubeNum = "cube_num";
-const std::string kEnumNameVectorNum = "vector_num";
 const std::string kSoSuffix = ".so";
 const std::string kRt2SoSuffix = "rt2.0.so";
 const std::string kRtSoSuffix = "rt.so";
@@ -1671,50 +1670,64 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   GE_ASSERT_SUCCESS(CoreNumUtils::GetGeDefaultPlatformInfo(soc_version, platform_info));
 #endif
 
+  // 获取原始核数(soc级)
   const uint32_t aicore_cnt_ini = platform_info.soc_info.ai_core_cnt;
   const uint32_t vec_core_cnt_ini = platform_info.soc_info.vector_core_cnt;
 
-  fe::PlatFormInfos platformInfos_device;
-  GE_CHK_STATUS_RET(InitRuntimeAndGetDevicePlatformInfos(device_id, soc_version, platformInfos_device));
-
-  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
+  // 获取rts返回的实际可用核数
+  GE_ASSERT_SUCCESS(UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
     virtual_type));
+  auto available_aicore_num = static_cast<int32_t>(platform_info.soc_info.ai_core_cnt);
+  auto available_vector_num = static_cast<int32_t>(platform_info.soc_info.vector_core_cnt);
 
-  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithDevice(platformInfos_device, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
+  // 获取device级配置核数
+  int32_t device_aicore_num = -1;
+  int32_t device_vector_num = -1;
+  fe::PlatFormInfos platformInfos_device;
+  GE_ASSERT_SUCCESS(InitRuntimeAndGetDevicePlatformInfos(device_id, soc_version, platformInfos_device));
+  std::map<std::string, std::string> platform_infos_device_res;
+  (void)platformInfos_device.GetPlatformResWithLock(kSocInfoKey, platform_infos_device_res);
+  const auto device_aicore_iter = platform_infos_device_res.find(kAicCntKey);
+  const auto device_vector_iter = platform_infos_device_res.find(kVecCoreCntKey);
+  if ((device_aicore_iter != platform_infos_device_res.cend()) && !device_aicore_iter->second.empty()) {
+    GE_ASSERT_SUCCESS(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(AICORE_NUM), device_aicore_iter->second, 0, static_cast<int32_t>(aicore_cnt_ini),
+        device_aicore_num));
+  }
+  if ((device_vector_iter != platform_infos_device_res.cend()) && !device_vector_iter->second.empty()) {
+    GE_ASSERT_SUCCESS(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(kVectorCoreNum), device_vector_iter->second, 0,
+        static_cast<int32_t>(vec_core_cnt_ini), device_vector_num));
+  }
 
-  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
+  // 获取global级核数
+  int32_t global_aicore_num = -1;
+  int32_t global_vector_num = -1;
+  const auto global_aicore_iter = options.find(AICORE_NUM);
+  if ((global_aicore_iter != options.cend()) && !global_aicore_iter->second.empty()) {
+    GE_ASSERT_SUCCESS(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(AICORE_NUM), global_aicore_iter->second, 0, static_cast<int32_t>(aicore_cnt_ini),
+        global_aicore_num));
+  }
+  const auto global_vector_iter = options.find(kVectorCoreNum);
+  if ((global_vector_iter != options.cend()) && !global_vector_iter->second.empty()) {
+    GE_ASSERT_SUCCESS(CoreNumUtils::ParseAndValidateCoreNum(
+        ge::GetContext().GetReadableName(kVectorCoreNum), global_vector_iter->second, 0,
+        static_cast<int32_t>(vec_core_cnt_ini), global_vector_num));
+  }
+
+  // 逐个设置到GePlatformInfosManager
+  auto &platform_infos_manager = GePlatformInfosManager::GetInstance();
+  platform_infos_manager.Initialize(device_id, soc_version);
+  platform_infos_manager.SetSocCoreNum(static_cast<int32_t>(aicore_cnt_ini), static_cast<int32_t>(vec_core_cnt_ini));
+  platform_infos_manager.SetAvailableCoreNum(available_aicore_num, available_vector_num);
+  platform_infos_manager.SetDeviceCoreNum(device_aicore_num, device_vector_num);
+  platform_infos_manager.SetGlobalCoreNum(global_aicore_num, global_vector_num);
 
   GELOGI("Get platform info of device id: %d, aicore num: %u, vector core num: %u, l2size: %u bytes, memory_size: "
          "%zu bytes, virtual_type: %d.", device_id, platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt,
          platform_info.soc_info.l2_size, platform_info.soc_info.memory_size, virtual_type);
 
-  return SUCCESS;
-}
-
-Status ModelHelper::UpdatePlatfromInfoWithOption(std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
-  const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const {
-  // 用从option/context获取到的核数刷新platform info
-  GE_CHK_STATUS_RET(UpdateCoreCountWithOption(AICORE_NUM, AICORE_NUM, ai_core_cnt_ini,
-    platform_info.soc_info.ai_core_cnt, options));
-  GE_CHK_STATUS_RET(UpdateCoreCountWithOption(kVectorCoreNum, kVectorCoreNum, vector_core_cnt_ini,
-    platform_info.soc_info.vector_core_cnt, options));
-  return SUCCESS;
-}
-
-Status ModelHelper::UpdatePlatfromInfoWithDevice(fe::PlatFormInfos &platformInfos_device, const uint32_t ai_core_cnt_ini,
-  const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const {
-  std::map<std::string, std::string> res;
-
-  (void)platformInfos_device.GetPlatformResWithLock(kSocInfoKey, res);
-  std::string aicore_num_device = res[kAicCntKey];
-  std::string vec_core_num_device = res[kVecCoreCntKey];
-  GELOGI("Get platform info from device, aicore_num: %s, vector_core_num: %s.",
-         aicore_num_device.c_str(), vec_core_num_device.c_str());
-
-  GE_CHK_STATUS_RET(UpdateCoreCountWithDevice(kEnumNameCubeNum, ai_core_cnt_ini, aicore_num_device,
-    platform_info.soc_info.ai_core_cnt));
-  GE_CHK_STATUS_RET(UpdateCoreCountWithDevice(kEnumNameVectorNum, vector_core_cnt_ini, vec_core_num_device,
-    platform_info.soc_info.vector_core_cnt));
   return SUCCESS;
 }
 
@@ -1852,45 +1865,6 @@ Status ModelHelper::EnsureKernelBuilt(const GeModelPtr &model) {
   return SUCCESS;
 }
 REGISTER_MODEL_SAVE_HELPER(OM_FORMAT_DEFAULT, ModelHelper);
-
-Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t core_num_ini,
-                                            uint32_t &platform_info_count, std::map<std::string, std::string> &options) const {
-  std::string core_num_str;
-  auto iter = options.find(key);
-  if (iter != options.end()) {
-    core_num_str = iter->second;
-    GELOGI("%s in options, value: [%s].", key.c_str(), core_num_str.c_str());
-  } else {
-    (void)GetThreadLocalContext().GetOption(context_key, core_num_str);
-    GELOGI("%s in ThreadLocalContext, value: [%s].", context_key.c_str(), core_num_str.c_str());
-  }
-
-  int32_t core_num = -1;
-  if (!core_num_str.empty()) {
-    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, 0, core_num_ini, core_num));
-  }
-
-  if (core_num > 0) {
-    GELOGI("Change %s from platform %u to option %d.", key.c_str(), core_num_ini, core_num);
-    platform_info_count = static_cast<uint32_t>(core_num);
-  }
-  return SUCCESS;
-}
-
-Status ModelHelper::UpdateCoreCountWithDevice(const std::string &key, uint32_t core_num_ini,
-                                            const std::string &core_num_str, uint32_t &platform_info_count) const {
-  int32_t core_num = -1;
-  if (!core_num_str.empty()) {
-    GE_CHK_STATUS_RET(CoreNumUtils::ParseAndValidateCoreNum(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, 0, core_num_ini, core_num));
-  }
-
-  if (core_num > 0) {
-    GELOGI("Change %s from platform %u to device %d.", key.c_str(), core_num_ini, core_num);
-    platform_info_count = static_cast<uint32_t>(core_num);
-  }
-
-  return SUCCESS;
-}
 
 void ModelHelper::UpdateCoreCountWithRuntime(const std::string &key, uint32_t platform_count, const int64_t core_num_rts,
                                           uint32_t &platform_info_count) const {

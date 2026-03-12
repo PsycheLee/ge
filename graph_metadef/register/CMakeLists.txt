@@ -79,6 +79,7 @@ set(SRC_LIST
     "optimization_option_registry.cc"
     "pass_option_utils.cc"
     "core_num_utils.cc"
+    "ge_platform_infos_manager.cc"
     "kernel_launch_info.cc"
     "kernel_launch_info_impl.cc"
     "${GE_METADEF_DIR}/exe_graph/lowering/kernel_run_context_builder.cc"

@@ -10,6 +10,7 @@
 
 #include "graph/load/model_manager/davinci_model.h"
 
+#include <algorithm>
 #include <numeric>
 #include <regex>
 #include <sstream>
@@ -56,6 +57,8 @@
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/util.h"
+#include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 namespace ge {
 namespace {
@@ -126,11 +129,40 @@ const std::string kAttrIsAiv = "_mix_is_aiv";
 const std::string kAttrIsFFTSTask = "_is_fftsplus_task";  // fftsplus task
 
 const std::string kCustPlatformInfoPurpose("cust platform info memory, used for tiling sink");
-const std::string kCustPlatformInfoMemoryKey("cust_platform_info_memory");
+const std::string kCustPlatformInfoMemoryPrefix("cust_platform_info");
 const uint64_t kStopOnFailure = 1U;
 
 const std::string kPlatformInfoPurpose("platform info memory, used for tiling sink");
-const std::string kPlatformInfoMemoryKey("platform_info_memory");
+const std::string kPlatformInfoMemoryPrefix("platform_info");
+
+Status ParseCoreNumFromOpDesc(const OpDescPtr &op_desc, const std::string &attr_name, const int32_t max_value,
+                              int32_t &core_num, bool &has_attr) {
+  has_attr = false;
+  core_num = -1;
+  GE_CHECK_NOTNULL(op_desc);
+
+  std::string core_num_str;
+  if (!ge::AttrUtils::GetStr(op_desc, attr_name, core_num_str) || core_num_str.empty()) {
+    return SUCCESS;
+  }
+
+  has_attr = true;
+  const int32_t validated_max_value = (max_value > 0) ? max_value : INT32_MAX;
+  return ge::CoreNumUtils::ParseAndValidateCoreNum(attr_name, core_num_str, 0, validated_max_value, core_num);
+}
+
+bool NeedConservativeModelScopedMemory(const bool has_aicore_attr, const bool has_aicore_source,
+                                       const bool has_vector_attr, const bool has_vector_source) {
+  return (has_aicore_attr && !has_aicore_source) || (has_vector_attr && !has_vector_source);
+}
+
+std::string BuildSharedPlatformInfoMemoryKey(const bool is_custom, const std::string &addr_key) {
+  const std::string &prefix = is_custom ? kCustPlatformInfoMemoryPrefix : kPlatformInfoMemoryPrefix;
+  std::string normalized_addr_key = addr_key;
+  // 共享 platform-info 内存 (进程级) 改为按最终 (aic, vec) 组合编码 key，而不是固定 key，避免不同核数组合不会复用到同一份进程级内存
+  std::replace(normalized_addr_key.begin(), normalized_addr_key.end(), '|', '_');
+  return prefix + "_" + normalized_addr_key;
+}
 
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
@@ -8807,83 +8839,72 @@ uint32_t DavinciModel::GetStreamFlagById(uint32_t stream_id) const {
   }
 }
 
-bool DavinciModel::NeedUpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormInfos &platform_infos, std::string &addr_key_out) const {
-  const std::string soc_info = "SoCInfo";
-  std::map<std::string, std::string> res;
-  GE_ASSERT_TRUE(platform_infos.GetPlatformResWithLock(soc_info, res));
+Status DavinciModel::ResolvePlatformInfosForNode(fe::PlatFormInfos *plat_form_info_ptr, const NodePtr &node,
+                                                 fe::PlatFormInfos *&effective_platform_infos,
+                                                 std::string &addr_key_out, bool &need_model_scoped_memory) const {
+  GE_CHECK_NOTNULL(plat_form_info_ptr);
+  GE_CHECK_NOTNULL(node);
+  const auto op_desc = node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
 
-  std::string aic_cnt_value;
-  std::string vec_core_cnt_value;
-  std::string ai_core_cnt_global = res["ai_core_cnt"];
-  std::string vector_core_cnt_global = res["vector_core_cnt"];
-  bool need_update = false;
+  int32_t final_aicore_num = 0;
+  int32_t final_vector_num = 0;
+  GE_CHK_STATUS_RET(CoreNumUtils::ParseCoreNumFromPlatformInfos(*plat_form_info_ptr, ge::kAiCoreCntIni,
+                                                                final_aicore_num),
+                    "Parse ai_core_cnt from platform infos failed.");
+  GE_CHK_STATUS_RET(CoreNumUtils::ParseCoreNumFromPlatformInfos(*plat_form_info_ptr, ge::kVectorCoreCntIni,
+                                                                final_vector_num),
+                    "Parse vector_core_cnt from platform infos failed.");
 
-  if (ge::AttrUtils::GetStr(node->GetOpDesc(), "_op_aicore_num", aic_cnt_value)) {
-    need_update = true;
+  int32_t soc_aicore_num = 0;
+  int32_t soc_vector_num = 0;
+  GePlatformInfosManager::GetInstance().GetSocCoreNum(soc_aicore_num, soc_vector_num);
+  if (soc_aicore_num <= 0) {
+    soc_aicore_num = INT32_MAX;
   }
-  if (ge::AttrUtils::GetStr(node->GetOpDesc(), "_op_vectorcore_num", vec_core_cnt_value)) {
-    need_update = true;
+  if (soc_vector_num <= 0) {
+    soc_vector_num = INT32_MAX;
   }
 
-  if (need_update) {
-    addr_key_out = aic_cnt_value + "|" + vec_core_cnt_value;
-    GELOGD("Need to update, build addr_key with op desc, addr_key is [%s]", addr_key_out.c_str());
+  bool has_op_aicore_attr = false;
+  bool has_op_vector_attr = false;
+  GE_CHK_STATUS_RET(ParseCoreNumFromOpDesc(op_desc, ge::public_attr::OP_AI_CORE_NUM, soc_aicore_num,
+                                           final_aicore_num, has_op_aicore_attr),
+                    "Parse %s failed.", ge::public_attr::OP_AI_CORE_NUM);
+  GE_CHK_STATUS_RET(ParseCoreNumFromOpDesc(op_desc, ge::public_attr::OP_VECTOR_CORE_NUM, soc_vector_num,
+                                           final_vector_num, has_op_vector_attr),
+                    "Parse %s failed.", ge::public_attr::OP_VECTOR_CORE_NUM);
+
+  ge::CoreNumSource aicore_source = ge::CoreNumSource::kUnset;
+  ge::CoreNumSource vector_source = ge::CoreNumSource::kUnset;
+  bool has_aicore_source = false;
+  bool has_vector_source = false;
+  GE_CHK_STATUS_RET(
+      ge::CoreNumUtils::ParseCoreNumSourceAttr(op_desc, ge::kEffectiveAiCoreSource, aicore_source, has_aicore_source),
+      "Parse %s failed.", ge::kEffectiveAiCoreSource.c_str());
+  GE_CHK_STATUS_RET(ge::CoreNumUtils::ParseCoreNumSourceAttr(op_desc, ge::kEffectiveVectorCoreSource, vector_source,
+                                                             has_vector_source),
+                    "Parse %s failed.", ge::kEffectiveVectorCoreSource.c_str());
+
+  addr_key_out = std::to_string(final_aicore_num) + "|" + std::to_string(final_vector_num);
+  effective_platform_infos = plat_form_info_ptr;
+  if (!(has_op_aicore_attr || has_op_vector_attr)) {
+    need_model_scoped_memory = false;
+    GELOGD("Use existing platform infos for node %s, addr_key[%s].", op_desc->GetName().c_str(), addr_key_out.c_str());
+    return SUCCESS;
+  }
+
+  effective_platform_infos =
+      GePlatformInfosManager::GetInstance().GetPlatformInfos(final_aicore_num, final_vector_num);
+  GE_CHECK_NOTNULL(effective_platform_infos);
+  if (NeedConservativeModelScopedMemory(has_op_aicore_attr, has_aicore_source, has_op_vector_attr,
+                                        has_vector_source)) {
+    need_model_scoped_memory = true;
   } else {
-    addr_key_out = ai_core_cnt_global + "|" + vector_core_cnt_global;
-    GELOGD("Not need to update, build addr_key with existing platform infos, addr_key is [%s]", addr_key_out.c_str());
+    need_model_scoped_memory = ge::CoreNumUtils::NeedModelScopedPlatformMemory(aicore_source, vector_source);
   }
-
-  return need_update;
-}
-
-bool DavinciModel::UpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormInfos &platform_infos) const {
-  const std::string soc_info = "SoCInfo";
-  std::map<std::string, std::string> res;
-  GE_ASSERT_TRUE(platform_infos.GetPlatformResWithLock(soc_info, res));
-
-  std::string aic_cnt_value;
-  std::string vec_core_cnt_value;
-  std::string ai_core_cnt_global = res["ai_core_cnt"];
-  std::string vector_core_cnt_global = res["vector_core_cnt"];
-
-  if (ge::AttrUtils::GetStr(node->GetOpDesc(), "_op_aicore_num", aic_cnt_value)) {
-    res["ai_core_cnt"] = aic_cnt_value;
-    res["cube_core_cnt"] = aic_cnt_value;
-  }
-  if (ge::AttrUtils::GetStr(node->GetOpDesc(), "_op_vectorcore_num", vec_core_cnt_value)) {
-    res["vector_core_cnt"] = vec_core_cnt_value;
-  }
-
-  platform_infos.SetPlatformResWithLock(soc_info, res);
-  GELOGD("Update core count with op desc to: ai_core_cnt[%s], vector_core_cnt[%s]", aic_cnt_value.c_str(), vec_core_cnt_value.c_str());
-  return true;
-}
-
-Status DavinciModel::UpdatePlatformInfos(const NodePtr &node, fe::PlatFormInfos &platform_infos) const {
-  int32_t device_id = -1;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
-
-  fe::PlatFormInfos platform_infos_bak;
-  auto ret = fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
-      static_cast<uint32_t>(device_id), platform_infos_bak, true);
-  GE_ASSERT_TRUE(ret == 0, "Get runtime platformInfos by device failed, deviceId = %d", device_id);
-
-  GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_bak));
-  platform_infos = platform_infos_bak; // 更新引用
+  GELOGD("Use effective platform infos for node %s, addr_key[%s].", op_desc->GetName().c_str(), addr_key_out.c_str());
   return SUCCESS;
-}
-
-void* DavinciModel::AllocPlatformInfosMem(size_t total_size, bool need_update_op_desc, bool is_custom) {
-  if (need_update_op_desc) {
-    // 算子级控核场景：使用模型级的PlatFormInfo内存
-    return MallocDynamicMemory(total_size);
-  }
-
-  // 全局控核场景：使用进程级的PlatFormInfo内存
-  auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
-  const std::string &memory_key = is_custom ? kCustPlatformInfoMemoryKey : kPlatformInfoMemoryKey;
-  const std::string &purpose = is_custom ? kCustPlatformInfoPurpose : kPlatformInfoPurpose;
-  return mem_instance.MallocMemory(purpose, memory_key, total_size, GetDeviceId());
 }
 
 Status DavinciModel::SerializeAndCopyToDevice(fe::PlatFormInfos &platform_infos, void *dev_addr, size_t copy_size,
@@ -8909,44 +8930,45 @@ Status DavinciModel::SerializeAndCopyToDevice(fe::PlatFormInfos &platform_infos,
 
 
 //  |platform_infos|serialized_proto|launch_args|
-// 如果是通过 LaunchPlatformInfos 接口过来的，plat_form_info_ptr默认为platform_infos_，如果配置了算子级核数，platform_infos为装载了核数信息的temp_info
-// 如果是通过 LoadCustPlatformInfos 接口过来的，plat_form_info_ptr为platform_infos_，因此本接口内要判断是否配置了算子级核数
-Status DavinciModel::LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
+// plat_form_info_ptr表示当前节点可见的基础platform infos。
+// 如果节点上已经带有最终生效的_op_*核数，则先解析出最终(aic, vec)并从manager中取对应platform infos。
+Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
                                        bool is_custom, const NodePtr &node) {
-  fe::PlatFormInfos platform_infos_to_load = *plat_form_info_ptr;
-
+  fe::PlatFormInfos *platform_infos_to_load = plat_form_info_ptr;
   std::string addr_key;
-  bool need_update_with_op_desc = NeedUpdateCoreCountWithOpDesc(node, platform_infos_to_load, addr_key);
+  bool need_model_scoped_memory = false;
+  GE_CHK_STATUS_RET(ResolvePlatformInfosForNode(plat_form_info_ptr, node, platform_infos_to_load, addr_key,
+                                                need_model_scoped_memory),
+                    "Failed to resolve platform infos for node.");
   if (is_custom) {
     auto it = cust_platform_infos_addr_.find(addr_key);
     if (it != cust_platform_infos_addr_.end()) {
       dev_addr = it->second;
       return SUCCESS;
     }
-
-    if (need_update_with_op_desc) {
-      GE_CHK_STATUS_RET(UpdatePlatformInfos(node, platform_infos_to_load));
-    }
-
     auto it_to_launch = cust_platform_infos_addr_to_launch_.find(addr_key);
     if (it_to_launch != cust_platform_infos_addr_to_launch_.end()) {
       dev_addr = it_to_launch->second.first;
       return SUCCESS;
     }
   }
-
-  const std::string serialized_str = platform_infos_to_load.SaveToBuffer();
+  const std::string serialized_str = platform_infos_to_load->SaveToBuffer();
   const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
   copy_size = sizeof(fe::PlatFormInfos) + serialized_size;
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   const size_t total_size = copy_size + launched_size;
-
-  // 分配内存
-  dev_addr = AllocPlatformInfosMem(total_size, need_update_with_op_desc, is_custom);
+  if (need_model_scoped_memory) {
+    dev_addr = MallocDynamicMemory(total_size);
+  } else {
+    auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
+    const std::string &purpose = is_custom ? kCustPlatformInfoPurpose : kPlatformInfoPurpose;
+    const std::string memory_key = BuildSharedPlatformInfoMemoryKey(is_custom, addr_key);
+    dev_addr = mem_instance.MallocMemory(purpose, memory_key, total_size, GetDeviceId());
+  }
   GE_ASSERT_NOTNULL(dev_addr);
 
   // 序列化与拷贝
-  GE_CHK_STATUS_RET(SerializeAndCopyToDevice(platform_infos_to_load, dev_addr, copy_size, total_size));
+  GE_CHK_STATUS_RET(SerializeAndCopyToDevice(*platform_infos_to_load, dev_addr, copy_size, total_size));
 
   GELOGD("load platform_infos_addr = %p", dev_addr);
 
@@ -9071,15 +9093,12 @@ Status DavinciModel::LaunchFromOpMasterSo() {
 }
 
 Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node) {
-  int32_t device_id = -1;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
-  fe::PlatFormInfos platform_infos_bak;
-  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(
-                 static_cast<uint32_t>(device_id), platform_infos_bak, true) == 0,
-                 "Get runtime platformInfos by device failed, deviceId = %d", device_id);
-
+  fe::PlatFormInfos *effective_platform_infos = &platform_infos_;
   std::string addr_key;
-  bool need_update_with_op_desc = NeedUpdateCoreCountWithOpDesc(node, platform_infos_bak, addr_key);
+  bool need_model_scoped_memory = false;
+  GE_CHK_STATUS_RET(ResolvePlatformInfosForNode(&platform_infos_, node, effective_platform_infos, addr_key,
+                                                need_model_scoped_memory),
+                    "Failed to resolve platform infos for launch.");
 
   const auto &it = platform_infos_addr_.find(addr_key);
   if (it != platform_infos_addr_.cend()) {
@@ -9090,13 +9109,8 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodeP
 
   size_t copy_size = 0U;
   void *dev_addr = nullptr;
-  // platform_infos_在初始化过程中被rts/device级/global级/session级核数配置刷新过
-  fe::PlatFormInfos *plat_form_info_ptr = &platform_infos_;
-  if (need_update_with_op_desc) {
-    GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_bak));
-    plat_form_info_ptr = &platform_infos_bak;
-  }
-  GE_CHK_STATUS_RET(LoadPlatformInfos(plat_form_info_ptr, copy_size, dev_addr, false, node), "Failed to load platform infos");
+  GE_CHK_STATUS_RET(LoadPlatformInfos(&platform_infos_, copy_size, dev_addr, false, node),
+                    "Failed to load platform infos");
   // rtcpulaunch
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   void *const args_addr = ValueToPtr(PtrToValue(dev_addr) + copy_size);
