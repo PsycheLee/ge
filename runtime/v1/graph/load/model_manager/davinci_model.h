@@ -639,8 +639,14 @@ class DavinciModel {
       GELOGW("op[%s] task type[%d] no support dump with opname range",
         op_name.c_str(), static_cast<int32_t>(task_type));
     }
-    return GetDumpProperties().SetDumpFsmState(
-      dump_model_name_, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);
+    std::string root_graph_name = GetRootGraphName();
+    if (!root_graph_name.empty()) {
+      GELOGD("dump_model_name_ set to root graph name: %s", dump_model_name_.c_str());
+      return GetDumpProperties().SetDumpFsmState(root_graph_name, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);
+    } else {
+      GELOGD("root graph name empty, fallback to model name: %s", dump_model_name_.c_str());
+      return GetDumpProperties().SetDumpFsmState(dump_model_name_, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);
+    }
   }
 
   bool IsInDumpOpRange(const std::string &op_name) {
@@ -650,6 +656,10 @@ class DavinciModel {
   bool OpNeedDump(const std::string &op_name) {
     if (GetDumpProperties().IsDumpWatcherModelEnable()) {
       return false;
+    }
+
+    if (IsRootGraphNeedDump(op_name)) {
+      return true;
     }
 
     return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) || IsInDumpOpRange(op_name);
@@ -673,6 +683,10 @@ class DavinciModel {
   }
 
   bool OpNeedDump(const OpDescPtr &op_desc);
+  
+  bool IsRootGraphNeedDump(const std::string &op_name) const;
+
+  std::string GetRootGraphName() const;
 
   bool OpNeedPrint(const OpDescPtr &op_desc) const;
 
@@ -1777,6 +1791,9 @@ class DavinciModel {
 
   std::vector<DumpProcState> dump_fsm_state_;
   std::unordered_set<std::string> dump_op_in_range_;
+
+  mutable std::string cached_root_graph_name_;
+  mutable bool root_graph_name_cached_{false};
 
   // For output reuse input memory address validation
   std::vector<std::pair<size_t, size_t>> io_same_addr_pairs_;

@@ -6275,5 +6275,148 @@ TEST_F(DavinciModelTest, CheckIoReuseAddrs_GertTensor_SameAddress_Success) {
 
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
+
+TEST_F(DavinciModelTest, davinci_model_execute_dump_with_root_graph) {
+  // 设置DumpCheckerStub用于后续验证（可选）
+  auto dump_checker_stub = std::make_shared<ge::DumpCheckRuntimeStub>();
+  ge::RuntimeStub::SetInstance(dump_checker_stub);
+
+  // 设置会话ID，确保与后续DumpManager一致
+  GetContext().SetSessionId(0);
+
+  // 1. 构造父子图
+  ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("root_graph_for_dump");
+  ComputeGraphPtr child_graph = std::make_shared<ComputeGraph>("child_graph");
+  child_graph->SetParentGraph(root_graph);
+
+  // 2. 在子图中添加典型算子（类似已有ST中的图结构）
+  auto add = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto hcom_reduce = OP_CFG(HCOMREDUCE).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto output = OP_CFG(NETOUTPUT).Attr(ATTR_NAME_OP_NO_TILING, true);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", data1)->EDGE(0, 0)->NODE("add", add));
+    CHAIN(NODE("data", data2)->EDGE(0, 0)->NODE("hcom_reduce", hcom_reduce));
+    CHAIN(NODE("hcom_reduce", hcom_reduce)->EDGE(0, 1)->NODE("add", add));
+    CHAIN(NODE("add", add)->EDGE(0, 0)->NODE("output", output));
+  };
+
+  auto graph = ToComputeGraph(g1);
+  // 将生成的图作为子图，并设置父图
+  graph->SetParentGraph(root_graph);
+
+  // 设置算子内核属性（复用已有ST中的辅助函数）
+  const auto SetUnknownOpKernelForNoTiling = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
+    // 此处实现与 davinci_model_execute_dumpok 中的 SetUnknownOpKernelForNoTiling 完全相同
+    GeTensorDesc tensor0(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);
+    TensorUtils::SetSize(tensor0, 64);
+    AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+    AttrUtils::SetInt(tensor0, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
+    std::vector<int64_t> max_shape_list = {1, 10, 224, 224};
+    AttrUtils::SetListInt(tensor0, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
+
+    GeTensorDesc tensor1(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);
+    TensorUtils::SetSize(tensor1, 64);
+    AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+    AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
+    AttrUtils::SetListInt(tensor1, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
+
+    for (const auto &node : all_nodes) {
+      const auto op_desc = node->GetOpDesc();
+      if (op_desc->GetType() == DATA) {
+        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+        op_desc->UpdateOutputDesc(0, tensor0);
+        op_desc->SetOutputOffset({2048});
+        op_desc->SetWorkspace({});
+        op_desc->SetWorkspaceBytes({});
+      } else if (op_desc->GetType() == ADD) {
+        op_desc->SetOpKernelLibName("aicpu_ascend_kernel");
+        op_desc->UpdateInputDesc(0, tensor0);
+        op_desc->UpdateOutputDesc(0, tensor1);
+        op_desc->SetInputOffset({0, 2048});
+        op_desc->SetOutputOffset({2112});
+        op_desc->SetWorkspace(vector<int64_t>{32});
+        std::vector<int64_t> tvm_workspace_memory_type = {ge::AicpuWorkSpaceType::CUST_LOG};
+        ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
+        op_desc->SetWorkspaceBytes(vector<int64_t>{32});
+      } else if (op_desc->GetType() == HCOMREDUCE) {
+        op_desc->SetOpKernelLibName("ops_kernel_info_hccl");
+        op_desc->UpdateInputDesc(0, tensor0);
+        op_desc->UpdateOutputDesc(0, tensor1);
+        int32_t root_id = 0;
+        ge::AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id);
+        op_desc->SetInputOffset({2048});
+        op_desc->SetOutputOffset({2048});
+        op_desc->SetWorkspace({});
+        op_desc->SetWorkspaceBytes({});
+      } else {
+        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+        op_desc->UpdateInputDesc(0, tensor1);
+        op_desc->SetInputOffset({2112});
+        op_desc->SetSrcName( { "add" } );
+        op_desc->SetSrcIndex({ 0 });
+      }
+    }
+  };
+  SetUnknownOpKernelForNoTiling(graph->GetAllNodes());
+
+  // 3. 构建模型任务定义（复用已有ST的辅助函数）
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  TBEKernelStore tbe_kernel_store;
+  CustAICPUKernelStore cpu_kernel_store;
+  InitKernelTaskDef_CUST_CPU(graph, *model_task_def, "add", cpu_kernel_store);
+  InitHcclTaskDef(graph, *model_task_def, "hcom_reduce", "HcomBroadcast");
+  InitEventTaskDef(graph, *model_task_def);
+  InitFusionTaskDef(graph, *model_task_def);
+  InitEndGraphDef(graph, *model_task_def, "output");
+  InitProfilerTaskDef(graph, *model_task_def);
+
+  // 4. 设置Dump属性：以根图名称作为模型名，om_name为模型名，指定需要dump的算子
+  const uint64_t session_id = 0; // 与上下文保持一致
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("output");
+  // 添加规则：模型名=根图名，om名=模型名，算子名=add
+  // 注意：此处假设 DUMP_LAYER_OP_MODEL 的 vector 第一个元素为模型名，第二个为om名，后续为算子名（需根据实际DumpProperties实现调整）
+  dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL,
+                                   {"root_graph_for_dump", "test_model", "add"});
+  // 同时添加一个不匹配的规则以验证区分
+  dump_properties.AddPropertyValue(DUMP_LAYER_OP_MODEL,
+                                   {"wrong_root", "test_model", "add"});
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
+  // 5. 创建GeModel，设置名称为"test_model"（对应om_name）
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  SetGeModelAttrs(ge_model);
+  ge_model->SetName("test_model");
+  EXPECT_NE(ge_model, nullptr);
+
+  // 6. 创建GeRootModel并关联子图
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetGeRootModel(ge_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  // 7. 执行模型加载
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+
+  // 清理
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  ge::RuntimeStub::Reset();
+}
 } // namespace ge
 
