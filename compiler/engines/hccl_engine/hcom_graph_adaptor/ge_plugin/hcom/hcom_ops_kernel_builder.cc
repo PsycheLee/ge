@@ -419,6 +419,7 @@ HcclResult HcomOpsKernelBuilder::HcomCalcOpRunningParam(ge::Node &node) {
                         sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
+  openSourceTag = false;
   if (openSourceTag) {
     // 创建 OpParamGraphMode
     CHK_RET(HcceCreateOpParamGraphMode(&opParamPtr));

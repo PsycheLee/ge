@@ -1292,6 +1292,7 @@ HcclResult HcomGraphOptimizer::HcomCalcOpRunningParam(ge::Node &node, bool uknow
                          sendDispls, recvCounts, recvDispls, curRanks, rankTableStr, rankTableM));
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
+  openSourceTag = false;
   if (openSourceTag) {
     HCCL_INFO("[HcomCalcOpRunningParam] enter opensource produce");
     // 创建 OpParamGraphMode
