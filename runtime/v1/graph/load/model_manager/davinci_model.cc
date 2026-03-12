@@ -6230,6 +6230,25 @@ bool DavinciModel::OpNeedDump(const OpDescPtr &op_desc) {
   return false;
 }
 
+bool DavinciModel::IsRootGraphNeedDump(const std::string &op_name) const {
+  GELOGI("Enter IsRootGraphNeedDump, op_name[%s]", op_name.c_str());
+
+  const std::string root_graph_name = GetRootGraphName();
+  if (root_graph_name.empty()) {
+    GELOGI("root_graph_name is empty, return false");
+    return false;
+  }
+
+  const auto &dump_props = GetDumpProperties();
+  bool need_dump_model_name = dump_props.IsLayerNeedDump(root_graph_name, om_name_, op_name);
+  bool need_dump_om_name = dump_props.IsLayerNeedDump(dump_model_name_, root_graph_name, op_name);
+  GELOGI("Check dump: root_graph[%s], om_name[%s], dump_model_name[%s], op_name[%s], result1[%d], result2[%d]",
+         root_graph_name.c_str(), om_name_.c_str(), dump_model_name_.c_str(), op_name.c_str(),
+         need_dump_model_name, need_dump_om_name);
+
+  return need_dump_model_name || need_dump_om_name;
+}
+
 bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
   const std::string kOpDfxOptions = "_op_dfx_options";
   const std::string kOpDfxPrintf = "printf";
@@ -8087,10 +8106,45 @@ uint32_t DavinciModel::GetDumpModelId() const {
   return runtime_model_id_;
 }
 
+std::string DavinciModel::GetRootGraphName() const {
+  GELOGD("Enter GetRootGraphName");
+  if (ge_model_ == nullptr) {
+    GELOGD("ge_model_ is null, root graph name unavailable");
+    return "";
+  }
+
+  if (!root_graph_name_cached_) {
+    GELOGD("root_graph_name not cached, start to retrieve root graph name");
+    auto graph = ge_model_->GetGraph();
+    while (graph != nullptr && graph->GetParentGraph() != nullptr) {
+      graph = graph->GetParentGraph();
+    }
+    if (graph != nullptr) {
+      cached_root_graph_name_ = graph->GetName();
+      GELOGD("Found root graph, name[%s]", cached_root_graph_name_.c_str());
+    } else {
+      GELOGD("Root graph is null, cached name will be empty");
+      cached_root_graph_name_.clear();
+    }
+    root_graph_name_cached_ = true;
+  } else {
+    GELOGD("root_graph_name already cached, value[%s]", cached_root_graph_name_.c_str());
+  }
+
+  return cached_root_graph_name_;
+}
+
 Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
                                        const std::map<std::string, OpDescPtr> &variable_by_name) {
   if (dump_model_name_.empty()) {
-    dump_model_name_ = name_;
+    std::string root_graph_name = GetRootGraphName();
+    if (!root_graph_name.empty()) {
+      dump_model_name_ = root_graph_name;
+      GELOGD("dump_model_name_ set to root graph name: %s", dump_model_name_.c_str());
+    } else {
+      dump_model_name_ = name_;
+      GELOGD("root graph name empty, fallback to model name: %s", dump_model_name_.c_str());
+    }
   }
   data_dumper_.SetModelName(dump_model_name_);
   data_dumper_.SetModelId(GetDumpModelId());
