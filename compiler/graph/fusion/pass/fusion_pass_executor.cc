@@ -110,6 +110,7 @@ Status FusionPassExecutor::InitPassesIfNeed(CustomPassStage stage) {
   if (!names_to_fusion_passes_.empty()) {
     return SUCCESS;
   }
+  //解析config文档
   if (pass_name_to_switches_.empty()) {
     pass_name_to_switches_ = FusionUtils::ParseFusionSwitch();
   }
@@ -118,6 +119,7 @@ Status FusionPassExecutor::InitPassesIfNeed(CustomPassStage stage) {
     auto pass_creator = pass_reg.GetCreatePassFn();
     GE_ASSERT_NOTNULL(pass_creator);
     const std::string pass_name = pass_reg.GetPassName().GetString();
+    //判断当前pass的开关状态
     if (!IsPassEnable(pass_name_to_switches_, pass_name)) {
       GELOGI("[FusionPass][SKIP] Pass [%s] is disabled by fusion switch config file, Option[%s][%s].",
              pass_reg.ToString().GetString(), FUSION_SWITCH_FILE.c_str(),
