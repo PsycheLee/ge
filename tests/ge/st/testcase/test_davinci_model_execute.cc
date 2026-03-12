@@ -230,6 +230,7 @@ const char_t *const kEnvName = "ASCEND_OPP_PATH";
 const char_t *const kBuiltIn = "built-in";
 const char_t *const kVendors = "vendors";
 const char_t *const kOpMasterDeviceLib = "/op_impl/ai_core/tbe/op_master_device/lib/";
+const std::vector<int64_t> kTensorDim = {16};
 
 static void BuildSampleNoTilingGraph(ComputeGraphPtr &graph, uint32_t &mem_offset) {
   BuildSampleGraph(graph, mem_offset);
@@ -6780,5 +6781,126 @@ TEST_F(DavinciModelTest, Adump_InputNode) {
   EXPECT_EQ(g_adump_record.call_count, 1);
 }
 
-} // namespace ge
+TEST_F(DavinciModelTest, DavinciModelExecute_SubgraphDump_Blacklist_RootGraph) {
+  gert::GlobalDumper::GetInstance()->ClearInnerExceptionDumpers();
 
+  // ========== 构建根图 ==========
+  auto data_0 = CreateOpDesc("data_0", DATA);
+  GeTensorDesc tensor(GeShape(kTensorDim), FORMAT_ND, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 16 * sizeof(float));
+  data_0->AddOutputDesc(tensor);
+
+  auto conv_0 = CreateOpDesc("conv_0", CONV2D);
+  conv_0->AddInputDesc(tensor);
+  conv_0->AddInputDesc(tensor);
+  conv_0->AddOutputDesc(tensor);
+
+  auto output_0 = CreateOpDesc("output_0", NETOUTPUT);
+  output_0->AddInputDesc(tensor);
+
+  auto root_graph = MakeShared<ComputeGraph>("root_g");
+  auto node_data_0 = root_graph->AddNode(data_0);
+  auto node_conv_0 = root_graph->AddNode(conv_0);
+  auto node_output_0 = root_graph->AddNode(output_0);
+
+  GraphUtils::AddEdge(node_data_0->GetOutDataAnchor(0), node_conv_0->GetInDataAnchor(0));
+  GraphUtils::AddEdge(node_data_0->GetOutDataAnchor(0), node_conv_0->GetInDataAnchor(1));
+  GraphUtils::AddEdge(node_conv_0->GetOutDataAnchor(0), node_output_0->GetInDataAnchor(0));
+
+  // ========== 创建子图并设置父图 ==========
+  ComputeGraphPtr subgraph = MakeShared<ComputeGraph>("subgraph");
+
+  // 创建调用节点用于连接子图
+  auto call_node_desc = CreateOpDesc("call_subgraph", "Call");
+  call_node_desc->AddInputDesc(tensor);
+  call_node_desc->AddOutputDesc(tensor);
+  auto call_node = root_graph->AddNode(call_node_desc);
+
+  // 设置调用节点与子图的关系
+  call_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
+  call_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
+  call_node_desc->SetSubgraphInstanceName(0, subgraph->GetName());
+
+  // 设置子图的parent node和parent graph
+  subgraph->SetParentNode(call_node);
+  subgraph->SetParentGraph(root_graph);
+
+  // 将子图添加到根图的子图列表
+  root_graph->AddSubgraph(subgraph);
+
+  // ========== 构造子图节点 ==========
+  auto conv_1 = CreateOpDesc("conv_1", CONV2D);
+  GeTensorDesc tensor_sub(GeShape(kTensorDim), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor_sub, 16 * sizeof(float));
+  conv_1->AddInputDesc(tensor_sub);
+  conv_1->AddOutputDesc(tensor_sub);
+
+  auto netout = CreateOpDesc("netoutput_1", NETOUTPUT);
+  netout->AddInputDesc(tensor_sub);
+
+  auto node_conv = subgraph->AddNode(conv_1);
+  auto node_out = subgraph->AddNode(netout);
+
+  // 添加数据边
+  auto conv_out = node_conv->GetOutDataAnchor(0);
+  auto out_in = node_out->GetInDataAnchor(0);
+  GraphUtils::AddEdge(conv_out, out_in);
+
+  subgraph->SetGraphUnknownFlag(false);
+
+  // ========== 配置 dump 属性（包含黑名单）==========
+  uint64_t session_id = 12346;
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("all");
+  dump_properties.SetDumpStep("0");
+  dump_properties.AddPropertyValue("root_g", {"_conv_0"});
+  dump_properties.AddPropertyValue("subgraph", {"conv_1"});
+
+  // 设置黑名单：根图的 conv_0 输出索引 0
+  std::map<std::string, ModelOpBlacklist> blacklist;
+  ModelOpBlacklist bl;
+  bl.dump_opname_blacklist["_conv_0"].output_indices = {0};
+  blacklist["root_g"] = bl;
+  dump_properties.SetModelDumpBlacklistMap(blacklist);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
+
+  // ========== 构建子图的 GeModel ==========
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(subgraph);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  ge::AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  // ========== 【关键修复】构建根图的 GeModel（空模型，满足框架要求）==========
+  GeModelPtr root_ge_model = MakeShared<GeModel>();
+  root_ge_model->SetGraph(root_graph);  // 可选，设置根图
+  ge::AttrUtils::SetInt(root_ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  ge::AttrUtils::SetInt(root_ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  // 根图不需要 ModelTaskDef，可以不设置
+
+  // ========== 创建 GeRootModel 并关联两个模型 ==========
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(root_graph);
+  ge_root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), root_ge_model);   // 关联根图
+  ge_root_model->SetSubgraphInstanceNameToModel(subgraph->GetName(), ge_model);         // 关联子图
+
+  // ========== 加载模型并执行 ==========
+  GraphId graph_id = 1002;
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_node->SetGeRootModel(ge_root_model);
+  graph_node->SetLoadFlag(true);
+
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
+  model_executor.StartRunThread();
+  EXPECT_EQ(model_executor.LoadGraph(ge_root_model, graph_node), SUCCESS);
+  EXPECT_EQ(model_executor.UnloadGraph(ge_root_model, graph_id), SUCCESS);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+}
+
+} // namespace ge
