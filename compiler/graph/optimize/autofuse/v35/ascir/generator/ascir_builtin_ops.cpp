@@ -524,6 +524,7 @@ REG_ASC_IR(Acos)
                             {{"T", TensorType{DT_FLOAT, DT_FLOAT16, DT_BF16}}}});
 
 REG_ASC_IR(Gather)
+    .Attr<bool>("negative_index_support")
     .Impl(v2_soc_versions,
           {ge::ascir::AscIrImplCreator<ge::ascir::GatherAscIrAttImplV2>(),
            ge::ascir::AscIrImplCreator<ge::ascir::GatherAscIrCodegenImplV2>(),
