@@ -498,7 +498,7 @@ Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_t
   launch_kernel_param.block_dim = 1U;
   launch_kernel_param.stream = stream;
   GE_ASSERT_SUCCESS(KernelHandleUtils::LaunchKernel(func_handle, launch_kernel_param));
-  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
+  GE_CHK_RT_RET(rtStreamSynchronize(stream));
   return SUCCESS;
 }
 
@@ -535,8 +535,8 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
     GELOGI("The session : %" PRIu64 " not created", session_id);
     return;
   }
-  aclrtContext ctx = nullptr;
-  const bool has_ctx = (aclrtGetCurrentContext(&ctx) == ACL_SUCCESS);
+  rtContext_t ctx = nullptr;
+  const bool has_ctx = (rtCtxGetCurrent(&ctx) == RT_ERROR_NONE);
   if (single_device) {
     if (iter->second.find(device_id) == iter->second.cend()) {
       GELOGI("The session:%" PRIu64 " not create on device:%u", session_id, device_id);
@@ -562,7 +562,7 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
       (void) sess_id_to_device_ids_.erase(iter);
     }
     if (has_ctx) {
-      (void) aclrtSetCurrentContext(ctx);
+      (void) rtCtxSetCurrent(ctx);
     }
   }
 }
@@ -1922,8 +1922,8 @@ Status ModelManager::LoadCustAicpuSo(const CustAICPUKernelPtr &aicpu_kernel, con
   }
 
   // get current context
-  aclrtContext rt_cur_ctx = nullptr;
-  GE_CHK_RT_RET(aclrtGetCurrentContext(&rt_cur_ctx));
+  rtContext_t rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
 
   // use current context as resource key
   const std::lock_guard<std::mutex> lk(cust_aicpu_mutex_);
@@ -1963,8 +1963,8 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
     return SUCCESS;
   }
   // get current context
-  aclrtContext rt_cur_ctx = nullptr;
-  GE_CHK_RT_RET(aclrtGetCurrentContext(&rt_cur_ctx));
+  rtContext_t rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
 
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
   const auto it = cust_aicpu_so_.find(resource_id);
@@ -2062,7 +2062,7 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   GELOGI("Load cust so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
          args_info.kernelNameAddrOffset, args_info.timeout);
 
-  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
+  GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGI("Cpu kernel launch task success.");
   return SUCCESS;
 }
@@ -2081,8 +2081,8 @@ Status ModelManager::LaunchCustAicpuSo() {
 
 Status ModelManager::GetPlatformInfosSoName(std::string &so_name) {
   // get current context
-  aclrtContext rt_cur_ctx = nullptr;
-  GE_CHK_RT_RET(aclrtGetCurrentContext(&rt_cur_ctx));
+  rtContext_t rt_cur_ctx = nullptr;
+  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_cur_ctx));
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
   std::vector<std::string> v_so_name;
   {
@@ -2257,7 +2257,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
            kernel_name.c_str(), PtrToValue(stream));
     GELOGI("Load build in so, soNameAddrOffset %u, kernelNameAddrOffset %u, timeout %u", args_info.soNameAddrOffset,
            args_info.kernelNameAddrOffset, args_info.timeout);
-    GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
+    GE_CHK_RT_RET(rtStreamSynchronize(stream));
   }
   return SUCCESS;
 }
@@ -2523,7 +2523,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
   GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
       kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
-  GE_CHK_RT_RET(aclrtSynchronizeStream(stream));
+  GE_CHK_RT_RET(rtStreamSynchronize(stream));
 
   // Check the response
   const void *const d_op_check_info_res = ValueToPtr(PtrToValue(args.get()) + op_check_info_req.offSetLen);
