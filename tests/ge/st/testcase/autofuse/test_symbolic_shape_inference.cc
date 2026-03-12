@@ -6842,14 +6842,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSqueezeV3) {
   auto data0 = builder_->CreateInput(0, "data0");
   ASSERT_NE(data0.GetCTensorHolder(), nullptr);
   data0.SetOriginSymbolShape(std::vector<const char *>({"s0", "s1", "1", "s2", "1"}));
-  auto data1 = builder_->CreateInput(1, "data1");
-  ASSERT_NE(data1.GetCTensorHolder(), nullptr);
-  data1.SetOriginSymbolShape(std::vector<const char *>({"2", "4"}));
+  std::vector<int32_t> const_data0 = {2, 4};
+  std::vector<int64_t> const_dim = {1, 2};
+  auto const0 = builder_->CreateConst(const_data0, const_dim);
 
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
-  auto squeezeV3 = es::SqueezeV3(data0, data1);
+  auto squeezeV3 = es::SqueezeV3(data0, const0);
   ASSERT_EQ(es::EsGraphBuilder::SetOutput(squeezeV3, 0), 0);
   auto graph = builder_->BuildAndReset();
 
