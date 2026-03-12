@@ -58,7 +58,7 @@ struct TaskDistributionContext {
   uint64_t aicpu_task_index;
   ArgsInfo &args_info;
   uint64_t &args_table_index;
-  std::set<int64_t> model_io_offsets;
+  std::vector<int64_t> model_io_offsets;
 };
 
 struct TaskDistributionImplContext {
@@ -77,6 +77,7 @@ struct AddrGenInfo {
   std::vector<AstNode *> nodes;
   std::string var_name;
   Om2MemoryAppType mem_type;
+  int64_t index = -1;
 };
 } // namespace ge
 
