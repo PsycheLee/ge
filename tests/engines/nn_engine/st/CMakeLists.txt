@@ -196,6 +196,7 @@ target_include_directories(fe_st PRIVATE
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/compiler
+        ${AIR_CODE_DIR}/compiler/graph/fusion/pass
         ${AIR_CODE_DIR}/compiler/opcompiler/inc
         ${AIR_CODE_DIR}/base
 
