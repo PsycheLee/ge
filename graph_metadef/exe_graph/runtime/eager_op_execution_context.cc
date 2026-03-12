@@ -28,6 +28,17 @@ void SetTensorDesc(const StorageShape &shape, const StorageFormat &format, ge::D
   dst->SetOriginFormat(format.GetOriginFormat());
   dst->SetDataType(dtype);
 }
+ge::OpDescPtr GetOpDescPtr(const EagerOpExecutionContext &ctx) {
+  const auto node_type = ctx.GetNodeType();
+  auto const node_op = ge::OperatorFactory::CreateOperator("_", node_type);
+  if (node_op.IsEmpty()) {
+    GELOGE(ge::FAILED, "get op from OperatorFactory fail. opType: %s", node_type);
+    return nullptr;
+  }
+  GELOGD("get op from OperatorFactory success. opType is %s", node_type);
+  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
+  return op_desc;
+}
 } // namespace
 
 rtStream EagerOpExecutionContext::GetStream() const {
@@ -47,7 +58,7 @@ Tensor *EagerOpExecutionContext::MallocOutputTensor(size_t index, const StorageS
       GetInputValue<GertAllocator *>(additional_start_index + static_cast<int64_t>(AdditionalInputIndex::kDeviceAllocator));
   GE_ASSERT_NOTNULL(gert_allocator);
 
-  auto op_desc = GetOpDescPtr();
+  auto op_desc = GetOpDescPtr(*this);
   auto output_name = op_desc->GetOutputNameByIndex(index);
   GE_ASSERT_TRUE(op_desc->GetInputIndexByName(output_name) == -1, "[MallocOutputTensor] output name exists in input");
 
@@ -72,7 +83,7 @@ Tensor *EagerOpExecutionContext::MakeOutputRefInput(size_t output_index, size_t 
   auto additional_start_index = GetAdditionalInputStartIndex();
   GE_ASSERT_TRUE(additional_start_index >= 0);
 
-  auto op_desc = GetOpDescPtr();
+  auto op_desc = GetOpDescPtr(*this);
 
   auto input_name = op_desc->GetInputNameByIndex(input_index);
   auto output_name = op_desc->GetOutputNameByIndex(output_index);
@@ -107,15 +118,5 @@ void *EagerOpExecutionContext::MallocWorkSpace(size_t size) {
   (void)memory_vec->emplace_back(mem_block);
   return mem_block->GetAddr();
 }
-ge::OpDescPtr EagerOpExecutionContext::GetOpDescPtr() const {
-  const auto node_type = GetNodeType();
-  auto const node_op = ge::OperatorFactory::CreateOperator("_", node_type);
-  if (node_op.IsEmpty()) {
-    GELOGE(ge::FAILED, "get op from OperatorFactory fail. opType: %s", node_type);
-    return nullptr;
-  }
-  GELOGD("get op from OperatorFactory success. opType is %s", node_type);
-  auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
-  return op_desc;
-}
+
 }  // namespace gert
