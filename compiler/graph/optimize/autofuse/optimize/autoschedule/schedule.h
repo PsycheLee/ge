@@ -31,6 +31,7 @@ struct TilingCase {
   ascir::AxisId merge_reduce_id = kDefaultAxisId;
   ascir::AxisId merge_no_reduce_id = kDefaultAxisId;
   bool reduce_is_block = false;
+  bool transpose_single_tile = false;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_x;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_y;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_r;
