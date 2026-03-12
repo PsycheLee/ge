@@ -94,8 +94,8 @@ ge::graphStatus ModelV2Executor::Load(const ModelExecuteArg &arg) {
 
 ge::graphStatus ModelV2Executor::OccupyStreamResource(const ModelExecuteArg &arg,
                                                       TypedContinuousVector<rtStream_t> *&streams,
-                                                      TypedContinuousVector<aclrtEvent> *&events,
-                                                      TypedContinuousVector<aclrtNotify> *&notifies) {
+                                                      TypedContinuousVector<rtEvent_t> *&events,
+                                                      TypedContinuousVector<rtNotify_t> *&notifies) {
   StreamAllocator *stream_allocator;
   EventAllocator *event_allocator;
   NotifyAllocator *notifyAllocator;
@@ -136,8 +136,8 @@ ge::graphStatus ModelV2Executor::OccupyStreamResource(const ModelExecuteArg &arg
 ge::graphStatus ModelV2Executor::SpecifyArgsInputs(const ModelExecuteArg &arg, size_t input_num,
                                                    ExeGraphExecutor &graph_executor) {
   TypedContinuousVector<rtStream_t> *streams = nullptr;
-  TypedContinuousVector<aclrtEvent> *events = nullptr;
-  TypedContinuousVector<aclrtNotify> *notifies = nullptr;
+  TypedContinuousVector<rtEvent_t> *events = nullptr;
+  TypedContinuousVector<rtNotify_t> *notifies = nullptr;
   GE_RETURN_IF_ERROR(OccupyStreamResource(arg, streams, events, notifies));
   GE_RETURN_IF_ERROR(graph_executor.SpecifyInput(streams, input_num++));
   GE_RETURN_IF_ERROR(graph_executor.SpecifyInput(arg.external_allocator, input_num++));
