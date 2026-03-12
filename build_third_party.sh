@@ -73,6 +73,6 @@ main() {
   cd "${BASEPATH}"
   build_third_party || { echo "third_party package build failed."; exit 1; }
   echo "---------------- third_party package build finished ----------------"
-}
+} 
 
 main "$@"
