@@ -30,8 +30,8 @@ target_sources(aihac_codegen PRIVATE
 
 target_include_directories(aihac_codegen PRIVATE
     ${CODE_ROOT_DIR}/att
-    ${CODE_ROOT_DIR}/att/../common
-    ${CODE_ROOT_DIR}/att/../inc/
+    ${CODE_ROOT_DIR}/common
+    ${CODE_ROOT_DIR}/inc/
     ${CODE_ROOT_DIR}/att/base
     ${CODE_ROOT_DIR}/att/util
     ${CODE_ROOT_DIR}/att/common_utils

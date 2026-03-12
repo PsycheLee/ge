@@ -3,11 +3,13 @@ project(autofuse)
 
 enable_testing()
 
+set(CMAKE_USE_RELATIVE_PATHS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstack-protector-all -Wl,-z,now")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstack-protector-all -Wl,-z,now")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -MD -fstack-protector-all -Wl,-z,now")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -MD -fstack-protector-all -Wl,-z,now")
+
 
 if (EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
     # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
@@ -34,7 +36,7 @@ if (EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
         set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
     endif ()
 endif ()
-set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../compiler/graph/optimize/autofuse)
+set(CODE_ROOT_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
 
 set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
@@ -49,8 +51,8 @@ if (ENABLE_OPEN_SRC)
                 "Please using build_third_party.sh compile first.")
     endif ()
     #    include(../../cmake/test_utils.cmake)
-    set(GE_METADEF_DIR ${CODE_ROOT_DIR}/../../../../graph_metadef)
-    set(GE_METADEF_INC_DIR ${CODE_ROOT_DIR}/../../../../inc/graph_metadef)
+    set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+    set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
 else ()
     set(GE_METADEF_DIR ${TOP_DIR}/air/graph_metadef)
     set(GE_METADEF_INC_DIR ${TOP_DIR}/air/inc/graph_metadef)
@@ -97,7 +99,7 @@ include_directories(${GE_METADEF_INC_DIR}/graph/debug)
 include_directories(${GE_METADEF_INC_DIR}/graph/utils)
 include_directories(${GE_METADEF_DIR}/graph)
 include_directories(${GE_METADEF_DIR})
-include_directories(${GE_METADEF_DIR}/../tests/graph_metadef/ut)
+include_directories(${AIR_CODE_DIR}/tests/graph_metadef/ut)
 include_directories(${CODE_ROOT_DIR}/common)
 include_directories(${CODE_ROOT_DIR}/ascendc/api)
 include_directories(${CODE_ROOT_DIR}/compiler/py_module)
@@ -245,10 +247,10 @@ add_library(att SHARED
 
 add_dependencies(att ascir_builtin_ops_header)
 target_include_directories(att PRIVATE
-        ${ATT_DIR}/../
+        ${CODE_ROOT_DIR}
         ${ATT_DIR}
-        ${ATT_DIR}/../common
-        ${ATT_DIR}/../inc/
+        ${CODE_ROOT_DIR}/common
+        ${CODE_ROOT_DIR}/inc/
         ${ATT_DIR}/base
         ${ATT_DIR}/util
         ${ATT_DIR}/common_utils
@@ -373,7 +375,7 @@ target_include_directories(optimize PUBLIC
         ${CODE_ROOT_DIR}/autofuse
 )
 
-target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2 -Wall)
+target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -Wall)
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(optimize PUBLIC
