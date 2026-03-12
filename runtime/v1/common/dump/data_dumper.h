@@ -107,6 +107,7 @@ class DataDumper {
   void SaveLayerOpInfoOnWatcherMode(LayerOpOnWatcherModeInfo &op_info) {
     layer_op_on_watcher_mode_list_.emplace_back(std::move(op_info));
   }
+  void SetRootGraphName(const std::string &name) { root_graph_name_ = name; }
 
  private:
   void PrintCheckLog(std::string &dump_list_key);
@@ -150,6 +151,7 @@ class DataDumper {
   DumpProperties dump_properties_;
   InnerContext context_;
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info_;
+  std::string root_graph_name_;
 
   // Build task info of op mapping info
   Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
