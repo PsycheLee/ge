@@ -2291,8 +2291,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueezeV3) {
   // 推导失败
   builder.Destroy();
   input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(2)});
-  auto axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
-  auto axes = std::vector<Expression>{Symbol(3)};
+  axes_shape = gert::SymbolShape({ge::Symbol(1), ge::Symbol(1)});
+  axes = std::vector<Expression>{Symbol(3)};
   infer_context = builder.AppendInputSymbolTensor(input_shape)
                       .AppendInputSymbolTensor(axes_shape, true, &axes)
                       .OutputNum(1)
