@@ -421,96 +421,86 @@ uint64_t DataDumper::GetOffset(const InnerDumpInfo &inner_dump_info, const size_
   return offset;
 }
 
-Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
-  const auto &output_descs = inner_dump_info.op->GetAllOutputsDescPtr();
-  const std::vector<void *> output_addrs = ModelUtils::GetOutputAddrs(*runtime_param_, inner_dump_info.op);
-  std::vector<int64_t> v_memory_type;
-  const bool has_mem_type_attr =
-          ge::AttrUtils::GetListInt(inner_dump_info.op, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
-  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(has_mem_type_attr && (v_memory_type.size() != output_descs.size()),
-                                       "[Check][Param] DumpOutputWithTask[%s], output size[%zu], "
-                                       "output memory type size[%zu]", inner_dump_info.op->GetName().c_str(),
-                                       output_descs.size(), v_memory_type.size());
+bool DataDumper::CheckOutputInOpNameBlacklist(const std::string model_name, const std::string om_name, const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t output_desc) {
+  return dump_properties_.IsOutputInOpNameBlacklist(model_name, inner_dump_info.op->GetName().c_str(), output_desc) ||
+    dump_properties_.IsOutputInOpNameBlacklist(om_name, inner_dump_info.op->GetName().c_str(), output_desc) ||
+    dump_properties_.IsOutputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetName().c_str(), output_desc) ||
+    dump_properties_.IsOutputInOpNameBlacklist(root_graph_name, inner_dump_info.op->GetName().c_str(), output_desc);
+}
 
-  size_t no_need_dump_output_num = 0U;
-  const std::string model_name = model_name_;
-  const std::string om_name = om_name_;
-  for (size_t i = 0U; i < output_descs.size(); ++i) {
-    toolkit::aicpu::dump::Output output;
-    const auto &output_desc = *output_descs.at(i);
+bool DataDumper::CheckOutputInOpTypeBlacklist(const std::string model_name, const std::string om_name, const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t output_desc) {
+  return dump_properties_.IsOutputInOpTypeBlacklist(model_name, inner_dump_info.op->GetName().c_str(), output_desc) ||
+    dump_properties_.IsOutputInOpTypeBlacklist(om_name, inner_dump_info.op->GetName().c_str(), output_desc) ||
+    dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetName().c_str(), output_desc) ||
+    dump_properties_.IsOutputInOpTypeBlacklist(root_graph_name, inner_dump_info.op->GetName().c_str(), output_desc);
+}
+
+bool DataDumper::ShouldSkipOutput(const InnerDumpInfo &info, size_t i) const {
+  const auto &model = model_name_, &om = om_name_, &root = root_graph_name_;
+  return CheckOutputInOpNameBlacklist(model, om, root, info, i) ||
+         CheckOutputInOpTypeBlacklist(model, om, root, info, i);
+}
+
+Status DataDumper::HandleRefOutput(const InnerDumpInfo &info, size_t i, toolkit::aicpu::dump::Task &task) {
+  toolkit::aicpu::dump::Output output;
+  const std::string *ref = AttrUtils::GetStr(info.op->GetOutputDescPtr(i).get(), ATTR_DATA_DUMP_REF);
+  GE_CHK_STATUS_RET(DumpRefOutput(info, output, i, *ref));
+  task.mutable_output()->Add(std::move(output));
+  return SUCCESS;
+}
+
+void DataDumper::MarkL1FusionOutput(const InnerDumpInfo &info, size_t i) {
+  need_generate_op_buffer_ = true;
+  int64_t size;
+  (void)TensorUtils::GetTensorSizeInBytes(*info.op->GetAllOutputsDescPtr().at(i), size);
+  GELOGI("L1Fusion output size %" PRId64, size);
+}
+
+Status DataDumper::HandleNormalOutput(const InnerDumpInfo &info, size_t i, toolkit::aicpu::dump::Task &task) {
+  const auto input_size = info.op->GetInputsSize();
+  uint64_t cur_offset = i + input_size;
+  if (!info.cust_to_relevant_offset_.empty()) {
+    auto it = info.cust_to_relevant_offset_.find(cur_offset);
+    if (it == info.cust_to_relevant_offset_.end()) {
+      GELOGD("Skip output idx %zu", i);
+      return SUCCESS;
+    }
+    cur_offset = it->second;
+  }
+  uintptr_t addr = info.args + cur_offset * kAddrLength;
+  toolkit::aicpu::dump::Output output;
+  GE_CHK_STATUS_RET(GenerateOutput(output, info.op->GetAllOutputsDescPtr(), addr, i,
+                                   GetOffset(info, i, input_size)));
+  task.mutable_output()->Add(std::move(output));
+  return SUCCESS;
+}
+
+Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &info, toolkit::aicpu::dump::Task &task) {
+  const auto &output_descs = info.op->GetAllOutputsDescPtr();
+  const auto &output_addrs = ModelUtils::GetOutputAddrs(*runtime_param_, info.op);
+  std::vector<int64_t> mem_types;
+  bool has_mem_type = AttrUtils::GetListInt(info.op, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, mem_types);
+  GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE(has_mem_type && mem_types.size() != output_descs.size());
+
+  size_t no_need_dump = 0;
+  for (size_t i = 0; i < output_descs.size(); ++i) {
+    if (ShouldSkipOutput(info, i)) continue;
+
     int32_t calc_type = 0;
-    GELOGI("[Dumper] Model name %s, Node name %s, Node type %s, output index %zu.", model_name.c_str(), inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
-    if (dump_properties_.IsOutputInOpNameBlacklist(model_name, inner_dump_info.op->GetName().c_str(), i) ||
-      dump_properties_.IsOutputInOpNameBlacklist(om_name, inner_dump_info.op->GetName().c_str(), i) ||
-      dump_properties_.IsOutputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetName().c_str(), i)) {
-      GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in opname-blacklist, skip to dump this output.",
-         inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
-      continue;
-    }
-    if (dump_properties_.IsOutputInOpTypeBlacklist(model_name, inner_dump_info.op->GetType().c_str(), i) ||
-      dump_properties_.IsOutputInOpTypeBlacklist(om_name, inner_dump_info.op->GetType().c_str(), i) ||
-      dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetType().c_str(), i)) {
-      GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in optype-blacklist, skip to dump this output.",
-         inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
-      continue;
-    }
-    const bool has_calc_type = ge::AttrUtils::GetInt(output_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
-    if (has_calc_type && (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY))) {
-      GELOGD("Node[%s] output[index:%zu] [name:%s] is an optional output, don't need to dump this output.",
-             inner_dump_info.op->GetName().c_str(), i, output_desc.GetName().c_str());
-      ++no_need_dump_output_num;
+    if (AttrUtils::GetInt(*output_descs[i], ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type) &&
+        calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY)) {
+      ++no_need_dump;
       continue;
     }
 
-    if ((output_descs.size() - no_need_dump_output_num) < output_addrs.size()) {
-      REPORT_INNER_ERR_MSG("E19999", "The number of output does not match in op:%s(%s). The size[%zu] of output which is "
-                         "no need to dump should not greater than the size[%zu] of output descs minus the size[%zu] of "
-                         "output which is need to dump.", inner_dump_info.op->GetName().c_str(),
-                         inner_dump_info.op->GetType().c_str(), no_need_dump_output_num, output_descs.size(),
-                         output_addrs.size());
-      GELOGE(PARAM_INVALID, "[Check][Param] The number of output does not match in op:%s(%s). The size[%zu] of output "
-             "which is no need to dump should not greater than the size[%zu] of output descs minus the size[%zu] "
-             "of output which is need to dump.", inner_dump_info.op->GetName().c_str(),
-             inner_dump_info.op->GetType().c_str(), no_need_dump_output_num, output_descs.size(), output_addrs.size());
-      return PARAM_INVALID;
-    }
+    GE_RT_PARAM_INVALID_WITH_LOG_IF_TRUE((output_descs.size() - no_need_dump) < output_addrs.size());
 
-    // check dump output tensor desc is redirected by attr ATTR_DATA_DUMP_REF
-    const std::string* node_name_index_ptr = AttrUtils::GetStr(&output_desc, ATTR_DATA_DUMP_REF);
-    if (node_name_index_ptr != nullptr) {
-      GE_CHK_STATUS_RET(DumpRefOutput(inner_dump_info, output, i, *node_name_index_ptr), "[Dump][RefOutput] failed");
-      task.mutable_output()->Add(std::move(output));
-      continue;
-    }
-    if (IsTensorDescWithSkipDumpAddrType(has_mem_type_attr, v_memory_type, i)) {
-      GELOGI("[L1Fusion] DumpOutputWithTask[%s] output[%zu] is l1 addr.", inner_dump_info.op->GetName().c_str(), i);
-      int64_t output_size = 0;
-      if (TensorUtils::GetTensorSizeInBytes(*output_descs.at(i), output_size) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Get output tensor size fail in op:%s(%s), index:%zu",
-                          inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
-        GELOGE(PARAM_INVALID, "[Get][OutputSize] failed in %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
-        return PARAM_INVALID;
-      }
-      GELOGI("Get output size of l1_fusion_dump is %" PRId64, output_size);
-      need_generate_op_buffer_ = true;
+    if (auto *ref = AttrUtils::GetStr(output_descs[i].get(), ATTR_DATA_DUMP_REF)) {
+      GE_CHK_STATUS_RET(HandleRefOutput(info, i, task));
+    } else if (IsTensorDescWithSkipDumpAddrType(has_mem_type, mem_types, i)) {
+      MarkL1FusionOutput(info, i);
     } else {
-      const auto input_size = inner_dump_info.op->GetInputsSize();
-      uint64_t cur_offset = i + input_size;
-      auto &cust_to_relevant = inner_dump_info.cust_to_relevant_offset_;
-      if (!cust_to_relevant.empty()) {
-        auto iter = cust_to_relevant.find(cur_offset);
-        if (iter == cust_to_relevant.end()) {
-          GELOGD("Skip to dump op [%s] output idx [%zu]", inner_dump_info.op->GetNamePtr(), i);
-          continue;
-        }
-        cur_offset = iter->second;
-      }
-      const uintptr_t addr = static_cast<uintptr_t>(inner_dump_info.args + (cur_offset * kAddrLength));
-      GELOGD("Dump op [%s] output[%zu], args_begin:[%" PRIx64 "] offset_addr:[%" PRIx64 "]",
-        inner_dump_info.op->GetNamePtr(), i, inner_dump_info.args, addr);
-      GE_CHK_STATUS_RET(GenerateOutput(output, output_descs, addr, i, GetOffset(inner_dump_info, i, input_size)),
-                        "[Generate][Output] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
-      task.mutable_output()->Add(std::move(output));
+      GE_CHK_STATUS_RET(HandleNormalOutput(info, i, task));
     }
   }
   return SUCCESS;
@@ -527,10 +517,9 @@ Status DataDumper::DumpOutput(const InnerDumpInfo &inner_dump_info, toolkit::aic
   toolkit::aicpu::dump::Output output;
   const std::string model_name = model_name_;
   const std::string om_name = om_name_;
+  const std::string root_graph_name = root_graph_name_;
   // if optype-blacklist contains output0, skip to dump the input node of model.
-  if (dump_properties_.IsOutputInOpTypeBlacklist(model_name, inner_dump_info.op->GetType().c_str(), kDataTypeOutput) ||
-    dump_properties_.IsOutputInOpTypeBlacklist(om_name, inner_dump_info.op->GetType().c_str(), kDataTypeOutput) ||
-    dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetType().c_str(), kDataTypeOutput)) {
+  if (CheckOutputInOpTypeBlacklist(model_name, om_name, root_graph_name, inner_dump_info, kDataTypeOutput)) {
     GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in optype-blacklist, skip to dump this output.",
         inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), kDataTypeOutput);
     return SUCCESS;
@@ -700,6 +689,20 @@ Status DataDumper::DumpInputWithRawAddress(const InnerDumpInfo &inner_dump_info,
   return SUCCESS;
 }
 
+bool DataDumper::CheckInputInOpNameBlacklist(const std::string model_name, const std::string om_name, const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t input_desc) {
+  return dump_properties_.IsInputInOpNameBlacklist(model_name, inner_dump_info.op->GetName().c_str(), input_desc) ||
+    dump_properties_.IsInputInOpNameBlacklist(om_name, inner_dump_info.op->GetName().c_str(), input_desc) ||
+    dump_properties_.IsInputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetName().c_str(), input_desc) ||
+    dump_properties_.IsInputInOpNameBlacklist(root_graph_name, inner_dump_info.op->GetName().c_str(), input_desc);
+}
+
+bool DataDumper::CheckInputInOpTypeBlacklist(const std::string model_name, const std::string om_name, const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t input_desc) {
+  return dump_properties_.IsInputInOpTypeBlacklist(model_name, inner_dump_info.op->GetName().c_str(), input_desc) ||
+    dump_properties_.IsInputInOpTypeBlacklist(om_name, inner_dump_info.op->GetName().c_str(), input_desc) ||
+    dump_properties_.IsInputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetName().c_str(), input_desc) ||
+    dump_properties_.IsInputInOpTypeBlacklist(root_graph_name, inner_dump_info.op->GetName().c_str(), input_desc);
+}
+
 Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicpu::dump::Task &task) {
   GELOGI("Start dump input.");
   const auto &input_descs = inner_dump_info.op->GetAllInputsDescPtr();
@@ -721,20 +724,17 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
 
   const std::string model_name = model_name_;
   const std::string om_name = om_name_;
+  const std::string root_graph_name = root_graph_name_;
   for (size_t i = 0U; i < input_descs.size(); ++i) {
     toolkit::aicpu::dump::Input input;
     std::string node_name_index;
     GELOGI("[Dumper] Model name %s, Node name %s, Node type %s, input index %zu.", model_name.c_str(), inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
-    if (dump_properties_.IsInputInOpNameBlacklist(model_name, inner_dump_info.op->GetName().c_str(), i) ||
-      dump_properties_.IsInputInOpNameBlacklist(om_name, inner_dump_info.op->GetName().c_str(), i) ||
-      dump_properties_.IsInputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetName().c_str(), i)) {
+    if (CheckInputInOpNameBlacklist(model_name, om_name, root_graph_name, inner_dump_info, i)) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in opname-blacklist, skip to dump this input.",
          inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
       continue;
     }
-    if (dump_properties_.IsInputInOpTypeBlacklist(model_name, inner_dump_info.op->GetType().c_str(), i) ||
-      dump_properties_.IsInputInOpTypeBlacklist(om_name, inner_dump_info.op->GetType().c_str(), i) ||
-      dump_properties_.IsInputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, inner_dump_info.op->GetType().c_str(), i)) {
+    if (CheckInputInOpTypeBlacklist(model_name, om_name, root_graph_name, inner_dump_info, i)) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in optype-blacklist, skip to dump this input.",
          inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
       continue;

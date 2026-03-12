@@ -107,6 +107,7 @@ class DataDumper {
   void SaveLayerOpInfoOnWatcherMode(LayerOpOnWatcherModeInfo &op_info) {
     layer_op_on_watcher_mode_list_.emplace_back(std::move(op_info));
   }
+  void SetRootGraphName(const std::string &name) { root_graph_name_ = name; }
 
  private:
   void PrintCheckLog(std::string &dump_list_key);
@@ -150,6 +151,7 @@ class DataDumper {
   DumpProperties dump_properties_;
   InnerContext context_;
   toolkit::aicpu::dump::OpMappingInfo op_mapping_info_;
+  std::string root_graph_name_;
 
   // Build task info of op mapping info
   Status BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInfo &op_mapping_info,
@@ -188,6 +190,18 @@ class DataDumper {
   Status GetOffsetFromJson(const InnerDumpInfo &inner_dump_info, size_t tensor_idx, size_t input_size,
                            uint64_t &offset) const;
   Status UpdateOpMappingInfo();
+  bool CheckInputInOpNameBlacklist(const std::string model_name, const std::string om_name, 
+    const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t input_desc);
+  bool CheckInputInOpTypeBlacklist(const std::string model_name, const std::string om_name, 
+    const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t input_desc);
+  bool CheckOutputInOpNameBlacklist(const std::string model_name, const std::string om_name, 
+    const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t output_desc);
+  bool CheckOutputInOpTypeBlacklist(const std::string model_name, const std::string om_name, 
+    const std::string root_graph_name, const InnerDumpInfo &inner_dump_info, const size_t output_desc);
+  bool ShouldSkipOutput(const InnerDumpInfo &info, size_t i) const;
+  Status HandleRefOutput(const InnerDumpInfo &info, size_t i, toolkit::aicpu::dump::Task &task);
+  void MarkL1FusionOutput(const InnerDumpInfo &info, size_t i);
+  Status HandleNormalOutput(const InnerDumpInfo &info, size_t i, toolkit::aicpu::dump::Task &task);
 };
 struct DataDumper::InnerDumpInfo {
   uint32_t task_id;
