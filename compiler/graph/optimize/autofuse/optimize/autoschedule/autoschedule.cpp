@@ -125,6 +125,7 @@ Status AutoSchedule::SelectLoopAxis(ascir::ImplGraph &impl_graph, bool is_reduce
   return ge::SUCCESS;
 }
 
+// test
 void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
   auto set_tiling_id = [](auto &field, auto tid) {
     if (tid != kDefaultAxisId) {
