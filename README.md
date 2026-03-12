@@ -19,6 +19,11 @@ GE 提供对 PyTorch、TensorFlow 前端的友好接入能力，并同时支持 
 若希望快速体验 GE 的工作方式及基本开发流程，可参考以下文档：
 
 -   [构建验证](docs/build.md)：介绍组件的完整构建、测试样例运行流程。
+-   [编译环境检查](scripts/check_env.sh)：执行该脚本检查编译环境是否准备就绪：
+`bash scripts/check_env.sh`，执行结果说明：
+    - **[PASS]** 检查通过，无需处理
+    - **[WARNING]** 非关键依赖缺失或版本偏差，建议修复，不影响核心编译
+    - **[ERROR]** 关键依赖缺失或版本不兼容，必须修复，否则无法编译
 -   [快速开始](examples/acl/1_sample_resnet50_imagenet_classification/README.md)：以 ResNet50 模型为例，介绍如何使用 ATC 工具进行模型转换，并在昇腾 AI 处理器上执行推理。
 -   [快速开始-LLM](examples/acl/3_sample_qwen_llm/README.md)：以 Qwen 模型为例，介绍如何使用 ATC 工具进行LLM模型转换，并实现LLM模型的加载、执行和获取执行结果等。
 
