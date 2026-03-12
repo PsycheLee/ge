@@ -178,12 +178,12 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case01_TwoStream_AccessMemCrossStream
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
 
     // check stream in launch arg
-    auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(AddStubName);
+    auto add_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(AddStubName);
     ASSERT_NE(add_launch_args, nullptr);
     ASSERT_EQ(add_launch_args->GetStream(), stream);  // main stream 0
-    auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
+    auto relu_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
-    auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
+    auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);  // stream 1
 
     // check kernel trace
@@ -195,7 +195,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case01_TwoStream_AccessMemCrossStream
     std::vector<TaskTypeOnStream> expect_task_infos_on_stream0 = {
         TaskTypeOnStream::rtKernelLaunchWithFlagV2, TaskTypeOnStream::rtEventRecord,
         TaskTypeOnStream::rtStreamWaitEvent, TaskTypeOnStream::rtMemcpyAsync, TaskTypeOnStream::rtStreamWaitEvent};
-    auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
+    auto task_on_stream0 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
       EXPECT_EQ(task_on_stream0[i], expect_task_infos_on_stream0[i]);
@@ -205,7 +205,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case01_TwoStream_AccessMemCrossStream
     std::vector<TaskTypeOnStream> expect_task_infos_on_stream1 = {TaskTypeOnStream::rtStreamWaitEvent,
                                                                   TaskTypeOnStream::rtKernelLaunchWithFlagV2,
                                                                   TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtEventRecord};
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);
@@ -303,15 +303,15 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case02_TwoStream_ConsumersInAndCrossS
     auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
 
     // check stream in launch arg
-    auto cast_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(CastStubName);
+    auto cast_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(CastStubName);
     ASSERT_NE(cast_launch_args, nullptr);
     ASSERT_EQ(cast_launch_args->GetStream(), stream);
 
-    auto transdata_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(TransDataStubName);
+    auto transdata_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(TransDataStubName);
     ASSERT_NE(transdata_launch_args, nullptr);
     ASSERT_EQ(transdata_launch_args->GetStream(), stream);
 
-    auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
+    auto relu_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);
 
@@ -329,7 +329,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case02_TwoStream_ConsumersInAndCrossS
         TaskTypeOnStream::rtKernelLaunchWithFlagV2, TaskTypeOnStream::rtEventRecord,
         TaskTypeOnStream::rtKernelLaunchWithFlagV2, TaskTypeOnStream::rtStreamWaitEvent,
         TaskTypeOnStream::rtMemcpyAsync, TaskTypeOnStream::rtStreamWaitEvent};
-    auto task_on_stream = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
+    auto task_on_stream = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream.size(), expect_task_infos_on_main.size());
     for (size_t i = 0U; i < task_on_stream.size(); ++i) {
       EXPECT_EQ(task_on_stream[i], expect_task_infos_on_main[i]);
@@ -339,7 +339,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case02_TwoStream_ConsumersInAndCrossS
         TaskTypeOnStream::rtStreamWaitEvent, TaskTypeOnStream::rtKernelLaunchWithFlagV2,
         TaskTypeOnStream::rtKernelLaunchWithFlagV2,  // atomic clean
         TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtEventRecord};
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);
@@ -419,7 +419,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case03_TwoStream_HostMemAccessCrossSt
 
     // check stream in launch arg
     auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
-    auto add_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(AddStubName);
+    auto add_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(AddStubName);
     ASSERT_NE(add_launch_args, nullptr);
     ASSERT_EQ(add_launch_args->GetStream(), all_rt_streams[1]);  // stream 1
 
@@ -437,7 +437,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case03_TwoStream_HostMemAccessCrossSt
         TaskTypeOnStream::rtEventRecord,      // shape send
         TaskTypeOnStream::rtStreamWaitEvent,  // netoutput wait
         TaskTypeOnStream::rtMemcpyAsync, TaskTypeOnStream::rtStreamWaitEvent};     // model copy?
-    auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
+    auto task_on_stream0 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
       EXPECT_EQ(task_on_stream0[i], expect_task_infos_on_stream0[i]);
@@ -450,7 +450,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case03_TwoStream_HostMemAccessCrossSt
         TaskTypeOnStream::rtStreamWaitEvent,         // wait event 1
         TaskTypeOnStream::rtKernelLaunchWithFlagV2,  // add launch
         TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtEventRecord};            // add send
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);
@@ -529,11 +529,11 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case04_TwoStream_AccessRefMemCrossStr
 
     // check stream in launch arg
     auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
-    auto assign_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(AssignStubName);
+    auto assign_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(AssignStubName);
     ASSERT_NE(assign_launch_args, nullptr);
     ASSERT_EQ(assign_launch_args->GetStream(), all_rt_streams[0]);  // stream 0
 
-    auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
+    auto relu_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);  // stream 1
 
@@ -552,7 +552,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case04_TwoStream_AccessRefMemCrossStr
         TaskTypeOnStream::rtKernelLaunchWithFlagV2,  // transdata launch
         TaskTypeOnStream::rtStreamWaitEvent,         // netoutput wait
         TaskTypeOnStream::rtMemcpyAsync, TaskTypeOnStream::rtStreamWaitEvent};            // model copy?
-    auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
+    auto task_on_stream0 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
       EXPECT_EQ(task_on_stream0[i], expect_task_infos_on_stream0[i]);
@@ -564,7 +564,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case04_TwoStream_AccessRefMemCrossStr
         TaskTypeOnStream::rtKernelLaunchWithFlagV2,  // relu launch
         TaskTypeOnStream::rtEventRecord,  TaskTypeOnStream::rtEventRecord           // relu send
     };
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);
@@ -731,11 +731,11 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case06_TwoStream_WithStaticSubGraph_o
     // check stream in launch arg
     auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(all_rt_streams.size(), stream_num);
-    auto relu_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
+    auto relu_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(ReluStubName);
     ASSERT_NE(relu_launch_args, nullptr);
     ASSERT_EQ(relu_launch_args->GetStream(), all_rt_streams[1]);  // stream 1. 0~1 dynamic stream, 2~4 static stream
 
-    auto transdata_launch_args = runtime_stub.GetRtsRuntimeStub().PopLaunchArgsByStubName(TransDataStubName);
+    auto transdata_launch_args = runtime_stub.GetAclRuntimeStub().PopLaunchArgsByStubName(TransDataStubName);
     ASSERT_NE(transdata_launch_args, nullptr);
     ASSERT_EQ(transdata_launch_args->GetStream(), all_rt_streams[0]);  // stream 0
 
@@ -759,7 +759,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case06_TwoStream_WithStaticSubGraph_o
         TaskTypeOnStream::rtStreamWaitEvent,
         TaskTypeOnStream::rtStreamWaitEvent,         // branch to main stream
     };  // model copy?
-    auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
+    auto task_on_stream0 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
       EXPECT_EQ(task_on_stream0[i], expect_task_infos_on_stream0[i]);
@@ -772,7 +772,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case06_TwoStream_WithStaticSubGraph_o
         TaskTypeOnStream::rtEventRecord,             // relu send'
         TaskTypeOnStream::rtEventRecord
     };
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);
@@ -908,7 +908,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case07_TwoStream_WithFirstEventSync_o
     std::vector<TaskTypeOnStream> expect_task_infos_on_stream0 = {
         TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtStreamWaitEvent,
         TaskTypeOnStream::rtKernelLaunchWithFlagV2, TaskTypeOnStream::rtStreamWaitEvent};
-    auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(stream);
+    auto task_on_stream0 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(stream);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
       EXPECT_EQ(task_on_stream0[i], expect_task_infos_on_stream0[i]);
@@ -918,7 +918,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case07_TwoStream_WithFirstEventSync_o
     auto all_rt_streams = runtime_stub.GetAclRuntimeStub().GetAllRtStreams();
     std::vector<TaskTypeOnStream> expect_task_infos_on_stream1 = {TaskTypeOnStream::rtStreamWaitEvent,
                                                                   TaskTypeOnStream::rtEventRecord, TaskTypeOnStream::rtEventRecord};
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);
@@ -998,7 +998,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case08_TwoStream_WithLastEventSync_ok
                                                                   TaskTypeOnStream::rtMemcpyAsync,
                                                                   TaskTypeOnStream::rtStreamWaitEvent,
                                                                   TaskTypeOnStream::rtStreamWaitEvent};
-    auto task_on_stream0 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[0]);
+    auto task_on_stream0 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[0]);
     EXPECT_EQ(task_on_stream0.size(), expect_task_infos_on_stream0.size());
     for (size_t i = 0; i < task_on_stream0.size(); ++i) {
       EXPECT_EQ(task_on_stream0[i], expect_task_infos_on_stream0[i]);
@@ -1009,7 +1009,7 @@ TEST_F(GraphExecutorMultiStreamSystemTest, Case08_TwoStream_WithLastEventSync_ok
                                                                   TaskTypeOnStream::rtStreamWaitEvent, // wait input
                                                                   TaskTypeOnStream::rtEventRecord,// last send
                                                                   TaskTypeOnStream::rtEventRecord};
-    auto task_on_stream1 = runtime_stub.GetRtsRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
+    auto task_on_stream1 = runtime_stub.GetAclRuntimeStub().GetAllTaskOnStream(all_rt_streams[1]);
     EXPECT_EQ(task_on_stream1.size(), expect_task_infos_on_stream1.size());
     for (size_t i = 0; i < task_on_stream1.size(); ++i) {
       EXPECT_EQ(task_on_stream1[i], expect_task_infos_on_stream1[i]);

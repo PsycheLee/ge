@@ -72,7 +72,7 @@ class JitExecutorUT : public testing::Test {
 };
 
 TEST_F(JitExecutorUT, CreateJitExecutor_Success) {
-  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  auto &rts_stub = gert_stub_.GetAclRuntimeStub();
   ModelExecutor model_executor;
   model_executor.Initialize({}, 0);
   GraphManager graph_manager;
