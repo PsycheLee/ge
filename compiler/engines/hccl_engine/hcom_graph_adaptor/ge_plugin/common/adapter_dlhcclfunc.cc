@@ -119,3 +119,13 @@ HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **
 
   return DlHcclFunction::get_instance().dlHcomGetandClearOverFlowTasks(group, hcclDumpInfo, len);
 }
+
+HcclResult HcceAlltoAllGraphMode(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf,
+                        uint64_t recvCount, HcclDataType recvType, const char * group, void *stream, const char *tag, void **streams, size_t streamCount,
+                        void *scratchMemAddr, uint64_t scratchMemSize)
+{
+  CHK_PRT_RET(DlHcclFunction::get_instance().init() != HCCL_SUCCESS, HCCL_ERROR("DlHcclFunction::get_instance().init() fail \n"),
+              HCCL_E_PARA);
+  // 需要hccl适配
+  return DlHcclFunction::get_instance().dlHcomAlltoAllGraphMode(group, hcclDumpInfo, len);
+}

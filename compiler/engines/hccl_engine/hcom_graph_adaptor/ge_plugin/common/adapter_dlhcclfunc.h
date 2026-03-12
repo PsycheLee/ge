@@ -59,6 +59,11 @@ HcclResult HcceReduce(void *sendBuf, void *recvBuf, uint64_t count, HcclDataType
 
 HcclResult HcceGetandClearOverFlowTasks(const char *group, hccl::HcclDumpInfo **hcclDumpInfo, s32 *len);
 
+// 图模式算子函数
+HcclResult HcceAlltoAllGraphMode(const void *sendBuf, uint64_t sendCount, HcclDataType sendType, const void *recvBuf,
+                        uint64_t recvCount, HcclDataType recvType, const char * group, void *stream, const char *tag, void **streams, size_t streamCount,
+                        void *scratchMemAddr, uint64_t scratchMemSize)
+
 #ifdef __cplusplus
 }
 #endif  // __cplusplus
