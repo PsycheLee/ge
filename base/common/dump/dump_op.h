@@ -64,6 +64,8 @@ class DumpOp {
   }
   Status UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
                      const std::vector<uintptr_t> &output_addrs);
+  void SetRootGraphName(const std::string &name) { root_graph_name_ = name; }
+  void SetCurrentGraphName(const std::string &name) { current_graph_name_ = name; }
  private:
   Status ExecutorDumpOp(bool need_device_args);
   void DumpWorkspace(toolkit::aicpu::dump::Task &task);
@@ -79,6 +81,8 @@ class DumpOp {
   Status BuildUnLoadFftsDumpInfo(void *&unload_dump_info, uint32_t &unload_dump_len);
   toolkit::aicpu::dump::AddressType GetAddrType(const toolkit::aicpu::dump::Task &task, const GeTensorDesc &desc) const;
   Status ExecuteDump(toolkit::aicpu::dump::Task &task, bool need_device_args);
+  bool ShouldSkipDump(const std::string &op_name, const std::string &op_type, size_t index,
+                      const std::function<bool(const std::string&, const std::string&, uint32_t)>& is_in_blacklist) const;
 
   DumpProperties dump_properties_;
   OpDescPtr op_desc_;
@@ -101,6 +105,8 @@ class DumpOp {
   std::string dynamic_om_name_;
   std::uint32_t dynamic_model_id_;
   void *launch_kernel_args_dev_mem_ = nullptr;
+  std::string root_graph_name_;
+  std::string current_graph_name_;
 };
 }  // namespace ge
 
