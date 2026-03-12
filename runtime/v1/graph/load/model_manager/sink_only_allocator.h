@@ -37,7 +37,7 @@ class SinkOnlyGertMemBlock : public GertMemBlock {
 };
 
 /**
- * 静态下沉场景下的GERT内存块类
+ * 该类为静态内存分配包装器，只负责内存分配，分配的内存释放又davinci_model中的FreeDynamicWorkspaceMemory统一释放
  */
 class SinkOnlyAllocator : public GertAllocator {
  public:

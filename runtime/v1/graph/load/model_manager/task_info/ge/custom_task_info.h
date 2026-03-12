@@ -73,7 +73,7 @@ class CustomTaskInfo : public TaskInfo {
   std::vector<uint64_t> output_mem_types_;
   std::vector<uint64_t> workspace_mem_types_;
   gert::KernelContextHolder eager_context_holder_{};
-  shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
+  std::shared_ptr<gert::memory::SinkOnlyAllocator> sink_only_allocator_;
 };
 }  // namespace ge
 #endif  // CANN_GRAPH_ENGINE_EAGER_TASK_INFO_H
