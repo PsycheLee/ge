@@ -848,6 +848,8 @@ aclError Om2ArgsTable::Init() {
     {GetHostArgAddr(0), GetDevArgAddr(0), 168},
   };
   iow_args_addrs_ = {
+    GetHostArgAddr(16),
+    GetHostArgAddr(0),
     GetHostArgAddr(0),
     GetHostArgAddr(8),
     GetHostArgAddr(16),
