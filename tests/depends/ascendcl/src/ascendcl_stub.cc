@@ -778,10 +778,12 @@ aclError AclRuntimeStub::aclrtGetDeviceCapability(int32_t deviceId,
 
 aclError AclRuntimeStub::aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag) {
   if (std::string(__FUNCTION__) == g_acl_stub_mock) {
+    printf("aclrtCreateEventWithFlag error: g_acl_stub_mock");
     return -1;
   }
 
   if(g_free_event_num <= 0) {
+    printf("aclrtCreateEventWithFlag error: g_free_event_num <= 0");
     return -1;
   }
   g_free_event_num--;
@@ -1459,6 +1461,7 @@ aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatu
 }
 
 aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag) {
+  printf("ascendcl_stub: aclrtCreateEventWithFlag get in.");
   return ge::AclRuntimeStub::GetInstance()->aclrtCreateEventWithFlag(event, flag);
 }
 
