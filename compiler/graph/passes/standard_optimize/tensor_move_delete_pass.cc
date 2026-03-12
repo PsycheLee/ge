@@ -46,13 +46,13 @@ bool IsSourceNodeSpecial(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   const auto &node_type = node->GetType();
   if (OpTypeUtils::IsVariableNode(node_type) || OpTypeUtils::IsVarLikeNode(node_type) || OpTypeUtils::IsConstNode(node_type)) {
-    GELOGI("Node %s of type %s is special node", node->GetName().c_str(), node_type.c_str());
+    GELOGD("Node %s of type %s is special node", node->GetName().c_str(), node_type.c_str());
     return true;
   }
 
   string ref_origin_name;
   if (AttrUtils::GetStr(node->GetOpDesc(), ge::REF_VAR_SRC_VAR_NAME, ref_origin_name)) {
-    GELOGI("Node %s of type %s is special node because it has ref var src name: %s",
+    GELOGD("Node %s of type %s is special node because it has ref var src name: %s",
            node->GetName().c_str(), node_type.c_str(), ref_origin_name.c_str());
     return true;
   }
@@ -82,7 +82,7 @@ Status JumpOutFromSubDataToTraceSource(const NodePtr &cur_node, std::vector<std:
   source_path.emplace_back(parent_node, nullptr);
   cur_in_anchor = parent_in_anchor;
 
-  GELOGI("Jump out of subgraph from DATA %s to parent node %s input index %d.",
+  GELOGD("Jump out of subgraph from DATA %s to parent node %s input index %d.",
          cur_node->GetName().c_str(), parent_node->GetName().c_str(), cur_in_anchor->GetIdx());
   return SUCCESS;
 }
@@ -120,7 +120,7 @@ Status JumpInPartitionedCallToTraceSource(const NodePtr &cur_node, int32_t &cur_
       // 下一轮将遍历到sub netoutput的前驱，因此这里将sub netoutput和输出锚点加入集合
       source_path.emplace_back(sub_graph_netoutput, in_data_anchor->GetPeerOutAnchor());
 
-      GELOGI("Jump into subgraph %s, from PartitionedCall node %s to sub netoutput node %s index %d",
+      GELOGD("Jump into subgraph %s, from PartitionedCall node %s to sub netoutput node %s index %d",
              sub_graph->GetName().c_str(), cur_node->GetName().c_str(), sub_graph_netoutput->GetName().c_str(), in_data_anchor_idx);
       return SUCCESS;
     }
@@ -150,7 +150,7 @@ void LogTraceRealSourcePath(const NodePtr &start_node, int32_t index,
   // 最后追加终点（即当前开始回溯的节点）的入边信息
   ss << "(in:" << index << ")" << start_node->GetName();
 
-  GELOGI("Trace reach real source: %s", ss.str().c_str());
+  GELOGD("Trace reach real source: %s", ss.str().c_str());
 }
 
 /**
@@ -195,7 +195,7 @@ Status TraceRealSourceNode(const NodePtr &start_node, int32_t index, std::vector
 
     peer_out_anchor = cur_in_anchor->GetPeerOutAnchor();
     if (peer_out_anchor == nullptr) {
-      GELOGI("Input anchor index %d of node %s has no peer output anchor.", cur_in_anchor->GetIdx(), start_node->GetName().c_str());
+      GELOGD("Input anchor index %d of node %s has no peer output anchor.", cur_in_anchor->GetIdx(), start_node->GetName().c_str());
       return SUCCESS;
     }
     cur_node = peer_out_anchor->GetOwnerNode();
@@ -205,7 +205,7 @@ Status TraceRealSourceNode(const NodePtr &start_node, int32_t index, std::vector
 
     // 1. 遇到控制流算子，停止追踪
     if (NodeUtils::IsMultiBranchControlFlowOp(cur_node)) {
-      GELOGI("Stop tracing real source for node %s as multi branch control node %s (type: %s) is encountered.",
+      GELOGD("Stop tracing real source for node %s as multi branch control node %s (type: %s) is encountered.",
              start_node->GetName().c_str(), cur_node->GetName().c_str(), cur_node->GetType().c_str());
       return SUCCESS;
     }
@@ -260,7 +260,7 @@ bool HasMultipleOutputsSharingSameInput(const NodePtr &node, const OutDataAnchor
     int32_t tmp_reuse_in_index = -1;
     if (GraphUtils::IsRefFromInput(tmp_out_anchor, tmp_reuse_in_index) &&
         (tmp_reuse_in_index == reuse_in_index) && !tmp_out_anchor->GetPeerInDataAnchors().empty()) {
-      GELOGI("Node %s(type %s) has multiple outputs (Out:%d and Out:%d) sharing input:%d, "
+      GELOGD("Node %s(type %s) has multiple outputs (Out:%d and Out:%d) sharing input:%d, "
              "and both are connected. Cannot delete tensor move %s.",
              node->GetName().c_str(), node->GetType().c_str(),
              current_out_anchor->GetIdx(), tmp_out_anchor->GetIdx(),
@@ -289,7 +289,7 @@ bool IsSourceNodeWithSinglePath(const NodePtr &tensor_move_node, const std::vect
 
     // 多分支控制流算子
     if (NodeUtils::IsMultiBranchControlFlowOp(node)) {
-      GELOGI("Node %s type %s is multi branch control flow op, cannot delete tensor move %s.", node->GetName().c_str(),
+      GELOGD("Node %s type %s is multi branch control flow op, cannot delete tensor move %s.", node->GetName().c_str(),
              node->GetType().c_str(), tensor_move_node->GetName().c_str());
       return false;
     }
@@ -308,12 +308,12 @@ bool IsSourceNodeWithSinglePath(const NodePtr &tensor_move_node, const std::vect
 
     // 单输出多引用
     if (out_data_anchor->GetPeerInDataAnchors().size() > 1U) {
-      GELOGI("Out data anchor %d of node %s(type %s) has multiple peer intput data anchors, cannot delete tensor move %s.",
+      GELOGD("Out data anchor %d of node %s(type %s) has multiple peer intput data anchors, cannot delete tensor move %s.",
              out_data_anchor->GetIdx(), node->GetName().c_str(), node->GetType().c_str(), tensor_move_node->GetName().c_str());
       return false;
     }
   }
-  GELOGI("All nodes in the path from node %s to source node %s have single output.",
+  GELOGD("All nodes in the path from node %s to source node %s have single output.",
          tensor_move_node->GetName().c_str(), path_to_source_node.back().first->GetName().c_str());
   return true;
 }
@@ -333,7 +333,7 @@ bool IsMemoryReuseAllowed(int32_t src_out_idx, const std::string &node_name) {
 
     for (const auto &pair : io_same_addr_pairs) {
       if (pair.first == static_cast<size_t>(src_out_idx)) {
-        GELOGI("Memory reuse check passed: input index %d found in ge.exec.outputReuseInputMemIndexes config %s for node %s.",
+        GELOGD("Memory reuse check passed: input index %d found in ge.exec.outputReuseInputMemIndexes config %s for node %s.",
                src_out_idx, output_reuse_input_config.c_str(), node_name.c_str());
         return true;
       }
@@ -344,7 +344,7 @@ bool IsMemoryReuseAllowed(int32_t src_out_idx, const std::string &node_name) {
   std::string input_reuse_config;
   if (GetThreadLocalContext().GetOption(OPTION_INPUT_REUSE_MEM_INDEXES, input_reuse_config) == SUCCESS) {
     if (input_reuse_config.empty()) {
-      GELOGI("Memory reuse check skipped: ge.exec.inputReuseMemIndexes is empty.");
+      GELOGD("Memory reuse check skipped: ge.exec.inputReuseMemIndexes is empty.");
       return false;
     }
     std::vector<std::string> input_indexes;
@@ -352,14 +352,14 @@ bool IsMemoryReuseAllowed(int32_t src_out_idx, const std::string &node_name) {
     for (const auto &index_str : input_indexes) {
       const int32_t index = std::stoi(index_str);
       if (index == src_out_idx) {
-        GELOGI("Memory reuse check passed: input index %d found in ge.exec.inputReuseMemIndexes config %s for node %s.",
+        GELOGD("Memory reuse check passed: input index %d found in ge.exec.inputReuseMemIndexes config %s for node %s.",
                 src_out_idx, input_reuse_config.c_str(), node_name.c_str());
         return true;
       }
     }
   }
 
-  GELOGI("Memory reuse check not pass: input index %d not found in any reuse config, node %s cannot be deleted.",
+  GELOGD("Memory reuse check not pass: input index %d not found in any reuse config, node %s cannot be deleted.",
          src_out_idx, node_name.c_str());
   return false;
 }
@@ -369,11 +369,11 @@ bool HasReservedAttr(const NodePtr &node) {
   AttrUtils::GetBool(node->GetOpDesc(),
                      ATTR_NAME_CANNOT_BE_DELETED, reserved);
   if (reserved) {
-    GELOGI("TensorMove %s reserved by attr %s.", node->GetName().c_str(), ATTR_NAME_CANNOT_BE_DELETED.c_str());
+    GELOGD("TensorMove %s reserved by attr %s.", node->GetName().c_str(), ATTR_NAME_CANNOT_BE_DELETED.c_str());
     return true;
   }
   if (node->GetOpDesc()->HasAttr(ge::ATTR_NO_NEED_CONSTANT_FOLDING)) {
-    GELOGI("TensorMove %s reserved by attr %s.", node->GetName().c_str(), ATTR_NO_NEED_CONSTANT_FOLDING.c_str());
+    GELOGD("TensorMove %s reserved by attr %s.", node->GetName().c_str(), ATTR_NO_NEED_CONSTANT_FOLDING.c_str());
     return true;
   }
   return false;
@@ -382,13 +382,13 @@ bool HasReservedAttr(const NodePtr &node) {
 DeleteRule CheckPathToSourceNodeValid = [](const TensorMoveDeleteContext &ctx) {
   const auto &path_pairs = ctx.path_to_source_node;
   if (path_pairs.empty()) {
-    GELOGI("TensorMove %s has empty path to source node.", ctx.tensor_move->GetName().c_str());
+    GELOGD("TensorMove %s has empty path to source node.", ctx.tensor_move->GetName().c_str());
     return false;
   }
 
   const auto &source_node = path_pairs.back().first;
   if (NodeUtils::IsMultiBranchControlFlowOp(source_node)) {
-    GELOGI("Node %s in source path of TensorMove %s is multi branch control node, cannot delete.",
+    GELOGD("Node %s in source path of TensorMove %s is multi branch control node, cannot delete.",
            source_node->GetName().c_str(), ctx.tensor_move->GetName().c_str());
     return false;
   }
@@ -410,7 +410,7 @@ DeleteRule CheckSourceNodeReuse = [](const TensorMoveDeleteContext &ctx) {
 
   uint64_t input_index;
   if (!AttrUtils::GetInt(src_node->GetOpDesc(), ATTR_NAME_INDEX, input_index)) {
-    GELOGI("Node %s(type %s) does not have attr %s, cannot delete.", src_node->GetName().c_str(), src_node->GetType().c_str(), ATTR_NAME_INDEX.c_str());
+    GELOGD("Node %s(type %s) does not have attr %s, cannot delete.", src_node->GetName().c_str(), src_node->GetType().c_str(), ATTR_NAME_INDEX.c_str());
     return false;
   }
 
@@ -455,7 +455,7 @@ Status TensorMoveDeletePass::Run(NodePtr &node) {
   }
 
   GE_ASSERT_SUCCESS(IsolateAndDeleteNode(node, {0}));
-  GELOGI("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
+  GELOGD("Node %s(type %s) deleted due to redundant copy.", node->GetName().c_str(), node->GetType().c_str());
   return SUCCESS;
 }
 
