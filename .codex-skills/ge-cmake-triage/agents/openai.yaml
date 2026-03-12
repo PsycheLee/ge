@@ -1,0 +1,4 @@
+interface:
+  display_name: "GE CMake Triage"
+  short_description: "Diagnose and patch GE/CANN CMake build failures fast."
+  default_prompt: "Triaging this GE/CANN CMake failure: classify stage, map error signature, and propose minimal CMake fix with verification steps."

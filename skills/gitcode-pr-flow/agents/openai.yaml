@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitCode PR Flow"
+  short_description: "Automate GitCode PR submit and compile trigger"
+  default_prompt: "Run the GE GitCode flow: prefer one-stage commit/push/create PR/trigger compile, and fall back to the retained manual two-stage flow only if cross-repo creation fails."

@@ -1,0 +1,53 @@
+ir_version: 6
+producer_name: "MakeControlEdgeGraph"
+graph {
+  node {
+    input: ""
+    output: "input1:0"
+    name: "input1"
+    op_type: "ge:Data"
+  }
+  node {
+    input: ""
+    output: "input2:0"
+    name: "input2"
+    op_type: "ge:Data"
+  }
+  node {
+    input: ""
+    output: "var:0"
+    name: "var"
+    op_type: "ge:Variable"
+  }
+  node {
+    input: "var:0"
+    input: "input2:0"
+    output: "Assign_0:-1"
+    name: "Assign_0"
+    op_type: "ge:Assign"
+  }
+  node {
+    input: "var:0"
+    input: "input1:0"
+    input: "Assign_0:-1"
+    output: "Add_1:0"
+    name: "Add_1"
+    op_type: "ge:Add"
+  }
+  node {
+    input: "Add_1:0"
+    name: "NetOutput_MakeControlEdgeGraph"
+    op_type: "ge:NetOutput"
+  }
+  name: "MakeControlEdgeGraph"
+  output {
+    name: "Add_1"
+    type {
+      tensor_type {
+        elem_type: 1
+        shape {
+        }
+      }
+    }
+  }
+}

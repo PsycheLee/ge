@@ -1,0 +1,50 @@
+ir_version: 6
+producer_name: "control_dep_scope_example"
+graph {
+  node {
+    input: ""
+    output: "input:0"
+    output: "input:-1"
+    name: "input"
+    op_type: "ge:Data"
+  }
+  node {
+    input: ""
+    output: "input1:-1"
+    name: "input1"
+    op_type: "ge:Data"
+  }
+  node {
+    input: ""
+    input: "input:-1"
+    input: "input1:-1"
+    output: "input2:0"
+    name: "input2"
+    op_type: "ge:Data"
+  }
+  node {
+    input: "input:0"
+    input: "input2:0"
+    input: "input:-1"
+    input: "input1:-1"
+    output: "Add_0:0"
+    name: "Add_0"
+    op_type: "ge:Add"
+  }
+  node {
+    input: "Add_0:0"
+    name: "NetOutput_control_dep_scope_example"
+    op_type: "ge:NetOutput"
+  }
+  name: "control_dep_scope_example"
+  output {
+    name: "Add_0"
+    type {
+      tensor_type {
+        elem_type: 1
+        shape {
+        }
+      }
+    }
+  }
+}

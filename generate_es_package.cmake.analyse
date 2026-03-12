@@ -1,0 +1,14 @@
+ 现在的构建流程
+
+  配置阶段:
+  ├── 生成 generate_wrapper.cmake
+  └── 创建 es_${MODULE_NAME}_all_in_one.cpp（占位）
+
+  构建阶段:
+  ├── remove -f *.cpp *.h *.py        ← 删除所有旧文件
+  ├── gen_esb                           ← 生成各个算子的 .cpp 文件
+  ├── generate_wrapper.cmake            ← 扫描并生成 wrapper 的 include
+  └── 编译 wrapper 文件                 ← 一次性编译所有算子
+
+  简单清晰！
+

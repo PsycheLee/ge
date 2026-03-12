@@ -1,0 +1,204 @@
+make: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+/home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -P /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/CMakeFiles/VerifyGlobs.cmake
+/home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -S/home/gengc/code/open_source/ge_1226_open_source -B/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov --check-build-system CMakeFiles/Makefile.cmake 0
+make  -f CMakeFiles/Makefile2 es_ut_test_so
+make[1]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+/home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -P /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/CMakeFiles/VerifyGlobs.cmake
+/home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -S/home/gengc/code/open_source/ge_1226_open_source -B/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov --check-build-system CMakeFiles/Makefile.cmake 0
+/home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_progress_start /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/CMakeFiles 4
+make  -f CMakeFiles/Makefile2 tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/all
+make[2]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/framework/CMakeFiles/ge.dir/build.make tests/framework/CMakeFiles/ge.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/framework /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/framework /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/framework/CMakeFiles/ge.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/framework/CMakeFiles/ge.dir/build.make tests/framework/CMakeFiles/ge.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/framework/CMakeFiles/ge.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target ge
+make  -f tests/depends/slog/CMakeFiles/slog_common.dir/build.make tests/depends/slog/CMakeFiles/slog_common.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/slog /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog/CMakeFiles/slog_common.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/slog/CMakeFiles/slog_common.dir/build.make tests/depends/slog/CMakeFiles/slog_common.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/slog/CMakeFiles/slog_common.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target slog_common
+make  -f tests/depends/slog/CMakeFiles/ascendalog.dir/build.make tests/depends/slog/CMakeFiles/ascendalog.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/slog /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog/CMakeFiles/ascendalog.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/slog/CMakeFiles/ascendalog.dir/build.make tests/depends/slog/CMakeFiles/ascendalog.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/slog/CMakeFiles/ascendalog.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target ascendalog
+make  -f tests/depends/slog/CMakeFiles/unified_dlog.dir/build.make tests/depends/slog/CMakeFiles/unified_dlog.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/slog /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog/CMakeFiles/unified_dlog.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/slog/CMakeFiles/unified_dlog.dir/build.make tests/depends/slog/CMakeFiles/unified_dlog.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/slog/CMakeFiles/unified_dlog.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target unified_dlog
+make  -f tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/build.make tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/mmpa /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/mmpa /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/build.make tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/mmpa/CMakeFiles/mmpa_stub.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target mmpa_stub
+make  -f tests/depends/runtime/CMakeFiles/runtime_stub.dir/build.make tests/depends/runtime/CMakeFiles/runtime_stub.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/runtime /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/runtime /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/runtime/CMakeFiles/runtime_stub.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/runtime/CMakeFiles/runtime_stub.dir/build.make tests/depends/runtime/CMakeFiles/runtime_stub.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/runtime/CMakeFiles/runtime_stub.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target runtime_stub
+make  -f tests/depends/hccl/CMakeFiles/hccl_stub.dir/build.make tests/depends/hccl/CMakeFiles/hccl_stub.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/hccl /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/hccl /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/hccl/CMakeFiles/hccl_stub.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/hccl/CMakeFiles/hccl_stub.dir/build.make tests/depends/hccl/CMakeFiles/hccl_stub.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/hccl/CMakeFiles/hccl_stub.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target hccl_stub
+make  -f tests/depends/profiler/CMakeFiles/profiler_stub.dir/build.make tests/depends/profiler/CMakeFiles/profiler_stub.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/profiler /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/profiler /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/profiler/CMakeFiles/profiler_stub.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/profiler/CMakeFiles/profiler_stub.dir/build.make tests/depends/profiler/CMakeFiles/profiler_stub.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/profiler/CMakeFiles/profiler_stub.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target profiler_stub
+make  -f tests/depends/platform/CMakeFiles/platform.dir/build.make tests/depends/platform/CMakeFiles/platform.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/depends/platform /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/platform /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/platform/CMakeFiles/platform.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/depends/platform/CMakeFiles/platform.dir/build.make tests/depends/platform/CMakeFiles/platform.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/depends/platform/CMakeFiles/platform.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[  0%] Built target platform
+make  -f tests/framework/CMakeFiles/metadef_graph.dir/build.make tests/framework/CMakeFiles/metadef_graph.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/framework /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/framework /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/framework/CMakeFiles/metadef_graph.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/framework/CMakeFiles/metadef_graph.dir/build.make tests/framework/CMakeFiles/metadef_graph.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/framework/CMakeFiles/metadef_graph.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target metadef_graph
+make  -f tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/stub_geir_ops.dir/build.make tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/stub_geir_ops.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/stub_geir_ops.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/stub_geir_ops.dir/build.make tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/stub_geir_ops.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/stub_geir_ops.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target stub_geir_ops
+make  -f api/atc/CMakeFiles/cmd_flag_info_static.dir/build.make api/atc/CMakeFiles/cmd_flag_info_static.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/api/atc /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/api/atc /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/api/atc/CMakeFiles/cmd_flag_info_static.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f api/atc/CMakeFiles/cmd_flag_info_static.dir/build.make api/atc/CMakeFiles/cmd_flag_info_static.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“api/atc/CMakeFiles/cmd_flag_info_static.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target cmd_flag_info_static
+make  -f compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/geir_collector.dir/build.make compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/geir_collector.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/compiler/graph/eager_style_graph_builder/es_generator /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/geir_collector.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/geir_collector.dir/build.make compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/geir_collector.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/geir_collector.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target geir_collector
+make  -f compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb_impl.dir/build.make compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb_impl.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/compiler/graph/eager_style_graph_builder/es_generator /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb_impl.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb_impl.dir/build.make compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb_impl.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb_impl.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target gen_esb_impl
+make  -f compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb.dir/build.make compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/compiler/graph/eager_style_graph_builder/es_generator /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb.dir/build.make compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“compiler/graph/eager_style_graph_builder/es_generator/CMakeFiles/gen_esb.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target gen_esb
+make  -f tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/generate_es_ut_test_code.dir/build.make tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/generate_es_ut_test_code.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/generate_es_ut_test_code.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/generate_es_ut_test_code.dir/build.make tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/generate_es_ut_test_code.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Generating ES API code for package 'es_ut_test' using source-built gen_esb...
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E echo "Generating ES code for package: es_ut_test"
+Generating ES code for package: es_ut_test
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E remove -f "/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/*.cpp" "/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/*.h" "/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/*.py" /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/generated_code.flag
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && bash /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/cmake/run_gen_esb_with_lock.sh /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/.gen.lock /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/gen_esb /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/opp_standard_path_stub_geir_ops /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code ut_test
+[2026-01-30 15:43:30] [ES-GEN] ========== ES Code Generation Started ===========
+[2026-01-30 15:43:30] [ES-GEN] Lock file: /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/.gen.lock
+[2026-01-30 15:43:30] [ES-GEN] Gen ESB: /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/gen_esb
+[2026-01-30 15:43:30] [ES-GEN] OPP path: /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/opp_standard_path_stub_geir_ops
+[2026-01-30 15:43:30] [ES-GEN] Output dir: /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code
+[2026-01-30 15:43:30] [ES-GEN] Module: ut_test
+[2026-01-30 15:43:30] [ES-GEN] Lib path: 
+[2026-01-30 15:43:30] [ES-GEN] Exclude ops: 
+[2026-01-30 15:43:30] [ES-GEN] ========== Main Logic Started ===========
+[2026-01-30 15:43:30] [ES-GEN] Using flock file locking mechanism
+[2026-01-30 15:43:30] [ES-GEN] [flock] Acquired lock immediately
+[2026-01-30 15:43:30] [ES-GEN] Waiting for filesystem sync...
+[2026-01-30 15:43:30] [ES-GEN] [Attempt 1/10] Executing gen_esb...
+[2026-01-30 15:43:30] [ES-GEN] Command: ASCEND_OPP_PATH=/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/opp_standard_path_stub_geir_ops "/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/gen_esb" --output_dir="/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code" --module_name="ut_test" --exclude_ops=""
+[2026-01-30 15:43:30] [ES-GEN] [Success] gen_esb executed successfully
+[2026-01-30 15:43:30] [ES-GEN] [flock] Execution completed, exit code: 0
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -P /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generate_wrapper.cmake
+-- [ES Wrapper] Generated: /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp
+-- [ES Wrapper] Total operators included: 0
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E touch /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/generated_code.flag
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target generate_es_ut_test_code
+make  -f compiler/graph/eager_style_graph_builder/es_base_struct/CMakeFiles/eager_style_graph_builder_base.dir/build.make compiler/graph/eager_style_graph_builder/es_base_struct/CMakeFiles/eager_style_graph_builder_base.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/compiler/graph/eager_style_graph_builder/es_base_struct /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_base_struct /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_base_struct/CMakeFiles/eager_style_graph_builder_base.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f compiler/graph/eager_style_graph_builder/es_base_struct/CMakeFiles/eager_style_graph_builder_base.dir/build.make compiler/graph/eager_style_graph_builder/es_base_struct/CMakeFiles/eager_style_graph_builder_base.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make[3]: 对“compiler/graph/eager_style_graph_builder/es_base_struct/CMakeFiles/eager_style_graph_builder_base.dir/build”无需做任何事。
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target eager_style_graph_builder_base
+make  -f tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/build.make tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/depend
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_depends "Unix Makefiles" /home/gengc/code/open_source/ge_1226_open_source /home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/DependInfo.cmake "--color="
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make  -f tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/build.make tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/build
+make[3]: 进入目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Building CXX object tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp.o
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && /usr/bin/ccache /usr/bin/g++-7 -D_GLIBCXX_USE_CXX11_ABI=0 -Des_ut_test_so_EXPORTS -I/home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/ge -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/proto/data_flow_protos -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/proto/ge -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/proto/ge/proto -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/proto_grpc/deployer_proto -I/home/gengc/code/open_source/ge_1226_open_source/base -I/home/gengc/code/open_source/ge_1226_open_source/compiler -I/home/gengc/code/open_source/ge_1226_open_source/runtime/v1 -I/home/gengc/code/open_source/ge_1226_open_source/api/session -I/home/gengc/code/open_source/ge_1226_open_source/dflow/compiler/session -I/home/gengc/code/open_source/ge_1226_open_source/inc -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef -I/home/gengc/code/open_source/ge_1226_open_source/inc/external -I/home/gengc/code/open_source/ge_1226_open_source/inc/framework -I/home/gengc/code/open_source/ge_1226_open_source/runtime/v2 -I/home/gengc/code/open_source/ge_1226_open_source/parser -I/home/gengc/code/open_source/ge_1226_open_source/parser/parser -I/home/gengc/code/open_source/ge_1226_open_source/inc/parser -I/home/gengc/code/open_source/ge_1226_open_source/inc/parser/external -I/home/gengc/code/open_source/ge_1226_open_source/tests -I/home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/ge/runtime/stub -I/home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/common -I/home/gengc/code/open_source/ge_1226_open_source/tests/framework/ge_runtime_stub/include -I/home/gengc/code/open_source/ge_1226_open_source/tests/framework/macro_utils -I/home/gengc/code/open_source/ge_1226_open_source/tests/ge/ut/ge/graph/optimize/symbolic -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/inc -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/pkg_inc -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef -I/home/gengc/code/open_source/ge_1226_open_source/compiler/graph/optimize/autofuse/inc -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code -I/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/output/include/es_ut_test -I/home/gengc/code/open_source/ge_1226_open_source/inc/external/ge/eager_style_graph_builder/c -I/home/gengc/code/open_source/ge_1226_open_source/inc/external/ge/eager_style_graph_builder/cpp -I/home/gengc/code/open_source/ge_1226_open_source/inc/framework/graph/eager_style_graph_builder -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/inc/external -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/inc/external/base -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/inc/external/exe_graph -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/graph -I/home/gengc/code/open_source/mypkg/cann/pkg_inc -I/home/gengc/code/open_source/mypkg/cann/pkg_inc/base -I/home/gengc/code/open_source/mypkg/cann/pkg_inc/graph -I/home/gengc/code/open_source/mypkg/cann/pkg_inc/common -I/home/gengc/code/open_source/mypkg/cann/pkg_inc/graph/utils -I/home/gengc/code/open_source/mypkg/cann/pkg_inc/common/ge_common -I/home/gengc/code/open_source/mypkg/cann -I/home/gengc/code/open_source/mypkg/cann/include/external -I/home/gengc/code/open_source/mypkg/cann/include/base -I/home/gengc/code/open_source/mypkg/cann/include/graph -I/home/gengc/code/open_source/mypkg/cann/include/exe_graph -I/home/gengc/code/open_source/mypkg/cann/include/experiment/metadef -I/home/gengc/code/open_source/mypkg/cann/include/register -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/common -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/exe_graph -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/external -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/external/exe_graph -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/external/op_common -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/graph/utils -I/home/gengc/code/open_source/ge_1226_open_source/inc/graph_metadef/register -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/third_party/transformer -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/third_party/transformer/inc -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/third_party/transformer/src -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/exe_graph -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/graph -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/register -I/home/gengc/code/open_source/ge_1226_open_source/graph_metadef/register/op_tiling -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/pkg_inc/graph -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/pkg_inc/base -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/pkg_inc/common -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/pkg_inc/graph/utils -I/home/gengc/code/open_source/ge_1226_open_source/base/metadef/pkg_inc/common/ge_common -isystem /home/gengc/code/open_source/mypkg/cann/include -fPIC -fdiagnostics-color=always -O0 -g --coverage -fprofile-arcs -ftest-coverage -fsanitize=address -fsanitize=leak -fsanitize-recover=address -MD -MT tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/CMakeFiles/es_ut_test_so.dir/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp.o -MF CMakeFiles/es_ut_test_so.dir/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp.o.d -o CMakeFiles/es_ut_test_so.dir/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp.o -c /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp
+[100%] Linking CXX shared library libes_ut_test.so
+cd /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/ge/ut/ge/graph/eager_style_graph_builder/graph_construction_test && /home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_link_script CMakeFiles/es_ut_test_so.dir/link.txt --verbose=1
+/usr/bin/g++-7 -fPIC --coverage -shared -Wl,-soname,libes_ut_test.so -o libes_ut_test.so CMakeFiles/es_ut_test_so.dir/es_ut_test_build/generated_code/es_ut_test_all_in_one.cpp.o  ../../../../../../../compiler/graph/eager_style_graph_builder/es_base_struct/libeager_style_graph_builder_base.so /home/gengc/code/open_source/mypkg/cann/lib64/libc_sec.so -Wl,-rpath-link,/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/tests/depends/slog:/home/gengc/code/open_source/mypkg/cann/lib64
+make[3]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+[100%] Built target es_ut_test_so
+make[2]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+/home/gengc/Downloads/clion-2025.2.4/bin/cmake/linux/x64/bin/cmake -E cmake_progress_start /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/CMakeFiles 0
+make[1]: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”
+make: 离开目录“/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov”

@@ -1,0 +1,51 @@
+[2026-03-10 09:20:37] [ES-GEN] ========== ES Code Generation Started ==========
+[2026-03-10 09:20:37] [ES-GEN] Lock file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/.gen.lock
+[2026-03-10 09:20:37] [ES-GEN] Gen ESB: /home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/gen_esb
+[2026-03-10 09:20:37] [ES-GEN] OPP path: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/opp_standard_path_test_ops_proto
+[2026-03-10 09:20:37] [ES-GEN] Output dir: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code
+[2026-03-10 09:20:37] [ES-GEN] Module: ge_test
+[2026-03-10 09:20:37] [ES-GEN] Lib path: 
+[2026-03-10 09:20:37] [ES-GEN] Exclude ops: 
+[2026-03-10 09:20:37] [ES-GEN] ========== Main Logic Started ==========
+[2026-03-10 09:20:37] [ES-GEN] Using flock file locking mechanism
+[2026-03-10 09:20:37] [ES-GEN] [flock] Acquired lock immediately
+[2026-03-10 09:20:37] [ES-GEN] Waiting for filesystem sync...
+[2026-03-10 09:20:37] [ES-GEN] [Attempt 1/10] Executing gen_esb...
+[2026-03-10 09:20:37] [ES-GEN] Command: ASCEND_OPP_PATH=/home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/opp_standard_path_test_ops_proto "/home/gengc/code/open_source/ge_1226_open_source/cmake-build-gcov/compiler/graph/eager_style_graph_builder/es_generator/gen_esb" --output_dir="/home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code" --module_name="ge_test" --exclude_ops=""
+==========================================
+ES Graph Builder Generator v1.0
+Copyright (c) 2025 Huawei Technologies Co., Ltd.
+==========================================
+Starting code generation...
+
+Warning: Environment variable LD_LIBRARY_PATH is not set!
+It is recommended to set the environment variable:
+  export LD_LIBRARY_PATH=<cann-install-path>/x86_64-linux/lib64
+Environment variable check: ASCEND_OPP_PATH = /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/opp_standard_path_test_ops_proto
+Output directory: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/
+Module name: ge_test
+ASCEND_OPP_PATH is: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/opp_standard_path_test_ops_proto
+ops proto path: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/opp_standard_path_test_ops_proto/op_proto/custom/:/home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/opp_standard_path_test_ops_proto/op_proto/built-in/
+Get ops num: 108
+Generate done, generated num 108, unsupported: 
+Write to file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops_c.h
+Generated C generator aggregate file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops_c.h
+Write to file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops.h
+Generated C++ generator aggregate file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops.h
+Write to file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops.py
+Generated Python generator aggregate file: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops.py
+Generated aggregate files:
+  C generator: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops_c.h
+  C++ generator: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops.h
+  Python generator: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_ge_test_ops.py
+Generated util files:
+  Utils generator:
+    /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/es_log.h
+Generated files in: /home/gengc/code/open_source/ge_1226_open_source/tests/framework/eager_style_graph_builder/build/es_ge_test_build/generated_code/
+
+==========================================
+Code generation completed!
+Module name: ge_test
+==========================================
+[2026-03-10 09:20:38] [ES-GEN] [Success] gen_esb executed successfully
+[2026-03-10 09:20:38] [ES-GEN] [flock] Execution completed, exit code: 0

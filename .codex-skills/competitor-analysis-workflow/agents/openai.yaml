@@ -1,0 +1,4 @@
+interface:
+  display_name: "Competitor Analysis"
+  short_description: "Build decision-ready competitor analysis with clear scoring."
+  default_prompt: "Run a structured competitor analysis with weighted scoring, evidence notes, and prioritized recommendations."
