@@ -66,10 +66,14 @@ function(do_backend_e2e_st_test)
     execute_process(COMMAND touch ${ARG_KERNEL_SRC}   # 创建第一类用例生成的空文件
                     WORKING_DIRECTORY ${ARG_WORKDIR})
 
-    add_custom_target(call_${E2E_ST1_GENERATOR_EXE_NAME} ALL
-                      COMMAND ${E2E_ST1_GENERATOR_EXE_NAME}
-                      DEPENDS ${E2E_ST1_GENERATOR_EXE_NAME}
-                      WORKING_DIRECTORY ${ARG_WORKDIR})
+    # add_custom_target(call_${E2E_ST1_GENERATOR_EXE_NAME} ALL
+    #                   COMMAND ${E2E_ST1_GENERATOR_EXE_NAME}
+    #                   DEPENDS ${E2E_ST1_GENERATOR_EXE_NAME}
+    #                   WORKING_DIRECTORY ${ARG_WORKDIR})
+    add_test(NAME ${E2E_ST1_GENERATOR_EXE_NAME} COMMAND ${E2E_ST1_GENERATOR_EXE_NAME} --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/st/${E2E_ST1_GENERATOR_EXE_NAME}.xml
+             WORKING_DIRECTORY ${ARG_WORKDIR})
+    set_tests_properties(${E2E_ST1_GENERATOR_EXE_NAME} PROPERTIES ENVIRONMENT "LD_LIBRARY_PATH=$ENV{LD_LIBRARY_PATH}:${CMAKE_BINARY_DIR}/tests/autofuse" LABELS "st;codegen_e2e_st;${E2E_ST1_GENERATOR_EXE_NAME}")
+
 
     add_executable(${E2E_ST2_EXE_KERNEL_EXE_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
     add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} call_${E2E_ST1_GENERATOR_EXE_NAME})
@@ -81,7 +85,7 @@ function(do_backend_e2e_st_test)
     add_test(NAME ${E2E_ST2_EXE_KERNEL_EXE_NAME} COMMAND ${E2E_ST2_EXE_KERNEL_EXE_NAME} --gtest_output=xml:${CMAKE_INSTALL_PREFIX}/report/v35/st/${E2E_ST2_EXE_KERNEL_EXE_NAME}.xml)
     # set_tests_properties(${E2E_ST2_EXE_KERNEL_EXE_NAME} PROPERTIES LABELS "st;backend_e2e_st_v35;${E2E_ST2_EXE_KERNEL_EXE_NAME}")
     # set_tests_properties(${E2E_ST2_EXE_KERNEL_EXE_NAME} PROPERTIES LABELS "st;backend_e2e_st;${E2E_ST2_EXE_KERNEL_EXE_NAME}")
-    set_tests_properties(${E2E_ST2_EXE_KERNEL_EXE_NAME} PROPERTIES LABELS "st;codegen_e2e_st;${E2E_ST2_EXE_KERNEL_EXE_NAME}")
+    set_tests_properties(${E2E_ST2_EXE_KERNEL_EXE_NAME} PROPERTIES DEPENDS ${E2E_ST1_GENERATOR_EXE_NAME} LABELS "st;codegen_e2e_st;${E2E_ST2_EXE_KERNEL_EXE_NAME}")
 endfunction()
 
 macro(backend_e2e_st_test)
