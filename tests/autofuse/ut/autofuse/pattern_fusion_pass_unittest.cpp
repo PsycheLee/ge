@@ -35,6 +35,7 @@
 #include "utils/autofuse_utils.h"
 #include "graph_metadef/graph/debug/ge_util.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "pattern_fusion/broadcast_reduce_elimination_pass.h"
 
 namespace ge {
 class PatternFusionPassTest : public testing::Test {
@@ -1067,4 +1068,524 @@ TEST_F(PatternFusionPassTest, SliceForwardMultiInputFromSameSource) {
   EXPECT_NE(cg->FindFirstNodeMatchType("Transpose"), nullptr);
 }
 
+TEST_F(PatternFusionPassTest, BroadcastReduceMax_EliminateSingleAxis) {
+  // 测试场景：BroadcastTo + ReduceMax，相同轴完全抵消
+  // 图结构：
+  //   data [M, 1] -BroadcastTo-> [M, N] -ReduceMax(axis=1)-> [M, 1]
+  // 预期：直接删除 BroadcastTo 和 ReduceMax，用原始 data 替换
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  // BroadcastTo: [10, 1] -> [10, 5]
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 5}).InCnt(2).OutCnt(1).Build("broadcast");
+
+  // ReduceMax: [10, 5] -> [10, 1], axis=1
+  auto reduce_max = OP_CFG("ReduceMax").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("reduce_max");
+
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_max)->NODE(relu)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape（输入是 [10, 1]，输出是 [10, 5]）
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({10, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  // 设置 BroadcastTo 的 shape 属性
+  std::vector<int64_t> shape = {10, 5};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceMax 的 axis 属性和 keep_dims 属性
+  auto reduce_max_node = graph->FindNode("reduce_max");
+  ASSERT_NE(reduce_max_node, nullptr);
+  AttrUtils::SetInt(reduce_max_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_max_node->GetOpDesc(), "keep_dims", true);
+
+  // 运行 Pass
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证优化成功
+  EXPECT_TRUE(changed);
+
+  // 验证 BroadcastTo 和 ReduceMax 节点被删除
+  EXPECT_EQ(graph->FindNode("broadcast"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_max"), nullptr);
+
+  // 验证 data 直接连接到 relu
+  auto data_node = graph->FindNode("data");
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(data_node, nullptr);
+  ASSERT_NE(relu_node, nullptr);
+
+  auto data_out_anchor = data_node->GetOutDataAnchor(0);
+  auto relu_in_anchor = relu_node->GetInDataAnchor(0);
+  EXPECT_EQ(data_out_anchor->GetPeerInDataAnchors().size(), 1);
+  EXPECT_EQ(*data_out_anchor->GetPeerInDataAnchors().begin(), relu_in_anchor);
+}
+
+TEST_F(PatternFusionPassTest, BroadcastReduceMean_EliminateSingleAxis) {
+  // 测试场景：BroadcastTo + ReduceMean，相同轴完全抵消
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {5, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {5, 10}).InCnt(2).OutCnt(1).Build("broadcast");
+  auto reduce_mean = OP_CFG("ReduceMean").TensorDesc(FORMAT_ND, DT_FLOAT, {5, 1}).InCnt(1).OutCnt(1).Build("reduce_mean");
+  auto add = OP_CFG("Add").TensorDesc(FORMAT_ND, DT_FLOAT, {5, 1}).InCnt(2).OutCnt(1).Build("add");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_mean)->DATA_EDGE(0, 0)->NODE(add)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape（输入是 [5, 1]，输出是 [5, 10]）
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({5, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  std::vector<int64_t> shape = {5, 10};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceMean 的 axis 属性和 keep_dims 属性
+  auto reduce_mean_node = graph->FindNode("reduce_mean");
+  ASSERT_NE(reduce_mean_node, nullptr);
+  AttrUtils::SetInt(reduce_mean_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_mean_node->GetOpDesc(), "keep_dims", true);
+
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  EXPECT_TRUE(changed);
+  EXPECT_EQ(graph->FindNode("broadcast"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_mean"), nullptr);
+}
+
+TEST_F(PatternFusionPassTest, BroadcastReduce_NotEliminateWhenDifferentAxes) {
+  // 测试场景：Broadcast 和 Reduce 在不同轴，不应优化
+  // 图结构：
+  //   data [M, 1] -BroadcastTo-> [M, N] -ReduceMax(axis=0)-> [N]
+  // 预期：保留 BroadcastTo 和 ReduceMax
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 5}).InCnt(2).OutCnt(1).Build("broadcast");
+  auto reduce_max = OP_CFG("ReduceMax").TensorDesc(FORMAT_ND, DT_FLOAT, {5}).InCnt(1).OutCnt(1).Build("reduce_max");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_max)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({10, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  std::vector<int64_t> shape = {10, 5};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceMax 的 axis 属性和 keep_dims 属性
+  auto reduce_max_node = graph->FindNode("reduce_max");
+  ASSERT_NE(reduce_max_node, nullptr);
+  AttrUtils::SetInt(reduce_max_node->GetOpDesc(), "axis", 0);  // axis=0，不是广播轴
+  AttrUtils::SetBool(reduce_max_node->GetOpDesc(), "keep_dims", false);
+
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证没有优化
+  EXPECT_FALSE(changed);
+  EXPECT_NE(graph->FindNode("broadcast"), nullptr);
+  EXPECT_NE(graph->FindNode("reduce_max"), nullptr);
+}
+
+TEST_F(PatternFusionPassTest, BroadcastReduce_NotEliminateWhenHasOtherConsumers) {
+  // 测试场景：Broadcast 有多个消费者，不应优化
+  // 图结构：
+  //   data -BroadcastTo-> tmp1 -ReduceMax->
+  //                      \
+  //                       -> tmp2 -ReLU->
+  // 预期：保留 BroadcastTo 和 ReduceMax（因为 Broadcast 有其他消费者）
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 5}).InCnt(2).OutCnt(1).Build("broadcast");
+  auto reduce_max = OP_CFG("ReduceMax").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("reduce_max");
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 5}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_max)->NODE("output_0", NETOUTPUT));
+    CHAIN(NODE(broadcast)->DATA_EDGE(0, 0)->NODE(relu)->NODE("output_1", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({10, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  std::vector<int64_t> shape = {10, 5};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceMax 的 axis 属性和 keep_dims 属性
+  auto reduce_max_node = graph->FindNode("reduce_max");
+  ASSERT_NE(reduce_max_node, nullptr);
+  AttrUtils::SetInt(reduce_max_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_max_node->GetOpDesc(), "keep_dims", true);
+
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证没有优化（因为 Broadcast 有其他消费者）
+  EXPECT_FALSE(changed);
+  EXPECT_NE(graph->FindNode("broadcast"), nullptr);
+  EXPECT_NE(graph->FindNode("reduce_max"), nullptr);
+}
+
+// 测试 keep_dims=false 的优化（需要插入 Squeeze 节点）
+TEST_F(PatternFusionPassTest, BroadcastReduceMax_EliminateWithSqueeze) {
+  // 测试场景：BroadcastTo + ReduceMax (keep_dims=false)，需要插入 Squeeze 节点
+  // 图结构：
+  //   data [10, 1] -BroadcastTo-> [10, 5] -ReduceMax(axis=1, keep_dims=false)-> [10]
+  // 预期：删除 BroadcastTo 和 ReduceMax，用 data + Squeeze(axis=1) 替换
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  // BroadcastTo: [10, 1] -> [10, 5]
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 5}).InCnt(2).OutCnt(1).Build("broadcast");
+
+  // ReduceMax: [10, 5] -> [10], axis=1, keep_dims=false
+  auto reduce_max = OP_CFG("ReduceMax").TensorDesc(FORMAT_ND, DT_FLOAT, {10}).InCnt(1).OutCnt(1).Build("reduce_max");
+
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_max)->NODE(relu)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape（输入是 [10, 1]，输出是 [10, 5]）
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({10, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  // 设置 BroadcastTo 的 shape 属性
+  std::vector<int64_t> shape = {10, 5};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceMax 的 axis 属性和 keep_dims=false 属性
+  auto reduce_max_node = graph->FindNode("reduce_max");
+  ASSERT_NE(reduce_max_node, nullptr);
+  AttrUtils::SetInt(reduce_max_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_max_node->GetOpDesc(), "keep_dims", false);
+
+  // 运行 Pass
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证优化成功
+  EXPECT_TRUE(changed);
+
+  // 验证 BroadcastTo 和 ReduceMax 节点被删除
+  EXPECT_EQ(graph->FindNode("broadcast"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_max"), nullptr);
+
+  // 验证创建了 Squeeze 节点
+  auto squeeze_node = graph->FindNode("data_squeeze");
+  ASSERT_NE(squeeze_node, nullptr);
+  EXPECT_EQ(squeeze_node->GetType(), "Squeeze");
+
+  // 验证 Squeeze 节点的 axes 属性
+  std::vector<int64_t> squeeze_axes;
+  ASSERT_TRUE(AttrUtils::GetListInt(squeeze_node->GetOpDesc(), "axes", squeeze_axes));
+  EXPECT_EQ(squeeze_axes.size(), 1);
+  EXPECT_EQ(squeeze_axes[0], 1);
+
+  // 验证 data -> Squeeze -> relu 的连接
+  auto data_node = graph->FindNode("data");
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(data_node, nullptr);
+  ASSERT_NE(relu_node, nullptr);
+
+  auto squeeze_out_anchor = squeeze_node->GetOutDataAnchor(0);
+  auto relu_in_anchor = relu_node->GetInDataAnchor(0);
+  EXPECT_EQ(squeeze_out_anchor->GetPeerInDataAnchors().size(), 1);
+  EXPECT_EQ(*squeeze_out_anchor->GetPeerInDataAnchors().begin(), relu_in_anchor);
+}
+
+// 测试 ReduceSum + BroadcastTo 的优化（需要乘以 broadcast size）
+TEST_F(PatternFusionPassTest, BroadcastReduceSum_EliminateWithMul) {
+  // 测试场景：BroadcastTo + ReduceSum，需要插入 Mul 节点
+  // 图结构：
+  //   data [10, 1] -BroadcastTo-> [10, 5] -ReduceSum(axis=1, keep_dims=true)-> [10, 1]
+  // 预期：删除 BroadcastTo 和 ReduceSum，用 data * 5 替换
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  // BroadcastTo: [10, 1] -> [10, 5]
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 5}).InCnt(2).OutCnt(1).Build("broadcast");
+
+  // ReduceSum: [10, 5] -> [10, 1], axis=1, keep_dims=true
+  auto reduce_sum = OP_CFG("ReduceSum").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("reduce_sum");
+
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_sum)->NODE(relu)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape（输入是 [10, 1]，输出是 [10, 5]）
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({10, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  // 设置 BroadcastTo 的 shape 属性
+  std::vector<int64_t> shape = {10, 5};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceSum 的 axis 属性和 keep_dims=true 属性
+  auto reduce_sum_node = graph->FindNode("reduce_sum");
+  ASSERT_NE(reduce_sum_node, nullptr);
+  AttrUtils::SetInt(reduce_sum_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_sum_node->GetOpDesc(), "keep_dims", true);
+
+  // 运行 Pass
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证优化成功
+  EXPECT_TRUE(changed);
+
+  // 验证 BroadcastTo 和 ReduceSum 节点被删除
+  EXPECT_EQ(graph->FindNode("broadcast"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_sum"), nullptr);
+
+  // 验证创建了 Const 和 Mul 节点
+  auto const_node = graph->FindNode("data_broadcast_size_const");
+  ASSERT_NE(const_node, nullptr);
+  EXPECT_EQ(const_node->GetType(), "Const");
+
+  auto mul_node = graph->FindNode("data_mul_broadcast_size");
+  ASSERT_NE(mul_node, nullptr);
+  EXPECT_EQ(mul_node->GetType(), "Mul");
+
+  // 验证 data -> Mul -> relu 的连接
+  auto data_node = graph->FindNode("data");
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(data_node, nullptr);
+  ASSERT_NE(relu_node, nullptr);
+
+  auto mul_out_anchor = mul_node->GetOutDataAnchor(0);
+  auto relu_in_anchor = relu_node->GetInDataAnchor(0);
+  EXPECT_EQ(mul_out_anchor->GetPeerInDataAnchors().size(), 1);
+  EXPECT_EQ(*mul_out_anchor->GetPeerInDataAnchors().begin(), relu_in_anchor);
+}
+
+// 测试 ReduceSum + ExpandDims 的优化（broadcast_size=1，直接消除）
+TEST_F(PatternFusionPassTest, BroadcastReduceSum_ExpandDimsEliminate) {
+  // 测试场景：ExpandDims + ReduceSum，ExpandDims 只插入维度1，所以 broadcast_size=1
+  // 图结构：
+  //   data [10] -ExpandDims(axis=1)-> [10, 1] -ReduceSum(axis=1, keep_dims=true)-> [10, 1]
+  // 预期：删除 ExpandDims 和 ReduceSum，用 data 直接替换（因为 1*sum = sum）
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10}).InCnt(0).OutCnt(1).Build("data");
+
+  // ExpandDims: [10] -> [10, 1]
+  auto expand_dims = OP_CFG("ExpandDims").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("expand_dims");
+
+  // ReduceSum: [10, 1] -> [10, 1], axis=1, keep_dims=true
+  auto reduce_sum = OP_CFG("ReduceSum").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("reduce_sum");
+
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(expand_dims)->DATA_EDGE(0, 0)->NODE(reduce_sum)->NODE(relu)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 ExpandDims 的 axis 属性
+  auto expand_dims_node = graph->FindNode("expand_dims");
+  ASSERT_NE(expand_dims_node, nullptr);
+  AttrUtils::SetInt(expand_dims_node->GetOpDesc(), "axis", 1);
+
+  // 设置 ReduceSum 的 axis 属性和 keep_dims=true 属性
+  auto reduce_sum_node = graph->FindNode("reduce_sum");
+  ASSERT_NE(reduce_sum_node, nullptr);
+  AttrUtils::SetInt(reduce_sum_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_sum_node->GetOpDesc(), "keep_dims", true);
+
+  // 运行 Pass
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证优化成功
+  EXPECT_TRUE(changed);
+
+  // 验证 ExpandDims 和 ReduceSum 节点被删除
+  EXPECT_EQ(graph->FindNode("expand_dims"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_sum"), nullptr);
+
+  // 验证 data 直接连接到 relu
+  auto data_node = graph->FindNode("data");
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(data_node, nullptr);
+  ASSERT_NE(relu_node, nullptr);
+
+  auto data_out_anchor = data_node->GetOutDataAnchor(0);
+  auto relu_in_anchor = relu_node->GetInDataAnchor(0);
+  EXPECT_EQ(data_out_anchor->GetPeerInDataAnchors().size(), 1);
+  EXPECT_EQ(*data_out_anchor->GetPeerInDataAnchors().begin(), relu_in_anchor);
+}
+
+// 测试 ReduceProd + BroadcastTo 的优化（需要插入 Pow 节点）
+TEST_F(PatternFusionPassTest, BroadcastReduceProd_EliminateWithPow) {
+  // 测试场景：BroadcastTo + ReduceProd，需要插入 Pow 节点
+  // 图结构：
+  //   data [10, 1] -BroadcastTo-> [10, 3] -ReduceProd(axis=1, keep_dims=true)-> [10, 1]
+  // 预期：删除 BroadcastTo 和 ReduceProd，用 data ^ 3 替换
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(0).OutCnt(1).Build("data");
+
+  // BroadcastTo: [10, 1] -> [10, 3]
+  auto broadcast = OP_CFG("BroadcastTo").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 3}).InCnt(2).OutCnt(1).Build("broadcast");
+
+  // ReduceProd: [10, 3] -> [10, 1], axis=1, keep_dims=true
+  auto reduce_prod = OP_CFG("ReduceProd").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("reduce_prod");
+
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(broadcast)->DATA_EDGE(0, 0)->NODE(reduce_prod)->NODE(relu)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 BroadcastTo 的输入 shape（输入是 [10, 1]，输出是 [10, 3]）
+  auto broadcast_node = graph->FindNode("broadcast");
+  ASSERT_NE(broadcast_node, nullptr);
+  GeShape input_shape({10, 1});
+  GeTensorDesc input_desc(input_shape, FORMAT_ND, DT_FLOAT);
+  broadcast_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+
+  // 设置 BroadcastTo 的 shape 属性
+  std::vector<int64_t> shape = {10, 3};
+  AttrUtils::SetListInt(broadcast_node->GetOpDesc(), "shape", shape);
+
+  // 设置 ReduceProd 的 axis 属性和 keep_dims=true 属性
+  auto reduce_prod_node = graph->FindNode("reduce_prod");
+  ASSERT_NE(reduce_prod_node, nullptr);
+  AttrUtils::SetInt(reduce_prod_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_prod_node->GetOpDesc(), "keep_dims", true);
+
+  // 运行 Pass
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证优化成功
+  EXPECT_TRUE(changed);
+
+  // 验证 BroadcastTo 和 ReduceProd 节点被删除
+  EXPECT_EQ(graph->FindNode("broadcast"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_prod"), nullptr);
+
+  // 验证创建了 Const 和 Pow 节点
+  auto const_node = graph->FindNode("data_broadcast_size_const");
+  ASSERT_NE(const_node, nullptr);
+  EXPECT_EQ(const_node->GetType(), "Const");
+
+  auto pow_node = graph->FindNode("data_pow_broadcast_size");
+  ASSERT_NE(pow_node, nullptr);
+  EXPECT_EQ(pow_node->GetType(), "Pow");
+
+  // 验证 data -> Pow -> relu 的连接
+  auto data_node = graph->FindNode("data");
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(data_node, nullptr);
+  ASSERT_NE(relu_node, nullptr);
+
+  auto pow_out_anchor = pow_node->GetOutDataAnchor(0);
+  auto relu_in_anchor = relu_node->GetInDataAnchor(0);
+  EXPECT_EQ(pow_out_anchor->GetPeerInDataAnchors().size(), 1);
+  EXPECT_EQ(*pow_out_anchor->GetPeerInDataAnchors().begin(), relu_in_anchor);
+}
+
+// 测试 ReduceProd + ExpandDims 的优化（broadcast_size=1，直接消除）
+TEST_F(PatternFusionPassTest, BroadcastReduceProd_ExpandDimsEliminate) {
+  // 测试场景：ExpandDims + ReduceProd，ExpandDims 只插入维度1，所以 broadcast_size=1
+  // 图结构：
+  //   data [10] -ExpandDims(axis=1)-> [10, 1] -ReduceProd(axis=1, keep_dims=true)-> [10, 1]
+  // 预期：删除 ExpandDims 和 ReduceProd，用 data 直接替换（因为 x^1 = x）
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {10}).InCnt(0).OutCnt(1).Build("data");
+
+  // ExpandDims: [10] -> [10, 1]
+  auto expand_dims = OP_CFG("ExpandDims").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("expand_dims");
+
+  // ReduceProd: [10, 1] -> [10, 1], axis=1, keep_dims=true
+  auto reduce_prod = OP_CFG("ReduceProd").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("reduce_prod");
+
+  auto relu = OP_CFG("ReLU").TensorDesc(FORMAT_ND, DT_FLOAT, {10, 1}).InCnt(1).OutCnt(1).Build("relu");
+
+  DEF_GRAPH(test_graph) {
+    CHAIN(NODE(data)->DATA_EDGE(0, 0)->NODE(expand_dims)->DATA_EDGE(0, 0)->NODE(reduce_prod)->NODE(relu)->NODE("output_0", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(test_graph);
+
+  // 设置 ExpandDims 的 axis 属性
+  auto expand_dims_node = graph->FindNode("expand_dims");
+  ASSERT_NE(expand_dims_node, nullptr);
+  AttrUtils::SetInt(expand_dims_node->GetOpDesc(), "axis", 1);
+
+  // 设置 ReduceProd 的 axis 属性和 keep_dims=true 属性
+  auto reduce_prod_node = graph->FindNode("reduce_prod");
+  ASSERT_NE(reduce_prod_node, nullptr);
+  AttrUtils::SetInt(reduce_prod_node->GetOpDesc(), "axis", 1);
+  AttrUtils::SetBool(reduce_prod_node->GetOpDesc(), "keep_dims", true);
+
+  // 运行 Pass
+  bool changed = false;
+  EXPECT_EQ(BroadcastReduceEliminationPass().Run(graph, changed), GRAPH_SUCCESS);
+
+  // 验证优化成功
+  EXPECT_TRUE(changed);
+
+  // 验证 ExpandDims 和 ReduceProd 节点被删除
+  EXPECT_EQ(graph->FindNode("expand_dims"), nullptr);
+  EXPECT_EQ(graph->FindNode("reduce_prod"), nullptr);
+
+  // 验证 data 直接连接到 relu
+  auto data_node = graph->FindNode("data");
+  auto relu_node = graph->FindNode("relu");
+  ASSERT_NE(data_node, nullptr);
+  ASSERT_NE(relu_node, nullptr);
+
+  auto data_out_anchor = data_node->GetOutDataAnchor(0);
+  auto relu_in_anchor = relu_node->GetInDataAnchor(0);
+  EXPECT_EQ(data_out_anchor->GetPeerInDataAnchors().size(), 1);
+  EXPECT_EQ(*data_out_anchor->GetPeerInDataAnchors().begin(), relu_in_anchor);
+}
 }  // namespace ge
