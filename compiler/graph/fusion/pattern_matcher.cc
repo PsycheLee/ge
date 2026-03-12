@@ -20,6 +20,10 @@
 #include "base/common/plugin/ge_make_unique_util.h"
 #include "fusion_utils.h"
 
+namespace {
+  constexpr uint64_t MAX_UPDATE_TIMES = 1000000;
+}
+
 namespace ge {
 namespace fusion {
 using OpType2Nodes = std::unordered_map<std::string, std::vector<Node *>>;
@@ -245,10 +249,11 @@ class PatternMatcherImpl {
         return FAILED;
       }
     }
-    // coordinate需要更新，需要根据目标图实时刷新
-    GE_ASSERT_SUCCESS(UpdateAllMatchCoordinates(target_graph_, pattern_out_anchors_, idx_2_coordinate_seqs_));
-    GE_ASSERT_TRUE(idx_2_coordinate_seqs_.size() == pattern_out_anchors_.size());
-
+    if (++update_coordinates_times < MAX_UPDATE_TIMES) {
+      // coordinate需要更新，需要根据目标图实时刷新
+      GE_ASSERT_SUCCESS(UpdateAllMatchCoordinates(target_graph_, pattern_out_anchors_, idx_2_coordinate_seqs_));
+      GE_ASSERT_TRUE(idx_2_coordinate_seqs_.size() == pattern_out_anchors_.size());
+    }
     has_inited = true;
     return SUCCESS;
   }
@@ -338,6 +343,7 @@ class PatternMatcherImpl {
   Status InitNodeMatchers();
   const std::unique_ptr<NodeMatcher> &GetNodeMatcher(const NodePtr &node) const;
   bool has_inited = false;
+  uint64_t update_coordinates_times = 0;
   std::unique_ptr<PatternMatcherConfig> config_;
   std::unique_ptr<Pattern> pattern_;
   ComputeGraphPtr target_graph_;
