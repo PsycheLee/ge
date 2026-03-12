@@ -865,10 +865,23 @@ bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, c
   if (dump_properties.IsOpDebugOpen() || (IsSingleOpScene() && dump_properties.IsSingleOpNeedDump())) {
     return true;
   }
-  if (dump_properties.IsLayerNeedDump(
-    extend_info_->model_name, extend_info_->model_data.om_name, op_name) || IsInDumpOpRange(op_name)) {
+
+    // 使用辅助函数获取根图名称
+  std::string root_graph_name = GetRootGraphName();
+  if (!root_graph_name.empty()) {
+    if (dump_properties.IsLayerNeedDump(root_graph_name, extend_info_->model_data.om_name, op_name)) {
+      return true;
+    }
+    if (dump_properties.IsLayerNeedDump(extend_info_->model_name, root_graph_name, op_name)) {
+      return true;
+    }
+  }
+
+  if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, op_name) ||
+      IsInDumpOpRange(op_name)) {
     return true;
   }
+
   std::vector<std::string> original_names;
   const auto iter = node_names_to_dump_units_.find(op_name);
   if (iter == node_names_to_dump_units_.end()) {
@@ -945,8 +958,16 @@ ge::Status ExecutorDumper::DoDataDump(NodeDumpUnit &dump_unit, const ge::DumpPro
   GE_MAKE_GUARD(dump_release, callback);
 
   ge::DumpOp dump_op;
-  dump_op.SetDynamicModelInfo(extend_info_->model_name, extend_info_->model_data.om_name, extend_info_->model_id);
-
+  std::string root_graph_name = GetRootGraphName();
+  if (!root_graph_name.empty()) {
+    dump_op.SetDynamicModelInfo(root_graph_name,                     // 使用根图名称作为 model_name
+                                extend_info_->model_data.om_name,    // 保持原有 om_name
+                                extend_info_->model_id);             // 保持原有 model_id
+  } else {
+    dump_op.SetDynamicModelInfo(extend_info_->model_name,
+                                extend_info_->model_data.om_name,
+                                extend_info_->model_id);
+  }
   ge::OpDescPtr op_desc_dump = nullptr;
   GE_MAKE_SHARED(op_desc_dump = std::make_shared<ge::OpDesc>(*op_desc), return ge::FAILED);
   dump_unit.UpdateInputShapes(op_desc_dump);
@@ -1168,6 +1189,13 @@ ge::Status ExecutorDumper::ResetDumpFsmState() {
   return ge::SUCCESS;
 }
 
+std::string ExecutorDumper::GetRootGraphName() const {
+    if (extend_info_ && extend_info_->root_graph) {
+        return extend_info_->root_graph->GetName();
+    }
+    return "";
+}
+
 ge::Status ExecutorDumper::SetDumpFsmState(const Node *node, const char *const node_type) {
   if (dump_fsm_state_.empty()) {
     return ge::SUCCESS;
@@ -1186,8 +1214,15 @@ ge::Status ExecutorDumper::SetDumpFsmState(const Node *node, const char *const n
     is_update_dump_op_range = false;
     GELOGW("op[%s] node type[%s] no support dump with opname range", compute_node_info->GetNodeName(), node_type);
   }
-  GE_ASSERT_SUCCESS(dump_properties.SetDumpFsmState(extend_info_->model_name, extend_info_->model_data.om_name,
-    compute_node_info->GetNodeName(), dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range));
+
+  std::string root_graph_name = GetRootGraphName();
+  if (!root_graph_name.empty()) {
+    GE_ASSERT_SUCCESS(dump_properties.SetDumpFsmState(root_graph_name, root_graph_name,
+        compute_node_info->GetNodeName(), dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range));
+  } else {
+    GE_ASSERT_SUCCESS(dump_properties.SetDumpFsmState(extend_info_->model_name, extend_info_->model_data.om_name,
+        compute_node_info->GetNodeName(), dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range));
+  }
 
   return ge::SUCCESS;
 }
