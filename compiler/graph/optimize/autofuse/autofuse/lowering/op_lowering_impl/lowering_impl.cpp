@@ -832,8 +832,13 @@ graphStatus LowerGather(const NodePtr &node) {
   int64_t op_impl_mode = -1L;
   int64_t batch_dims = -1L;
   int64_t input_nums = 0L;
+  bool negative_index_support = false;
   ge::AttrUtils::GetInt(gather_op_desc, "_op_impl_mode_enum", op_impl_mode);
   ge::AttrUtils::GetInt(gather_op_desc, "batch_dims", batch_dims);
+  ge::AttrUtils::GetBool(gather_op_desc, "negative_index_support", negative_index_support);
+  GE_WARN_ASSERT(negative_index_support == false || op_impl_mode != gather_mode_two,
+                 "Skip lowering node %s, as: Gather with negative_index_support must be in high_precision mode, not high_performance mode",
+                 node->GetNamePtr());
   GE_WARN_ASSERT(op_impl_mode != gather_mode_two, "Skip lowering node %s, as: Gather is in high_performance mode",
                  node->GetNamePtr());
   GE_WARN_ASSERT(batch_dims == 0, "Skip lowering node %s, as: Batch dims is not 0", node->GetNamePtr());
