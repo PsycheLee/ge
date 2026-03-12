@@ -5228,6 +5228,51 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBNTrainingUpdateGrad) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForShape) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto x_shape = gert::SymbolShape({s0, s1});
+
+  InferSymbolShapeContextTestBuilder builder("Shape", "Shape");
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                              .OutputNum(1).Build();
+
+  const auto func = GetInferFunc("Shape");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = std::vector<Expression>{Symbol(x_shape.GetDimNum())};
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGatherShapes) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+
+  auto x1_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto x2_shape = gert::SymbolShape({s0, s1});
+
+  InferSymbolShapeContextTestBuilder builder("GatherShapes", "GatherShapes");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("axes");
+  std::vector<std::vector<int64_t>> axes = {{0, 1},{0, 3},{1, 0}};
+  AttrUtils::SetListListInt(op_desc, "axes", axes);
+  op_desc->AddDynamicInputDesc("x", 2, true);
+  auto infer_context = builder.AppendInputSymbolTensor(x1_shape).AppendInputSymbolTensor(x2_shape)
+                              .OutputNum(1).Build();
+
+  const auto func = GetInferFunc("GatherShapes");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = std::vector<Expression>{Symbol(axes.size())};
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape);
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDiagPartD) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
