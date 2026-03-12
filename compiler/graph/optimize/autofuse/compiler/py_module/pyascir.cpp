@@ -49,6 +49,7 @@ inline constexpr char kOutputOpType[] = "Output";
 inline constexpr char kDataOpType[] = "Data";
 inline constexpr char kAscGraphAttr[] = "ascgraph";
 inline constexpr char kNegativeSlopeAttr[] = "negative_slope";
+inline constexpr char kNegativeIndexSupportAttr[] = "negative_index_support";
 inline constexpr char kAlphaAttr[] = "alpha";
 struct DTypeEntry {
   const char *py_name{nullptr};
@@ -1027,6 +1028,8 @@ DEFINE_IR_ATTR_ACCESSORS(IndexExpr, AscIndexExprIrAttrDef, kExprAttr, int64_t, P
                          PyLong_AsLong, SetExpr, GetExpr)
 DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kAxisAttr, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
                          SetAxis, GetAxis)
+DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kNegativeIndexSupportAttr, bool, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetNegativeIndexSupport, GetNegativeIndexSupport)                  
 DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kHasRelu, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
                          SetHas_relu, GetHas_relu)
 DEFINE_IR_ATTR_ACCESSORS(MatMul, AscMatMulIrAttrDef, kTransposeX1, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
