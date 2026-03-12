@@ -116,9 +116,9 @@ struct FakeExecutionData {
 
   FakeExecutionData &ExecuteStream(rtStream_t stream) {
     execute_stream_holder = ContinuousVectorBuilder::Create<rtStream_t>({stream});
-    execute_stream_value = AsyncAnyValue{execute_stream_holder.get(), nullptr};
+    execute_stream_value.Set(execute_stream_holder.get(), nullptr);
     input_values.fill(nullptr);
-    input_values[0] = &execute_stream_value;
+    input_values[0] = reinterpret_cast<AsyncAnyValue *>(&execute_stream_value);
     executionData.base_ed.input_num = static_cast<size_t>(ExecuteArgIndex::kNum);
     executionData.base_ed.input_values = input_values.data();
     return *this;
@@ -165,7 +165,7 @@ struct FakeExecutionData {
   std::array<int64_t, MAX_NODE_SIZE> node_indegrees;
   std::array<int64_t, MAX_NODE_SIZE> node_indegrees_backup;
   std::unique_ptr<uint8_t[]> execute_stream_holder;
-  AsyncAnyValue execute_stream_value{nullptr, nullptr};
+  Chain execute_stream_value;
   std::array<AsyncAnyValue *, static_cast<size_t>(ExecuteArgIndex::kNum)> input_values{};
   size_t node_size;
 };

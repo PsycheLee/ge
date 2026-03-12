@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <memory>
 #include <vector>
 #include <gtest/gtest.h>
 #include "core/executor/multi_thread_topological/executor/schedule/scheduler/task_scheduler_factory.h"
@@ -19,9 +20,22 @@
 #include "runtime/subscriber/executor_subscribers_scheduler.h"
 #include "subscriber/profiler/cann_profiler_v2.h"
 #include "subscriber/tracer/executor_tracer.h"
-#include "stub/gert_runtime_stub.h"
+#include "stub/runtime_stub_impl.h"
 
 using namespace gert;
+
+namespace {
+struct RuntimeStubGuard {
+  RuntimeStubGuard() : runtime_stub(std::make_shared<RuntimeStubImpl>()) {
+    ge::RuntimeStub::SetInstance(runtime_stub);
+  }
+  ~RuntimeStubGuard() {
+    ge::RuntimeStub::Reset();
+  }
+
+  std::shared_ptr<RuntimeStubImpl> runtime_stub;
+};
+}  // namespace
 
 class TaskSchedulerUnitTest : public testing::Test {
   void SetUp() override {
@@ -53,7 +67,7 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_single_task_in_single_worker) {
 }
 
 TEST_F(TaskSchedulerUnitTest, should_schedule_without_execute_args_and_skip_stream_binding) {
-  GertRuntimeStub runtime_stub;
+  RuntimeStubGuard runtime_stub_guard;
   TaskSchedulerConfig cfg;
   cfg.producer_cfg.type = TaskProducerType::SINGLE;
   cfg.AddWorkers(1, ExecTaskType::NORMAL, TaskThreadMode::LOW_LOAD, 1);
@@ -68,12 +82,12 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_without_execute_args_and_skip_stre
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
   delete scheduler;
 
-  EXPECT_TRUE(runtime_stub.GetRtsRuntimeStub().GetUseStreamResRecords().empty());
-  EXPECT_TRUE(runtime_stub.GetRtsRuntimeStub().GetNotUseStreamResRecords().empty());
+  EXPECT_TRUE(runtime_stub_guard.runtime_stub->GetUseStreamResRecords().empty());
+  EXPECT_TRUE(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords().empty());
 }
 
 TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and_unbind_on_stop) {
-  GertRuntimeStub runtime_stub;
+  RuntimeStubGuard runtime_stub_guard;
   TaskSchedulerConfig cfg;
   cfg.producer_cfg.type = TaskProducerType::SINGLE;
   cfg.AddWorkers(1, ExecTaskType::NORMAL, TaskThreadMode::LOW_LOAD, 1);
@@ -89,19 +103,19 @@ TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and
 
   ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData{first_execution_data.Data()}));
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
-  EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11)}));
-  EXPECT_TRUE(runtime_stub.GetRtsRuntimeStub().GetNotUseStreamResRecords().empty());
+  EXPECT_TRUE(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords().empty());
 
   ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData{second_execution_data.Data()}));
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
-  EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11), reinterpret_cast<rtStream_t>(0x22)}));
-  EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetNotUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11)}));
 
   delete scheduler;
-  EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetNotUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11), reinterpret_cast<rtStream_t>(0x22)}));
 }
 
