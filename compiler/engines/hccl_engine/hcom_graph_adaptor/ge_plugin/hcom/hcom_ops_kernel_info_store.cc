@@ -2916,7 +2916,7 @@ ge::Status HcomOpsKernelInfoStore::LoadTask(ge::GETaskInfo &task) {
               ge::INTERNAL_ERROR);
   bool openSourceTag = false;
   CHK_RET(IsUsingOpenSource(openSourceTag));
-  if (openSourceTag) {
+  if (!openSourceTag) {
     if (!IsRefresh(task, sCollectiveType, shapeType)) {
       ret = SetKnownShapeWorkspaceResource(task, sCollectiveType, tagVec);
     } else {
