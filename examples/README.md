@@ -5,7 +5,11 @@
 | 样例                                   | 样例链接                                                     |
 |--------------------------------------| ------------------------------------------------------------ |
 | 基于Onnx ResNet-50网络（单输入、单Batch）实现图片分类样例 | [README](acl/1_sample_resnet50_imagenet_classification/README.md) |
+| 基于Onnx ResNet-50网络（单输入、动态多Batch）实现图片分类样例 | [README](acl/2_sample_resnet50_imagenet_classification_dynmaic_batch/README.md) |
+| Qwen LLM推理样例                          | [README](acl/2_sample_qwen_llm/README.md)                   |
 | 自定义ES API样例                          | [README](custom_es_api/README.md)                            |
+| AscendC自定义算子入图样例                      | [README](custom_op/ascendc_add_custom/README.md)             |
+| Triton自定义算子入图样例                      | [README](custom_op/triton_add_custom/README.md)             |
 | Dflow样例                              | [README](dflow/README.md)                                    |
 | ES构图样例                               | [README](es/README.md)                                       |
 | 融合Pass样例                             | [README](fusion_pass/README.md)                              |
