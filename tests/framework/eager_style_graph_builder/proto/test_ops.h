@@ -937,6 +937,11 @@ REG_OP(MapIndex)
     .ATTR(transpose, Bool, false)
     .OP_END_FACTORY_REG(MapIndex)
 
+REG_OP(SqueezeV3)
+    .INPUT(x, TensorType::ALL())
+    .OPTIONAL_INPUT(axes, TensorType({DT_INT64}))
+    .OUTPUT(y, TensorType::ALL())
+    .OP_END_FACTORY_REG(SqueezeV3)
     
 }  // namespace ge
 
