@@ -4596,7 +4596,9 @@ std::string TPipe::TensorSizeAssign(std::string dtype_name) const {
     auto &t = pair.second;
     if ((t.alloc_type == ge::AllocType::kAllocTypeQueue) || (t.alloc_type == ge::AllocType::kAllocTypeBuffer)) {
       if (t.is_ub_scalar) {
- 	      ss << t.size.Str() << " = 1;" << std::endl;
+        std::string tensor_dtype_name;
+        GE_CHK_STATUS_RET(Tensor::DtypeName(t.dtype, tensor_dtype_name), "Codegen get data type:%d failed", static_cast<int32_t>(t.dtype));
+ 	      ss << t.size.Str() << " = KernelUtils::BlkAlign<" << tensor_dtype_name << ">(1);" << std::endl;
  	    } else {
  	      ss << t.size.Str() << " = stage_size / sizeof(" << dtype_name << ");" << std::endl;
  	    }
