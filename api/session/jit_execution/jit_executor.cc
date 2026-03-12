@@ -207,7 +207,7 @@ Status JitExecutor::CompileGraph(UserGraphExecution &task, uint64_t session_id) 
 Status JitExecutor::LoadGraph(UserGraphExecution &task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(aclrtSetDevice(device_id_));
-  rtStream_t const stream = (task.stream == nullptr) ? stream_ : task.stream;
+  aclrtStream const stream = (task.stream == nullptr) ? stream_ : task.stream;
   std::vector<GeTensor> ge_tensors;
   GE_ASSERT_SUCCESS(TensorTransUtils::GertTensors2GeTensors(*task.external_rt_inputs, ge_tensors));
   GE_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep));
@@ -270,7 +270,7 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
       GE_ASSERT_SUCCESS(CopyHostInputToDeviceAfterSlice(inputs, input_mem_block, device_allocator_));
     }
   }
-  JIT_ASSERT_RT_OK(rtStreamSynchronize(stream_), task);
+  JIT_ASSERT_RT_OK(aclrtSynchronizeStream(stream_), task);
   GE_CHECK_NOTNULL(task.callback);
   std::vector<gert::Tensor> host_tensors;
   GE_ASSERT_SUCCESS(TensorTransUtils::TransGertTensorsToHost(*outputs, host_tensors));

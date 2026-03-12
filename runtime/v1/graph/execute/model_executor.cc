@@ -179,7 +179,7 @@ Status ModelExecutor::UnloadPneModel(const uint32_t model_id, const uint64_t ses
   const auto model = ModelManager::GetInstance().GetModel(model_id);
   if ((model != nullptr) && (model->GetAsyncMode())) {
     GELOGI("Unload model, async mode, start to synchronize stream before unload model, modelId[%u]", model_id);
-    (void)rtStreamSynchronize(model->GetModelExecuteStream());
+    (void)aclrtSynchronizeStream(model->GetModelExecuteStream());
     GELOGI("Unload model, async mode, synchronize stream finished.");
   }
   if (ModelManager::GetInstance().DestroyAicpuKernel(session_id, model_id, 0U) != SUCCESS) {
@@ -600,7 +600,7 @@ bool ModelExecutor::ReleaseModel(const GeRootModelPtr &ge_root_model, const Grap
            graph_id, model_id, davinci_model->GetAllStreamNum(), davinci_model->GetEventList().size());
 
     if (davinci_model->GetAsyncMode()) {
-      (void)rtStreamSynchronize(davinci_model->GetModelExecuteStream());
+      (void)aclrtSynchronizeStream(davinci_model->GetModelExecuteStream());
       GELOGI("Unload model, async mode, synchronize stream finished.");
     }
 
