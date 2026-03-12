@@ -13,7 +13,11 @@ message(STATUS "BUILD_OPEN_PROJECT=${BUILD_OPEN_PROJECT}")
 
 project(hcce)
 
-add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
+if(NOT MDC_COMPILE_RUNTIME)
+	add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
+else()
+	add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=${USE_CXX11_ABI})
+endif()
 
 set(CMAKE_CXX_COMPILE_OBJECT
 	    "<CMAKE_CXX_COMPILER> <DEFINES> -D__FILE__='\"$(notdir $(abspath <SOURCE>))\"' -Wno-builtin-macro-redefined <INCLUDES> <FLAGS> -o <OBJECT> -c <SOURCE>"

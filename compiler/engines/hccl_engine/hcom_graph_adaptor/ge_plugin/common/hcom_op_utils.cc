@@ -710,8 +710,10 @@ HcclResult HcomOpUtils::GetTensorNum(const ge::Node &node, const std::string &sC
 
 HcclResult HcomOpUtils::GetTaskNumFromCrackSize(const ge::Node &node, u32 tensorNum, u32 &taskNum) {
   bool crackSizeBigger32 = false;
-  s64 tensorSize[tensorNum] = {0};
-  s64 crackSize[tensorNum] = {0};
+  s64* crackSize = (s64*)malloc(tensorNum * sizeof(s64));
+  memset(crackSize, 0, sizeof(crackSize));
+  s64* tensorSize = (s64*)malloc(tensorNum * sizeof(s64));
+  memset(tensorSize, 0, sizeof(tensorSize));
   std::vector<int64_t> tensorSizeTemp;
 
   auto op = node.GetOpDesc();
