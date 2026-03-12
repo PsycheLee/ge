@@ -379,7 +379,7 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   limit.aiv_num = parse->aiv_num;
   limit.ub_size = (uint32_t)parse->ub_size;
   auto ret = AutofuseTilingWithConfig(config_file, tiling_data, &workspace_size, &block_dim, &limit);
-  context->SetSimdNumBlocks(block_dim);
+  context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
 
   auto tiling_key = FindBestTilingKey(*tiling_data);
@@ -1787,7 +1787,7 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   limit.aiv_num = parse->aiv_num;
   limit.ub_size = (uint32_t)parse->ub_size;
   auto ret = AutofuseTilingWithConfig(config_file, tiling_data, &workspace_size, &block_dim, &limit);
-  context->SetSimdNumBlocks(block_dim);
+  context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
 
   auto tiling_key = FindBestTilingKey(*tiling_data);
