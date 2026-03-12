@@ -20,10 +20,6 @@ endif ()
 
 # 影响sdk包导出cmake，增加时必须包含BUILD_INTERFACE
 target_include_directories(metadef_headers INTERFACE
-    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external>
-    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/base>
-    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph>
-    $<BUILD_INTERFACE:${METADEF_DIR}/inc/external/exe_graph/runtime>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}>
     $<BUILD_INTERFACE:${GE_METADEF_INC_DIR}/graph>
     $<BUILD_INTERFACE:${ASCEND_INSTALL_PATH}/pkg_inc>
@@ -62,26 +58,8 @@ target_include_directories(metadef_headers INTERFACE
     # ---------------------end-----------------------
 )
 
-# 开发环境支持run包后可删除
-if (ENABLE_OPEN_SRC)
-    target_include_directories(metadef_headers INTERFACE
-            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc>
-            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/graph>
-            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/base>
-            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/common>
-            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/graph/utils>
-            $<BUILD_INTERFACE:${AIR_CODE_DIR}/base/metadef/pkg_inc/common/ge_common>
-            )
-endif ()
-
 message(STATUS "inc gaph_metadef")
-#恢复原有metadef头文件，减少依赖组件的修改
-
-if (EXISTS "${ASCEND_INSTALL_PATH}/include/graph")
-    set(SRC_GRAPH_DIR ${ASCEND_INSTALL_PATH}/include/graph)
-else ()
-    set(SRC_GRAPH_DIR ${METADEF_DIR}/inc/external/graph)
-endif()
+set(SRC_GRAPH_DIR ${ASCEND_INSTALL_PATH}/include/graph)
 
 message(STATUS "copy head files from ${SRC_GRAPH_DIR} to ${GE_METADEF_INC_DIR}/external/graph")
 
