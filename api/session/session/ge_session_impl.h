@@ -86,6 +86,9 @@ class GeSession::Impl {
     bool GetLoadFlag(uint32_t graph_id) const;
 
     void UpdateGlobalSessionContext() const;
+
+    // 重置 inner_session_ 为 nullptr（供 GEFinalizeV2 调用）
+    void ResetInnerSession();
   private:
     uint64_t session_id_{0};
     SessionPtr inner_session_;
