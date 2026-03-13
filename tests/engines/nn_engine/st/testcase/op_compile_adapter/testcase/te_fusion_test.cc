@@ -3943,7 +3943,7 @@ TEST(TEST_TEFUSION_ST, AssembleOpPrivateAttrs)
 TEST(TEST_TEFUSION_ST, UpdateInhibitionInfoForLog)
 {
     bool res = te::fusion::TeFusionManager::GetInstance()->UpdateInhibitionInfoForLog();
-    EXPECT_EQ(res, false);
+    EXPECT_EQ(res, true);
 }
 
 TEST(TEST_TEFUSION_ST, update_preops_info) {

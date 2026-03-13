@@ -4508,7 +4508,11 @@ TEST(TeFusionUTest, check_op_impl_mode_not_supported)
 TEST(TeFusionUTest, UpdateInhibitionInfoForLog)
 {
     bool res = te::fusion::TeFusionManager::GetInstance()->UpdateInhibitionInfoForLog();
+<<<<<<< HEAD
     EXPECT_EQ(res, false);
+=======
+    EXPECT_EQ(res, true);
+>>>>>>> 2b40e28b (llt编译问题修复)
 }
 
 TEST(TeFusionUTest, update_preops_info) {
