@@ -110,6 +110,7 @@ ge::Status CpuKernelBuilder::CalcOpRunningParam(const ge::Node &node) const
 ge::Status CpuKernelBuilder::BuildMemCopyInfo(
     const ge::OpDescPtr &op_desc_ptr, const ge::RunContext &run_context,
     domi::KernelDef *&kernel_def) const {
+  (void)run_context;
   kernel_def->set_kernel_ext_info_size(0);
 
   uint32_t param_len = static_cast<uint32_t>(sizeof(AicpuParamHead));

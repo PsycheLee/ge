@@ -47,6 +47,8 @@ class Optimizer {
   virtual ge::Status OptimizeOriginalGraph(
       ge::ComputeGraph &graph,
       const std::map<std::string, OpFullInfo> &all_op_info) const {
+    (void)graph;
+    (void)all_op_info;
     return ge::SUCCESS;
   }
 
@@ -68,10 +70,13 @@ class Optimizer {
   virtual ge::Status OptimizeFusedGraph(
       ge::ComputeGraph &graph,
       const std::map<std::string, OpFullInfo> &all_op_info) const {
+    (void)graph;
+    (void)all_op_info;
     return ge::SUCCESS;
   }
 
   virtual void SetCustUserInfos(map<std::string, std::string> info) {
+    (void)info;
     return;
   }
 
