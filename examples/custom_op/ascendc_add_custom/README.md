@@ -87,6 +87,8 @@
 
 ## 编译运行
 
+- 安装 CANN 软件，通过[安装指导](../../../docs/build.md#2-安装软件包)正确安装toolkit和ops包, 并正确配置环境变量
+
 - 安装PyTorch以及Ascend Extension for PyTorch插件(torchair要求python版本≥3.8)
 
   请参考[pytorch: Ascend Extension for PyTorch](https://gitcode.com/Ascend/pytorch)开源代码仓或[Ascend Extension for PyTorch昇腾社区](https://hiascend.com/document/redirect/Pytorch-index)的安装说明，选取支持的`Python`版本配套发行版，完成`torch`和`torch-npu`的安装。
@@ -96,27 +98,6 @@
   ```bash
   pip3 install expecttest
   ```
-
-- 配置环境变量
-
-  安装 CANN 软件，进入昇腾官网：[https://www.hiascend.com/document](https://www.hiascend.com/document)，选择“CANN 软件安装”，进行 CANN 软件包安装，软件包安装完成后，需设置环境变量才能生效，请用户根据 set_env.sh 的实际路径执行如下命令。
-   - 默认路径，root用户安装CANN软件包
-
-     ```bash
-     source /usr/local/Ascend/cann/set_env.sh
-     ```
-
-   - 默认路径，非root用户安装CANN软件包
-
-     ```bash
-     source $HOME/Ascend/cann/set_env.sh
-     ```
-
-   - 指定路径install_path，安装CANN软件包
-
-     ```bash
-     source ${install_path}/cann/set_env.sh
-     ```
 
 - 样例执行
 
