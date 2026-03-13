@@ -12,16 +12,16 @@
 #define AIR_CXX_TESTS_ST_TESTCASE_INIT_GE_H_
 #include <map>
 #include <iostream>
-#include "ge/ge_api.h"
+#include "ge/ge_api_v2.h"
 #include "ge_running_env/ge_running_env_faker.h"
 namespace ge {
 inline void ReInitGe() {
   // init the logging
-  ge::GEFinalize();
+  ge::GEFinalizeV2();
   std::map<AscendString, AscendString> options;
   options[ge::OPTION_HOST_ENV_OS] = "linux";
   options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
-  auto init_status = ge::GEInitialize(options);
+  auto init_status = ge::GEInitializeV2(options);
   if (init_status != SUCCESS) {
     std::cout << "ge init failed , ret code:" << init_status << std::endl;
   }
