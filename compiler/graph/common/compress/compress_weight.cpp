@@ -283,7 +283,7 @@ CmpStatus CompressWeightsConv2D(const char *const input, char *const zipBuffer,
     std::unique_ptr<char[]> weightRe(
         new (std::nothrow) char[param->compressConfig.inputSize]());
     CHECK_NOTNULLPTR(weightRe.get(), "weightRe is null pointers.", return RET_ERROR);
-    CompressParametersConv2d compressParameters;
+    CompressParametersConv2d compressParameters{};
     if (!SetCompressParametersConv2dConv2d(compressParameters, param)) {
         return RET_ERROR;
     }

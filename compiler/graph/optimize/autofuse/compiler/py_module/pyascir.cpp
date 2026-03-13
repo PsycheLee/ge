@@ -1005,7 +1005,7 @@ auto GetValidatedIrAttr(PyObject *self, const char *attr_type_name) -> AttrDefTy
   PyObject *OpsOperatorIrAttr<ge::ascir_op::OpType, AttrName>::_getter(PyObject *self, void *closure) {            \
     (void)closure;                                                                                                 \
     auto *attr = GetValidatedIrAttr<ge::ascir_op::OpType, ge::ascir_op::OpType::AttrType>(self, #AttrType);        \
-    ValueType v;                                                                                                   \
+    ValueType v{};                                                                                                 \
     return attr ? (attr->GetMethod(v), ConvFunc(v)) : nullptr;                                                     \
   }                                                                                                                \
   template <>                                                                                                      \
