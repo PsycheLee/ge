@@ -29,6 +29,7 @@ constexpr size_t kMaxVecQueNum = 14UL;
 PlatformV2::PlatformV2() {
   config_.max_que_num = kMaxVecQueNum;
   config_.is_support_compat_mode = true;
+  config_.is_force_align_to_specified_size = true;
 }
 
 ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
