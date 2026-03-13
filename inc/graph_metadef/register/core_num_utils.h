@@ -54,11 +54,11 @@ class CoreNumUtils {
   static graphStatus UpdatePlatformInfosWithMap(std::map<std::string, std::string> &res,
                                                 fe::PlatFormInfos &platform_infos);
 
-  static graphStatus ParseCoreNumFromPlatformInfos(const fe::PlatFormInfos &platform_infos, const std::string &key,
+  static graphStatus ParseCoreNumFromPlatformInfos(fe::PlatFormInfos &platform_infos, const std::string &key,
                                                    int32_t &core_num);
 
   static graphStatus BuildEffectivePlatformInfos(const ge::OpDescPtr &op_desc, const fe::PlatformInfo &platform_info,
-                                                 const fe::PlatFormInfos &platform_infos,
+                                                 fe::PlatFormInfos &platform_infos,
                                                  fe::PlatFormInfos *&effective_platform_infos);
 
   static graphStatus ParseCoreNumSourceValue(const std::string &param_name, int64_t source_value,

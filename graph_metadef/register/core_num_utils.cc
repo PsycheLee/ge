@@ -21,23 +21,6 @@ namespace ge {
 namespace {
 graphStatus ConvertStrToInt32(const std::string &str, int32_t &val);
 
-graphStatus ParseCoreNumFromPlatformInfosImpl(const fe::PlatFormInfos &platform_infos, const std::string &key,
-                                              int32_t &core_num) {
-  std::string core_num_str;
-  if (!platform_infos.GetPlatformRes(kSocInfo, key, core_num_str) || core_num_str.empty()) {
-    GELOGE(GRAPH_FAILED, "Missing %s in platform infos.", key.c_str());
-    return GRAPH_FAILED;
-  }
-
-  GE_CHK_STATUS_RET(ConvertStrToInt32(core_num_str, core_num));
-  if (core_num < 0) {
-    GELOGE(GRAPH_FAILED, "Core num %s in platform infos is negative, value:%d", key.c_str(), core_num);
-    REPORT_INNER_ERR_MSG("E19999", "Core num %s in platform infos is negative, value:%d", key.c_str(), core_num);
-    return GRAPH_FAILED;
-  }
-  return GRAPH_SUCCESS;
-}
-
 graphStatus ConvertStrToInt32(const std::string &str, int32_t &val) {
   try {
     val = std::stoi(str);
@@ -166,13 +149,31 @@ graphStatus CoreNumUtils::UpdatePlatformInfosWithMap(std::map<std::string, std::
   return SUCCESS;
 }
 
-graphStatus CoreNumUtils::ParseCoreNumFromPlatformInfos(const fe::PlatFormInfos &platform_infos, const std::string &key,
+graphStatus CoreNumUtils::ParseCoreNumFromPlatformInfos(fe::PlatFormInfos &platform_infos, const std::string &key,
                                                         int32_t &core_num) {
-  return ParseCoreNumFromPlatformInfosImpl(platform_infos, key, core_num);
+  std::map<std::string, std::string> soc_info;
+  if (!platform_infos.GetPlatformResWithLock(kSocInfo, soc_info)) {
+    GELOGE(GRAPH_FAILED, "Get SoCInfo from platform infos failed.");
+    return GRAPH_FAILED;
+  }
+
+  const auto iter = soc_info.find(key);
+  if ((iter == soc_info.cend()) || iter->second.empty()) {
+    GELOGE(GRAPH_FAILED, "Missing %s in platform infos.", key.c_str());
+    return GRAPH_FAILED;
+  }
+
+  GE_CHK_STATUS_RET(ConvertStrToInt32(iter->second, core_num));
+  if (core_num < 0) {
+    GELOGE(GRAPH_FAILED, "Core num %s in platform infos is negative, value:%d", key.c_str(), core_num);
+    REPORT_INNER_ERR_MSG("E19999", "Core num %s in platform infos is negative, value:%d", key.c_str(), core_num);
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
 }
 
 graphStatus CoreNumUtils::BuildEffectivePlatformInfos(const ge::OpDescPtr &op_desc, const fe::PlatformInfo &platform_info,
-                                                      const fe::PlatFormInfos &platform_infos,
+                                                      fe::PlatFormInfos &platform_infos,
                                                       fe::PlatFormInfos *&effective_platform_infos) {
   GE_ASSERT_NOTNULL(op_desc);
   int32_t final_aicore_num = 0;
