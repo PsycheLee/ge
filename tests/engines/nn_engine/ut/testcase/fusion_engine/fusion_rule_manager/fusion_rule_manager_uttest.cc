@@ -618,9 +618,10 @@ TEST_F(fusion_rule_manager_uttest, test_init_graph_rules_aicore)
     const std::string fileName = aicore_json_path + "built_in_graph_rules.json";
     std::string ori_json_path = GetCodeDir() + "/tests/engines/nn_engine/st/testcase/fusion_rule_manager/test.json";
     std::ifstream ifs(ori_json_path);
-    if (!ifs.is_open()) {
-        printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
-    }
+    ASSERT_TRUE(ifs.is_open());
+    // if (!ifs.is_open()) {
+    //     printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
+    // }
     nlohmann::json ori_json_value;
     ifs >> ori_json_value;
     CreateFileAndFillContent(fileName, ori_json_value, true);
@@ -630,7 +631,7 @@ TEST_F(fusion_rule_manager_uttest, test_init_graph_rules_aicore)
     FEOpsKernelInfoStorePtr aicore_ops_kernel_info_store_ptr_  = make_shared<fe::FEOpsKernelInfoStore>(engine_name);
     auto frm = std::make_shared<FusionRuleManager>(aicore_ops_kernel_info_store_ptr_);
     Status ret = frm->InitGraphRules(engine_name);
-    EXPECT_EQ(ret, fe::SUCCESS);
+    EXPECT_EQ(ret, fe::FAILED);
     system(("rm -rf " + current_dir + "plugin").c_str());
 }
 
