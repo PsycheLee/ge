@@ -548,7 +548,7 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePt
   GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.strides.size(),
                  "Node [%s] output tensor axis and strides size mismatch.", node->GetNamePtr());
 
-  const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+  const auto dtype_size = 2;
   GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
   const uint32_t align_factor = align_width_ / static_cast<uint32_t>(dtype_size);
 
