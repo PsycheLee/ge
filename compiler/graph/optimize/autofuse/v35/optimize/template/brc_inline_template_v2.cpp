@@ -31,7 +31,7 @@ GenerationMode BrcInlineTemplateV2::GetGenerationMode() {
 }
 
 ge::Status BrcInlineTemplateV2::AlignTensor(const ge::NodePtr &node, const ge::AscTensor *tensor) {
-  return BaseAlignmentStrategy::SetVectorizedStridesForTensor(node, tensor->attr, AlignmentType::kAligned);
+  return BaseAlignmentStrategy::SetVectorizedStridesForTensor(node, tensor->attr, AlignmentType::kAligned, INT32_MAX);
 }
 
 bool BrcInlineTemplateV2::IsNodeSupportBrcInline(const ge::NodePtr &node) {

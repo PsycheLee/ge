@@ -159,6 +159,7 @@ class AscGraphImpl {
                               const std::vector<int64_t> &original);
   Status AddSubGraph(const ComputeGraphPtr &sub_graph) const;
   Status FindSubGraph(const std::string &name, std::shared_ptr<AscGraphImpl> &graph_impl) const;
+
  private:
   ComputeGraphPtr compute_graph_;
 };
