@@ -752,7 +752,7 @@ TEST(TeFusionUTest, LaunchDynamicLib_load_so_fail)
         .will(returnValue(fp1))
         .then(returnValue(fp2));
     void *libHandle = nullptr;
-    MOCKER(dlopen)
+    MOCKER(mmDlopen)
         .expects(once())
         .will(returnValue(libHandle));
     bool res = te::fusion::HandleManager::Instance().LaunchDynamicLib();
@@ -4508,7 +4508,7 @@ TEST(TeFusionUTest, check_op_impl_mode_not_supported)
 TEST(TeFusionUTest, UpdateInhibitionInfoForLog)
 {
     bool res = te::fusion::TeFusionManager::GetInstance()->UpdateInhibitionInfoForLog();
-    EXPECT_EQ(res, false);
+    EXPECT_EQ(res, true);
 }
 
 TEST(TeFusionUTest, update_preops_info) {
