@@ -1,0 +1,57 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#include <cstdlib>
+#include "exe_graph/runtime/infer_symbol_shape_context.h"
+#include "common/checker.h"
+#include "common/types.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
+
+namespace ge {
+namespace {
+graphStatus InferShape4GatherShapes(gert::InferSymbolShapeContext* context) {
+  auto input_shape = context->GetInputSymbolShape(0);
+  GE_UNSUPPORTED_IF_NULL(input_shape);
+  auto input_num = context->GetComputeNodeInputNum();
+  GE_ASSERT(input_num != 0U);
+
+  auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  const auto* attr_axes = attrs->GetListListInt(0);
+  GE_ASSERT_NOTNULL(attr_axes);
+  auto axes_size = attr_axes->GetSize();
+  GE_ASSERT(axes_size != 0U);
+
+  for (size_t i = 0U; i < axes_size; ++i) {
+    const auto cv = attr_axes->Get(i);
+    GE_ASSERT_NOTNULL(cv);
+    GE_ASSERT_EQ(cv->GetSize(), 2U); // [input_index, dim_index]
+    const uint64_t *data = reinterpret_cast<const uint64_t *>(cv->GetData());
+    GE_ASSERT_NOTNULL(data);
+    const auto input_index = *data;
+    GE_ASSERT(input_index < context->GetComputeNodeInputNum(), "input_index[%lu] must less than input num[%zu],"
+              " i: %zu", input_index, context->GetComputeNodeInputNum(), i);
+    const auto dim_index = *(data + 1U);
+    auto in_shape = context->GetInputSymbolShape(input_index);
+    GE_UNSUPPORTED_IF_NULL(in_shape);
+    GE_ASSERT(dim_index < in_shape->GetDimNum(), "dim_index[%lu] must less than input shape"
+              " dim number[%zu], i: %zu", dim_index, in_shape->GetDimNum(), i);
+  }
+
+  auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
+  out_shape->Clear();
+  out_shape->AppendDim(ge::Symbol(axes_size));
+  return ge::SUCCESS;
+}
+
+IMPL_OP_INFER_SYMBOL_SHAPE_INNER(GatherShapes).InferSymbolShape(InferShape4GatherShapes);
+}
+}  // namespace ge
+
