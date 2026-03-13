@@ -3473,7 +3473,6 @@ ge::Status TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id,
      const std::string &asc_graph_namespace = "AscGraph" + std::to_string(asc_graph_namespace_map.first);
      tiling_func_.AddLine("  if (!" + asc_graph_namespace + "::GetTiling(tiling_data, tiling_case_id)) {");
      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Failed to get tiling of " + asc_graph_namespace + ".\");");
-     tiling_func_.AddLine("    ret = false;");
      tiling_func_.AddLine("    return false;");
      tiling_func_.AddLine("  }");
      GenEnableGroupParallelInvoke(asc_graph_id, asc_graph_namespace_map.second);
