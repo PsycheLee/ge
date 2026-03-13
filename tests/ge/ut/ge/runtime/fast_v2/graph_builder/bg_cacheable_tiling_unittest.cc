@@ -31,6 +31,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "graph_builder/bg_core_type.h"
+#include "register/core_num_utils.h"
 
 namespace gert {
 namespace bg {
@@ -1693,6 +1694,38 @@ TEST_F(BgCacheableTilingUT, AppendCoreTypeToPlatform_InvalidAiCoreNum) {
   AttrUtils::SetStr(test_node->GetOpDesc(), "_op_aicore_num", "invalid");
   auto assemble_platform_infos = AppendCoreTypeToPlatform(test_node, data_input.global_data);
   ASSERT_EQ(assemble_platform_infos.size(), 0);
+}
+
+TEST_F(BgCacheableTilingUT, AppendCoreTypeToPlatform_ShouldDifferentiateSourceAttrsInCacheKey) {
+  std::string node_type = "bg_node_with_tiling_v4";
+  auto graph = BuildTwoInputsGraph(node_type);
+  auto test_node = graph->FindNode(node_type);
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "{ key : value}");
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "{}");
+
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+
+  AttrUtils::SetStr(test_node->GetOpDesc(), ge::kAiCoreNumOp, "5");
+  AttrUtils::SetStr(test_node->GetOpDesc(), ge::kVectorCoreNumOp, "10");
+  AttrUtils::SetInt(test_node->GetOpDesc(), ge::kEffectiveAiCoreSource,
+                    static_cast<int64_t>(ge::CoreNumSource::kOp));
+  AttrUtils::SetInt(test_node->GetOpDesc(), ge::kEffectiveVectorCoreSource,
+                    static_cast<int64_t>(ge::CoreNumSource::kSession));
+  auto holders_with_override_source = AppendCoreTypeToPlatform(test_node, &global_data);
+  ASSERT_EQ(holders_with_override_source.size(), static_cast<size_t>(bg::AssemblePlatformInfoIndex::kNums));
+
+  AttrUtils::SetInt(test_node->GetOpDesc(), ge::kEffectiveAiCoreSource,
+                    static_cast<int64_t>(ge::CoreNumSource::kAvailable));
+  AttrUtils::SetInt(test_node->GetOpDesc(), ge::kEffectiveVectorCoreSource,
+                    static_cast<int64_t>(ge::CoreNumSource::kAvailable));
+  auto holders_with_available_source = AppendCoreTypeToPlatform(test_node, &global_data);
+  ASSERT_EQ(holders_with_available_source.size(), static_cast<size_t>(bg::AssemblePlatformInfoIndex::kNums));
+
+  EXPECT_NE(holders_with_override_source[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)].get(),
+            holders_with_available_source[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kPlatformInfo)].get());
+  EXPECT_NE(holders_with_override_source[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kCoreNumInfos)].get(),
+            holders_with_available_source[static_cast<size_t>(bg::AssemblePlatformInfoIndex::kCoreNumInfos)].get());
 }
 
 TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect) {

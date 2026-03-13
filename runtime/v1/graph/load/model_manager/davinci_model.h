@@ -724,10 +724,6 @@ class DavinciModel {
   }
   bool IsFeatureBaseRefreshable() const;
   bool IsKnownNode() const;
-  bool NeedUpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormInfos &platform_infos, std::string &addr_key_out) const;
-  bool UpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormInfos &platform_infos) const;
-  Status UpdatePlatformInfos(const NodePtr &node, fe::PlatFormInfos &platform_infos) const;
-  void* AllocPlatformInfosMem(size_t total_size, bool need_update_op_desc, bool is_custom);
   Status SerializeAndCopyToDevice(fe::PlatFormInfos &platform_infos, void *dev_addr, size_t copy_size,
                                   size_t total_size) const;
   // todo 临时方案
@@ -884,8 +880,8 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
-  Status LoadPlatformInfos(const fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
-                           bool is_custom = false, const NodePtr &node = nullptr);
+  Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
+                           bool is_custom, const NodePtr &node);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr, const NodePtr &node);
   Status LaunchFromPlatformSo(const std::string &platform_so_path);
   Status LaunchCustPlatformInfos();
@@ -1734,6 +1730,10 @@ class DavinciModel {
                                         const OpDescPtr &sgt_node, const TaskProfInfo &prof_api);
   Status MallocPhysicalMemory();
   Status InitCopyHostInputInfos();
+
+  Status ResolvePlatformInfosForNode(fe::PlatFormInfos *plat_form_info_ptr, const NodePtr &node,
+                                     fe::PlatFormInfos *&effective_platform_infos, std::string &addr_key_out,
+                                     bool &need_model_scoped_memory) const;
   size_t fm_mem_allocations_start_id_{0U};
   bool has_hccl_task_ = false;
 

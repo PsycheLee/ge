@@ -388,6 +388,7 @@ void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &pl
   }
 #endif
 }
+
 } // namespace
 
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
@@ -520,12 +521,10 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
 
   fe::PlatformInfo platform_info;
   GE_ASSERT_SUCCESS(ge::CoreNumUtils::GetGeDefaultPlatformInfo(soc_version.data(), platform_info));
-
-  fe::PlatFormInfos platform_infos_bak = platform_infos;
-
-  // 如果配置了算子级核数，更新到副本PlatformInfos中，后续用副本，防止影响其他算子
-  bool is_op_core_num_set = false;
-  GE_ASSERT_SUCCESS(ge::CoreNumUtils::UpdatePlatformInfosWithOpDesc(platform_info, op_desc, platform_infos_bak, is_op_core_num_set));
+  fe::PlatFormInfos *effective_platform_infos = nullptr;
+  GE_ASSERT_GRAPH_SUCCESS(
+      ge::CoreNumUtils::BuildEffectivePlatformInfos(op_desc, platform_info, platform_infos, effective_platform_infos));
+  GE_ASSERT_NOTNULL(effective_platform_infos);
 
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
@@ -547,7 +546,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   const gert::KernelContextHolder tiling_context_holder =
       context_builder
           .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
-          .PlatformInfo(&platform_infos_bak)
+          .PlatformInfo(effective_platform_infos)
           .TilingData(tiling_data.get())
           .Deterministic(deterministic)
           .DeterministicLevel(deterministic_level)

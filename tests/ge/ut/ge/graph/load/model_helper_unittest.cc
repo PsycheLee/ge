@@ -32,6 +32,8 @@
 #include "proto/task.pb.h"
 #include "faker/space_registry_faker.h"
 #include "common/opskernel/ops_kernel_info_types.h"
+#include "register/core_num_utils.h"
+#include "register/ge_platform_infos_manager.h"
 
 using namespace std;
 extern std::string g_runtime_stub_mock;
@@ -988,6 +990,110 @@ TEST_F(UtestModelHelper, GetHardwareInfo_device0) {
 
   EXPECT_NE(options.size(), 0);
   g_runtime_stub_mock = "";
+}
+
+TEST_F(UtestModelHelper, GetHardwareInfo_updates_ge_platform_infos_manager_state) {
+  g_runtime_stub_mock = "rtGetDevice2";
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+
+  std::map<std::string, std::string> options;
+  options[AICORE_NUM] = "2";
+  options[kVectorcoreNum] = "3";
+  options[SOC_VERSION] = "Ascend910";
+
+  ModelHelper model_helper;
+  EXPECT_EQ(model_helper.GetHardwareInfo(options), SUCCESS);
+
+  int32_t aicore_num = -1;
+  int32_t vector_core_num = -1;
+  manager.GetSocCoreNum(aicore_num, vector_core_num);
+  EXPECT_EQ(aicore_num, 32);
+  EXPECT_EQ(vector_core_num, 32);
+
+  manager.GetAvailableCoreNum(aicore_num, vector_core_num);
+  EXPECT_EQ(aicore_num, 8);
+  EXPECT_EQ(vector_core_num, 8);
+
+  manager.GetDeviceCoreNum(aicore_num, vector_core_num);
+  EXPECT_EQ(aicore_num, 24);
+  EXPECT_EQ(vector_core_num, 24);
+
+  manager.GetGlobalCoreNum(aicore_num, vector_core_num);
+  EXPECT_EQ(aicore_num, 2);
+  EXPECT_EQ(vector_core_num, 3);
+
+  manager.Finalize();
+  g_runtime_stub_mock = "";
+}
+
+TEST_F(UtestModelHelper, GePlatformInfosManager_GetPlatformInfos_should_reuse_cached_instance) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.Initialize(0, "Ascend910");
+
+  auto *platform_infos_1 = manager.GetPlatformInfos(4, 5);
+  auto *platform_infos_2 = manager.GetPlatformInfos(4, 5);
+  auto *platform_infos_3 = manager.GetPlatformInfos(6, 7);
+
+  EXPECT_NE(platform_infos_1, nullptr);
+  EXPECT_EQ(platform_infos_1, platform_infos_2);
+  EXPECT_NE(platform_infos_1, platform_infos_3);
+
+  manager.Finalize();
+}
+
+TEST_F(UtestModelHelper, CoreNumUtils_ParseCoreNumFromPlatformInfos_should_parse_soc_info) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.Initialize(0, "Ascend910");
+
+  auto *platform_infos = manager.GetPlatformInfos(4, 5);
+  ASSERT_NE(platform_infos, nullptr);
+
+  int32_t aicore_num = 0;
+  int32_t vector_core_num = 0;
+  EXPECT_EQ(CoreNumUtils::ParseCoreNumFromPlatformInfos(*platform_infos, kAiCoreCntIni, aicore_num), GRAPH_SUCCESS);
+  EXPECT_EQ(CoreNumUtils::ParseCoreNumFromPlatformInfos(*platform_infos, kVectorCoreCntIni, vector_core_num),
+            GRAPH_SUCCESS);
+  EXPECT_EQ(aicore_num, 4);
+  EXPECT_EQ(vector_core_num, 5);
+
+  manager.Finalize();
+}
+
+TEST_F(UtestModelHelper, CoreNumUtils_BuildEffectivePlatformInfos_should_apply_op_core_num_attrs) {
+  auto &manager = GePlatformInfosManager::GetInstance();
+  manager.Finalize();
+  manager.Initialize(0, "Ascend910");
+
+  auto *platform_infos = manager.GetPlatformInfos(8, 8);
+  ASSERT_NE(platform_infos, nullptr);
+
+  fe::PlatformInfo platform_info;
+  EXPECT_EQ(CoreNumUtils::GetGeDefaultPlatformInfo("Ascend910", platform_info), GRAPH_SUCCESS);
+
+  ge::OpDescPtr op_desc(new ge::OpDesc("relu", "Relu"));
+  ASSERT_NE(op_desc, nullptr);
+  EXPECT_TRUE(ge::AttrUtils::SetStr(op_desc, ge::public_attr::OP_AI_CORE_NUM, "4"));
+  EXPECT_TRUE(ge::AttrUtils::SetStr(op_desc, ge::public_attr::OP_VECTOR_CORE_NUM, "5"));
+
+  fe::PlatFormInfos *effective_platform_infos = nullptr;
+  EXPECT_EQ(CoreNumUtils::BuildEffectivePlatformInfos(op_desc, platform_info, *platform_infos, effective_platform_infos),
+            GRAPH_SUCCESS);
+  ASSERT_NE(effective_platform_infos, nullptr);
+
+  int32_t aicore_num = 0;
+  int32_t vector_core_num = 0;
+  EXPECT_EQ(CoreNumUtils::ParseCoreNumFromPlatformInfos(*effective_platform_infos, kAiCoreCntIni, aicore_num),
+            GRAPH_SUCCESS);
+  EXPECT_EQ(CoreNumUtils::ParseCoreNumFromPlatformInfos(*effective_platform_infos, kVectorCoreCntIni, vector_core_num),
+            GRAPH_SUCCESS);
+  EXPECT_EQ(aicore_num, 4);
+  EXPECT_EQ(vector_core_num, 5);
+
+  manager.Finalize();
 }
 
 TEST_F(UtestModelHelper, GetSoBinData_upgraded_opp_success) {

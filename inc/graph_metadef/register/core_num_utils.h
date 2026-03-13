@@ -23,7 +23,18 @@ const std::string kVectorCoreCntIni = "vector_core_cnt";
 const std::string kVectorCoreNum = "ge.vectorcoreNum";
 const std::string kAiCoreNumOp = "_op_aicore_num";
 const std::string kVectorCoreNumOp = "_op_vectorcore_num";
+const std::string kEffectiveAiCoreSource = "_effective_aicore_source";
+const std::string kEffectiveVectorCoreSource = "_effective_vectorcore_source";
 const std::string kSocInfo = "SoCInfo";
+
+enum class CoreNumSource : int64_t {
+  kUnset = 0,
+  kOp = 1,
+  kSession = 2,
+  kGlobal = 3,
+  kDevice = 4,
+  kAvailable = 5,
+};
 
 class CoreNumUtils {
  public:
@@ -39,6 +50,27 @@ class CoreNumUtils {
 
   static graphStatus UpdatePlatformInfosWithOpDesc(const fe::PlatformInfo &platform_info, const ge::OpDescPtr &op_desc,
                                          fe::PlatFormInfos &platform_infos, bool &is_op_core_num_set);
+
+  static graphStatus UpdatePlatformInfosWithMap(std::map<std::string, std::string> &res,
+                                                fe::PlatFormInfos &platform_infos);
+
+  static graphStatus ParseCoreNumFromPlatformInfos(fe::PlatFormInfos &platform_infos, const std::string &key,
+                                                   int32_t &core_num);
+
+  static graphStatus BuildEffectivePlatformInfos(const ge::OpDescPtr &op_desc, const fe::PlatformInfo &platform_info,
+                                                 fe::PlatFormInfos &platform_infos,
+                                                 fe::PlatFormInfos *&effective_platform_infos);
+
+  static graphStatus ParseCoreNumSourceValue(const std::string &param_name, int64_t source_value,
+                                             CoreNumSource &source);
+
+  static graphStatus ParseCoreNumSourceAttr(const ge::OpDescPtr &op_desc, const std::string &attr_name,
+                                            CoreNumSource &source, bool &has_attr);
+
+  static int32_t ResolveRuntimeCoreNum(int32_t serialized_value, bool has_serialized_value,
+                                       CoreNumSource source, int32_t runtime_baseline);
+
+  static bool NeedModelScopedPlatformMemory(CoreNumSource aic_source, CoreNumSource vec_source);
 };
 }  // namespace ge
 
