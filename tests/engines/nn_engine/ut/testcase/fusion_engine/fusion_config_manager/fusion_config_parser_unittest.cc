@@ -329,9 +329,10 @@ TEST_F(UTestFusionConfigParser, fusion_switch_case) {
   const std::string fileName = json_path + "fusion_config.json";
   std::string ori_json_path = GetCodeDir() + "/tests/engines/nn_engine/st/testcase/fusion_config_manager/builtin_config/fusion_config.json";
   std::ifstream ifs(ori_json_path);
-  if (!ifs.is_open()) {
-    printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
-  }
+  ASSERT_TRUE(ifs.is_open());
+  // if (!ifs.is_open()) {
+  //   printf("open json[%s] failed, %s", ori_json_path.c_str(), strerror(errno));
+  // }
   nlohmann::json ori_json_value;
   ifs >> ori_json_value;
   CreateFileAndFillContent(fileName, ori_json_value, true);
