@@ -20,20 +20,26 @@
 #include "runtime/subscriber/executor_subscribers_scheduler.h"
 #include "subscriber/profiler/cann_profiler_v2.h"
 #include "subscriber/tracer/executor_tracer.h"
+#include "stub/acl_runtime_stub_impl.h"
 #include "stub/runtime_stub_impl.h"
 
 using namespace gert;
 
 namespace {
 struct RuntimeStubGuard {
-  RuntimeStubGuard() : runtime_stub(std::make_shared<RuntimeStubImpl>()) {
+  RuntimeStubGuard()
+      : runtime_stub(std::make_shared<RuntimeStubImpl>()),
+        acl_runtime_stub(std::make_shared<AclRuntimeStubImpl>()) {
     ge::RuntimeStub::SetInstance(runtime_stub);
+    ge::AclRuntimeStub::SetInstance(acl_runtime_stub);
   }
   ~RuntimeStubGuard() {
     ge::RuntimeStub::Reset();
+    ge::AclRuntimeStub::Reset();
   }
 
   std::shared_ptr<RuntimeStubImpl> runtime_stub;
+  std::shared_ptr<AclRuntimeStubImpl> acl_runtime_stub;
 };
 }  // namespace
 
@@ -82,8 +88,8 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_without_execute_args_and_skip_stre
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
   delete scheduler;
 
-  EXPECT_TRUE(runtime_stub_guard.runtime_stub->GetUseStreamResRecords().empty());
-  EXPECT_TRUE(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords().empty());
+  EXPECT_TRUE(runtime_stub_guard.acl_runtime_stub->GetUseStreamResRecords().empty());
+  EXPECT_TRUE(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords().empty());
 }
 
 TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and_unbind_on_stop) {
@@ -103,19 +109,19 @@ TEST_F(TaskSchedulerUnitTest, should_rebind_execute_stream_between_schedules_and
 
   ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData{first_execution_data.Data()}));
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
-  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11)}));
-  EXPECT_TRUE(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords().empty());
+  EXPECT_TRUE(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords().empty());
 
   ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData{second_execution_data.Data()}));
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule());
-  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11), reinterpret_cast<rtStream_t>(0x22)}));
-  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11)}));
 
   delete scheduler;
-  EXPECT_EQ(runtime_stub_guard.runtime_stub->GetNotUseStreamResRecords(),
+  EXPECT_EQ(runtime_stub_guard.acl_runtime_stub->GetNotUseStreamResRecords(),
             std::vector<rtStream_t>({reinterpret_cast<rtStream_t>(0x11), reinterpret_cast<rtStream_t>(0x22)}));
 }
 
