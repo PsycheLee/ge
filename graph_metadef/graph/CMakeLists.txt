@@ -190,7 +190,7 @@ target_link_libraries(graph_base
 )
 
 target_link_libraries(graph_base PRIVATE ascend_protobuf error_manager)
-target_compile_options(graph_base PRIVATE -O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
+target_compile_options(graph_base PRIVATE O2 -Werror -DNO_METADEF_ABI_COMPATIABLE)
 
 ######### libgraph_base.a #############
 if (NOT ENABLE_OPEN_SRC)
@@ -403,6 +403,7 @@ target_compile_options(atc_stub_graph PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-unused-parameter
 )
 
 target_link_libraries(atc_stub_graph
@@ -448,6 +449,7 @@ add_dependencies(fwk_stub_graph graph_stub)
 target_compile_options(fwk_stub_graph PRIVATE
     -Wfloat-equal
     -fno-common
+    -Wno-unused-parameter
 )
 
 target_include_directories(fwk_stub_graph PRIVATE
