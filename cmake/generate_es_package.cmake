@@ -954,12 +954,7 @@ message(STATUS \"[ES Wrapper] Total operators included: \${NUM_OPS}\")
         endif ()
     endif ()
 
-    # INTERFACE 库不传 EXCLUDE_OPS（无算子需要排除）
-    if (TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
-        set(_EXCL_OPS_ARG "")
-    else ()
-        set(_EXCL_OPS_ARG "${ARG_EXCLUDE_OPS}")
-    endif ()
+    set(_EXCL_OPS_ARG "${ARG_EXCLUDE_OPS}")
 
     if (USE_EXTERNAL_GEN_ESB)
         # 使用 run 包的 gen_esb
