@@ -12,10 +12,32 @@
 #define AIR_TEST_ENGINES_NNENG_DEPENDS_MMPA_SRC_MMAP_STUB_H_
 
 #include <cstdint>
+#include <dlfcn.h>
+#include <pthread.h>
 #include <memory>
 #include "mmpa/mmpa_api.h"
 
 namespace fe {
+namespace {
+    void* g_cached_real_dlopen = nullptr;
+    
+    void InitDlOpen() {
+        void* func = dlsym(RTLD_NEXT, "dlopen");
+        auto* typed_func = reinterpret_cast<void*(*)(const char*, int)>(func);
+        auto* self_func = reinterpret_cast<void*(*)(const char*, int)>(&::dlopen);
+        
+        if (typed_func && typed_func != self_func) {
+            g_cached_real_dlopen = func;
+        } else {
+            func = dlsym(RTLD_DEFAULT, "dlopen");
+            typed_func = reinterpret_cast<void*(*)(const char*, int)>(func);
+            
+            if (typed_func && typed_func != self_func) {
+                g_cached_real_dlopen = func;
+            }
+        }
+    }
+}
 std::string GetCurpath();
 
 class MmpaStubApi {
@@ -23,7 +45,15 @@ class MmpaStubApi {
   virtual ~MmpaStubApi() = default;
 
   virtual void *DlOpen(const char *file_name, int32_t mode) {
-    return dlopen(file_name, mode);
+    static pthread_once_t init_once = PTHREAD_ONCE_INIT;
+    
+    pthread_once(&init_once, InitDlOpen);
+    
+    if (g_cached_real_dlopen) {
+        return reinterpret_cast<void*(*)(const char*, int)>(g_cached_real_dlopen)(file_name, mode);
+    }
+    
+    return nullptr;
   }
 
   virtual void *DlSym(void *handle, const char *func_name) {
