@@ -391,6 +391,11 @@ ge::Status BaseAlignmentStrategy::AlignVectorizedStrides(ascir::ImplGraph &impl_
     return ret;
   }
 
+  // 仅在图中包含 reduce 节点时计算最小 dtype_size
+  if (impl_graph.HasReduceNode()) {
+    GE_ASSERT_SUCCESS(UpdateMinDtypeSize(impl_graph));
+  }
+
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (ScheduleUtils::IsBuffer(node)) {
@@ -398,6 +403,27 @@ ge::Status BaseAlignmentStrategy::AlignVectorizedStrides(ascir::ImplGraph &impl_
     }
     GE_ASSERT_SUCCESS(SetVectorizedStridesForOneNode(node));
   }
+  return ge::SUCCESS;
+}
+
+ge::Status BaseAlignmentStrategy::UpdateMinDtypeSize(const ascir::ImplGraph &impl_graph) {
+  min_dtype_size_ = INT32_MAX;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (const auto &output : node->outputs()) {
+      GE_ASSERT_NOTNULL(output);
+      auto &output_attr = output->attr;
+      const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+      GE_ASSERT_TRUE(dtype_size > 0, "Node [%s]'s data type size:[%d] is invalid.", node->GetNamePtr(), dtype_size);
+      if (dtype_size < min_dtype_size_) {
+        min_dtype_size_ = dtype_size;
+      }
+    }
+  }
+  GELOGD("Graph [%s] min_dtype_size set to [%u]", impl_graph.GetName().c_str(), min_dtype_size_);
   return ge::SUCCESS;
 }
 
@@ -549,6 +575,10 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForTensor(const ge::NodePt
                  "Node [%s] output tensor axis and strides size mismatch.", node->GetNamePtr());
 
   const auto dtype_size = ge::GetSizeByDataType(output_attr.dtype);
+  const auto &config = PlatformFactory::GetInstance().GetPlatform()->GetPlatformConfig();
+  if (config.is_force_align_to_specified_size && min_dtype_size_ != INT32_MAX) {
+    dtype_size = min_dtype_size_;
+  }
   GE_ASSERT_TRUE(dtype_size > 0, "Node [%s] output tensor dtype is invalid.", node->GetNamePtr());
   const uint32_t align_factor = align_width_ / static_cast<uint32_t>(dtype_size);
 

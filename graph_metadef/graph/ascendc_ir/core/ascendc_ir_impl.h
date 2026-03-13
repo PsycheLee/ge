@@ -159,6 +159,13 @@ class AscGraphImpl {
                               const std::vector<int64_t> &original);
   Status AddSubGraph(const ComputeGraphPtr &sub_graph) const;
   Status FindSubGraph(const std::string &name, std::shared_ptr<AscGraphImpl> &graph_impl) const;
+
+  // 设置图中是否包含 reduce 节点
+  void SetHasReduceNode(bool has_reduce);
+
+  // 获取图中是否包含 reduce 节点
+  bool HasReduceNode() const;
+
  private:
   ComputeGraphPtr compute_graph_;
 };

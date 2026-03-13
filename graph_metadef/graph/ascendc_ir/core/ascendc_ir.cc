@@ -282,6 +282,18 @@ AscGraphType AscGraphImpl::GetGraphType() const {
   return graph_attr_group_ptr->type;
 }
 
+void AscGraphImpl::SetHasReduceNode(bool has_reduce) {
+  const auto graph_attr_group_ptr = GetOrCreateGraphAttrsGroup();
+  GE_CHECK_NOTNULL_JUST_RETURN(graph_attr_group_ptr);
+  graph_attr_group_ptr->has_reduce_node = has_reduce;
+}
+
+bool AscGraphImpl::HasReduceNode() const {
+  const auto graph_attr_group_ptr = GetGraphAttrsGroup();
+  GE_WARN_ASSERT(graph_attr_group_ptr);
+  return graph_attr_group_ptr->has_reduce_node;
+}
+
 AscNodePtr AscGraphImpl::AddNode(ge::Operator &op) {
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   GE_ASSERT_NOTNULL(op_desc);
@@ -999,6 +1011,14 @@ int64_t AscGraph::GetTilingKey() const {
 
 AscGraphType AscGraph::GetGraphType() const {
   return impl_->GetGraphType();
+}
+
+void AscGraph::SetHasReduceNode(bool has_reduce) {
+  impl_->SetHasReduceNode(has_reduce);
+}
+
+bool AscGraph::HasReduceNode() const {
+  return impl_->HasReduceNode();
 }
 
 Expression AscGraph::CreateSizeVar(const int64_t value) {

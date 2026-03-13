@@ -366,6 +366,10 @@ class AscGraphAttr : public ge::AttrGroupsBase {
   // [HI] 图上的符号，TODO：未来不需要这个数据结构了，改成Expression即可
   std::vector<SizeVarPtr> size_vars;
   AscGraphType type{AscGraphType::kHintGraph};
+
+  // [HI] 图中是否包含 reduce 节点
+  bool has_reduce_node{false};
+
   graphStatus SerializeAttr(ascendc_ir::proto::AscGraphAttrGroupsDef &asc_graph_group);
   graphStatus DeserializeAttr(const ascendc_ir::proto::AscGraphAttrGroupsDef &asc_graph_group);
   std::unique_ptr<AttrGroupsBase> Clone() override;
