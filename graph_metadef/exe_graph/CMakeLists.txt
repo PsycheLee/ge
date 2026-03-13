@@ -127,6 +127,7 @@ target_compile_options(stub_lowering PRIVATE
     -fno-common
     -Os
     -Werror=return-type
+    -Wno-error=unused-parameter
 )
 
 target_link_libraries(stub_lowering
