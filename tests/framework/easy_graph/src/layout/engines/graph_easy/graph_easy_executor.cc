@@ -35,7 +35,17 @@ Status GraphEasyExecutor::Layout(const Graph &graph, const LayoutOption *opts) {
 
   std::string script =
       std::string("echo \"") + visitor.GetLayout() + "\" | graph-easy " + options->GetLayoutCmdArgs(graph.GetName());
-  return ShellExecutor::execute(script);
+  std::string env_str;
+  const auto env_ptr = getenv("LD_PRELOAD");
+  if (env_ptr != nullptr) {
+    env_str = env_ptr;
+    unsetenv("LD_PRELOAD");
+  }
+  Status ret = ShellExecutor::execute(script);
+  if (!env_str.empty()) {
+    setenv("LD_PRELOAD", env_str.c_str(), 1);
+  }
+  return ret;
 }
 
 EG_NS_END
