@@ -24,7 +24,6 @@ set(proto_src_files
         ${UDF_SRC_PATH}/proto/ff_udf_def.proto
         ${UDF_SRC_PATH}/proto/ff_deployer.proto
         ${UDF_SRC_PATH}/proto/ff_dynamic_sched.proto
-        ${UDF_SRC_PATH}/proto/ff_dump_data.proto
 )
 
 protobuf_generate(udf_exe PROTO_SRCS PROTO_HDRS ${proto_src_files})
@@ -43,7 +42,6 @@ target_include_directories(st_built_in_flow_func PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/inc/graph_metadef
         ${AIR_CODE_DIR}/dflow/inc
-        ${AIR_CODE_DIR}/dflow/inc/data_flow
         ${ASCEND_INSTALL_PATH}/include
         ${UDF_SRC_PATH}/inc/external
         ${UDF_SRC_PATH}/inc/external/flow_func
@@ -68,7 +66,6 @@ target_link_libraries(st_built_in_flow_func PRIVATE
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:ascend_hal_headers>
         $<BUILD_INTERFACE:datagw_headers>
-        ascendcl_stub
         GTest::gtest GTest::gmock GTest::gmock_main
 )
 

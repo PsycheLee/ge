@@ -44,7 +44,7 @@ private:
 
   // 获取算子流水约束
   ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object,
-                                std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, Expr &head_cost);
+                                std::map<Expr, TernaryOp, ExprCmp> &ternary_ops, Expr &head_cost);
 
   // 获取block dim约束
   ge::Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
@@ -52,6 +52,16 @@ private:
   // 创建一个model info的轴
   ge::Status MakeArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
                      AttAxisPtr &arg_info) const;
+
+  // 初始化轴基本信息
+  void InitArgInfo(const SubAxis *sub_axis, AttAxisPtr &arg_info) const;
+
+  // 创建常量类型的轴信息
+  ge::Status MakeConstArg(const SubAxis *sub_axis, AttAxisPtr &arg_info) const;
+
+  // 创建变量类型的轴信息
+  ge::Status MakeVarArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> &related_scopes,
+                        AttAxisPtr &arg_info) const;
 
   // 获取所有轴信息
   ge::Status GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists);
