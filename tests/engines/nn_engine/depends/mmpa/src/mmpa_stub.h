@@ -12,6 +12,7 @@
 #define AIR_TEST_ENGINES_NNENG_DEPENDS_MMPA_SRC_MMAP_STUB_H_
 
 #include <cstdint>
+#include <dlfcn.h>
 #include <memory>
 #include "mmpa/mmpa_api.h"
 
@@ -23,7 +24,11 @@ class MmpaStubApi {
   virtual ~MmpaStubApi() = default;
 
   virtual void *DlOpen(const char *file_name, int32_t mode) {
-    return dlopen(file_name, mode);
+    static auto real_dlopen = reinterpret_cast<void*(*)(const char*, int)>(dlsym(RTLD_NEXT, "dlopen"));
+    if (real_dlopen) {
+      return real_dlopen(file_name, mode);
+    }
+    return nullptr;
   }
 
   virtual void *DlSym(void *handle, const char *func_name) {
