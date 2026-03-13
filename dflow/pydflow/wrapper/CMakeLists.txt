@@ -17,7 +17,14 @@ target_include_directories(dflow_wrapper PRIVATE
         ${AIR_CODE_DIR}
 )
 
+#  屏蔽pybind里的编译告警
+add_library(dflow_option INTERFACE)
+target_link_options(dflow_option INTERFACE
+        -Wno-float-equal
+        )
+
 target_link_libraries(dflow_wrapper PRIVATE
+        dflow_option
         $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:slog_headers>
         $<BUILD_INTERFACE:udf_headers>
@@ -42,7 +49,6 @@ target_compile_definitions(dflow_wrapper PRIVATE
 )
 
 target_compile_options(dflow_wrapper PRIVATE
-        -O2
         -Xlinker -export-dynamic
 )
 
@@ -75,7 +81,6 @@ set_target_properties(data_wrapper
 )
 
 target_compile_options(data_wrapper PRIVATE
-        -O2
         -Xlinker -export-dynamic
 )
 

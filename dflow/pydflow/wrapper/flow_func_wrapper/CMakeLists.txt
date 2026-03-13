@@ -17,7 +17,13 @@ target_include_directories(flowfunc_wrapper PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/../
 )
 
+add_library(flowfunc_option INTERFACE)
+target_link_options(flowfunc_option INTERFACE
+        -Wno-float-equal
+)
+
 target_link_libraries(flowfunc_wrapper PRIVATE
+        flowfunc_option
         $<BUILD_INTERFACE:intf_pub>
         $<BUILD_INTERFACE:udf_headers>
         $<BUILD_INTERFACE:slog_headers>
@@ -36,7 +42,6 @@ target_compile_definitions(flowfunc_wrapper PRIVATE
 )
 
 target_compile_options(flowfunc_wrapper PRIVATE
-        -O2
         -Xlinker -export-dynamic
 )
 
