@@ -333,6 +333,8 @@ bool CpuOptimizer::isVendorCustPathEmpty(const std::string &path) const {
   return true;
 }
 
+static void DummyAnchorFunction() {}
+
 const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const {
   std::string cust_user_name;
   map<std::string, std::string> cust_user_info;
@@ -362,7 +364,7 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
       }
     }
   } else {
-    std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&CpuOptimizer::Initialize));
+    std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&DummyAnchorFunction));
     AICPU_IF_BOOL_EXEC(real_file_path.empty(),
                        AICPU_REPORT_INNER_ERR_MSG("Call GetSoPath function failed, so path is empty.");
                        return cust_kernel_so_real_path);
@@ -399,7 +401,7 @@ const std::string CpuOptimizer::GetCpuKernelSoPath() const {
       cpu_kernel_so_real_path = path + kLibCpuKernelsSoPathBasedOnEnv + g_soc_version;
     }
   } else {
-    std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&CpuOptimizer::Initialize));
+    std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&DummyAnchorFunction));
     AICPU_IF_BOOL_EXEC(real_file_path.empty(),
                        AICPU_REPORT_INNER_ERR_MSG("Call GetSoPath function failed, so path is empty.");
                        return cpu_kernel_so_real_path);

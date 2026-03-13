@@ -54,6 +54,7 @@ class KernelInfo {
   ge::Status GetCustUserInfo(std::map<std::string, std::string> &cust_user_info) const;
 
   virtual bool IsSupportedOps(const std::string &op) const {
+    (void)op;
     return false;
   };
 

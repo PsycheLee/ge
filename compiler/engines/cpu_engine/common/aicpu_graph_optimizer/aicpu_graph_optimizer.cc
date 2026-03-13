@@ -43,6 +43,7 @@ const std::string kOpsParallel = "aicpu_ops_parallel";
 namespace aicpu {
 ge::Status AicpuGraphOptimizer::Initialize(const map<string, string> &options,
                                            ge::OptimizeUtility *const optimize_utility) {
+  (void)optimize_utility;
   // initial optimizers
   auto iter = options.find(ge::SOC_VERSION);
   AICPU_IF_BOOL_EXEC(iter == options.end(),
@@ -393,9 +394,10 @@ ge::Status AicpuGraphOptimizer::GetOpsInfo(
   return ge::SUCCESS;
 }
 
+static void DummyAnchorFunction() {}
 bool AicpuGraphOptimizer::ReadOpsParallelRuleFromJsonFile()
 {
-  std::string realConfigFilePath = GetSoPath(reinterpret_cast<void *>(&AicpuGraphOptimizer::Initialize));
+  std::string realConfigFilePath = GetSoPath(reinterpret_cast<void *>(&DummyAnchorFunction));
   AICPUE_LOGD("realConfigFilePath is %s.", realConfigFilePath.c_str());
   std::string opsParallelRuleFilePath = realConfigFilePath + kAiCpuOpsParallelRuleFileRelativePath;
   AICPUE_LOGD("opsParallelRuleFilePath is %s.", opsParallelRuleFilePath.c_str());
