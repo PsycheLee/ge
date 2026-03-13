@@ -76,7 +76,7 @@ target_compile_definitions(ut_ascendcl_c_utest PRIVATE
 
 target_link_libraries(ut_ascendcl_c_utest PRIVATE
     -fsanitize=address -fsanitize=leak
-    $<BUILD_INTERFACE:intf_pub>
+    $<BUILD_INTERFACE:intf_llt_pub>
     msprof_headers
     runtime_headers
     c_sec
