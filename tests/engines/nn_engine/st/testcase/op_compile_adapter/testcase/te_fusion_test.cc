@@ -4479,7 +4479,7 @@ TEST(TEST_TEFUSION_ST, LoadDynLibFromPyCfg)
 
 TEST(TEST_TEFUSION_ST, CheckCommandValid_fp_null)
 {
-    FILE* fp = fopen("test.txt", "r");
+    FILE* fp = nullptr;
     MOCKER(popen)
         .expects(once())
         .will(returnValue(fp));
@@ -4495,13 +4495,13 @@ TEST(TEST_TEFUSION_ST, LaunchDynamicLib_load_so_fail)
     std::string cmd = "python3 -V";
     const char* sysCammand = cmd.data();
     FILE *fp1 = popen(sysCammand, "r");
-    FILE* fp2 = fopen("test.txt", "r");
+    FILE* fp2 = nullptr;
     MOCKER(popen)
         .expects(exactly(2))
         .will(returnValue(fp1))
         .then(returnValue(fp2));
     void *libHandle = nullptr;
-    MOCKER(dlopen)
+    MOCKER(mmDlopen)
         .expects(once())
         .will(returnValue(libHandle));
     bool res = te::fusion::HandleManager::Instance().LaunchDynamicLib();
